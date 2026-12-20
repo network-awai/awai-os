@@ -1,0 +1,664 @@
+{
+  "schema": "awai.standard13.protocol-evidence.v1",
+  "capturedAt": "2026-12-20T02:51:59Z",
+  "note": "Pinned source evidence for the standard 13 apps. No live runtime compatibility is implied. The 2026-12-10 owner premise is the baseline: one Itonami MCP app bridges Awai apps through their operations modules and screens, with MCP Apps, AG-UI, A2UI, and agent plugin compatibility as distinct contracts over the same source.",
+  "apps": [
+    {
+      "app": "shashin",
+      "repo": "network-awai/app-shashin",
+      "appId": "shashin",
+      "packageId": "network.awai.shashin",
+      "sourceRevision": "3f9c43be01a92b528a82b5e222f4e4fb7725058a",
+      "tauriConf": "src-tauri/tauri.conf.json",
+      "ontologyPath": "osdk/ontology.json",
+      "ontologyCounts": {
+        "objects": 8,
+        "actions": 25,
+        "functions": 0
+      },
+      "operationsModule": null,
+      "descriptorPath": null,
+      "screens": [],
+      "pluginManifest": null,
+      "mcpManifest": null,
+      "bridgeModule": null,
+      "evidencePaths": [
+        "osdk/ontology.json@3f9c43be01a9",
+        "src-tauri/tauri.conf.json@3f9c43be01a9"
+      ]
+    },
+    {
+      "app": "renrakusaki",
+      "repo": "network-awai/app-renrakusaki",
+      "appId": "renrakusaki",
+      "packageId": "network.awai.renrakusaki",
+      "sourceRevision": "3404e3a5623098c621a7dec94618bbd24ea8c9bf",
+      "tauriConf": "src-tauri/tauri.conf.json",
+      "ontologyPath": "osdk/ontology.json",
+      "ontologyCounts": {
+        "objects": 6,
+        "actions": 6,
+        "functions": 0
+      },
+      "operationsModule": null,
+      "descriptorPath": null,
+      "screens": [],
+      "pluginManifest": null,
+      "mcpManifest": null,
+      "bridgeModule": null,
+      "evidencePaths": [
+        "osdk/ontology.json@3404e3a56230",
+        "src-tauri/tauri.conf.json@3404e3a56230"
+      ]
+    },
+    {
+      "app": "burauza",
+      "repo": "network-awai/app-burauza",
+      "appId": "burauza",
+      "packageId": "network.awai.burauza",
+      "sourceRevision": "8df0d55c9b72fa8c974cf061e9962d6eff97ce1f",
+      "tauriConf": "src-tauri/tauri.conf.json",
+      "ontologyPath": "osdk/ontology.json",
+      "ontologyCounts": {
+        "objects": 6,
+        "actions": 6,
+        "functions": 0
+      },
+      "operationsModule": null,
+      "descriptorPath": null,
+      "screens": [],
+      "pluginManifest": null,
+      "mcpManifest": null,
+      "bridgeModule": null,
+      "evidencePaths": [
+        "osdk/ontology.json@8df0d55c9b72",
+        "src-tauri/tauri.conf.json@8df0d55c9b72"
+      ]
+    },
+    {
+      "app": "memo",
+      "repo": "network-awai/app-memo",
+      "appId": "memo",
+      "packageId": "network.awai.memo",
+      "sourceRevision": "7a6025a672716082fe815077cf3bb6e9eb7e0b63",
+      "tauriConf": "ui/src-tauri/tauri.conf.json",
+      "ontologyPath": "osdk/ontology.json",
+      "ontologyCounts": {
+        "objects": 6,
+        "actions": 6,
+        "functions": 0
+      },
+      "operationsModule": null,
+      "descriptorPath": null,
+      "screens": [],
+      "pluginManifest": null,
+      "mcpManifest": null,
+      "bridgeModule": null,
+      "evidencePaths": [
+        "osdk/ontology.json@7a6025a67271",
+        "ui/src-tauri/tauri.conf.json@7a6025a67271"
+      ]
+    },
+    {
+      "app": "ongaku",
+      "repo": "network-awai/app-ongaku",
+      "appId": "ongaku",
+      "packageId": "network.awai.ongaku",
+      "sourceRevision": "5f448dd091ed0c7a89b2692375e2e04007c15145",
+      "tauriConf": "ui/src-tauri/tauri.conf.json",
+      "ontologyPath": "osdk/ontology.json",
+      "ontologyCounts": {
+        "objects": 6,
+        "actions": 6,
+        "functions": 0
+      },
+      "operationsModule": null,
+      "descriptorPath": null,
+      "screens": [],
+      "pluginManifest": null,
+      "mcpManifest": null,
+      "bridgeModule": null,
+      "evidencePaths": [
+        "osdk/ontology.json@5f448dd091ed",
+        "ui/src-tauri/tauri.conf.json@5f448dd091ed"
+      ]
+    },
+    {
+      "app": "yotei",
+      "repo": "network-awai/app-yotei",
+      "appId": "yotei",
+      "packageId": "network.itonami.yotei",
+      "sourceRevision": "9948ec26752c1c5520edd7e9b4414af3dfc9cb3a",
+      "tauriConf": "src-tauri/tauri.conf.json",
+      "ontologyPath": "osdk/ontology.json",
+      "ontologyCounts": {
+        "objects": 9,
+        "actions": 27,
+        "functions": 0
+      },
+      "operationsModule": "../../apps/yotei/operations/yotei.mts",
+      "descriptorPath": "apps/yotei/operations/screen.mts",
+      "screens": [
+        "app"
+      ],
+      "pluginManifest": "packages/itonami-mcp-app/plugin.json",
+      "mcpManifest": "packages/itonami-mcp-app/mcp.json",
+      "bridgeModule": "packages/itonami-mcp-app/server.mts",
+      "evidencePaths": [
+        "osdk/ontology.json@9948ec26752c",
+        "src-tauri/tauri.conf.json@9948ec26752c",
+        "apps/yotei/operations/yotei.mts",
+        "apps/yotei/operations/screen.mts",
+        "packages/itonami-mcp-app/apps.json",
+        "packages/itonami-mcp-app/server.mts"
+      ]
+    },
+    {
+      "app": "chosei",
+      "repo": "network-awai/app-chosei",
+      "appId": "chosei",
+      "packageId": "network.awai.chosei",
+      "sourceRevision": "77e68f88a08845f7b566466e48d68b3e1a4312fc",
+      "tauriConf": "ui/src-tauri/tauri.conf.json",
+      "ontologyPath": "osdk/ontology.json",
+      "ontologyCounts": {
+        "objects": 6,
+        "actions": 6,
+        "functions": 0
+      },
+      "operationsModule": null,
+      "descriptorPath": null,
+      "screens": [],
+      "pluginManifest": null,
+      "mcpManifest": null,
+      "bridgeModule": null,
+      "evidencePaths": [
+        "osdk/ontology.json@77e68f88a088",
+        "ui/src-tauri/tauri.conf.json@77e68f88a088"
+      ]
+    },
+    {
+      "app": "bunsho",
+      "repo": "cloud-itonami/app-itonami-bunsho",
+      "appId": "bunsho",
+      "packageId": "network.awai.bunsho",
+      "sourceRevision": "356d25ea0e64a506dc644c21bd00ff51c86654f5",
+      "tauriConf": "ui/src-tauri/tauri.conf.json",
+      "ontologyPath": "osdk/ontology.json",
+      "ontologyCounts": {
+        "objects": 6,
+        "actions": 5,
+        "functions": 0
+      },
+      "operationsModule": null,
+      "descriptorPath": null,
+      "screens": [],
+      "pluginManifest": null,
+      "mcpManifest": null,
+      "bridgeModule": null,
+      "evidencePaths": [
+        "osdk/ontology.json@356d25ea0e64",
+        "ui/src-tauri/tauri.conf.json@356d25ea0e64"
+      ]
+    },
+    {
+      "app": "otegami",
+      "repo": "network-awai/app-otegami",
+      "appId": "otegami",
+      "packageId": "network.awai.otegami",
+      "sourceRevision": "663ff37ae315b49fb8f726a37459995a4c37e97a",
+      "tauriConf": "src-tauri/tauri.conf.json",
+      "ontologyPath": "osdk/ontology.json",
+      "ontologyCounts": {
+        "objects": 6,
+        "actions": 6,
+        "functions": 0
+      },
+      "operationsModule": null,
+      "descriptorPath": null,
+      "screens": [],
+      "pluginManifest": null,
+      "mcpManifest": null,
+      "bridgeModule": null,
+      "evidencePaths": [
+        "osdk/ontology.json@663ff37ae315",
+        "src-tauri/tauri.conf.json@663ff37ae315"
+      ],
+      "touchEvidence": {
+        "searchInputMinBlockSizePx": 44,
+        "desktopMaxInlineSizePx": 960,
+        "screenshot": "docs/evidence/fix1364-otegami-touch/home.png",
+        "screenRecording": "docs/evidence/fix1364-otegami-touch/flow.mp4",
+        "canonicalProcedureReceipts": "docs/evidence/fix1364-otegami-touch/install.json; docs/evidence/fix1364-otegami-touch/launch.json; docs/evidence/fix1364-otegami-touch/screenshot.json; docs/evidence/fix1364-otegami-touch/video.json",
+        "mergedPr": "https://github.com/network-awai/app-otegami/pull/13",
+        "mergeCommit": "663ff37ae315b49fb8f726a37459995a4c37e97a",
+        "mcpAppsPremise": "same OtegamiScreen app body; operations module and ui:// registration remain absent"
+      }
+    },
+    {
+      "app": "hozon",
+      "repo": "network-awai/app-hozon",
+      "appId": "hozon",
+      "packageId": "network.awai.drive",
+      "sourceRevision": "42dba4804ebd20bc68862d44dd74d06f3aa1c1ef",
+      "tauriConf": "tauri/src-tauri/tauri.conf.json",
+      "ontologyPath": "osdk/ontology.json",
+      "ontologyCounts": {
+        "objects": 9,
+        "actions": 28,
+        "functions": 0
+      },
+      "operationsModule": null,
+      "descriptorPath": null,
+      "screens": [],
+      "pluginManifest": null,
+      "mcpManifest": null,
+      "bridgeModule": null,
+      "evidencePaths": [
+        "osdk/ontology.json@42dba4804ebd",
+        "tauri/src-tauri/tauri.conf.json@42dba4804ebd"
+      ]
+    },
+    {
+      "app": "yoro",
+      "repo": "network-awai/app-yoro",
+      "appId": "yoro",
+      "packageId": "network.awai.yoro",
+      "sourceRevision": "9c7b8528ce7e358bd3c98069bcecb9207e234392",
+      "tauriConf": "ui/src-tauri/tauri.conf.json",
+      "ontologyPath": "osdk/ontology.json",
+      "ontologyCounts": {
+        "objects": 6,
+        "actions": 6,
+        "functions": 0
+      },
+      "operationsModule": null,
+      "descriptorPath": null,
+      "screens": [],
+      "pluginManifest": null,
+      "mcpManifest": null,
+      "bridgeModule": null,
+      "evidencePaths": [
+        "osdk/ontology.json@9c7b8528ce7e",
+        "ui/src-tauri/tauri.conf.json@9c7b8528ce7e"
+      ]
+    },
+    {
+      "app": "fairu",
+      "repo": "network-awai/app-fairu",
+      "appId": "fairu",
+      "packageId": "network.awai.fairu",
+      "sourceRevision": "0bf873c2bcafbad3c2a2431dd446d5831f548353",
+      "tauriConf": "src-tauri/tauri.conf.json",
+      "ontologyPath": "osdk/ontology.json",
+      "ontologyCounts": {
+        "objects": 5,
+        "actions": 19,
+        "functions": 0
+      },
+      "operationsModule": null,
+      "descriptorPath": null,
+      "screens": [],
+      "pluginManifest": null,
+      "mcpManifest": null,
+      "bridgeModule": null,
+      "evidencePaths": [
+        "osdk/ontology.json@0bf873c2bcaf",
+        "src-tauri/tauri.conf.json@0bf873c2bcaf"
+      ]
+    },
+    {
+      "app": "kensaku",
+      "repo": "network-awai/app-kensaku",
+      "appId": "kensaku",
+      "packageId": "network.awai.kensaku",
+      "sourceRevision": "921b0cca3b9490fe7807cb2891bc145bc1b943fb",
+      "tauriConf": "src-tauri/tauri.conf.json",
+      "ontologyPath": "osdk/ontology.json",
+      "ontologyCounts": {
+        "objects": 6,
+        "actions": 5,
+        "functions": 0
+      },
+      "operationsModule": null,
+      "descriptorPath": null,
+      "screens": [],
+      "pluginManifest": null,
+      "mcpManifest": null,
+      "bridgeModule": null,
+      "evidencePaths": [
+        "osdk/ontology.json@921b0cca3b94",
+        "src-tauri/tauri.conf.json@921b0cca3b94"
+      ]
+    }
+  ],
+  "ontologyCatalog": {
+    "shashin": {
+      "objects": [
+        "Photo",
+        "PhotoMetadata",
+        "Album",
+        "AlbumItem",
+        "FaceGroup",
+        "FaceTag",
+        "Share",
+        "Edit"
+      ],
+      "actions": [
+        "import-photo",
+        "favorite-photo",
+        "unfavorite-photo",
+        "trash-photo",
+        "restore-photo",
+        "delete-photo",
+        "extract-photo-metadata",
+        "flag-fallback-date",
+        "correct-capture-date",
+        "create-album",
+        "rename-album",
+        "set-album-cover",
+        "delete-album",
+        "add-photo-to-album",
+        "remove-photo-from-album",
+        "create-face-group",
+        "link-face-group-to-person",
+        "hide-face-group",
+        "tag-face",
+        "untag-face",
+        "share-photo",
+        "share-album",
+        "revoke-share",
+        "apply-edit",
+        "revert-edit"
+      ],
+      "functions": []
+    },
+    "renrakusaki": {
+      "objects": [
+        "ContactIdentity",
+        "Organization",
+        "ContactGroup",
+        "TransmissionConsent",
+        "FollowRelationship",
+        "ContactShare"
+      ],
+      "actions": [
+        "create-contact-identity",
+        "update-contact-identity",
+        "grant-transmission-consent",
+        "revoke-transmission-consent",
+        "share-contact-identity",
+        "revoke-contact-share"
+      ],
+      "functions": []
+    },
+    "burauza": {
+      "objects": [
+        "BrowsingSession",
+        "BrowserTab",
+        "Bookmark",
+        "BookmarkFolder",
+        "DownloadArtifact",
+        "BrowsingHistoryEntry"
+      ],
+      "actions": [
+        "create-browsing-session",
+        "close-browsing-session",
+        "add-bookmark",
+        "cancel-download",
+        "create-bookmark-folder",
+        "clear-browsing-history"
+      ],
+      "functions": []
+    },
+    "memo": {
+      "objects": [
+        "Note",
+        "Checklist",
+        "ChecklistItem",
+        "Label",
+        "NoteShare",
+        "Reminder"
+      ],
+      "actions": [
+        "create-note",
+        "update-note",
+        "archive-note",
+        "share-note",
+        "set-reminder",
+        "pin-note"
+      ],
+      "functions": []
+    },
+    "ongaku": {
+      "objects": [
+        "Artist",
+        "Album",
+        "Track",
+        "Playlist",
+        "PlaybackSession",
+        "LibraryGrant"
+      ],
+      "actions": [
+        "register-artist",
+        "catalog-album",
+        "create-playlist",
+        "start-playback-session",
+        "grant-library-access",
+        "revoke-library-grant"
+      ],
+      "functions": []
+    },
+    "yotei": {
+      "objects": [
+        "CalendarEvent",
+        "ScheduleProposal",
+        "ReminderRule",
+        "CalendarAttendee",
+        "CalendarResource",
+        "OverlapCheck",
+        "Calendar",
+        "RecurrenceRule",
+        "CalendarShare"
+      ],
+      "actions": [
+        "save-calendar-event",
+        "propose-schedule-change",
+        "confirm-schedule-proposal",
+        "set-reminder-rule",
+        "add-calendar-attendee",
+        "assign-calendar-resource",
+        "check-event-overlap",
+        "create-calendar",
+        "update-calendar",
+        "delete-calendar",
+        "update-calendar-event",
+        "delete-calendar-event",
+        "set-recurrence-rule",
+        "update-recurrence-rule",
+        "delete-recurrence-rule",
+        "respond-to-invitation",
+        "update-calendar-attendee",
+        "remove-calendar-attendee",
+        "share-calendar",
+        "update-calendar-share",
+        "revoke-calendar-share",
+        "delete-calendar-share",
+        "withdraw-schedule-proposal",
+        "delete-reminder-rule",
+        "update-calendar-resource",
+        "release-calendar-resource",
+        "delete-overlap-check"
+      ],
+      "functions": []
+    },
+    "chosei": {
+      "objects": [
+        "ChoseiRequest",
+        "CandidateSlot",
+        "Availability",
+        "ChoseiParticipant",
+        "ChoseiDecision",
+        "ChoseiInvitation"
+      ],
+      "actions": [
+        "create-chosei-request",
+        "add-candidate-slot",
+        "answer-availability",
+        "decide-chosei-slot",
+        "send-chosei-invitation",
+        "cancel-chosei-request"
+      ],
+      "functions": []
+    },
+    "bunsho": {
+      "objects": [
+        "BunshoDocument",
+        "DocumentGateway",
+        "TransactionalStorage",
+        "KotobaSform",
+        "CrossHostSession",
+        "ValidationEvidence"
+      ],
+      "actions": [
+        "create-bunsho-document",
+        "promote-document-to-draft",
+        "initiate-cross-host-transfer",
+        "run-form-validation",
+        "archive-storage-backup"
+      ],
+      "functions": []
+    },
+    "otegami": {
+      "objects": [
+        "MailRouteRule",
+        "MailThread",
+        "MailDraft",
+        "OtehonVerificationRun",
+        "MailBinding",
+        "MailLabel"
+      ],
+      "actions": [
+        "create-mail-route-rule",
+        "archive-mail-thread",
+        "record-otehon-verification-run",
+        "create-mail-draft",
+        "bind-route-rule-to-component",
+        "create-mail-label"
+      ],
+      "functions": []
+    },
+    "hozon": {
+      "objects": [
+        "File",
+        "Folder",
+        "SharedSpace",
+        "Permission",
+        "Revision",
+        "Comment",
+        "EncryptedFileRecord",
+        "DeviceHost",
+        "SyncSnapshot"
+      ],
+      "actions": [
+        "upload-file",
+        "rename-file",
+        "move-file",
+        "star-file",
+        "view-file",
+        "trash-file",
+        "restore-file",
+        "delete-file",
+        "create-folder",
+        "rename-folder",
+        "trash-folder",
+        "restore-folder",
+        "create-shared-space",
+        "share-file",
+        "share-folder",
+        "add-shared-space-member",
+        "change-permission-role",
+        "unshare",
+        "upload-revision",
+        "restore-revision",
+        "add-comment",
+        "resolve-comment",
+        "delete-comment",
+        "seal-encrypted-file",
+        "revoke-encrypted-file",
+        "register-device-host",
+        "set-device-online",
+        "capture-sync-snapshot"
+      ],
+      "functions": []
+    },
+    "yoro": {
+      "objects": [
+        "Space",
+        "Member",
+        "Message",
+        "Thread",
+        "Mention",
+        "Reaction"
+      ],
+      "actions": [
+        "create-space",
+        "post-message",
+        "edit-message",
+        "archive-space",
+        "add-reaction",
+        "start-thread"
+      ],
+      "functions": []
+    },
+    "fairu": {
+      "objects": [
+        "SourceProvider",
+        "Volume",
+        "Folder",
+        "Entry",
+        "Grant"
+      ],
+      "actions": [
+        "register-source-provider",
+        "deactivate-source-provider",
+        "mount-volume",
+        "eject-volume",
+        "create-folder",
+        "rename-folder",
+        "trash-folder",
+        "restore-folder",
+        "delete-folder",
+        "index-entry",
+        "rename-entry",
+        "move-entry",
+        "copy-entry",
+        "trash-entry",
+        "restore-entry",
+        "delete-entry",
+        "link-entry-to-hozon-file",
+        "grant-folder-access",
+        "revoke-grant"
+      ],
+      "functions": []
+    },
+    "kensaku": {
+      "objects": [
+        "SearchQuery",
+        "Document",
+        "SearchIndex",
+        "RankingSignal",
+        "SearchHistory",
+        "SearchPath"
+      ],
+      "actions": [
+        "create-search-query",
+        "index-document",
+        "update-ranking-signal",
+        "define-search-path",
+        "delete-search-history"
+      ],
+      "functions": []
+    }
+  }
+}
