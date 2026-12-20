@@ -10,7 +10,7 @@ device workflows.
   and extracted partitions.
 - `audit-archives.py` and `audit-archives10.py` validate tar archive inventories.
 - `make-ota-media.py` populates and verifies a FAT32 OTA media image.
-- `check-loopback.py` exercises OTA feed range validation over loopback.
+- `tests/fixtures/check-loopback.py.txt` preserves the historical loopback range test as source data for the parser test. Use the sign-publish OSDK Action for feed operations.
 
 The original archived copies and SHA-256 manifests remain under
 `/Volumes/Extreme SSD/Orca-Awai-artifacts/awai-home-cleanup-1375-archive/`.
