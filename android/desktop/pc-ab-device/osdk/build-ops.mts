@@ -351,12 +351,15 @@ except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
  * that already has IMAGES/).
  */
 export const STAGE_TARGET_FILES_STEP = PRELUDE_PY + String.raw`
+import stat
 ENTRY = r"(SYSTEM(?:/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)/(app|priv-app)/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.apk"
-PROP_KEY = r"ro\.([a-z_]+\.)?build\.(version\.incremental|fingerprint|description|display\.id)"
+PROP_KEY = r"ro\.([a-z_]+\.)?build\.(version\.incremental|fingerprint|description|display\.id|date\.utc)"
+PRESERVED_IMAGES = ("boot.img", "vendor_boot.img", "super_empty.img", "unsparse_super_empty.img")
 try:
-    prev = host_path(a["previousTargetFiles"], "previousTargetFiles")
-    if sha256_file(prev) != a["previousSha256"]:
-        raise ValueError("previous target-files digest mismatch")
+    has_zip = bool(a.get("previousTargetFiles"))
+    has_tree = bool(a.get("previousTree"))
+    if has_zip == has_tree:
+        raise ValueError("give exactly one of previousTargetFiles or previousTree")
     tree = host_path(a["tree"], "tree")
     if os.path.exists(tree):
         raise ValueError("tree already exists")
@@ -368,19 +371,75 @@ try:
             raise ValueError("invalid replacement " + str(r.get("entry")))
         if sha256_file(host_path(r["source"], "replacement source")) != r["sha256"]:
             raise ValueError("replacement digest mismatch: " + r["entry"])
-    with zipfile.ZipFile(prev) as z:
-        for name in z.namelist():
-            if name.startswith("/") or ".." in name.split("/"):
-                raise ValueError("unsafe entry in previous target-files: " + name)
-        kept = [n for n in z.namelist() if not n.startswith("IMAGES/")]
-        z.extractall(tree, members=kept)
-        images_dropped = len(z.namelist()) - len(kept)
+    images_preserved = []
+    if has_tree:
+        prev_tree = host_path(a["previousTree"], "previousTree")
+        if not os.path.isdir(prev_tree) or not os.path.isfile(os.path.join(prev_tree, "META/misc_info.txt")):
+            raise ValueError("previousTree is not a target-files tree")
+        boot_img = os.path.join(prev_tree, "IMAGES/boot.img")
+        if not os.path.isfile(boot_img) or sha256_file(boot_img) != a["previousBootSha256"]:
+            raise ValueError("previousTree boot.img digest mismatch")
+        os.makedirs(tree)
+        for name in sorted(os.listdir(prev_tree)):
+            if name == "IMAGES":
+                continue
+            src_entry = os.path.join(prev_tree, name)
+            dst_entry = os.path.join(tree, name)
+            if os.path.islink(src_entry):
+                os.symlink(os.readlink(src_entry), dst_entry)
+            elif os.path.isdir(src_entry):
+                shutil.copytree(src_entry, dst_entry, symlinks=True)
+            else:
+                shutil.copy2(src_entry, dst_entry)
+        prev_images = os.path.join(prev_tree, "IMAGES")
+        images_dropped = 0
+        if os.path.isdir(prev_images):
+            dst_images = os.path.join(tree, "IMAGES")
+            os.makedirs(dst_images)
+            for name in sorted(os.listdir(prev_images)):
+                src_img = os.path.join(prev_images, name)
+                if name in PRESERVED_IMAGES and os.path.isfile(src_img):
+                    shutil.copy2(src_img, os.path.join(dst_images, name))
+                    images_preserved.append(name)
+                else:
+                    images_dropped += 1
+    else:
+        prev = host_path(a["previousTargetFiles"], "previousTargetFiles")
+        if sha256_file(prev) != a["previousSha256"]:
+            raise ValueError("previous target-files digest mismatch")
+        os.makedirs(tree)
+        images_dropped = 0
+        with zipfile.ZipFile(prev) as z:
+            for info in z.infolist():
+                name = info.filename
+                if name.startswith("/") or ".." in name.split("/"):
+                    raise ValueError("unsafe entry in previous target-files: " + name)
+                if name.startswith("IMAGES/"):
+                    images_dropped += 1
+                    continue
+                target = os.path.join(tree, name)
+                mode = info.external_attr >> 16
+                if stat.S_ISLNK(mode):
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                    if os.path.lexists(target):
+                        os.unlink(target)
+                    os.symlink(z.read(info).decode("utf-8"), target)
+                elif info.is_dir():
+                    os.makedirs(target, exist_ok=True)
+                else:
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                    with z.open(info) as src, open(target, "wb") as dst:
+                        shutil.copyfileobj(src, dst, 1 << 20)
+                    if mode & 0o777:
+                        os.chmod(target, mode & 0o777)
     replaced = []
     for r in reps:
         dst = os.path.join(tree, r["entry"])
         if not os.path.isfile(dst):
             raise ValueError("entry not in previous target-files: " + r["entry"])
         before = sha256_file(dst)
+        if os.path.islink(dst):
+            os.unlink(dst)
         shutil.copyfile(r["source"], dst)
         if sha256_file(dst) != r["sha256"]:
             raise ValueError("copy digest mismatch: " + r["entry"])
@@ -394,32 +453,102 @@ try:
                 old = line.strip().split("=", 1)[1]
         if not (old and old.isdigit() and new.isdigit() and int(new) > int(old)):
             raise ValueError("the new incremental must be a larger number than %s" % old)
+        prop_candidates = sorted(set(
+            glob.glob(os.path.join(tree, "*/build.prop"))
+            + glob.glob(os.path.join(tree, "*/etc/build.prop"))
+            + [os.path.join(tree, p) for p in (
+                "SYSTEM/product/etc/build.prop",
+                "SYSTEM/system_ext/etc/build.prop",
+                "VENDOR/odm/etc/build.prop",
+                "VENDOR/odm_dlkm/etc/build.prop",
+            ) if os.path.isfile(os.path.join(tree, p))]
+        ))
         changed = []
-        for prop in sorted(glob.glob(os.path.join(tree, "*/build.prop")) + glob.glob(os.path.join(tree, "*/etc/build.prop"))):
+        for prop in prop_candidates:
             lines = open(prop, encoding="utf-8").read().split("\n")
             out = [l.replace(old, new) if re.match(PROP_KEY + "=", l) else l for l in lines]
             if out != lines:
                 open(prop, "w", encoding="utf-8").write("\n".join(out)); changed.append(os.path.relpath(prop, tree))
+        misc = os.path.join(tree, "META/misc_info.txt")
+        if os.path.isfile(misc):
+            m_lines = open(misc, encoding="utf-8").read().split("\n")
+            avb_keys = {"avb_%s_add_hashtree_footer_args" % p for p in ("system", "system_dlkm", "vendor", "vendor_dlkm")}
+            m_out = []
+            for l in m_lines:
+                if "=" in l:
+                    k, v = l.split("=", 1)
+                    if k in avb_keys:
+                        l = k + "=" + v.replace("/%s:user/release-keys" % old, "/%s:user/release-keys" % new)
+                m_out.append(l)
+            if m_out != m_lines:
+                open(misc, "w", encoding="utf-8").write("\n".join(m_out))
+        for derived in ("META/care_map.pb", "META/vbmeta_digest.txt"):
+            dp = os.path.join(tree, derived)
+            if os.path.lexists(dp):
+                os.unlink(dp)
         incremental = {"from": old, "to": new, "propFiles": changed}
-    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "imagesDropped": images_dropped, "replaced": replaced, "incremental": incremental})
+    symlinks = 0
+    for root, dirs, files in os.walk(tree, followlinks=False):
+        for n in dirs + files:
+            p = os.path.join(root, n)
+            if os.path.islink(p):
+                symlinks += 1
+    if not allow_any:
+        gad = __import__("pwd").getpwnam("gad")
+        os.lchown(tree, gad.pw_uid, gad.pw_gid)
+        os.chmod(tree, os.lstat(tree).st_mode | 0o700)
+        for root, dirs, files in os.walk(tree, followlinks=False):
+            for n in dirs:
+                p = os.path.join(root, n)
+                os.lchown(p, gad.pw_uid, gad.pw_gid)
+                if not os.path.islink(p):
+                    os.chmod(p, (os.lstat(p).st_mode & 0o7777) | 0o700)
+            for n in files:
+                p = os.path.join(root, n)
+                os.lchown(p, gad.pw_uid, gad.pw_gid)
+                if not os.path.islink(p):
+                    os.chmod(p, (os.lstat(p).st_mode & 0o7777) | 0o600)
+    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "symlinks": symlinks, "imagesPreserved": images_preserved, "imagesDropped": images_dropped, "replaced": replaced, "incremental": incremental})
 except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
 
-/** Packs a target-files tree into a zip (sorted, fixed timestamps; images stored), through a .partial file. */
+/** Packs a target-files tree into a zip (sorted, fixed timestamps; images stored; symlinks and empty dirs preserved), through a .partial file. */
 const PACK_TREE_PY = String.raw`
 def pack_tree(tree, out_zip):
+    import stat
     tmp = out_zip + ".partial"
     with zipfile.ZipFile(tmp, "w", allowZip64=True) as z:
-        for root, dirs, files in os.walk(tree):
+        for root, dirs, files in os.walk(tree, followlinks=False):
             dirs.sort()
-            for name in sorted(files):
+            files.sort()
+            rel_root = os.path.relpath(root, tree)
+            if rel_root != "." and not dirs and not files:
+                info = zipfile.ZipInfo(rel_root + "/", date_time=(2009, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_STORED
+                info.external_attr = (stat.S_IFDIR | (os.lstat(root).st_mode & 0o777)) << 16
+                z.writestr(info, b"")
+            for name in list(dirs):
+                full = os.path.join(root, name)
+                if os.path.islink(full):
+                    rel = os.path.relpath(full, tree)
+                    info = zipfile.ZipInfo(rel, date_time=(2009, 1, 1, 0, 0, 0))
+                    info.compress_type = zipfile.ZIP_STORED
+                    info.external_attr = (stat.S_IFLNK | 0o777) << 16
+                    z.writestr(info, os.readlink(full).encode("utf-8"))
+                    dirs.remove(name)
+            for name in files:
                 full = os.path.join(root, name); rel = os.path.relpath(full, tree)
                 info = zipfile.ZipInfo(rel, date_time=(2009, 1, 1, 0, 0, 0))
-                info.compress_type = zipfile.ZIP_STORED if rel.startswith("IMAGES/") else zipfile.ZIP_DEFLATED
-                info.external_attr = (os.stat(full).st_mode & 0xFFFF) << 16
-                with open(full, "rb") as src, z.open(info, "w", force_zip64=True) as dst:
-                    shutil.copyfileobj(src, dst, 1 << 20)
+                if os.path.islink(full):
+                    info.compress_type = zipfile.ZIP_STORED
+                    info.external_attr = (stat.S_IFLNK | 0o777) << 16
+                    z.writestr(info, os.readlink(full).encode("utf-8"))
+                else:
+                    info.compress_type = zipfile.ZIP_STORED if rel.startswith("IMAGES/") else zipfile.ZIP_DEFLATED
+                    info.external_attr = (os.lstat(full).st_mode & 0xFFFF) << 16
+                    with open(full, "rb") as src, z.open(info, "w", force_zip64=True) as dst:
+                        shutil.copyfileobj(src, dst, 1 << 20)
     os.replace(tmp, out_zip)
 def avb_blocks(data):
     """(header, auxiliary block, hash offset, signature offset, rollback index) of a SHA256_RSA4096 vbmeta image."""
@@ -493,14 +622,29 @@ try:
         open(pub, "w").write(pem)
         open(helper, "w").write(PLACEHOLDER_SIGNER); os.chmod(helper, 0o755)
         rehearsal_misc_info(misc, original, pub, helper, int(a["rollbackIndex"]))
+    images_dir = os.path.join(tree, "IMAGES")
+    add_missing = os.path.isdir(images_dir)
+    preserved = {}
+    if add_missing:
+        stale = [n for n in ("system.img", "system_dlkm.img", "vendor.img", "vendor_dlkm.img", "vbmeta.img") if os.path.exists(os.path.join(images_dir, n))]
+        if stale:
+            raise ValueError("IMAGES/ already contains generated images: " + ", ".join(stale))
+        for n in ("boot.img", "vendor_boot.img"):
+            p = os.path.join(images_dir, n)
+            if os.path.isfile(p):
+                preserved[n] = sha256_file(p)
     try:
-        rc, tail = logged([tool, tree], os.path.join(w, "add_img.log"), env=env)
+        cmd = [tool, "--add_missing", tree] if add_missing else [tool, tree]
+        rc, tail = logged(cmd, os.path.join(w, "add_img.log"), env=env)
     finally:
         if rehearsal:
             open(misc, "w").write(original)
         shutil.rmtree(tmp_dir, ignore_errors=True)
     if rc:
         finish({"ok": False, "error": "add_img_to_target_files exited %d" % rc, "logTail": tail, "avbMiscInfo": avb_lines})
+    for n, want in preserved.items():
+        if sha256_file(os.path.join(images_dir, n)) != want:
+            raise ValueError("preserved image changed during add_img_to_target_files: " + n)
     images = {os.path.basename(p): sha256_file(p) for p in sorted(glob.glob(os.path.join(tree, "IMAGES/*.img")))}
     if rehearsal:
         data = open(os.path.join(tree, "IMAGES/vbmeta.img"), "rb").read()
@@ -874,14 +1018,20 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
   "stage-target-files": {
     effect: "state-changing", stage: "target-files",
     params: {
-      previousTargetFiles: host("the previous RC's unsigned target-files zip"), previousSha256: digest("its SHA-256"),
+      previousTargetFiles: host("the previous RC's unsigned target-files zip", false), previousSha256: digest("its SHA-256", false),
+      previousTree: host("the previous RC's extracted target-files tree on disk (preserves symlinks and boot images)", false),
+      previousBootSha256: digest("previousTree IMAGES/boot.img SHA-256", false),
       tree: host("new staging tree (must not exist)"),
       replacements: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"PRODUCT/app/X/X.apk","source":"/home/gad/...","sha256":"..."}]' },
       incremental: { re: /^[0-9]{1,12}$/, doc: "new ro.build.version.incremental (larger than the previous)" },
     },
     impl: {
-      kind: "hosted", step: STAGE_TARGET_FILES_STEP, user: "gad", timeoutMs: 2 * 3600_000,
-      input: (p) => ({ previousTargetFiles: p.previousTargetFiles, previousSha256: p.previousSha256, tree: p.tree, replacements: JSON.parse(p.replacements), incremental: p.incremental }),
+      kind: "hosted", step: STAGE_TARGET_FILES_STEP, user: "root", timeoutMs: 2 * 3600_000,
+      input: (p) => ({
+        previousTargetFiles: p.previousTargetFiles, previousSha256: p.previousSha256,
+        previousTree: p.previousTree, previousBootSha256: p.previousBootSha256,
+        tree: p.tree, replacements: JSON.parse(p.replacements), incremental: p.incremental,
+      }),
     },
     replaces: ["stage1NN.py (per-RC scratch scripts on gad, RC 129-140)"],
   },
@@ -1126,6 +1276,14 @@ export function validateBuildAction(action: string, runId: string, given: Params
   const { params, reasons } = checkParams(spec.params, given);
   if (action === "stage-build-candidate" && params.mode === "stage" && params.otaLayout === "true" && !params.updaterFeed) {
     reasons.push("ota-layout-stage-needs-updaterFeed");
+  }
+  if (action === "stage-target-files") {
+    const hasZip = Boolean(params.previousTargetFiles || params.previousSha256);
+    const hasTree = Boolean(params.previousTree || params.previousBootSha256);
+    if (hasZip && hasTree) reasons.push("give-only-one-of-previousTargetFiles-or-previousTree");
+    else if (hasZip && (!params.previousTargetFiles || !params.previousSha256)) reasons.push("previousTargetFiles-needs-previousSha256");
+    else if (hasTree && (!params.previousTree || !params.previousBootSha256)) reasons.push("previousTree-needs-previousBootSha256");
+    else if (!hasZip && !hasTree) reasons.push("missing-previousTargetFiles-or-previousTree");
   }
   if (action === "add-img-to-target-files") {
     const rehearsal = params.vbmeta === "rehearsal-placeholder";

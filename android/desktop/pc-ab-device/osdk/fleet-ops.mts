@@ -674,7 +674,7 @@ def android_boot(qemu, name):
         finally:
             if proc.poll() is None: qmp.cmd("quit")
             proc.wait(timeout=60)
-    out = ["BOOT_COMPLETED=" + ("yes" if booted else "no"), "BOOT_SECONDS=%d" % int(time.time() - start)]
+    out = ["BOOT_COMPLETED=" + ("yes" if booted else "no"), "BOOT_SECONDS=%d" % int(time.time() - start), "QEMU_RC=" + str(proc.returncode)]
     out += ["BOOT_FAILURE=" + f for f in failures]
     out += ["UPDATER_CRASH=" + c for c in crashes]
     out += ["DIRECT_BOOT_CLUE=" + c for c in clues[:20]]
