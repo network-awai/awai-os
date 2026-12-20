@@ -148,6 +148,19 @@ export const launchObservations = defineLink({
   manyForeignKeyProperty:"sessionId",
 });
 
+export const screenSequence = defineObject({
+  apiName:"HomeScreenSequence",displayName:"Screen sequence",pluralDisplayName:"Screen sequences",
+  description:"One count-limited local MCP request. Only continuous position readbacks advance confirmed. Never restore or replay.",
+  primaryKeyPropertyApiName:"stepId",titlePropertyApiName:"target",
+  properties:{stepId:string,sessionId:string,target:string,direction:string,state:string,
+    requested:{type:"integer"},confirmed:{type:"integer"},startPx:{type:"integer",nullable:true},
+    lastPx:{type:"integer",nullable:true},inferenceStepId:string}
+});
+export const screenSequences=defineLink({
+  apiName:"session-screen-sequences",
+  one:{object:session,metadata:{apiName:"screenSequences"}},
+  toMany:{object:screenSequence,metadata:{apiName:"session"}},manyForeignKeyProperty:"sessionId"
+});
 export const screenEffect = defineObject({
   apiName: "HomeScreenEffect",
   displayName: "Screen Effect",

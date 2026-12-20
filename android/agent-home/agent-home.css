@@ -274,6 +274,12 @@
 .ms .ms-uri,.ms pre,.ms-record{background:var(--paper);padding:14px;border:1px solid var(--line);border-radius:14px;margin:14px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .ms pre{line-height:2;font-size:15px}
 .ms .ms-item{background:var(--paper);margin-top:8px;padding:14px}
+.ms-running{display:flex;align-items:center;gap:12px;border:1px solid var(--blue);border-radius:19px;background:var(--tint);padding:14px}
+.ms-running>div{min-width:0;flex:1;overflow-wrap:anywhere}
+.ms-running label{display:block;font-size:14px;margin-top:6px}
+.ms-running progress{display:block;width:100%;height:10px;margin-top:5px;accent-color:var(--blue)}
+.ms .ms-running button{min-height:48px;min-width:76px;background:var(--blue);color:var(--onPrimary,white)}
+.ms .ms-running button:focus-visible{outline:2px solid currentColor;outline-offset:-5px}
 .ms-confirm{padding:18px;border:1px solid var(--blue);border-radius:20px}
 .ms .ms-mobile{display:none}
 .ms-apps{overflow:auto;grid-column:2/-1;background:var(--paper);z-index:1}

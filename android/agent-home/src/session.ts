@@ -17,7 +17,11 @@ export type Asset = {
   document?: { pages: {title: string; body: string}[]; index: number };
 };
 type ScreenEffect = {stepId:string; sessionId:string; target:string; tool:string; before:string; after:string; height:string};
+type Sequence = {
+  direction:"up"|"down"; requested:number; confirmed:number; startPx?:number; lastPx?:number; height?:number;
+};
 type Request = {
+  sequence?:Sequence;
   toolLabel?:string;
   inferenceStepId?:string;
   readStepId?:string;
@@ -82,7 +86,8 @@ export function project(sessions: Session[], ports: Providers = {}) {
       title: s.title,
       lifetime: "webview",
       ...(s.saved ? {savedId:s.saved.savedId} : {}),
-      state: s.steps.some((r) => r.state === "pending") ? "needs-you" : "waiting",
+      state: s.steps.some((r) => r.state === "pending") ? "needs-you" :
+        s.steps.some((r) => r.state === "executing") ? "executing" : "waiting",
     })),
     HomeSessionResource: sessions.flatMap((s) => s.assets.map(({ body, document, web, origin, ...ref }) => ref)),
     HomeBrowserTarget:sessions.flatMap(s=>{
@@ -115,6 +120,11 @@ export function project(sessions: Session[], ports: Providers = {}) {
       foregroundEvidence:r.state!=="foreground" ? "none" : reportsVisibility(r.target)
         ? "signed-target" : screenReceipts.has(r) ? "signed-screen" : "none",
     }))),
+    HomeScreenSequence:sessions.flatMap(s=>s.steps.flatMap(r=>r.sequence?[{
+      sessionId:s.sessionId,stepId:r.stepId,target:r.target,state:r.state,inferenceStepId:r.inferenceStepId!,
+      direction:r.sequence.direction,requested:r.sequence.requested,confirmed:r.sequence.confirmed,
+      startPx:r.sequence.startPx,lastPx:r.sequence.lastPx
+    }]:[])),
     HomeScreenEffect: sessions.flatMap(s => s.effects.map(effect => ({...effect}))),
     HomeInferenceResult: sessions.flatMap(s=>s.steps.flatMap(r=>r.inference ?
       [{stepId:r.stepId,sessionId:s.sessionId,...resultRow(r.inference)}] : [])),
@@ -129,7 +139,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
       ...(r.resultBrowserId?{browserId:r.resultBrowserId}:{}),
       toolId:(r.operation==="page-request"?"read_pages":r.operation)+"."+r.target
     }])),
-    HomeSessionStep: sessions.flatMap((s) => s.steps.map(({inference,note,toolLabel,inferenceStepId,readStepId,resultBrowserId,...r}) => r)),
+    HomeSessionStep: sessions.flatMap((s) => s.steps.map(({sequence,inference,note,toolLabel,inferenceStepId,readStepId,resultBrowserId,...r}) => r)),
   };
 }
 function step(s: Session, operation: string, target: string, state = "done") {
@@ -353,18 +363,85 @@ export function askTools(s:Session,active:Session,prompt:string,apps:App[],suppo
   return true;
 }
 
+// Count comes only from the request. The model chooses direction and target
+// independently. A one-shot scroll is never used as a repeatable grant.
+export function proposeSequence(s:Session,app:App,apps:App[],support:AppSupport,direction:"up"|"down",count:number,source?:string) {
+  const plan=s.steps.at(-1);
+  if(!plan || plan.sessionId!==s.sessionId || plan.stepId!==source || plan.operation!=="plan" ||
+     plan.state!=="done" || plan.inference?.outcome!=="generated" || plan.inference.tokens<1 ||
+     s.steps.some(r=>r.state==="pending" || r.state==="executing")) return false;
+  const packet=launcherRpc(s,apps,{jsonrpc:"2.0",id:s.steps.length,method:"tools/call",
+    params:{name:toolName(app,"scroll_sequence"),arguments:{direction,count}}},support);
+  if(!("result" in packet) || packet.result.structuredContent?.appId!==app.appId) return false;
+  const r=step(s,"scroll_sequence",app.appId,"pending");
+  r.inferenceStepId=plan.stepId;
+  r.toolLabel=app.label;
+  r.sequence={direction,requested:count,confirmed:0};
+  r.expiresAt=Date.now()+30000;
+  return true;
+}
+
+export function startSequence(s:Session,id:string,active:Session,apps:App[],available:ReadonlySet<string>) {
+  const r=s.steps.find(t=>t.stepId===id && t.sessionId===s.sessionId && t.operation==="scroll_sequence");
+  if (!r?.sequence || r.state!=="pending" || active!==s) return;
+  r.state="expired";
+  if (!r.expiresAt || r.expiresAt<=Date.now() || r!==s.steps.at(-1)) return;
+  const seq=r.sequence, selected=s.selected;
+  const matches=(list:App[],set:ReadonlySet<string>)=>{
+    const names=appsFor(list).filter(a=>a.label===r.toolLabel || a.appId===r.target);
+    return names.length===1 && names[0].appId===r.target && names[0].label===r.toolLabel && set.has(r.target);
+  };
+  if(!matches(apps,available)) {r.state="unavailable";return;}
+  r.state="executing";
+  const deadline=Date.now()+9000;
+  let expected=0;
+  function end(state:"stopped"|"failed"|"done") {
+    if(r!.state!=="executing") return;
+    r!.state=state;
+    const summary=state==="done" ? "スクロールが完了しました。" :
+      state==="stopped" ? "続きの操作を止めました。" : "移動を確認できなかったため、ここで止めました。";
+    s.turns.push({by:"assistant",text:summary+" "+seq.confirmed+" / "+seq.requested+" 回を確認"+
+      (seq.confirmed ? " · "+seq.startPx+" → "+seq.lastPx+" px" : "")});
+  }
+  return {target:r.target,direction:seq.direction,count:seq.requested,stop:()=>end("stopped"),
+    accept(index:number,raw:string|null,current:Session,list:App[],set:ReadonlySet<string>) {
+      if(r.state!=="executing") return false;
+      if(current!==s || selected!==s.selected || r!==s.steps.at(-1) || Date.now()>=deadline ||
+          !matches(list,set) || index!==expected || index>seq.requested) { end("failed");return false; }
+      expected++;
+      if (index===0 && raw===null) return true;
+      try {
+        if(!raw || index===0 || raw.length>1024) throw Error();
+        const p=JSON.parse(raw);
+        const {before,after,height}=p;
+        const delta=(after-before)*(seq.direction==="down"?1:-1);
+        if (p.target!==r.target || p.direction!==seq.direction || p.index!==index || p.tool!==r.operation ||
+            ![before,after,height].every(v=>Number.isSafeInteger(v) && v>=0) ||
+            height>32768 || delta<=0 || delta>Math.floor(height*3/4) ||
+            (index>1 && (seq.lastPx!==before || seq.height!==height))) throw Error();
+        seq.startPx??=before;
+        seq.height=height;
+        seq.lastPx=after;
+        seq.confirmed=index;
+        if(index===seq.requested) end("done");
+        return true;
+      } catch {end("failed");return false;}
+    }
+  };
+}
+
 export function proposeScroll(s: Session, app: App, tool: "scroll_down" | "scroll_up") {
   const r = step(s, tool, app.appId, "pending");
   r.expiresAt = Date.now() + 30000;
 }
 
 export function isScroll(r: Request) {
-  return r.operation === "scroll_down" || r.operation === "scroll_up";
+  return r.operation === "scroll_down" || r.operation === "scroll_up" || r.operation==="scroll_sequence";
 }
 
 // Consume one explicit gesture. Only trust a signed, correlated response from the native port.
 export function requestScroll(s: Session, id: string, apps: App[], active: Session) {
-  const r = s.steps.find(x => x.stepId === id && x.sessionId === s.sessionId && isScroll(x) && x.state === "pending");
+  const r = s.steps.find(x => x.stepId === id && x.sessionId === s.sessionId && isScroll(x) && !x.sequence && x.operation!=="scroll_sequence" && x.state === "pending");
   if (!r || s !== active) return;
   r.state = "expired";
   if (!r.expiresAt || r.expiresAt <= Date.now()) return;

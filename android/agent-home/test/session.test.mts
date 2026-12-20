@@ -1699,3 +1699,76 @@ test("missing screen provider, pinned app, stale and late results never accept a
     assert.equal(project([s]).HomeLaunchObservation[0].foregroundEvidence,"none");
   }
 });
+
+import {startSequence} from "../src/session.ts";
+import {HomeScreenSequence} from "../src/ontology.ts";
+
+function sequenceProposal(input="AwaiReader の画面を下に3回スクロールして",available=screens,metadata:unknown=classification) {
+  const s=create("sequence");
+  beginPlan(s,input);
+  const plan=preparePlan(input,scrollApps,screens);
+  const request=deviceRequest(s,"plan",input,()=>{});
+  const reply="DOWN TargetApp";
+  request.resolve(request.id,reply,metadata);
+  const route=applyPlan(s,s,undefined,input,plan.resolve(reply,scrollApps),scrollApps,screens,
+    new Set(),available,request.record.stepId);
+  const record=s.steps.at(-1)!;
+  return {s,record,route,start:()=>startSequence(s,record.stepId,s,scrollApps,screens)};
+}
+function movement(index:number,patch:Record<string,unknown>={}) {
+  return JSON.stringify({target:reader.appId,tool:"scroll_sequence",index,direction:"down",
+    before:(index-1)*30,after:index*30,height:40,...patch});
+}
+test("a requested distance produces one proposal with separately verified local movements",async()=>{
+  const {s,record,route,start}=sequenceProposal();
+  assert.equal(route,"pending");
+  assert.equal(record.sequence?.confirmed,0);
+  assert.equal(requestScroll(s,record.stepId,scrollApps,s),undefined);
+  assert.equal(startSequence(s,record.stepId,create("other"),scrollApps,screens),undefined);
+  const action=start()!;
+  assert.equal(project([s]).HomeSession[0].state,"executing");
+  assert.equal(start(),undefined);
+  assert.ok(action.accept(0,null,s,scrollApps,screens));
+  for(let i=1;i<=3;i++){
+    assert.ok(action.accept(i,movement(i),s,scrollApps,screens));
+    assert.equal(record.sequence?.confirmed,i);
+    assert.equal(record.state,i===3?"done":"executing");
+  }
+  assert.ok(!action.accept(4,movement(4),s,scrollApps,screens));
+  assert.equal(start(),undefined);
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+  const rows=(await client(HomeScreenSequence).fetchPage()).data;
+  assert.deepEqual(rows.map(r=>[r.inferenceStepId,r.state,r.confirmed,r.lastPx]),[[s.steps[0].stepId,"done",3,90]]);
+});
+test("invalid, unsupported or unauthenticated sequences never degrade to a single move",()=>{
+  for(const input of ["下に6回スクロールして","下に-2回スクロールして","下に3回スクロールしないで","下に2回スクロールしてから上に戻る"])
+    assert.equal(sequenceProposal("AwaiReader を"+input).route,"ignored");
+  assert.equal(sequenceProposal("AwaiReader を下に１回スクロールして").record.operation,"scroll_down");
+  const denied=sequenceProposal();
+  assert.ok(answer(denied.s,denied.record.stepId,false,scrollApps,()=>assert.fail()));
+  assert.equal(denied.start(),undefined);
+  assert.equal(sequenceProposal(undefined,new Set()).route,"ignored");
+  assert.equal(sequenceProposal(undefined,screens,null).route,"ignored");
+  const {start,record}=sequenceProposal();
+  record.expiresAt=1;
+  assert.equal(start(),undefined);
+  assert.equal(record.state,"expired");
+});
+test("stop, provider or session changes, gaps and invalid effects prevent subsequent moves",()=>{
+  for(const reason of ["stop","session","provider","rename","repeat","gap","direction","jump","stuck","resize","target","tool"]){
+    const {s,record,start}=sequenceProposal();
+    const action=start()!;
+    assert.ok(action.accept(0,null,s,scrollApps,screens));
+    assert.ok(action.accept(1,movement(1),s,scrollApps,screens));
+    if(reason==="stop")action.stop();
+    const patch=reason==="gap"?{before:31}:reason==="direction"?{direction:"up"}:
+      reason==="jump"?{after:61}:reason==="stuck"?{after:30}:reason==="resize"?{height:42}:
+      reason==="target"?{target:"network.awai.other"}:reason==="tool"?{tool:"scroll_down"}:{};
+    assert.equal(action.accept(reason==="repeat"?1:2,movement(2,patch),reason==="session"?create("other"):s,
+      reason==="rename"?[{...reader,label:"Changed"}]:scrollApps,reason==="provider"?new Set():screens),false,reason);
+    assert.equal(record.state,reason==="stop"?"stopped":"failed",reason);
+    assert.equal(record.sequence?.confirmed,1);
+    assert.ok(!action.accept(2,movement(2),s,scrollApps,screens));
+    assert.equal(start(),undefined);
+  }
+});

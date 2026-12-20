@@ -26,7 +26,7 @@ import {
   appsFor,
   observe,
   browse,
-  deviceRequest, turnResource, openTurnResource, pageBy, requestPages, requestScroll, isScroll,
+  deviceRequest, turnResource, openTurnResource, pageBy, requestPages, requestScroll, isScroll, startSequence,
   type DeviceOperation,
   type DevicePort,
   type App,
@@ -41,7 +41,9 @@ declare global {
     awaiModelState?: (id:string, state:unknown)=>void;
     awaiLaunchResult?: (id:string, pkg:string, state:string)=>void;
     awaiScreenResult?: (id: string, raw: string | null) => void;
-    AwaiAppPages?: { supportsScreen?(name: string): boolean; scroll(name:string,id:string,tool:string):void; supports(name: string): boolean; read(name: string, id: string): void };
+    awaiSequenceProgress?: (id:string,index:number,raw:string|null)=>boolean;
+    AwaiAppPages?: { supportsSequence?(name:string):boolean; scrollSequence?(name:string,id:string,direction:string,count:number):void;
+      stopSequence?(id:string):void; supportsScreen?(name: string): boolean; scroll(name:string,id:string,tool:string):void; supports(name: string): boolean; read(name: string, id: string): void };
     awaiPageResult?: (id: string, raw: string | null) => void;
     awaiSessionResult?: (id: string, value: string | null, metadata?:unknown) => void;
   }
@@ -147,7 +149,7 @@ function AvailableOperations({ sessionId }: { sessionId: string }) {
 }
 const states: Record<string, string> = {
   "read-requested": "ページの読み込みを依頼",
-  pending: "確認待ち", executing: "移動を確認中",
+  stopped: "停止", pending: "確認待ち", executing: "移動を確認中",
   expired: "期限切れ",
   denied: "取りやめ",
   failed: "失敗",
@@ -169,7 +171,7 @@ const ops: Record<string, string> = {
   plan: "Manimani に操作を依頼",
   browse: "ページを表示",
   write: "メモ作成",
-  launch: "アプリ起動", scroll_down: "下へスクロール", scroll_up: "上へスクロール",
+  scroll_sequence:"連続スクロール", launch: "アプリ起動", scroll_down: "下へスクロール", scroll_up: "上へスクロール",
   close: "パネルを閉じる",
 };
 export function SessionHome({ actions, snapshot }: { actions: HomeActions; snapshot: HostSnapshot }) {
@@ -247,6 +249,67 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const pagesPort = window.AwaiAppPages;
   const pageApps = new Set(catalog.filter(t=>t.name==="read_pages."+t.appId).map(t=>t.appId));
   const screenApps = new Set(catalog.filter(t=>t.name==="scroll_down."+t.appId).map(t=>t.appId));
+  const sequenceApps=new Set(catalog.filter(t=>t.name==="scroll_sequence."+t.appId).map(t=>t.appId));
+  const latestSequence=useRef(sequenceApps);
+  latestSequence.current=sequenceApps;
+  const stop=useRef<(()=>void)|null>(null);
+  const running=s.steps.find(r=>r.sequence && r.state==="executing");
+  const stopButton=useRef<HTMLButtonElement>(null);
+  useLayoutEffect(()=>{
+    if (running) stopButton.current?.focus({preventScroll:true});
+  },[running]);
+  useLayoutEffect(()=>{
+    const interrupt=()=>stop.current?.();
+    window.addEventListener("blur",interrupt);
+    document.addEventListener("visibilitychange",interrupt);
+    return ()=>{
+      interrupt();
+      window.removeEventListener("blur",interrupt);
+      document.removeEventListener("visibilitychange",interrupt);
+    };
+  },[s,asset,page,menu,log,target?.page]);
+  function runSequence(stepId:string) {
+    if (!pagesPort?.scrollSequence || !pagesPort.stopSequence || busy || stop.current ||
+        window.awaiScreenResult || document.hidden || !document.hasFocus()) return;
+    const action=startSequence(s,stepId,book.items[0],latestApps.current,latestSequence.current);
+    if(!action) { refresh();return; }
+    const id=crypto.randomUUID();
+    const timer=window.setTimeout(()=>finish(id,null),9000);
+    const closeRun=()=>{
+      if (stop.current!==interrupt) return;
+      stop.current=null;
+      window.clearTimeout(timer);
+      if (window.awaiScreenResult===finish) delete window.awaiScreenResult;
+      if (window.awaiSequenceProgress===progress) delete window.awaiSequenceProgress;
+      try { pagesPort.stopSequence?.(id); } catch { /* no continuation without a live callback */ }
+      setBusy(false);
+      refresh();
+    };
+    const interrupt=()=>{action.stop();closeRun();};
+    const check=(index:number,raw:string|null)=>{
+      if (document.hidden || !document.hasFocus()) {interrupt();return false;}
+      return action.accept(index,raw,book.items[0],latestApps.current,latestSequence.current);
+    };
+    function progress(token:string,index:number,raw:string|null) {
+      if(token!==id || stop.current!==interrupt) return false;
+      const ok=check(index,index<action!.count?raw:null);
+      if(!ok) closeRun();
+      else refresh();
+      return ok;
+    }
+    function finish(token:string,raw:string|null) {
+      if(token!==id || stop.current!==interrupt) return;
+      check(action!.count,raw);
+      closeRun();
+    }
+    stop.current=interrupt;
+    window.awaiSequenceProgress=progress;
+    window.awaiScreenResult=finish;
+    setBusy(true);
+    try { pagesPort.scrollSequence(action.target,id,action.direction,action.count); }
+    catch { finish(id,null); }
+    refresh();
+  }
   const latestReadable=useRef(pageApps);
   latestReadable.current=pageApps;
   function suggest(app:App, operation:ProviderTool) {
@@ -409,7 +472,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           s.turns.push({by:"assistant",text:"指定の文書やリンクを確認できません。Web の一覧から選んでください。"});
         } else {
           const previous=s.turns.length;
-          const route = applyPlan(s, book.items[0], selected, input, value, latestApps.current, screenApps, pageApps);
+          const route = applyPlan(s, book.items[0], selected, input, value, latestApps.current, screenApps, pageApps,
+            requestedVersion===selectionVersion.current ? latestSequence.current : new Set(),request.record.stepId);
           const reply=s.turns[previous];
           const evidence=request.record.inference;
           if (evidence && reply?.by==="assistant" && reply.text===value.trim()) reply.generatedBy=describeResult(evidence);
@@ -496,6 +560,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   useEffect(() => {
     const w = window as any;
     const back = () => {
+      if (stop.current) {stop.current();return true;}
       if (document.querySelector(".ms-picker[open]")) {
         document.querySelector<HTMLDialogElement>(".ms-picker[open]")?.close();
         return true;
@@ -515,7 +580,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if (e.key === "Escape") back();
     };
     w.awaiSessionBack = back;
-    w.awaiSessionHome = () => go("chat");
+    w.awaiSessionHome = () => {stop.current?.();go("chat");};
     window.addEventListener("keydown", key);
     return () => {
       delete w.awaiSessionBack;
@@ -526,6 +591,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   function select(id?: string) {
     const next = id ? book.items.find((a) => a.sessionId === id) : create("home-" + book.next++);
     if (!next) return;
+    if (next!==s) stop.current?.();
     if (next!==s && s.review?.status==="requested") s.review.status="stale";
     if (next!==s) {collapse(undefined);leavePageNotes(s);navigation.current?.abort();setAttached([]);}
     if (next !== s)
@@ -821,6 +887,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       <button type="button" disabled={busy || !pageApps.has(r.target)}
                         onClick={()=>readPages(r.stepId,r.target,"direct")}>今回だけ読み込む</button>
                     </div>
+                  ) : r.sequence ? (
+                    <div key={r.stepId} className="ms-confirm">
+                      <strong>{r.toolLabel} を{r.sequence.direction==="down"?"下":"上"}に {r.sequence.requested} 回スクロールしますか？</strong>
+                      <p>{r.target} · 表示中の一覧だけを動かします。途中で停止できます。</p>
+                      <button type="button" onClick={()=>{answer(s,r.stepId,false,apps,actions.launch);refresh();}}>やめる</button>
+                      <button type="button" disabled={busy || !sequenceApps.has(r.target)}
+                        onClick={()=>runSequence(r.stepId)}>スクロールを開始</button>
+                    </div>
                   ) : isScroll(r) ? (
                     <div key={r.stepId} className="ms-confirm">
                       <strong>{apps.find(a => a.appId === r.target)?.label} を{r.operation === "scroll_down" ? "下" : "上"}にスクロールしますか？</strong>
@@ -895,7 +969,17 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   </div>
                   <button type="button" aria-label="引用を外す" onClick={()=>setAttached([])}><I k="close"/></button>
                 </div>}
-                <form
+                {running?.sequence ? (
+                  <div className="ms-running">
+                    <div>
+                      <strong>{running.toolLabel} を{running.sequence.direction==="down"?"下":"上"}にスクロール中</strong>
+                      <label>確認済み {running.sequence.confirmed} / {running.sequence.requested} 回
+                        <progress value={running.sequence.confirmed} max={running.sequence.requested}/>
+                      </label>
+                    </div>
+                    <button type="button" ref={stopButton} onClick={()=>stop.current?.()}>停止</button>
+                  </div>
+                ) : <form
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (busy || !loaded || !draft.trim()) return;
@@ -976,9 +1060,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   <button disabled={!draft.trim() || !loaded || busy || stale} aria-label="送信">
                     <I k="arrow" />
                   </button>
-                </form>
+                </form>}
                 <small role="status">
-                  {busy
+                  {running ? "戻るキーや会話の切り替えでも停止します" : busy
                     ? navigation.current ? "文書の取得を確認中です…" : "営に依頼中です…"
                     : citation ? "選んだ引用と質問のみ · 回答からの操作なし"
                     : folded && turnAvailable ? "操作対象を選択中 · 本文を渡すには「引用」" : turnAvailable
@@ -1020,6 +1104,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     {s.steps.map((r) => (
                       <div className="ms-record" key={r.stepId}>
                         {ops[r.operation]}{s.citations.filter(c=>c.stepId===r.stepId).map(c=><small key={c.stepId+c.slot}>{c.slot}　{({recent:"直近の会話",turn:"メッセージ",file:"ファイル",browser:"ページ"})[c.kind]} · {c.excerpt==="true"?"一部":"全文"}</small>)}
+                        {r.sequence && <small>{r.sequence.direction==="down"?"下":"上"}へ · {r.sequence.confirmed} / {r.sequence.requested} 回
+                          {r.sequence.confirmed>0 && " · "+r.sequence.startPx+" → "+r.sequence.lastPx+" px"}</small>}
                         {r.inference && <small>{describeResult(r.inference)}</small>}
                         <small>
                           {r.operation === "observe" ? "端末内" : r.target} · {states[r.state]}

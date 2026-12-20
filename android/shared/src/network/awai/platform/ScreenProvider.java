@@ -8,6 +8,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.ResultReceiver;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.View;
@@ -49,23 +50,69 @@ public class ScreenProvider extends ContentProvider {
         if (!homePackage().equals(caller) || !SessionPublishers.trusted(getContext(), caller)
             || !"mcp".equals(method) || request == null || request.length() > 1024
             || Looper.myLooper() == Looper.getMainLooper() || !busy.compareAndSet(false, true)) return null;
-        CompletableFuture<int[]> readback = new CompletableFuture<>();
         try {
             JSONObject rpc = new JSONObject(request), params = rpc.getJSONObject("params");
             String id = rpc.getString("id"), tool = params.getString("name");
-            int direction = "scroll_down".equals(tool) ? 1 : "scroll_up".equals(tool) ? -1 : 0;
-            if (direction == 0 || rpc.length() != 4 || params.length() != 2
-                || !id.matches("[a-f0-9-]{36}") || !"2.0".equals(rpc.getString("jsonrpc"))
-                || !"tools/call".equals(rpc.getString("method")) || params.getJSONObject("arguments").length() != 0)
-                return null;
-            long deadline = SystemClock.elapsedRealtime() + 3000;
+            JSONObject args = params.getJSONObject("arguments");
+            if (rpc.length() != 4 || params.length() != 2 || !id.matches("[a-f0-9-]{36}")
+                || !"2.0".equals(rpc.getString("jsonrpc")) || !"tools/call".equals(rpc.getString("method"))) return null;
+            boolean sequence = "scroll_sequence".equals(tool);
+            int count = 1;
+            String move = tool;
+            ResultReceiver controller = null;
+            if (sequence) {
+                if (extras == null || args.length() != 2 || !(args.get("count") instanceof Integer)) return null;
+                count = args.getInt("count");
+                controller = extras.getParcelable("controller");
+                if (controller == null || count < 2 || count > 5) return null;
+                move = "scroll_" + args.getString("direction");
+            } else if (args.length() != 0) return null;
+            int direction = "scroll_down".equals(move) ? 1 : "scroll_up".equals(move) ? -1 : 0;
+            if (direction == 0) return null;
+            long deadline = SystemClock.elapsedRealtime() + (sequence ? 8000 : 3000);
+            WebView view = surface.get();
+            int[] pos = null;
+            for (int index = 0; index < count; index++) {
+                if (sequence && !current(controller, index, pos, deadline)) return null;
+                pos = move(view, direction, pos, deadline);
+                if (pos == null) return null;
+            }
+            JSONObject effect = new JSONObject().put("target",getContext().getPackageName()).put("tool",tool)
+                .put("before",pos[0]).put("after",pos[1]).put("height",pos[2]);
+            if (sequence) effect.put("index",count).put("direction",args.getString("direction"));
+            Bundle out = new Bundle();
+            out.putString("jsonrpc",new JSONObject().put("jsonrpc","2.0").put("id",id)
+                .put("result",new JSONObject().put("structuredContent",effect)
+                .put("content",new org.json.JSONArray())).toString());
+            return out;
+        } catch (Exception unavailable) { return null; }
+        finally { busy.set(false); }
+    }
+
+    // A fresh one-use reply channel for every boundary. No screen contents.
+    // Only the provider thread waits. Neither application's UI thread blocks.
+    private static boolean current(ResultReceiver controller, int index, int[] previous, long deadline) throws Exception {
+        CompletableFuture<Boolean> answer = new CompletableFuture<>();
+        Bundle data = new Bundle();
+        if (previous != null) data.putIntArray("position", previous);
+        data.putParcelable("reply", new ResultReceiver(new Handler(Looper.getMainLooper())) {
+            @Override protected void onReceiveResult(int code, Bundle unused) { answer.complete(code == 1); }
+        });
+        if (SystemClock.elapsedRealtime() >= deadline) return false;
+        controller.send(index, data);
+        return answer.get(1500, TimeUnit.MILLISECONDS) && SystemClock.elapsedRealtime() < deadline;
+    }
+
+    private int[] move(WebView w, int direction, int[] prior, long deadline) throws Exception {
+        CompletableFuture<int[]> readback = new CompletableFuture<>();
+        try {
             new Handler(Looper.getMainLooper()).post(() -> {
-                WebView w = surface.get();
                 if (!visible(w, deadline)) { readback.complete(null); return; }
                 w.evaluateJavascript(DISCOVERY, allowed -> {
                     if (!"true".equals(allowed) || readback.isDone() || !visible(w, deadline)
                         || !w.canScrollVertically(direction)) { readback.complete(null); return; }
                     int before = w.getScrollY(), height = w.getHeight();
+                    if (prior != null && (before != prior[1] || height != prior[2])) { readback.complete(null); return; }
                     w.scrollBy(0, direction * (height * 3 / 4));
                     w.postVisualStateCallback(1, new WebView.VisualStateCallback() {
                         @Override public void onComplete(long requestId) {
@@ -80,17 +127,8 @@ public class ScreenProvider extends ContentProvider {
                     });
                 });
             });
-            int[] pos = readback.get(3200, TimeUnit.MILLISECONDS);
-            if (pos == null) return null;
-            JSONObject effect = new JSONObject().put("target",getContext().getPackageName()).put("tool",tool)
-                .put("before",pos[0]).put("after",pos[1]).put("height",pos[2]);
-            Bundle out = new Bundle();
-            out.putString("jsonrpc",new JSONObject().put("jsonrpc","2.0").put("id",id)
-                .put("result",new JSONObject().put("structuredContent",effect)
-                .put("content",new org.json.JSONArray())).toString());
-            return out;
-        } catch (Exception unavailable) { return null; }
-        finally { readback.cancel(false); busy.set(false); }
+            return readback.get(3200, TimeUnit.MILLISECONDS);
+        } finally { readback.cancel(false); }
     }
     @Override public boolean onCreate(){return true;}
     @Override public Cursor query(Uri u,String[] p,String s,String[] a,String o){return null;}

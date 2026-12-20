@@ -1,10 +1,10 @@
 import type {App} from "./session.ts";
 
-export type AppSupport = {pages:ReadonlySet<string>; screen:ReadonlySet<string>};
+export type AppSupport = {pages:ReadonlySet<string>; screen:ReadonlySet<string>; sequence?:ReadonlySet<string>};
 export type ProviderTool = "read_pages" | "scroll_down" | "scroll_up";
-export type AppTool = ProviderTool | "open";
+export type AppTool = ProviderTool | "open" | "scroll_sequence";
 export const appToolLabels = {
-  open:"起動", read_pages:"会話で読む", scroll_down:"下へスクロール", scroll_up:"上へスクロール"
+  scroll_sequence:"連続スクロール", open:"起動", read_pages:"会話で読む", scroll_down:"下へスクロール", scroll_up:"上へスクロール"
 } as const;
 export const appsFor = (apps: App[]) =>
   apps.filter(a=>typeof a.appId==="string" && /^[A-Za-z][\w]*(\.[A-Za-z][\w]*)+$/.test(a.appId)
@@ -12,13 +12,15 @@ export const appsFor = (apps: App[]) =>
 
 // Never infer a provider from an APK name, saved page, or conversation. Android's
 // signature checks run again inside AppPages before and after each actual call.
-export function discover(apps:App[],port?:{supports(id:string):boolean;supportsScreen?(id:string):boolean}):AppSupport {
+export function discover(apps:App[],port?:{supports(id:string):boolean;supportsScreen?(id:string):boolean;supportsSequence?(id:string):boolean}):AppSupport {
   const pages=new Set<string>(), screen=new Set<string>();
+  const sequence=new Set<string>();
   if(port) for (const {appId} of appsFor(apps)) {
     try { if(port.supports(appId)===true) pages.add(appId); } catch { /* not available */ }
     try { if(port.supportsScreen?.(appId)===true) screen.add(appId); } catch { /* not available */ }
+    try { if(screen.has(appId) && port.supportsSequence?.(appId)===true) sequence.add(appId); } catch { /* opt-in only */ }
   }
-  return {pages,screen};
+  return {pages,screen,sequence};
 }
 
 export const toolName=(app:App,operation:AppTool="open")=>operation+"."+app.appId;
@@ -35,6 +37,7 @@ export function toolCatalog(apps:App[],support?:AppSupport) {
     const operations:AppTool[]=["open"];
     if (support?.pages.has(id)) operations.push("read_pages");
     if (support?.screen.has(id)) operations.push("scroll_down","scroll_up");
+    if (support?.screen.has(id) && support.sequence?.has(id)) operations.push("scroll_sequence");
     return operations.map(operation=>{
       const name=toolName(app,operation);
       const effect=operation==="open"?"open":operation==="read_pages"?"read":"write";
@@ -46,6 +49,7 @@ export function toolCatalog(apps:App[],support?:AppSupport) {
 const resource = (operation:AppTool)=>"ui://awai.local/launcher/"+(operation==="open"?"app":operation)+".html";
 export const launcherUri=resource("open");
 const summaries = {
+  scroll_sequence:"指定した方向にスクロールします。移動量を毎回検証し、途中で停止できます。",
   open:"Android で開きます。", read_pages:"アプリを起動せずに、この会話にページを読み込みます。",
   scroll_up:"表示中の一覧を上にスクロールします。",scroll_down:"表示中の一覧を下にスクロールします。"
 };
@@ -65,7 +69,10 @@ export function launcherRpc(s:{sessionId:string},apps:App[],req:Request,support?
     if (Object.keys(params??{}).length) return error(-32602);
     return {...base,result:{tools:tools.map(({operation,row})=>({
       name:row.name,description:appToolLabels[operation]+" · "+row.appId,
-      inputSchema:{type:"object",properties:{},additionalProperties:false},
+      inputSchema:operation==="scroll_sequence" ? {
+        type:"object",properties:{direction:{type:"string",enum:["up","down"]},count:{type:"integer",minimum:2,maximum:5}},
+        required:["direction","count"],additionalProperties:false
+      } : {type:"object",properties:{},additionalProperties:false},
       _meta:{ui:{resourceUri:resource(operation)}}
     }))}};
   }
@@ -78,12 +85,15 @@ export function launcherRpc(s:{sessionId:string},apps:App[],req:Request,support?
   }
   if(req.method!=="tools/call") return error(-32601);
   const match=tools.find(t=>t.row.name===params?.name);
-  if(!match || !params || Object.keys(params).some(k=>k!=="name" && k!=="arguments") ||
-    ("arguments" in params && (!record(params.arguments) || Object.keys(params.arguments as object).length)))
-    return error(-32602);
+  if(!match || !params || Object.keys(params).some(k=>k!=="name" && k!=="arguments")) return error(-32602);
   const {app,operation}=match;
+  const args=params.arguments as Record<string,unknown>;
+  if (operation==="scroll_sequence") {
+    if (!record(args) || Object.keys(args).length!==2 || (args.direction!=="up" && args.direction!=="down") ||
+        typeof args.count!=="number" || !Number.isInteger(args.count) || args.count<2 || args.count>5) return error(-32602);
+  } else if ("arguments" in params && (!record(args) || Object.keys(args).length)) return error(-32602);
   return {...base,result:{
     content:[{type:"text",text:appToolLabels[operation]+"の確認が必要です"}],
-    structuredContent:{sessionId:s.sessionId,appId:app.appId,label:app.label,operation}
+    structuredContent:{sessionId:s.sessionId,appId:app.appId,label:app.label,operation,...(operation==="scroll_sequence"?{count:args.count,direction:args.direction}:{})}
   }};
 }

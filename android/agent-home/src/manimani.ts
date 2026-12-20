@@ -1,6 +1,6 @@
 // A plan is a one-turn proposal. Only Home resolves package IDs. No prompt, file,
 // history, agenda, screenshot, or application list is concatenated into another turn.
-import { readIntent, proposeTool, assistantTurn, appsFor, pageBy, browse, save, proposePageNote, proposeLaunch, proposeScroll, type App, type Session } from "./session.ts";
+import { readIntent, proposeTool, assistantTurn, appsFor, pageBy, browse, save, proposePageNote, proposeLaunch, proposeSequence, proposeScroll, type App, type Session } from "./session.ts";
 
 import { scopedPrompt, agrees, refusesAction } from "../design/turn-policy.mts";
 import {describeResult} from "./inference.ts";
@@ -85,7 +85,7 @@ export function beginPlan(s: Session, input: string) {
 // Never infer an approval from the answer, even if the model says it has one.
 export function applyPlan(
   s: Session, active: Session, selected: string | undefined, input: string, result: string, apps: App[], screens: ReadonlySet<string> = new Set(),
-  readable: ReadonlySet<string> = new Set()
+  readable: ReadonlySet<string> = new Set(), sequences:ReadonlySet<string> = new Set(), inferenceId?:string
 ): "apps" | "history" | "chat" | "pending" | "review" | "ignored" {
   const say = (text: string, ref?: string) => s.turns.push(assistantTurn(s,text,ref));
   if (active !== s || selected !== s.selected) {
@@ -125,6 +125,22 @@ export function applyPlan(
         || !input.includes("スクロール") || !input.includes(down ? "下" : "上") || input.includes(down ? "上" : "下")) {
       say("対象と方向を確認できません。対応アプリの名前と上下どちらかを指定してください。");
       return "ignored";
+    }
+    const command=input.replace(app.label,"").normalize("NFKC").replace(/\s/g,"");
+    if (/回|度|連続|繰り返|ずっと|何度|まで|複数/.test(command)) {
+      const match=/^(?:の)?(?:画面|一覧)?(?:を)?(?:下|上)(?:に|へ)?(?:([1-5])回スクロール|スクロール(?:を)?([1-5])回)(?:して(?:ください)?|する)?[。!]?$/u.exec(command);
+      const count=match ? Number(match[1]??match[2]) : undefined;
+      if (count===1) {
+        proposeScroll(s,app,down?"scroll_down":"scroll_up");
+        return "pending";
+      }
+      if (!count || !proposeSequence(s,app,apps,{screen:screens,sequence:sequences,pages:readable},
+          down?"down":"up",count,inferenceId)) {
+        say(!count ? "移動する範囲を確認できませんでした。例「"+app.label+" を下に3回スクロールして」" :
+            "連続スクロールを開始できませんでした。対象アプリと会話の状態を確認してください。");
+        return "ignored";
+      }
+      return "pending";
     }
     proposeScroll(s, app, down ? "scroll_down" : "scroll_up");
     return "pending";

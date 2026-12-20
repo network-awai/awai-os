@@ -25,7 +25,7 @@ export function mount(element: Element, snapshot: HostSnapshot, actions: HomeAct
   // screen. A new client on every refresh reset the queries and flashed the loading state on each resume.
   const appSupport=discover(snapshotApps(snapshot),window.AwaiAppPages);
   const snapshotKey = homeSnapshotKey(snapshot);
-  const supportKey=JSON.stringify([[...appSupport.pages],[...appSupport.screen]]);
+  const supportKey=JSON.stringify([[...appSupport.pages],[...appSupport.screen],[...appSupport.sequence??[]]]);
   if (!current.client || current.snapshotKey !== snapshotKey || current.supportKey !== supportKey) {
     current.supportKey=supportKey;
     const engine = new HomeEngine(snapshot,[],{appSupport});
