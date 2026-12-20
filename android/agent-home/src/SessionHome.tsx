@@ -13,7 +13,7 @@ import {WatchReport,useLauncherWatch} from "./LauncherWatch.tsx";
 import {watchRow,readWatch} from "./watch.ts";
 import { SavedConversation } from "./SavedConversation.tsx";
 import { restore } from "./snapshot.ts";
-import { applyPlan, beginPlan, preparePlan } from "./manimani.ts";
+import { acceptPlanSelection, applyPlan, beginPlan, preparePlan } from "./manimani.ts";
 import { useEffect, useLayoutEffect, useRef, useState, useMemo, type TouchEvent } from "react";
 import { createClient } from "@osdk/client";
 import { OsdkProvider, useOsdkObjects } from "@osdk/react";
@@ -258,6 +258,7 @@ const states: Record<string, string> = {
   "read-requested": "ページの読み込みを依頼",
   stopped: "停止", pending: "確認待ち", executing: "移動を確認中",
   expired: "期限切れ",
+  superseded: "画面切替で見送り",
   denied: "取りやめ",
   failed: "失敗",
   dispatched: "起動を依頼",
@@ -683,8 +684,12 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         if (request.record.state!=="done") review.status="cancelled";
         else finishReview(s,book.items[0],review,liveSchedule.current,request.record.stepId,value,request.record.inference);
       }
-      if (sourcePlan && request.record.state==="done" && value!==null) {
-        const offered=sourcePlan.finish(book.items[0],requestedVersion===selectionVersion.current,request.record.stepId,value,
+      const continuous=window.awaiSessionResult===receive && requestedVersion===selectionVersion.current &&
+        (!requestedPage || matchesBrowser(s,requestedPage));
+      const applicable=op==="plan" && !review && value!==null &&
+        acceptPlanSelection(s,book.items[0],request.record,selected,continuous,value,plan?input:undefined);
+      if (sourcePlan && applicable && value!==null) {
+        const offered=sourcePlan.finish(book.items[0],continuous,request.record.stepId,value,
           latestApps.current,{pages:latestReadable.current,screen:latestScreens.current,screenLaunch:latestScreenLaunch.current,
             edge:latestEdges.current,sequence:latestSequence.current});
         // Keep the composer visible when the plan creates its first app tab
@@ -697,20 +702,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
              next.resourceId===tab.resourceId && next.appId===tab.appId)))
           collapse({...next,page:undefined});
       }
-      if (readPlan && request.record.state==="done" && value!==null) {
-        const proposed=readPlan.finish(book.items[0],requestedVersion===selectionVersion.current,
+      if (readPlan && applicable && value!==null) {
+        const proposed=readPlan.finish(book.items[0],continuous,
           request.record.stepId,value,latestApps.current,latestReadable.current);
         if (proposed && matchMedia("(max-width:1199px)").matches) s.selected=undefined;
       }
-      if (plan && request.record.state === "done" && value !== null) {
+      if (plan && applicable && value !== null) {
         value=plan.resolve(value,latestApps.current);
-        const movingFromMemo=asset?.kind==="file" && asset.origin?.page!==undefined &&
-          /^(NEXT|PREV)$/.test(value.trim());
-        if ((requestedPage || movingFromMemo) && (requestedVersion!==selectionVersion.current ||
-            book.items[0]!==s || (requestedPage && !matchesBrowser(s,requestedPage)))) {
-          request.record.state="expired";
-          s.turns.push({by:"assistant",text:"対象のページが変わったため、操作を見送りました。"});
-        } else if (/^(WEB|LINK)( |$)/.test(value.trim())) {
+        if (/^(WEB|LINK)( |$)/.test(value.trim())) {
           const url=webIntent(input,value.trim(),asset?.web?.links);
           if (url && book.items[0]===s && s.selected===selected) {
             clearTimeout(timeout);
@@ -722,8 +721,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         } else {
           const previous=s.turns.length;
           const route = applyPlan(s, book.items[0], selected, input, value, latestApps.current, screenApps, pageApps,
-            requestedVersion===selectionVersion.current ? latestSequence.current : new Set(),request.record.stepId,
-            requestedVersion===selectionVersion.current ? latestEdges.current : new Set());
+            latestSequence.current,request.record.stepId,latestEdges.current);
           const reply=s.turns[previous];
           const evidence=request.record.inference;
           if (evidence && reply?.by==="assistant" && reply.text===value.trim()) reply.generatedBy=describeResult(evidence);
@@ -735,7 +733,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         }
       }
       clearTimeout(timeout);
-      delete window.awaiSessionResult;
+      if(window.awaiSessionResult===receive) delete window.awaiSessionResult;
       setBusy(false);
       refresh();
     }
@@ -1190,6 +1188,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
             {provider && <button onClick={() => send("営を開いて", provider)}>営を開く</button>}
             <button
               onClick={() => {
+                selectionVersion.current++;
                 setLog(!log);
                 s.selected = undefined;
                 refresh();

@@ -57,7 +57,7 @@ export const canRequest=(r:Route)=>r.itonami==="available" && r.murakumo==="avai
 export function routeRow(s:Session,route:Route=unknown) {
   const last=s.steps.findLast(r=>["plan","turn","context"].includes(r.operation));
   return {sessionId:s.sessionId,...route,...versions(route),modelState:canRequest(route)?readModelState(route.modelState):"unknown",lastResult:last?.inference ? describeResult(last.inference) : "",request:canRequest(route)?"available":"offline",
-    lastReply:last?.state==="done"?"received":last?.state==="pending"?"waiting":last?"unavailable":"none"};
+    lastReply:last?.state==="done" || last?.state==="superseded"?"received":last?.state==="pending"?"waiting":last?"unavailable":"none"};
 }
 export const statusName:Record<Status,string>={
   available:"確認済み", missing:"未インストール", disabled:"無効・一時停止中",

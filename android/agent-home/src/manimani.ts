@@ -2,7 +2,7 @@
 // history, agenda, screenshot, or application list is concatenated into another turn.
 import { appTarget, readIntent, proposeTool, assistantTurn, appsFor, pageBy, browse, save, proposePageNote, proposeLaunch, proposeSequence, proposeScroll, type App, type Session } from "./session.ts";
 
-import { scopedPrompt, agrees, refusesAction } from "../design/turn-policy.mts";
+import { scopedPrompt, agrees, refusesAction, backgroundAnswer } from "../design/turn-policy.mts";
 import {describeResult} from "./inference.ts";
 
 export function readPrompt(masked:string){
@@ -54,6 +54,24 @@ function pageNoteIntent(input:string){
   return pageNumbers(input).length>0 && /メモ|ノート|\bnote\b/i.test(input) && !/https?:\/\//i.test(input);
 }
 export const planPrompt = (input: string) => pageNoteIntent(input) ? noteInstruction + input.trim() : scopedPrompt(input);
+
+// Run once after consuming the matching native response, before resolving any
+// app aliases, opening a consent prompt, or changing navigation. The generation
+// is still observable even when its proposed action is no longer applicable.
+export function acceptPlanSelection(s:Session,active:Session,step:Session["steps"][number],
+    selected:string|undefined,continuous:boolean,value:string,ordinaryInput?:string){
+  if(step.operation!=="plan" || step.state!=="done" || step.sessionId!==s.sessionId || !s.steps.includes(step)) return false;
+  if(s===active && s.selected===selected && continuous) return true;
+  if(ordinaryInput!==undefined && !pageNoteIntent(ordinaryInput) && backgroundAnswer(ordinaryInput,value)){
+    const reply=assistantTurn(s,value.trim());
+    if(step.inference) reply.generatedBy=describeResult(step.inference);
+    s.turns.push(reply);
+  } else {
+    step.state="superseded";
+    s.turns.push(assistantTurn(s,"画面を切り替えたため、前の依頼は実行していません。必要ならもう一度依頼してください。"));
+  }
+  return false;
+}
 export function destinationPrompt(masked:string) {
   return [
     "最後の依頼から一覧の移動先とアプリ名を抜き出し、例と同じ形式で1行だけ答えてください。先頭は START、末尾は END、不明なら NONE。実行はしません。",
@@ -79,7 +97,18 @@ function edgeIntent(input:string,apps:App[]) {
 
 // Only the originating turn can map a masked name back to its unchanged app.
 export function preparePlan(input:string, apps:App[], screens:ReadonlySet<string>) {
-  const unchanged={prompt:planPrompt(input),resolve:(answer:string,_current:App[])=>answer};
+  // A label can change owners during generation, even without a tab switch.
+  // Only keep local identifiers for labels that appeared in this request.
+  const original=appsFor(apps).filter(a=>a.label && input.includes(a.label)).map(({label,appId})=>({label,appId}));
+  const unchanged={prompt:planPrompt(input),resolve:(answer:string,current:App[])=>{
+    const label=/^(?:OPEN|NOTE [0-9]+) (.+)$/u.exec(answer.trim())?.[1];
+    if(label){
+      const before=original.filter(a=>a.label===label);
+      const after=appsFor(current).filter(a=>a.label===label);
+      if(before.length!==1 || after.length!==1 || before[0].appId!==after[0].appId) return "NONE";
+    }
+    return answer;
+  }};
   const goal=edgeIntent(input,apps);
   if ((!goal && !input.includes("スクロール")) || pageNoteIntent(input) || refusesAction(input) ||
       /https?:\/\//i.test(input)) return unchanged;

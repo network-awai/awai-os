@@ -9,7 +9,7 @@
   "scripts": {
     "compile": "maker -i home-ontology.mts -o home-ontology.json",
     "build": "node build.mts",
-    "test": "node --test test/engine.test.mts test/setup.test.mts test/session.test.mts test/experience.test.mts test/session-apk.test.mts",
+    "test": "node --test \"test/*.test.mts\"",
     "compile:planner": "node design/planner-role.mts",
     "test:planner-jvm": "node test/planner-jvm.mts",
     "compile:sessions": "maker -i session-ontology.mts -o session-ontology.json"

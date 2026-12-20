@@ -63,3 +63,9 @@ export function agrees(input:string,value:string) {
   const verb=value.split(/\s/,1)[0];
   return route(input)?.[1]===verb;
 }
+
+// A late conversational answer may still be displayed in its original
+// transcript. This path never feeds the response back into a tool router.
+export function backgroundAnswer(input:string,value:string) {
+  return !route(input) && !/^(?:NONE|READ|NOTE|START|END|WEB|LINK|OPEN|CLOSE|BROWSE|HISTORY|APPS|NEXT|PREV|SAVE|DOWN|UP)(?:\s|$)/.test(value.trim());
+}

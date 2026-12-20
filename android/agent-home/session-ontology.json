@@ -5600,7 +5600,7 @@
       "HomeSessionStep": {
         "objectType": {
           "displayMetadata": {
-            "description": "A local observation, proposal, denial or dispatch. For explicit planner requests during a topic, retainedTopic addresses the zero-based anchor range kept out of the model input. Handoff records a native Home review or delegated planner transfer and never authorizes generation or execution.",
+            "description": "A local observation, proposal, denial or dispatch. A superseded plan received a reply after navigation and cannot produce actions. Inference evidence stays on the original step. For explicit planner requests during a topic, retainedTopic addresses the zero-based anchor range kept out of the model input. Handoff records a native Home review or delegated planner transfer and never authorizes generation or execution.",
             "displayName": "Session Step",
             "icon": {
               "type": "blueprint",

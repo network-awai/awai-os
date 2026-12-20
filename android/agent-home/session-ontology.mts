@@ -99,7 +99,7 @@ export const step = defineObject({
   displayName: "Session Step",
   pluralDisplayName: "Session Steps",
   description:
-    "A local observation, proposal, denial or dispatch. For explicit planner requests during a topic, retainedTopic addresses the zero-based anchor range kept out of the model input. Handoff records a native Home review or delegated planner transfer and never authorizes generation or execution.",
+    "A local observation, proposal, denial or dispatch. A superseded plan received a reply after navigation and cannot produce actions. Inference evidence stays on the original step. For explicit planner requests during a topic, retainedTopic addresses the zero-based anchor range kept out of the model input. Handoff records a native Home review or delegated planner transfer and never authorizes generation or execution.",
   primaryKeyPropertyApiName: "stepId",
   titlePropertyApiName: "operation",
   properties: { stepId: textField(), sessionId: textField(), operation: textField(), target: textField(), state: textField(), handoff: {type:"string",nullable:true}, retainedTopic:{type:"string",displayName:"Retained Topic",nullable:true} },
