@@ -44,7 +44,7 @@ async function tool(name, args) {
   if (m.error || !r || r.isError) { const e = new Error(r?.structuredContent?.code || 'storage-unavailable'); e.code = e.message; throw e; }
   return r.structuredContent;
 }
-await rpc('ui/initialize', { appInfo: { name: 'network.itonami.yotei', version: '1' }, appCapabilities: {} });
+await rpc('ui/initialize', { appInfo: { name: 'network.awai.yotei', version: '1' }, appCapabilities: {} });
 const first = await tool('yotei_get_state', {});
 let raw = first.revision === 0 ? null : JSON.stringify(first);
 const storage = { getItem: () => raw, setItem: (_k, v) => { raw = v; } };

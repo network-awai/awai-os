@@ -137,6 +137,10 @@ export interface AppEvidence {
   repo: string;
   appId: string;
   packageId: string;
+  /** Android package identity when it differs from the bridge/package identity. */
+  androidAppId?: string | null;
+  /** Tauri desktop identifier when it differs from the bridge/Android identity. */
+  tauriAppId?: string | null;
   sourceRevision: string;
   tauriConf: string;
   ontologyPath: string;
