@@ -3,6 +3,7 @@ import { VM_ARM64_BUILDS } from "./vm-arm64-builds.js";
 import { FDROID_RELEASE } from "./fdroid-release.js";
 import { FDROID_PREFIX, serveFdroid } from "./fdroid.js";
 import { REPORT_PATH, handleReport } from "./report.js";
+import edge from "./first-unit-edge.js";
 
 const INDEX = /^\/v1\/pc\/pilot\/([A-Za-z0-9_-]{1,64})\/([A-Za-z0-9._-]{1,128})\/builds\.json$/;
 const ISO_INDEX = /^\/v1\/pc\/pilot\/([A-Za-z0-9_-]{1,64})\/iso\.json$/;
@@ -15,7 +16,13 @@ const JSON_HEADERS = {
 
 export default {
   fetch(request, env) {
-    if (new URL(request.url).pathname === REPORT_PATH) return handleReport(request, env);
+    const url = new URL(request.url);
+    const privateOrigin = env?.FIRST_UNIT_ORIGIN;
+    if (url.protocol === "https:" && url.hostname !== "ota.awai.network" &&
+        url.origin === privateOrigin) {
+      return edge.fetch(request, env);
+    }
+    if (url.pathname === REPORT_PATH) return handleReport(request, env);
     const head = request.method === "HEAD";
     if (!head && request.method !== "GET") {
       return new Response('{"error":"method-not-allowed"}', {
@@ -23,7 +30,6 @@ export default {
         headers: { ...JSON_HEADERS, allow: "GET, HEAD" },
       });
     }
-    const url = new URL(request.url);
     if (url.pathname.startsWith(FDROID_PREFIX)) return serveFdroid(request, url, FDROID_RELEASE);
     if (url.pathname === VM_ARM64_BUILDS_PATH && !url.search) {
       return new Response(head ? null : JSON.stringify(VM_ARM64_BUILDS), { headers: JSON_HEADERS });
