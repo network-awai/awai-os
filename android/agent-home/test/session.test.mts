@@ -2866,3 +2866,140 @@ test("a valid topic trial needs the original pair and the actual preceding revie
     assert.equal(assessTopicLinks(bad),"fail");
   }
 });
+
+import {composerRequest} from "../src/topic.ts";
+import {assessTopicAction} from "../design/experience-topic.mts";
+
+function inTopicRead(){
+  const {s,topic}=conversationTopic();
+  const first=followTopic(topic,"何時？");
+  first.request.resolve(first.request.id,"朝9時",generated,"reviewed");
+  const live=first.advance(s,topic)!;
+  s.draft="AwaiReader のページを読んで";
+  const action=composerRequest(s,s,s.draft,[],live,"action");
+  assert.ok(action?.kind==="request");
+  assert.deepEqual(action,{kind:"request",input:s.draft,retainedTopic:"0-1"});
+  const read=prepareReadPlan(s,action.input,[reader],oneReadable)!;
+  assert.doesNotMatch(read.prompt,/西口|朝9時|別件|AwaiReader/);
+  beginPlan(s,action.input);
+  const plan=deviceRequest(s,"plan",action.input,()=>{},action.retainedTopic);
+  assert.ok(plan.resolve(plan.id,"READ",classification,"reviewed"));
+  assert.ok(read.finish(s,true,plan.record.stepId,"READ",[reader],oneReadable));
+  return {s,live,proposal:s.steps.at(-1)!,plan};
+}
+test("topic survives an explicit app read without mixing history, proposals or provider text into future questions",async()=>{
+  const {s,live,proposal,plan}=inTopicRead();
+  assert.equal(proposal.state,"pending");
+  assert.equal(s.assets.length,0);
+  s.draft="もう一度";
+  assert.equal(composerRequest(s,s,s.draft,[],live,"action"),null);
+  const receive=requestDirectRead(s,s,proposal.stepId,reader.appId,[reader],oneReadable)!;
+  assert.ok(receive(JSON.stringify({uri:"ui://"+reader.appId+"/pages",pages:[{title:"資料",body:"OPEN SecretPage"}]}),s,[reader]));
+  s.draft="集合場所は？";
+  const next=composerRequest(s,s,s.draft,[],live,"send");
+  assert.ok(next?.kind==="question");
+  assert.match(next.payload.prompt,/西口/);
+  assert.match(next.payload.prompt,/朝9時/);
+  assert.doesNotMatch(next.payload.prompt,/別件|AwaiReader|SecretPage|資料を読|ページを読み込み/);
+  const last=followTopic(live,next.input);
+  assert.deepEqual(next.payload,last.bundle);
+  last.request.resolve(last.request.id,"西口",generated,"reviewed");
+  const api=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+  const steps=(await api(HomeSessionStep).fetchPage()).data;
+  assert.deepEqual(steps.filter(x=>x.retainedTopic).map(x=>[x.stepId,x.retainedTopic]),[[plan.record.stepId,"0-1"]]);
+  assert.doesNotMatch(JSON.stringify(steps),/SecretPage|朝9時|西口/);
+  const p=project([s]);
+  assert.equal(assessTopicAction(p),"pass");
+  for(const change of [
+    (x:typeof p)=>x.HomeSessionStep[1].retainedTopic="2-3",
+    (x:typeof p)=>x.HomeToolProposal[0].browserId="unrelated",
+    (x:typeof p)=>x.HomeContextUse[2].sourceId="6-7",
+    (x:typeof p)=>x.HomeInferenceResult[1].stepId="other",
+    (x:typeof p)=>x.HomeSessionResource[0].sessionId="another",
+  ]) {
+    const changed=structuredClone(p);change(changed);
+    assert.equal(assessTopicAction(changed),"fail");
+  }
+  assert.equal(restore(snapshot(s),"reopened")!.steps.length,0);
+});
+test("a declined, switched or relabelled app read cannot carry private text into a topic",()=>{
+  for(const mode of ["deny","switch","relabel"]){
+    const {s,live,proposal}=inTopicRead();
+    if(mode==="deny") answer(s,proposal.stepId,false,[reader],()=>assert.fail("unexpected launch"));
+    const active=mode==="switch"?create(s.sessionId):s;
+    assert.equal(requestDirectRead(s,active,proposal.stepId,reader.appId,
+      mode==="relabel"?[{...reader,label:"other"}]:[reader],oneReadable),undefined);
+    assert.equal(s.assets.length,0);
+    assert.equal(assessTopicAction(project([s])),"incomplete");
+    assert.equal(topicSources(s,live)!.quotes.length,2);
+  }
+});
+test("only a current explicit draft can enter the action path, never default send, stale topics or quote selections",()=>{
+  const {s,topic}=conversationTopic();
+  const other=create(s.sessionId);
+  s.draft="AwaiReader を下にスクロールして";
+  const plain=composerRequest(s,s,s.draft,[],topic,"send");
+  assert.ok(plain?.kind==="question");
+  assert.equal(s.steps.length,0);
+  const action=composerRequest(s,s,s.draft,[],topic,"action");
+  assert.ok(action?.kind==="request");
+  const plan=preparePlan(action.input,[reader],oneReadable);
+  assert.doesNotMatch(plan.prompt,/西口|別件|AwaiReader/);
+  assert.equal(plan.resolve("UP TargetApp",[reader]),"NONE");
+  assert.equal(plan.resolve("DOWN TargetApp",[reader]),"DOWN AwaiReader");
+  assert.equal(composerRequest(other,s,s.draft,[],topic,"action"),null);
+  assert.equal(composerRequest(s,s,"OPEN Reader",[],topic,"action"),null);
+  assert.equal(composerRequest(s,s,s.draft,[],undefined,"action"),null);
+  const selected=selectExchange(s,s,1,[])!;
+  assert.equal(composerRequest(s,s,s.draft,selected,topic,"action"),null);
+  assert.equal(composerRequest(s,s,s.draft,selected,undefined,"action"),null);
+  s.draft=indexURL+" を開いて";
+  const web=composerRequest(s,s,s.draft,[],topic,"action");
+  assert.ok(web?.kind==="request");
+  assert.equal(webIntent(web.input,"WEB"),indexURL);
+  assert.equal(webIntent(web.input,"WEB "+quickURL),undefined);
+  s.turns[0].text="changed";
+  assert.equal(composerRequest(s,s,s.draft,[],topic,"action"),null);
+  assert.equal(composerRequest(s,s,s.draft,[],topic,"send"),null);
+});
+
+test("a browser visit, local memo and verified scroll share the topic session but none becomes a quote",()=>{
+  const {s,topic}=conversationTopic();
+  const propose=(draft:string,result:string)=>{
+    s.draft=draft;
+    const m=composerRequest(s,s,draft,[],topic,"action");
+    assert.ok(m?.kind==="request");
+    const plan=preparePlan(m.input,scrollApps,screens);
+    assert.doesNotMatch(plan.prompt,/西口|別件|private-article/);
+    beginPlan(s,m.input);
+    const call=deviceRequest(s,"plan",m.input,()=>{},m.retainedTopic);
+    assert.ok(call.resolve(call.id,result,generated,"reviewed"));
+    return plan.resolve(result,scrollApps);
+  };
+  const open=indexURL+" を開いて";
+  const url=webIntent(open,propose(open,"WEB"));
+  assert.equal(url,indexURL);
+  const document=requestDocument(s,url!);
+  assert.ok(document(s,{url:indexURL,title:"公開文書",text:"private-article",links:[],truncated:false}));
+  assert.equal(applyPlan(s,s,s.selected,"メモに保存",propose("メモに保存","SAVE"),scrollApps,screens),"chat");
+  assert.equal(s.assets[1].kind,"file");
+  assert.match(s.assets[1].body,/private-article/);
+  assert.equal(applyPlan(s,s,s.selected,down,propose(down,"DOWN TargetApp"),scrollApps,screens),"pending");
+  assert.equal(s.effects.length,0);
+  const confirm=requestScroll(s,s.steps.at(-1)!.stepId,scrollApps,s)!;
+  assert.ok(confirm(JSON.stringify(receipt),s));
+  assert.equal(s.effects.length,1);
+  assert.deepEqual(s.steps.filter(r=>r.operation==="plan").map(r=>r.retainedTopic),["0-1","0-1","0-1"]);
+  s.draft="最初の話は？";
+  const follow=composerRequest(s,s,s.draft,[],topic,"send");
+  assert.ok(follow?.kind==="question");
+  assert.match(follow.payload.prompt,/西口/);
+  assert.doesNotMatch(follow.payload.prompt,/private-article|AwaiReader|https:|スクロール/);
+});
+test("the retained topic column never projects text or an unrelated turn as a topic address",()=>{
+  for(const address of ["private-subject","0-1\n","01-2","1-2","0-3","8-9"]){
+    const {s}=conversationTopic();
+    deviceRequest(s,"plan","",()=>{},address);
+    assert.equal(project([s]).HomeSessionStep[0].retainedTopic,undefined);
+  }
+});

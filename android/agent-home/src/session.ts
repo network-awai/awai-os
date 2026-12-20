@@ -30,6 +30,7 @@ type Request = {
   sourceRef?:SourceRef;
   sequence?:Sequence;
   handoff?:"delegated"|"reviewed";
+  retainedTopic?:string;
   toolLabel?:string;
   inferenceStepId?:string;
   readStepId?:string;
@@ -710,9 +711,14 @@ export type DevicePort = import("./planner.ts").PlannerPort & {
   supportsTurn(): boolean;
   request(id: string, op: DeviceOperation, input: string): void;
 };
-export function deviceRequest(s: Session, op: DeviceOperation, input: string, invoke: (id: string) => void) {
+export function deviceRequest(s: Session, op: DeviceOperation, input: string, invoke: (id: string) => void, retainedTopic?:string) {
   const id = crypto.randomUUID();
   const record = step(s, op, (op === "turn" || op === "plan" || op === "context") ? "network.itonami.app" : "Android Documents", "pending");
+  if (op==="plan" && retainedTopic && /^(0|[1-9]\d*)-[1-9]\d*$/.test(retainedTopic)) {
+    const [q,a]=retainedTopic.split("-").map(Number);
+    if (retainedTopic===q+"-"+a && a===q+1 && s.turns[q]?.by==="me" && s.turns[a]?.by==="assistant")
+      record.retainedTopic=retainedTopic;
+  }
   function resolve(requestId: string, value: string | null, metadata?:unknown, handoff?:unknown) {
     if (requestId !== id || record.state !== "pending") return false;
     const inference=op==="turn" || op==="plan" || op==="context";

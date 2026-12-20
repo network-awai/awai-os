@@ -74,10 +74,10 @@ export const step = defineObject({
   displayName: "Session Step",
   pluralDisplayName: "Session Steps",
   description:
-    "A local observation, proposal, denial or dispatch. Handoff records a native Home review or delegated planner transfer and never authorizes generation or execution.",
+    "A local observation, proposal, denial or dispatch. For explicit planner requests during a topic, retainedTopic addresses the zero-based anchor range kept out of the model input. Handoff records a native Home review or delegated planner transfer and never authorizes generation or execution.",
   primaryKeyPropertyApiName: "stepId",
   titlePropertyApiName: "operation",
-  properties: { stepId: string, sessionId: string, operation: string, target: string, state: string, handoff: {type:"string",nullable:true} },
+  properties: { stepId: string, sessionId: string, operation: string, target: string, state: string, handoff: {type:"string",nullable:true}, retainedTopic:{type:"string",displayName:"Retained Topic",nullable:true} },
 });
 export const resources = defineLink({
   apiName: "session-resources",

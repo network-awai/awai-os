@@ -1,4 +1,4 @@
-import {isExchange, quotePrompt, type ContextUse, type QuestionBundle, type SubmittedQuote} from "./context.ts";
+import {contextBundle, isExchange, quotePrompt, type Citation, type ContextUse, type QuestionBundle, type SubmittedQuote} from "./context.ts";
 import type {Session, Turn} from "./session.ts";
 
 function capture(s:Session,i:number) {
@@ -42,6 +42,23 @@ export function topicBundle(active:Session,topic:Topic,question:string):Question
   const prompt=quotePrompt(sources.quotes[0].text,question,sources.quotes[1]?.text);
   if (new TextEncoder().encode(prompt).length>6144) return null;
   return {...sources,prompt,expected:undefined};
+}
+
+// Enter and the ordinary submit button can only ask a question while an
+// exchange is selected. Only the separate action button can take the draft
+// to the existing planner. A retained topic is an address, never its text.
+export function composerRequest(active:Session,s:Session,draft:string,attached:Citation[],
+    topic:Topic|undefined,intent:"send"|"action") {
+  if (active!==s || !draft.trim() || draft!==s.draft) return null;
+  if (intent==="action") {
+    if (!topic || attached.length || !topicSources(active,topic) ||
+        s.steps.some(r=>["pending","executing","launching","awaiting"].includes(r.state))) return null;
+    return {kind:"request" as const,input:draft,retainedTopic:(topic.anchor.i-1)+"-"+topic.anchor.i};
+  }
+  if (!topic && !attached.length) return {kind:"request" as const,input:draft};
+  if (topic && attached.length) return null;
+  const payload=topic ? topicBundle(active,topic,draft) : contextBundle(active,attached,draft);
+  return payload ? {kind:"question" as const,input:draft,payload} : null;
 }
 
 // Bind the continuation to this pending reviewed request. No scan of the tail

@@ -24,7 +24,7 @@ export function TopicPreview({items,stop}:{items:SubmittedQuote[];stop:()=>void}
     </div>
     <dialog ref={dialog} aria-labelledby="ms-topic-title" className="ms-picker">
       <h2 id="ms-topic-title">次の質問に添える内容</h2>
-      <p>最初に選んだやりとりと、この話題で最後に回答を受け取ったやりとりを引用します。会話を切り替えると解除されます。</p>
+      <p>最初に選んだやりとりと、この話題で最後に回答を受け取ったやりとりを引用します。「操作を頼む」では引用せず、次の質問まで話題を保持します。会話を切り替えると解除されます。</p>
       <Quotes items={items}/>
       <div className="ms-choices">
         <button type="button" onClick={()=>{dialog.current?.close();stop();}}>継続を解除</button>

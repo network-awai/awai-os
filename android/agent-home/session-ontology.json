@@ -5032,7 +5032,7 @@
       "HomeSessionStep": {
         "objectType": {
           "displayMetadata": {
-            "description": "A local observation, proposal, denial or dispatch. Handoff records a native Home review or delegated planner transfer and never authorizes generation or execution.",
+            "description": "A local observation, proposal, denial or dispatch. For explicit planner requests during a topic, retainedTopic addresses the zero-based anchor range kept out of the model input. Handoff records a native Home review or delegated planner transfer and never authorizes generation or execution.",
             "displayName": "Session Step",
             "icon": {
               "type": "blueprint",
@@ -5227,6 +5227,36 @@
                 "type": "active",
                 "active": {}
               }
+            },
+            "retainedTopic": {
+              "apiName": "retainedTopic",
+              "displayMetadata": {
+                "displayName": "Retained Topic",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
             }
           },
           "titlePropertyTypeRid": "operation",
@@ -5270,6 +5300,10 @@
                   "handoff": {
                     "type": "column",
                     "column": "handoff"
+                  },
+                  "retainedTopic": {
+                    "type": "column",
+                    "column": "retainedTopic"
                   }
                 }
               }
@@ -16414,6 +16448,10 @@
                       "handoff": {
                         "type": "parameterId",
                         "parameterId": "handoff"
+                      },
+                      "retainedTopic": {
+                        "type": "parameterId",
+                        "parameterId": "retainedTopic"
                       }
                     },
                     "structFieldValues": {}
@@ -16576,6 +16614,34 @@
                     }
                   },
                   "conditionalOverrides": []
+                },
+                "retainedTopic": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
                 }
               },
               "sectionValidations": {}
@@ -16615,7 +16681,8 @@
               "sessionId",
               "operation",
               "target",
-              "handoff"
+              "handoff",
+              "retainedTopic"
             ],
             "formContentOrdering": [],
             "parameters": {
@@ -16675,6 +16742,18 @@
                 },
                 "displayMetadata": {
                   "displayName": "Handoff",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "retainedTopic": {
+                "id": "retainedTopic",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "Retained Topic",
                   "description": "",
                   "typeClasses": []
                 }

@@ -4,7 +4,7 @@ import {changeSource, describeEvent} from "./changes.ts";
 import {bindPlanner,type PlannerState} from "./planner.ts";
 import {InferenceStatus} from "./InferenceStatus.tsx";
 import {readModelState, type Route, type ModelState, inspect, canRequest, routeRow, describeResult} from "./inference.ts";
-import {startTopic, topicBundle, topicSources, trackTopic, type Topic} from "./topic.ts";
+import {composerRequest, startTopic, topicBundle, topicSources, trackTopic, type Topic} from "./topic.ts";
 import {ContextPicker, Quotes, TopicPreview} from "./ContextPicker.tsx";
 import {isExchange, selectExchange, contextBundle, preview, compareAnswer, type QuestionBundle, type Citation} from "./context.ts";
 import {fetchDocument,webIntent} from "./web.ts";
@@ -150,6 +150,7 @@ function Journal({session:s,disabled,onReturn}:{session:Session;disabled:boolean
       {r.sequence && <small>{r.sequence.edge ? (r.sequence.edge==="start"?"先頭":"末尾")+"へ · "+r.sequence.confirmed+" 回" :
         (r.sequence.direction==="down"?"下":"上")+"へ · "+r.sequence.confirmed+" / "+r.sequence.requested+" 回"}
         {r.sequence.confirmed>0 && " · "+r.sequence.startPx+" → "+r.sequence.lastPx+" px"}</small>}
+      {r.retainedTopic && <small>話題を保持 · 操作の依頼には会話を添付していません</small>}
       {r.handoff && <small>{r.handoff==="delegated"?"定型依頼の委任で営に渡しました":"Home で確認後、営に渡しました"}</small>}
       {r.inference && <small>{describeResult(r.inference)}</small>}
       <small>
@@ -547,7 +548,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     }
   }
   type SourcePlan=Extract<ReturnType<typeof prepareSourceAction>,{prompt:string}>;
-  function native(op: DeviceOperation, input = "", bundle?:QuestionBundle, review?:Review, readPlan?:ReturnType<typeof prepareReadPlan>, sourcePlan?:SourcePlan) {
+  function native(op: DeviceOperation, input = "", bundle?:QuestionBundle, review?:Review, readPlan?:ReturnType<typeof prepareReadPlan>, sourcePlan?:SourcePlan, retainedTopic?:string) {
     if (!device || busy) return;
     setBusy(true);
     const selected = s.selected;
@@ -563,7 +564,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           binding.submit(book.items[0].sessionId,id,prompt);
         else device.request(id,"turn",prompt);
       } else device.request(id, op, input);
-    });
+    },retainedTopic);
     if (review) {
       review.stepId = request.record.stepId;
       if (request.record.state!=="pending") review.status="cancelled";
@@ -861,6 +862,76 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   }
   const quoted = citation && prepareQuestion(draft.trim() || "?");
   const stale = !!citation && (!turnAvailable || !quoted);
+  const actionReady=!!topic && !busy && loaded && !!composerRequest(book.items[0],s,draft,attached,topic,"action");
+  function submitMessage(intent:"send"|"action") {
+    if (busy || !loaded) return;
+    const message=composerRequest(book.items[0],s,draft,attached,topic,intent);
+    if (!message) return;
+    const {input}=message;
+    if (message.kind==="question") {
+      if (!turnAvailable) return;
+      beginPlan(s,input);
+      native("context",message.payload.prompt,message.payload);
+      setAttached([]);
+      setDraft("");
+      setLog(false);
+      refresh();
+      return;
+    }
+    const plan=(read?:ReturnType<typeof prepareReadPlan>,source?:SourcePlan)=>
+      native("plan",input,undefined,undefined,read,source,message.retainedTopic);
+    const available={pages:pageApps,screen:screenApps,screenLaunch:screenLaunchApps,edge:edgeApps};
+    const workflow=prepareWorkflow(s,input,apps,available);
+    const followup=workflow ?? prepareSourceAction(s,input,apps,available);
+    if(followup) {
+      beginPlan(s,input);
+      if(workflow && !device?.launchApp)
+        s.turns.push({by:"assistant",text:"アプリの起動結果を確認できないため、操作は始めていません。"});
+      else if(turnAvailable && "prompt" in followup && followup.prompt)
+        plan(undefined,followup);
+      else s.turns.push({by:"assistant",text:("error" in followup && followup.error) ||
+        "営に接続してからもう一度お試しください。"});
+      setDraft("");
+      setLog(false);
+      refresh();
+      return;
+    }
+    const readPlan=turnAvailable ? prepareReadPlan(s,input,apps,pageApps) : undefined;
+    if (readPlan) {
+      beginPlan(s,input);
+      plan(readPlan);
+      setDraft("");
+      setLog(false);
+      refresh();
+      return;
+    }
+    if (askTools(s,book.items[0],input,apps,{pages:pageApps,screen:screenApps})) {
+      if (matchMedia("(max-width:1199px)").matches && s.steps.at(-1)?.operation==="page-request")
+        s.selected=undefined;
+      setDraft("");
+      setLog(false);
+      refresh();
+      return;
+    }
+    if (changeQuestion(input)) { send(input); return; }
+    const urlInput=/https?:\/\//i.test(input);
+    const linkInput=!!asset?.web && /(?:リンク|link)\s*[0-9０-９]/i.test(input);
+    const local=webIntent(input,urlInput?"WEB":"LINK "+input.normalize("NFKC").match(/(?:リンク|link)\s*(\d+)/i)?.[1],asset?.web?.links);
+    if ((urlInput || linkInput) && !local) {
+      s.turns.push({by:"assistant",text:"開けるのは MCP Apps、RFC Editor、W3C の登録文書と表示中のリンクです。URL やリンク番号を確認してください。"});
+      refresh();
+      return;
+    }
+    if (local && !turnAvailable) {
+      beginPlan(s,input); setDraft(""); void openDocument(local);
+    } else if (turnAvailable) {
+      beginPlan(s, input);
+      plan();
+      setDraft("");
+      setLog(false);
+      refresh();
+    } else send(input);
+  }
   const model=apps.find(a=>a.appId==="network.awai.murakumo");
   const blocked = blockedApp(s,apps);
   const compared = asset?.origin ? s.turns.findLastIndex(t=>t.priorMemo &&
@@ -1239,75 +1310,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     </div>
                     <button type="button" ref={stopButton} onClick={()=>stop.current?.()}>停止</button>
                   </div>
-                ) : <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (busy || !loaded || !draft.trim()) return;
-                    if (citation) {
-                      if (!turnAvailable || book.items[0]!==s) return;
-                      const payload=prepareQuestion(draft);
-                      if (!payload) return;
-                      beginPlan(s,draft);
-                      native("context",payload.prompt,payload);
-                      setAttached([]);
-                      setDraft("");
-                      setLog(false);
-                      refresh();
-                      return;
-                    }
-                    const available={pages:pageApps,screen:screenApps,screenLaunch:screenLaunchApps,edge:edgeApps};
-                    const workflow=prepareWorkflow(s,draft,apps,available);
-                    const followup=workflow ?? prepareSourceAction(s,draft,apps,available);
-                    if(followup) {
-                      beginPlan(s,draft);
-                      if(workflow && !device?.launchApp)
-                        s.turns.push({by:"assistant",text:"アプリの起動結果を確認できないため、操作は始めていません。"});
-                      else if(turnAvailable && "prompt" in followup && followup.prompt)
-                        native("plan",draft,undefined,undefined,undefined,followup);
-                      else s.turns.push({by:"assistant",text:("error" in followup && followup.error) ||
-                        "営に接続してからもう一度お試しください。"});
-                      setDraft("");
-                      setLog(false);
-                      refresh();
-                      return;
-                    }
-                    const readPlan=turnAvailable ? prepareReadPlan(s,draft,apps,pageApps) : undefined;
-                    if (readPlan) {
-                      beginPlan(s,draft);
-                      native("plan",draft,undefined,undefined,readPlan);
-                      setDraft("");
-                      setLog(false);
-                      refresh();
-                      return;
-                    }
-                    if (askTools(s,book.items[0],draft,apps,{pages:pageApps,screen:screenApps})) {
-                      if (matchMedia("(max-width:1199px)").matches && s.steps.at(-1)?.operation==="page-request")
-                        s.selected=undefined;
-                      setDraft("");
-                      setLog(false);
-                      refresh();
-                      return;
-                    }
-                    if (changeQuestion(draft)) { send(draft); return; }
-                    const urlInput=/https?:\/\//i.test(draft);
-                    const linkInput=!!asset?.web && /(?:リンク|link)\s*[0-9０-９]/i.test(draft);
-                    const local=webIntent(draft,urlInput?"WEB":"LINK "+draft.normalize("NFKC").match(/(?:リンク|link)\s*(\d+)/i)?.[1],asset?.web?.links);
-                    if ((urlInput || linkInput) && !local) {
-                      s.turns.push({by:"assistant",text:"開けるのは MCP Apps、RFC Editor、W3C の登録文書と表示中のリンクです。URL やリンク番号を確認してください。"});
-                      refresh();
-                      return;
-                    }
-                    if (local && !turnAvailable) {
-                      beginPlan(s,draft); setDraft(""); void openDocument(local);
-                    } else if (turnAvailable) {
-                      beginPlan(s, draft);
-                      native("plan", draft);
-                      setDraft("");
-                      setLog(false);
-                      refresh();
-                    } else send(draft);
-                  }}
-                >
+                ) : <form className={topic?"ms-topic-form":undefined} aria-label="Manimani へのメッセージ"
+                  onSubmit={e=>{e.preventDefault();submitMessage("send");}}>
                   {device && (
                     <button
                       type="button"
@@ -1331,11 +1335,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       setDraft(s.draft);
                     }}
                     aria-label="メッセージ"
-                    placeholder={topic?"続けて質問":citation?"引用について質問":turnAvailable?"Manimani に頼む":"アプリや予定を調べる"}
+                    placeholder={topic?"質問や操作を入力":citation?"引用について質問":turnAvailable?"Manimani に頼む":"アプリや予定を調べる"}
                   />
-                  <button disabled={!draft.trim() || !loaded || busy || stale} aria-label="送信">
-                    <I k="arrow" />
+                  <button type="submit" disabled={!draft.trim() || !loaded || busy || stale}
+                    aria-label={topic?"質問する":"送信"}>
+                    {topic?"質問":<I k="arrow" />}
                   </button>
+                  {topic && <button type="button" className="ms-action" disabled={!actionReady}
+                    onClick={()=>submitMessage("action")}>操作を頼む</button>}
                 </form>}
                 {planning?.sessionId===s.sessionId && planning.mode==="active" && !running && !busy && !citation ?
                   <div className="ms-planner-line">
@@ -1345,9 +1352,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                 <small role="status">
                   {running ? "戻るキーや会話の切り替えでも停止します" : busy
                     ? navigation.current ? "文書の取得を確認中です…" : "営に依頼中です…"
-                    : topic ? !turnAvailable ? "営に接続できません。話題を解除すると端末操作に戻ります。"
+                    : topic ? !turnAvailable ? "営は未接続です。端末内の操作を頼めます。"
                       : stale ? "質問を短くするか、話題を解除してください"
-                      : "引用内容をタップして確認 · 操作を頼むには解除"
+                      : pending.length ? "操作の確認待ちです · 話題は保持されます"
+                      : "質問には話題を添え、操作には今の依頼だけを使います"
                     : citation ? "選んだ引用と質問のみ · 回答からの操作なし"
                     : folded && turnAvailable && source ? "「元のアプリを開いて」と頼めます · 本文は渡しません"
                     : folded && turnAvailable ? "操作対象を選択中 · 本文を渡すには「引用」" : turnAvailable

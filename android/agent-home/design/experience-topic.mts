@@ -33,3 +33,32 @@ export function assessTopicLinks(p:ReturnType<typeof project>){
   }
   return "pass";
 }
+
+// Two restored pairs, one question, a read from an installed app and one
+// follow-up. Require a distinct reviewed generation for each question and
+// a separately linked proposal and completed read. Never infer model recall.
+export function assessTopicAction(p:ReturnType<typeof project>){
+  const {HomeSessionStep:steps,HomeToolProposal:tools,HomeInferenceResult:results,
+    HomeContextUse:uses,HomeSessionResource:tabs}=p;
+  if (steps.length<5 || tools.length<1 || results.length<3 || uses.length<3 || !tabs.length) return "incomplete";
+  const [first,plan,offer,read,last]=steps, [tool]=tools, id=first.sessionId;
+  if(!id || steps.length!==5 || tools.length!==1 || results.length!==3 || uses.length!==3 ||
+    steps.some(r=>r.sessionId!==id || !r.stepId) || new Set(steps.map(r=>r.stepId)).size!==5 ||
+    first.operation!=="context" || last.operation!=="context" || plan.operation!=="plan" ||
+    plan.retainedTopic!=="0-1" || offer.operation!=="page-request" || offer.state!=="read-requested" ||
+    read.operation!=="read-pages" || read.state!=="done" || !offer.target || offer.target!==read.target) return "fail";
+  for (const step of [first,plan,last]){
+    if (step.target!=="network.itonami.app" || step.state!=="done" ||
+      !(step.handoff==="reviewed" || (step===plan && step.handoff==="delegated")) ||
+      !results.some(r=>r.sessionId===id && r.stepId===step.stepId && r.outcome==="generated" &&
+        r.engine==="llama.cpp" && !!r.model && Number(r.outputTokens)>0)) return "fail";
+  }
+  if(tool.sessionId!==id || tool.inferenceStepId!==plan.stepId || tool.stepId!==offer.stepId ||
+    tool.readStepId!==read.stepId || tool.appId!==read.target || tool.toolId!=="read_pages."+read.target ||
+    !tabs.some(t=>t.sessionId===id && t.kind==="browser" && t.resourceId===tool.browserId &&
+      t.source==="ui://"+read.target+"/pages")) return "fail";
+  const match=(stepId:string,slot:string,role:string,source:string)=>uses.some(u=>u.sessionId===id &&
+    u.stepId===stepId && u.slot===slot && u.kind==="exchange" && u.sourceId===source && u.exchangeRole===role);
+  return match(first.stepId,"A","anchor","0-1") && match(last.stepId,"A","anchor","0-1") &&
+    match(last.stepId,"B","latest","4-5") ? "pass":"fail";
+}
