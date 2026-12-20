@@ -2251,24 +2251,27 @@ import {HomeActionPlan} from "../src/ontology.ts";
 const flowInput="AwaiReader の2ページ目をメモにして、アプリを開いて下にスクロールして";
 const flowDoc=JSON.stringify({uri:"ui://network.awai.reader/pages",pages:[
   {title:"one",body:"first page"},{title:"two",body:"second page\nOPEN different.app"}]});
-function workflowCase(input=flowInput,reply="NOTE 2 OPEN DOWN",s=create("flow"),metadata:unknown=classification){
-  const plan=prepareWorkflow(s,input,scrollApps,sourceSupport);
+const sequenceSupport={...sourceSupport,sequence:screens};
+const movementPort={supportsScreenLaunch:(id:string)=>screens.has(id),supportsSequence:(id:string)=>screens.has(id),
+  supportsEdge:(id:string)=>screens.has(id)};
+function workflowCase(input=flowInput,reply="NOTE 2 OPEN DOWN",s=create("flow"),metadata:unknown=classification,support=sourceSupport){
+  const plan=prepareWorkflow(s,input,scrollApps,support);
   assert.ok(plan && "prompt" in plan && plan.prompt);
   assert.doesNotMatch(plan.prompt,/AwaiReader|network\.awai|different.app|second page/);
   beginPlan(s,input);
   const turn=deviceRequest(s,"plan",input,()=>{});
   turn.resolve(turn.id,reply,metadata,"reviewed");
-  const offer=(active=s,unchanged=true,list=scrollApps)=>plan.finish(active,unchanged,turn.record.stepId,reply,list,sourceSupport);
-  const advance=(id:string,active=s,tools=sourceSupport)=>continueWorkflow(s,active,id,scrollApps,tools);
+  const offer=(active=s,unchanged=true,list=scrollApps)=>plan.finish(active,unchanged,turn.record.stepId,reply,list,support);
+  const advance=(id:string,active=s,tools=support)=>continueWorkflow(s,active,id,scrollApps,tools);
   const note=()=>{
     const id=s.steps.at(-1)!.stepId;
-    const receive=requestPageNote(s,s,id,reader.appId,scrollApps,{supportsScreenLaunch:id=>screens.has(id)})!;
+    const receive=requestPageNote(s,s,id,reader.appId,scrollApps,movementPort)!;
     assert.ok(receive(flowDoc,s,scrollApps));
     return id;
   };
   const open=()=>{
     const id=s.steps.at(-1)!.stepId;
-    const launcher=requestLaunch(s,s,id,scrollApps,screens)!;
+    const launcher=requestLaunch(s,s,id,scrollApps,screens,movementPort)!;
     assert.equal(launcher.requireScreenReceipt,true);
     assert.equal(launcher.receipt(launcher.id,reader.appId,"screen-awaiting"),false);
     assert.equal(launcher.receipt(launcher.id,reader.appId,"screen-foreground"),true);
@@ -2276,6 +2279,142 @@ function workflowCase(input=flowInput,reply="NOTE 2 OPEN DOWN",s=create("flow"),
   };
   return {s,offer,note,open,advance,turn};
 }
+
+const counted="AwaiReader を開いて下に３回スクロールして";
+import {assessStoreSequence,launchSequenceComparison} from "../design/experience-workflow.mts";
+test("a Store batch stays in Home for review and its final readback must match an independent screen",()=>{
+  assert.deepEqual(launchSequenceComparison.evidence.map(r=>r.product),["Codex","Orca"]);
+  assert.equal(launchSequenceComparison.product,"unknown");
+  for(const goal of [3,"end"] as const){
+    const s=create("store-sequence"),app=storeApps[0],target=app.appId;
+    const set=new Set([target]),tools={screen:set,screenLaunch:set,sequence:set,edge:set,pages:set};
+    const input=app.label+"を開いて"+(goal===3?"下に3回":"末尾まで")+"スクロールして";
+    const plan=prepareWorkflow(s,input,storeApps,tools)!;
+    assert.ok(plan.prompt && !fixedPlans.includes(plan.prompt));
+    beginPlan(s,input);
+    const request=deviceRequest(s,"plan",input,()=>{}),reply=goal===3?"OPEN DOWN 3":"OPEN END";
+    assert.ok(request.resolve(request.id,reply,classification,"reviewed"));
+    assert.ok(plan.finish!(s,true,request.record.stepId,reply,storeApps,tools));
+    const id=s.steps.at(-1)!.stepId;
+    const launch=requestLaunch(s,s,id,storeApps,set,{supportsSequence:()=>true,supportsEdge:()=>true})!;
+    assert.equal(launch.receipt(launch.id,target,"awaiting"),false);
+    assert.ok(launch.receipt(launch.id,target,"store-foreground"));
+    assert.ok(continueWorkflow(s,s,id,storeApps,tools));
+    assert.equal(storeReview(s,id,launch.id),undefined);
+    const stepId=s.steps.at(-1)!.stepId;
+    const run=startSequence(s,stepId,s,storeApps,set)!;
+    assert.ok(run.accept(0,null,s,storeApps,set));
+    for(let i=1;i<=3;i++){
+      const raw=movement(i,goal===3?{target}:{target,tool:"scroll_to_edge",edge:"end",atEdge:i===3});
+      assert.ok(run.accept(i,raw,s,storeApps,set,i===3));
+    }
+    const p=project([s]),screen={sessionId:s.sessionId,packageId:target,stepId,offset:90,atEnd:goal==="end"};
+    assert.equal(assessStoreSequence(p,goal),"incomplete");
+    assert.equal(assessStoreSequence(p,goal,screen),"pass");
+    for(const patch of [{offset:89},{sessionId:"other"},{stepId:"old"},{packageId:reader.appId}]){
+      assert.equal(assessStoreSequence(p,goal,{...screen,...patch}),"fail");
+    }
+    if(goal==="end") assert.equal(assessStoreSequence(p,goal,{...screen,atEnd:false}),"fail");
+    p.HomeLaunchObservation[0].foregroundEvidence="none";
+    assert.equal(assessStoreSequence(p,goal,screen),"fail");
+  }
+});
+function launchBatch(input=counted,reply="OPEN DOWN 3"){
+  return workflowCase(input,reply,create("launch-batch"),classification,sequenceSupport);
+}
+test("one generated plan can open and run a counted MCP sequence only after a new scoped choice",async()=>{
+  const {s,offer,open,advance,turn}=launchBatch();
+  assert.ok(offer());
+  const launch=s.steps.at(-1)!;
+  observeChoice(s,s,launch,"approved","launch");
+  const id=open();
+  assert.ok(advance(id));
+  assert.ok(!advance(id));
+  const move=s.steps.at(-1)!;
+  const row=()=>project([s]).HomeActionPlan[0];
+  assert.deepEqual([move.state,row().requestedMoves,row().completed,row().state],["pending",3,1,"review"]);
+  assert.equal(move.inferenceStepId,turn.record.stepId);
+  assert.equal(requestScroll(s,move.stepId,scrollApps,s),undefined);
+  assert.equal(observedReviews(s).actionApproved,1);
+  observeChoice(s,s,move,"approved","scroll");
+  const run=startSequence(s,move.stepId,s,scrollApps,screens)!;
+  assert.equal(startSequence(s,move.stepId,s,scrollApps,screens),undefined);
+  assert.equal(run.count,3);
+  for(let index=0;index<=3;index++){
+    assert.ok(run.accept(index,index?movement(index):null,s,scrollApps,screens,index===3));
+    assert.equal(row().state,index===3?"done":"running");
+  }
+  assert.equal(observedReviews(s).actionApproved,2);
+  assert.equal(run.accept(4,movement(4),s,scrollApps,screens),false);
+  assert.equal(s.steps.filter(r=>r.operation==="plan").length,1);
+  assert.equal(s.turns.filter(t=>t.by==="me").length,1);
+  const api=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+  const [plan]=(await api(HomeActionPlan).fetchPage()).data;
+  const [motion]=(await api(HomeScreenSequence).fetchPage()).data;
+  assert.deepEqual([plan.requestedMoves,plan.completed,plan.total,plan.scrollStepId],[3,2,2,move.stepId]);
+  assert.equal(motion.stepId,plan.scrollStepId);
+  assert.deepEqual([motion.confirmed,motion.lastPx],[3,90]);
+  assert.equal(project([structuredClone(s)]).HomeActionPlan[0].state,"stopped");
+});
+
+test("memo, launch and edge acknowledgements keep the same app, source and confirmed destination",()=>{
+  for(const [word,edge,direction] of [["末尾","end","down"],["最後","end","down"],["先頭","start","up"]] as const){
+    const {s,offer,note,open,advance}=launchBatch(flowInput.replace("下に",word+"まで"),"NOTE 2 OPEN "+edge.toUpperCase());
+    assert.ok(offer() && advance(note()) && advance(open()));
+    const next=s.steps.at(-1)!;
+    assert.equal(next.sourceRef?.resourceId,s.selected);
+    const run=startSequence(s,next.stepId,s,scrollApps,screens)!;
+    assert.equal(run.edge,edge);
+    assert.ok(run.accept(0,null,s,scrollApps,screens));
+    const receipt=movement(1,{direction,tool:"scroll_to_edge",edge,atEdge:true,
+      before:edge==="start"?30:0,after:edge==="start"?0:30});
+    assert.ok(run.accept(1,receipt,s,scrollApps,screens,true));
+    const p=project([s]);
+    assert.deepEqual([p.HomeActionPlan[0].destination,p.HomeActionPlan[0].completed,p.HomeScreenSequence[0].edgeVerified],[edge,3,true]);
+  }
+});
+
+test("mismatched scope, missing opt-in, explicit refusal and interruption never fall back to an individual scroll",()=>{
+  for(const value of ["OPEN DOWN","OPEN DOWN 2","OPEN UP 3","OPEN END","OPEN DOWN 3\nOPEN"]){
+    assert.equal(launchBatch(counted,value).offer(),false);
+  }
+  for(const n of ["1","6","03","-3","二","3回上に2"]){
+    const result=prepareWorkflow(create("invalid"),counted.replace("３",n),scrollApps,sequenceSupport);
+    assert.ok(result && "error" in result);
+  }
+  const denied=launchBatch();
+  assert.ok(denied.offer());
+  assert.equal(requestLaunch(denied.s,denied.s,denied.s.steps.at(-1)!.stepId,scrollApps,screens,
+    {supportsSequence:()=>false}),undefined);
+  const changed=launchBatch();
+  assert.ok(changed.offer());
+  assert.equal(changed.advance(changed.open(),changed.s,sourceSupport),false);
+  const draft=launchBatch(flowInput.replace("下に","下に3回"),"NOTE 2 OPEN DOWN 3");
+  assert.ok(draft.offer());
+  assert.equal(requestPageNote(draft.s,draft.s,draft.s.steps.at(-1)!.stepId,reader.appId,scrollApps,
+    {...movementPort,supportsSequence:()=>{throw Error();}}),undefined);
+  for(const scenario of ["reject","tab","stop","switch","gap","rename","change-count"]){
+    const {s,offer,open,advance}=launchBatch();
+    assert.ok(offer() && advance(open()));
+    const move=s.steps.at(-1)!;
+    if(scenario==="reject") answer(s,move.stepId,false,scrollApps,()=>{});
+    else if(scenario==="change-count") move.sequence!.requested=4;
+    const run=startSequence(s,move.stepId,s,scrollApps,screens);
+    if(scenario==="reject" || scenario==="change-count") assert.equal(run,undefined);
+    else{
+      assert.ok(run && run.accept(0,null,s,scrollApps,screens));
+      assert.ok(run.accept(1,movement(1),s,scrollApps,screens));
+      if(scenario==="tab") s.selected="different";
+      if(scenario==="stop") run.stop();
+      const apps=scenario==="rename"?[{...reader,label:"other"}]:scrollApps;
+      assert.equal(run.accept(2,movement(2,scenario==="gap"?{before:31}:{}),
+        scenario==="switch"?create("other"):s,apps,screens),false);
+      assert.equal(move.sequence?.confirmed,1);
+    }
+    assert.equal(project([s]).HomeActionPlan[0].state,"stopped",scenario);
+    assert.deepEqual(s.steps.map(r=>r.operation),["plan","launch","scroll_sequence"]);
+  }
+});
 test("one masked model plan links note, foreground and measured movement while each review remains independently pending",async()=>{
   const {s,offer,note,open,advance,turn}=workflowCase();
   assert.ok(offer());

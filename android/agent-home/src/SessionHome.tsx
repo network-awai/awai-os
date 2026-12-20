@@ -125,7 +125,9 @@ function SourceChange({session,index,busy,onOpen}:{
 }
 function PlanProgress({session,flow}:{session:Session;flow:Workflow}){
   const {completed,total,state}=workflowStatus(session,flow);
-  const stages=[...(flow.page?[flow.page+"ページ目をメモ"]:[]),"起動",flow.direction==="down"?"下へスクロール":"上へスクロール"];
+  const movement=flow.goal==="start"?"先頭まで":flow.goal==="end"?"末尾まで":
+    (flow.direction==="down"?"下へ":"上へ")+(flow.goal?flow.goal+"回":"");
+  const stages=[...(flow.page?[flow.page+"ページ目をメモ"]:[]),"起動",movement+"スクロール"];
   return <div className="ms-plan" role="status">
     <strong>{flow.label} · {state==="done"?"完了":state==="stopped"?"中止":state==="running"?"実行中":"確認待ち"}</strong>
     <ol>{stages.map((stage,index)=><li key={stage} data-complete={index<completed}
@@ -475,7 +477,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   }
   function advance(stepId:string){
     return continueWorkflow(s,book.items[0],stepId,latestApps.current,
-      {pages:latestReadable.current,screen:latestScreens.current,screenLaunch:latestScreenLaunch.current});
+      {pages:latestReadable.current,screen:latestScreens.current,screenLaunch:latestScreenLaunch.current,
+        sequence:latestSequence.current,edge:latestEdges.current});
   }
   function reviewInStore(stepId:string,id:string) {
     const review=storeReview(s,stepId,id);
@@ -501,7 +504,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   }
   function launchOnce(stepId:string) {
     if (busy || window.awaiLaunchResult || !device?.launchApp) return;
-    const launch=requestLaunch(s,book.items[0],stepId,latestApps.current,screenApps);
+    const launch=requestLaunch(s,book.items[0],stepId,latestApps.current,screenApps,pagesPort);
     if (!launch) { refresh(); return; }
     const version=selectionVersion.current;
     const timer=setTimeout(()=>{launch.expire();clear();},15000);
@@ -631,7 +634,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       }
       if (sourcePlan && request.record.state==="done" && value!==null) {
         sourcePlan.finish(book.items[0],requestedVersion===selectionVersion.current,request.record.stepId,value,
-          latestApps.current,{pages:latestReadable.current,screen:latestScreens.current,screenLaunch:latestScreenLaunch.current,edge:latestEdges.current});
+          latestApps.current,{pages:latestReadable.current,screen:latestScreens.current,screenLaunch:latestScreenLaunch.current,
+            edge:latestEdges.current,sequence:latestSequence.current});
       }
       if (readPlan && request.record.state==="done" && value!==null) {
         const proposed=readPlan.finish(book.items[0],requestedVersion===selectionVersion.current,
@@ -718,7 +722,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if(((r.sourceRef || r.note) && !pageApps.has(r.target)) ||
          ((isScroll(r) || r.workflow) && !screenApps.has(r.target)) ||
          (r.workflow && !screenLaunchApps.has(r.target)) ||
-         (r.sequence?.edge && !edgeApps.has(r.target))) {
+         ((r.sequence?.edge || typeof r.workflow?.goal==="string") && !edgeApps.has(r.target)) ||
+         ((r.sequence?.requested || typeof r.workflow?.goal==="number") && !sequenceApps.has(r.target))) {
         r.state="unavailable";
         s.turns.push({by:"assistant",text:"元のアプリの対応状況が変わったため、操作を取りやめました。"});
         refresh();
@@ -893,7 +898,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   }
   const quoted = citation && prepareQuestion(draft.trim() || "?");
   const stale = !!citation && (!turnAvailable || !quoted);
-  const available={pages:pageApps,screen:screenApps,screenLaunch:screenLaunchApps,edge:edgeApps};
+  const available={pages:pageApps,screen:screenApps,screenLaunch:screenLaunchApps,edge:edgeApps,sequence:sequenceApps};
   const hint=loaded && !busy && !running && !citation && book.items[0]===s
     ? draftReview(s,draft,apps,available,{planner:planning,route},!!device?.launchApp,asset) : undefined;
   const actionReady=!!topic && !busy && loaded && !!composerRequest(book.items[0],s,draft,attached,topic,"action",material);
@@ -1266,9 +1271,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     <div key={r.stepId} className="ms-confirm">
                       <strong>{r.sourceRef?"元のアプリ「"+r.toolLabel+"」を開きますか？":r.workflow?r.workflow.label+" を開きますか？":"このアプリを開きますか？"}</strong>
                       <p>{r.target} · 今回のみ</p>
-                      {r.workflow && <p>{r.target==="network.awai.store"
+                      {r.workflow && <p>{r.target==="network.awai.store" && !r.workflow.goal
                         ? "対応するストアでは、開いた画面でスクロールを確認できます。"
-                        : "起動後はアプリの一覧を表示したまま Home に戻り、スクロールを確認してください。"}</p>}
+                        : "起動後は Home とアプリを並べて、Home でスクロールの範囲を確認してください。"}</p>}
                       {!r.sourceRef && !r.workflow && pageApps.has(r.target) && (
                         <button disabled={busy} className="ms-read-pages" onClickCapture={choice(r,true,true)} onClick={() => readPages(r.stepId, r.target)}>
                           会話内で読む（今回のみ）

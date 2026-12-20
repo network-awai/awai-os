@@ -19,6 +19,7 @@ export const actionPlan=defineObject({
   primaryKeyPropertyApiName:"planId",titlePropertyApiName:"appId",
   description:"One verified generation, one app and an ordered chain of separately confirmed operations. Only observed effects advance progress. scrollReview identifies the review surface, never an authorization. Volatile.",
   properties:{planId:textField(),sessionId:textField(),appId:textField(),state:textField(),direction:textField(),
+    requestedMoves:{type:"integer",nullable:true},destination:{type:"string",nullable:true},
     scrollReview:{type:"string",nullable:true},total:{type:"integer"},completed:{type:"integer"},page:{type:"integer",nullable:true},
     noteStepId:{type:"string",nullable:true},launchStepId:{type:"string",nullable:true},scrollStepId:{type:"string",nullable:true}}
 });

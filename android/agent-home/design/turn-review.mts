@@ -1,6 +1,6 @@
 // Generate exact, anchored display boundaries from the same planner that produces
 // each model input. No grant, model execution, or prompt storage in the review.
-import {workflowPrompt} from "../src/workflow.ts";
+import {workflowPrompt,sequenceWorkflowPrompt} from "../src/workflow.ts";
 import {planPrompt,destinationPrompt} from "../src/manimani.ts";
 import {contextBundle,sources,quotePrompt} from "../src/context.ts";
 import {create} from "../src/session.ts";
@@ -31,6 +31,8 @@ export function reviewSource(){
   const destination=template(edge,destinationPrompt(edge));
   const steps="TargetApp の2ページ目をメモにして、アプリを開いて下にスクロールして";
   pair.push(destination,template(steps,workflowPrompt(steps)));
+  const batch="TargetApp を開いて下に3回スクロールして";
+  pair.push(template(batch,sequenceWorkflowPrompt(batch)));
   if(new Set(pair.map(([prefix])=>prefix)).size!==pair.length) throw Error("Uncovered turn family");
   const quote=([1,2,3] as const).map(n=>quoteSample(n,"question").split("\n")[0]+"\n");
   const agenda=Array.from({length:8},(_,n)=>suggestionPrompt([1,2,4].map(bit=>!!(n&bit))));

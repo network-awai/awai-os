@@ -3612,6 +3612,62 @@
                 "active": {}
               }
             },
+            "requestedMoves": {
+              "apiName": "requestedMoves",
+              "displayMetadata": {
+                "displayName": "RequestedMoves",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "destination": {
+              "apiName": "destination",
+              "displayMetadata": {
+                "displayName": "Destination",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "scrollReview": {
               "apiName": "scrollReview",
               "displayMetadata": {
@@ -3848,6 +3904,14 @@
                   "direction": {
                     "type": "column",
                     "column": "direction"
+                  },
+                  "requestedMoves": {
+                    "type": "column",
+                    "column": "requestedMoves"
+                  },
+                  "destination": {
+                    "type": "column",
+                    "column": "destination"
                   },
                   "scrollReview": {
                     "type": "column",

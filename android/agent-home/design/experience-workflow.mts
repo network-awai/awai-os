@@ -1,5 +1,49 @@
 import {integrated} from "./experience-integrated.mts";
 import type {project} from "../src/session.ts";
+import {evaluate,type Observation} from "./experience-check.mts";
+
+// Reference controls are useful for designing this task. No app runs or
+// timing data for either reference product were collected.
+const controls:Observation[]=[
+  {product:"Codex" as const,revision:"0.177.3",evidence:"codex exec --help lists --output-schema and --sandbox separately. Constrain the proposed goal independently of execution."},
+  {product:"Orca" as const,revision:"1.4.311",evidence:"orca computer wait --help scopes a condition to an app and session. Scroll is a separate command."}
+].map(r=>({...r,scenarioId:"launch-sequence",observationId:"launch-sequence-help-"+r.product,
+  observedAt:"2026-12-20T04:04:00Z",environment:"CLI help only",kind:"reference",outcome:"documented"}));
+export const launchSequenceComparison=evaluate(controls).find(s=>s.scenarioId==="launch-sequence")!;
+
+// Isolated Store trial. Correlate the terminal position with an independent
+// screen readback. This does not measure latency or prove consent coverage.
+export function assessStoreSequence(p:ReturnType<typeof project>,goal:3|"end",
+    screen?:{sessionId:string;packageId:string;stepId:string;offset:number;atEnd:boolean}){
+  const [plan]=p.HomeActionPlan,[launch]=p.HomeLaunchObservation,[move]=p.HomeScreenSequence,
+    [model]=p.HomeInferenceResult;
+  if(!plan || !launch || !move || !model || !screen) return "incomplete";
+  const steps=p.HomeSessionStep.filter(r=>r.operation!=="observe");
+  const app="network.awai.store",id=plan.sessionId;
+  if([p.HomeActionPlan,p.HomeLaunchObservation,p.HomeScreenSequence,p.HomeInferenceResult].some(rows=>rows.length!==1) ||
+     p.HomeScreenEffect.length || steps.length!==3 || !id || steps.some(s=>s.sessionId!==id) ||
+     [launch,move,model,screen].some(r=>r.sessionId!==id) ||
+     [plan.appId,launch.packageId,move.target,screen.packageId,steps[1].target,steps[2].target].some(x=>x!==app) ||
+     plan.state!=="done" || plan.total!==2 || plan.completed!==2 || plan.scrollReview!=="home" ||
+     plan.direction!=="down" || plan.planId!==model.stepId || plan.launchStepId!==launch.stepId ||
+     plan.scrollStepId!==move.stepId || move.stepId!==screen.stepId || move.inferenceStepId!==model.stepId ||
+     model.outcome!=="generated" || model.engine!=="llama.cpp" || !(Number(model.outputTokens)>0) ||
+     launch.state!=="foreground" || launch.foregroundEvidence!=="signed-target" ||
+     move.state!=="done" || move.direction!=="down" || move.lastPx!==screen.offset ||
+     !Number.isSafeInteger(screen.offset) || screen.offset<0 || typeof move.startPx!=="number" ||
+     !Number.isSafeInteger(move.startPx) || move.startPx<0 ||
+     !Number.isSafeInteger(move.confirmed) || move.confirmed<0) return "fail";
+  const expected=[["plan",model.stepId,"done"],["launch",launch.stepId,"foreground"],
+    [goal==="end"?"scroll_to_edge":"scroll_sequence",move.stepId,"done"]];
+  if(steps[0].target!=="network.itonami.app" || new Set(steps.map(s=>s.stepId)).size!==3 ||
+      steps.some((s,i)=>s.operation!==expected[i][0] || s.stepId!==expected[i][1] || s.state!==expected[i][2])) return "fail";
+  const travel=screen.offset-move.startPx;
+  if(goal==="end") return screen.atEnd===true && plan.destination==="end" && plan.requestedMoves==null &&
+    move.destination==="end" && move.requested==null && move.edgeVerified &&
+    (move.confirmed===0?travel===0:travel>0) ? "pass":"fail";
+  return plan.requestedMoves===3 && plan.destination==null && move.destination==="count" &&
+    move.requested===3 && move.confirmed===3 && !move.edgeVerified && travel>0 ? "pass":"fail";
+}
 
 // This one recorded path also selected the page and made a local memo.
 // The separate page-note shortcut already combines those first three turns.

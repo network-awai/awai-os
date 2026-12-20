@@ -24,8 +24,18 @@ type Sequence = {
 type SourceRef={resourceId:string;browserId:string;readStepId:string;page:number};
 export type Workflow = {
   planId:string; appId:string; label:string; direction:"up"|"down"; page?:number;
+  goal?:number|"start"|"end";
   selected?:string; noteId?:string; launchId?:string; scrollId?:string; stopped?:boolean;
 };
+type MovementSupport={
+  supportsSequence?(id:string):boolean;supportsEdge?(id:string):boolean;
+};
+function supportsMovement(flow:Workflow,port?:MovementSupport){
+  if(flow.goal===undefined) return true;
+  try{
+    return (typeof flow.goal==="number" ? port?.supportsSequence?.(flow.appId) : port?.supportsEdge?.(flow.appId))===true;
+  }catch{return false;}
+}
 type Request = {
   workflow?:Workflow;
   sourceRef?:SourceRef;
@@ -89,6 +99,7 @@ const storeOffers = new WeakMap<Request,string>();
 const storeReviews = new WeakSet<Request>();
 const screenReceipts = new WeakSet<Request>();
 const foregroundReceipts = new WeakSet<Request>();
+const completedSequences = new WeakSet<Request>();
 export function verifiedForeground(r:Request) {
   return r.operation==="launch" && r.state==="foreground" && foregroundReceipts.has(r);
 }
@@ -98,14 +109,19 @@ export function workflowStatus(s:Session,flow:Workflow) {
   const note=row(flow.noteId),launch=row(flow.launchId),scroll=row(flow.scrollId);
   const written=!!(note?.state==="done" && note.note?.page===flow.page && note.note?.file);
   const shown=!!launch && verifiedForeground(launch);
-  const moved=!!scroll && scroll.state==="done" && s.effects.some(e=>e.stepId===scroll.stepId &&
-    e.sessionId===s.sessionId && e.target===flow.appId && e.tool==="scroll_"+flow.direction);
+  const moved=!!scroll && scroll.state==="done" && (flow.goal!==undefined ?
+    shown && completedSequences.has(scroll) && matchesGoal(flow,scroll) :
+    s.effects.some(e=>e.stepId===scroll.stepId && e.sessionId===s.sessionId &&
+      e.target===flow.appId && e.tool==="scroll_"+flow.direction));
   const completed=Number(written)+Number(shown)+Number(moved);
   const total=flow.page ? 3 : 2;
   const last=scroll??launch??note;
   const state=flow.stopped ? "stopped" : completed===total ? "done" :
     last?.state==="pending" ? "review" : ["launching","awaiting","executing"].includes(last?.state??"") ? "running" : "stopped";
+  const movement:{requestedMoves?:number;destination?:"start"|"end"}=
+    typeof flow.goal==="number"?{requestedMoves:flow.goal}:flow.goal?{destination:flow.goal}:{};
   return {planId:flow.planId,sessionId:s.sessionId,appId:flow.appId,direction:flow.direction,
+    ...movement,
     ...(flow.page ? {page:flow.page,noteStepId:flow.noteId}:{}),
     ...(flow.launchId ? {launchStepId:flow.launchId}:{}),...(flow.scrollId ? {scrollStepId:flow.scrollId,scrollReview:scroll && storeReviews.has(scroll)?"store":"home"}:{}),
     state,completed,total};
@@ -436,18 +452,49 @@ export function proposeSequence(s:Session,app:App,apps:App[],support:AppSupport,
   if(!plan || plan.sessionId!==s.sessionId || plan.stepId!==source || plan.operation!=="plan" ||
      plan.state!=="done" || plan.inference?.outcome!=="generated" || plan.inference.tokens<1 ||
      s.steps.some(r=>r.state==="pending" || r.state==="executing")) return false;
+  return !!queueSequence(s,app,apps,support,direction,goal,plan.stepId);
+}
+
+function queueSequence(s:Session,app:App,apps:App[],support:AppSupport,direction:"up"|"down",goal:number|"start"|"end",planId:string){
   const edge=typeof goal==="number"?undefined:goal;
   if (edge && direction!==(edge==="start"?"up":"down")) return false;
   const operation=edge?"scroll_to_edge":"scroll_sequence";
   const packet=launcherRpc(s,apps,{jsonrpc:"2.0",id:s.steps.length,method:"tools/call",
     params:{name:toolName(app,operation),arguments:edge?{edge}:{direction,count:goal}}},support);
-  if(!("result" in packet) || packet.result.structuredContent?.appId!==app.appId) return false;
+  if(!("result" in packet) || packet.result.structuredContent?.appId!==app.appId ||
+     packet.result.structuredContent.operation!==operation) return false;
   const r=step(s,operation,app.appId,"pending");
-  r.inferenceStepId=plan.stepId;
+  r.inferenceStepId=planId;
   r.toolLabel=app.label;
   r.sequence={direction,...(typeof goal==="number"?{requested:goal}:{edge:goal}),confirmed:0};
   r.expiresAt=Date.now()+30000;
+  return r;
+}
+
+// A launch can lead to one new review. Neither its approval nor the
+// foreground receipt starts movement. The standalone planner stays strict.
+export function proposeWorkflowSequence(s:Session,launch:Request,apps:App[],support:AppSupport){
+  const flow=launch.workflow;
+  if(!flow || flow.goal===undefined || flow.scrollId || flow.launchId!==launch.stepId ||
+     launch.inferenceStepId!==flow.planId || !verifiedForeground(launch) || !currentSource(s,launch,apps)) return false;
+  const plan=s.steps.find(r=>r.stepId===flow.planId && r.sessionId===s.sessionId);
+  if(!plan || plan.operation!=="plan" || plan.state!=="done" || plan.inference?.outcome!=="generated" ||
+     plan.inference.tokens<1 || !support.screenLaunch?.has(flow.appId)) return false;
+  const move=queueSequence(s,flow,apps,support,flow.direction,flow.goal,flow.planId);
+  if(!move) return false;
+  flow.scrollId=move.stepId;
+  move.workflow=flow;
+  move.sourceRef=launch.sourceRef;
+  s.turns.push({by:"assistant",text:flow.label+" の起動を確認しました。続けるには、Home とアプリを並べて移動範囲を確認してください。"});
   return true;
+}
+
+function matchesGoal(flow:Workflow,r:Request){
+  const seq=r.sequence;
+  return !!seq && flow.scrollId===r.stepId && flow.planId===r.inferenceStepId &&
+    seq.direction===flow.direction && (typeof flow.goal==="number" ?
+      r.operation==="scroll_sequence" && seq.requested===flow.goal && !seq.edge :
+      r.operation==="scroll_to_edge" && !!seq.edge && seq.edge===flow.goal && !seq.requested);
 }
 
 export function startSequence(s:Session,id:string,active:Session,apps:App[],available:ReadonlySet<string>) {
@@ -456,6 +503,11 @@ export function startSequence(s:Session,id:string,active:Session,apps:App[],avai
   r.state="expired";
   if (!r.expiresAt || r.expiresAt<=Date.now() || r!==s.steps.at(-1)) return;
   const seq=r.sequence, selected=s.selected;
+  const flow=r.workflow;
+  const launch=flow && s.steps.at(-2);
+  const bound=()=>!flow || (!!launch && launch.workflow===flow && launch.stepId===flow.launchId &&
+    launch.target===r.target && launch.sessionId===s.sessionId && verifiedForeground(launch) && matchesGoal(flow,r));
+  if(!bound()) return;
   if ((r.operation==="scroll_to_edge")!==!!seq.edge) return;
   const matches=(list:App[],set:ReadonlySet<string>)=>{
     const names=appsFor(list).filter(a=>a.label===r.toolLabel || a.appId===r.target);
@@ -468,6 +520,7 @@ export function startSequence(s:Session,id:string,active:Session,apps:App[],avai
   function end(state:"stopped"|"failed"|"done") {
     if(r!.state!=="executing") return;
     r!.state=state;
+    if(state==="done") completedSequences.add(r!);
     if (seq.edge) {
       const label=seq.edge==="start"?"先頭":"末尾";
       const text=state==="done" ? (seq.confirmed ? label+"に到達しました。" : "すでに"+label+"です。") :
@@ -484,6 +537,7 @@ export function startSequence(s:Session,id:string,active:Session,apps:App[],avai
     accept(index:number,raw:string|null,current:Session,list:App[],set:ReadonlySet<string>,final=false) {
       if(r.state!=="executing") return false;
       if(current!==s || selected!==s.selected || r!==s.steps.at(-1) || Date.now()>=deadline ||
+          !bound() || (flow && !currentSource(s,r,list)) ||
           !matches(list,set) || index!==expected || (seq.requested!==undefined && index>seq.requested)) { end("failed");return false; }
       expected++;
       if (index===0 && raw===null && !final) return true;
@@ -664,11 +718,16 @@ export function answer(s: Session, id: string, allow: boolean, apps: App[], laun
 // The one-shot confirmation is consumed before entering the native bridge.
 // An acknowledgement can update only the original session, never a subsequent launch.
 export function requestLaunch(s:Session, active:Session, stepId:string, apps:App[],
-    screens:ReadonlySet<string>=new Set()) {
+    screens:ReadonlySet<string>=new Set(),port?:MovementSupport) {
   if (s !== active) return;
   const row = s.steps.find(r=>r.sessionId===s.sessionId && r.stepId===stepId &&
     r.operation==="launch" && r.state==="pending");
   if (!row || !currentSource(s,row,apps)) return;
+  if(row.workflow?.goal!==undefined && (!screens.has(row.target) || !supportsMovement(row.workflow,port))){
+    row.state="unavailable";
+    s.turns.push({by:"assistant",text:"連続スクロールへの対応を確認できないため、起動を取りやめました。"});
+    return;
+  }
   const app = appsFor(apps).find(a=>a.appId===row.target);
   const expired = !row.expiresAt || Date.now()>=row.expiresAt;
   if (expired || !app || row.target.length>200) {
@@ -863,7 +922,7 @@ export function leavePageNotes(s:Session){
 }
 
 export function requestPageNote(s:Session, active:Session, id:string, target:string, apps:App[],
-    port?:{supportsScreenLaunch?(id:string):boolean}) {
+    port?:MovementSupport & {supportsScreenLaunch?(id:string):boolean}) {
   const r=s.steps.find(x=>x.stepId===id && x.sessionId===s.sessionId && x.operation==="page-note" &&
     x.target===target && x.state==="pending");
   if(!r?.note || active!==s || !currentSource(s,r,apps)) return;
@@ -885,8 +944,8 @@ export function requestPageNote(s:Session, active:Session, id:string, target:str
   if(r.workflow){
     let supported=false;
     try { supported=port?.supportsScreenLaunch?.(target)===true; } catch { /* package changed */ }
-    if(!supported){
-      stop("unavailable","起動後の表示を確認できなくなったため、資料は読み込んでいません。");
+    if(!supported || !supportsMovement(r.workflow,port)){
+      stop("unavailable","起動後の表示や画面操作を確認できなくなったため、資料は読み込んでいません。");
       return;
     }
   }

@@ -1,5 +1,5 @@
 import {
-  appsFor,currentSource,launcherRpc,proposeLaunch,proposePageNote,proposeScroll,
+  appsFor,currentSource,launcherRpc,proposeLaunch,proposePageNote,proposeScroll,proposeWorkflowSequence,
   sourceApp,toolName,verifiedForeground,workflowStatus,type App,type Session,type Workflow
 } from "./session.ts";
 import {describeResult} from "./inference.ts";
@@ -16,9 +16,21 @@ export function workflowPrompt(masked:string) {
   ].join("\n");
 }
 
-function eligible(app:App,apps:App[],tools:AppSupport,needsRead:boolean){
+export function sequenceWorkflowPrompt(masked:string){
+  return [
+    "依頼された手順を順に1行で答えてください。メモは NOTE とページ番号、起動は OPEN、上下は UP または DOWN と指定回数、先頭は START、末尾は END。実行しません。不明なら NONE。",
+    "依頼：TargetApp を開いて下に3回スクロールして","回答：OPEN DOWN 3",
+    "依頼：TargetApp を開いて上に2回スクロールして","回答：OPEN UP 2",
+    "依頼：TargetApp を開いて末尾までスクロールして","回答：OPEN END",
+    "依頼：TargetApp の3ページ目をメモにして、アプリを開いて先頭までスクロールして","回答：NOTE 3 OPEN START",
+    "依頼："+masked,"回答："
+  ].join("\n");
+}
+
+function eligible(app:App,apps:App[],tools:AppSupport,needsRead:boolean,goal?:Workflow["goal"]){
   const matches=appsFor(apps).filter(a=>a.appId===app.appId || a.label===app.label);
   return matches.length===1 && matches[0].appId===app.appId && matches[0].label===app.label &&
+    (goal===undefined || (typeof goal==="number"?tools.sequence:tools.edge)?.has(app.appId)===true) &&
     tools.screen.has(app.appId) && tools.screenLaunch?.has(app.appId)===true && (!needsRead || tools.pages.has(app.appId));
 }
 function idle(s:Session){
@@ -36,14 +48,14 @@ function offerLaunch(s:Session,flow:Workflow,apps:App[],source?:ReturnType<typeo
   return true;
 }
 
-// The user identifies one provider, an optional exact page, and a single
-// direction. The model receives only the masked command and no provider data.
+// The user fixes one provider, an optional exact page and the movement goal.
+// The model receives only the masked command and no provider data.
 export function prepareWorkflow(s:Session,input:string,apps:App[],tools:AppSupport) {
   const text=input.trim();
   if(!/(開いて|起動して)/.test(text) || !text.includes("スクロール")) return;
-  const invalid={error:"一つのアプリと上下どちらかを指定してください。例「元のアプリを開いて下にスクロールして」"};
+  const invalid={error:"アプリを一つ指定し、上下の方向と回数（2〜5回）、または先頭・末尾を指定できます。例「元のアプリを開いて下にスクロールして」"};
   if(text.length>300 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text)) return invalid;
-  const match=/^(.+?)(?:\s*の(?:第)?([0-9０-９]{1,2})ページ(?:目)?をメモにして[、,，]?\s*(?:元の|その)?アプリ)?\s*を(?:開いて|起動して)[、,，]?\s*(?:画面を)?(下|上)(?:に|へ)スクロールして(?:ください)?[。！!]?$/u.exec(text);
+  const match=/^(.+?)(?:\s*の(?:第)?([0-9０-９]{1,2})ページ(?:目)?をメモにして[、,，]?\s*(?:元の|その)?アプリ)?\s*を(?:開いて|起動して)[、,，]?\s*(?:画面を|一覧を)?(?:(下|上)(?:に|へ)(?:([2-5２-５])回)?|(先頭|末尾|最後)まで)スクロールして(?:ください)?[。！!]?$/u.exec(text);
   if(!match) return invalid;
   const label=match[1].trim(),page=match[2] ? Number(match[2].normalize("NFKC")) : undefined;
   if(page!==undefined && (page<1 || page>12 || /^0/.test(match[2].normalize("NFKC")))) return invalid;
@@ -57,17 +69,24 @@ export function prepareWorkflow(s:Session,input:string,apps:App[],tools:AppSuppo
     return {error:"対象のアプリと、資料の読み取り・画面操作への対応を確認してください。"};
   if(!idle(s)) return {error:"進行中の操作を完了するか、取り消してから依頼してください。"};
   const app={appId:provider.appId,label:provider.label};
-  const direction=match[3]==="下"?"down":"up";
-  const expected=(page ? "NOTE "+page+" " : "")+"OPEN "+direction.toUpperCase();
-  const masked="TargetApp "+(page ? "の"+page+"ページ目をメモにして、アプリ" : "")+"を開いて"+match[3]+"にスクロールして";
+  const edge=match[5] ? (match[5]==="先頭"?"start":"end") : undefined;
+  const count=match[4] ? Number(match[4].normalize("NFKC")) : undefined;
+  const goal=count??edge;
+  if(goal!==undefined && !eligible(app,apps,tools,!!page || relative,goal))
+    return {error:"このアプリでは指定した連続スクロールに対応していないため、起動も行いません。"};
+  const direction=match[3]==="下" || edge==="end"?"down":"up";
+  const action=edge ? edge.toUpperCase() : direction.toUpperCase()+(count?" "+count:"");
+  const expected=(page ? "NOTE "+page+" " : "")+"OPEN "+action;
+  const destination=edge ? (edge==="start"?"先頭":"末尾")+"まで" : match[3]+"に"+(count?count+"回":"");
+  const masked="TargetApp "+(page ? "の"+page+"ページ目をメモにして、アプリ" : "")+"を開いて"+destination+"スクロールして";
   const index=s.steps.length,selected=s.selected;
   let consumed=false;
-  return {prompt:workflowPrompt(masked),finish(active:Session,unchanged:boolean,stepId:string,answer:string,current:App[],available:AppSupport){
+  return {prompt:goal===undefined?workflowPrompt(masked):sequenceWorkflowPrompt(masked),finish(active:Session,unchanged:boolean,stepId:string,answer:string,current:App[],available:AppSupport){
     if(consumed) return false;
     consumed=true;
     const plan=s.steps[index],live=relative ? sourceApp(s,current) : undefined;
     if(active!==s || !unchanged || s.selected!==selected || !idle(s) ||
-       !eligible(app,current,available,!!page || relative) ||
+       !eligible(app,current,available,!!page || relative,goal) ||
        (source && (!live || source.tab!==live.tab || source.item!==live.item || source.ref.page!==live.ref.page)) ||
        !plan || plan!==s.steps.at(-1) || plan.stepId!==stepId || plan.sessionId!==s.sessionId ||
        plan.operation!=="plan" || plan.state!=="done" || plan.inference?.outcome!=="generated" ||
@@ -75,7 +94,7 @@ export function prepareWorkflow(s:Session,input:string,apps:App[],tools:AppSuppo
       s.turns.push({by:"assistant",text:"対象または手順が依頼と一致しないため、操作は始めていません。"});
       return false;
     }
-    const flow:Workflow={...app,planId:stepId,page,direction,selected};
+    const flow:Workflow={...app,planId:stepId,page,direction,selected,goal};
     if(page){
       const note=proposePageNote(s,app,page)!;
       flow.noteId=note.stepId;
@@ -98,7 +117,7 @@ export function continueWorkflow(s:Session,active:Session,id:string,apps:App[],t
     s.turns.push({by:"assistant",text:"次の操作に必要な結果か対象を確認できなかったため、ここで止めました。"});
     return false;
   };
-  if(s!==active || !idle(s) || !eligible(flow,apps,tools,!!(flow.page || row.sourceRef))) return stop();
+  if(s!==active || !idle(s) || !eligible(flow,apps,tools,!!(flow.page || row.sourceRef),flow.goal)) return stop();
   if(row.operation==="page-note"){
     const source=sourceApp(s,apps);
     const after=s.steps.slice(s.steps.indexOf(row)+1);
@@ -111,6 +130,7 @@ export function continueWorkflow(s:Session,active:Session,id:string,apps:App[],t
   }
   if(!verifiedForeground(row)) return stop();
   if(!currentSource(s,row,apps)) {flow.stopped=true;return false;}
+  if(flow.goal!==undefined) return proposeWorkflowSequence(s,row,apps,tools) || stop();
   const tool=flow.direction==="down"?"scroll_down":"scroll_up";
   const packet=launcherRpc(s,apps,{jsonrpc:"2.0",id:s.steps.length,method:"tools/call",
     params:{name:toolName(flow,tool),arguments:{}}},tools);
