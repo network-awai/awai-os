@@ -1,0 +1,15 @@
+{
+  "schema": "awai.app.artifact.v1",
+  "id": "network.awai.hozon",
+  "version": "0.1.0",
+  "runtime": "tauri-v3",
+  "ontology": "on-device",
+  "egress": "off",
+  "files": {
+    "assets/noto-jp-BJ6GQf4Q.woff2": "ed85d35a7db01e551510e0973745c17315c03ea01742d82b2bf8e5ac3bf76038",
+    "awai-ui/awai-ui.css": "efa48b9416be304e41fd8c5986559a83ebac94eea93518b5bd70f69cbae953dd",
+    "drive.css": "fb9d3394110ec30f3ec3705a83f0936e315f3f001ea573ad3d984fef88b89ffa",
+    "drive.html": "b3d2d413d07ae7a6af34c6933e5794a6df0e190abeac323600a09d023abccb49",
+    "drive.js": "1a072b0427dbba5826a571d74d63061188eab4827efe67dc9460ff21e1dd80c0"
+  }
+}

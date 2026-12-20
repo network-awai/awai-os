@@ -18,7 +18,9 @@ NixOS: import `module.nix` and enable `programs.awai-yotei.enable`. `package.nix
 
 ## Android migration and rollback
 
-Application ID remains `network.itonami.yotei`. Updating the existing APK requires the **same signer**, a higher version code, and a backup; do not uninstall/reset the old app. The Tauri WebView origin differs, so old localStorage is not implicitly visible. Before starting Tauri, MainActivity copies the old agenda projection into a one-time app-private snapshot. A native plugin reads that snapshot; the shared UI validates and asks before merging it. The old WebView storage is left in place. This is not qualified migration until an actual update/data-retention test passes.
+The Tauri desktop identifier remains `network.itonami.yotei`; the installed Android applicationId is `network.awai.yotei`. Updating the existing APK requires the **same signer**, a higher version code, and a backup; do not uninstall/reset the old app. The Tauri WebView origin differs, so old localStorage is not implicitly visible. Before starting Tauri, MainActivity copies the old agenda projection into a one-time app-private snapshot. A native plugin reads that snapshot; the shared UI validates and asks before merging it. The old WebView storage is left in place. This is not qualified migration until an actual update/data-retention test passes.
+
+The Tauri desktop identifier and Awai Shell host storage key remain `network.itonami.yotei`. The installed Android package and the Itonami MCP bridge identity are `network.awai.yotei` (`src-tauri/tauri.android.conf.json` and `packages/itonami-mcp-app/protocol-evidence.json`). The bridge derives its app ID from the Android configuration; this distinction is intentional.
 
 The signature-protected `network.itonami.yotei.agenda` provider remains compatible with Awai Home. The native plugin validates bounded event data before projection. Production signing is not configured; the existing debug identity may be used only for an explicit development update. No INTERNET permission is requested by the Android app. Notifications, sync and remote inference are not implemented.
 
