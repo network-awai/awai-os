@@ -4083,7 +4083,30 @@ test("a topic with no previous follow-up needs only two native slots when a file
   assert.equal(chooseMaterial(s,topic,{...s.assets[0],kind:"app"}),undefined);
 });
 
-import {draftReview,requestRoute,submitRoute} from "../src/draft-review.ts";
+import {draftReview,needsModelHelp,requestRoute,submitRoute} from "../src/draft-review.ts";
+test("model preparation is advisory for current drafts, independent of delegation and never a dispatch",()=>{
+  const s=create("draft-model");
+  const missing={...installed,modelState:"missing" as const};
+  const show=(text:string,question=false,route:Route=missing)=>{
+    s.draft=text;
+    const before=JSON.stringify(s);
+    const result=needsModelHelp(s,text,route,scrollApps,sourceSupport,true,question);
+    assert.equal(JSON.stringify(s),before);
+    return result;
+  };
+  assert.equal(show("明日の予定について教えて"),true);
+  assert.equal(show("何が変わった？"),false);
+  assert.equal(show("何が変わった？",true),true);
+  assert.equal(show("  "),false);
+  assert.equal(show("https://unregistered.invalid/"),false);
+  assert.equal(show("次のページへ"),true);
+  assert.equal(needsModelHelp(s,"古い入力",missing,scrollApps,sourceSupport,true,false),false);
+  for(const modelState of ["loaded","stored","unknown"] as const)
+    assert.equal(show("質問",false,{...missing,modelState}),false);
+  assert.equal(show("質問",false,{...missing,grant:"denied"}),false);
+  assert.equal(show("質問",false,{...missing,itonami:"networked"}),false);
+  assert.deepEqual([s.steps.length,s.turns.length],[0,0]);
+});
 
 test("local corrections preserve the last motion and recheck a new submission before moving",()=>{
   const {s,first}=finishVisibleMotion();

@@ -26,7 +26,7 @@ import {editQuestion,questionEdit,trackQuestion} from "./question-edit.ts";
 import {forkAt,forkLanding,forkRow,forkTargets} from "./fork.ts";
 import {HomeSessionFork} from "./ontology.ts";
 import {appMovementExample,continueWorkflow,interruptWorkflows} from "./workflow.ts";
-import {draftReview,submitRoute} from "./draft-review.ts";
+import {draftReview,needsModelHelp,submitRoute} from "./draft-review.ts";
 import {currentCursor,transcriptCursor,transcriptPage,type TranscriptCursor} from "./transcript.ts";
 import {acknowledgeReply,noticeReply,replyDestination,replyPosition,type ReplyAddress} from "./reply-position.ts";
 import {actionReviewText,observeChoice,type ReviewSummary} from "./reviews.ts";
@@ -1078,6 +1078,17 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const hint=loaded && !busy && !running && !citation && !paused && book.items[0]===s
     ? draftReview(s,draft,apps,available,{planner:planning,route},!!device?.launchApp,asset) : undefined;
   const actionReady=!!topic && !busy && loaded && !!composerRequest(book.items[0],s,draft,attached,topic,"action",material);
+  const modelHelp=loaded && !busy && !running && !paused && !stale && !correction && !pending.length &&
+    book.items[0]===s && needsModelHelp(s,draft,route,apps,available,!!device?.launchApp,citation,asset);
+  const describedBy=paused?"ms-paused-question":
+    [correction || hint ? "ms-handoff-hint" : "",modelHelp ? "ms-model-help" : ""].filter(Boolean).join(" ") || undefined;
+  function showModelHelp() {
+    const panel=transcript.current?.querySelector<HTMLDetailsElement>("details.ms-route");
+    if(!panel || book.items[0]!==s) return;
+    panel.open=true;
+    panel.querySelector("summary")?.focus({preventScroll:true});
+    panel.scrollIntoView({block:"start"});
+  }
   function submitMessage(intent:"send"|"action") {
     if (busy || !loaded || paused) return;
     const message=composerRequest(book.items[0],s,draft,attached,topic,intent,material);
@@ -1631,7 +1642,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     }}
                     aria-label="メッセージ"
                     aria-invalid={correction?true:undefined}
-                    aria-describedby={paused?"ms-paused-question":correction || hint?"ms-handoff-hint":undefined}
+                    aria-describedby={describedBy}
                     placeholder={topic?"質問や操作を入力":citation?"引用について質問":turnAvailable?"Manimani に頼む":"アプリや予定を調べる"}
                   />
                   <button type="submit" disabled={!!paused || !draft.trim() || !loaded || busy || stale}
@@ -1668,13 +1679,22 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       }}>元のアプリを下に3回動かす例を入力</button>
                     </div>
                   )}
+                {modelHelp && <div className="ms-planner-line">
+                  <small id="ms-model-help" role="status">標準モデルが未設定です。下書きを残したままモデルを準備できます。</small>
+                  <button type="button" onClick={showModelHelp}>準備方法</button>
+                  <button type="button" onClick={()=>{
+                    if(book.items[0]!==s) return;
+                    composer.current?.focus();
+                    recheck();
+                  }}>再確認</button>
+                </div>}
                 {hint || correction ?
                   <div className="ms-planner-line">
                     <small id="ms-handoff-hint" role="status">{correction?"送信していません。"+correction:hint?.text}</small>
                     {hint?.control && <button type="button" onClick={()=>changePlanner(hint.control==="revoke")}>
                       {hint.control==="review"?"委任の範囲を確認":"委任を解除"}
                     </button>}
-                  </div> :
+                  </div> : modelHelp && !citation ? null :
                 <small role="status">
                   {running ? "戻るキーや会話の切り替えでも停止します" : busy
                     ? navigation.current ? "文書の取得を確認中です…" : "営に依頼中です…"

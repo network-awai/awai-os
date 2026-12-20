@@ -1,4 +1,5 @@
 import {fixedPlans} from "./fixed-plans.ts";
+import {routeRow,type Route} from "./inference.ts";
 import {beginPlan,preparePlan,prepareReadPlan} from "./manimani.ts";
 import {prepareSourceAction} from "./source-app.ts";
 import {prepareWorkflow} from "./workflow.ts";
@@ -42,6 +43,19 @@ export function submitRoute(s:Session,input:string,apps:App[],tools:AppSupport,t
     return correct("営に接続してからもう一度お試しください。");
   beginPlan(s,input);
   return {kind:"action" as const,action};
+}
+
+// Advisory only. A missing standard file does not rule out another loaded
+// model by the time the user sends. Never prepare or queue a turn here.
+export function needsModelHelp(s:Session,draft:string,route:Route,apps:App[],tools:AppSupport,
+                               canLaunch:boolean,question:boolean,asset?:Asset) {
+  if(route.modelState!=="missing" || !draft.trim() || s.draft!==draft ||
+     routeRow(s,route).modelState!=="missing") return false;
+  if(question) return true;
+  const request=requestRoute(s,draft.trim(),apps,tools,true,asset);
+  if(request.kind==="action")
+    return (!request.workflow || canLaunch) && "prompt" in request.action && !!request.action.prompt;
+  return request.kind==="ordinary" || request.kind==="read";
 }
 
 // Return display text and a possible settings control only. No authorization,
