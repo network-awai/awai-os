@@ -16,7 +16,7 @@ HELPERS = (
     "ad.py", "adbp.py", "fc.py", "gr.py", "gr2.py", "ident.py", "ik.py",
     "ik2.py", "mkdbg.py", "mods.py", "sw.py", "undeb.py", "xb.py",
     "audit-archives.py", "audit-archives10.py", "make-ota-media.py",
-    "check-loopback.py",
+    "tests/fixtures/check-loopback.py.txt",
 )
 
 

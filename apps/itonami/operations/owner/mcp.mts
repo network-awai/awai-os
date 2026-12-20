@@ -1,3 +1,6 @@
+import {recordTools,domain,hostRecords} from "./record-host.mts";
+import {recordEngine,type Owner} from "./records.mts";
+import {mountRecords} from "./record-view.mts";
 import {mountWorkspace} from "./workspace.mts";
 // Node entrypoint for the Itonami MCP Apps host. Only the application directory
 // crosses the sandbox boundary. Each host controls its own storage and consent.
@@ -33,7 +36,7 @@ export const operations=[
 ].map(op=>({...op,destructive:false,openWorld:false}));
 
 // Serialized with mountLibrary. No ambient bridge, remote URL, or injected HTML.
-async function startView(mount:typeof mountLibrary,labels:ReturnType<typeof language>,workspace:typeof mountWorkspace,row:Application|null){
+async function startView(mount:typeof mountLibrary,labels:ReturnType<typeof language>,workspace:typeof mountWorkspace,row:Application|null,owner:Owner|null,engine:typeof recordEngine,render:typeof mountRecords){
   let seq=0;
   const rpc=(method:string,params:unknown)=>new Promise<any>((resolve,reject)=>{
     const id="library-"+(++seq);
@@ -57,6 +60,13 @@ async function startView(mount:typeof mountLibrary,labels:ReturnType<typeof lang
     const en=!navigator.language.startsWith("ja");
     if(row){
       target.className="itonami-library";
+      if(owner){
+        render(target,engine(row.id,owner),{
+          read:()=>invoke(row.prefix+"_read_records",{}),
+          run:async(name,input,expectedRevision)=>(await invoke(row.prefix+"_run_"+name,{input,expectedRevision})).output
+        },en);
+        return;
+      }
       workspace(target,row.title,row.kinds!,{
         read:()=>invoke(row.prefix+"_get_state",{}),write:x=>invoke(row.prefix+"_put_state",x)
       },en);
@@ -70,7 +80,9 @@ function screen(row:Application|null){return {id:row?"workspace":"app",title:row
   html:()=>{
     const css=readFileSync(new URL("view.css",import.meta.url),"utf8");
     const labels=JSON.stringify([language(false),language(true)]).replaceAll("<","\\u003c");
-    const code="("+startView.toString()+")("+mountLibrary.toString()+","+labels+"[navigator.language.startsWith('ja')?0:1],"+mountWorkspace.toString()+","+JSON.stringify(row).replaceAll("<","\\u003c")+")";
+    const factory=row&&domain(row.id);
+    const source=factory?factory.toString().replace(/<\/script/gi,"<\\/script"):"null";
+    const code="("+startView.toString()+")("+mountLibrary.toString()+","+labels+"[navigator.language.startsWith('ja')?0:1],"+mountWorkspace.toString()+","+JSON.stringify(row).replaceAll("<","\\u003c")+","+source+","+recordEngine.toString()+","+mountRecords.toString()+")";
     return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
       '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; script-src &#39;unsafe-inline&#39;">'+
       '<style>:root{color-scheme:light dark}'+css+'</style><main></main><script>'+code+'</script>';
@@ -86,11 +98,16 @@ export function workspaceModules(call:(name:string,args:unknown)=>{text:string,s
       {name:"put_state",title:"Save shared note, type and pin",screen:"workspace",readOnly:false,...appOnly,
        input:fields({...workspaceFields,kind:{type:"string",enum:row.kinds}})}
     ].map(o=>({...o,destructive:false,openWorld:false}));
-    const mod={app:{appId:row.id,title:row.title},operations,screens:[screen(row)],call:(name:string,args:any={})=>{
+    const mod={app:{appId:row.id,title:row.title},operations:[...operations,...recordTools(row.id)],screens:[screen(row)],call:(name:string,args:any={})=>{
       if(!args||typeof args!=="object"||Array.isArray(args)||"id" in args)throw Error("INVALID_ARGUMENTS");
       if(name==="open"&&!Object.keys(args).length)return {text:row.title,structured:{id:row.id}};
       if(name==="get_state"&&!Object.keys(args).length)return call("get_workspace",{id:row.id});
       if(name==="put_state")return call("put_workspace",{...args,id:row.id});
+      if(domain(row.id)){
+        const host=hostRecords(row.id);
+        if(name==="read_records"&&!Object.keys(args).length)return {text:"Local records",structured:host.read()};
+        if(name.startsWith("run_"))return host.execute(name.slice(4),args);
+      }
       throw Error("UNKNOWN_OPERATION");
     }};
     return {prefix:row.prefix,mod};

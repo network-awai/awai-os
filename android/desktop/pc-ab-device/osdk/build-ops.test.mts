@@ -233,6 +233,73 @@ open(os.path.join(t, "IMAGES/system.img"), "w").write(open(os.path.join(t, "PROD
   assert.match(String(repack.error), /already exists/);
 });
 
+test("stage-target-files previousTree preserves symlinks, empty dirs, boot images, and pack-target-files preserves symlinks", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "rctree-"));
+  const donor = path.join(dir, "donor");
+  mkdirSync(path.join(donor, "SYSTEM/bin"), { recursive: true });
+  mkdirSync(path.join(donor, "SYSTEM/system_ext/priv-app/Updater"), { recursive: true });
+  mkdirSync(path.join(donor, "BOOT/RAMDISK/dev"), { recursive: true });
+  mkdirSync(path.join(donor, "META"), { recursive: true });
+  mkdirSync(path.join(donor, "IMAGES"), { recursive: true });
+  writeFileSync(path.join(donor, "SYSTEM/bin/toybox"), "tb");
+  execFileSync("ln", ["-s", "toybox", path.join(donor, "SYSTEM/bin/sh")]);
+  writeFileSync(path.join(donor, "SYSTEM/system_ext/priv-app/Updater/Updater.apk"), "old-upd");
+  writeFileSync(path.join(donor, "SYSTEM/build.prop"), "ro.build.version.incremental=1796450143\nro.build.fingerprint=a/b/c:17/X/1796450143:user/release-keys\n");
+  writeFileSync(path.join(donor, "META/misc_info.txt"), "avb_system_add_hashtree_footer_args=--prop f:a/b/c:17/X/1796450143:user/release-keys\n");
+  writeFileSync(path.join(donor, "IMAGES/boot.img"), "boot-bytes");
+  writeFileSync(path.join(donor, "IMAGES/vendor_boot.img"), "vboot-bytes");
+  writeFileSync(path.join(donor, "IMAGES/system.img"), "stale-sys");
+  const newApk = path.join(dir, "Updater-new.apk");
+  writeFileSync(newApk, "new-upd");
+  const tree = path.join(dir, "staged");
+  const staged = runStep(STAGE_TARGET_FILES_STEP, {
+    previousTree: donor, previousBootSha256: hex("boot-bytes"), tree, incremental: "1796450904",
+    replacements: [{ entry: "SYSTEM/system_ext/priv-app/Updater/Updater.apk", source: newApk, sha256: hex("new-upd") }],
+  });
+  assert.equal(staged.ok, true, String(staged.error));
+  assert.equal(staged.symlinks, 1);
+  assert.deepEqual(staged.imagesPreserved, ["boot.img", "vendor_boot.img"]);
+  assert.equal(staged.imagesDropped, 1);
+  assert.equal(existsSync(path.join(tree, "BOOT/RAMDISK/dev")), true);
+  assert.equal(existsSync(path.join(tree, "IMAGES/system.img")), false);
+  assert.equal(readFileSync(path.join(tree, "IMAGES/boot.img"), "utf8"), "boot-bytes");
+  assert.match(readFileSync(path.join(tree, "META/misc_info.txt"), "utf8"), /1796450904:user\/release-keys/);
+
+  const otatools = path.join(dir, "otatools");
+  mkdirSync(path.join(otatools, "bin"), { recursive: true });
+  const tool = path.join(otatools, "bin/add_img_to_target_files");
+  writeFileSync(tool, `#!/usr/bin/env python3
+import os, sys
+assert sys.argv[1] == "--add_missing", sys.argv
+t = sys.argv[2]
+open(os.path.join(t, "IMAGES/system.img"), "w").write("new-sys")
+`);
+  chmodSync(tool, 0o755);
+  const outZip = path.join(dir, "out.zip");
+  const packed = runStep(ADD_IMG_STEP, { tree, otatools, outZip });
+  assert.equal(packed.ok, true, String(packed.error ?? packed.logTail));
+  const check = execFileSync("python3", ["-I", "-c", `
+import stat, zipfile, sys
+with zipfile.ZipFile(sys.argv[1]) as z:
+    info = z.getinfo("SYSTEM/bin/sh")
+    assert stat.S_ISLNK(info.external_attr >> 16), oct(info.external_attr >> 16)
+    assert z.read("SYSTEM/bin/sh") == b"toybox"
+    assert "BOOT/RAMDISK/dev/" in z.namelist()
+print("ok")
+`, outZip], { encoding: "utf8" }).trim();
+  assert.equal(check, "ok");
+  const c = ctx();
+  assert.equal((await validate(c, "stage-target-files", {
+    previousTree: "/home/gad/github/workspaces/x/donor", previousBootSha256: "a".repeat(64),
+    tree: "/home/gad/github/workspaces/x/new",
+  }, { runId: "st-tree" })).decision, "allow-execute");
+  assert.equal((await validate(c, "stage-target-files", {
+    previousTargetFiles: "/home/gad/github/workspaces/x/a.zip", previousSha256: "a".repeat(64),
+    previousTree: "/home/gad/github/workspaces/x/donor", previousBootSha256: "a".repeat(64),
+    tree: "/home/gad/github/workspaces/x/new",
+  }, { runId: "st-both" })).decision, "fail-closed-block");
+});
+
 test("cuttlefish-boot-check: boots, stops and removes its runtime directory", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "cvd-"));
   const host = path.join(dir, "host");

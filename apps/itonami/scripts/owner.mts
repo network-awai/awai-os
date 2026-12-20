@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 const root=resolve(import.meta.dirname,"..");
 const lock=JSON.parse(readFileSync(resolve(root,"owner-lock.json"),"utf8"));
 const [mode,...args]=process.argv.slice(2);
-const files=["catalog.json","core.mts","labels.mts","mcp.mts","replica.mts","view.css","view.mts","workspace.mts"];
+const files=["catalog.json","core.mts","domains.lock.json","domains.mts","labels.mts","mcp.mts","pair.mts","record-host.mts","record-view.mts","records.mts","replica.mts","view.css","view.mts","workspace.mts"];
 const local=(name:string)=>resolve(root,"operations/owner",name);
 const digest=(data:Buffer)=>createHash("sha256").update(data).digest("hex");
 assert.equal(lock.schema,"itonami.owner.v1");
