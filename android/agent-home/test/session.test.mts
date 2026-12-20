@@ -2082,7 +2082,7 @@ test("handoff audit is correlated to one live step even when the user declines g
 });
 
 import {assessSourcePair,sourceComparison} from "../design/experience-source-app.mts";
-import {prepareSourceAction} from "../src/source-app.ts";
+import {prepareSourceAction,sourceScrollExample} from "../src/source-app.ts";
 import {returnToSource,sourceApp} from "../src/session.ts";
 import {HomeSourceAction} from "../src/ontology.ts";
 const sourceSupport={pages:screens,screen:screens,screenLaunch:screens,edge:screens};
@@ -2107,6 +2107,91 @@ function followSource(s:ReturnType<typeof create>,input:string,reply:string,meta
     finish:(active=s,unchanged=true,available=scrollApps,tools=sourceSupport)=>
       p.finish!(active,unchanged,request.record.stepId,reply,available,tools)};
 }
+const countTools={...sourceSupport,sequence:screens};
+function sourceBatch(s:ReturnType<typeof create>,input=sourceScrollExample,reply="DOWN TargetApp"){
+  s.draft=input;
+  const route=requestRoute(s,input,scrollApps,countTools,true);
+  assert.ok(route.kind==="action" && !route.workflow && "prompt" in route.action && route.action.prompt);
+  const action=route.action;
+  assert.doesNotMatch(action.prompt!,/OPEN OtherApp|private-page|AwaiReader|network\.awai/);
+  assert.ok(!fixedPlans.includes(action.prompt!));
+  const ports={route:installed,planner:{sessionId:s.sessionId,mode:"active" as const,sent:1}};
+  assert.match(draftReview(s,input,scrollApps,countTools,ports,true)!.text,/委任の対象外/);
+  beginPlan(s,input);
+  const q=deviceRequest(s,"plan",input,()=>{});
+  assert.ok(q.resolve(q.id,reply,{...classification,generationReview:"approved"},"reviewed"));
+  return {prompt:action.prompt,planId:q.record.stepId,finish:(tools:typeof countTools=countTools)=>
+    action.finish!(s,true,q.record.stepId,reply,scrollApps,tools)};
+}
+
+test("one reviewed source batch binds a live memo, one model plan and three measured moves in OSDK",async()=>{
+  const s=activeSource(),ref=sourceApp(s,scrollApps)!.ref;
+  const before=observedReviews(s);
+  const plan=sourceBatch(s);
+  assert.match(plan.prompt!,/依頼：TargetAppを下に3回スクロールして/);
+  assert.ok(plan.finish());
+  assert.equal(plan.finish(),false);
+  const r=s.steps.at(-1)!;
+  assert.equal(r.state,"pending");
+  assert.equal(observedReviews(s).actionApproved,before.actionApproved);
+  observeChoice(s,s,r,"approved","scroll");
+  const run=startSequence(s,r.stepId,s,scrollApps,screens)!;
+  assert.ok(run.accept(0,null,s,scrollApps,screens));
+  for(let i=1;i<=3;i++) assert.ok(run.accept(i,movement(i),s,scrollApps,screens,i===3));
+  assert.equal(run.accept(4,movement(4),s,scrollApps,screens),false);
+  assert.equal(startSequence(s,r.stepId,s,scrollApps,screens),undefined);
+  const api=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+  const [src]=(await api(HomeSourceAction).fetchPage()).data;
+  const [batch]=(await api(HomeScreenSequence).fetchPage()).data;
+  const [reviews]=(await api(HomeReviewSummary).fetchPage()).data;
+  assert.deepEqual([src.sessionId,src.readStepId,src.browserId,src.resourceId,src.page,src.appId,src.inferenceStepId],
+    [s.sessionId,ref.readStepId,ref.browserId,ref.resourceId,2,reader.appId,plan.planId]);
+  assert.deepEqual([batch.stepId,batch.inferenceStepId,batch.requested,batch.confirmed,batch.state],
+    [src.stepId,plan.planId,3,3,"done"]);
+  assert.deepEqual((await api(HomeScreenMovement).fetchPage()).data.map(x=>[x.stepId,x.ordinal,x.afterPx]),
+    [1,2,3].map(i=>[src.stepId,i,i*30]));
+  assert.deepEqual([reviews.homeApproved-before.homeApproved,reviews.generationApproved-before.generationApproved,
+    reviews.actionApproved-before.actionApproved,reviews.delegated-before.delegated],[1,1,1,0]);
+  assert.deepEqual(project([restore(snapshot(s),"restored")!]).HomeSourceAction,[]);
+});
+
+test("source counts come only from a bounded request and never fall back to single movement",()=>{
+  for(const n of [2,3,4,5]){
+    const s=activeSource(false);
+    const p=sourceBatch(s,"このページのアプリを上へ"+String.fromCharCode(0xff10+n)+"回スクロールしてください。","UP TargetApp");
+    assert.ok(p.finish());
+    assert.deepEqual(s.steps.at(-1)?.sequence,{direction:"up",requested:n,confirmed:0});
+  }
+  for(const suffix of ["0回","6回","30回","3.5回","-2回","2回と上に3回","何度も","2回スクロールして開いて"]){
+    assert.ok(prepareSourceAction(activeSource(),"元のアプリを下に"+suffix+"スクロールして",scrollApps,countTools)?.error);
+  }
+  for(const reply of ["UP TargetApp","DOWN TargetApp 5","DOWN AwaiReader","OPEN TargetApp","DOWN TargetApp\nUP TargetApp"]){
+    const s=activeSource();
+    assert.equal(sourceBatch(s,sourceScrollExample,reply).finish(),false);
+    assert.equal(s.steps.at(-1)!.operation,"plan");
+  }
+  const s=activeSource();
+  assert.equal(sourceBatch(s).finish({...countTools,sequence:new Set()}),false);
+  assert.equal(s.steps.at(-1)!.operation,"plan");
+});
+
+test("changing a memo in place halts both source counts and source edge requests after the first receipt",()=>{
+  for(const edge of [false,true]){
+    const s=activeSource();
+    const p=edge ? followSource(s,"元のアプリを末尾までスクロールして","END TargetApp") : sourceBatch(s);
+    assert.ok(p.finish());
+    const r=s.steps.at(-1)!,run=startSequence(s,r.stepId,s,scrollApps,screens)!;
+    assert.ok(run.accept(0,null,s,scrollApps,screens));
+    assert.ok(run.accept(1,edge?edgeReceipt(1,false):movement(1),s,scrollApps,screens));
+    const memo=sourceApp(s,scrollApps)!.item;
+    memo.body+="changed";
+    assert.equal(run.accept(2,edge?edgeReceipt(2,true):movement(2),s,scrollApps,screens,edge),false);
+    assert.equal(r.state,"failed");
+    assert.equal(project([s]).HomeScreenMovement.length,1);
+    assert.equal(run.accept(3,movement(3),s,scrollApps,screens,true),false);
+  }
+});
+
 test("a memo identifies the original app through OPEN and DOWN without repeating its name or forwarding it",async()=>{
   const s=activeSource(),file=s.selected,ref=sourceApp(s,scrollApps)!.ref;
   assert.equal(ref.page,2);

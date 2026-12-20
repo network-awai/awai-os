@@ -27,7 +27,7 @@ import {actionReviewText,observeChoice,type ReviewSummary} from "./reviews.ts";
 import {HomeScreenMovement} from "./ontology.ts";
 import {HomeReviewSummary} from "./ontology.ts";
 import {storeReview,storeReviewPending,workflowStatus,type Workflow} from "./session.ts";
-import {prepareSourceAction} from "./source-app.ts";
+import {prepareSourceAction,sourceScrollExample} from "./source-app.ts";
 import {sourceApp,currentSource,returnToSource} from "./session.ts";
 import {prepareReadPlan} from "./manimani.ts";
 import {appToolLabels, type ProviderTool} from "./app-tools.ts";
@@ -414,7 +414,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     };
   },[s,asset,page,menu,log,target?.page]);
   function runSequence(stepId:string) {
-    const edge=s.steps.find(r=>r.stepId===stepId)?.sequence?.edge;
+    const move=s.steps.find(r=>r.stepId===stepId);
+    const edge=move?.sequence?.edge;
     const support=edge?latestEdges:latestSequence;
     if (!pagesPort?.stopSequence || !(edge?pagesPort.scrollToEdge:pagesPort.scrollSequence) || busy || stop.current ||
         window.awaiScreenResult || document.hidden || !document.hasFocus()) return;
@@ -435,7 +436,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     const interrupt=()=>{action.stop();closeRun();};
     let next=0;
     const check=(index:number,raw:string|null,final=false)=>{
-      if (document.hidden || !document.hasFocus()) {interrupt();return false;}
+      if (document.hidden || !document.hasFocus() ||
+          (move?.sourceRef && !latestReadable.current.has(move.target))) {interrupt();return false;}
       return action.accept(index,raw,book.items[0],latestApps.current,support.current,final);
     };
     function progress(token:string,index:number,raw:string|null) {
@@ -1313,6 +1315,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       <strong>{r.toolLabel}{r.sequence.edge
                         ? " の一覧を"+(r.sequence.edge==="start"?"先頭":"末尾")+"まで移動しますか？"
                         : " を"+(r.sequence.direction==="down"?"下":"上")+"に "+r.sequence.requested+" 回スクロールしますか？"}</strong>
+                      {r.sourceRef && <p>{r.sourceRef.page}ページ目の{r.sourceRef.browserId===r.sourceRef.resourceId?"資料":"メモ"}の提供元を操作します。</p>}
                       <p>{r.target} · Home とアプリの一覧を並べて表示してください。移動中はいつでも停止できます。</p>
                       <button type="button" onClickCapture={choice(r,false)} onClick={()=>{answer(s,r.stepId,false,apps,actions.launch);refresh();}}>やめる</button>
                       <button type="button" onClickCapture={choice(r,true)} disabled={busy || !(r.sequence.edge?edgeApps:sequenceApps).has(r.target)}
@@ -1452,6 +1455,17 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   {topic && <button type="button" className="ms-action" disabled={!actionReady}
                     onClick={()=>submitMessage("action")}>操作を頼む</button>}
                 </form>}
+                {folded && source && !citation && !topic && !draft && !pending.length && !busy && loaded && turnAvailable &&
+                  pageApps.has(source.app.appId) && sequenceApps.has(source.app.appId) && (
+                    <div className="ms-planner-line">
+                      <button type="button" onClick={()=>{
+                        if(book.items[0]!==s || s.draft || sourceApp(s,latestApps.current)?.item!==source.item) return;
+                        s.draft=sourceScrollExample;
+                        setDraft(s.draft);
+                        composer.current?.focus();
+                      }}>元のアプリを下に3回動かす例を入力</button>
+                    </div>
+                  )}
                 {hint ?
                   <div className="ms-planner-line">
                     <small id="ms-handoff-hint" role="status">{hint.text}</small>

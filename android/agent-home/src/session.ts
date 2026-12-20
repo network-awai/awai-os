@@ -555,7 +555,7 @@ function beginSequence(s:Session,id:string,active:Session,apps:App[],available:R
     accept(index:number,raw:string|null,current:Session,list:App[],set:ReadonlySet<string>,final=false) {
       if(r.state!=="executing") return false;
       if(current!==s || selected!==s.selected || r!==s.steps.at(-1) || Date.now()>=deadline ||
-          !bound() || (flow && !currentSource(s,r,list)) ||
+          !bound() || !currentSource(s,r,list) ||
           !matches(list,set) || index!==expected || (seq.requested!==undefined && index>seq.requested)) { end("failed");return false; }
       expected++;
       if (index===0 && raw===null && !final) return true;
