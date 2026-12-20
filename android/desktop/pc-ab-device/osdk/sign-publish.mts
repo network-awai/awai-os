@@ -82,6 +82,56 @@ export const DELEGATED_KEYS: Record<string, readonly string[]> = {
   "releasekey-apk": ["apk"],
   "home-apk": ["apk"],
 };
+export const OTA_POLICY_KEYS = ["minimumBuild", "deadline", "mandatory", "deferHours"] as const;
+const POLICY_DEADLINE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+
+/** Validate an OTA policy JSON file before signing (AWAI-4294 / AWAI-4295). */
+export function validateOtaPolicy(policyPath: string, targetBuild?: string): { reasons: string[]; policy: Record<string, unknown> | null } {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(policyPath, "utf8"));
+  } catch {
+    return { reasons: ["policy-not-json"], policy: null };
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { reasons: ["policy-not-object"], policy: null };
+  }
+  const policy = raw as Record<string, unknown>;
+  const keys = Object.keys(policy);
+  if (keys.length === 0) {
+    return { reasons: ["policy-empty"], policy: null };
+  }
+  const reasons: string[] = [];
+  for (const key of keys) {
+    if (!(OTA_POLICY_KEYS as readonly string[]).includes(key)) reasons.push(`policy-unknown-field:${key}`);
+  }
+  if ("minimumBuild" in policy) {
+    if (typeof policy.minimumBuild !== "string" || !/^[0-9]{1,20}$/.test(policy.minimumBuild)) {
+      reasons.push("policy-minimum-build-invalid");
+    } else if (targetBuild && /^[0-9]{1,20}$/.test(targetBuild) && BigInt(policy.minimumBuild) > BigInt(targetBuild)) {
+      reasons.push(`policy-minimum-build-above-target:${policy.minimumBuild}>${targetBuild}`);
+    }
+  }
+  if ("deadline" in policy) {
+    if (
+      typeof policy.deadline !== "string" ||
+      !POLICY_DEADLINE_RE.test(policy.deadline) ||
+      Number.isNaN(Date.parse(policy.deadline)) ||
+      new Date(policy.deadline).toISOString().replace(".000Z", "Z") !== policy.deadline
+    ) {
+      reasons.push("policy-deadline-invalid");
+    }
+  }
+  if ("mandatory" in policy && typeof policy.mandatory !== "boolean") {
+    reasons.push("policy-mandatory-invalid");
+  }
+  if ("deferHours" in policy) {
+    if (typeof policy.deferHours !== "number" || !Number.isInteger(policy.deferHours) || policy.deferHours < 1 || policy.deferHours > 720) {
+      reasons.push("policy-defer-hours-invalid");
+    }
+  }
+  return { reasons, policy };
+}
 /**
  * Owner decision 2026-12-19 (codex:rehearsal-signing, item 1341): rehearsal builds are signed with the production AVB
  * key in their own ledger stream, numbered in this reserved range (delegated-sign.py REHEARSAL_BUILDS). The production
@@ -617,26 +667,37 @@ export const SPECS: Record<ActionName, Spec> = {
       if (!RE.rev.test(p.revision)) reasons.push("revision-not-40-hex");
       else if (!isAncestor(ctx.sys, ctx.repo, p.revision, "origin/main")) reasons.push("revision-not-on-origin-main");
       if (existsSync(p.out)) reasons.push("out-exists");
-      if (p.policy && !existsSync(p.policy)) reasons.push("policy-missing");
+      let policy: Record<string, unknown> | null = null;
+      if (p.policy) {
+        if (!existsSync(p.policy)) reasons.push("policy-missing");
+        else {
+          const pv = validateOtaPolicy(p.policy, p.build);
+          reasons.push(...pv.reasons);
+          policy = pv.policy;
+        }
+      }
       // item 1341: a rehearsal build's manifest is always marked, and only a rehearsal build's is.
       const rehearsal = isRehearsalBuild(p.build) || p.rehearsal === "true";
       if (rehearsal && !isRehearsalBuild(p.build)) reasons.push("rehearsal-build-out-of-range");
-      return { build: p.build, reasons, bound: { assetSha256, size, rehearsal, policySha256: p.policy && existsSync(p.policy) ? fileSha256(p.policy) : "" }, live: {} };
+      return { build: p.build, reasons, bound: { assetSha256, size, rehearsal, policySha256: p.policy && existsSync(p.policy) ? fileSha256(p.policy) : "", policy }, live: {} };
     },
     execute(ctx, p, g) {
       const rehearsal = g.bound.rehearsal === true;
       const r = ctx.sys.run(process.execPath, [join(REPO_ROOT, PATHS.manifest), rehearsal ? "make-ota-rehearsal" : "make-ota", p.asset, p.revision, p.out, ...(p.policy ? [p.policy] : [])], { cwd: REPO_ROOT });
       let ok = r.status === 0 && existsSync(p.out), manifestSha256 = "";
+      let manifestPolicy: Record<string, unknown> | null = null;
       if (ok) {
         const m = JSON.parse(readFileSync(p.out, "utf8"));
         const f = m.files?.[basename(p.asset)];
+        manifestPolicy = m.policy && typeof m.policy === "object" && !Array.isArray(m.policy) ? (m.policy as Record<string, unknown>) : null;
+        const deferHoursOk = Boolean(manifestPolicy && Number.isInteger(manifestPolicy.deferHours) && (manifestPolicy.deferHours as number) >= 1 && (manifestPolicy.deferHours as number) <= 720);
         ok = m.kind === "pc-ab-ota" && m.keyId === MANIFEST_KEY.keyId && m.sourceRevision === p.revision && f?.sha256 === g.bound.assetSha256 && f?.bytes === g.bound.size
-          && (rehearsal ? m.rehearsal === true : m.rehearsal === undefined);
+          && deferHoursOk && (rehearsal ? m.rehearsal === true : m.rehearsal === undefined);
         manifestSha256 = fileSha256(p.out);
       }
       return {
         ok, summary: ok ? `manifest ${manifestSha256.slice(0, 16)} for ${basename(p.asset)}` : `make-ota failed: ${(r.stderr || "manifest content").trim().slice(0, 300)}`,
-        result: { manifestSha256, rehearsal }, artifacts: ok ? [{ sha256: manifestSha256, name: basename(p.out), size: statSync(p.out).size, kind: "ota-manifest", build: p.build, ...(rehearsal ? { rehearsal: true as const } : {}) }] : [],
+        result: { manifestSha256, rehearsal, policy: manifestPolicy }, artifacts: ok ? [{ sha256: manifestSha256, name: basename(p.out), size: statSync(p.out).size, kind: "ota-manifest", build: p.build, ...(rehearsal ? { rehearsal: true as const } : {}) }] : [],
       };
     },
   },
@@ -805,6 +866,15 @@ export const SPECS: Record<ActionName, Spec> = {
           const v = manifestVerify(ctx.sys, p.manifest, p.manifestSignature);
           if (!v.ok) reasons.push("manifest-signature-does-not-verify");
           bound.manifestSha256 = fileSha256(p.manifest);
+          bound.policy = v.policy ?? null;
+          if (v.ok && v.policy && typeof v.policy.minimumBuild === "string" && /^\d{1,20}$/.test(v.policy.minimumBuild)) {
+            if (/^\d{1,20}$/.test(p.build) && BigInt(v.policy.minimumBuild) > BigInt(p.build)) {
+              reasons.push(`policy-minimum-build-above-target:${v.policy.minimumBuild}>${p.build}`);
+            }
+            if (/^\d{1,20}$/.test(p.incr || "")) {
+              bound.enforcesMinimumBuild = BigInt(p.incr) < BigInt(v.policy.minimumBuild);
+            }
+          }
         } else reasons.push("manifest-or-signature-missing");
         for (const [f, h] of [["targetFiles", "targetSha256"], ["sourceTargetFiles", "sourceSha256"]] as const) {
           if (p[f] && !existsSync(p[f])) reasons.push(`${f}-missing`);
@@ -1124,12 +1194,21 @@ export function delegatedTokenPresent(sys: Sys): boolean {
 }
 
 /** Function manifest-verify: manifest.mts verify-ota against release-2026-12.pub. */
-export function manifestVerify(sys: Sys, manifest: string, signature: string): { ok: boolean; detail: string } {
+export function manifestVerify(sys: Sys, manifest: string, signature: string): { ok: boolean; detail: string; policy: Record<string, unknown> | null; rehearsal: boolean } {
   const r = sys.run(process.execPath, [join(REPO_ROOT, PATHS.manifest), "verify-ota", manifest, signature, join(REPO_ROOT, PATHS.releasePub)], { cwd: REPO_ROOT });
   // verify-ota exits 0 and prints the verified files, the manifest and the signature as JSON; it exits non-zero otherwise.
   let files: string[] = [];
-  try { const j = JSON.parse(r.stdout); if (j.signature && j.files) files = Object.keys(j.files); } catch { /* not verified */ }
-  return { ok: r.status === 0 && files.length > 0, detail: r.status === 0 ? `verified: ${files.join(",")}` : r.stderr.trim().slice(0, 200) };
+  let policy: Record<string, unknown> | null = null;
+  let rehearsal = false;
+  try {
+    const j = JSON.parse(r.stdout);
+    if (j.signature && j.files) {
+      files = Object.keys(j.files);
+      policy = j.policy && typeof j.policy === "object" && !Array.isArray(j.policy) ? (j.policy as Record<string, unknown>) : null;
+      rehearsal = j.rehearsal === true;
+    }
+  } catch { /* not verified */ }
+  return { ok: r.status === 0 && files.length > 0, detail: r.status === 0 ? `verified: ${files.join(",")}` : r.stderr.trim().slice(0, 200), policy, rehearsal };
 }
 
 type Release = { exists: boolean; isPrerelease: boolean; assets: { name: string; size: number; digest?: string }[] };

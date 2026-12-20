@@ -664,6 +664,8 @@ try:
     for flag in ("otaLayout", "standardApps", "updateInstaller", "protectedBoot"):
         if a.get(flag):
             argv.append("--" + re.sub(r"([A-Z])", lambda m: "-" + m.group(1).lower(), flag))
+    if a["mode"] == "stage" and a.get("otaLayout") and not a.get("updaterFeed"):
+        raise ValueError("otaLayout stage requires updaterFeed")
     if a.get("updaterFeed"):
         if not a["updaterFeed"].startswith("https://ota.awai.network/v1/pc/pilot/"):
             raise ValueError("only the pilot feed")
@@ -774,7 +776,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       mode: { re: /^(stage|check|unstage)$/, required: true },
       otaLayout: flag("A/B OTA layout"), standardApps: flag("standard apps"), updateInstaller: flag("update installer"),
       protectedBoot: flag("protected boot"),
-      updaterFeed: { re: /^https:\/\/ota\.awai\.network\/v1\/pc\/pilot\/[A-Za-z0-9._/-]*$/, doc: "pilot feed only" },
+      updaterFeed: { re: /^https:\/\/ota\.awai\.network\/v1\/pc\/pilot\/(?:[A-Za-z0-9._/-]|\{(?:device|type|incr)\})+$/, doc: "pilot feed only ({device}, {type}, {incr} placeholders allowed)" },
       pcFirmware: host("Linux firmware source", false), gpuPciPath: { re: /^\/devices\/pci[0-9a-f:./]+$/ },
     },
     impl: {
@@ -1080,6 +1082,9 @@ export function validateBuildAction(action: string, runId: string, given: Params
   const spec = BUILD_ACTIONS[action];
   if (!spec) return { decision: "fail-closed-block", reasons: [`unknown-action:${action}`], receipt: "", params: {}, implementationSha256: {} };
   const { params, reasons } = checkParams(spec.params, given);
+  if (action === "stage-build-candidate" && params.mode === "stage" && params.otaLayout === "true" && !params.updaterFeed) {
+    reasons.push("ota-layout-stage-needs-updaterFeed");
+  }
   if (action === "add-img-to-target-files") {
     const rehearsal = params.vbmeta === "rehearsal-placeholder";
     if (rehearsal && (!params.rollbackIndex || !params.vbmetaOut)) reasons.push("rehearsal-placeholder-needs-rollbackIndex-and-vbmetaOut");

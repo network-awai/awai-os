@@ -83,11 +83,37 @@ RELEASE_PROOF = (
 )
 
 
+# Content markers checked alongside RELEASE_PROOF so non-leaf patches (empty-feed withdrawal,
+# serialized preparation, signed release manifest verification, restart deadline resources,
+# unattended sysconfig/privapp allowlist, and DE-only boot report) cannot be silently skipped
+# when the stage-build-candidate check runs with --ota-layout (AWAI-4297).
+RELEASE_MARKERS = (
+    ("updater-empty-feed-withdrawal.patch", "app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt", ("localDataSource.removeUpdate(it.downloadId)",)),
+    ("updater-serialize-ab-preparation.patch", "app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java", ("reservePreparation(String downloadId)",)),
+    ("updater-pc-maintenance.patch", "app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt", ("object PcMaintenance",)),
+    ("updater-pc-maintenance.patch", "app/src/main/java/org/lineageos/updater/controller/PcPackagePolicy.java", ("class PcPackagePolicy",)),
+    ("updater-pc-default-on.patch", "app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt", ("localUpdates.isNotEmpty() || PcMaintenance.isSupported",)),
+    ("updater-ab-auto-resume.patch", "app/src/main/java/org/lineageos/updater/controller/AbResumePolicy.java", ("class AbResumePolicy",)),
+    ("updater-signed-release-manifest.patch", "app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt", ("filter { it.isSignedRelease() }",)),
+    ("updater-signed-release-manifest.patch", "app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt", ('@SerialName("awai_manifest")', '@SerialName("awai_manifest_signature")')),
+    ("updater-signed-release-manifest.patch", "app/src/main/java/org/lineageos/updater/misc/ReleaseManifestVerifier.java", ('"release-2026-12"', '"release-2026-11"')),
+    ("updater-restart-deadline.patch", "app/src/main/java/org/lineageos/updater/misc/ReleaseManifestVerifier.java", ('"deferHours"', "deadlineMillis()")),
+    ("updater-restart-deadline.patch", "app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt", ("releasePolicy = releasePolicy()",)),
+    ("updater-restart-deadline.patch", "app/src/main/java/org/lineageos/updater/controller/RebootSchedule.java", ("class RebootSchedule",)),
+    ("updater-restart-deadline.patch", "app/src/main/res/values/awai_restart.xml", ("awai_restart_defer_hours_normal", "awai_restart_defer_hours_important")),
+    ("updater-restart-deadline.patch", "app/src/main/res/values-ja/awai_restart.xml", ("awai_restart_ready_title",)),
+    ("updater-unattended.patch", "app/sysconfig_awai_updater.xml", ('package="org.lineageos.updater"',)),
+    ("updater-unattended.patch", "app/org.lineageos.updater.xml", ("android.permission.SCHEDULE_EXACT_ALARM",)),
+    ("updater-boot-report.patch", "app/org.lineageos.updater.xml", ("android.permission.READ_PRIVILEGED_PHONE_STATE",)),
+    ("updater-boot-report.patch", "app/src/main/java/org/lineageos/updater/bootreport/BootReport.java", ("createDeviceProtectedStorageContext()",)),
+)
+
+
 def release_missing(checkout):
     """Return what a release Updater checkout still lacks; empty when configure_release has run on it.
 
-    The proof patches (RELEASE_PROOF) edit lines the other patches add, so their reverse check passing
-    also proves the other patches are in.
+    Checks both the reverse-apply proof patches (RELEASE_PROOF) and per-patch content markers
+    (RELEASE_MARKERS) covering every patch in RELEASE_PATCHES.
     """
     git = ["git", "-C", str(checkout)]
     head = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True)
@@ -97,6 +123,17 @@ def release_missing(checkout):
     missing = [name for name in RELEASE_PROOF
                if subprocess.run([*git, "apply", "--unidiff-zero", "--reverse", "--check", str(patch_dir / name)],
                                  capture_output=True).returncode != 0]
+    for patch_name, rel_path, markers in RELEASE_MARKERS:
+        if patch_name in missing:
+            continue
+        target = checkout / rel_path
+        try:
+            text = target.read_text(encoding="utf-8")
+        except OSError:
+            missing.append(patch_name)
+            continue
+        if any(marker not in text for marker in markers):
+            missing.append(patch_name)
     try:
         matches = RESOURCE.findall((checkout / STRINGS).read_text(encoding="utf-8"))
         if len(matches) != 1:

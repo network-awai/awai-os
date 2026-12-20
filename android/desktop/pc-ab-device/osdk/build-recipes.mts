@@ -246,6 +246,12 @@ export const TEST_SUITES: Record<string, { params?: Record<string, RecipeParam>;
     steps: [
       { argv: ["javac", "-d", "{out}", "{updater}/app/src/main/java/org/lineageos/updater/controller/AbResumePolicy.java", "android/desktop/pc-ab-device/updater-checks/AbResumePolicyCheck.java"] },
       { argv: ["java", "-cp", "{out}", "org.lineageos.updater.controller.AbResumePolicyCheck"] },
+      { argv: ["javac", "-d", "{out}", "{updater}/app/src/main/java/org/lineageos/updater/misc/ReleaseManifestVerifier.java", "android/desktop/pc-ab-device/updater-checks/ReleaseManifestVerifierCheck.java"] },
+      { argv: ["java", "-cp", "{out}", "org.lineageos.updater.misc.ReleaseManifestVerifierCheck"] },
+      { argv: ["javac", "-d", "{out}", "{updater}/app/src/main/java/org/lineageos/updater/controller/RebootSchedule.java", "android/desktop/pc-ab-device/updater-checks/RebootScheduleCheck.java"] },
+      { argv: ["java", "-cp", "{out}", "org.lineageos.updater.controller.RebootScheduleCheck"] },
+      { argv: ["javac", "-d", "{out}", "{updater}/app/src/main/java/org/lineageos/updater/controller/PcPackagePolicy.java", "deploy/ota-feed/test/PcPackagePolicyTest.java"] },
+      { argv: ["java", "-cp", "{out}", "org.lineageos.updater.controller.PcPackagePolicyTest"] },
     ],
   },
   bootanimation: { steps: [{ argv: ["python3", "-m", "unittest", "discover", "-s", "android/desktop/mainline-bootanimation", "-v"] }] },
