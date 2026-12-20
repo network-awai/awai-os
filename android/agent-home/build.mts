@@ -8,6 +8,9 @@ import { build, type BuildOptions } from "esbuild";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const options = {
   entryPoints: [path.join(here, "src/entry.tsx")],
+  // The APK builder and the recording verifier can run in different checkouts.
+  // Neither should inherit TS transforms or import aliases from a parent workspace.
+  tsconfigRaw: {},
   bundle: true,
   external: ["./runtime.js"],
   format: "esm",
