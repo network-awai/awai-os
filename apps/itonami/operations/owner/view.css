@@ -13,3 +13,10 @@
 .itonami-library p{margin:6px 0;font-size:13px}
 .itonami-library :focus-visible{outline:2px solid #529bed;outline-offset:-2px}
 .itonami-library>small{display:block;margin:12px 0}
+.itonami-library [hidden]{display:none!important}
+.itonami-library textarea,.itonami-library select{display:block;width:100%;box-sizing:border-box;min-height:40px;margin:6px 0 14px;padding:10px;color:inherit;background:Canvas;border:1px solid var(--line);border-radius:8px;font:inherit}
+.itonami-library button+button{margin-inline-start:8px}
+.itonami-workspace{max-width:42rem;margin:0 auto;padding:1em}
+.itonami-workspace input[type=checkbox]{min-width:auto;min-height:auto;margin-inline-end:8px;accent-color:#5799df}
+.itonami-workspace button[type=submit]{margin-inline-start:18px;background:#1558a7;color:white;min-width:7em}
+.itonami-library details>button{display:block;margin:8px 0}

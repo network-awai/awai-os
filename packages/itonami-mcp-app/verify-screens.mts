@@ -32,12 +32,12 @@ try{
   const library=await call("itonami_list_applications");
   assert.equal(library.structuredContent.applications.length,catalog.length);
   let count=0,failures=0,denied=0,reads=0;
-  for(const entry of registry.apps){
+  for(const entry of [...registry.apps,...catalog.filter(r=>r.binding==="workspace").map(r=>({appId:r.id,prefix:r.prefix!}))]){
     const row=catalog.find(r=>r.id===entry.appId)!;
     for(const op of [...row.actions,...row.functions]){
       const tool=tools.find((t:any)=>t.name===op);
       assert.equal(tool.annotations.readOnlyHint,row.functions.includes(op),op);
-      if(row.actions.includes(op)){
+      if(row.actions.includes(op)||op==="itonami_export_sync"){
         const result=await call(op);
         assert.equal(result.structuredContent?.code,"consent-declined",op);
         denied++;
