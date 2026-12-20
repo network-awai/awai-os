@@ -12,7 +12,19 @@ export const session = defineObject({
   description: "One conversation workspace in the current unlocked WebView. A new launch starts on Manimani.",
   primaryKeyPropertyApiName: "sessionId",
   titlePropertyApiName: "title",
-  properties: { sessionId: textField(), botId: textField(), title: textField(), state: textField(), lifetime: textField(), savedId: { type: "string", nullable: true } },
+  properties: { sessionId: textField(), botId: textField(), title: textField(), state: textField(), lifetime: textField(), savedId: { type: "string", nullable: true }, messageCount:{type:"integer"} },
+});
+export const recentMessage=defineObject({
+  apiName:"HomeRecentMessage", displayName:"Recent message address", pluralDisplayName:"Recent message addresses",
+  description:"Newest page of the active conversation, newest first. Absolute one-based ordinal and optional current resource reference only. No text, excerpts, approvals or tool inputs.",
+  primaryKeyPropertyApiName:"messageId",titlePropertyApiName:"messageId",
+  properties:{messageId:textField(),sessionId:textField(),ordinal:{type:"integer"},speaker:textField(),
+    resourceId:{type:"string",nullable:true},page:{type:"integer",nullable:true}}
+});
+export const recentMessages=defineLink({
+  apiName:"session-recent-messages",
+  one:{object:session,metadata:{apiName:"recentMessages"}},
+  toMany:{object:recentMessage,metadata:{apiName:"session"}},manyForeignKeyProperty:"sessionId"
 });
 export const sessionFork=defineObject({
   apiName:"HomeSessionFork", displayName:"Conversation branch", pluralDisplayName:"Conversation branches",

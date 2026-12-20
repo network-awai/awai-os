@@ -2,6 +2,7 @@ import {resourceTitle, memoSource, checkedRead, revision, memoText, type Origin}
 import {findReview, type Review} from "./agenda.ts";
 import {observedReviews,observeChoice,observeTurn} from "./reviews.ts";
 import {forkRow} from "./fork.ts";
+import {transcriptPage} from "./transcript.ts";
 import {changeSource, baseline, changes, describeEvent, type Baseline, type EventRow} from "./changes.ts";
 import {routeRow,canRequest,readInference,resultRow,describeResult,type InferenceResult,type Route} from "./inference.ts";
 // The local assistant has no network, shell or arbitrary-intent capability. Its observations
@@ -161,7 +162,14 @@ export function plannerMandate(s:Session|undefined,{planner,route}:Providers) {
   }];
 }
 export function project(sessions: Session[], ports: Providers = {}) {
+  const active=sessions[0];
   return {
+    HomeRecentMessage:active && active.sessionId && !sessions.slice(1).some(s=>s.sessionId===active.sessionId)
+      ? active.turns.slice(transcriptPage(active).start).reverse().map((turn,offset)=>{
+        const ordinal=active.turns.length-offset,link=turnResource(active,ordinal-1);
+        return {messageId:active.sessionId+"-message-"+ordinal,sessionId:active.sessionId,
+          ordinal,speaker:turn.by,resourceId:link?.resourceId,page:link?.page};
+      }) : [],
     HomeSessionFork:sessions.flatMap(s=>forkRow(sessions,s)??[]),
     HomeSessionCapability: sessions.flatMap((s) => capabilities(s, ports)),
     HomeSavedSearchHit:(ports.savedHits??[]).map(({hitId,savedId,revision,kind,ordinal})=>({hitId,savedId,revision,kind,ordinal})),
@@ -170,6 +178,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
       sessionId: s.sessionId,
       botId: s.botId,
       title: s.title,
+      messageCount:s.turns.length,
       lifetime: "webview",
       ...(s.saved ? {savedId:s.saved.savedId} : {}),
       state: s.steps.some((r) => r.state === "pending") ? "needs-you" :

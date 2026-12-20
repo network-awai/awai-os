@@ -23,6 +23,7 @@ import {forkAt,forkLanding,forkRow,forkTargets} from "./fork.ts";
 import {HomeSessionFork} from "./ontology.ts";
 import {appMovementExample,continueWorkflow,interruptWorkflows} from "./workflow.ts";
 import {draftReview,submitRoute} from "./draft-review.ts";
+import {currentCursor,transcriptCursor,transcriptPage,type TranscriptCursor} from "./transcript.ts";
 import {actionReviewText,observeChoice,type ReviewSummary} from "./reviews.ts";
 import {HomeScreenMovement,HomeScreenSequence} from "./ontology.ts";
 import {motionOrigin} from "./session.ts";
@@ -223,7 +224,7 @@ function History({ onSelect, selected }: { onSelect: (id: string) => void; selec
             <small>
               {branch && branchName(s.sessionId)+" · 発言 "+branch.answerOrdinal+" から · "}
               {s.state === "needs-you" ? "確認待ち" : s.savedId ? "保存あり" : "Manimani"} ·{" "}
-              {files.filter((f) => f.sessionId === s.sessionId).length} 件
+              発言 {s.messageCount} 件 · タブ {files.filter((f) => f.sessionId === s.sessionId).length} 件
             </small>
           </button>
         );
@@ -813,6 +814,23 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   }, [s, s.turns.length, page, reportId, pending.at(-1)?.stepId]);
   const [landing,land]=useState<Landing>();
   const match=landing?.session===s && page==="chat" ? landing : undefined;
+  const [cursor,setCursor]=useState<TranscriptCursor>();
+  const reading=currentCursor(s,cursor);
+  const history=transcriptPage(s,reading?.ordinal);
+  const jumpTarget=useRef<HTMLParagraphElement>(null);
+  const navigating=busy || locked(s);
+  function jumpTo(ordinal:number,focus:"first"|"last"){
+    if(book.items[0]!==s || busy || locked(s) || history.total!==s.turns.length) return;
+    land(undefined);
+    setCursor(transcriptCursor(s,ordinal,focus));
+  }
+  useLayoutEffect(()=>{
+    if(!reading || reading.focus==="match" || !jumpTarget.current) return;
+    jumpTarget.current.focus({preventScroll:true});
+    if(reading.focus==="last" && transcript.current) transcript.current.scrollTop=transcript.current.scrollHeight;
+    else jumpTarget.current.scrollIntoView({block:"start",inline:"nearest"});
+    if(transcript.current) rememberScroll(transcript.current);
+  },[reading]);
   const panelTitle=useRef<HTMLElement>(null);
   function highlight(text:string) {
     if(!match) return text;
@@ -843,6 +861,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   }
   function go(newPage: string) {
     land(undefined);
+    setCursor(undefined);
     if (newPage!=="chat") navigation.current?.abort();
     setPage(newPage);
     setMenu(false);
@@ -924,6 +943,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       collapse(undefined);
       if(!keepSidePanel || matchMedia("(max-width:1199px)").matches) next.selected=destination.resourceId;
       land(destination);
+      const {kind,ordinal}=destination.location;
+      if(kind==="me" || kind==="assistant") setCursor(transcriptCursor(next,ordinal,"match"));
     }
     refresh();
   }
@@ -1119,7 +1140,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
             select(target.session.sessionId,target);
             return true;
           }}
-          open={target=>select(target.session.sessionId,target)}>
+          open={target=>select(target.session.sessionId,target,!target.resourceId)}>
           <div className="ms-history">
             <OsdkProvider client={sessions}>
               <History selected={s.sessionId} onSelect={select} />
@@ -1181,7 +1202,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           <div className="ms-body">
             <section className="ms-thread">
               <div className="ms-scroll" ref={transcript} onScroll={event=>rememberScroll(event.currentTarget)}
-                role="log" aria-label="会話" aria-live="polite" aria-relevant="additions">
+                role="log" aria-label="会話" aria-live={reading?"off":"polite"} aria-relevant="additions">
                 <div className="ms-inner">
                   <div className="ms-mark">
                     <I k="spark" />
@@ -1199,13 +1220,24 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   ) : !loaded ? (
                     <p>端末を確認しています…</p>
                   ) : null}
-                  {s.turns.map((t, i) => {
+                  {(history.older || history.newer) && <nav className="ms-reply-options" aria-label="会話の履歴">
+                    {history.older && <button type="button" className="ms-ref" disabled={navigating}
+                      onClick={()=>jumpTo(history.start,"first")}>前の発言</button>}
+                    {history.newer && <button type="button" className="ms-ref" disabled={navigating}
+                      onClick={()=>jumpTo(history.total,"last")}>最新の発言へ</button>}
+                    <small>全{history.total}件のうち {history.start+1}〜{history.end}件目</small>
+                  </nav>}
+                  {s.turns.slice(history.start,history.end).map((t, offset) => {
+                    const i=history.start+offset;
+                    const jump=reading?.focus==="first"?i===history.start:reading?.focus==="last" && i===history.end-1;
                     const a = turnResource(s,i);
                     const review = s.review;
                     return (
                       <div key={s.sessionId+"-"+i} className={"ms-line " + t.by}>
                         {t.by === "assistant" && <strong>Manimani</strong>}
-                        <p>{match?.location.kind===t.by && match.location.ordinal===i+1 ? highlight(t.text) : t.text}</p>
+                        <p ref={jump?jumpTarget:undefined} tabIndex={jump?-1:undefined}>
+                          {match?.location.kind===t.by && match.location.ordinal===i+1 ? highlight(t.text) : t.text}
+                        </p>
                         {t.priorMemo && <SourceChange session={s} index={i} busy={busy} onOpen={showSource}/>}
                         {t.generatedBy && <small className="ms-origin">{t.generatedBy}</small>}
                         {t.quotes && <details className="ms-evidence" onToggle={e=>{
@@ -1282,6 +1314,12 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       </div>
                     );
                   })}
+                  {history.newer && <div className="ms-reply-options">
+                    <button type="button" className="ms-ref" disabled={navigating}
+                      onClick={()=>jumpTo(history.end+1,"first")}>次の発言</button>
+                    <button type="button" className="ms-ref" disabled={navigating}
+                      onClick={()=>jumpTo(history.total,"last")}>最新の発言へ</button>
+                  </div>}
                   {!s.turns.some((t) => t.by === "me") && loaded && (
                     <div className="ms-chips">
                       <button onClick={() => send("アプリ一覧をブラウザで開いて")}>

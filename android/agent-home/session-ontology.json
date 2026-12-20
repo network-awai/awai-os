@@ -3381,6 +3381,32 @@
                 "type": "active",
                 "active": {}
               }
+            },
+            "messageCount": {
+              "apiName": "messageCount",
+              "displayMetadata": {
+                "displayName": "MessageCount",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
             }
           },
           "titlePropertyTypeRid": "title",
@@ -3424,6 +3450,262 @@
                   "savedId": {
                     "type": "column",
                     "column": "savedId"
+                  },
+                  "messageCount": {
+                    "type": "column",
+                    "column": "messageCount"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
+      },
+      "HomeRecentMessage": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "Newest page of the active conversation, newest first. Absolute one-based ordinal and optional current resource reference only. No text, excerpts, approvals or tool inputs.",
+            "displayName": "Recent message address",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Recent message addresses",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "messageId"
+          ],
+          "propertyTypes": {
+            "messageId": {
+              "apiName": "messageId",
+              "displayMetadata": {
+                "displayName": "MessageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "sessionId": {
+              "apiName": "sessionId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "ordinal": {
+              "apiName": "ordinal",
+              "displayMetadata": {
+                "displayName": "Ordinal",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "speaker": {
+              "apiName": "speaker",
+              "displayMetadata": {
+                "displayName": "Speaker",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "resourceId": {
+              "apiName": "resourceId",
+              "displayMetadata": {
+                "displayName": "ResourceId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "page": {
+              "apiName": "page",
+              "displayMetadata": {
+                "displayName": "Page",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "messageId",
+          "apiName": "HomeRecentMessage",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "HomeRecentMessage",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "HomeRecentMessage",
+                "propertyMapping": {
+                  "messageId": {
+                    "type": "column",
+                    "column": "messageId"
+                  },
+                  "sessionId": {
+                    "type": "column",
+                    "column": "sessionId"
+                  },
+                  "ordinal": {
+                    "type": "column",
+                    "column": "ordinal"
+                  },
+                  "speaker": {
+                    "type": "column",
+                    "column": "speaker"
+                  },
+                  "resourceId": {
+                    "type": "column",
+                    "column": "resourceId"
+                  },
+                  "page": {
+                    "type": "column",
+                    "column": "page"
                   }
                 }
               }
@@ -12467,6 +12749,60 @@
           "arePatchesEnabled": false
         }
       },
+      "session-recent-messages": {
+        "linkType": {
+          "definition": {
+            "type": "oneToMany",
+            "oneToMany": {
+              "cardinalityHint": "ONE_TO_MANY",
+              "manyToOneLinkMetadata": {
+                "apiName": "session",
+                "displayMetadata": {
+                  "displayName": "Session",
+                  "pluralDisplayName": "Sessions",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "objectTypeRidManySide": "HomeRecentMessage",
+              "objectTypeRidOneSide": "HomeSession",
+              "oneToManyLinkMetadata": {
+                "apiName": "recentMessages",
+                "displayMetadata": {
+                  "displayName": "RecentMessages",
+                  "pluralDisplayName": "RecentMessages",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "oneSidePrimaryKeyToManySidePropertyMapping": [
+                {
+                  "from": {
+                    "apiName": "sessionId",
+                    "object": "HomeSession"
+                  },
+                  "to": {
+                    "apiName": "sessionId",
+                    "object": "HomeRecentMessage"
+                  }
+                }
+              ]
+            }
+          },
+          "id": "session-recent-messages",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false
+        },
+        "datasources": [],
+        "entityMetadata": {
+          "arePatchesEnabled": false
+        }
+      },
       "session-forks": {
         "linkType": {
           "definition": {
@@ -17894,6 +18230,10 @@
                       "savedId": {
                         "type": "parameterId",
                         "parameterId": "savedId"
+                      },
+                      "messageCount": {
+                        "type": "parameterId",
+                        "parameterId": "messageCount"
                       }
                     },
                     "structFieldValues": {}
@@ -18028,6 +18368,34 @@
                     }
                   },
                   "conditionalOverrides": []
+                },
+                "messageCount": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
                 }
               },
               "sectionValidations": {}
@@ -18066,7 +18434,8 @@
               "sessionId",
               "botId",
               "title",
-              "savedId"
+              "savedId",
+              "messageCount"
             ],
             "formContentOrdering": [],
             "parameters": {
@@ -18114,6 +18483,18 @@
                 },
                 "displayMetadata": {
                   "displayName": "SavedId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "messageCount": {
+                "id": "messageCount",
+                "type": {
+                  "type": "integer",
+                  "integer": {}
+                },
+                "displayMetadata": {
+                  "displayName": "MessageCount",
                   "description": "",
                   "typeClasses": []
                 }
