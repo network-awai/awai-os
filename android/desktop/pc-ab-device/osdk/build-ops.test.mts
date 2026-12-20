@@ -680,7 +680,7 @@ test("stage-build-candidate accepts pilot feed template placeholders and require
   assert.equal(checkOk.decision, "allow-execute", checkOk.reasons.join());
 });
 
-test("updater-checks suite runs all four plain-JVM Updater policy checks (AWAI-4294/4295/4297)", async () => {
+test("updater-checks suite runs all five plain-JVM Updater policy checks (AWAI-4294/4295/4296/4297)", async () => {
   const { TEST_SUITES } = await import("./build-recipes.mts");
   const joined = TEST_SUITES["updater-checks"].steps.map((s) => s.argv.join(" ")).join("\n");
   for (const cls of [
@@ -688,6 +688,7 @@ test("updater-checks suite runs all four plain-JVM Updater policy checks (AWAI-4
     "org.lineageos.updater.misc.ReleaseManifestVerifierCheck",
     "org.lineageos.updater.controller.RebootScheduleCheck",
     "org.lineageos.updater.controller.PcPackagePolicyTest",
+    "org.lineageos.updater.misc.DirectBootPolicyCheck",
   ]) {
     assert.ok(joined.includes(cls), `missing ${cls}`);
   }

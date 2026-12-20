@@ -236,7 +236,7 @@ class UpdaterFeedTest(unittest.TestCase):
             self.assertEqual(root.find("./string[@name='updater_server_url']").text, FEED)
             self.assertEqual(root.find("./string[@name='app_name']").text, "Updater")
 
-    def test_configure_release_applies_the_boot_report_patch_last(self):
+    def test_configure_release_applies_the_144_patches_last(self):
         revision = "1445c6104ffb33123d4e449a60e3c054ed5a9ee0"
         chain = [
             "updater-empty-feed-withdrawal.patch",
@@ -250,10 +250,13 @@ class UpdaterFeedTest(unittest.TestCase):
             "updater-restart-deadline.patch",
             "updater-unattended.patch",
             "updater-boot-report.patch",
+            "updater-policy-minimum-build.patch",
+            "updater-direct-boot-storage.patch",
         ]
         self.assertEqual(list(updater.RELEASE_PATCHES), chain)
         for present, expected in ((set(), chain), (set(chain[:-1]), chain[-1:]),
                                   (set(chain[:-2]), chain[-2:]), (set(chain[:-3]), chain[-3:]),
+                                  (set(chain[:-4]), chain[-4:]), (set(chain[:-5]), chain[-5:]),
                                   (set(chain), [])):
             applied = []
 

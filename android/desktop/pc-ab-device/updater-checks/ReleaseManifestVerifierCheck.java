@@ -96,6 +96,38 @@ public final class ReleaseManifestVerifierCheck {
         check("the pinned keys are the committed release keys",
                 ReleaseManifestVerifier.RELEASE_KEYS.keySet().equals(java.util.Set.of("release-2026-11", "release-2026-12")));
 
+        // AWAI-4294/4295: minimumBuild enforcement on device policy.
+        check("AWAI-4294: installed below minimumBuild requires update",
+                policy.policy.requiresUpdateFor("1796450129")
+                        && policy.policy.isRequiredFor("1796450129"));
+        String minOnly = manifest("release-test",
+                ",\n  \"policy\": {\"minimumBuild\": \"1796450140\", \"mandatory\": false}");
+        ReleaseManifestVerifier.Result minRes = ReleaseManifestVerifier.verify(
+                b64(minOnly), sign(release, minOnly), NAME, SHA, 1234, keys);
+        check("AWAI-4294: non-mandatory policy with installed < minimumBuild is required",
+                minRes.verified && minRes.policy.requiresUpdateFor("1796450139")
+                        && minRes.policy.isRequiredFor("1796450139"));
+        check("AWAI-4294: installed equal to minimumBuild is not forced",
+                !minRes.policy.requiresUpdateFor("1796450140")
+                        && !minRes.policy.isRequiredFor("1796450140"));
+        check("AWAI-4294: installed above minimumBuild is not forced",
+                !minRes.policy.requiresUpdateFor("1796450141")
+                        && !minRes.policy.isRequiredFor("1796450141"));
+        check("AWAI-4294: null, empty, or non-numeric installedBuild fails closed to false",
+                !minRes.policy.requiresUpdateFor(null)
+                        && !minRes.policy.requiresUpdateFor("")
+                        && !minRes.policy.requiresUpdateFor("eng.user"));
+        String maxMin = manifest("release-test",
+                ",\n  \"policy\": {\"minimumBuild\": \"99999999999999999999\"}");
+        ReleaseManifestVerifier.Result maxRes = ReleaseManifestVerifier.verify(
+                b64(maxMin), sign(release, maxMin), NAME, SHA, 1234, keys);
+        check("AWAI-4294: 20-digit minimumBuild compares numerically without overflow",
+                maxRes.verified
+                        && maxRes.policy.requiresUpdateFor("99999999999999999998")
+                        && !maxRes.policy.requiresUpdateFor("99999999999999999999"));
+        check("AWAI-4294: mandatory=true remains required even when installed >= minimumBuild",
+                policy.policy.isRequiredFor("1796450144"));
+
         System.out.println(failures == 0 ? "OK" : failures + " FAILED");
         System.exit(failures == 0 ? 0 : 1);
     }
