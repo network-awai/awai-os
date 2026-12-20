@@ -25,6 +25,7 @@ type Sequence = {
 type SourceRef={resourceId:string;browserId:string;readStepId:string;page:number};
 export type Workflow = {
   planId:string; appId:string; label:string; direction:"up"|"down"; page?:number;
+  appTab?:{resourceId:string;launchStepId:string};
   goal?:number|"start"|"end";
   selected?:string; noteId?:string; launchId?:string; scrollId?:string; stopped?:boolean;
 };
@@ -125,6 +126,7 @@ export function workflowStatus(s:Session,flow:Workflow) {
   const movement:{requestedMoves?:number;destination?:"start"|"end"}=
     typeof flow.goal==="number"?{requestedMoves:flow.goal}:flow.goal?{destination:flow.goal}:{};
   return {planId:flow.planId,sessionId:s.sessionId,appId:flow.appId,direction:flow.direction,
+    ...(flow.appTab ? {appTabId:flow.appTab.resourceId,priorLaunchStepId:flow.appTab.launchStepId}:{}),
     ...movement,
     ...(flow.page ? {page:flow.page,noteStepId:flow.noteId}:{}),
     ...(flow.launchId ? {launchStepId:flow.launchId}:{}),...(flow.scrollId ? {scrollStepId:flow.scrollId,scrollReview:scroll && storeReviews.has(scroll)?"store":"home"}:{}),
@@ -1274,7 +1276,12 @@ export function currentSource(s:Session,r:Request,apps:App[]) {
   const flow=r.workflow;
   if(flow) {
     const targets=appsFor(apps).filter(a=>a.label===flow.label || a.appId===flow.appId);
-    if(flow.stopped || r.sessionId!==s.sessionId || s.selected!==flow.selected || s.steps.at(-1)!==r ||
+    // A note switches to its own verified source. Otherwise the same app
+    // resource must now point at this workflow's launch, never an older one.
+    const tab=flow.appTab && !ref ? appTarget(s) : undefined;
+    const lostTab=flow.appTab && !ref && (!tab || tab.resourceId!==flow.appTab.resourceId ||
+      tab.appId!==flow.appId || tab.launchStepId!==(flow.launchId??flow.appTab.launchStepId));
+    if(lostTab || flow.stopped || r.sessionId!==s.sessionId || s.selected!==flow.selected || s.steps.at(-1)!==r ||
         r.target!==flow.appId || targets.length!==1 || targets[0].label!==flow.label || targets[0].appId!==flow.appId) {
       flow.stopped=true;
       if(r.state==="pending") r.state="expired";

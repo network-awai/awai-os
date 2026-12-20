@@ -27,8 +27,9 @@ export const sessionForks=defineLink({
 export const actionPlan=defineObject({
   apiName:"HomeActionPlan",displayName:"Manimani action plan",pluralDisplayName:"Manimani action plans",
   primaryKeyPropertyApiName:"planId",titlePropertyApiName:"appId",
-  description:"One verified generation, one app and an ordered chain of separately confirmed operations. Only observed effects advance progress. scrollReview identifies the review surface, never an authorization. Volatile.",
+  description:"One verified generation, one app and an ordered chain of separately confirmed operations. appTabId and priorLaunchStepId identify the selection at planning time. Only a new launchStepId can establish foreground for this plan. Only observed effects advance progress. scrollReview identifies the review surface, never an authorization. Volatile.",
   properties:{planId:textField(),sessionId:textField(),appId:textField(),state:textField(),direction:textField(),
+    appTabId:{type:"string",nullable:true},priorLaunchStepId:{type:"string",nullable:true},
     requestedMoves:{type:"integer",nullable:true},destination:{type:"string",nullable:true},
     scrollReview:{type:"string",nullable:true},total:{type:"integer"},completed:{type:"integer"},page:{type:"integer",nullable:true},
     noteStepId:{type:"string",nullable:true},launchStepId:{type:"string",nullable:true},scrollStepId:{type:"string",nullable:true}}

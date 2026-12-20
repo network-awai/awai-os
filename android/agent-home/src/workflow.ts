@@ -1,5 +1,5 @@
 import {
-  appsFor,currentSource,launcherRpc,proposeLaunch,proposePageNote,proposeScroll,proposeWorkflowSequence,
+  appTarget,selectedApp,appsFor,currentSource,launcherRpc,proposeLaunch,proposePageNote,proposeScroll,proposeWorkflowSequence,
   sourceApp,toolName,verifiedForeground,workflowStatus,type App,type Session,type Workflow
 } from "./session.ts";
 import {describeResult} from "./inference.ts";
@@ -62,7 +62,11 @@ export function prepareWorkflow(s:Session,input:string,apps:App[],tools:AppSuppo
   const relative=label==="元のアプリ";
   const source=relative ? sourceApp(s,apps) : undefined;
   const named=appsFor(apps).filter(a=>a.label===label);
-  const provider=relative ? source?.app : named.length===1 ? named[0] : undefined;
+  const contextual=label==="このアプリ";
+  const tab=contextual ? appTarget(s) : undefined;
+  const provider=contextual ? selectedApp(s,apps) : relative ? source?.app : named.length===1 ? named[0] : undefined;
+  if(contextual && (!tab || !provider || named.length))
+    return {error:"対象を特定できません。操作するアプリのタブを選び直してください。"};
   if(provider && tools.screen.has(provider.appId) && !tools.screenLaunch?.has(provider.appId))
     return {error:"このアプリは起動後の表示を確認できません。Home とアプリを並べてから、スクロールだけを依頼してください。"};
   if(!provider || (relative && (page || named.length)) || !eligible(provider,apps,tools,!!page || relative))
@@ -85,7 +89,10 @@ export function prepareWorkflow(s:Session,input:string,apps:App[],tools:AppSuppo
     if(consumed) return false;
     consumed=true;
     const plan=s.steps[index],live=relative ? sourceApp(s,current) : undefined;
+    const now=tab && appTarget(s);
     if(active!==s || !unchanged || s.selected!==selected || !idle(s) ||
+       (tab && (!now || now.resourceId!==tab.resourceId || now.launchStepId!==tab.launchStepId ||
+          now.appId!==app.appId || appsFor(current).some(a=>a.label===label))) ||
        !eligible(app,current,available,!!page || relative,goal) ||
        (source && (!live || source.tab!==live.tab || source.item!==live.item || source.ref.page!==live.ref.page)) ||
        !plan || plan!==s.steps.at(-1) || plan.stepId!==stepId || plan.sessionId!==s.sessionId ||
@@ -95,6 +102,7 @@ export function prepareWorkflow(s:Session,input:string,apps:App[],tools:AppSuppo
       return false;
     }
     const flow:Workflow={...app,planId:stepId,page,direction,selected,goal};
+    if(tab) flow.appTab={resourceId:tab.resourceId,launchStepId:tab.launchStepId};
     if(page){
       const note=proposePageNote(s,app,page)!;
       flow.noteId=note.stepId;
@@ -104,6 +112,17 @@ export function prepareWorkflow(s:Session,input:string,apps:App[],tools:AppSuppo
     s.turns.at(-1)!.generatedBy=describeResult(plan.inference);
     return true;
   }};
+}
+
+// A draft example is available only if the same request would be plannable.
+export function appMovementExample(s:Session,apps:App[],tools:AppSupport) {
+  const target=appTarget(s);
+  if(!target) return;
+  const movement=tools.edge?.has(target.appId) ? "末尾まで" :
+    tools.sequence?.has(target.appId) ? "下に3回" : "下に";
+  const input="このアプリを開いて"+movement+"スクロールして";
+  const route=prepareWorkflow(s,input,apps,tools);
+  if(route && "prompt" in route) return {input,movement};
 }
 
 // Only a verified completion callback can prepare the next review. This

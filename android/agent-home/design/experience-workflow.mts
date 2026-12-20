@@ -10,6 +10,36 @@ const controls:Observation[]=[
 ].map(r=>({...r,scenarioId:"launch-sequence",observationId:"launch-sequence-help-"+r.product,
   observedAt:"2026-12-20T04:04:00Z",environment:"CLI help only",kind:"reference",outcome:"documented"}));
 export const launchSequenceComparison=evaluate(controls).find(s=>s.scenarioId==="launch-sequence")!;
+export const tabSequenceComparison=evaluate(controls.map(r=>({...r,scenarioId:"tab-sequence" as const,
+  observationId:"tab-sequence-help-"+r.product}))).find(s=>s.scenarioId==="tab-sequence")!;
+
+// One isolated trial after declining a launch. Capture the selected tab before
+// submitting the next turn. Its latest launch is replaced when Home proposes a new one.
+export function assessTabSequence(p:ReturnType<typeof project>,goal:3|"end",
+    before?:typeof p.HomeAppTarget[number],screen?:Parameters<typeof assessStoreSequence>[2]){
+  const [tab]=p.HomeAppTarget,[plan]=p.HomeActionPlan,[prior]=p.HomeLaunchObservation,
+    [move]=p.HomeScreenSequence,[first]=p.HomeSessionStep.filter(r=>r.operation!=="observe");
+  if(!before || !tab || !plan || !prior || !move || !first || !screen) return "incomplete";
+  const session=plan.sessionId,app=plan.appId,resource=before.resourceId;
+  if(!resource || !before.launchStepId || p.HomeAppTarget.length!==1 || p.HomeLaunchObservation.length!==2 ||
+     before.state!=="denied" || first.operation!=="launch" || first.state!=="denied" ||
+     prior.state!=="denied" || prior.foregroundEvidence!=="none" || tab.state!=="foreground" ||
+     [before,tab,prior,first].some(r=>r.sessionId!==session) ||
+     [before.appId,tab.appId,prior.packageId,first.target].some(id=>id!==app) ||
+     plan.appTabId!==resource || tab.resourceId!==resource ||
+     [prior.stepId,first.stepId,plan.priorLaunchStepId].some(id=>id!==before.launchStepId) ||
+     tab.launchStepId!==plan.launchStepId ||
+     [plan.launchStepId,plan.planId,plan.scrollStepId].includes(before.launchStepId)) return "fail";
+  const rows=p.HomeScreenMovement;
+  if(rows.length!==move.confirmed || rows.some((m,i)=>
+      m.sessionId!==session || m.stepId!==move.stepId || m.ordinal!==i+1 ||
+      m.beforePx!==(i?rows[i-1].afterPx:move.startPx) || !Number.isSafeInteger(m.afterPx) ||
+      !Number.isSafeInteger(m.heightPx) || m.heightPx<=0 || m.heightPx>32768 ||
+      m.afterPx<=m.beforePx || m.afterPx-m.beforePx>Math.floor(m.heightPx*3/4)) ||
+      (rows.at(-1)?.afterPx??move.startPx)!==screen.offset) return "fail";
+  return assessStoreSequence({...p,HomeLaunchObservation:p.HomeLaunchObservation.slice(1),
+    HomeSessionStep:p.HomeSessionStep.filter(r=>r!==first)},goal,screen);
+}
 
 // Isolated Store trial. Correlate the terminal position with an independent
 // screen readback. This does not measure latency or prove consent coverage.

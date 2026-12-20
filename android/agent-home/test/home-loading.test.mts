@@ -12,6 +12,15 @@ const css = fs.readFileSync(new URL("../agent-home.css", import.meta.url), "utf8
 
 const loading = src.slice(src.indexOf("function HomeLoading("), src.indexOf("function useNow("));
 
+test("AWAI-4534: the phone overlay stays out of the way of the sequence stop control",()=>{
+  assert.match(session,/!running && \(log \|\| \(asset && !folded && !reviewing\)\) && \(\s*<article>/);
+  assert.match(session,/ref=\{stopButton\}[\s\S]*?>停止<\/button>/);
+  const helper=session.slice(session.indexOf("{example && tab && app &&"),session.indexOf("{folded && source && !citation"));
+  assert.match(helper,/<button type="button"/);
+  assert.match(helper,/setDraft\(s\.draft\)/);
+  assert.doesNotMatch(helper,/submitMessage\(|native\(|launchOnce\(|runSequence\(/);
+});
+
 test("the loading branch renders the Home layout, not a bare muted line", () => {
   assert.match(src, /if \(!d \|\| waiting\) return <HomeLoading /);
   // D86: every query must have returned; D85: the placeholder's clock follows the 12/24-hour setting.

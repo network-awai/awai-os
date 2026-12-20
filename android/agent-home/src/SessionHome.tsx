@@ -21,7 +21,7 @@ import {ConversationSearch} from "./ConversationSearch.tsx";
 import {locked,type Landing} from "./lookup.ts";
 import {forkAt,forkLanding,forkRow,forkTargets} from "./fork.ts";
 import {HomeSessionFork} from "./ontology.ts";
-import {continueWorkflow,interruptWorkflows} from "./workflow.ts";
+import {appMovementExample,continueWorkflow,interruptWorkflows} from "./workflow.ts";
 import {draftReview,requestRoute} from "./draft-review.ts";
 import {actionReviewText,observeChoice,type ReviewSummary} from "./reviews.ts";
 import {HomeScreenMovement} from "./ontology.ts";
@@ -677,9 +677,17 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         else finishReview(s,book.items[0],review,liveSchedule.current,request.record.stepId,value,request.record.inference);
       }
       if (sourcePlan && request.record.state==="done" && value!==null) {
-        sourcePlan.finish(book.items[0],requestedVersion===selectionVersion.current,request.record.stepId,value,
+        const offered=sourcePlan.finish(book.items[0],requestedVersion===selectionVersion.current,request.record.stepId,value,
           latestApps.current,{pages:latestReadable.current,screen:latestScreens.current,screenLaunch:latestScreenLaunch.current,
             edge:latestEdges.current,sequence:latestSequence.current});
+        // The new proposal replaces the tab's launch id. Keep this conversation
+        // visible only for the exact plan that started from the folded tab.
+        const next=offered && folded && tab && appTarget(s);
+        const flow=s.steps.at(-1)?.workflow;
+        if(next && tab && flow?.appTab?.launchStepId===tab.launchStepId &&
+           flow.planId===request.record.stepId && flow.launchId===next.launchStepId &&
+           next.resourceId===tab.resourceId && next.appId===tab.appId)
+          collapse({...next,page:undefined});
       }
       if (readPlan && request.record.state==="done" && value!==null) {
         const proposed=readPlan.finish(book.items[0],requestedVersion===selectionVersion.current,
@@ -967,6 +975,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const quoted = citation && prepareQuestion(draft.trim() || "?");
   const stale = !!citation && (!turnAvailable || !quoted);
   const available={pages:pageApps,screen:screenApps,screenLaunch:screenLaunchApps,edge:edgeApps,sequence:sequenceApps};
+  const example=folded && app && turnAvailable && device?.launchApp && loaded && !busy && !citation &&
+    !draft && !pending.length && book.items[0]===s ? appMovementExample(s,apps,available) : undefined;
   const hint=loaded && !busy && !running && !citation && book.items[0]===s
     ? draftReview(s,draft,apps,available,{planner:planning,route},!!device?.launchApp,asset) : undefined;
   const actionReady=!!topic && !busy && loaded && !!composerRequest(book.items[0],s,draft,attached,topic,"action",material);
@@ -1479,6 +1489,22 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   {topic && <button type="button" className="ms-action" disabled={!actionReady}
                     onClick={()=>submitMessage("action")}>操作を頼む</button>}
                 </form>}
+                {example && tab && app && (
+                  <div className="ms-planner-line">
+                    <button type="button" onClick={()=>{
+                      const now=appTarget(s);
+                      if(book.items[0]!==s || s.draft || !now || now.resourceId!==tab.resourceId ||
+                         now.launchStepId!==tab.launchStepId || now.appId!==tab.appId) return;
+                      const live=appMovementExample(s,latestApps.current,{pages:latestReadable.current,
+                        screen:latestScreens.current,screenLaunch:latestScreenLaunch.current,
+                        edge:latestEdges.current,sequence:latestSequence.current});
+                      if(live?.input!==example.input) return;
+                      s.draft=example.input;
+                      setDraft(s.draft);
+                      composer.current?.focus();
+                    }}>{app.label}を開いて{example.movement}スクロールする例を入力</button>
+                  </div>
+                )}
                 {folded && source && !citation && !topic && !draft && !pending.length && !busy && loaded && turnAvailable &&
                   pageApps.has(source.app.appId) && sequenceApps.has(source.app.appId) && (
                     <div className="ms-planner-line">
@@ -1513,7 +1539,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                 </small>}
               </footer>
             </section>
-            {(log || (asset && !folded && !reviewing)) && (
+            {!running && (log || (asset && !folded && !reviewing)) && (
               <article>
                 <header>
                   <strong ref={panelTitle} tabIndex={-1}>

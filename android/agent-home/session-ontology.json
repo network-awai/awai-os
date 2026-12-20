@@ -3600,7 +3600,7 @@
       "HomeActionPlan": {
         "objectType": {
           "displayMetadata": {
-            "description": "One verified generation, one app and an ordered chain of separately confirmed operations. Only observed effects advance progress. scrollReview identifies the review surface, never an authorization. Volatile.",
+            "description": "One verified generation, one app and an ordered chain of separately confirmed operations. appTabId and priorLaunchStepId identify the selection at planning time. Only a new launchStepId can establish foreground for this plan. Only observed effects advance progress. scrollReview identifies the review surface, never an authorization. Volatile.",
             "displayName": "Manimani action plan",
             "icon": {
               "type": "blueprint",
@@ -3740,6 +3740,66 @@
               "apiName": "direction",
               "displayMetadata": {
                 "displayName": "Direction",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "appTabId": {
+              "apiName": "appTabId",
+              "displayMetadata": {
+                "displayName": "AppTabId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "priorLaunchStepId": {
+              "apiName": "priorLaunchStepId",
+              "displayMetadata": {
+                "displayName": "PriorLaunchStepId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4058,6 +4118,14 @@
                   "direction": {
                     "type": "column",
                     "column": "direction"
+                  },
+                  "appTabId": {
+                    "type": "column",
+                    "column": "appTabId"
+                  },
+                  "priorLaunchStepId": {
+                    "type": "column",
+                    "column": "priorLaunchStepId"
                   },
                   "requestedMoves": {
                     "type": "column",

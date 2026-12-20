@@ -2546,7 +2546,7 @@ test("a tab whose page changed under the same caption cannot substitute for the 
   assert.equal(search.land([s],hit),undefined);
 });
 
-import {prepareWorkflow,continueWorkflow,interruptWorkflows} from "../src/workflow.ts";
+import {appMovementExample,prepareWorkflow,continueWorkflow,interruptWorkflows} from "../src/workflow.ts";
 import {assessWorkflow,workflowBaseline} from "../design/experience-workflow.mts";
 import {HomeActionPlan} from "../src/ontology.ts";
 const flowInput="AwaiReader の2ページ目をメモにして、アプリを開いて下にスクロールして";
@@ -2582,16 +2582,22 @@ function workflowCase(input=flowInput,reply="NOTE 2 OPEN DOWN",s=create("flow"),
 }
 
 const counted="AwaiReader を開いて下に３回スクロールして";
-import {assessStoreSequence,launchSequenceComparison} from "../design/experience-workflow.mts";
+import {assessStoreSequence,assessTabSequence,launchSequenceComparison,tabSequenceComparison} from "../design/experience-workflow.mts";
 test("a Store batch stays in Home for review and its final readback must match an independent screen",()=>{
   assert.deepEqual(launchSequenceComparison.evidence.map(r=>r.product),["Codex","Orca"]);
   assert.equal(launchSequenceComparison.product,"unknown");
-  for(const goal of [3,"end"] as const){
+  for(const contextual of [false,true]) for(const goal of [3,"end"] as const){
     const s=create("store-sequence"),app=storeApps[0],target=app.appId;
     const set=new Set([target]),tools={screen:set,screenLaunch:set,sequence:set,edge:set,pages:set};
-    const input=app.label+"を開いて"+(goal===3?"下に3回":"末尾まで")+"スクロールして";
+    if(contextual){
+      const prior=proposeLaunch(s,app,storeApps);
+      assert.ok(prior);
+      answer(s,prior.stepId,false,storeApps,()=>assert.fail());
+    }
+    const before=project([s]).HomeAppTarget[0];
+    const input=(contextual?"このアプリ":app.label)+"を開いて"+(goal===3?"下に3回":"末尾まで")+"スクロールして";
     const plan=prepareWorkflow(s,input,storeApps,tools)!;
-    assert.ok(plan.prompt && !fixedPlans.includes(plan.prompt));
+    assert.ok("prompt" in plan && plan.prompt && !fixedPlans.includes(plan.prompt));
     beginPlan(s,input);
     const request=deviceRequest(s,"plan",input,()=>{}),reply=goal===3?"OPEN DOWN 3":"OPEN END";
     assert.ok(request.resolve(request.id,reply,classification,"reviewed"));
@@ -2611,6 +2617,22 @@ test("a Store batch stays in Home for review and its final readback must match a
       assert.ok(run.accept(i,raw,s,storeApps,set,i===3));
     }
     const p=project([s]),screen={sessionId:s.sessionId,packageId:target,stepId,offset:90,atEnd:goal==="end"};
+    if(contextual){
+      assert.deepEqual(tabSequenceComparison.evidence.map(r=>r.product),["Codex","Orca"]);
+      assert.equal(tabSequenceComparison.product,"unknown");
+      assert.equal(assessTabSequence(p,goal,before),"incomplete");
+      assert.equal(assessTabSequence(p,goal,before,screen),"pass");
+      assert.equal(assessTabSequence(p,goal,before,{...screen,offset:89}),"fail");
+      for(const patch of [{resourceId:"other"},{launchStepId:id},{sessionId:"other"},{appId:reader.appId}])
+        assert.equal(assessTabSequence(p,goal,{...before,...patch},screen),"fail");
+      const replay=structuredClone(p);
+      replay.HomeActionPlan[0].launchStepId=before.launchStepId;
+      assert.equal(assessTabSequence(replay,goal,before,screen),"fail");
+      const missing=structuredClone(p);
+      missing.HomeScreenMovement.splice(1,1);
+      assert.equal(assessTabSequence(missing,goal,before,screen),"fail");
+      continue;
+    }
     assert.equal(assessStoreSequence(p,goal),"incomplete");
     assert.equal(assessStoreSequence(p,goal,screen),"pass");
     for(const patch of [{offset:89},{sessionId:"other"},{stepId:"old"},{packageId:reader.appId}]){
@@ -2624,6 +2646,93 @@ test("a Store batch stays in Home for review and its final readback must match a
 function launchBatch(input=counted,reply="OPEN DOWN 3"){
   return workflowCase(input,reply,create("launch-batch"),classification,sequenceSupport);
 }
+function selectedMovement(){
+  const s=create("selected-app");
+  const prior=proposeLaunch(s,reader,scrollApps);
+  assert.ok(prior);
+  assert.equal(appMovementExample(s,scrollApps,sequenceSupport),undefined);
+  answer(s,prior.stepId,false,scrollApps,()=>assert.fail());
+  return {s,prior,resourceId:s.selected};
+}
+const selectedEnd="このアプリを開いて末尾までスクロールして";
+test("this app refers to the selected live tab, with a fresh launch and an independently observed end",async()=>{
+  const {s,prior,resourceId}=selectedMovement();
+  const before=structuredClone(s);
+  const example=appMovementExample(s,scrollApps,sequenceSupport)!;
+  assert.equal(example.input,selectedEnd);
+  const route=requestRoute(s,example.input,scrollApps,sequenceSupport,true);
+  assert.ok(route.kind==="action" && route.workflow && "prompt" in route.action && route.action.prompt);
+  assert.doesNotMatch(route.action.prompt,/AwaiReader|network\.awai|selected-app/);
+  assert.deepEqual(s,before);
+  const c=workflowCase(example.input,"OPEN END",s,classification,sequenceSupport);
+  assert.ok(c.offer());
+  assert.equal(c.advance(prior.stepId),false);
+  assert.equal(project([s]).HomeActionPlan[0].completed,0);
+  const launch=c.open();
+  assert.notEqual(launch,prior.stepId);
+  assert.equal(appTarget(s)?.launchStepId,launch);
+  assert.ok(c.advance(launch));
+  const move=s.steps.at(-1)!;
+  assert.equal(move.state,"pending");
+  const run=startSequence(s,move.stepId,s,scrollApps,screens)!;
+  assert.ok(run.accept(0,null,s,scrollApps,screens));
+  assert.ok(run.accept(1,movement(1,{tool:"scroll_to_edge",edge:"end",atEdge:true}),s,scrollApps,screens,true));
+  const api=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+  const [plan]=(await api(HomeActionPlan).fetchPage()).data;
+  assert.deepEqual([plan.appTabId,plan.priorLaunchStepId,plan.launchStepId,plan.planId,plan.scrollStepId,
+    plan.destination,plan.state,plan.completed],[resourceId,prior.stepId,launch,c.turn.record.stepId,move.stepId,"end","done",2]);
+  assert.equal(project([s]).HomeScreenSequence[0].edgeVerified,true);
+});
+test("tab motion rejects a stale binding, unsupported provider and literal app named this app",()=>{
+  const {s}=selectedMovement();
+  const literal={appId:"network.awai.literal",label:"このアプリ"};
+  for(const state of [s,create("blank"),structuredClone(s)]){
+    const list=state===s?[reader,literal]:scrollApps;
+    const plan=prepareWorkflow(state,selectedEnd,list,sequenceSupport);
+    assert.ok(plan && "error" in plan);
+    assert.equal(appMovementExample(state,list,sequenceSupport),undefined);
+  }
+  for(const list of [[],[reader,reader],[reader,{...reader,appId:"another.reader"}],[{...reader,paused:"true"}]])
+    assert.equal(appMovementExample(s,list,sequenceSupport),undefined);
+  assert.equal(appMovementExample(s,scrollApps,{...sequenceSupport,screenLaunch:new Set()}),undefined);
+  assert.equal(appMovementExample(s,scrollApps,{...sequenceSupport,edge:new Set()})?.movement,"下に3回");
+  assert.equal(appMovementExample(s,scrollApps,{...sourceSupport,edge:new Set()})?.movement,"下に");
+  const c=workflowCase(selectedEnd,"OPEN END",s);
+  assert.equal(c.offer(s,true,[reader,literal]),false);
+  assert.equal(project([s]).HomeActionPlan.length,0);
+  const changed=workflowCase(selectedEnd,"OPEN END",s);
+  s.assets.at(-1)!.body="another.reader";
+  assert.equal(changed.offer(),false);
+  assert.equal(project([s]).HomeActionPlan.length,0);
+});
+test("selection loss during review or movement stops the selected tab workflow",()=>{
+  for(const point of ["launch","movement"]){
+    const {s}=selectedMovement();
+    const c=workflowCase(selectedEnd,"OPEN END",s);
+    assert.ok(c.offer());
+    if(point==="launch"){
+      s.selected=undefined;
+      assert.equal(requestLaunch(s,s,s.steps.at(-1)!.stepId,scrollApps,screens,movementPort),undefined);
+    } else {
+      assert.ok(c.advance(c.open()));
+      const run=startSequence(s,s.steps.at(-1)!.stepId,s,scrollApps,screens)!;
+      assert.ok(run.accept(0,null,s,scrollApps,screens));
+      s.assets[0].body="another.reader";
+      assert.equal(run.accept(1,movement(1,{tool:"scroll_to_edge",edge:"end",atEdge:true}),s,scrollApps,screens,true),false);
+    }
+    assert.equal(project([s]).HomeActionPlan[0].state,"stopped");
+    assert.equal(project([s]).HomeScreenMovement.length,0);
+  }
+});
+test("a note requested from this app becomes the verified source of the subsequent launch",()=>{
+  const {s,prior,resourceId}=selectedMovement();
+  const c=workflowCase(flowInput.replace("AwaiReader","このアプリ"),"NOTE 2 OPEN DOWN",s);
+  assert.ok(c.offer() && c.advance(c.note()) && c.advance(c.open()));
+  assert.notEqual(s.selected,resourceId);
+  assert.equal(s.steps.at(-1)?.sourceRef?.resourceId,s.selected);
+  const plan=project([s]).HomeActionPlan[0];
+  assert.deepEqual([plan.appTabId,plan.priorLaunchStepId,plan.completed,plan.state],[resourceId,prior.stepId,2,"review"]);
+});
 test("one generated plan can open and run a counted MCP sequence only after a new scoped choice",async()=>{
   const {s,offer,open,advance,turn}=launchBatch();
   assert.ok(offer());
