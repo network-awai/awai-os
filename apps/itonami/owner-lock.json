@@ -1,7 +1,7 @@
 {
   "schema": "itonami.owner.v1",
   "repository": "cloud-itonami/itonami",
-  "tree": "7a7e76e2c913c8dadbb51d926840c5b35b604364",
+  "tree": "83ec71b8d1b9960f010575a06b9ede9d8cf74d4c",
   "packageId": "network.itonami.app",
   "files": {
     "catalog.json": "79c96d74f7a0f05c6d5b01edfa7b859521083ebde5ac3e04ddcd2061c866260c",
