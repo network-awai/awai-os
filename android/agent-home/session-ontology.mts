@@ -150,10 +150,10 @@ export const launchObservations = defineLink({
 
 export const screenSequence = defineObject({
   apiName:"HomeScreenSequence",displayName:"Screen sequence",pluralDisplayName:"Screen sequences",
-  description:"One count-limited local MCP request. Only continuous position readbacks advance confirmed. Never restore or replay.",
+  description:"A signed local scroll task. Destination tasks have no requested count. Only a verified edge observation establishes arrival, including zero moves. Never restore or replay.",
   primaryKeyPropertyApiName:"stepId",titlePropertyApiName:"target",
   properties:{stepId:string,sessionId:string,target:string,direction:string,state:string,
-    requested:{type:"integer"},confirmed:{type:"integer"},startPx:{type:"integer",nullable:true},
+    destination:string,edgeVerified:{type:"boolean"},requested:{type:"integer",nullable:true},confirmed:{type:"integer"},startPx:{type:"integer",nullable:true},
     lastPx:{type:"integer",nullable:true},inferenceStepId:string}
 });
 export const screenSequences=defineLink({

@@ -18,7 +18,7 @@ export type Asset = {
 };
 type ScreenEffect = {stepId:string; sessionId:string; target:string; tool:string; before:string; after:string; height:string};
 type Sequence = {
-  direction:"up"|"down"; requested:number; confirmed:number; startPx?:number; lastPx?:number; height?:number;
+  direction:"up"|"down"; requested?:number; edge?:"start"|"end"; confirmed:number; startPx?:number; lastPx?:number; height?:number;
 };
 type Request = {
   sequence?:Sequence;
@@ -122,7 +122,8 @@ export function project(sessions: Session[], ports: Providers = {}) {
     }))),
     HomeScreenSequence:sessions.flatMap(s=>s.steps.flatMap(r=>r.sequence?[{
       sessionId:s.sessionId,stepId:r.stepId,target:r.target,state:r.state,inferenceStepId:r.inferenceStepId!,
-      direction:r.sequence.direction,requested:r.sequence.requested,confirmed:r.sequence.confirmed,
+      direction:r.sequence.direction,destination:r.sequence.edge??"count",edgeVerified:!!r.sequence.edge && r.state==="done",
+      requested:r.sequence.requested,confirmed:r.sequence.confirmed,
       startPx:r.sequence.startPx,lastPx:r.sequence.lastPx
     }]:[])),
     HomeScreenEffect: sessions.flatMap(s => s.effects.map(effect => ({...effect}))),
@@ -365,28 +366,32 @@ export function askTools(s:Session,active:Session,prompt:string,apps:App[],suppo
 
 // Count comes only from the request. The model chooses direction and target
 // independently. A one-shot scroll is never used as a repeatable grant.
-export function proposeSequence(s:Session,app:App,apps:App[],support:AppSupport,direction:"up"|"down",count:number,source?:string) {
+export function proposeSequence(s:Session,app:App,apps:App[],support:AppSupport,direction:"up"|"down",goal:number|"start"|"end",source?:string) {
   const plan=s.steps.at(-1);
   if(!plan || plan.sessionId!==s.sessionId || plan.stepId!==source || plan.operation!=="plan" ||
      plan.state!=="done" || plan.inference?.outcome!=="generated" || plan.inference.tokens<1 ||
      s.steps.some(r=>r.state==="pending" || r.state==="executing")) return false;
+  const edge=typeof goal==="number"?undefined:goal;
+  if (edge && direction!==(edge==="start"?"up":"down")) return false;
+  const operation=edge?"scroll_to_edge":"scroll_sequence";
   const packet=launcherRpc(s,apps,{jsonrpc:"2.0",id:s.steps.length,method:"tools/call",
-    params:{name:toolName(app,"scroll_sequence"),arguments:{direction,count}}},support);
+    params:{name:toolName(app,operation),arguments:edge?{edge}:{direction,count:goal}}},support);
   if(!("result" in packet) || packet.result.structuredContent?.appId!==app.appId) return false;
-  const r=step(s,"scroll_sequence",app.appId,"pending");
+  const r=step(s,operation,app.appId,"pending");
   r.inferenceStepId=plan.stepId;
   r.toolLabel=app.label;
-  r.sequence={direction,requested:count,confirmed:0};
+  r.sequence={direction,...(typeof goal==="number"?{requested:goal}:{edge:goal}),confirmed:0};
   r.expiresAt=Date.now()+30000;
   return true;
 }
 
 export function startSequence(s:Session,id:string,active:Session,apps:App[],available:ReadonlySet<string>) {
-  const r=s.steps.find(t=>t.stepId===id && t.sessionId===s.sessionId && t.operation==="scroll_sequence");
+  const r=s.steps.find(t=>t.stepId===id && t.sessionId===s.sessionId && (t.operation==="scroll_sequence" || t.operation==="scroll_to_edge"));
   if (!r?.sequence || r.state!=="pending" || active!==s) return;
   r.state="expired";
   if (!r.expiresAt || r.expiresAt<=Date.now() || r!==s.steps.at(-1)) return;
   const seq=r.sequence, selected=s.selected;
+  if ((r.operation==="scroll_to_edge")!==!!seq.edge) return;
   const matches=(list:App[],set:ReadonlySet<string>)=>{
     const names=appsFor(list).filter(a=>a.label===r.toolLabel || a.appId===r.target);
     return names.length===1 && names[0].appId===r.target && names[0].label===r.toolLabel && set.has(r.target);
@@ -398,32 +403,41 @@ export function startSequence(s:Session,id:string,active:Session,apps:App[],avai
   function end(state:"stopped"|"failed"|"done") {
     if(r!.state!=="executing") return;
     r!.state=state;
+    if (seq.edge) {
+      const label=seq.edge==="start"?"先頭":"末尾";
+      const text=state==="done" ? (seq.confirmed ? label+"に到達しました。" : "すでに"+label+"です。") :
+        state==="stopped" ? "スクロールを停止しました。" : label+"への到達を確認できなかったため、停止しました。";
+      s.turns.push({by:"assistant",text:r!.toolLabel+" · "+text+(seq.confirmed?" 移動を"+seq.confirmed+"回確認しました。":"")});
+      return;
+    }
     const summary=state==="done" ? "スクロールが完了しました。" :
       state==="stopped" ? "続きの操作を止めました。" : "移動を確認できなかったため、ここで止めました。";
     s.turns.push({by:"assistant",text:summary+" "+seq.confirmed+" / "+seq.requested+" 回を確認"+
       (seq.confirmed ? " · "+seq.startPx+" → "+seq.lastPx+" px" : "")});
   }
-  return {target:r.target,direction:seq.direction,count:seq.requested,stop:()=>end("stopped"),
-    accept(index:number,raw:string|null,current:Session,list:App[],set:ReadonlySet<string>) {
+  return {target:r.target,direction:seq.direction,edge:seq.edge,count:seq.requested,stop:()=>end("stopped"),
+    accept(index:number,raw:string|null,current:Session,list:App[],set:ReadonlySet<string>,final=false) {
       if(r.state!=="executing") return false;
       if(current!==s || selected!==s.selected || r!==s.steps.at(-1) || Date.now()>=deadline ||
-          !matches(list,set) || index!==expected || index>seq.requested) { end("failed");return false; }
+          !matches(list,set) || index!==expected || (seq.requested!==undefined && index>seq.requested)) { end("failed");return false; }
       expected++;
-      if (index===0 && raw===null) return true;
+      if (index===0 && raw===null && !final) return true;
       try {
         if(!raw || index===0 || raw.length>1024) throw Error();
         const p=JSON.parse(raw);
         const {before,after,height}=p;
         const delta=(after-before)*(seq.direction==="down"?1:-1);
+        const already=!!seq.edge && final && index===1 && before===after;
+        if (seq.edge && (p.edge!==seq.edge || p.atEdge!==final || (final && seq.edge==="start" && after!==0))) throw Error();
         if (p.target!==r.target || p.direction!==seq.direction || p.index!==index || p.tool!==r.operation ||
             ![before,after,height].every(v=>Number.isSafeInteger(v) && v>=0) ||
-            height>32768 || delta<=0 || delta>Math.floor(height*3/4) ||
+            height<1 || height>32768 || (!already && delta<=0) || delta>Math.floor(height*3/4) ||
             (index>1 && (seq.lastPx!==before || seq.height!==height))) throw Error();
         seq.startPx??=before;
         seq.height=height;
         seq.lastPx=after;
-        seq.confirmed=index;
-        if(index===seq.requested) end("done");
+        seq.confirmed=already?0:index;
+        if(seq.edge?final:index===seq.requested) end("done");
         return true;
       } catch {end("failed");return false;}
     }
@@ -436,12 +450,12 @@ export function proposeScroll(s: Session, app: App, tool: "scroll_down" | "scrol
 }
 
 export function isScroll(r: Request) {
-  return r.operation === "scroll_down" || r.operation === "scroll_up" || r.operation==="scroll_sequence";
+  return r.operation === "scroll_down" || r.operation === "scroll_up" || r.operation==="scroll_sequence" || r.operation==="scroll_to_edge";
 }
 
 // Consume one explicit gesture. Only trust a signed, correlated response from the native port.
 export function requestScroll(s: Session, id: string, apps: App[], active: Session) {
-  const r = s.steps.find(x => x.stepId === id && x.sessionId === s.sessionId && isScroll(x) && !x.sequence && x.operation!=="scroll_sequence" && x.state === "pending");
+  const r = s.steps.find(x => x.stepId === id && x.sessionId === s.sessionId && (x.operation==="scroll_down" || x.operation==="scroll_up") && !x.sequence && x.state === "pending");
   if (!r || s !== active) return;
   r.state = "expired";
   if (!r.expiresAt || r.expiresAt <= Date.now()) return;

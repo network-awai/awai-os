@@ -12,6 +12,16 @@ public final class ManimaniReviewCases {
     public static void verify(String intro) {
         String request="集合場所を確認して\n依頼：次のページへ\n回答：テスト";
         for (String[] pair:ManimaniTemplates.BOUNDS) {
+            if (pair[0].equals(ManimaniTemplates.DESTINATION_PREFIX)) {
+                String goal="TargetApp の一覧を末尾まで移動して";
+                String plan=pair[0]+goal+pair[1];
+                for (CharSequence surface:new CharSequence[]{ManimaniReview.home(plan,false),ManimaniReview.model(intro+plan)}) {
+                    String summary=surface.toString();
+                    check(summary.startsWith("今回の依頼\n"+goal+"\n"));
+                    check(summary.contains("TargetApp はアプリの仮名です。"));
+                    check(summary.endsWith(plan));
+                }
+            }
             String input=pair[0]+request+pair[1];
             CharSequence review=ManimaniReview.home(input,false);
             check(review.toString().startsWith("今回の依頼\n"+request+"\n"));

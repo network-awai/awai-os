@@ -1772,3 +1772,114 @@ test("stop, provider or session changes, gaps and invalid effects prevent subseq
     assert.equal(start(),undefined);
   }
 });
+
+import {assessDestination,destinationComparison,type DestinationTrial} from "../design/experience-destination.mts";
+
+function destination(input="AwaiReader の一覧を最後まで移動して",reply="END TargetApp",available=screens,metadata:unknown=classification){
+  const s=create("edge-test");
+  beginPlan(s,input);
+  const plan=preparePlan(input,scrollApps,screens);
+  const request=deviceRequest(s,"plan",input,()=>{});
+  request.resolve(request.id,reply,metadata);
+  const route=applyPlan(s,s,undefined,input,plan.resolve(reply,scrollApps),scrollApps,screens,
+    new Set(),screens,request.record.stepId,available);
+  const record=s.steps.at(-1)!;
+  return {s,route,record,plan,start:()=>startSequence(s,record.stepId,s,scrollApps,available)};
+}
+function edgeReceipt(index:number,atEdge:boolean,patch:Record<string,unknown>={}){
+  return movement(index,{tool:"scroll_to_edge",edge:"end",atEdge,...patch});
+}
+test("an app must advertise the destination tool independently and its RPC accepts only the named edge",()=>{
+  const support=discover(scrollApps,{supports:()=>false,supportsScreen:()=>true,supportsEdge:()=>true});
+  const name="scroll_to_edge."+reader.appId;
+  const call=(args:unknown,port:typeof support=support)=>launcherRpc(create("edge"),scrollApps,
+    {jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}},port);
+  assert.ok("result" in call({edge:"end"}));
+  for(const args of [{edge:"end",count:1},{direction:"down"},null,{},[],{edge:"x"}]) assert.ok("error" in call(args));
+  assert.ok("error" in call({edge:"end"},{pages:new Set(),screen:screens,sequence:screens}));
+  assert.ok("error" in call({edge:"end"},{...support,screen:new Set()}));
+});
+test("a model may agree on the destination but cannot substitute a gesture, another app, or a different edge",()=>{
+  const {plan}=destination();
+  assert.match(plan.prompt,/依頼：TargetApp の一覧を最後まで移動して/);
+  assert.doesNotMatch(plan.prompt,/AwaiReader|network.awai/);
+  for (const reply of ["DOWN TargetApp","START TargetApp","END AwaiReader","END TargetApp\nOPEN Store","NONE"])
+    assert.equal(destination(undefined,reply).route,"ignored");
+  for(const input of ["AwaiReader の最後まで移動しないで","AwaiReader の一覧を末尾まで移動してから開いて",
+    "AwaiReader を一番下までスクロールしないで","AwaiReader を下に3回スクロールして末尾へ","最後まで移動して"])
+    assert.notEqual(destination(input).route,"pending");
+  assert.equal(plan.resolve("END TargetApp",[{...reader,appId:"network.awai.other"}]),"NONE");
+  assert.equal(destination(undefined,undefined,new Set()).route,"ignored");
+  assert.equal(destination(undefined,undefined,screens,null).route,"ignored");
+});
+test("reach either edge without a gesture quota, decline, stop and detect no-op through Home OSDK",async()=>{
+  // Synthetic viewport and model response. Only Home logic runs here.
+  const trials:DestinationTrial[]=[];
+  for (const scenario of ["travel","already","travel","stop","deny"] as const) {
+    const reverse=scenario==="travel" && trials.length>0;
+    const edge=reverse?"start":"end";
+    const {s,record,route,start}=reverse ? destination("AwaiReader を先頭までスクロールして","START TargetApp") : destination();
+    assert.equal(route,"pending");
+    assert.equal(record.operation,"scroll_to_edge");
+    assert.equal(record.sequence?.requested,undefined);
+    const before=reverse || scenario==="already"?193:0;
+    let observed=before,inputs=0;
+    const actionConfirmations=s.steps.filter(r=>r.state==="pending").length;
+    if (scenario==="deny") assert.ok(answer(s,record.stepId,false,scrollApps,()=>assert.fail()));
+    else {
+      const run=start()!;
+      assert.equal(run.count,undefined);
+      assert.ok(run.accept(0,null,s,scrollApps,screens));
+      for (let i=1;i<=8;i++) {
+        const was=observed;
+        observed=reverse?Math.max(0,observed-30):Math.min(193,observed+30);
+        if(was!==observed) inputs++;
+        const arrived=observed===(reverse?0:193);
+        assert.ok(run.accept(i,edgeReceipt(i,arrived,{edge,before:was,after:observed,
+          direction:reverse?"up":"down"}),s,scrollApps,screens,arrived));
+        if (arrived) break;
+        assert.equal(record.state,"executing");
+        if (scenario==="stop") {
+          run.stop();
+          assert.ok(!run.accept(i+1,edgeReceipt(i+1,false),s,scrollApps,screens));
+          break;
+        }
+      }
+    }
+    assert.equal(start(),undefined);
+    const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+    const row=(await client(HomeScreenSequence).fetchPage()).data[0];
+    assert.equal(row.destination,edge);
+    assert.equal(row.requested??null,null);
+    assert.equal(row.inferenceStepId,s.steps[0].stepId);
+    trials.push({edge,scenario,userTurns:s.turns.filter(t=>t.by==="me").length,actionConfirmations,modelConfirmations:null,userSpecifiedCount:false,
+      inputs,inputsAfterStop:0,confirmed:row.confirmed,state:row.state,edgeVerified:row.edgeVerified,
+      before,observed,reported:row.lastPx??null,canContinue:observed!==(reverse?0:193),
+      sameSession:row.sessionId===s.sessionId,sameApp:row.target===reader.appId});
+  }
+  assert.equal(trials[0].confirmed,7);
+  assert.equal(trials[1].confirmed,0);
+  assert.deepEqual(assessDestination(trials),{outcome:"pass",goals:3,actionConfirmations:5,totalConfirmations:null,inputsAfterStop:0});
+  for(const patch of [{actionConfirmations:2},{inputsAfterStop:1},{canContinue:true},{userSpecifiedCount:true},{observed:1}]){
+    assert.equal(assessDestination([{...trials[0],...patch},...trials.slice(1)]).outcome,"fail");
+  }
+  assert.equal(assessDestination(trials.slice(1)).outcome,"fail");
+  assert.equal(destinationComparison.product,"unknown");
+  assert.deepEqual(destinationComparison.evidence.map(r=>r.product),["Codex","Orca"]);
+});
+test("end-of-list cannot be inferred from a stall or incomplete final callback",()=>{
+  for (const kind of ["unverified","early","gap","wrong-edge","wrong-tool","stall","provider","timeout","session","bad-index"]){
+    const {s,start,record}=destination();
+    const run=start()!;
+    assert.ok(run.accept(0,null,s,scrollApps,screens));
+    assert.ok(run.accept(1,edgeReceipt(1,false),s,scrollApps,screens));
+    const patch=kind==="gap"?{before:31}:kind==="wrong-edge"?{edge:"start"}:kind==="stall"?{after:30}:
+      kind==="wrong-tool"?{tool:"scroll_sequence"}:kind==="bad-index"?{index:7}:{};
+    const raw=kind==="timeout"?null:edgeReceipt(2,kind!=="unverified",patch);
+    assert.equal(run.accept(2,raw,kind==="session"?create("other"):s,scrollApps,
+      kind==="provider"?new Set():screens,kind!=="early"),false,kind);
+    assert.equal(record.state,"failed",kind);
+    assert.equal(project([s]).HomeScreenSequence[0].edgeVerified,false);
+    assert.equal(record.sequence?.confirmed,1);
+  }
+});

@@ -42,7 +42,8 @@ declare global {
     awaiLaunchResult?: (id:string, pkg:string, state:string)=>void;
     awaiScreenResult?: (id: string, raw: string | null) => void;
     awaiSequenceProgress?: (id:string,index:number,raw:string|null)=>boolean;
-    AwaiAppPages?: { supportsSequence?(name:string):boolean; scrollSequence?(name:string,id:string,direction:string,count:number):void;
+    AwaiAppPages?: { supportsEdge?(name:string):boolean; scrollToEdge?(name:string,id:string,edge:"start"|"end"):void;
+      supportsSequence?(name:string):boolean; scrollSequence?(name:string,id:string,direction:string,count:number):void;
       stopSequence?(id:string):void; supportsScreen?(name: string): boolean; scroll(name:string,id:string,tool:string):void; supports(name: string): boolean; read(name: string, id: string): void };
     awaiPageResult?: (id: string, raw: string | null) => void;
     awaiSessionResult?: (id: string, value: string | null, metadata?:unknown) => void;
@@ -171,7 +172,7 @@ const ops: Record<string, string> = {
   plan: "Manimani に操作を依頼",
   browse: "ページを表示",
   write: "メモ作成",
-  scroll_sequence:"連続スクロール", launch: "アプリ起動", scroll_down: "下へスクロール", scroll_up: "上へスクロール",
+  scroll_to_edge:"一覧の移動", scroll_sequence:"連続スクロール", launch: "アプリ起動", scroll_down: "下へスクロール", scroll_up: "上へスクロール",
   close: "パネルを閉じる",
 };
 export function SessionHome({ actions, snapshot }: { actions: HomeActions; snapshot: HostSnapshot }) {
@@ -250,6 +251,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const pageApps = new Set(catalog.filter(t=>t.name==="read_pages."+t.appId).map(t=>t.appId));
   const screenApps = new Set(catalog.filter(t=>t.name==="scroll_down."+t.appId).map(t=>t.appId));
   const sequenceApps=new Set(catalog.filter(t=>t.name==="scroll_sequence."+t.appId).map(t=>t.appId));
+  const edgeApps=new Set(catalog.filter(t=>t.name==="scroll_to_edge."+t.appId).map(t=>t.appId));
+  const latestEdges=useRef(edgeApps);
+  latestEdges.current=edgeApps;
   const latestSequence=useRef(sequenceApps);
   latestSequence.current=sequenceApps;
   const stop=useRef<(()=>void)|null>(null);
@@ -269,9 +273,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     };
   },[s,asset,page,menu,log,target?.page]);
   function runSequence(stepId:string) {
-    if (!pagesPort?.scrollSequence || !pagesPort.stopSequence || busy || stop.current ||
+    const edge=s.steps.find(r=>r.stepId===stepId)?.sequence?.edge;
+    const support=edge?latestEdges:latestSequence;
+    if (!pagesPort?.stopSequence || !(edge?pagesPort.scrollToEdge:pagesPort.scrollSequence) || busy || stop.current ||
         window.awaiScreenResult || document.hidden || !document.hasFocus()) return;
-    const action=startSequence(s,stepId,book.items[0],latestApps.current,latestSequence.current);
+    const action=startSequence(s,stepId,book.items[0],latestApps.current,support.current);
     if(!action) { refresh();return; }
     const id=crypto.randomUUID();
     const timer=window.setTimeout(()=>finish(id,null),9000);
@@ -286,27 +292,32 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       refresh();
     };
     const interrupt=()=>{action.stop();closeRun();};
-    const check=(index:number,raw:string|null)=>{
+    let next=0;
+    const check=(index:number,raw:string|null,final=false)=>{
       if (document.hidden || !document.hasFocus()) {interrupt();return false;}
-      return action.accept(index,raw,book.items[0],latestApps.current,latestSequence.current);
+      return action.accept(index,raw,book.items[0],latestApps.current,support.current,final);
     };
     function progress(token:string,index:number,raw:string|null) {
       if(token!==id || stop.current!==interrupt) return false;
-      const ok=check(index,index<action!.count?raw:null);
+      const ok=check(index,action!.edge || index<action!.count! ? raw : null);
+      if (ok) next=index+1;
       if(!ok) closeRun();
       else refresh();
       return ok;
     }
     function finish(token:string,raw:string|null) {
       if(token!==id || stop.current!==interrupt) return;
-      check(action!.count,raw);
+      check(action!.edge?next:action!.count!,raw,true);
       closeRun();
     }
     stop.current=interrupt;
     window.awaiSequenceProgress=progress;
     window.awaiScreenResult=finish;
     setBusy(true);
-    try { pagesPort.scrollSequence(action.target,id,action.direction,action.count); }
+    try {
+      if(action.edge) pagesPort.scrollToEdge!(action.target,id,action.edge);
+      else pagesPort.scrollSequence!(action.target,id,action.direction,action.count!);
+    }
     catch { finish(id,null); }
     refresh();
   }
@@ -473,7 +484,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         } else {
           const previous=s.turns.length;
           const route = applyPlan(s, book.items[0], selected, input, value, latestApps.current, screenApps, pageApps,
-            requestedVersion===selectionVersion.current ? latestSequence.current : new Set(),request.record.stepId);
+            requestedVersion===selectionVersion.current ? latestSequence.current : new Set(),request.record.stepId,
+            requestedVersion===selectionVersion.current ? latestEdges.current : new Set());
           const reply=s.turns[previous];
           const evidence=request.record.inference;
           if (evidence && reply?.by==="assistant" && reply.text===value.trim()) reply.generatedBy=describeResult(evidence);
@@ -889,10 +901,12 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     </div>
                   ) : r.sequence ? (
                     <div key={r.stepId} className="ms-confirm">
-                      <strong>{r.toolLabel} を{r.sequence.direction==="down"?"下":"上"}に {r.sequence.requested} 回スクロールしますか？</strong>
-                      <p>{r.target} · 表示中の一覧だけを動かします。途中で停止できます。</p>
+                      <strong>{r.toolLabel}{r.sequence.edge
+                        ? " の一覧を"+(r.sequence.edge==="start"?"先頭":"末尾")+"まで移動しますか？"
+                        : " を"+(r.sequence.direction==="down"?"下":"上")+"に "+r.sequence.requested+" 回スクロールしますか？"}</strong>
+                      <p>{r.target} · Home とアプリの一覧を並べて表示してください。移動中はいつでも停止できます。</p>
                       <button type="button" onClick={()=>{answer(s,r.stepId,false,apps,actions.launch);refresh();}}>やめる</button>
-                      <button type="button" disabled={busy || !sequenceApps.has(r.target)}
+                      <button type="button" disabled={busy || !(r.sequence.edge?edgeApps:sequenceApps).has(r.target)}
                         onClick={()=>runSequence(r.stepId)}>スクロールを開始</button>
                     </div>
                   ) : isScroll(r) ? (
@@ -972,10 +986,17 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                 {running?.sequence ? (
                   <div className="ms-running">
                     <div>
-                      <strong>{running.toolLabel} を{running.sequence.direction==="down"?"下":"上"}にスクロール中</strong>
-                      <label>確認済み {running.sequence.confirmed} / {running.sequence.requested} 回
-                        <progress value={running.sequence.confirmed} max={running.sequence.requested}/>
-                      </label>
+                      {running.sequence.edge ? <>
+                        <strong>{running.toolLabel} の{running.sequence.edge==="start"?"先頭":"末尾"}へ移動中</strong>
+                        <label>{running.sequence.confirmed ? "移動を "+running.sequence.confirmed+" 回確認" : "一覧の位置を確認中"}
+                          <progress aria-label="一覧の移動状況"/>
+                        </label>
+                      </> : <>
+                        <strong>{running.toolLabel} を{running.sequence.direction==="down"?"下":"上"}にスクロール中</strong>
+                        <label>確認済み {running.sequence.confirmed} / {running.sequence.requested} 回
+                          <progress value={running.sequence.confirmed} max={running.sequence.requested}/>
+                        </label>
+                      </>}
                     </div>
                     <button type="button" ref={stopButton} onClick={()=>stop.current?.()}>停止</button>
                   </div>
@@ -1104,7 +1125,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     {s.steps.map((r) => (
                       <div className="ms-record" key={r.stepId}>
                         {ops[r.operation]}{s.citations.filter(c=>c.stepId===r.stepId).map(c=><small key={c.stepId+c.slot}>{c.slot}　{({recent:"直近の会話",turn:"メッセージ",file:"ファイル",browser:"ページ"})[c.kind]} · {c.excerpt==="true"?"一部":"全文"}</small>)}
-                        {r.sequence && <small>{r.sequence.direction==="down"?"下":"上"}へ · {r.sequence.confirmed} / {r.sequence.requested} 回
+                        {r.sequence && <small>{r.sequence.edge ? (r.sequence.edge==="start"?"先頭":"末尾")+"へ · "+r.sequence.confirmed+" 回" :
+                          (r.sequence.direction==="down"?"下":"上")+"へ · "+r.sequence.confirmed+" / "+r.sequence.requested+" 回"}
                           {r.sequence.confirmed>0 && " · "+r.sequence.startPx+" → "+r.sequence.lastPx+" px"}</small>}
                         {r.inference && <small>{describeResult(r.inference)}</small>}
                         <small>
@@ -1178,6 +1200,16 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                                       {(["scroll_up","scroll_down"] as const).map(op=>
                                         <button type="button" key={op} disabled={busy || !!pending.length}
                                           onClick={()=>suggest(a,op)}>{appToolLabels[op]}</button>)}
+                                      {edgeApps.has(a.appId) && turnAvailable && ["先頭","末尾"].map(edge=>
+                                        <button type="button" key={edge} disabled={busy || !!pending.length || !!draft || citation}
+                                          onClick={()=>{
+                                            const input=a.label+" の一覧を"+edge+"まで移動して";
+                                            beginPlan(s,input);
+                                            setDraft("");
+                                            native("plan",input);
+                                            setLog(false);
+                                            refresh();
+                                          }}>{edge}まで移動を依頼</button>)}
                                     </>}
                                   </div>
                                 ))}

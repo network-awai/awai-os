@@ -1,6 +1,6 @@
 // Generate exact, anchored display boundaries from the same planner that produces
 // each model input. No grant, model execution, or prompt storage in the review.
-import {planPrompt} from "../src/manimani.ts";
+import {planPrompt,destinationPrompt} from "../src/manimani.ts";
 import {contextBundle,sources} from "../src/context.ts";
 import {create} from "../src/session.ts";
 import {suggestionPrompt} from "../src/agenda.ts";
@@ -10,9 +10,8 @@ export const reviewSamples=[
   "読み方を教えて","資料の2ページ目をメモにして","TargetApp の画面を下にスクロールして",
   "次のページに進んで","今のページを保存して","操作履歴を表示して","資料を起動","リンク3を開いて",
 ];
-function template(input:string){
+function template(input:string,prompt=planPrompt(input)){
   // Keep the original example text even if a request happens to repeat it.
-  const prompt=planPrompt(input);
   const at=prompt.lastIndexOf(input);
   if(at<=0) throw Error("Request is not embedded in turn");
   return [prompt.slice(0,at),prompt.slice(at+input.length)];
@@ -25,7 +24,10 @@ export function quoteSample(count:1|2,question:string){
 }
 export const reviewFile=new URL("../../home/src/network/awai/review/ManimaniTemplates.java",import.meta.url);
 export function reviewSource(){
-  const pair=reviewSamples.map(template);
+  const edge="TargetApp の一覧を末尾まで移動して";
+  const pair=reviewSamples.map(input=>template(input));
+  const destination=template(edge,destinationPrompt(edge));
+  pair.push(destination);
   if(new Set(pair.map(([prefix])=>prefix)).size!==pair.length) throw Error("Uncovered turn family");
   const quote=([1,2] as const).map(n=>quoteSample(n,"question").split("\n")[0]+"\n");
   const agenda=Array.from({length:8},(_,n)=>suggestionPrompt([1,2,4].map(bit=>!!(n&bit))));
@@ -35,6 +37,7 @@ package network.awai.review;
 
 final class ManimaniTemplates {
     private ManimaniTemplates() {}
+    static final String DESTINATION_PREFIX = ${literal(destination[0])};
     static final String[][] BOUNDS = {
 ${pair.map(p=>"        {"+p.map(literal).join(", ")+"},").join("\n")}
     };

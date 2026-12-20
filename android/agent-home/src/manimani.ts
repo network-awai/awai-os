@@ -48,12 +48,34 @@ function pageNoteIntent(input:string){
   return pageNumbers(input).length>0 && /メモ|ノート|\bnote\b/i.test(input) && !/https?:\/\//i.test(input);
 }
 export const planPrompt = (input: string) => pageNoteIntent(input) ? noteInstruction + input.trim() : scopedPrompt(input);
-// Bind the single user-named app before generation. The model never has to
-// translate its label or see the installed package list. Only this turn's
-// closure can map the literal alias back to the unchanged target.
+export function destinationPrompt(masked:string) {
+  return [
+    "最後の依頼から一覧の移動先とアプリ名を抜き出し、例と同じ形式で1行だけ答えてください。先頭は START、末尾は END、不明なら NONE。実行はしません。",
+    "依頼：BookShelf の一覧を先頭まで移動して","回答：START BookShelf",
+    "依頼：BookShelf を最後までスクロールして","回答：END BookShelf",
+    "依頼："+masked,"回答："
+  ].join("\n");
+}
+
+// The utterance fixes the destination. Manimani must agree on the edge and
+// cannot choose a different edge, invent a target or supply a gesture budget.
+function edgeIntent(input:string,apps:App[]) {
+  const text=input.trim();
+  const named=appsFor(apps).filter(a=>a.label && text.includes(a.label));
+  if (named.length!==1 || !text.startsWith(named[0].label) || refusesAction(text)) return;
+  const app=named[0];
+  const rest=text.slice(app.label.length).normalize("NFKC").replace(/\s/g,"");
+  const match=/^(?:の)?(?:画面|一覧|リスト)?(?:を|の)?(先頭|最初|一番上|いちばん上|末尾|最後|一番下|いちばん下)(?:まで|へ|に)(?:スクロール|移動|進んで|戻って|行って)(?:して(?:ください)?|する|ください)?[。!]?$/u.exec(rest);
+  if (!match) return;
+  const start=/^(先頭|最初|一番上|いちばん上)$/.test(match[1]);
+  return {app,edge:start?"start" as const:"end" as const,verb:start?"START":"END"};
+}
+
+// Only the originating turn can map a masked name back to its unchanged app.
 export function preparePlan(input:string, apps:App[], screens:ReadonlySet<string>) {
   const unchanged={prompt:planPrompt(input),resolve:(answer:string,_current:App[])=>answer};
-  if (!input.includes("スクロール") || pageNoteIntent(input) || refusesAction(input) ||
+  const goal=edgeIntent(input,apps);
+  if ((!goal && !input.includes("スクロール")) || pageNoteIntent(input) || refusesAction(input) ||
       /https?:\/\//i.test(input)) return unchanged;
   const alias="TargetApp";
   const named=(list:App[])=>appsFor(list).filter(app=>app.label && input.includes(app.label));
@@ -64,11 +86,12 @@ export function preparePlan(input:string, apps:App[], screens:ReadonlySet<string
   if (!screens.has(appId) || input.indexOf(label)!==input.lastIndexOf(label) ||
       /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(label)) return reject;
   return {
-    prompt:planPrompt(input.replace(label,alias)),
+    prompt:goal ? destinationPrompt(input.trim().replace(label,alias)) : planPrompt(input.replace(label,alias)),
     resolve(answer:string,current:App[]) {
       const matches=named(current);
       if (matches.length!==1 || matches[0].label!==label || matches[0].appId!==appId) return "NONE";
       const value=answer.trim();
+      if (goal) return value===goal.verb+" "+alias ? goal.verb+" "+label : "NONE";
       if ((value!=="DOWN "+alias && value!=="UP "+alias) || !agrees(input,value)) return "NONE";
       return value.replace(alias,()=>label);
     },
@@ -85,7 +108,7 @@ export function beginPlan(s: Session, input: string) {
 // Never infer an approval from the answer, even if the model says it has one.
 export function applyPlan(
   s: Session, active: Session, selected: string | undefined, input: string, result: string, apps: App[], screens: ReadonlySet<string> = new Set(),
-  readable: ReadonlySet<string> = new Set(), sequences:ReadonlySet<string> = new Set(), inferenceId?:string
+  readable: ReadonlySet<string> = new Set(), sequences:ReadonlySet<string> = new Set(), inferenceId?:string, edges:ReadonlySet<string> = new Set()
 ): "apps" | "history" | "chat" | "pending" | "review" | "ignored" {
   const say = (text: string, ref?: string) => s.turns.push(assistantTurn(s,text,ref));
   if (active !== s || selected !== s.selected) {
@@ -93,6 +116,15 @@ export function applyPlan(
     return "ignored";
   }
   const value = result.trim();
+  const goal=edgeIntent(input,apps);
+  if (goal) {
+    if (value!==goal.verb+" "+goal.app.label || !proposeSequence(s,goal.app,apps,
+        {screen:screens,edge:edges,pages:readable},goal.edge==="start"?"up":"down",goal.edge,inferenceId)) {
+      say("一覧の移動先とアプリの対応を確認できなかったため、操作を見送りました。");
+      return "ignored";
+    }
+    return "pending";
+  }
   if (pageNoteIntent(input) || /^NOTE\b/.test(value)) {
     const parsed=/^NOTE ([1-9]|1[0-2]) ([^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]{1,100})$/u.exec(value);
     const pages=pageNumbers(input);
@@ -112,7 +144,7 @@ export function applyPlan(
     return "review";
   }
 
-  if (value==="NONE" || (/^(?:NEXT|PREV|SAVE|HISTORY|APPS|BROWSE|CLOSE|DOWN|UP|OPEN)(?:\s|$)/.test(value) && !agrees(input,value))) {
+  if (value==="NONE" || /^(?:START|END)(?:\s|$)/.test(value) || (/^(?:NEXT|PREV|SAVE|HISTORY|APPS|BROWSE|CLOSE|DOWN|UP|OPEN)(?:\s|$)/.test(value) && !agrees(input,value))) {
     say("依頼と操作案が一致しないため、操作を見送りました。");
     return "ignored";
   }
@@ -127,7 +159,7 @@ export function applyPlan(
       return "ignored";
     }
     const command=input.replace(app.label,"").normalize("NFKC").replace(/\s/g,"");
-    if (/回|度|連続|繰り返|ずっと|何度|まで|複数/.test(command)) {
+    if (/回|度|連続|繰り返|ずっと|何度|まで|複数|先頭|末尾|最後|最初|一番|いちばん/.test(command)) {
       const match=/^(?:の)?(?:画面|一覧)?(?:を)?(?:下|上)(?:に|へ)?(?:([1-5])回スクロール|スクロール(?:を)?([1-5])回)(?:して(?:ください)?|する)?[。!]?$/u.exec(command);
       const count=match ? Number(match[1]??match[2]) : undefined;
       if (count===1) {

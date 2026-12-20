@@ -56,30 +56,46 @@ public class ScreenProvider extends ContentProvider {
             JSONObject args = params.getJSONObject("arguments");
             if (rpc.length() != 4 || params.length() != 2 || !id.matches("[a-f0-9-]{36}")
                 || !"2.0".equals(rpc.getString("jsonrpc")) || !"tools/call".equals(rpc.getString("method"))) return null;
-            boolean sequence = "scroll_sequence".equals(tool);
+            boolean edgeGoal = "scroll_to_edge".equals(tool);
+            boolean sequence = edgeGoal || "scroll_sequence".equals(tool);
             int count = 1;
             String move = tool;
             ResultReceiver controller = null;
             if (sequence) {
-                if (extras == null || args.length() != 2 || !(args.get("count") instanceof Integer)) return null;
-                count = args.getInt("count");
+                if (extras == null) return null;
                 controller = extras.getParcelable("controller");
-                if (controller == null || count < 2 || count > 5) return null;
-                move = "scroll_" + args.getString("direction");
+                if (controller == null) return null;
+                if (edgeGoal) {
+                    if (args.length()!=1 || !(args.get("edge") instanceof String)) return null;
+                    String edge=args.getString("edge");
+                    if (!"start".equals(edge) && !"end".equals(edge)) return null;
+                    move="end".equals(edge)?"scroll_down":"scroll_up";
+                } else {
+                    if (args.length()!=2 || !(args.get("count") instanceof Integer)) return null;
+                    count = args.getInt("count");
+                    if (count < 2 || count > 5) return null;
+                    move = "scroll_" + args.getString("direction");
+                }
             } else if (args.length() != 0) return null;
             int direction = "scroll_down".equals(move) ? 1 : "scroll_up".equals(move) ? -1 : 0;
             if (direction == 0) return null;
             long deadline = SystemClock.elapsedRealtime() + (sequence ? 8000 : 3000);
             WebView view = surface.get();
-            int[] pos = null;
-            for (int index = 0; index < count; index++) {
-                if (sequence && !current(controller, index, pos, deadline)) return null;
-                pos = move(view, direction, pos, deadline);
-                if (pos == null) return null;
-            }
+            // Re-enter Home at every boundary. The watchdog aborts a stuck or growing
+            // list. Only an observed edge after rendering can complete a destination.
+            Position observed = null;
+            int index=0;
+            do {
+                if (sequence && !current(controller,index,observed==null?null:observed.offsets,deadline)) return null;
+                observed = move(view,direction,observed==null?null:observed.offsets,deadline,edgeGoal);
+                if (observed==null) return null;
+                index++;
+            } while (edgeGoal ? !observed.atEdge : index<count);
+            int[] pos=observed.offsets;
             JSONObject effect = new JSONObject().put("target",getContext().getPackageName()).put("tool",tool)
                 .put("before",pos[0]).put("after",pos[1]).put("height",pos[2]);
-            if (sequence) effect.put("index",count).put("direction",args.getString("direction"));
+            if (sequence) effect.put("index",index).put("direction",direction>0?"down":"up");
+            if (edgeGoal) effect.put("edge",args.getString("edge")).put("atEdge",observed.atEdge);
             Bundle out = new Bundle();
             out.putString("jsonrpc",new JSONObject().put("jsonrpc","2.0").put("id",id)
                 .put("result",new JSONObject().put("structuredContent",effect)
@@ -103,25 +119,38 @@ public class ScreenProvider extends ContentProvider {
         return answer.get(1500, TimeUnit.MILLISECONDS) && SystemClock.elapsedRealtime() < deadline;
     }
 
-    private int[] move(WebView w, int direction, int[] prior, long deadline) throws Exception {
-        CompletableFuture<int[]> readback = new CompletableFuture<>();
+    private static final class Position {
+        final int[] offsets;
+        final boolean atEdge;
+        Position(int before,int after,int height,boolean atEdge) {
+            offsets = new int[]{before,after,height};
+            this.atEdge = atEdge;
+        }
+    }
+    private Position move(WebView w, int direction, int[] prior, long deadline, boolean edgeGoal) throws Exception {
+        CompletableFuture<Position> readback = new CompletableFuture<>();
         try {
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (!visible(w, deadline)) { readback.complete(null); return; }
                 w.evaluateJavascript(DISCOVERY, allowed -> {
-                    if (!"true".equals(allowed) || readback.isDone() || !visible(w, deadline)
-                        || !w.canScrollVertically(direction)) { readback.complete(null); return; }
+                    if (!"true".equals(allowed) || readback.isDone() || !visible(w, deadline)) {
+                        readback.complete(null); return;
+                    }
+                    boolean already = !w.canScrollVertically(direction);
+                    if (already && (!edgeGoal || prior!=null)) { readback.complete(null); return; }
                     int before = w.getScrollY(), height = w.getHeight();
                     if (prior != null && (before != prior[1] || height != prior[2])) { readback.complete(null); return; }
-                    w.scrollBy(0, direction * (height * 3 / 4));
+                    if (!already) w.scrollBy(0, direction * (height * 3 / 4));
                     w.postVisualStateCallback(1, new WebView.VisualStateCallback() {
                         @Override public void onComplete(long requestId) {
                             if (!visible(w, deadline)) { readback.complete(null); return; }
                             w.evaluateJavascript(DISCOVERY, stillAllowed -> {
                                 int after = w.getScrollY(), delta = direction * (after - before);
-                                readback.complete("true".equals(stillAllowed) && visible(w, deadline)
-                                    && w.getHeight() == height && delta > 0 && delta <= height * 3 / 4
-                                    ? new int[]{before, after, height} : null);
+                                boolean atEdge = !w.canScrollVertically(direction);
+                                boolean valid = already ? atEdge && before==after : delta>0 && delta<=height*3/4;
+                                readback.complete("true".equals(stillAllowed) && visible(w,deadline)
+                                    && w.getHeight()==height && valid && before>=0 && after>=0
+                                    ? new Position(before,after,height,atEdge) : null);
                             });
                         }
                     });

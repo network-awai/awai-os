@@ -36,46 +36,58 @@ public final class AppPages {
     @JavascriptInterface public boolean supports(String name) { return provider(name, ".mcp"); }
     @JavascriptInterface public boolean supportsScreen(String name) { return provider(name, ".mcp.screen"); }
     @JavascriptInterface public boolean supportsSequence(String name) {
+        return capability(name, "network.awai.screen.sequence");
+    }
+    @JavascriptInterface public boolean supportsEdge(String name) {
+        return capability(name, "network.awai.screen.edge");
+    }
+    private boolean capability(String name, String key) {
         if (!supportsScreen(name)) return false;
         try {
             ProviderInfo p = context.getPackageManager().resolveContentProvider(name + ".mcp.screen", PackageManager.GET_META_DATA);
             return p != null && name.equals(p.packageName) && p.metaData != null
-                && p.metaData.getInt("network.awai.screen.sequence", 0) == 1;
+                && p.metaData.getInt(key, 0) == 1;
         } catch (RuntimeException unavailable) { return false; }
     }
 
     private final AtomicReference<Sequence> running = new AtomicReference<>();
     private final class Sequence extends ResultReceiver {
-        final String id, name, direction;
+        final String id, name, direction, edge;
         final int count;
         final long deadline = SystemClock.elapsedRealtime() + 8500;
         int next;
-        Sequence(String id, String name, String direction, int count) {
+        Sequence(String id, String name, String direction, int count, String edge) {
             super(new Handler(Looper.getMainLooper()));
-            this.id=id; this.name=name; this.direction=direction; this.count=count;
+            this.id=id; this.name=name; this.direction=direction; this.count=count; this.edge=edge;
         }
+        boolean supported() { return edge==null ? supportsSequence(name) : supportsEdge(name); }
+        String tool() { return edge==null ? "scroll_sequence" : "scroll_to_edge"; }
         boolean current() {
             return running.get()==this && !closed && SystemClock.elapsedRealtime()<deadline
                 && view.hasWindowFocus() && view.isShown() && document.equals(view.getUrl());
         }
         @Override protected void onReceiveResult(int index, Bundle data) {
-            if (!current() || index!=next || index>=count || data==null) return;
+            if (!current() || index!=next || (edge==null && index>=count) || data==null) return;
             try {
                 ResultReceiver reply=data.getParcelable("reply");
                 if (reply==null) return;
                 int[] pos=data.getIntArray("position");
                 if (index==0 ? pos!=null : pos==null || pos.length!=3) return;
                 next++;
-                String receipt = pos==null ? "null" : JSONObject.quote(new JSONObject()
-                    .put("target",name).put("tool","scroll_sequence").put("direction",direction)
-                    .put("index",index).put("before",pos[0]).put("after",pos[1]).put("height",pos[2]).toString());
+                String receipt = "null";
+                if (pos!=null) {
+                    JSONObject prior = new JSONObject().put("target",name).put("tool",tool()).put("direction",direction)
+                        .put("index",index).put("before",pos[0]).put("after",pos[1]).put("height",pos[2]);
+                    if (edge!=null) prior.put("edge",edge).put("atEdge",false);
+                    receipt = JSONObject.quote(prior.toString());
+                }
                 // Let the initiating conversation validate the readback. The
                 // stop button remains available before each subsequent move.
                 view.evaluateJavascript("window.awaiSequenceProgress?.("+JSONObject.quote(id)+","+index+","+receipt+")",
                     result -> view.postDelayed(() -> {
-                        boolean proceed="true".equals(result) && current() && next==index+1 && supportsSequence(name);
+                        boolean proceed="true".equals(result) && current() && next==index+1 && supported();
                         reply.send(proceed?1:0,null);
-                    },index==0?0:400));
+                    },index==0?0:edge==null?400:100));
             } catch (Exception invalid) { running.compareAndSet(this,null); }
         }
     }
@@ -86,18 +98,26 @@ public final class AppPages {
     @JavascriptInterface public void scrollSequence(String name, String id, String direction, int count) {
         if (closed || id==null || !id.matches("[0-9a-f-]{36}") || count<2 || count>5
             || !("down".equals(direction) || "up".equals(direction)) || !supportsSequence(name)) return;
-        Sequence operation=new Sequence(id,name,direction,count);
+        start(new Sequence(id,name,direction,count,null));
+    }
+    @JavascriptInterface public void scrollToEdge(String name,String id,String edge) {
+        if (closed || id==null || !id.matches("[0-9a-f-]{36}") || !supportsEdge(name)
+            || !("start".equals(edge) || "end".equals(edge))) return;
+        start(new Sequence(id,name,"end".equals(edge)?"down":"up",0,edge));
+    }
+    private void start(Sequence operation) {
+        String name=operation.name, id=operation.id;
         if (!running.compareAndSet(null,operation)) return;
         view.post(() -> {
             if (!operation.current()) { running.compareAndSet(operation,null); return; }
             worker.execute(() -> {
                 String value=null;
                 try {
-                    if (running.get()==operation) value=call(name,".mcp.screen","scroll_sequence",operation);
+                    if (running.get()==operation) value=call(name,".mcp.screen",operation.tool(),operation);
                 } catch (Exception invalid) { /* No response is a failed operation. */ }
                 String raw=value==null?"null":JSONObject.quote(value);
                 view.post(() -> {
-                    if (running.compareAndSet(operation,null) && !closed && document.equals(view.getUrl()))
+                    if (operation.current() && operation.supported() && running.compareAndSet(operation,null))
                         view.evaluateJavascript("window.awaiScreenResult?.("+JSONObject.quote(id)+","+raw+")",null);
                 });
             });
@@ -155,10 +175,11 @@ public final class AppPages {
         Bundle extras=null;
         JSONObject arguments=new JSONObject();
         if (sequence!=null) {
-            if (!supportsSequence(name) || running.get()!=sequence) throw new SecurityException();
+            if (!sequence.supported() || running.get()!=sequence) throw new SecurityException();
             extras=new Bundle();
             extras.putParcelable("controller",sequence);
-            arguments.put("count",sequence.count).put("direction",sequence.direction);
+            if (sequence.edge!=null) arguments.put("edge",sequence.edge);
+            else arguments.put("count",sequence.count).put("direction",sequence.direction);
         }
         String token = UUID.randomUUID().toString();
         JSONObject params = new JSONObject().put("name",tool).put("arguments",arguments);

@@ -314,7 +314,7 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
         if pkg == 'network.awai.store':
             query_packages = (*query_packages, 'network.awai.home')
             extra += '<provider android:name="network.awai.platform.StorePagesProvider" android:authorities="network.awai.store.mcp" android:exported="true"/>'
-            extra += '<provider android:name="network.awai.platform.ScreenProvider" android:authorities="network.awai.store.mcp.screen" android:exported="true"><meta-data android:name="network.awai.screen.sequence" android:value="1"/></provider>'
+            extra += '<provider android:name="network.awai.platform.ScreenProvider" android:authorities="network.awai.store.mcp.screen" android:exported="true"><meta-data android:name="network.awai.screen.sequence" android:value="1"/><meta-data android:name="network.awai.screen.edge" android:value="1"/></provider>'
     if kind == 'home':
         # AWAI-4349 item 1328: setup's Agent access step and its summary row open the consent screen.
         query_packages = (*query_packages, 'network.awai.agentaccess', 'network.itonami.app', 'network.awai.murakumo')

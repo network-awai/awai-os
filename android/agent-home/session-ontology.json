@@ -5578,7 +5578,7 @@
       "HomeScreenSequence": {
         "objectType": {
           "displayMetadata": {
-            "description": "One count-limited local MCP request. Only continuous position readbacks advance confirmed. Never restore or replay.",
+            "description": "A signed local scroll task. Destination tasks have no requested count. Only a verified edge observation establishes arrival, including zero moves. Never restore or replay.",
             "displayName": "Screen sequence",
             "icon": {
               "type": "blueprint",
@@ -5728,6 +5728,62 @@
                   "supportsEfficientLeadingWildcard": false,
                   "supportsExactMatching": true
                 }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "destination": {
+              "apiName": "destination",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "edgeVerified": {
+              "apiName": "edgeVerified",
+              "displayMetadata": {
+                "displayName": "EdgeVerified",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "boolean",
+                "boolean": {}
               },
               "typeClasses": [
                 {
@@ -5916,6 +5972,14 @@
                   "state": {
                     "type": "column",
                     "column": "state"
+                  },
+                  "destination": {
+                    "type": "column",
+                    "column": "destination"
+                  },
+                  "edgeVerified": {
+                    "type": "column",
+                    "column": "edgeVerified"
                   },
                   "requested": {
                     "type": "column",

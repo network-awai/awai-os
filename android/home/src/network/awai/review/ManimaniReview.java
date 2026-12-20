@@ -45,7 +45,7 @@ public final class ManimaniReview {
                 String question=input.substring(pair[0].length(),end);
                 heading(body,"今回の依頼");
                 body.append(question).append("\n\n");
-                if (question.contains("TargetApp") && question.contains("スクロール"))
+                if (question.contains("TargetApp") && (question.contains("スクロール") || pair[0].equals(ManimaniTemplates.DESTINATION_PREFIX)))
                     body.append("TargetApp はアプリの仮名です。スクロール前に Home で対象を確認できます。\n\n");
                 break;
             }
