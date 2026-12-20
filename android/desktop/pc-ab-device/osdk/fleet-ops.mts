@@ -532,7 +532,7 @@ finish({"ok": True, "signedSha256": digest, "signedBytes": len(data), "efiSignin
  * Prints "== N-kind", the GBL/AVB/kernel lines and GBL_STARTS per boot; the copy is always removed.
  */
 export const VM_STEP = String.raw`
-import hashlib, json, os, re, socket, struct, subprocess, sys, time, zipfile
+import hashlib, json, os, re, shutil, socket, struct, subprocess, sys, time, zipfile
 a = json.load(open(sys.argv[1])); result = sys.argv[2]
 AGENT = "/home/gad/github/workspaces/codex/awai-3064-mainline-real-build/.agent-output"
 TOOLS = AGENT + "/awai-3612-gbl-normal-backend.owgjkj2A/swtpm-deps/tools"
@@ -558,6 +558,26 @@ ANDROID_GPU = ["-device", "pcie-root-port,id=rp1,bus=pcie.0,addr=0x2.0x0,multifu
 BOOTED = re.compile(rb"processing action \(sys\.boot_completed=1")
 FAILURES = re.compile(rb"privileged permissions not in privileged permission allowlist: \{[^}\x00\n]{1,300}\}|"
                       rb"\*\*\* FATAL EXCEPTION IN SYSTEM PROCESS: [^\x00\n]{1,80}")
+UPDATER_CRASH = re.compile(
+    rb"(?:FATAL EXCEPTION:[^\x00\n]{0,80}\n[^\x00]{0,200}Process: org\.lineageos\.updater|"
+    rb"Process: org\.lineageos\.updater[^\x00\n]{0,120}(?:FATAL|IllegalStateException|AndroidRuntime)|"
+    rb"IllegalStateException:[^\x00\n]{0,160}credential encrypted storage[^\x00\n]{0,160}org\.lineageos\.updater)"
+)
+DIRECT_BOOT_CLUES = re.compile(
+    rb"(?:AwaiBootReport|AwaiDirectBoot|"
+    rb"org\.lineageos\.updater[^\x00\n]{0,160}(?:LOCKED_BOOT_COMPLETED|BootReport|DirectBoot|UpdatesCheckWorker|PcMaintenance))"
+)
+run_scratch = a["workdir"]
+if a.get("scratch"):
+    assert re.fullmatch(r"(/home/gad/github/workspaces|/mnt/awai-[a-z0-9-]+)/[A-Za-z0-9._/-]+", a["scratch"]), "invalid scratch path"
+    assert ".." not in a["scratch"].split("/"), "invalid scratch path"
+    run_scratch = os.path.join(a["scratch"], os.path.basename(a["workdir"]))
+    os.makedirs(run_scratch, exist_ok=True)
+disk_path = os.path.join(run_scratch, "disk.raw")
+super_path = os.path.join(run_scratch, "super.img")
+boot_path = os.path.join(run_scratch, "boot.img")
+vboot_path = os.path.join(run_scratch, "vendor_boot.img")
+esp_path = os.path.join(run_scratch, "esp")
 def sha256_file(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -582,15 +602,15 @@ def compose(c):
     assert sha256_file(c["targetFiles"]) == c["targetSha256"], "target-files digest"
     assert sha256_file(c["vbmeta"]) == c["vbmetaSha256"], "vbmeta digest"
     with zipfile.ZipFile(c["targetFiles"]) as z:
-        for name in ("boot", "vendor_boot"):
-            with z.open("IMAGES/%s.img" % name) as src, open(name + ".img", "wb") as dst:
+        for name, dst_path in (("boot", boot_path), ("vendor_boot", vboot_path)):
+            with z.open("IMAGES/%s.img" % name) as src, open(dst_path, "wb") as dst:
                 for chunk in iter(lambda: src.read(1 << 24), b""): dst.write(chunk)
-    tools = dict(env, PATH=OTA_TOOLS + "/bin:" + env["PATH"], LD_LIBRARY_PATH=OTA_TOOLS + "/lib64", TMPDIR=a["workdir"])
-    subprocess.run(["build_super_image", c["targetFiles"], "super.img"], env=tools, check=True, capture_output=True)
-    parts = gpt("disk.raw")
-    writes = [("super", "super.img")] + [(p + s, p + ".img") for p in ("vendor_boot", "boot") for s in ("_a", "_b")] + \
+    tools = dict(env, PATH=OTA_TOOLS + "/bin:" + env["PATH"], LD_LIBRARY_PATH=OTA_TOOLS + "/lib64", TMPDIR=run_scratch)
+    subprocess.run(["build_super_image", c["targetFiles"], super_path], env=tools, check=True, capture_output=True)
+    parts = gpt(disk_path)
+    writes = [("super", super_path)] + [(p + s, img) for p, img in (("vendor_boot", vboot_path), ("boot", boot_path)) for s in ("_a", "_b")] + \
              [("vbmeta" + s, c["vbmeta"]) for s in ("_a", "_b")]
-    with open("disk.raw", "r+b") as d:
+    with open(disk_path, "r+b") as d:
         for part, image in writes:
             assert part in parts, "the disk has no partition " + part
             first, sectors = parts[part]; size = os.path.getsize(image)
@@ -602,7 +622,7 @@ def compose(c):
             while left:
                 chunk = d.read(min(1 << 24, left)); h.update(chunk); left -= len(chunk)
             assert h.hexdigest() == sha256_file(image), "readback of " + part
-    for f in ("super.img", "boot.img", "vendor_boot.img"): os.remove(f)
+    for f in (super_path, boot_path, vboot_path): os.remove(f)
     lines.append("COMPOSED target-files %s vbmeta %s" % (c["targetSha256"], c["vbmetaSha256"]))
 class Qmp:
     def __init__(self, path):
@@ -617,25 +637,32 @@ class Qmp:
             reply = json.loads(self.f.readline())
             if "return" in reply or "error" in reply: return reply
 def scan(qmp, name):
-    """Search guest memory for init's boot_completed action and system_server's fatal lines; the dump is deleted."""
-    dump = os.path.join(a["workdir"], "mem-" + name + ".elf")
+    """Search guest memory for init's boot_completed action, system_server/Updater crashes, and Direct Boot clues; the dump is deleted."""
+    dump = os.path.join(run_scratch, "mem-" + name + ".elf")
     qmp.cmd("dump-guest-memory", paging=False, protocol="file:" + dump)
-    booted, failures, tail = False, set(), b""
+    booted, failures, crashes, clues, tail = False, set(), set(), set(), b""
     try:
         with open(dump, "rb") as f:
             for chunk in iter(lambda: f.read(1 << 26), b""):
                 window = tail + chunk
                 booted = booted or bool(BOOTED.search(window))
                 failures.update(m.group(0)[:300].decode("latin-1") for m in FAILURES.finditer(window))
+                crashes.update(" ".join(m.group(0)[:300].decode("latin-1").split()) for m in UPDATER_CRASH.finditer(window))
+                if len(clues) < 20:
+                    for m in DIRECT_BOOT_CLUES.finditer(window):
+                        clues.add(" ".join(m.group(0)[:240].decode("latin-1").split()))
+                        if len(clues) >= 20:
+                            break
                 tail = window[-4096:]
     finally:
-        os.remove(dump)
-    return booted, sorted(failures)
+        if os.path.exists(dump):
+            os.remove(dump)
+    return booted, sorted(failures), sorted(crashes), sorted(clues)
 def android_boot(qemu, name):
     """Boot until init processes sys.boot_completed=1 (memory scanned every 60 s) or the time limit."""
     qmp_path = os.path.join(a["workdir"], "qmp-" + name + ".sock")
     qemu = qemu + ["-qmp", "unix:" + qmp_path + ",server=on,wait=off"]
-    start = time.time(); booted, failures = False, []
+    start = time.time(); booted, failures, crashes, clues = False, [], [], []
     with open("qemu-" + name + ".log", "w") as log:
         proc = subprocess.Popen(qemu, env=env, stdout=log, stderr=subprocess.STDOUT)
         time.sleep(3)
@@ -643,28 +670,31 @@ def android_boot(qemu, name):
         try:
             while proc.poll() is None and time.time() - start < int(a["secs"]) and not booted:
                 time.sleep(60)
-                if proc.poll() is None: booted, failures = scan(qmp, name)
+                if proc.poll() is None: booted, failures, crashes, clues = scan(qmp, name)
         finally:
             if proc.poll() is None: qmp.cmd("quit")
             proc.wait(timeout=60)
     out = ["BOOT_COMPLETED=" + ("yes" if booted else "no"), "BOOT_SECONDS=%d" % int(time.time() - start)]
-    return out + ["BOOT_FAILURE=" + f for f in failures]
+    out += ["BOOT_FAILURE=" + f for f in failures]
+    out += ["UPDATER_CRASH=" + c for c in crashes]
+    out += ["DIRECT_BOOT_CLUE=" + c for c in clues[:20]]
+    return out
 def place(digest):
     data = open(os.path.join(a["store"], digest + ".efi"), "rb").read()
     assert hashlib.sha256(data).hexdigest() == digest, "store file digest"
-    loop = run(["losetup", "-P", "--show", "-f", "disk.raw"]).strip()
-    os.makedirs("esp", exist_ok=True)
+    loop = run(["losetup", "-P", "--show", "-f", disk_path]).strip()
+    os.makedirs(esp_path, exist_ok=True)
     try:
-        run(["mount", loop + "p1", "esp"])
+        run(["mount", loop + "p1", esp_path])
         try:
             for name in ("BOOTX64.EFI", "AWAI-NVME-V4.EFI"):
-                target = os.path.join("esp", "EFI", "BOOT", name)
+                target = os.path.join(esp_path, "EFI", "BOOT", name)
                 assert os.path.exists(target), "the image has no " + name
                 open(target, "wb").write(data)
             os.sync()
-            placed = [hashlib.sha256(open(os.path.join("esp", "EFI", "BOOT", n), "rb").read()).hexdigest() for n in ("BOOTX64.EFI", "AWAI-NVME-V4.EFI")]
+            placed = [hashlib.sha256(open(os.path.join(esp_path, "EFI", "BOOT", n), "rb").read()).hexdigest() for n in ("BOOTX64.EFI", "AWAI-NVME-V4.EFI")]
         finally:
-            run(["umount", "esp"])
+            run(["umount", esp_path])
     finally:
         run(["losetup", "-d", loop])
     assert placed == [digest, digest], "ESP readback"
@@ -675,7 +705,7 @@ try:
     owner = "1cb716c7-5bd2-4c57-893e-90c1432038ec"
     run([ENROLL + "/usr/bin/virt-fw-vars", "--input", "/usr/share/OVMF/OVMF_VARS_4M.fd", "--output", "vars.fd",
          "--set-pk", owner, "k.crt", "--add-kek", owner, "k.crt", "--add-db", owner, a["cert"], "--secure-boot"])
-    run(["cp", "--sparse=always", a["raw"], "disk.raw"])
+    run(["cp", "--sparse=always", a["raw"], disk_path])
     if a.get("compose"): compose(a["compose"])
     if a.get("efi"): place(a["efi"])
     os.makedirs("tpm", exist_ok=True)
@@ -692,7 +722,7 @@ try:
                 "-drive", "if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd",
                 "-drive", "if=pflash,format=raw,unit=1,file=vars.fd",
                 "-smbios", "type=1,uuid=E17C4588-8669-66FC-1CAF-0C47A9609CBF",
-                "-drive", "if=none,id=disk,format=raw,file=disk.raw",
+                "-drive", "if=none,id=disk,format=raw,file=" + disk_path,
                 "-device", "nvme,id=awai,serial=LAB-PRODUCT,addr=0x6,bootindex=1",
                 "-device", "nvme-ns,drive=disk,bus=awai,nsid=1,eui64=0x9c84c9aa4d619cbf", *net,
                 "-object", "rng-random,id=rnd,filename=/dev/urandom", "-device", "virtio-rng-pci,rng=rnd", *gpu,
@@ -714,8 +744,10 @@ try:
 except (subprocess.CalledProcessError, AssertionError, OSError, KeyError, zipfile.BadZipFile) as failure:
     ok, error = False, (str(failure) + " " + str(getattr(failure, "stderr", "") or ""))[-2000:]
 finally:
-    for leftover in ("disk.raw", "super.img", "boot.img", "vendor_boot.img"):
+    for leftover in (disk_path, super_path, boot_path, vboot_path):
         if os.path.exists(leftover): os.remove(leftover)
+    if run_scratch != a["workdir"]:
+        shutil.rmtree(run_scratch, ignore_errors=True)
 log = os.path.join(a["workdir"], a["label"] + ".log")
 open(log, "w").write("\n".join(lines) + "\n")
 json.dump({"ok": ok, "error": error, "output": "\n".join(lines), "log": log}, open(result, "w"))
@@ -1262,12 +1294,14 @@ export function parseBoot(lines: string[]) {
   const completed = pick(/^BOOT_COMPLETED=(yes|no)$/m);
   const seconds = pick(/^BOOT_SECONDS=(\d+)$/m);
   const failure = pick(/^BOOT_FAILURE=(.+)$/m);
+  const updaterCrash = pick(/^UPDATER_CRASH=(.+)$/m);
+  const bootFailure = [failure, updaterCrash].filter(Boolean).join("; ");
   const base = refusal ? `refused ${refusal}` : kernelHandoff ? `kernel handoff, AVB ${avbColor || "unknown"}` : "no GBL outcome";
   const summary = completed === undefined ? base
-    : `${base}; ${completed === "yes" ? `boot_completed in ≤${seconds}s` : `NO boot_completed in ${seconds}s${failure ? `: ${failure.slice(0, 160)}` : ""}`}`;
+    : `${base}; ${completed === "yes" && !bootFailure ? `boot_completed in ≤${seconds}s` : completed === "yes" ? `boot_completed in ≤${seconds}s with failure: ${bootFailure.slice(0, 160)}` : `NO boot_completed in ${seconds}s${bootFailure ? `: ${bootFailure.slice(0, 160)}` : ""}`}`;
   return {
     summary: tpmCommissioned ? `commissioned; ${summary}` : summary,
-    ...(completed !== undefined ? { bootCompleted: completed === "yes", bootSeconds: Number(seconds ?? 0), bootFailure: failure ?? "" } : {}),
+    ...(completed !== undefined ? { bootCompleted: completed === "yes", bootSeconds: Number(seconds ?? 0), bootFailure } : {}),
     refusal, avbColor, kernelHandoff, tpmCommissioned, providersRegistered, returnedToFirmware,
     ...(starts !== undefined ? { gblStarts: Number(starts) } : {}),
     pcr4Sha256: pick(/AWAI_EFI_TPM2_PCR4_SHA256=([0-9a-f]{64})/),
@@ -1395,6 +1429,7 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
     }
     case "vm-boot-test": {
       const raw = need(params.raw, RE.hostPath, "param raw"), cert = need(params.cert ?? VM_DB_CERT, RE.hostPath, "param cert");
+      const scratch = opt(params.scratch, RE.hostPath, "param scratch");
       const sequence = need(params.sequence ?? "pxe disk", RE.sequence, "param sequence"), label = need(params.label ?? "fleetops", RE.label, "param label");
       const efi = op.artifactId ? vmSigned(ctx.writer, String(op.artifactId)) : undefined;
       const swapEfi = sequence.split(" ").includes("swap") ? vmSigned(ctx.writer, need(params.swapArtifact, RE.id, "param swapArtifact")) : undefined;
@@ -1408,7 +1443,7 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
       const kinds = sequence.split(" ");
       if (kinds.includes("android") && !compose) throw new FleetError("INVALID_ARGUMENT", "an android boot needs targetFiles, targetSha256, vbmeta and vbmetaSha256");
       const result = ctx.runner(HOSTED_PROGRAM, hostedInput(runId, VM_STEP, "root",
-        { raw, cert, sequence, label, efi, swapEfi, compose, secs: Number(need(params.secs ?? "420", /^\d{2,4}$/, "param secs")) }), 6 * 3600_000);
+        { raw, cert, scratch, sequence, label, efi, swapEfi, compose, secs: Number(need(params.secs ?? "420", /^\d{2,4}$/, "param secs")) }), 6 * 3600_000);
       const output = String(result.output ?? "");
       const boots = splitVmBoots(output);
       for (const boot of boots.filter((b) => b.bootKind !== "swap")) {
@@ -1422,8 +1457,11 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
           ...(compose ? { targetFilesSha256: compose.targetSha256 } : {}),
         });
       }
-      // Every android boot must reach sys.boot_completed; an AVB-green kernel handoff is not a boot (AWAI-4332).
-      const complete = boots.length === kinds.length && boots.filter((b) => b.bootKind === "android").every((b) => parseBoot(b.lines).bootCompleted === true);
+      // Every android boot must reach sys.boot_completed with zero system_server/Updater crash lines (AWAI-4332/4296).
+      const complete = boots.length === kinds.length && boots.filter((b) => b.bootKind === "android").every((b) => {
+        const parsed = parseBoot(b.lines);
+        return parsed.bootCompleted === true && !parsed.bootFailure;
+      });
       const summary = boots.filter((b) => b.bootKind !== "swap").map((b) => `${b.bootIndex}-${b.bootKind}: ${parseBoot(b.lines).summary}`).join("; ");
       return { ok: Boolean(result.ok) && complete, summary: (result.error ? `${result.error}; ` : "") + (summary || "no boots"), evidence: output };
     }
