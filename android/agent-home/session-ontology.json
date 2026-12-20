@@ -3186,7 +3186,7 @@
       "HomeSession": {
         "objectType": {
           "displayMetadata": {
-            "description": "One live conversation in the unlocked WebView. unreadCount covers verified Manimani answers delivered to inactive conversations. firstUnread is the one-based address of the earliest unopened answer. A history jump consumes one notice only after focus and a matching readRevision. Volatile, independent of tool decisions and saved transcripts.",
+            "description": "One live conversation in the unlocked WebView. unreadCount covers verified Manimani answers delivered to inactive conversations. firstUnread is the one-based address of the earliest unopened answer. A history jump consumes one notice only after focus and a matching readRevision. pausedQuestion marks an interrupted question (topic or quotes) requiring explicit re-selection or dismissal. No draft text, sources or permissions. Volatile, independent of tool decisions and saved transcripts.",
             "displayName": "Home Session",
             "icon": {
               "type": "blueprint",
@@ -3408,6 +3408,36 @@
                 "active": {}
               }
             },
+            "pausedQuestion": {
+              "apiName": "pausedQuestion",
+              "displayMetadata": {
+                "displayName": "PausedQuestion",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "unreadCount": {
               "apiName": "unreadCount",
               "displayMetadata": {
@@ -3536,6 +3566,10 @@
                   "messageCount": {
                     "type": "column",
                     "column": "messageCount"
+                  },
+                  "pausedQuestion": {
+                    "type": "column",
+                    "column": "pausedQuestion"
                   },
                   "unreadCount": {
                     "type": "column",
@@ -18601,6 +18635,10 @@
                         "type": "parameterId",
                         "parameterId": "messageCount"
                       },
+                      "pausedQuestion": {
+                        "type": "parameterId",
+                        "parameterId": "pausedQuestion"
+                      },
                       "unreadCount": {
                         "type": "parameterId",
                         "parameterId": "unreadCount"
@@ -18775,6 +18813,34 @@
                   },
                   "conditionalOverrides": []
                 },
+                "pausedQuestion": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
                 "unreadCount": {
                   "defaultValidation": {
                     "display": {
@@ -18898,6 +18964,7 @@
               "title",
               "savedId",
               "messageCount",
+              "pausedQuestion",
               "unreadCount",
               "firstUnread",
               "readRevision"
@@ -18960,6 +19027,18 @@
                 },
                 "displayMetadata": {
                   "displayName": "MessageCount",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "pausedQuestion": {
+                "id": "pausedQuestion",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "PausedQuestion",
                   "description": "",
                   "typeClasses": []
                 }

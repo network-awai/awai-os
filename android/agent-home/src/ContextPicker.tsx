@@ -18,6 +18,7 @@ export function TopicPreview({session,topic,material,choose,stop,busy}:{
   session:Session;topic:Topic;material?:Material;choose:(m?:Material)=>void;stop:()=>void;busy:boolean;
 }) {
   const dialog=useRef<HTMLDialogElement>(null);
+  const cancel=useRef<HTMLButtonElement>(null);
   const [editing,setEditing]=useState(false);
   const [pending,setPending]=useState<Material>();
   const attached=topicSources(session,topic,material);
@@ -28,6 +29,8 @@ export function TopicPreview({session,topic,material,choose,stop,busy}:{
     setPending(material);
     setEditing(true);
     dialog.current?.showModal();
+    // React autoFocus would also run when a topic mounts with the dialog closed.
+    cancel.current?.focus();
   }
   return <>
     <div className="ms-topic">
@@ -68,7 +71,7 @@ export function TopicPreview({session,topic,material,choose,stop,busy}:{
         items={pending?[candidate.quotes.at(-1)!, ...candidate.quotes.slice(0,-1)]:candidate.quotes}/> : editing &&
         <p role="alert">資料が変わったか、文字のない範囲です。範囲や資料を選び直してください。</p>}
       <div className="ms-choices">
-        <button type="button" autoFocus onClick={()=>dialog.current?.close()}>キャンセル</button>
+        <button type="button" ref={cancel} onClick={()=>dialog.current?.close()}>キャンセル</button>
         <button type="button" className="ms-attach" disabled={!candidate || busy}
           onClick={()=>{
             if(busy || !topicSources(session,topic,pending)) return;

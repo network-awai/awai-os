@@ -6,6 +6,7 @@ import {InferenceStatus} from "./InferenceStatus.tsx";
 import {readModelState, type Route, type ModelState, inspect, canRequest, routeRow, describeResult} from "./inference.ts";
 import {chooseMaterial,type Material} from "./topic-material.ts";
 import {composerRequest, startTopic, topicBundle, trackTopic, type Topic} from "./topic.ts";
+import {pauseQuestion,pausedQuestion,canResumeQuestion,resumeQuestion,dismissQuestion} from "./topic.ts";
 import {ContextPicker, Quotes, TopicPreview} from "./ContextPicker.tsx";
 import {isExchange, selectExchange, contextBundle, preview, compareAnswer, type QuestionBundle, type Citation} from "./context.ts";
 import {fetchDocument,webIntent} from "./web.ts";
@@ -231,6 +232,7 @@ function History({ onSelect, selected, openReply, blocked }: {
             <span>{s.title}</span>
             <small>
               {reply && <strong>新着 {count} 件 · 回答へ　</strong>}
+              {s.pausedQuestion && <strong>質問の下書き　</strong>}
               {branch && branchName(s.sessionId)+" · 発言 "+branch.answerOrdinal+" から · "}
               {s.state === "needs-you" ? "確認待ち" : s.savedId ? "保存あり" : "Manimani"} ·{" "}
               発言 {s.messageCount} 件 · タブ {files.filter((f) => f.sessionId === s.sessionId).length} 件
@@ -326,6 +328,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const [correction,setCorrection]=useState<string>();
   const s = book.items[0],
     asset = s.assets.find((a) => a.resourceId === s.selected);
+  const paused=pausedQuestion(s);
+  const resumable=paused && canResumeQuestion(s,paused);
   const target=browserTarget(s);
   useLayoutEffect(()=>setCorrection(undefined),[s,asset,target?.page,page,topic,material,attached,draft]);
   // Coming back to the same page does not revive an abandoned request.
@@ -947,7 +951,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     if (!next || (destination && (destination.session!==next || busy || running || pending.length))) return;
     if (next!==s) {stop.current?.();planner.current?.close();interruptWorkflows(s);}
     if (next!==s && s.review?.status==="requested") s.review.status="stale";
-    if (next!==s) {collapse(undefined);leavePageNotes(s);navigation.current?.abort();setAttached([]);setTopic(undefined);setMaterial(undefined);}
+    if (next!==s) {
+      pauseQuestion(s,{topic,material,attached});
+      collapse(undefined);leavePageNotes(s);navigation.current?.abort();
+      setAttached([]);setTopic(undefined);setMaterial(undefined);
+    }
     if (next !== s)
       for (const r of s.steps) if (r.state === "pending") answer(s, r.stepId, false, apps, actions.launch);
     // A restored full-width tab must not hide a new report. Its tab is still available.
@@ -979,24 +987,23 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     select(next.sessionId);
     setCursor(cursor);
   }
-  function send(text: string, app?: App) {
+  function send(text: string, app?: App, origin:"composer"|"shortcut"="shortcut") {
     if (!text.trim() || busy) return;
     if (!app && /^(アプリ画面|アプリの画面|ホームのアプリ)を(開いて|表示)/.test(text.trim())) {
       s.turns.push({ by: "me", text }, { by: "assistant", text: "アプリ画面を表示しました。" });
-      s.draft = "";
-      setDraft("");
+      if(origin==="composer"){s.draft="";setDraft("");}
       go("apps");
       refresh();
       return;
     }
-    const result = ask(s, text, apps, agenda, app);
+    const result = ask(s, text, apps, agenda, app, origin);
     if (result === false && turnAvailable) native("turn", text.trim());
     else if (result === false)
       s.turns.push({
         by: "assistant",
         text: "営の会話サービスに接続していません。端末内ではアプリの検索・起動、予定の確認、メモの作成ができます。",
       });
-    setDraft("");
+    setDraft(s.draft);
     if (
       result &&
       typeof result === "object" &&
@@ -1036,11 +1043,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const available={pages:pageApps,screen:screenApps,screenLaunch:screenLaunchApps,edge:edgeApps,sequence:sequenceApps};
   const example=folded && app && turnAvailable && device?.launchApp && loaded && !busy && !citation &&
     !draft && !pending.length && book.items[0]===s ? appMovementExample(s,apps,available) : undefined;
-  const hint=loaded && !busy && !running && !citation && book.items[0]===s
+  const hint=loaded && !busy && !running && !citation && !paused && book.items[0]===s
     ? draftReview(s,draft,apps,available,{planner:planning,route},!!device?.launchApp,asset) : undefined;
   const actionReady=!!topic && !busy && loaded && !!composerRequest(book.items[0],s,draft,attached,topic,"action",material);
   function submitMessage(intent:"send"|"action") {
-    if (busy || !loaded) return;
+    if (busy || !loaded || paused) return;
     const message=composerRequest(book.items[0],s,draft,attached,topic,intent,material);
     if (!message) return;
     setCorrection(undefined);
@@ -1088,7 +1095,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       refresh();
       return;
     }
-    if (request.kind==="changes") { send(input); return; }
+    if (request.kind==="changes") { send(input,undefined,"composer"); return; }
     const {local}=request;
     if (local && !turnAvailable) {
       beginPlan(s,input); setDraft(""); void openDocument(local);
@@ -1098,7 +1105,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       setDraft("");
       setLog(false);
       refresh();
-    } else send(input);
+    } else send(input,undefined,"composer");
   }
   const model=apps.find(a=>a.appId==="network.awai.murakumo");
   const blocked = blockedApp(s,apps);
@@ -1303,8 +1310,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                               onClick={()=>{
                                 if (busy || citation) return;
                                 const next=startTopic(book.items[0],s,i);
-                                if (!next) return;
+                                if (!next || !dismissQuestion(book.items[0],s,paused)) return;
                                 setTopic(next);
+                                if(paused) refresh();
                                 composer.current?.focus();
                               }}>この話題を続ける</button>
                             <button type="button" className="ms-ref" disabled={busy || citation}
@@ -1312,8 +1320,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                               onClick={()=>{
                                 if (busy || citation) return;
                                 const pair=selectExchange(book.items[0],s,i,attached);
-                                if (!pair) return;
+                                if (!pair || !dismissQuestion(book.items[0],s,paused)) return;
                                 setAttached(pair);
+                                if(paused) refresh();
                                 composer.current?.focus();
                               }}>一度だけ引用</button>
                             </>}
@@ -1514,6 +1523,24 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     ))}
                   </div>
                 )}
+                {paused && <div>
+                  <small role="status" id="ms-paused-question">{resumable
+                    ? "書きかけの質問です。話題や引用を戻すか、本文だけ使えます。"
+                    : "引用元が変わりました。資料を選び直すか、本文だけ使えます。"}</small>
+                  <div className="ms-planner-line">
+                    {resumable && <button type="button" disabled={busy} onClick={()=>{
+                      if(busy) return;
+                      const restored=resumeQuestion(book.items[0],s,paused);
+                      if(!restored){refresh();return;}
+                      setTopic(restored.topic);setMaterial(restored.material);setAttached(restored.attached);
+                      refresh();composer.current?.focus();
+                    }}>{paused.kind==="topic"?"話題を戻す":"引用を戻す"}</button>}
+                    <button type="button" disabled={busy} onClick={()=>{
+                      if(busy || !dismissQuestion(book.items[0],s,paused)) return;
+                      refresh();composer.current?.focus();
+                    }}>本文だけ使う</button>
+                  </div>
+                </div>}
                 {topic && <TopicPreview session={s} topic={topic} material={material} busy={busy}
                   choose={m=>{if(s===book.items[0]){setMaterial(m);composer.current?.focus();}}}
                   stop={()=>{setMaterial(undefined);setTopic(undefined);composer.current?.focus();}}/>}
@@ -1556,7 +1583,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   )}
                   {!topic && turnAvailable && (s.assets.some(a=>a.kind!=="app") || s.turns.some(t=>t.by==="me")) &&
                     <ContextPicker key={s.sessionId} session={s} disabled={busy}
-                      draft={draft} attached={attached} choose={c=>{setAttached(c);composer.current?.focus();}}/>}
+                      draft={draft} attached={attached} choose={c=>{
+                        if(!dismissQuestion(book.items[0],s,paused)) return;
+                        setAttached(c);if(paused) refresh();composer.current?.focus();
+                      }}/>}
                   <input
                     ref={composer}
                     value={draft}
@@ -1564,14 +1594,15 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     maxLength={1500}
                     onChange={(e) => {
                       s.draft = e.target.value;
+                      if(paused && !s.draft.trim() && dismissQuestion(book.items[0],s,paused)) refresh();
                       setDraft(s.draft);
                     }}
                     aria-label="メッセージ"
                     aria-invalid={correction?true:undefined}
-                    aria-describedby={correction || hint?"ms-handoff-hint":undefined}
+                    aria-describedby={paused?"ms-paused-question":correction || hint?"ms-handoff-hint":undefined}
                     placeholder={topic?"質問や操作を入力":citation?"引用について質問":turnAvailable?"Manimani に頼む":"アプリや予定を調べる"}
                   />
-                  <button type="submit" disabled={!draft.trim() || !loaded || busy || stale}
+                  <button type="submit" disabled={!!paused || !draft.trim() || !loaded || busy || stale}
                     aria-label={topic?"質問する":"送信"}>
                     {topic?"質問":<I k="arrow" />}
                   </button>

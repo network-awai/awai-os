@@ -55,12 +55,62 @@ export function topicBundle(active:Session,topic:Topic,question:string,material?
   return {...sources,prompt,expected:undefined};
 }
 
+// A session change ends the active topic. Keep a dormant selection only
+// for an unfinished question in the same live object. No prompt, draft
+// text, device handle or permission is copied into the selection.
+type Selection={topic?:Topic;material?:Material;attached:Citation[]};
+type Pause=Readonly<{kind:"topic"|"quotes"}>;
+const paused=new WeakMap<Session,{id:string;token:Pause;selection:Selection;current:()=>boolean}>();
+
+function bindCitation(s:Session,c:Citation){
+  if(c.kind==="turn" || c.kind==="recent"){
+    const [first,last=first]=c.id.split("-").map(Number);
+    const turns=s.turns.slice(first,last+1);
+    return ()=>turns.length>0 && turns.every((t,i)=>s.turns[first+i]===t);
+  }
+  const tab=s.assets.find(a=>a.resourceId===c.id);
+  const body=tab?.body, page=tab?.document?.index, source=tab?.source;
+  return ()=>!!tab && tab.sessionId===s.sessionId && tab.kind===c.kind &&
+    tab.body===body && tab.source===source && tab.document?.index===page &&
+    s.assets.includes(tab) && s.assets.filter(a=>a.resourceId===c.id).length===1;
+}
+
+export function pauseQuestion(s:Session,{topic,material,attached}:Selection){
+  if(!s.draft.trim()){ paused.delete(s);return; }
+  // Switching away again without resolving a previous pause keeps it paused.
+  if(!topic && !attached.length) return;
+  const token=Object.freeze({kind:topic?"topic" as const:"quotes" as const});
+  const checks=attached.map(c=>bindCitation(s,c));
+  const current=()=>topic ? !attached.length && !!topicSources(s,topic,material)
+    : !material && checks.every(check=>check()) && !!contextBundle(s,attached,"?");
+  const valid=current();
+  paused.set(s,{id:s.sessionId,token,selection:{topic,material,attached},current:()=>valid && current()});
+}
+export function pausedQuestion(s:Session){
+  return paused.get(s)?.token;
+}
+export function canResumeQuestion(s:Session,token:Pause){
+  const item=paused.get(s);
+  return !!item && item.token===token && item.id===s.sessionId && !!s.draft.trim() && item.current();
+}
+export function resumeQuestion(active:Session,s:Session,token:Pause){
+  if(active!==s || !canResumeQuestion(s,token)) return;
+  const selection=paused.get(s)!.selection;
+  paused.delete(s);
+  return selection;
+}
+export function dismissQuestion(active:Session,s:Session,token:Pause|undefined){
+  if(active!==s || token!==pausedQuestion(s)) return false;
+  paused.delete(s);
+  return true;
+}
+
 // Enter and the ordinary submit button can only ask a question while an
 // exchange is selected. Only the separate action button can take the draft
 // to the existing planner. A retained topic is an address, never its text.
 export function composerRequest(active:Session,s:Session,draft:string,attached:Citation[],
     topic:Topic|undefined,intent:"send"|"action",material?:Material) {
-  if (active!==s || !draft.trim() || draft!==s.draft || (material && material.topic!==topic)) return null;
+  if (active!==s || pausedQuestion(s) || !draft.trim() || draft!==s.draft || (material && material.topic!==topic)) return null;
   if (intent==="action") {
     if (!topic || attached.length || !topicSources(active,topic) ||
         s.steps.some(r=>["pending","executing","launching","awaiting"].includes(r.state))) return null;

@@ -5,6 +5,7 @@ import {forkRow} from "./fork.ts";
 import {transcriptPage} from "./transcript.ts";
 import {replyPosition} from "./reply-position.ts";
 import {questionEdit} from "./question-edit.ts";
+import {pausedQuestion} from "./topic.ts";
 import {changeSource, baseline, changes, describeEvent, type Baseline, type EventRow} from "./changes.ts";
 import {routeRow,canRequest,readInference,resultRow,describeResult,type InferenceResult,type Route} from "./inference.ts";
 // The local assistant has no network, shell or arbitrary-intent capability. Its observations
@@ -181,6 +182,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
       botId: s.botId,
       title: s.title,
       messageCount:s.turns.length,
+      ...(pausedQuestion(s) ? {pausedQuestion:pausedQuestion(s)?.kind} : {}),
       ...replyPosition(s),
       lifetime: "webview",
       ...(s.saved ? {savedId:s.saved.savedId} : {}),
@@ -411,12 +413,12 @@ export function proposeLaunch(s: Session, candidate: App, apps: App[]) {
 }
 
 export const changeQuestion = (text:string) => /^(何が変わった|変わったところを教えて|最新の変更を見せて)[？?。]?$/.test(text.trim());
-export function ask(s: Session, prompt: string, apps: App[], agenda: string[], chosen?: App) {
+export function ask(s: Session, prompt: string, apps: App[], agenda: string[], chosen?: App, origin:"composer"|"shortcut"="composer") {
   const text = prompt.trim().slice(0, 1500);
   if (!text) return;
   if (!s.saved && !s.turns.some((t) => t.by === "me")) s.title = Array.from(text).slice(0, 28).join("");
   s.turns.push({ by: "me", text });
-  s.draft = "";
+  if(origin==="composer") s.draft = "";
   const say = (text: string, ref?: string) => { s.turns.push(assistantTurn(s,text,ref)); };
   const list = appsFor(apps);
   if (!chosen && changeQuestion(text)) {
