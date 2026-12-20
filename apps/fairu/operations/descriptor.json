@@ -1,0 +1,2978 @@
+{
+  "schema": "awai.app.operations.v1",
+  "appId": "network.awai.fairu",
+  "packageId": "network.awai.fairu",
+  "prefix": "fairu",
+  "app": {
+    "appId": "network.awai.fairu",
+    "title": "Fairu",
+    "version": "0.1.0",
+    "description": "A local file workspace. Volumes, folders, entries and grants stay on this device; writes ask for operation-specific consent."
+  },
+  "screen": {
+    "id": "app",
+    "title": "Fairu",
+    "resourceUri": "ui://network.awai.fairu/app",
+    "mimeType": "text/html;profile=mcp-app",
+    "displayModes": [
+      "inline",
+      "fullscreen"
+    ],
+    "connectDomains": [],
+    "source": "src/App.tsx",
+    "screenSource": "src/FairuScreen.tsx",
+    "sameAsAppBody": true
+  },
+  "operationsModule": "operations/fairu.mts",
+  "catalogPath": "operations/catalog.json",
+  "bridgeRegistration": {
+    "file": "packages/itonami-mcp-app/apps.json",
+    "registry": "packages/itonami-mcp-app/apps.json",
+    "schema": "itonami.mcp-app.apps.v1",
+    "entry": {
+      "appId": "network.awai.fairu",
+      "prefix": "fairu",
+      "operations": "../../apps/fairu/operations/fairu.mts"
+    }
+  },
+  "protocols": {
+    "mcp": {
+      "transport": "stdio",
+      "server": "packages/itonami-mcp-app/server.mts",
+      "consent": "elicitation-required-for-writes",
+      "hostWithoutElicitation": "writes-refused"
+    },
+    "agUi": {
+      "readEvent": "STATE_SNAPSHOT",
+      "actionEvent": "ACTION_REQUEST"
+    },
+    "a2ui": {
+      "objects": "List",
+      "actions": "Button",
+      "functions": "Text"
+    }
+  },
+  "operations": [
+    {
+      "name": "list_entry",
+      "title": "Entryを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "Entry",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Optional primary key filter"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_folder",
+      "title": "Folderを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "Folder",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Optional primary key filter"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_grant",
+      "title": "Grantを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "Grant",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Optional primary key filter"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_source_provider",
+      "title": "Source Providerを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "SourceProvider",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Optional primary key filter"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_volume",
+      "title": "Volumeを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "Volume",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Optional primary key filter"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "copy_entry",
+      "title": "Copy Entry",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "copy-entry",
+      "input": {
+        "type": "object",
+        "properties": {
+          "copiedFromEntryId": {
+            "type": "string",
+            "description": "CopiedFromEntryId"
+          },
+          "entryId": {
+            "type": "string",
+            "description": "EntryId"
+          },
+          "folderId": {
+            "type": "string",
+            "description": "FolderId"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "VolumeId"
+          }
+        },
+        "required": [
+          "copiedFromEntryId",
+          "entryId",
+          "folderId",
+          "volumeId"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "create_folder",
+      "title": "Create Folder",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "create-folder",
+      "input": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "description": "FolderId"
+          },
+          "folderName": {
+            "type": "string",
+            "description": "FolderName"
+          },
+          "parentFolderId": {
+            "type": "string",
+            "description": "ParentFolderId"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "VolumeId"
+          }
+        },
+        "required": [
+          "folderId",
+          "folderName",
+          "volumeId"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "deactivate_source_provider",
+      "title": "Deactivate Source Provider",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "deactivate-source-provider",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          },
+          "providerActive": {
+            "type": "boolean",
+            "description": "ProviderActive"
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "providerActive"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "delete_entry",
+      "title": "Delete Entry Forever",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "delete-entry",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {
+            "type": "object",
+            "description": "Delete object"
+          }
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "delete_folder",
+      "title": "Delete Folder Forever",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "delete-folder",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {
+            "type": "object",
+            "description": "Delete object"
+          }
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "eject_volume",
+      "title": "Eject Volume",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "eject-volume",
+      "input": {
+        "type": "object",
+        "properties": {
+          "mountState": {
+            "type": "string",
+            "description": "MountState",
+            "enum": [
+              "ejected"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "mountState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "grant_folder_access",
+      "title": "Grant Folder Access",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "grant-folder-access",
+      "input": {
+        "type": "object",
+        "properties": {
+          "accessLevel": {
+            "type": "string",
+            "description": "AccessLevel",
+            "enum": [
+              "read",
+              "read-write"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ExpiresAt"
+          },
+          "folderId": {
+            "type": "string",
+            "description": "FolderId"
+          },
+          "grantId": {
+            "type": "string",
+            "description": "GrantId"
+          },
+          "granteeAppId": {
+            "type": "string",
+            "description": "GranteeAppId"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "IssuedAt"
+          }
+        },
+        "required": [
+          "accessLevel",
+          "expiresAt",
+          "folderId",
+          "grantId",
+          "granteeAppId",
+          "issuedAt"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "index_entry",
+      "title": "Index Entry",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "index-entry",
+      "input": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "Category",
+            "enum": [
+              "image",
+              "video",
+              "audio",
+              "document",
+              "apk",
+              "archive",
+              "other"
+            ]
+          },
+          "contentSha256": {
+            "type": "string",
+            "description": "ContentSha256"
+          },
+          "entryId": {
+            "type": "string",
+            "description": "EntryId"
+          },
+          "entryName": {
+            "type": "string",
+            "description": "EntryName"
+          },
+          "folderId": {
+            "type": "string",
+            "description": "FolderId"
+          },
+          "hozonFileId": {
+            "type": "string",
+            "description": "HozonFileId"
+          },
+          "isHidden": {
+            "type": "boolean",
+            "description": "IsHidden"
+          },
+          "mimeType": {
+            "type": "string",
+            "description": "MimeType"
+          },
+          "modifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ModifiedAt"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "description": "SizeBytes"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "VolumeId"
+          }
+        },
+        "required": [
+          "category",
+          "contentSha256",
+          "entryId",
+          "entryName",
+          "folderId",
+          "isHidden",
+          "mimeType",
+          "modifiedAt",
+          "sizeBytes",
+          "volumeId"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "link_entry_to_hozon_file",
+      "title": "Link Entry to Awai Drive File",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "link-entry-to-hozon-file",
+      "input": {
+        "type": "object",
+        "properties": {
+          "hozonFileId": {
+            "type": "string",
+            "description": "HozonFileId"
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "hozonFileId",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "mount_volume",
+      "title": "Mount Volume",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "mount-volume",
+      "input": {
+        "type": "object",
+        "properties": {
+          "freeBytes": {
+            "type": "integer",
+            "description": "FreeBytes"
+          },
+          "providerId": {
+            "type": "string",
+            "description": "ProviderId"
+          },
+          "totalBytes": {
+            "type": "integer",
+            "description": "TotalBytes"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "VolumeId"
+          },
+          "volumeKind": {
+            "type": "string",
+            "description": "VolumeKind",
+            "enum": [
+              "internal",
+              "sd-card",
+              "usb",
+              "hozon"
+            ]
+          },
+          "volumeName": {
+            "type": "string",
+            "description": "VolumeName"
+          }
+        },
+        "required": [
+          "freeBytes",
+          "providerId",
+          "totalBytes",
+          "volumeId",
+          "volumeKind",
+          "volumeName"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "move_entry",
+      "title": "Move Entry",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "move-entry",
+      "input": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "description": "FolderId"
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "VolumeId"
+          }
+        },
+        "required": [
+          "folderId",
+          "objectToModifyParameter",
+          "volumeId"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "register_source_provider",
+      "title": "Register Source Provider",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "register-source-provider",
+      "input": {
+        "type": "object",
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "description": "ProviderId"
+          },
+          "providerKind": {
+            "type": "string",
+            "description": "ProviderKind",
+            "enum": [
+              "local-fs",
+              "document-provider",
+              "hozon"
+            ]
+          },
+          "providerName": {
+            "type": "string",
+            "description": "ProviderName"
+          },
+          "registeredAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RegisteredAt"
+          }
+        },
+        "required": [
+          "providerId",
+          "providerKind",
+          "providerName",
+          "registeredAt"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "rename_entry",
+      "title": "Rename Entry",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "rename-entry",
+      "input": {
+        "type": "object",
+        "properties": {
+          "entryName": {
+            "type": "string",
+            "description": "EntryName"
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "entryName",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "rename_folder",
+      "title": "Rename Folder",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "rename-folder",
+      "input": {
+        "type": "object",
+        "properties": {
+          "folderName": {
+            "type": "string",
+            "description": "FolderName"
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "folderName",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "restore_entry",
+      "title": "Restore Entry",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "restore-entry",
+      "input": {
+        "type": "object",
+        "properties": {
+          "lifecycleState": {
+            "type": "string",
+            "description": "LifecycleState",
+            "enum": [
+              "active"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "lifecycleState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "restore_folder",
+      "title": "Restore Folder",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "restore-folder",
+      "input": {
+        "type": "object",
+        "properties": {
+          "lifecycleState": {
+            "type": "string",
+            "description": "LifecycleState",
+            "enum": [
+              "active"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "lifecycleState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "revoke_grant",
+      "title": "Revoke Grant",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "revoke-grant",
+      "input": {
+        "type": "object",
+        "properties": {
+          "grantState": {
+            "type": "string",
+            "description": "GrantState",
+            "enum": [
+              "revoked"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RevokedAt"
+          }
+        },
+        "required": [
+          "grantState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "trash_entry",
+      "title": "Move Entry to Trash",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "trash-entry",
+      "input": {
+        "type": "object",
+        "properties": {
+          "lifecycleState": {
+            "type": "string",
+            "description": "LifecycleState",
+            "enum": [
+              "trashed"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          },
+          "trashedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "TrashedAt"
+          }
+        },
+        "required": [
+          "lifecycleState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "trash_folder",
+      "title": "Move Folder to Trash",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "trash-folder",
+      "input": {
+        "type": "object",
+        "properties": {
+          "lifecycleState": {
+            "type": "string",
+            "description": "LifecycleState",
+            "enum": [
+              "trashed"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          },
+          "trashedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "TrashedAt"
+          }
+        },
+        "required": [
+          "lifecycleState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "consentRequired": true
+    },
+    {
+      "name": "run_duplicate_files",
+      "title": "Duplicate Filesを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "function",
+      "sourceApiName": "duplicateFiles",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_large_files",
+      "title": "Large Filesを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "function",
+      "sourceApiName": "largeFiles",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "Maximum number of entries"
+          },
+          "minSizeBytes": {
+            "type": "integer",
+            "description": "Smallest size to include, in bytes"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "Only this volume"
+          }
+        },
+        "required": [
+          "minSizeBytes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_list_folder",
+      "title": "List Folderを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "function",
+      "sourceApiName": "listFolder",
+      "input": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "description": "Folder to list"
+          },
+          "includeHidden": {
+            "type": "boolean",
+            "description": "Include hidden entries"
+          }
+        },
+        "required": [
+          "folderId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_list_subfolders",
+      "title": "List Subfoldersを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "function",
+      "sourceApiName": "listSubfolders",
+      "input": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "description": "Parent folder"
+          }
+        },
+        "required": [
+          "folderId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_trashed_entries",
+      "title": "Trashを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "function",
+      "sourceApiName": "trashedEntries",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "screenTools": [
+    {
+      "name": "get_state",
+      "title": "Fairu の画面が状態を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "sourceKind": "screen",
+      "sourceApiName": "get_state",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "put_state",
+      "title": "Fairu の画面が状態を保存する",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "sourceKind": "screen",
+      "sourceApiName": "put_state",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedRevision",
+          "data"
+        ],
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "data": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  ],
+  "mcpTools": [
+    {
+      "toolName": "fairu_list_entry",
+      "operationId": "network.awai.fairu:object:Entry",
+      "sourceKind": "object",
+      "sourceApiName": "Entry",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Optional primary key filter"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_list_folder",
+      "operationId": "network.awai.fairu:object:Folder",
+      "sourceKind": "object",
+      "sourceApiName": "Folder",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Optional primary key filter"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_list_grant",
+      "operationId": "network.awai.fairu:object:Grant",
+      "sourceKind": "object",
+      "sourceApiName": "Grant",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Optional primary key filter"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_list_source_provider",
+      "operationId": "network.awai.fairu:object:SourceProvider",
+      "sourceKind": "object",
+      "sourceApiName": "SourceProvider",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Optional primary key filter"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_list_volume",
+      "operationId": "network.awai.fairu:object:Volume",
+      "sourceKind": "object",
+      "sourceApiName": "Volume",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Optional primary key filter"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_copy_entry",
+      "operationId": "network.awai.fairu:action:copy-entry",
+      "sourceKind": "action",
+      "sourceApiName": "copy-entry",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "copiedFromEntryId": {
+            "type": "string",
+            "description": "CopiedFromEntryId"
+          },
+          "entryId": {
+            "type": "string",
+            "description": "EntryId"
+          },
+          "folderId": {
+            "type": "string",
+            "description": "FolderId"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "VolumeId"
+          }
+        },
+        "required": [
+          "copiedFromEntryId",
+          "entryId",
+          "folderId",
+          "volumeId"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_create_folder",
+      "operationId": "network.awai.fairu:action:create-folder",
+      "sourceKind": "action",
+      "sourceApiName": "create-folder",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "description": "FolderId"
+          },
+          "folderName": {
+            "type": "string",
+            "description": "FolderName"
+          },
+          "parentFolderId": {
+            "type": "string",
+            "description": "ParentFolderId"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "VolumeId"
+          }
+        },
+        "required": [
+          "folderId",
+          "folderName",
+          "volumeId"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_deactivate_source_provider",
+      "operationId": "network.awai.fairu:action:deactivate-source-provider",
+      "sourceKind": "action",
+      "sourceApiName": "deactivate-source-provider",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          },
+          "providerActive": {
+            "type": "boolean",
+            "description": "ProviderActive"
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "providerActive"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_delete_entry",
+      "operationId": "network.awai.fairu:action:delete-entry",
+      "sourceKind": "action",
+      "sourceApiName": "delete-entry",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {
+            "type": "object",
+            "description": "Delete object"
+          }
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_delete_folder",
+      "operationId": "network.awai.fairu:action:delete-folder",
+      "sourceKind": "action",
+      "sourceApiName": "delete-folder",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {
+            "type": "object",
+            "description": "Delete object"
+          }
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_eject_volume",
+      "operationId": "network.awai.fairu:action:eject-volume",
+      "sourceKind": "action",
+      "sourceApiName": "eject-volume",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mountState": {
+            "type": "string",
+            "description": "MountState",
+            "enum": [
+              "ejected"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "mountState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_grant_folder_access",
+      "operationId": "network.awai.fairu:action:grant-folder-access",
+      "sourceKind": "action",
+      "sourceApiName": "grant-folder-access",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "accessLevel": {
+            "type": "string",
+            "description": "AccessLevel",
+            "enum": [
+              "read",
+              "read-write"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ExpiresAt"
+          },
+          "folderId": {
+            "type": "string",
+            "description": "FolderId"
+          },
+          "grantId": {
+            "type": "string",
+            "description": "GrantId"
+          },
+          "granteeAppId": {
+            "type": "string",
+            "description": "GranteeAppId"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "IssuedAt"
+          }
+        },
+        "required": [
+          "accessLevel",
+          "expiresAt",
+          "folderId",
+          "grantId",
+          "granteeAppId",
+          "issuedAt"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_index_entry",
+      "operationId": "network.awai.fairu:action:index-entry",
+      "sourceKind": "action",
+      "sourceApiName": "index-entry",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "Category",
+            "enum": [
+              "image",
+              "video",
+              "audio",
+              "document",
+              "apk",
+              "archive",
+              "other"
+            ]
+          },
+          "contentSha256": {
+            "type": "string",
+            "description": "ContentSha256"
+          },
+          "entryId": {
+            "type": "string",
+            "description": "EntryId"
+          },
+          "entryName": {
+            "type": "string",
+            "description": "EntryName"
+          },
+          "folderId": {
+            "type": "string",
+            "description": "FolderId"
+          },
+          "hozonFileId": {
+            "type": "string",
+            "description": "HozonFileId"
+          },
+          "isHidden": {
+            "type": "boolean",
+            "description": "IsHidden"
+          },
+          "mimeType": {
+            "type": "string",
+            "description": "MimeType"
+          },
+          "modifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ModifiedAt"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "description": "SizeBytes"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "VolumeId"
+          }
+        },
+        "required": [
+          "category",
+          "contentSha256",
+          "entryId",
+          "entryName",
+          "folderId",
+          "isHidden",
+          "mimeType",
+          "modifiedAt",
+          "sizeBytes",
+          "volumeId"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_link_entry_to_hozon_file",
+      "operationId": "network.awai.fairu:action:link-entry-to-hozon-file",
+      "sourceKind": "action",
+      "sourceApiName": "link-entry-to-hozon-file",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "hozonFileId": {
+            "type": "string",
+            "description": "HozonFileId"
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "hozonFileId",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_mount_volume",
+      "operationId": "network.awai.fairu:action:mount-volume",
+      "sourceKind": "action",
+      "sourceApiName": "mount-volume",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "freeBytes": {
+            "type": "integer",
+            "description": "FreeBytes"
+          },
+          "providerId": {
+            "type": "string",
+            "description": "ProviderId"
+          },
+          "totalBytes": {
+            "type": "integer",
+            "description": "TotalBytes"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "VolumeId"
+          },
+          "volumeKind": {
+            "type": "string",
+            "description": "VolumeKind",
+            "enum": [
+              "internal",
+              "sd-card",
+              "usb",
+              "hozon"
+            ]
+          },
+          "volumeName": {
+            "type": "string",
+            "description": "VolumeName"
+          }
+        },
+        "required": [
+          "freeBytes",
+          "providerId",
+          "totalBytes",
+          "volumeId",
+          "volumeKind",
+          "volumeName"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_move_entry",
+      "operationId": "network.awai.fairu:action:move-entry",
+      "sourceKind": "action",
+      "sourceApiName": "move-entry",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "description": "FolderId"
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "VolumeId"
+          }
+        },
+        "required": [
+          "folderId",
+          "objectToModifyParameter",
+          "volumeId"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_register_source_provider",
+      "operationId": "network.awai.fairu:action:register-source-provider",
+      "sourceKind": "action",
+      "sourceApiName": "register-source-provider",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "description": "ProviderId"
+          },
+          "providerKind": {
+            "type": "string",
+            "description": "ProviderKind",
+            "enum": [
+              "local-fs",
+              "document-provider",
+              "hozon"
+            ]
+          },
+          "providerName": {
+            "type": "string",
+            "description": "ProviderName"
+          },
+          "registeredAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RegisteredAt"
+          }
+        },
+        "required": [
+          "providerId",
+          "providerKind",
+          "providerName",
+          "registeredAt"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_rename_entry",
+      "operationId": "network.awai.fairu:action:rename-entry",
+      "sourceKind": "action",
+      "sourceApiName": "rename-entry",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entryName": {
+            "type": "string",
+            "description": "EntryName"
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "entryName",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_rename_folder",
+      "operationId": "network.awai.fairu:action:rename-folder",
+      "sourceKind": "action",
+      "sourceApiName": "rename-folder",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "folderName": {
+            "type": "string",
+            "description": "FolderName"
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "folderName",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_restore_entry",
+      "operationId": "network.awai.fairu:action:restore-entry",
+      "sourceKind": "action",
+      "sourceApiName": "restore-entry",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "lifecycleState": {
+            "type": "string",
+            "description": "LifecycleState",
+            "enum": [
+              "active"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "lifecycleState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_restore_folder",
+      "operationId": "network.awai.fairu:action:restore-folder",
+      "sourceKind": "action",
+      "sourceApiName": "restore-folder",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "lifecycleState": {
+            "type": "string",
+            "description": "LifecycleState",
+            "enum": [
+              "active"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "lifecycleState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_revoke_grant",
+      "operationId": "network.awai.fairu:action:revoke-grant",
+      "sourceKind": "action",
+      "sourceApiName": "revoke-grant",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "grantState": {
+            "type": "string",
+            "description": "GrantState",
+            "enum": [
+              "revoked"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RevokedAt"
+          }
+        },
+        "required": [
+          "grantState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_trash_entry",
+      "operationId": "network.awai.fairu:action:trash-entry",
+      "sourceKind": "action",
+      "sourceApiName": "trash-entry",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "lifecycleState": {
+            "type": "string",
+            "description": "LifecycleState",
+            "enum": [
+              "trashed"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          },
+          "trashedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "TrashedAt"
+          }
+        },
+        "required": [
+          "lifecycleState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_trash_folder",
+      "operationId": "network.awai.fairu:action:trash-folder",
+      "sourceKind": "action",
+      "sourceApiName": "trash-folder",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "lifecycleState": {
+            "type": "string",
+            "description": "LifecycleState",
+            "enum": [
+              "trashed"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          },
+          "trashedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "TrashedAt"
+          }
+        },
+        "required": [
+          "lifecycleState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_run_duplicate_files",
+      "operationId": "network.awai.fairu:function:duplicateFiles",
+      "sourceKind": "function",
+      "sourceApiName": "duplicateFiles",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_run_large_files",
+      "operationId": "network.awai.fairu:function:largeFiles",
+      "sourceKind": "function",
+      "sourceApiName": "largeFiles",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "Maximum number of entries"
+          },
+          "minSizeBytes": {
+            "type": "integer",
+            "description": "Smallest size to include, in bytes"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "Only this volume"
+          }
+        },
+        "required": [
+          "minSizeBytes"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_run_list_folder",
+      "operationId": "network.awai.fairu:function:listFolder",
+      "sourceKind": "function",
+      "sourceApiName": "listFolder",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "description": "Folder to list"
+          },
+          "includeHidden": {
+            "type": "boolean",
+            "description": "Include hidden entries"
+          }
+        },
+        "required": [
+          "folderId"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_run_list_subfolders",
+      "operationId": "network.awai.fairu:function:listSubfolders",
+      "sourceKind": "function",
+      "sourceApiName": "listSubfolders",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "description": "Parent folder"
+          }
+        },
+        "required": [
+          "folderId"
+        ],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "toolName": "fairu_run_trashed_entries",
+      "operationId": "network.awai.fairu:function:trashedEntries",
+      "sourceKind": "function",
+      "sourceApiName": "trashedEntries",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.fairu/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    }
+  ],
+  "agUiMappings": [
+    {
+      "mappingId": "network.awai.fairu:ag-ui:list_entry:state",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:object:Entry",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "fairu.list_entry",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "Entry",
+      "direction": "state",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"},\"description\":\"Entry collection\"}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:list_folder:state",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:object:Folder",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "fairu.list_folder",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "Folder",
+      "direction": "state",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"},\"description\":\"Folder collection\"}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:list_grant:state",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:object:Grant",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "fairu.list_grant",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "Grant",
+      "direction": "state",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"},\"description\":\"Grant collection\"}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:list_source_provider:state",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:object:SourceProvider",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "fairu.list_source_provider",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "SourceProvider",
+      "direction": "state",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"},\"description\":\"SourceProvider collection\"}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:list_volume:state",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:object:Volume",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "fairu.list_volume",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "Volume",
+      "direction": "state",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"},\"description\":\"Volume collection\"}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:copy_entry:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:copy-entry",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_copy_entry",
+      "sourceKind": "action",
+      "sourceApiName": "copy-entry",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"copiedFromEntryId\":{\"type\":\"string\",\"description\":\"CopiedFromEntryId\"},\"entryId\":{\"type\":\"string\",\"description\":\"EntryId\"},\"folderId\":{\"type\":\"string\",\"description\":\"FolderId\"},\"volumeId\":{\"type\":\"string\",\"description\":\"VolumeId\"}},\"required\":[\"copiedFromEntryId\",\"entryId\",\"folderId\",\"volumeId\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:create_folder:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:create-folder",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_create_folder",
+      "sourceKind": "action",
+      "sourceApiName": "create-folder",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"folderId\":{\"type\":\"string\",\"description\":\"FolderId\"},\"folderName\":{\"type\":\"string\",\"description\":\"FolderName\"},\"parentFolderId\":{\"type\":\"string\",\"description\":\"ParentFolderId\"},\"volumeId\":{\"type\":\"string\",\"description\":\"VolumeId\"}},\"required\":[\"folderId\",\"folderName\",\"volumeId\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:deactivate_source_provider:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:deactivate-source-provider",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_deactivate_source_provider",
+      "sourceKind": "action",
+      "sourceApiName": "deactivate-source-provider",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"},\"providerActive\":{\"type\":\"boolean\",\"description\":\"ProviderActive\"}},\"required\":[\"objectToModifyParameter\",\"providerActive\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:delete_entry:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:delete-entry",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_delete_entry",
+      "sourceKind": "action",
+      "sourceApiName": "delete-entry",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"objectToDeleteParameter\":{\"type\":\"object\",\"description\":\"Delete object\"}},\"required\":[\"objectToDeleteParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:delete_folder:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:delete-folder",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_delete_folder",
+      "sourceKind": "action",
+      "sourceApiName": "delete-folder",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"objectToDeleteParameter\":{\"type\":\"object\",\"description\":\"Delete object\"}},\"required\":[\"objectToDeleteParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:eject_volume:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:eject-volume",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_eject_volume",
+      "sourceKind": "action",
+      "sourceApiName": "eject-volume",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"mountState\":{\"type\":\"string\",\"description\":\"MountState\",\"enum\":[\"ejected\"]},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"}},\"required\":[\"mountState\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:grant_folder_access:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:grant-folder-access",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_grant_folder_access",
+      "sourceKind": "action",
+      "sourceApiName": "grant-folder-access",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"accessLevel\":{\"type\":\"string\",\"description\":\"AccessLevel\",\"enum\":[\"read\",\"read-write\"]},\"expiresAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"ExpiresAt\"},\"folderId\":{\"type\":\"string\",\"description\":\"FolderId\"},\"grantId\":{\"type\":\"string\",\"description\":\"GrantId\"},\"granteeAppId\":{\"type\":\"string\",\"description\":\"GranteeAppId\"},\"issuedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"IssuedAt\"}},\"required\":[\"accessLevel\",\"expiresAt\",\"folderId\",\"grantId\",\"granteeAppId\",\"issuedAt\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:index_entry:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:index-entry",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_index_entry",
+      "sourceKind": "action",
+      "sourceApiName": "index-entry",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"category\":{\"type\":\"string\",\"description\":\"Category\",\"enum\":[\"image\",\"video\",\"audio\",\"document\",\"apk\",\"archive\",\"other\"]},\"contentSha256\":{\"type\":\"string\",\"description\":\"ContentSha256\"},\"entryId\":{\"type\":\"string\",\"description\":\"EntryId\"},\"entryName\":{\"type\":\"string\",\"description\":\"EntryName\"},\"folderId\":{\"type\":\"string\",\"description\":\"FolderId\"},\"hozonFileId\":{\"type\":\"string\",\"description\":\"HozonFileId\"},\"isHidden\":{\"type\":\"boolean\",\"description\":\"IsHidden\"},\"mimeType\":{\"type\":\"string\",\"description\":\"MimeType\"},\"modifiedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"ModifiedAt\"},\"sizeBytes\":{\"type\":\"integer\",\"description\":\"SizeBytes\"},\"volumeId\":{\"type\":\"string\",\"description\":\"VolumeId\"}},\"required\":[\"category\",\"contentSha256\",\"entryId\",\"entryName\",\"folderId\",\"isHidden\",\"mimeType\",\"modifiedAt\",\"sizeBytes\",\"volumeId\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:link_entry_to_hozon_file:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:link-entry-to-hozon-file",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_link_entry_to_hozon_file",
+      "sourceKind": "action",
+      "sourceApiName": "link-entry-to-hozon-file",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"hozonFileId\":{\"type\":\"string\",\"description\":\"HozonFileId\"},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"}},\"required\":[\"hozonFileId\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:mount_volume:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:mount-volume",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_mount_volume",
+      "sourceKind": "action",
+      "sourceApiName": "mount-volume",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"freeBytes\":{\"type\":\"integer\",\"description\":\"FreeBytes\"},\"providerId\":{\"type\":\"string\",\"description\":\"ProviderId\"},\"totalBytes\":{\"type\":\"integer\",\"description\":\"TotalBytes\"},\"volumeId\":{\"type\":\"string\",\"description\":\"VolumeId\"},\"volumeKind\":{\"type\":\"string\",\"description\":\"VolumeKind\",\"enum\":[\"internal\",\"sd-card\",\"usb\",\"hozon\"]},\"volumeName\":{\"type\":\"string\",\"description\":\"VolumeName\"}},\"required\":[\"freeBytes\",\"providerId\",\"totalBytes\",\"volumeId\",\"volumeKind\",\"volumeName\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:move_entry:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:move-entry",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_move_entry",
+      "sourceKind": "action",
+      "sourceApiName": "move-entry",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"folderId\":{\"type\":\"string\",\"description\":\"FolderId\"},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"},\"volumeId\":{\"type\":\"string\",\"description\":\"VolumeId\"}},\"required\":[\"folderId\",\"objectToModifyParameter\",\"volumeId\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:register_source_provider:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:register-source-provider",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_register_source_provider",
+      "sourceKind": "action",
+      "sourceApiName": "register-source-provider",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"providerId\":{\"type\":\"string\",\"description\":\"ProviderId\"},\"providerKind\":{\"type\":\"string\",\"description\":\"ProviderKind\",\"enum\":[\"local-fs\",\"document-provider\",\"hozon\"]},\"providerName\":{\"type\":\"string\",\"description\":\"ProviderName\"},\"registeredAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"RegisteredAt\"}},\"required\":[\"providerId\",\"providerKind\",\"providerName\",\"registeredAt\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:rename_entry:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:rename-entry",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_rename_entry",
+      "sourceKind": "action",
+      "sourceApiName": "rename-entry",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"entryName\":{\"type\":\"string\",\"description\":\"EntryName\"},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"}},\"required\":[\"entryName\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:rename_folder:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:rename-folder",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_rename_folder",
+      "sourceKind": "action",
+      "sourceApiName": "rename-folder",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"folderName\":{\"type\":\"string\",\"description\":\"FolderName\"},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"}},\"required\":[\"folderName\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:restore_entry:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:restore-entry",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_restore_entry",
+      "sourceKind": "action",
+      "sourceApiName": "restore-entry",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"lifecycleState\":{\"type\":\"string\",\"description\":\"LifecycleState\",\"enum\":[\"active\"]},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"}},\"required\":[\"lifecycleState\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:restore_folder:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:restore-folder",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_restore_folder",
+      "sourceKind": "action",
+      "sourceApiName": "restore-folder",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"lifecycleState\":{\"type\":\"string\",\"description\":\"LifecycleState\",\"enum\":[\"active\"]},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"}},\"required\":[\"lifecycleState\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:revoke_grant:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:revoke-grant",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_revoke_grant",
+      "sourceKind": "action",
+      "sourceApiName": "revoke-grant",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"grantState\":{\"type\":\"string\",\"description\":\"GrantState\",\"enum\":[\"revoked\"]},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"},\"revokedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"RevokedAt\"}},\"required\":[\"grantState\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:trash_entry:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:trash-entry",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_trash_entry",
+      "sourceKind": "action",
+      "sourceApiName": "trash-entry",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"lifecycleState\":{\"type\":\"string\",\"description\":\"LifecycleState\",\"enum\":[\"trashed\"]},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"},\"trashedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"TrashedAt\"}},\"required\":[\"lifecycleState\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:trash_folder:action",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:trash-folder",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "fairu_trash_folder",
+      "sourceKind": "action",
+      "sourceApiName": "trash-folder",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"lifecycleState\":{\"type\":\"string\",\"description\":\"LifecycleState\",\"enum\":[\"trashed\"]},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"},\"trashedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"TrashedAt\"}},\"required\":[\"lifecycleState\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:run_duplicate_files:state",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:function:duplicateFiles",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "fairu.run_duplicate_files",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "duplicateFiles",
+      "direction": "output",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"},\"description\":\"duplicateFiles result\"}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:run_large_files:state",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:function:largeFiles",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "fairu.run_large_files",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "largeFiles",
+      "direction": "output",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"},\"description\":\"largeFiles result\"}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:run_list_folder:state",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:function:listFolder",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "fairu.run_list_folder",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "listFolder",
+      "direction": "output",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"},\"description\":\"listFolder result\"}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:run_list_subfolders:state",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:function:listSubfolders",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "fairu.run_list_subfolders",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "listSubfolders",
+      "direction": "output",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"},\"description\":\"listSubfolders result\"}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:ag-ui:run_trashed_entries:state",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:function:trashedEntries",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "fairu.run_trashed_entries",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "trashedEntries",
+      "direction": "output",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"},\"description\":\"trashedEntries result\"}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    }
+  ],
+  "a2UiMappings": [
+    {
+      "mappingId": "network.awai.fairu:a2ui:list_entry:List",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:object:Entry",
+      "surfaceId": "fairu-entry",
+      "componentType": "List",
+      "dataField": "fairu.list_entry",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "Entry",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:list_folder:List",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:object:Folder",
+      "surfaceId": "fairu-folder",
+      "componentType": "List",
+      "dataField": "fairu.list_folder",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "Folder",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:list_grant:List",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:object:Grant",
+      "surfaceId": "fairu-grant",
+      "componentType": "List",
+      "dataField": "fairu.list_grant",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "Grant",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:list_source_provider:List",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:object:SourceProvider",
+      "surfaceId": "fairu-source-provider",
+      "componentType": "List",
+      "dataField": "fairu.list_source_provider",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "SourceProvider",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:list_volume:List",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:object:Volume",
+      "surfaceId": "fairu-volume",
+      "componentType": "List",
+      "dataField": "fairu.list_volume",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "Volume",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:copy_entry:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:copy-entry",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.copy_entry",
+      "actionName": "fairu_copy_entry",
+      "sourceKind": "action",
+      "sourceApiName": "copy-entry",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"copiedFromEntryId\":{\"type\":\"string\",\"description\":\"CopiedFromEntryId\"},\"entryId\":{\"type\":\"string\",\"description\":\"EntryId\"},\"folderId\":{\"type\":\"string\",\"description\":\"FolderId\"},\"volumeId\":{\"type\":\"string\",\"description\":\"VolumeId\"}},\"required\":[\"copiedFromEntryId\",\"entryId\",\"folderId\",\"volumeId\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:create_folder:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:create-folder",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.create_folder",
+      "actionName": "fairu_create_folder",
+      "sourceKind": "action",
+      "sourceApiName": "create-folder",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"folderId\":{\"type\":\"string\",\"description\":\"FolderId\"},\"folderName\":{\"type\":\"string\",\"description\":\"FolderName\"},\"parentFolderId\":{\"type\":\"string\",\"description\":\"ParentFolderId\"},\"volumeId\":{\"type\":\"string\",\"description\":\"VolumeId\"}},\"required\":[\"folderId\",\"folderName\",\"volumeId\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:deactivate_source_provider:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:deactivate-source-provider",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.deactivate_source_provider",
+      "actionName": "fairu_deactivate_source_provider",
+      "sourceKind": "action",
+      "sourceApiName": "deactivate-source-provider",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"},\"providerActive\":{\"type\":\"boolean\",\"description\":\"ProviderActive\"}},\"required\":[\"objectToModifyParameter\",\"providerActive\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:delete_entry:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:delete-entry",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.delete_entry",
+      "actionName": "fairu_delete_entry",
+      "sourceKind": "action",
+      "sourceApiName": "delete-entry",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"objectToDeleteParameter\":{\"type\":\"object\",\"description\":\"Delete object\"}},\"required\":[\"objectToDeleteParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:delete_folder:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:delete-folder",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.delete_folder",
+      "actionName": "fairu_delete_folder",
+      "sourceKind": "action",
+      "sourceApiName": "delete-folder",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"objectToDeleteParameter\":{\"type\":\"object\",\"description\":\"Delete object\"}},\"required\":[\"objectToDeleteParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:eject_volume:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:eject-volume",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.eject_volume",
+      "actionName": "fairu_eject_volume",
+      "sourceKind": "action",
+      "sourceApiName": "eject-volume",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"mountState\":{\"type\":\"string\",\"description\":\"MountState\",\"enum\":[\"ejected\"]},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"}},\"required\":[\"mountState\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:grant_folder_access:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:grant-folder-access",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.grant_folder_access",
+      "actionName": "fairu_grant_folder_access",
+      "sourceKind": "action",
+      "sourceApiName": "grant-folder-access",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"accessLevel\":{\"type\":\"string\",\"description\":\"AccessLevel\",\"enum\":[\"read\",\"read-write\"]},\"expiresAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"ExpiresAt\"},\"folderId\":{\"type\":\"string\",\"description\":\"FolderId\"},\"grantId\":{\"type\":\"string\",\"description\":\"GrantId\"},\"granteeAppId\":{\"type\":\"string\",\"description\":\"GranteeAppId\"},\"issuedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"IssuedAt\"}},\"required\":[\"accessLevel\",\"expiresAt\",\"folderId\",\"grantId\",\"granteeAppId\",\"issuedAt\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:index_entry:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:index-entry",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.index_entry",
+      "actionName": "fairu_index_entry",
+      "sourceKind": "action",
+      "sourceApiName": "index-entry",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"category\":{\"type\":\"string\",\"description\":\"Category\",\"enum\":[\"image\",\"video\",\"audio\",\"document\",\"apk\",\"archive\",\"other\"]},\"contentSha256\":{\"type\":\"string\",\"description\":\"ContentSha256\"},\"entryId\":{\"type\":\"string\",\"description\":\"EntryId\"},\"entryName\":{\"type\":\"string\",\"description\":\"EntryName\"},\"folderId\":{\"type\":\"string\",\"description\":\"FolderId\"},\"hozonFileId\":{\"type\":\"string\",\"description\":\"HozonFileId\"},\"isHidden\":{\"type\":\"boolean\",\"description\":\"IsHidden\"},\"mimeType\":{\"type\":\"string\",\"description\":\"MimeType\"},\"modifiedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"ModifiedAt\"},\"sizeBytes\":{\"type\":\"integer\",\"description\":\"SizeBytes\"},\"volumeId\":{\"type\":\"string\",\"description\":\"VolumeId\"}},\"required\":[\"category\",\"contentSha256\",\"entryId\",\"entryName\",\"folderId\",\"isHidden\",\"mimeType\",\"modifiedAt\",\"sizeBytes\",\"volumeId\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:link_entry_to_hozon_file:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:link-entry-to-hozon-file",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.link_entry_to_hozon_file",
+      "actionName": "fairu_link_entry_to_hozon_file",
+      "sourceKind": "action",
+      "sourceApiName": "link-entry-to-hozon-file",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"hozonFileId\":{\"type\":\"string\",\"description\":\"HozonFileId\"},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"}},\"required\":[\"hozonFileId\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:mount_volume:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:mount-volume",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.mount_volume",
+      "actionName": "fairu_mount_volume",
+      "sourceKind": "action",
+      "sourceApiName": "mount-volume",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"freeBytes\":{\"type\":\"integer\",\"description\":\"FreeBytes\"},\"providerId\":{\"type\":\"string\",\"description\":\"ProviderId\"},\"totalBytes\":{\"type\":\"integer\",\"description\":\"TotalBytes\"},\"volumeId\":{\"type\":\"string\",\"description\":\"VolumeId\"},\"volumeKind\":{\"type\":\"string\",\"description\":\"VolumeKind\",\"enum\":[\"internal\",\"sd-card\",\"usb\",\"hozon\"]},\"volumeName\":{\"type\":\"string\",\"description\":\"VolumeName\"}},\"required\":[\"freeBytes\",\"providerId\",\"totalBytes\",\"volumeId\",\"volumeKind\",\"volumeName\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:move_entry:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:move-entry",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.move_entry",
+      "actionName": "fairu_move_entry",
+      "sourceKind": "action",
+      "sourceApiName": "move-entry",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"folderId\":{\"type\":\"string\",\"description\":\"FolderId\"},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"},\"volumeId\":{\"type\":\"string\",\"description\":\"VolumeId\"}},\"required\":[\"folderId\",\"objectToModifyParameter\",\"volumeId\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:register_source_provider:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:register-source-provider",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.register_source_provider",
+      "actionName": "fairu_register_source_provider",
+      "sourceKind": "action",
+      "sourceApiName": "register-source-provider",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"providerId\":{\"type\":\"string\",\"description\":\"ProviderId\"},\"providerKind\":{\"type\":\"string\",\"description\":\"ProviderKind\",\"enum\":[\"local-fs\",\"document-provider\",\"hozon\"]},\"providerName\":{\"type\":\"string\",\"description\":\"ProviderName\"},\"registeredAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"RegisteredAt\"}},\"required\":[\"providerId\",\"providerKind\",\"providerName\",\"registeredAt\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:rename_entry:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:rename-entry",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.rename_entry",
+      "actionName": "fairu_rename_entry",
+      "sourceKind": "action",
+      "sourceApiName": "rename-entry",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"entryName\":{\"type\":\"string\",\"description\":\"EntryName\"},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"}},\"required\":[\"entryName\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:rename_folder:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:rename-folder",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.rename_folder",
+      "actionName": "fairu_rename_folder",
+      "sourceKind": "action",
+      "sourceApiName": "rename-folder",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"folderName\":{\"type\":\"string\",\"description\":\"FolderName\"},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"}},\"required\":[\"folderName\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:restore_entry:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:restore-entry",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.restore_entry",
+      "actionName": "fairu_restore_entry",
+      "sourceKind": "action",
+      "sourceApiName": "restore-entry",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"lifecycleState\":{\"type\":\"string\",\"description\":\"LifecycleState\",\"enum\":[\"active\"]},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"}},\"required\":[\"lifecycleState\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:restore_folder:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:restore-folder",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.restore_folder",
+      "actionName": "fairu_restore_folder",
+      "sourceKind": "action",
+      "sourceApiName": "restore-folder",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"lifecycleState\":{\"type\":\"string\",\"description\":\"LifecycleState\",\"enum\":[\"active\"]},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"}},\"required\":[\"lifecycleState\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:revoke_grant:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:revoke-grant",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.revoke_grant",
+      "actionName": "fairu_revoke_grant",
+      "sourceKind": "action",
+      "sourceApiName": "revoke-grant",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"grantState\":{\"type\":\"string\",\"description\":\"GrantState\",\"enum\":[\"revoked\"]},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"},\"revokedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"RevokedAt\"}},\"required\":[\"grantState\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:trash_entry:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:trash-entry",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.trash_entry",
+      "actionName": "fairu_trash_entry",
+      "sourceKind": "action",
+      "sourceApiName": "trash-entry",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"lifecycleState\":{\"type\":\"string\",\"description\":\"LifecycleState\",\"enum\":[\"trashed\"]},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"},\"trashedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"TrashedAt\"}},\"required\":[\"lifecycleState\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:trash_folder:Button",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:action:trash-folder",
+      "surfaceId": "fairu-actions",
+      "componentType": "Button",
+      "dataField": "fairu.trash_folder",
+      "actionName": "fairu_trash_folder",
+      "sourceKind": "action",
+      "sourceApiName": "trash-folder",
+      "payloadSchema": "{\"type\":\"object\",\"properties\":{\"lifecycleState\":{\"type\":\"string\",\"description\":\"LifecycleState\",\"enum\":[\"trashed\"]},\"objectToModifyParameter\":{\"type\":\"object\",\"description\":\"Modify object\"},\"trashedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"TrashedAt\"}},\"required\":[\"lifecycleState\",\"objectToModifyParameter\"],\"additionalProperties\":false}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:run_duplicate_files:Text",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:function:duplicateFiles",
+      "surfaceId": "fairu-functions",
+      "componentType": "Text",
+      "dataField": "fairu.run_duplicate_files",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "duplicateFiles",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:run_large_files:Text",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:function:largeFiles",
+      "surfaceId": "fairu-functions",
+      "componentType": "Text",
+      "dataField": "fairu.run_large_files",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "largeFiles",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:run_list_folder:Text",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:function:listFolder",
+      "surfaceId": "fairu-functions",
+      "componentType": "Text",
+      "dataField": "fairu.run_list_folder",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "listFolder",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:run_list_subfolders:Text",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:function:listSubfolders",
+      "surfaceId": "fairu-functions",
+      "componentType": "Text",
+      "dataField": "fairu.run_list_subfolders",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "listSubfolders",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    },
+    {
+      "mappingId": "network.awai.fairu:a2ui:run_trashed_entries:Text",
+      "packageId": "network.awai.fairu",
+      "operationId": "network.awai.fairu:function:trashedEntries",
+      "surfaceId": "fairu-functions",
+      "componentType": "Text",
+      "dataField": "fairu.run_trashed_entries",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "trashedEntries",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/fairu.mts"
+    }
+  ],
+  "catalog": {
+    "source": "osdk/ontology.json",
+    "metadataSource": "osdk/ontology-metadata.json",
+    "objects": [
+      "Entry",
+      "Folder",
+      "Grant",
+      "SourceProvider",
+      "Volume"
+    ],
+    "actions": [
+      "copy-entry",
+      "create-folder",
+      "deactivate-source-provider",
+      "delete-entry",
+      "delete-folder",
+      "eject-volume",
+      "grant-folder-access",
+      "index-entry",
+      "link-entry-to-hozon-file",
+      "mount-volume",
+      "move-entry",
+      "register-source-provider",
+      "rename-entry",
+      "rename-folder",
+      "restore-entry",
+      "restore-folder",
+      "revoke-grant",
+      "trash-entry",
+      "trash-folder"
+    ],
+    "functions": [
+      "duplicateFiles",
+      "largeFiles",
+      "listFolder",
+      "listSubfolders",
+      "trashedEntries"
+    ],
+    "toolCount": 29,
+    "ontologyToolCount": 29,
+    "screenToolCount": 2
+  }
+}

@@ -1,0 +1,2215 @@
+{
+  "schema": "awai.app.operations.v1",
+  "appId": "network.awai.shashin",
+  "packageId": "network.awai.shashin",
+  "app": {
+    "appId": "network.awai.shashin",
+    "title": "Shashin",
+    "version": "0.1.0",
+    "description": "Photos: albums, people, favorites, edits and sharing on this device."
+  },
+  "screen": {
+    "id": "app",
+    "title": "Shashin",
+    "displayModes": [
+      "inline",
+      "fullscreen"
+    ],
+    "connectDomains": []
+  },
+  "operationsModule": "operations/shashin.mts",
+  "bridgeRegistration": {
+    "registry": "packages/itonami-mcp-app/apps.json",
+    "appId": "network.awai.shashin",
+    "prefix": "shashin",
+    "operations": "../../apps/shashin/operations/shashin.mts"
+  },
+  "operations": [
+    {
+      "name": "list_album",
+      "title": "Albumを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "albumId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_album_item",
+      "title": "Album Itemを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "albumItemId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_edit",
+      "title": "Editを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "editId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_face_group",
+      "title": "Personを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "faceGroupId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_face_tag",
+      "title": "Face Tagを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "faceTagId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_photo",
+      "title": "Photoを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "photoId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_photo_metadata",
+      "title": "Photo Metadataを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "metadataId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_share",
+      "title": "Shareを読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "shareId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_photo_to_album",
+      "title": "add-photo-to-album",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "albumItemId": {
+            "type": "string"
+          },
+          "albumId": {
+            "type": "string"
+          },
+          "photoId": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "addedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "albumItemId",
+          "albumId",
+          "photoId",
+          "position",
+          "addedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "apply_edit",
+      "title": "apply-edit",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "editId": {
+            "type": "string"
+          },
+          "photoId": {
+            "type": "string"
+          },
+          "editKind": {
+            "type": "string",
+            "enum": [
+              "orient",
+              "crop",
+              "filter",
+              "adjust"
+            ]
+          },
+          "rotationDegrees": {
+            "type": "integer"
+          },
+          "filterName": {
+            "type": "string"
+          },
+          "appliedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "editId",
+          "photoId",
+          "editKind",
+          "rotationDegrees",
+          "appliedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "correct_capture_date",
+      "title": "correct-capture-date",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToModifyParameter": {},
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dateSource": {
+            "type": "string",
+            "enum": [
+              "user"
+            ]
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "capturedAt",
+          "dateSource"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_album",
+      "title": "create-album",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "albumId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "albumId",
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_face_group",
+      "title": "create-face-group",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "faceGroupId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "faceGroupId",
+          "label"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_album",
+      "title": "delete-album",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {}
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_photo",
+      "title": "delete-photo",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {}
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "extract_photo_metadata",
+      "title": "extract-photo-metadata",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "metadataId": {
+            "type": "string"
+          },
+          "photoId": {
+            "type": "string"
+          },
+          "cameraMake": {
+            "type": "string"
+          },
+          "cameraModel": {
+            "type": "string"
+          },
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dateSource": {
+            "type": "string",
+            "enum": [
+              "exif",
+              "file-modified",
+              "fallback",
+              "user"
+            ]
+          },
+          "hasLocation": {
+            "type": "boolean"
+          },
+          "exifOrientation": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "metadataId",
+          "photoId",
+          "capturedAt",
+          "dateSource",
+          "hasLocation",
+          "exifOrientation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "favorite_photo",
+      "title": "favorite-photo",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToModifyParameter": {},
+          "isFavorite": {
+            "type": "boolean"
+          },
+          "favoritedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "isFavorite"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "flag_fallback_date",
+      "title": "flag-fallback-date",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToModifyParameter": {},
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dateSource": {
+            "type": "string",
+            "enum": [
+              "fallback"
+            ]
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "capturedAt",
+          "dateSource"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "hide_face_group",
+      "title": "hide-face-group",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToModifyParameter": {},
+          "isHidden": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "isHidden"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "import_photo",
+      "title": "import-photo",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "photoId": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "mediaKind": {
+            "type": "string",
+            "enum": [
+              "photo",
+              "video"
+            ]
+          },
+          "widthPx": {
+            "type": "integer"
+          },
+          "heightPx": {
+            "type": "integer"
+          },
+          "sizeBytes": {
+            "type": "integer"
+          },
+          "contentSha256": {
+            "type": "string"
+          },
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hozonFileId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "photoId",
+          "fileName",
+          "mimeType",
+          "mediaKind",
+          "widthPx",
+          "heightPx",
+          "sizeBytes",
+          "contentSha256",
+          "capturedAt",
+          "hozonFileId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "link_face_group_to_person",
+      "title": "link-face-group-to-person",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToModifyParameter": {},
+          "renrakusakiPersonId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "renrakusakiPersonId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_photo_from_album",
+      "title": "remove-photo-from-album",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {}
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "rename_album",
+      "title": "rename-album",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToModifyParameter": {},
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "restore_photo",
+      "title": "restore-photo",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToModifyParameter": {},
+          "lifecycleState": {
+            "type": "string",
+            "enum": [
+              "active"
+            ]
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "lifecycleState"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "revert_edit",
+      "title": "revert-edit",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToModifyParameter": {},
+          "editState": {
+            "type": "string",
+            "enum": [
+              "reverted"
+            ]
+          },
+          "revertedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "editState"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "revoke_share",
+      "title": "revoke-share",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToModifyParameter": {},
+          "shareState": {
+            "type": "string",
+            "enum": [
+              "revoked"
+            ]
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "shareState"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_album_cover",
+      "title": "set-album-cover",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToModifyParameter": {},
+          "coverPhotoId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "coverPhotoId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "share_album",
+      "title": "share-album",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "shareId": {
+            "type": "string"
+          },
+          "albumId": {
+            "type": "string"
+          },
+          "granteeKind": {
+            "type": "string",
+            "enum": [
+              "person",
+              "link"
+            ]
+          },
+          "granteePersonId": {
+            "type": "string"
+          },
+          "sharedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "consentReceiptId": {
+            "type": "string"
+          },
+          "consentScope": {
+            "type": "string",
+            "enum": [
+              "none",
+              "confirm",
+              "owner"
+            ]
+          },
+          "actor": {
+            "type": "string",
+            "enum": [
+              "user",
+              "agent"
+            ]
+          }
+        },
+        "required": [
+          "shareId",
+          "albumId",
+          "granteeKind",
+          "sharedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "share_photo",
+      "title": "share-photo",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "shareId": {
+            "type": "string"
+          },
+          "photoId": {
+            "type": "string"
+          },
+          "granteeKind": {
+            "type": "string",
+            "enum": [
+              "person",
+              "link"
+            ]
+          },
+          "granteePersonId": {
+            "type": "string"
+          },
+          "sharedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "consentReceiptId": {
+            "type": "string"
+          },
+          "consentScope": {
+            "type": "string",
+            "enum": [
+              "none",
+              "confirm",
+              "owner"
+            ]
+          },
+          "actor": {
+            "type": "string",
+            "enum": [
+              "user",
+              "agent"
+            ]
+          }
+        },
+        "required": [
+          "shareId",
+          "photoId",
+          "granteeKind",
+          "sharedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "tag_face",
+      "title": "tag-face",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "faceTagId": {
+            "type": "string"
+          },
+          "faceGroupId": {
+            "type": "string"
+          },
+          "photoId": {
+            "type": "string"
+          },
+          "confirmed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "faceTagId",
+          "faceGroupId",
+          "photoId",
+          "confirmed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "trash_photo",
+      "title": "trash-photo",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToModifyParameter": {},
+          "lifecycleState": {
+            "type": "string",
+            "enum": [
+              "trashed"
+            ]
+          },
+          "trashedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "lifecycleState"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "unfavorite_photo",
+      "title": "unfavorite-photo",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToModifyParameter": {},
+          "isFavorite": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "isFavorite"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "untag_face",
+      "title": "untag-face",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {}
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "album_contents",
+      "title": "Album Contents",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "albumId": {
+            "type": "string",
+            "description": "Album to open"
+          }
+        },
+        "required": [
+          "albumId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "favorite_photos",
+      "title": "Favorites",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "photos_by_date_range",
+      "title": "Photos by Date Range",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Exclusive end"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Inclusive start"
+          }
+        },
+        "required": [
+          "end",
+          "start"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "photos_of_contact",
+      "title": "Photos of a Contact",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "description": "renrakusaki Person primary key"
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "photos_of_person",
+      "title": "Photos of a Person",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "faceGroupId": {
+            "type": "string",
+            "description": "Person (face group)"
+          }
+        },
+        "required": [
+          "faceGroupId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "trashed_photos",
+      "title": "Trash",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "screenTools": [
+    {
+      "name": "get_state",
+      "title": "画面の状態を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "screen": "app"
+    },
+    {
+      "name": "put_state",
+      "title": "画面の状態を保存する",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "screen": "app"
+    }
+  ],
+  "mcpTools": [
+    {
+      "toolName": "shashin_list_album",
+      "operationId": "list_album",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_list_album_item",
+      "operationId": "list_album_item",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_list_edit",
+      "operationId": "list_edit",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_list_face_group",
+      "operationId": "list_face_group",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_list_face_tag",
+      "operationId": "list_face_tag",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_list_photo",
+      "operationId": "list_photo",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_list_photo_metadata",
+      "operationId": "list_photo_metadata",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_list_share",
+      "operationId": "list_share",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_add_photo_to_album",
+      "operationId": "add_photo_to_album",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_apply_edit",
+      "operationId": "apply_edit",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_correct_capture_date",
+      "operationId": "correct_capture_date",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_create_album",
+      "operationId": "create_album",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_create_face_group",
+      "operationId": "create_face_group",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_delete_album",
+      "operationId": "delete_album",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_delete_photo",
+      "operationId": "delete_photo",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_extract_photo_metadata",
+      "operationId": "extract_photo_metadata",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_favorite_photo",
+      "operationId": "favorite_photo",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_flag_fallback_date",
+      "operationId": "flag_fallback_date",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_hide_face_group",
+      "operationId": "hide_face_group",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_import_photo",
+      "operationId": "import_photo",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_link_face_group_to_person",
+      "operationId": "link_face_group_to_person",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_remove_photo_from_album",
+      "operationId": "remove_photo_from_album",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_rename_album",
+      "operationId": "rename_album",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_restore_photo",
+      "operationId": "restore_photo",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_revert_edit",
+      "operationId": "revert_edit",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_revoke_share",
+      "operationId": "revoke_share",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_set_album_cover",
+      "operationId": "set_album_cover",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_share_album",
+      "operationId": "share_album",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_share_photo",
+      "operationId": "share_photo",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_tag_face",
+      "operationId": "tag_face",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_trash_photo",
+      "operationId": "trash_photo",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_unfavorite_photo",
+      "operationId": "unfavorite_photo",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_untag_face",
+      "operationId": "untag_face",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_album_contents",
+      "operationId": "album_contents",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_favorite_photos",
+      "operationId": "favorite_photos",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_photos_by_date_range",
+      "operationId": "photos_by_date_range",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_photos_of_contact",
+      "operationId": "photos_of_contact",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_photos_of_person",
+      "operationId": "photos_of_person",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.shashin/app"
+    },
+    {
+      "toolName": "shashin_trashed_photos",
+      "operationId": "trashed_photos",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.shashin/app"
+    }
+  ],
+  "agUiMappings": [
+    {
+      "operationId": "list_album",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "list_album",
+      "sourceKind": "object",
+      "sourceApiName": "list_album",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_album_item",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "list_album_item",
+      "sourceKind": "object",
+      "sourceApiName": "list_album_item",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_edit",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "list_edit",
+      "sourceKind": "object",
+      "sourceApiName": "list_edit",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_face_group",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "list_face_group",
+      "sourceKind": "object",
+      "sourceApiName": "list_face_group",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_face_tag",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "list_face_tag",
+      "sourceKind": "object",
+      "sourceApiName": "list_face_tag",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_photo",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "list_photo",
+      "sourceKind": "object",
+      "sourceApiName": "list_photo",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_photo_metadata",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "list_photo_metadata",
+      "sourceKind": "object",
+      "sourceApiName": "list_photo_metadata",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_share",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "list_share",
+      "sourceKind": "object",
+      "sourceApiName": "list_share",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "add_photo_to_album",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "add_photo_to_album",
+      "sourceKind": "function",
+      "sourceApiName": "add_photo_to_album",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "apply_edit",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "apply_edit",
+      "sourceKind": "function",
+      "sourceApiName": "apply_edit",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "correct_capture_date",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "correct_capture_date",
+      "sourceKind": "function",
+      "sourceApiName": "correct_capture_date",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_album",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "create_album",
+      "sourceKind": "function",
+      "sourceApiName": "create_album",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_face_group",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "create_face_group",
+      "sourceKind": "function",
+      "sourceApiName": "create_face_group",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "delete_album",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "delete_album",
+      "sourceKind": "function",
+      "sourceApiName": "delete_album",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "delete_photo",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "delete_photo",
+      "sourceKind": "function",
+      "sourceApiName": "delete_photo",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "extract_photo_metadata",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "extract_photo_metadata",
+      "sourceKind": "function",
+      "sourceApiName": "extract_photo_metadata",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "favorite_photo",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "favorite_photo",
+      "sourceKind": "function",
+      "sourceApiName": "favorite_photo",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "flag_fallback_date",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "flag_fallback_date",
+      "sourceKind": "function",
+      "sourceApiName": "flag_fallback_date",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "hide_face_group",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "hide_face_group",
+      "sourceKind": "function",
+      "sourceApiName": "hide_face_group",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "import_photo",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "import_photo",
+      "sourceKind": "function",
+      "sourceApiName": "import_photo",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "link_face_group_to_person",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "link_face_group_to_person",
+      "sourceKind": "function",
+      "sourceApiName": "link_face_group_to_person",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "remove_photo_from_album",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "remove_photo_from_album",
+      "sourceKind": "function",
+      "sourceApiName": "remove_photo_from_album",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "rename_album",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "rename_album",
+      "sourceKind": "function",
+      "sourceApiName": "rename_album",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "restore_photo",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "restore_photo",
+      "sourceKind": "function",
+      "sourceApiName": "restore_photo",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "revert_edit",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "revert_edit",
+      "sourceKind": "function",
+      "sourceApiName": "revert_edit",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "revoke_share",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "revoke_share",
+      "sourceKind": "function",
+      "sourceApiName": "revoke_share",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "set_album_cover",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "set_album_cover",
+      "sourceKind": "function",
+      "sourceApiName": "set_album_cover",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "share_album",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "share_album",
+      "sourceKind": "function",
+      "sourceApiName": "share_album",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "share_photo",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "share_photo",
+      "sourceKind": "function",
+      "sourceApiName": "share_photo",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "tag_face",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "tag_face",
+      "sourceKind": "function",
+      "sourceApiName": "tag_face",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "trash_photo",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "trash_photo",
+      "sourceKind": "function",
+      "sourceApiName": "trash_photo",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "unfavorite_photo",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "unfavorite_photo",
+      "sourceKind": "function",
+      "sourceApiName": "unfavorite_photo",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "untag_face",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "untag_face",
+      "sourceKind": "function",
+      "sourceApiName": "untag_face",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "album_contents",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "album_contents",
+      "sourceKind": "function",
+      "sourceApiName": "album_contents",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "favorite_photos",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "favorite_photos",
+      "sourceKind": "function",
+      "sourceApiName": "favorite_photos",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "photos_by_date_range",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "photos_by_date_range",
+      "sourceKind": "function",
+      "sourceApiName": "photos_by_date_range",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "photos_of_contact",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "photos_of_contact",
+      "sourceKind": "function",
+      "sourceApiName": "photos_of_contact",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "photos_of_person",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "photos_of_person",
+      "sourceKind": "function",
+      "sourceApiName": "photos_of_person",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "trashed_photos",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "trashed_photos",
+      "sourceKind": "function",
+      "sourceApiName": "trashed_photos",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    }
+  ],
+  "a2UiMappings": [
+    {
+      "operationId": "list_album",
+      "surfaceId": "shashin-album",
+      "componentType": "List",
+      "dataField": "album",
+      "sourceKind": "object",
+      "sourceApiName": "list_album",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_album_item",
+      "surfaceId": "shashin-album-item",
+      "componentType": "List",
+      "dataField": "album_item",
+      "sourceKind": "object",
+      "sourceApiName": "list_album_item",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_edit",
+      "surfaceId": "shashin-edit",
+      "componentType": "List",
+      "dataField": "edit",
+      "sourceKind": "object",
+      "sourceApiName": "list_edit",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_face_group",
+      "surfaceId": "shashin-face-group",
+      "componentType": "List",
+      "dataField": "face_group",
+      "sourceKind": "object",
+      "sourceApiName": "list_face_group",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_face_tag",
+      "surfaceId": "shashin-face-tag",
+      "componentType": "List",
+      "dataField": "face_tag",
+      "sourceKind": "object",
+      "sourceApiName": "list_face_tag",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_photo",
+      "surfaceId": "shashin-photo",
+      "componentType": "List",
+      "dataField": "photo",
+      "sourceKind": "object",
+      "sourceApiName": "list_photo",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_photo_metadata",
+      "surfaceId": "shashin-photo-metadata",
+      "componentType": "List",
+      "dataField": "photo_metadata",
+      "sourceKind": "object",
+      "sourceApiName": "list_photo_metadata",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_share",
+      "surfaceId": "shashin-share",
+      "componentType": "List",
+      "dataField": "share",
+      "sourceKind": "object",
+      "sourceApiName": "list_share",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "add_photo_to_album",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "add_photo_to_album",
+      "actionName": "add_photo_to_album",
+      "sourceKind": "action",
+      "sourceApiName": "add_photo_to_album",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "apply_edit",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "apply_edit",
+      "actionName": "apply_edit",
+      "sourceKind": "action",
+      "sourceApiName": "apply_edit",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "correct_capture_date",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "correct_capture_date",
+      "actionName": "correct_capture_date",
+      "sourceKind": "action",
+      "sourceApiName": "correct_capture_date",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_album",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "create_album",
+      "actionName": "create_album",
+      "sourceKind": "action",
+      "sourceApiName": "create_album",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_face_group",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "create_face_group",
+      "actionName": "create_face_group",
+      "sourceKind": "action",
+      "sourceApiName": "create_face_group",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "delete_album",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "delete_album",
+      "actionName": "delete_album",
+      "sourceKind": "action",
+      "sourceApiName": "delete_album",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "delete_photo",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "delete_photo",
+      "actionName": "delete_photo",
+      "sourceKind": "action",
+      "sourceApiName": "delete_photo",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "extract_photo_metadata",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "extract_photo_metadata",
+      "actionName": "extract_photo_metadata",
+      "sourceKind": "action",
+      "sourceApiName": "extract_photo_metadata",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "favorite_photo",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "favorite_photo",
+      "actionName": "favorite_photo",
+      "sourceKind": "action",
+      "sourceApiName": "favorite_photo",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "flag_fallback_date",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "flag_fallback_date",
+      "actionName": "flag_fallback_date",
+      "sourceKind": "action",
+      "sourceApiName": "flag_fallback_date",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "hide_face_group",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "hide_face_group",
+      "actionName": "hide_face_group",
+      "sourceKind": "action",
+      "sourceApiName": "hide_face_group",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "import_photo",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "import_photo",
+      "actionName": "import_photo",
+      "sourceKind": "action",
+      "sourceApiName": "import_photo",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "link_face_group_to_person",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "link_face_group_to_person",
+      "actionName": "link_face_group_to_person",
+      "sourceKind": "action",
+      "sourceApiName": "link_face_group_to_person",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "remove_photo_from_album",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "remove_photo_from_album",
+      "actionName": "remove_photo_from_album",
+      "sourceKind": "action",
+      "sourceApiName": "remove_photo_from_album",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "rename_album",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "rename_album",
+      "actionName": "rename_album",
+      "sourceKind": "action",
+      "sourceApiName": "rename_album",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "restore_photo",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "restore_photo",
+      "actionName": "restore_photo",
+      "sourceKind": "action",
+      "sourceApiName": "restore_photo",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "revert_edit",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "revert_edit",
+      "actionName": "revert_edit",
+      "sourceKind": "action",
+      "sourceApiName": "revert_edit",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "revoke_share",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "revoke_share",
+      "actionName": "revoke_share",
+      "sourceKind": "action",
+      "sourceApiName": "revoke_share",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "set_album_cover",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "set_album_cover",
+      "actionName": "set_album_cover",
+      "sourceKind": "action",
+      "sourceApiName": "set_album_cover",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "share_album",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "share_album",
+      "actionName": "share_album",
+      "sourceKind": "action",
+      "sourceApiName": "share_album",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "share_photo",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "share_photo",
+      "actionName": "share_photo",
+      "sourceKind": "action",
+      "sourceApiName": "share_photo",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "tag_face",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "tag_face",
+      "actionName": "tag_face",
+      "sourceKind": "action",
+      "sourceApiName": "tag_face",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "trash_photo",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "trash_photo",
+      "actionName": "trash_photo",
+      "sourceKind": "action",
+      "sourceApiName": "trash_photo",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "unfavorite_photo",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "unfavorite_photo",
+      "actionName": "unfavorite_photo",
+      "sourceKind": "action",
+      "sourceApiName": "unfavorite_photo",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "untag_face",
+      "surfaceId": "shashin-actions",
+      "componentType": "Button",
+      "dataField": "untag_face",
+      "actionName": "untag_face",
+      "sourceKind": "action",
+      "sourceApiName": "untag_face",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "album_contents",
+      "surfaceId": "shashin-functions",
+      "componentType": "Text",
+      "dataField": "album_contents",
+      "sourceKind": "function",
+      "sourceApiName": "album_contents",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "favorite_photos",
+      "surfaceId": "shashin-functions",
+      "componentType": "Text",
+      "dataField": "favorite_photos",
+      "sourceKind": "function",
+      "sourceApiName": "favorite_photos",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "photos_by_date_range",
+      "surfaceId": "shashin-functions",
+      "componentType": "Text",
+      "dataField": "photos_by_date_range",
+      "sourceKind": "function",
+      "sourceApiName": "photos_by_date_range",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "photos_of_contact",
+      "surfaceId": "shashin-functions",
+      "componentType": "Text",
+      "dataField": "photos_of_contact",
+      "sourceKind": "function",
+      "sourceApiName": "photos_of_contact",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "photos_of_person",
+      "surfaceId": "shashin-functions",
+      "componentType": "Text",
+      "dataField": "photos_of_person",
+      "sourceKind": "function",
+      "sourceApiName": "photos_of_person",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "trashed_photos",
+      "surfaceId": "shashin-functions",
+      "componentType": "Text",
+      "dataField": "trashed_photos",
+      "sourceKind": "function",
+      "sourceApiName": "trashed_photos",
+      "mappingStatus": "implemented"
+    }
+  ],
+  "catalog": {
+    "source": "osdk/ontology.json",
+    "objects": [
+      "Album",
+      "AlbumItem",
+      "Edit",
+      "FaceGroup",
+      "FaceTag",
+      "Photo",
+      "PhotoMetadata",
+      "Share"
+    ],
+    "actions": [
+      "add-photo-to-album",
+      "apply-edit",
+      "correct-capture-date",
+      "create-album",
+      "create-face-group",
+      "delete-album",
+      "delete-photo",
+      "extract-photo-metadata",
+      "favorite-photo",
+      "flag-fallback-date",
+      "hide-face-group",
+      "import-photo",
+      "link-face-group-to-person",
+      "remove-photo-from-album",
+      "rename-album",
+      "restore-photo",
+      "revert-edit",
+      "revoke-share",
+      "set-album-cover",
+      "share-album",
+      "share-photo",
+      "tag-face",
+      "trash-photo",
+      "unfavorite-photo",
+      "untag-face"
+    ],
+    "functions": [
+      "albumContents",
+      "favoritePhotos",
+      "photosByDateRange",
+      "photosOfContact",
+      "photosOfPerson",
+      "trashedPhotos"
+    ],
+    "toolCount": 39
+  },
+  "sourceSha256": "3138507567ec0858067243b9be1c66e103a9e454fbd34e25fbefe27dee533cad"
+}

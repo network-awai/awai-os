@@ -101,7 +101,7 @@ export function mapAgUiModule(
     return {
       ...base,
       mappingId: `${mod.app.appId}:ag-ui:${operation.name}:action`,
-      eventName: "TOOL_CALL_START",
+      eventName: "ACTION_REQUEST",
       stateField: "",
       actionName: `${prefix}_${operation.name}`,
       direction: "action" as const,
@@ -137,7 +137,7 @@ export function buildAgUiActionEvents(
 ): AgUiEvent[] {
   const name = `${prefix}_${operationName}`;
   return [
-    { type: "TOOL_CALL_START", timestamp, toolCallId, toolCallName: name },
+    { type: "ACTION_REQUEST", timestamp, toolCallId, toolCallName: name },
     { type: "TOOL_CALL_ARGS", timestamp, toolCallId, delta: JSON.stringify(argumentsValue) },
     { type: "TOOL_CALL_END", timestamp, toolCallId },
   ];
@@ -179,8 +179,8 @@ export function validateAgUiEvent(event: AgUiEvent): string[] {
   if (!AG_UI_EVENT_TYPES.has(event.type)) errors.push(`unknown AG-UI event type: ${event.type}`);
   if (event.timestamp !== undefined && !Number.isSafeInteger(event.timestamp)) errors.push("AG-UI timestamp must be a safe integer");
   switch (event.type) {
-    case "TOOL_CALL_START":
-      if (typeof event.toolCallId !== "string" || typeof event.toolCallName !== "string") errors.push("TOOL_CALL_START requires toolCallId and toolCallName");
+    case "ACTION_REQUEST":
+      if (typeof event.toolCallId !== "string" || typeof event.toolCallName !== "string") errors.push("ACTION_REQUEST requires toolCallId and toolCallName");
       break;
     case "TOOL_CALL_ARGS":
       if (typeof event.toolCallId !== "string" || typeof event.delta !== "string") errors.push("TOOL_CALL_ARGS requires toolCallId and delta");
@@ -217,7 +217,7 @@ export function validateAgUiEvent(event: AgUiEvent): string[] {
 
 const AG_UI_EVENT_TYPES = new Set([
   "TEXT_MESSAGE_START", "TEXT_MESSAGE_CONTENT", "TEXT_MESSAGE_END", "TEXT_MESSAGE_CHUNK",
-  "TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END", "TOOL_CALL_CHUNK", "TOOL_CALL_RESULT",
+  "ACTION_REQUEST", "TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END", "TOOL_CALL_CHUNK", "TOOL_CALL_RESULT",
   "STATE_SNAPSHOT", "STATE_DELTA", "MESSAGES_SNAPSHOT", "ACTIVITY_SNAPSHOT", "ACTIVITY_DELTA",
   "RAW", "CUSTOM", "RUN_STARTED", "RUN_FINISHED", "RUN_ERROR", "STEP_STARTED", "STEP_FINISHED",
   "REASONING_START", "REASONING_MESSAGE_START", "REASONING_MESSAGE_CONTENT", "REASONING_MESSAGE_END",

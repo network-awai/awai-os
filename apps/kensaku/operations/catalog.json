@@ -1,0 +1,596 @@
+{
+  "schema": "awai.app.operations-catalog.v1",
+  "appId": "network.awai.kensaku",
+  "ontology": {
+    "source": "osdk/ontology.json",
+    "metadataSource": "osdk/ontology-metadata.json"
+  },
+  "objects": [
+    {
+      "apiName": "Document",
+      "key": "Document",
+      "displayName": "Document",
+      "pluralDisplayName": "",
+      "primaryKey": "documentId",
+      "titleProperty": "title",
+      "properties": [
+        "documentId",
+        "title",
+        "sourceUri",
+        "contentHash",
+        "wordCount",
+        "isIndexed",
+        "indexedAt",
+        "queryId",
+        "indexId",
+        "signalId",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "apiName": "RankingSignal",
+      "key": "RankingSignal",
+      "displayName": "Ranking Signal",
+      "pluralDisplayName": "",
+      "primaryKey": "signalId",
+      "titleProperty": null,
+      "properties": [
+        "signalId",
+        "signalType",
+        "weight",
+        "isActive",
+        "targetDocumentId",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "apiName": "SearchHistory",
+      "key": "SearchHistory",
+      "displayName": "Search History",
+      "pluralDisplayName": "",
+      "primaryKey": "historyId",
+      "titleProperty": null,
+      "properties": [
+        "historyId",
+        "sessionLabel",
+        "entryCount",
+        "isPinned",
+        "startedAt",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "apiName": "SearchIndex",
+      "key": "SearchIndex",
+      "displayName": "Search Index",
+      "pluralDisplayName": "",
+      "primaryKey": "indexId",
+      "titleProperty": null,
+      "properties": [
+        "indexId",
+        "indexName",
+        "documentCount",
+        "vectorDimension",
+        "isLive",
+        "lastReindexedAt",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "apiName": "SearchPath",
+      "key": "SearchPath",
+      "displayName": "Search Path",
+      "pluralDisplayName": "",
+      "primaryKey": "pathId",
+      "titleProperty": "pathName",
+      "properties": [
+        "pathId",
+        "pathName",
+        "pathExpression",
+        "hopCount",
+        "isWasmBacked",
+        "compiledAt",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "apiName": "SearchQuery",
+      "key": "SearchQuery",
+      "displayName": "Search Query",
+      "pluralDisplayName": "",
+      "primaryKey": "queryId",
+      "titleProperty": "queryText",
+      "properties": [
+        "queryId",
+        "queryText",
+        "filterExpression",
+        "resultCount",
+        "executionTimeMs",
+        "isCached",
+        "historyId",
+        "pathId",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "apiName": "create-search-query",
+      "key": "create-search-query",
+      "displayName": "Create Search Query",
+      "description": "Creates a new search query record with the provided text and optional filters.",
+      "objectType": "SearchQuery",
+      "parameters": {
+        "canonicalTargetId": {
+          "type": "string",
+          "description": "CanonicalTargetId"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CreatedAt"
+        },
+        "egressPermitted": {
+          "type": "boolean",
+          "description": "EgressPermitted"
+        },
+        "executionMode": {
+          "type": "string",
+          "description": "ExecutionMode"
+        },
+        "executionTimeMs": {
+          "type": "number",
+          "description": "ExecutionTimeMs"
+        },
+        "filterExpression": {
+          "type": "string",
+          "description": "FilterExpression"
+        },
+        "governanceStatus": {
+          "type": "string",
+          "description": "GovernanceStatus"
+        },
+        "historyId": {
+          "type": "string",
+          "description": "HistoryId"
+        },
+        "isCached": {
+          "type": "boolean",
+          "description": "IsCached"
+        },
+        "ontologyVerificationState": {
+          "type": "string",
+          "description": "OntologyVerificationState"
+        },
+        "pathId": {
+          "type": "string",
+          "description": "PathId"
+        },
+        "queryId": {
+          "type": "string",
+          "description": "QueryId"
+        },
+        "queryText": {
+          "type": "string",
+          "description": "QueryText"
+        },
+        "repositoryAnchorId": {
+          "type": "string",
+          "description": "RepositoryAnchorId"
+        },
+        "resultCount": {
+          "type": "integer",
+          "description": "ResultCount"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UpdatedAt"
+        },
+        "validationDigest": {
+          "type": "string",
+          "description": "ValidationDigest"
+        }
+      },
+      "required": [
+        "createdAt",
+        "egressPermitted",
+        "executionMode",
+        "filterExpression",
+        "governanceStatus",
+        "queryId",
+        "queryText",
+        "resultCount",
+        "validationDigest"
+      ]
+    },
+    {
+      "apiName": "define-search-path",
+      "key": "define-search-path",
+      "displayName": "Define Search Path",
+      "description": "Creates a new search path definition with an aiueos path expression and optional WASM compilation.",
+      "objectType": "SearchPath",
+      "parameters": {
+        "canonicalTargetId": {
+          "type": "string",
+          "description": "CanonicalTargetId"
+        },
+        "compiledAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CompiledAt"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CreatedAt"
+        },
+        "egressPermitted": {
+          "type": "boolean",
+          "description": "EgressPermitted"
+        },
+        "executionMode": {
+          "type": "string",
+          "description": "ExecutionMode"
+        },
+        "governanceStatus": {
+          "type": "string",
+          "description": "GovernanceStatus"
+        },
+        "hopCount": {
+          "type": "integer",
+          "description": "HopCount"
+        },
+        "isWasmBacked": {
+          "type": "boolean",
+          "description": "IsWasmBacked"
+        },
+        "ontologyVerificationState": {
+          "type": "string",
+          "description": "OntologyVerificationState"
+        },
+        "pathExpression": {
+          "type": "string",
+          "description": "PathExpression"
+        },
+        "pathId": {
+          "type": "string",
+          "description": "PathId"
+        },
+        "pathName": {
+          "type": "string",
+          "description": "PathName"
+        },
+        "repositoryAnchorId": {
+          "type": "string",
+          "description": "RepositoryAnchorId"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UpdatedAt"
+        },
+        "validationDigest": {
+          "type": "string",
+          "description": "ValidationDigest"
+        }
+      },
+      "required": [
+        "createdAt",
+        "egressPermitted",
+        "executionMode",
+        "governanceStatus",
+        "hopCount",
+        "pathExpression",
+        "pathId",
+        "pathName",
+        "validationDigest"
+      ]
+    },
+    {
+      "apiName": "delete-search-history",
+      "key": "delete-search-history",
+      "displayName": "Delete Search History",
+      "description": "Removes a search history session record and all associated history entries.",
+      "objectType": "SearchHistory",
+      "parameters": {
+        "canonicalTargetId": {
+          "type": "string",
+          "description": "CanonicalTargetId"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CreatedAt"
+        },
+        "egressPermitted": {
+          "type": "boolean",
+          "description": "EgressPermitted"
+        },
+        "entryCount": {
+          "type": "integer",
+          "description": "EntryCount"
+        },
+        "executionMode": {
+          "type": "string",
+          "description": "ExecutionMode"
+        },
+        "governanceStatus": {
+          "type": "string",
+          "description": "GovernanceStatus"
+        },
+        "historyId": {
+          "type": "string",
+          "description": "HistoryId"
+        },
+        "isPinned": {
+          "type": "boolean",
+          "description": "IsPinned"
+        },
+        "ontologyVerificationState": {
+          "type": "string",
+          "description": "OntologyVerificationState"
+        },
+        "repositoryAnchorId": {
+          "type": "string",
+          "description": "RepositoryAnchorId"
+        },
+        "sessionLabel": {
+          "type": "string",
+          "description": "SessionLabel"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "StartedAt"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UpdatedAt"
+        },
+        "validationDigest": {
+          "type": "string",
+          "description": "ValidationDigest"
+        }
+      },
+      "required": [
+        "createdAt",
+        "egressPermitted",
+        "entryCount",
+        "executionMode",
+        "governanceStatus",
+        "historyId",
+        "isPinned",
+        "sessionLabel",
+        "validationDigest"
+      ]
+    },
+    {
+      "apiName": "index-document",
+      "key": "index-document",
+      "displayName": "Index Document",
+      "description": "Indexes a document into the active search index, computing embeddings and updating the content hash.",
+      "objectType": "Document",
+      "parameters": {
+        "canonicalTargetId": {
+          "type": "string",
+          "description": "CanonicalTargetId"
+        },
+        "contentHash": {
+          "type": "string",
+          "description": "ContentHash"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CreatedAt"
+        },
+        "documentId": {
+          "type": "string",
+          "description": "DocumentId"
+        },
+        "egressPermitted": {
+          "type": "boolean",
+          "description": "EgressPermitted"
+        },
+        "executionMode": {
+          "type": "string",
+          "description": "ExecutionMode"
+        },
+        "governanceStatus": {
+          "type": "string",
+          "description": "GovernanceStatus"
+        },
+        "indexId": {
+          "type": "string",
+          "description": "IndexId"
+        },
+        "indexedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "IndexedAt"
+        },
+        "isIndexed": {
+          "type": "boolean",
+          "description": "IsIndexed"
+        },
+        "ontologyVerificationState": {
+          "type": "string",
+          "description": "OntologyVerificationState"
+        },
+        "queryId": {
+          "type": "string",
+          "description": "QueryId"
+        },
+        "repositoryAnchorId": {
+          "type": "string",
+          "description": "RepositoryAnchorId"
+        },
+        "signalId": {
+          "type": "string",
+          "description": "SignalId"
+        },
+        "sourceUri": {
+          "type": "string",
+          "description": "SourceUri"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UpdatedAt"
+        },
+        "validationDigest": {
+          "type": "string",
+          "description": "ValidationDigest"
+        },
+        "wordCount": {
+          "type": "integer",
+          "description": "WordCount"
+        }
+      },
+      "required": [
+        "contentHash",
+        "createdAt",
+        "documentId",
+        "egressPermitted",
+        "executionMode",
+        "governanceStatus",
+        "sourceUri",
+        "title",
+        "validationDigest"
+      ]
+    },
+    {
+      "apiName": "update-ranking-signal",
+      "key": "update-ranking-signal",
+      "displayName": "Update Ranking Signal",
+      "description": "Updates the weight or activation state of an existing ranking signal.",
+      "objectType": "RankingSignal",
+      "parameters": {
+        "canonicalTargetId": {
+          "type": "string",
+          "description": "CanonicalTargetId"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CreatedAt"
+        },
+        "egressPermitted": {
+          "type": "boolean",
+          "description": "EgressPermitted"
+        },
+        "executionMode": {
+          "type": "string",
+          "description": "ExecutionMode"
+        },
+        "governanceStatus": {
+          "type": "string",
+          "description": "GovernanceStatus"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "IsActive"
+        },
+        "ontologyVerificationState": {
+          "type": "string",
+          "description": "OntologyVerificationState"
+        },
+        "repositoryAnchorId": {
+          "type": "string",
+          "description": "RepositoryAnchorId"
+        },
+        "signalId": {
+          "type": "string",
+          "description": "SignalId"
+        },
+        "signalType": {
+          "type": "string",
+          "description": "SignalType"
+        },
+        "targetDocumentId": {
+          "type": "string",
+          "description": "TargetDocumentId"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UpdatedAt"
+        },
+        "validationDigest": {
+          "type": "string",
+          "description": "ValidationDigest"
+        },
+        "weight": {
+          "type": "number",
+          "description": "Weight"
+        }
+      },
+      "required": [
+        "createdAt",
+        "egressPermitted",
+        "executionMode",
+        "governanceStatus",
+        "isActive",
+        "signalId",
+        "signalType",
+        "validationDigest",
+        "weight"
+      ]
+    }
+  ],
+  "functions": []
+}

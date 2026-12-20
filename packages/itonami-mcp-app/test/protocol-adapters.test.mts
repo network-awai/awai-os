@@ -37,7 +37,7 @@ test("AG-UI adapter pins 1.0 and maps operations to state, tools, and actions", 
   const mappings = mapAgUiModule(fixtureModule, "operations.mts", "fixture");
   assert.deepEqual(mappings.map((mapping) => [mapping.eventName, mapping.direction, mapping.mappingStatus]), [
     ["STATE_SNAPSHOT", "state", "implemented"],
-    ["TOOL_CALL_START", "action", "implemented"],
+    ["ACTION_REQUEST", "action", "implemented"],
   ]);
   assert.deepEqual(buildAgUiTools(fixtureModule, "fixture").map((tool) => tool.name), ["fixture_read_state", "fixture_write_state"]);
   const snapshot = buildAgUiStateSnapshot("fixture.app", { value: "ready" }, 1);
@@ -58,7 +58,7 @@ test("A2UI adapter pins 1.0 and emits valid surfaces, data updates, and actions"
   assert.equal(A2UI_PROTOCOL_VERSION, "1.0");
   const mappings = mapA2UiModule(fixtureModule, "operations.mts", "fixture");
   assert.deepEqual(mappings.map((mapping) => [mapping.componentType, mapping.actionName, mapping.mappingStatus]), [
-    ["Text", "", "implemented"],
+    ["List", "", "implemented"],
     ["Button", "fixture_write_state", "implemented"],
   ]);
   const surface = buildA2UiSurface(fixtureModule, "fixture");
@@ -77,7 +77,7 @@ test("A2UI adapter pins 1.0 and emits valid surfaces, data updates, and actions"
 test("the adapters reject malformed protocol envelopes before they reach a host", () => {
   assert.ok(validateAgUiEvent({ type: "STATE_SNAPSHOT" }).length > 0);
   assert.ok(validateAgUiEvent({ type: "STATE_DELTA", delta: [{ op: "unknown", path: "/x" }] }).length > 0);
-  assert.ok(validateAgUiEvent({ type: "TOOL_CALL_START", toolCallId: "c1" }).length > 0);
+  assert.ok(validateAgUiEvent({ type: "ACTION_REQUEST", toolCallId: "c1" }).length > 0);
   assert.ok(validateA2UiMessage({ version: "0.9", createSurface: { surfaceId: "x" } }).length > 0);
   assert.ok(validateA2UiMessage({ version: "1.0", updateComponents: { surfaceId: "x", components: [{ id: "root", component: "Surface" }] } }).length > 0);
   assert.ok(validateA2UiMessage({ version: "1.0", action: { name: "submit" } }).length > 0);

@@ -80,12 +80,13 @@ export function mapA2UiModule(
       evidencePath,
     };
     if (operation.readOnly) {
+      const isFunction = operation.sourceKind === "function";
       return {
         ...base,
-        mappingId: `${mod.app.appId}:a2ui:${operation.name}:Text`,
-        componentType: "Text",
+        mappingId: `${mod.app.appId}:a2ui:${operation.name}:${isFunction ? "Text" : "List"}`,
+        componentType: isFunction ? "Text" : "List",
         actionName: "",
-        sourceKind: "function" as const,
+        sourceKind: isFunction ? "function" as const : "object" as const,
       };
     }
     return {
@@ -110,7 +111,12 @@ export function buildA2UiSurface(
     const id = `op_${index}`;
     const field = `${prefix}.${operation.name}`;
     if (operation.readOnly) {
-      components.push({ id, component: "Text", text: { "@path": `/${field}` } });
+      if (operation.sourceKind === "function") {
+        components.push({ id, component: "Text", text: { "@path": `/${field}` } });
+      } else {
+        components.push({ id, component: "List", children: { componentId: `${id}_item`, path: `/${field}` } });
+        components.push({ id: `${id}_item`, component: "Text", text: { "@path": `/${field}` } });
+      }
     } else {
       const labelId = `op_${index}_label`;
       components.push(
@@ -125,6 +131,7 @@ export function buildA2UiSurface(
       );
     }
     children.push(id);
+    if (operation.readOnly && operation.sourceKind !== "function") children.push(`${id}_item`);
   });
   components.unshift({ id: "root", component: "Column", children });
   return [

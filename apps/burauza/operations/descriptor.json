@@ -1,0 +1,1033 @@
+{
+  "schema": "awai.app.operations.v1",
+  "appId": "network.awai.burauza",
+  "packageId": "network.awai.burauza",
+  "app": {
+    "appId": "network.awai.burauza",
+    "title": "Burauza",
+    "version": "0.1.0",
+    "description": "Burauza browser workspace. Tabs, bookmarks, history and downloads stay on this device."
+  },
+  "screen": {
+    "id": "app",
+    "title": "Burauza",
+    "displayModes": [
+      "inline",
+      "fullscreen"
+    ],
+    "connectDomains": []
+  },
+  "operationsModule": "operations/burauza.mts",
+  "bridgeRegistration": {
+    "registry": "packages/itonami-mcp-app/apps.json",
+    "appId": "network.awai.burauza",
+    "prefix": "burauza",
+    "operations": "../../apps/burauza/operations/burauza.mts"
+  },
+  "operations": [
+    {
+      "name": "list_browsing-session",
+      "title": "BrowsingSession を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_browser-tab",
+      "title": "BrowserTab を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_bookmark",
+      "title": "Bookmark を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_bookmark-folder",
+      "title": "BookmarkFolder を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_download-artifact",
+      "title": "DownloadArtifact を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_browsing-history-entry",
+      "title": "BrowsingHistoryEntry を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_browsing_session",
+      "title": "Create Browsing Session",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deviceType": {
+            "type": "string"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "historyEntryId": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "totalTabCount": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "egressPermitted",
+          "endedAt",
+          "executionMode",
+          "governanceStatus",
+          "isActive",
+          "sessionId",
+          "startedAt",
+          "validationDigest"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "close_browsing_session",
+      "title": "Close Browsing Session",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deviceType": {
+            "type": "string"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "historyEntryId": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "totalTabCount": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "egressPermitted",
+          "endedAt",
+          "executionMode",
+          "governanceStatus",
+          "isActive",
+          "sessionId",
+          "startedAt",
+          "validationDigest"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_bookmark",
+      "title": "Add Bookmark",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "bookmarkId": {
+            "type": "string"
+          },
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "lastVisitedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": "string"
+          },
+          "validationDigest": {
+            "type": "string"
+          },
+          "visitCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bookmarkId",
+          "createdAt",
+          "egressPermitted",
+          "executionMode",
+          "governanceStatus",
+          "label",
+          "url",
+          "validationDigest",
+          "visitCount"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "cancel_download",
+      "title": "Cancel Download",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "downloadId": {
+            "type": "string"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "fileSizeBytes": {
+            "type": "integer"
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "isCancelled": {
+            "type": "boolean"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tabId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "downloadId",
+          "egressPermitted",
+          "executionMode",
+          "fileName",
+          "fileSizeBytes",
+          "governanceStatus",
+          "sourceUrl",
+          "validationDigest"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_bookmark_folder",
+      "title": "Create Bookmark Folder",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "bookmarkId": {
+            "type": "string"
+          },
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "depth": {
+            "type": "integer"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "folderId": {
+            "type": "string"
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "depth",
+          "egressPermitted",
+          "executionMode",
+          "folderId",
+          "governanceStatus",
+          "isDefault",
+          "name",
+          "validationDigest"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "clear_browsing_history",
+      "title": "Clear Browsing History",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "historyEntryId": {
+            "type": "string"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "referrerUrl": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": "string"
+          },
+          "validationDigest": {
+            "type": "string"
+          },
+          "visitDurationSeconds": {
+            "type": "integer"
+          },
+          "visitedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "createdAt",
+          "egressPermitted",
+          "executionMode",
+          "governanceStatus",
+          "historyEntryId",
+          "url",
+          "validationDigest",
+          "visitDurationSeconds",
+          "visitedAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "screenTools": [
+    {
+      "name": "get_state",
+      "title": "Burauza の画面が状態を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "screen": "app"
+    },
+    {
+      "name": "put_state",
+      "title": "Burauza の画面が状態を保存する",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "screen": "app"
+    }
+  ],
+  "mcpTools": [
+    {
+      "toolName": "burauza_list_browsing-session",
+      "operationId": "list_browsing-session",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.burauza/app"
+    },
+    {
+      "toolName": "burauza_list_browser-tab",
+      "operationId": "list_browser-tab",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.burauza/app"
+    },
+    {
+      "toolName": "burauza_list_bookmark",
+      "operationId": "list_bookmark",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.burauza/app"
+    },
+    {
+      "toolName": "burauza_list_bookmark-folder",
+      "operationId": "list_bookmark-folder",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.burauza/app"
+    },
+    {
+      "toolName": "burauza_list_download-artifact",
+      "operationId": "list_download-artifact",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.burauza/app"
+    },
+    {
+      "toolName": "burauza_list_browsing-history-entry",
+      "operationId": "list_browsing-history-entry",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.burauza/app"
+    },
+    {
+      "toolName": "burauza_create_browsing_session",
+      "operationId": "create_browsing_session",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.burauza/app"
+    },
+    {
+      "toolName": "burauza_close_browsing_session",
+      "operationId": "close_browsing_session",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.burauza/app"
+    },
+    {
+      "toolName": "burauza_add_bookmark",
+      "operationId": "add_bookmark",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.burauza/app"
+    },
+    {
+      "toolName": "burauza_cancel_download",
+      "operationId": "cancel_download",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.burauza/app"
+    },
+    {
+      "toolName": "burauza_create_bookmark_folder",
+      "operationId": "create_bookmark_folder",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.burauza/app"
+    },
+    {
+      "toolName": "burauza_clear_browsing_history",
+      "operationId": "clear_browsing_history",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.burauza/app"
+    }
+  ],
+  "agUiMappings": [
+    {
+      "operationId": "list_browsing-session",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "BrowsingSession",
+      "sourceKind": "object",
+      "sourceApiName": "BrowsingSession",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_browser-tab",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "BrowserTab",
+      "sourceKind": "object",
+      "sourceApiName": "BrowserTab",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_bookmark",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "Bookmark",
+      "sourceKind": "object",
+      "sourceApiName": "Bookmark",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_bookmark-folder",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "BookmarkFolder",
+      "sourceKind": "object",
+      "sourceApiName": "BookmarkFolder",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_download-artifact",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "DownloadArtifact",
+      "sourceKind": "object",
+      "sourceApiName": "DownloadArtifact",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_browsing-history-entry",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "BrowsingHistoryEntry",
+      "sourceKind": "object",
+      "sourceApiName": "BrowsingHistoryEntry",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_browsing_session",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "create-browsing-session",
+      "sourceKind": "action",
+      "sourceApiName": "create-browsing-session",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "close_browsing_session",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "close-browsing-session",
+      "sourceKind": "action",
+      "sourceApiName": "close-browsing-session",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "add_bookmark",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "add-bookmark",
+      "sourceKind": "action",
+      "sourceApiName": "add-bookmark",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "cancel_download",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "cancel-download",
+      "sourceKind": "action",
+      "sourceApiName": "cancel-download",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_bookmark_folder",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "create-bookmark-folder",
+      "sourceKind": "action",
+      "sourceApiName": "create-bookmark-folder",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "clear_browsing_history",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "clear-browsing-history",
+      "sourceKind": "action",
+      "sourceApiName": "clear-browsing-history",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    }
+  ],
+  "a2UiMappings": [
+    {
+      "operationId": "list_browsing-session",
+      "surfaceId": "burauza-browsing-session",
+      "componentType": "List",
+      "dataField": "BrowsingSession",
+      "sourceKind": "object",
+      "sourceApiName": "BrowsingSession",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_browser-tab",
+      "surfaceId": "burauza-browser-tab",
+      "componentType": "List",
+      "dataField": "BrowserTab",
+      "sourceKind": "object",
+      "sourceApiName": "BrowserTab",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_bookmark",
+      "surfaceId": "burauza-bookmark",
+      "componentType": "List",
+      "dataField": "Bookmark",
+      "sourceKind": "object",
+      "sourceApiName": "Bookmark",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_bookmark-folder",
+      "surfaceId": "burauza-bookmark-folder",
+      "componentType": "List",
+      "dataField": "BookmarkFolder",
+      "sourceKind": "object",
+      "sourceApiName": "BookmarkFolder",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_download-artifact",
+      "surfaceId": "burauza-download-artifact",
+      "componentType": "List",
+      "dataField": "DownloadArtifact",
+      "sourceKind": "object",
+      "sourceApiName": "DownloadArtifact",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_browsing-history-entry",
+      "surfaceId": "burauza-browsing-history-entry",
+      "componentType": "List",
+      "dataField": "BrowsingHistoryEntry",
+      "sourceKind": "object",
+      "sourceApiName": "BrowsingHistoryEntry",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_browsing_session",
+      "surfaceId": "burauza-actions",
+      "componentType": "Button",
+      "dataField": "create_browsing_session",
+      "actionName": "create-browsing-session",
+      "sourceKind": "action",
+      "sourceApiName": "create-browsing-session",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "close_browsing_session",
+      "surfaceId": "burauza-actions",
+      "componentType": "Button",
+      "dataField": "close_browsing_session",
+      "actionName": "close-browsing-session",
+      "sourceKind": "action",
+      "sourceApiName": "close-browsing-session",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "add_bookmark",
+      "surfaceId": "burauza-actions",
+      "componentType": "Button",
+      "dataField": "add_bookmark",
+      "actionName": "add-bookmark",
+      "sourceKind": "action",
+      "sourceApiName": "add-bookmark",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "cancel_download",
+      "surfaceId": "burauza-actions",
+      "componentType": "Button",
+      "dataField": "cancel_download",
+      "actionName": "cancel-download",
+      "sourceKind": "action",
+      "sourceApiName": "cancel-download",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_bookmark_folder",
+      "surfaceId": "burauza-actions",
+      "componentType": "Button",
+      "dataField": "create_bookmark_folder",
+      "actionName": "create-bookmark-folder",
+      "sourceKind": "action",
+      "sourceApiName": "create-bookmark-folder",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "clear_browsing_history",
+      "surfaceId": "burauza-actions",
+      "componentType": "Button",
+      "dataField": "clear_browsing_history",
+      "actionName": "clear-browsing-history",
+      "sourceKind": "action",
+      "sourceApiName": "clear-browsing-history",
+      "mappingStatus": "implemented"
+    }
+  ],
+  "catalog": {
+    "source": "osdk/ontology.json",
+    "objects": [
+      "BrowsingSession",
+      "BrowserTab",
+      "Bookmark",
+      "BookmarkFolder",
+      "DownloadArtifact",
+      "BrowsingHistoryEntry"
+    ],
+    "actions": [
+      "create-browsing-session",
+      "close-browsing-session",
+      "add-bookmark",
+      "cancel-download",
+      "create-bookmark-folder",
+      "clear-browsing-history"
+    ],
+    "functions": [],
+    "toolCount": 12
+  }
+}

@@ -1,0 +1,1044 @@
+{
+  "schema": "awai.app.operations.v1",
+  "appId": "network.awai.chosei",
+  "packageId": "network.awai.chosei",
+  "prefix": "chosei",
+  "app": {
+    "appId": "network.awai.chosei",
+    "title": "Chosei",
+    "version": "0.1.0",
+    "description": "Find a time that suits everyone: requests, candidate slots, availability, and decisions stay on this device."
+  },
+  "screen": {
+    "id": "app",
+    "title": "Chosei",
+    "resourceUri": "ui://network.awai.chosei/app",
+    "mimeType": "text/html;profile=mcp-app",
+    "displayModes": [
+      "inline",
+      "fullscreen"
+    ],
+    "connectDomains": [],
+    "source": "ui/src/App.tsx",
+    "screenSource": "ui/src/ChoseiScreen.tsx",
+    "sameAsAppBody": true
+  },
+  "operationsModule": "operations/chosei.mts",
+  "catalogPath": "operations/catalog.json",
+  "bridgeRegistration": {
+    "registry": "packages/itonami-mcp-app/apps.json",
+    "appId": "network.awai.chosei",
+    "prefix": "chosei",
+    "operations": "../../apps/chosei/operations/chosei.mts"
+  },
+  "operations": [
+    {
+      "name": "availability_read",
+      "operationId": "availability_read",
+      "title": "Availability Answer を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.chosei/app",
+      "sourceKind": "object",
+      "sourceApiName": "Availability",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "candidate_slot_read",
+      "operationId": "candidate_slot_read",
+      "title": "Candidate Slot を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.chosei/app",
+      "sourceKind": "object",
+      "sourceApiName": "CandidateSlot",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "chosei_decision_read",
+      "operationId": "chosei_decision_read",
+      "title": "Chosei Decision を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.chosei/app",
+      "sourceKind": "object",
+      "sourceApiName": "ChoseiDecision",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "chosei_invitation_read",
+      "operationId": "chosei_invitation_read",
+      "title": "Chosei Invitation を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.chosei/app",
+      "sourceKind": "object",
+      "sourceApiName": "ChoseiInvitation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "chosei_participant_read",
+      "operationId": "chosei_participant_read",
+      "title": "Chosei Participant を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.chosei/app",
+      "sourceKind": "object",
+      "sourceApiName": "ChoseiParticipant",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "chosei_request_read",
+      "operationId": "chosei_request_read",
+      "title": "Chosei Request を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.chosei/app",
+      "sourceKind": "object",
+      "sourceApiName": "ChoseiRequest",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_candidate_slot",
+      "operationId": "add_candidate_slot",
+      "title": "Add Candidate Slot",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.chosei/app",
+      "sourceKind": "action",
+      "sourceApiName": "add-candidate-slot",
+      "consentRequired": true,
+      "input": {
+        "type": "object",
+        "properties": {
+          "actorKind": {
+            "type": "string",
+            "description": "ActorKind"
+          },
+          "canonicalTargetId": {
+            "type": "string",
+            "description": "CanonicalTargetId"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "CreatedAt"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "description": "DurationMinutes"
+          },
+          "ontologyVerificationState": {
+            "type": "string",
+            "description": "OntologyVerificationState"
+          },
+          "repositoryAnchorId": {
+            "type": "string",
+            "description": "RepositoryAnchorId"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "RequestId"
+          },
+          "slotId": {
+            "type": "string",
+            "description": "SlotId"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "StartsAt"
+          },
+          "status": {
+            "type": "string",
+            "description": "Status"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UpdatedAt"
+          }
+        },
+        "required": [
+          "createdAt",
+          "durationMinutes",
+          "requestId",
+          "slotId",
+          "startsAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "answer_availability",
+      "operationId": "answer_availability",
+      "title": "Answer Availability",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.chosei/app",
+      "sourceKind": "action",
+      "sourceApiName": "answer-availability",
+      "consentRequired": true,
+      "input": {
+        "type": "object",
+        "properties": {
+          "actorKind": {
+            "type": "string",
+            "description": "ActorKind"
+          },
+          "answer": {
+            "type": "string",
+            "description": "Answer"
+          },
+          "answeredAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "AnsweredAt"
+          },
+          "availabilityId": {
+            "type": "string",
+            "description": "AvailabilityId"
+          },
+          "canonicalTargetId": {
+            "type": "string",
+            "description": "CanonicalTargetId"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "CreatedAt"
+          },
+          "ontologyVerificationState": {
+            "type": "string",
+            "description": "OntologyVerificationState"
+          },
+          "participantId": {
+            "type": "string",
+            "description": "ParticipantId"
+          },
+          "repositoryAnchorId": {
+            "type": "string",
+            "description": "RepositoryAnchorId"
+          },
+          "slotId": {
+            "type": "string",
+            "description": "SlotId"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UpdatedAt"
+          }
+        },
+        "required": [
+          "answer",
+          "availabilityId",
+          "createdAt",
+          "participantId",
+          "slotId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "cancel_chosei_request",
+      "operationId": "cancel_chosei_request",
+      "title": "Cancel Chosei Request",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.chosei/app",
+      "sourceKind": "action",
+      "sourceApiName": "cancel-chosei-request",
+      "consentRequired": true,
+      "input": {
+        "type": "object",
+        "properties": {
+          "actorKind": {
+            "type": "string",
+            "description": "ActorKind"
+          },
+          "answerDeadlineAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "AnswerDeadlineAt"
+          },
+          "canonicalTargetId": {
+            "type": "string",
+            "description": "CanonicalTargetId"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "CreatedAt"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "description": "DurationMinutes"
+          },
+          "ontologyVerificationState": {
+            "type": "string",
+            "description": "OntologyVerificationState"
+          },
+          "organizerHandle": {
+            "type": "string",
+            "description": "OrganizerHandle"
+          },
+          "repositoryAnchorId": {
+            "type": "string",
+            "description": "RepositoryAnchorId"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "RequestId"
+          },
+          "status": {
+            "type": "string",
+            "description": "Status"
+          },
+          "title": {
+            "type": "string",
+            "description": "Title"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UpdatedAt"
+          }
+        },
+        "required": [
+          "createdAt",
+          "durationMinutes",
+          "organizerHandle",
+          "requestId",
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_chosei_request",
+      "operationId": "create_chosei_request",
+      "title": "Create Chosei Request",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.chosei/app",
+      "sourceKind": "action",
+      "sourceApiName": "create-chosei-request",
+      "consentRequired": true,
+      "input": {
+        "type": "object",
+        "properties": {
+          "actorKind": {
+            "type": "string",
+            "description": "ActorKind"
+          },
+          "answerDeadlineAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "AnswerDeadlineAt"
+          },
+          "canonicalTargetId": {
+            "type": "string",
+            "description": "CanonicalTargetId"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "CreatedAt"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "description": "DurationMinutes"
+          },
+          "ontologyVerificationState": {
+            "type": "string",
+            "description": "OntologyVerificationState"
+          },
+          "organizerHandle": {
+            "type": "string",
+            "description": "OrganizerHandle"
+          },
+          "repositoryAnchorId": {
+            "type": "string",
+            "description": "RepositoryAnchorId"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "RequestId"
+          },
+          "status": {
+            "type": "string",
+            "description": "Status"
+          },
+          "title": {
+            "type": "string",
+            "description": "Title"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UpdatedAt"
+          }
+        },
+        "required": [
+          "createdAt",
+          "durationMinutes",
+          "organizerHandle",
+          "requestId",
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "decide_chosei_slot",
+      "operationId": "decide_chosei_slot",
+      "title": "Decide Chosei Slot",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.chosei/app",
+      "sourceKind": "action",
+      "sourceApiName": "decide-chosei-slot",
+      "consentRequired": true,
+      "input": {
+        "type": "object",
+        "properties": {
+          "actorKind": {
+            "type": "string",
+            "description": "ActorKind"
+          },
+          "calendarEventId": {
+            "type": "string",
+            "description": "CalendarEventId"
+          },
+          "canonicalTargetId": {
+            "type": "string",
+            "description": "CanonicalTargetId"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "CreatedAt"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "DecidedAt"
+          },
+          "decisionId": {
+            "type": "string",
+            "description": "DecisionId"
+          },
+          "ontologyVerificationState": {
+            "type": "string",
+            "description": "OntologyVerificationState"
+          },
+          "repositoryAnchorId": {
+            "type": "string",
+            "description": "RepositoryAnchorId"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "RequestId"
+          },
+          "slotId": {
+            "type": "string",
+            "description": "SlotId"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UpdatedAt"
+          }
+        },
+        "required": [
+          "calendarEventId",
+          "createdAt",
+          "decisionId",
+          "requestId",
+          "slotId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "send_chosei_invitation",
+      "operationId": "send_chosei_invitation",
+      "title": "Send Chosei Invitation",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.chosei/app",
+      "sourceKind": "action",
+      "sourceApiName": "send-chosei-invitation",
+      "consentRequired": true,
+      "input": {
+        "type": "object",
+        "properties": {
+          "actorKind": {
+            "type": "string",
+            "description": "ActorKind"
+          },
+          "canonicalTargetId": {
+            "type": "string",
+            "description": "CanonicalTargetId"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "CreatedAt"
+          },
+          "invitationId": {
+            "type": "string",
+            "description": "InvitationId"
+          },
+          "ontologyVerificationState": {
+            "type": "string",
+            "description": "OntologyVerificationState"
+          },
+          "repositoryAnchorId": {
+            "type": "string",
+            "description": "RepositoryAnchorId"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "RequestId"
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RevokedAt"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "SentAt"
+          },
+          "shareToken": {
+            "type": "string",
+            "description": "ShareToken"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UpdatedAt"
+          }
+        },
+        "required": [
+          "createdAt",
+          "invitationId",
+          "requestId",
+          "sentAt",
+          "shareToken"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "screenTools": [
+    {
+      "name": "get_state",
+      "title": "Chosei の画面が状態を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "screen": "app"
+    },
+    {
+      "name": "put_state",
+      "title": "Chosei の画面が状態を保存する",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "screen": "app"
+    }
+  ],
+  "mcpTools": [
+    {
+      "toolName": "chosei_availability_read",
+      "operationId": "availability_read",
+      "sourceKind": "object",
+      "sourceApiName": "Availability",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.chosei/app",
+      "screenId": "app"
+    },
+    {
+      "toolName": "chosei_candidate_slot_read",
+      "operationId": "candidate_slot_read",
+      "sourceKind": "object",
+      "sourceApiName": "CandidateSlot",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.chosei/app",
+      "screenId": "app"
+    },
+    {
+      "toolName": "chosei_chosei_decision_read",
+      "operationId": "chosei_decision_read",
+      "sourceKind": "object",
+      "sourceApiName": "ChoseiDecision",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.chosei/app",
+      "screenId": "app"
+    },
+    {
+      "toolName": "chosei_chosei_invitation_read",
+      "operationId": "chosei_invitation_read",
+      "sourceKind": "object",
+      "sourceApiName": "ChoseiInvitation",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.chosei/app",
+      "screenId": "app"
+    },
+    {
+      "toolName": "chosei_chosei_participant_read",
+      "operationId": "chosei_participant_read",
+      "sourceKind": "object",
+      "sourceApiName": "ChoseiParticipant",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.chosei/app",
+      "screenId": "app"
+    },
+    {
+      "toolName": "chosei_chosei_request_read",
+      "operationId": "chosei_request_read",
+      "sourceKind": "object",
+      "sourceApiName": "ChoseiRequest",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.chosei/app",
+      "screenId": "app"
+    },
+    {
+      "toolName": "chosei_add_candidate_slot",
+      "operationId": "add_candidate_slot",
+      "sourceKind": "action",
+      "sourceApiName": "add-candidate-slot",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.chosei/app",
+      "screenId": "app"
+    },
+    {
+      "toolName": "chosei_answer_availability",
+      "operationId": "answer_availability",
+      "sourceKind": "action",
+      "sourceApiName": "answer-availability",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.chosei/app",
+      "screenId": "app"
+    },
+    {
+      "toolName": "chosei_cancel_chosei_request",
+      "operationId": "cancel_chosei_request",
+      "sourceKind": "action",
+      "sourceApiName": "cancel-chosei-request",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.chosei/app",
+      "screenId": "app"
+    },
+    {
+      "toolName": "chosei_create_chosei_request",
+      "operationId": "create_chosei_request",
+      "sourceKind": "action",
+      "sourceApiName": "create-chosei-request",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.chosei/app",
+      "screenId": "app"
+    },
+    {
+      "toolName": "chosei_decide_chosei_slot",
+      "operationId": "decide_chosei_slot",
+      "sourceKind": "action",
+      "sourceApiName": "decide-chosei-slot",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.chosei/app",
+      "screenId": "app"
+    },
+    {
+      "toolName": "chosei_send_chosei_invitation",
+      "operationId": "send_chosei_invitation",
+      "sourceKind": "action",
+      "sourceApiName": "send-chosei-invitation",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.chosei/app",
+      "screenId": "app"
+    }
+  ],
+  "agUiMappings": [
+    {
+      "operationId": "availability_read",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "Availability",
+      "sourceKind": "object",
+      "sourceApiName": "Availability",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "candidate_slot_read",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "CandidateSlot",
+      "sourceKind": "object",
+      "sourceApiName": "CandidateSlot",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "chosei_decision_read",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "ChoseiDecision",
+      "sourceKind": "object",
+      "sourceApiName": "ChoseiDecision",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "chosei_invitation_read",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "ChoseiInvitation",
+      "sourceKind": "object",
+      "sourceApiName": "ChoseiInvitation",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "chosei_participant_read",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "ChoseiParticipant",
+      "sourceKind": "object",
+      "sourceApiName": "ChoseiParticipant",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "chosei_request_read",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "ChoseiRequest",
+      "sourceKind": "object",
+      "sourceApiName": "ChoseiRequest",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "add_candidate_slot",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "add-candidate-slot",
+      "sourceKind": "action",
+      "sourceApiName": "add-candidate-slot",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "answer_availability",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "answer-availability",
+      "sourceKind": "action",
+      "sourceApiName": "answer-availability",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "cancel_chosei_request",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "cancel-chosei-request",
+      "sourceKind": "action",
+      "sourceApiName": "cancel-chosei-request",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_chosei_request",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "create-chosei-request",
+      "sourceKind": "action",
+      "sourceApiName": "create-chosei-request",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "decide_chosei_slot",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "decide-chosei-slot",
+      "sourceKind": "action",
+      "sourceApiName": "decide-chosei-slot",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "send_chosei_invitation",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "send-chosei-invitation",
+      "sourceKind": "action",
+      "sourceApiName": "send-chosei-invitation",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    }
+  ],
+  "a2UiMappings": [
+    {
+      "operationId": "availability_read",
+      "surfaceId": "chosei-availability",
+      "componentType": "List",
+      "dataField": "Availability",
+      "sourceKind": "object",
+      "sourceApiName": "Availability",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "candidate_slot_read",
+      "surfaceId": "chosei-candidateslot",
+      "componentType": "List",
+      "dataField": "CandidateSlot",
+      "sourceKind": "object",
+      "sourceApiName": "CandidateSlot",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "chosei_decision_read",
+      "surfaceId": "chosei-choseidecision",
+      "componentType": "List",
+      "dataField": "ChoseiDecision",
+      "sourceKind": "object",
+      "sourceApiName": "ChoseiDecision",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "chosei_invitation_read",
+      "surfaceId": "chosei-choseiinvitation",
+      "componentType": "List",
+      "dataField": "ChoseiInvitation",
+      "sourceKind": "object",
+      "sourceApiName": "ChoseiInvitation",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "chosei_participant_read",
+      "surfaceId": "chosei-choseiparticipant",
+      "componentType": "List",
+      "dataField": "ChoseiParticipant",
+      "sourceKind": "object",
+      "sourceApiName": "ChoseiParticipant",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "chosei_request_read",
+      "surfaceId": "chosei-choseirequest",
+      "componentType": "List",
+      "dataField": "ChoseiRequest",
+      "sourceKind": "object",
+      "sourceApiName": "ChoseiRequest",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "add_candidate_slot",
+      "surfaceId": "chosei-actions",
+      "componentType": "Button",
+      "dataField": "add-candidate-slot",
+      "actionName": "add-candidate-slot",
+      "sourceKind": "action",
+      "sourceApiName": "add-candidate-slot",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "answer_availability",
+      "surfaceId": "chosei-actions",
+      "componentType": "Button",
+      "dataField": "answer-availability",
+      "actionName": "answer-availability",
+      "sourceKind": "action",
+      "sourceApiName": "answer-availability",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "cancel_chosei_request",
+      "surfaceId": "chosei-actions",
+      "componentType": "Button",
+      "dataField": "cancel-chosei-request",
+      "actionName": "cancel-chosei-request",
+      "sourceKind": "action",
+      "sourceApiName": "cancel-chosei-request",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_chosei_request",
+      "surfaceId": "chosei-actions",
+      "componentType": "Button",
+      "dataField": "create-chosei-request",
+      "actionName": "create-chosei-request",
+      "sourceKind": "action",
+      "sourceApiName": "create-chosei-request",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "decide_chosei_slot",
+      "surfaceId": "chosei-actions",
+      "componentType": "Button",
+      "dataField": "decide-chosei-slot",
+      "actionName": "decide-chosei-slot",
+      "sourceKind": "action",
+      "sourceApiName": "decide-chosei-slot",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "send_chosei_invitation",
+      "surfaceId": "chosei-actions",
+      "componentType": "Button",
+      "dataField": "send-chosei-invitation",
+      "actionName": "send-chosei-invitation",
+      "sourceKind": "action",
+      "sourceApiName": "send-chosei-invitation",
+      "mappingStatus": "implemented"
+    }
+  ],
+  "catalog": {
+    "source": "osdk/ontology.json",
+    "objects": [
+      "Availability",
+      "CandidateSlot",
+      "ChoseiDecision",
+      "ChoseiInvitation",
+      "ChoseiParticipant",
+      "ChoseiRequest"
+    ],
+    "actions": [
+      "add-candidate-slot",
+      "answer-availability",
+      "cancel-chosei-request",
+      "create-chosei-request",
+      "decide-chosei-slot",
+      "send-chosei-invitation"
+    ],
+    "functions": [],
+    "toolCount": 12
+  }
+}

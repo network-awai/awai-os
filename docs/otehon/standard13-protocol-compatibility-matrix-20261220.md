@@ -4,24 +4,24 @@ Generated from `packages/itonami-mcp-app/protocol-evidence.json` by `packages/it
 This matrix records source evidence and bridge implementation status. It does not claim live device or host qualification.
 
 - Total apps: 13
-- MCP App: connected 1, pilot 0, adapter-ready 12, missing 0
-- AG-UI: connected 0, pilot 0, adapter-ready 13, missing 0
-- A2UI: connected 0, pilot 0, adapter-ready 13, missing 0
-- Agent plugin: connected 1, pilot 0, adapter-ready 0, missing 12
-- Overall: connected 1, pilot 0, adapter-ready 12, missing 0
+- MCP App: connected 13, pilot 0, adapter-ready 0, missing 0
+- AG-UI: connected 13, pilot 0, adapter-ready 0, missing 0
+- A2UI: connected 13, pilot 0, adapter-ready 0, missing 0
+- Agent plugin: connected 13, pilot 0, adapter-ready 0, missing 0
+- Overall: connected 13, pilot 0, adapter-ready 0, missing 0
 
 | App | Package | Revision | MCP App | AG-UI | A2UI | Agent plugin | Overall | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| shashin | network.awai.shashin | 3f9c43be01a9 | adapter-ready | adapter-ready | adapter-ready | missing | adapter-ready | osdk/ontology.json@3f9c43be01a9; src-tauri/tauri.conf.json@3f9c43be01a9 |
-| renrakusaki | network.awai.renrakusaki | 3404e3a56230 | adapter-ready | adapter-ready | adapter-ready | missing | adapter-ready | osdk/ontology.json@3404e3a56230; src-tauri/tauri.conf.json@3404e3a56230 |
-| burauza | network.awai.burauza | 8df0d55c9b72 | adapter-ready | adapter-ready | adapter-ready | missing | adapter-ready | osdk/ontology.json@8df0d55c9b72; src-tauri/tauri.conf.json@8df0d55c9b72 |
-| memo | network.awai.memo | 7a6025a67271 | adapter-ready | adapter-ready | adapter-ready | missing | adapter-ready | osdk/ontology.json@7a6025a67271; ui/src-tauri/tauri.conf.json@7a6025a67271 |
-| ongaku | network.awai.ongaku | 5f448dd091ed | adapter-ready | adapter-ready | adapter-ready | missing | adapter-ready | osdk/ontology.json@5f448dd091ed; ui/src-tauri/tauri.conf.json@5f448dd091ed |
-| yotei | network.itonami.yotei | 9948ec26752c | connected | adapter-ready | adapter-ready | connected | connected | osdk/ontology.json@9948ec26752c; src-tauri/tauri.conf.json@9948ec26752c; apps/yotei/operations/yotei.mts; apps/yotei/operations/screen.mts; packages/itonami-mcp-app/apps.json; packages/itonami-mcp-app/server.mts |
-| chosei | network.awai.chosei | 77e68f88a088 | adapter-ready | adapter-ready | adapter-ready | missing | adapter-ready | osdk/ontology.json@77e68f88a088; ui/src-tauri/tauri.conf.json@77e68f88a088 |
-| bunsho | network.awai.bunsho | 356d25ea0e64 | adapter-ready | adapter-ready | adapter-ready | missing | adapter-ready | osdk/ontology.json@356d25ea0e64; ui/src-tauri/tauri.conf.json@356d25ea0e64 |
-| otegami | network.awai.otegami | 663ff37ae315 | adapter-ready | adapter-ready | adapter-ready | missing | adapter-ready | osdk/ontology.json@663ff37ae315; src-tauri/tauri.conf.json@663ff37ae315 |
-| hozon | network.awai.drive | 42dba4804ebd | adapter-ready | adapter-ready | adapter-ready | missing | adapter-ready | osdk/ontology.json@42dba4804ebd; tauri/src-tauri/tauri.conf.json@42dba4804ebd |
-| yoro | network.awai.yoro | 9c7b8528ce7e | adapter-ready | adapter-ready | adapter-ready | missing | adapter-ready | osdk/ontology.json@9c7b8528ce7e; ui/src-tauri/tauri.conf.json@9c7b8528ce7e |
-| fairu | network.awai.fairu | 0bf873c2bcaf | adapter-ready | adapter-ready | adapter-ready | missing | adapter-ready | osdk/ontology.json@0bf873c2bcaf; src-tauri/tauri.conf.json@0bf873c2bcaf |
-| kensaku | network.awai.kensaku | 921b0cca3b94 | adapter-ready | adapter-ready | adapter-ready | missing | adapter-ready | osdk/ontology.json@921b0cca3b94; src-tauri/tauri.conf.json@921b0cca3b94 |
+| shashin | network.awai.shashin | ba2c5d1d95dc | connected | connected | connected | connected | connected | osdk/ontology.json@ba2c5d1d95dc; src-tauri/tauri.conf.json@ba2c5d1d95dc; apps/shashin/operations/shashin.mts; apps/shashin/operations/screen.mts; packages/itonami-mcp-app/apps.json; packages/itonami-mcp-app/server.mts |
+| renrakusaki | network.awai.renrakusaki | 9371a2c89c1d | connected | connected | connected | connected | connected | osdk/ontology.json@9371a2c89c1d; src-tauri/tauri.conf.json@9371a2c89c1d; apps/renrakusaki/operations/renrakusaki.mts; apps/renrakusaki/operations/screen.mts; packages/itonami-mcp-app/apps.json; packages/itonami-mcp-app/server.mts |
+| burauza | network.awai.burauza | 6b25d94d5502 | connected | connected | connected | connected | connected | osdk/ontology.json@6b25d94d5502; src-tauri/tauri.conf.json@6b25d94d5502; apps/burauza/operations/burauza.mts; apps/burauza/operations/screen.mts; packages/itonami-mcp-app/apps.json; packages/itonami-mcp-app/server.mts |
+| memo | network.awai.memo | 833e4ddb04f8 | connected | connected | connected | connected | connected | osdk/ontology.json@833e4ddb04f8; ui/src-tauri/tauri.conf.json@833e4ddb04f8; apps/memo/operations/memo.mts; apps/memo/operations/screen.mts; packages/itonami-mcp-app/apps.json; packages/itonami-mcp-app/server.mts |
+| ongaku | network.awai.ongaku | fd7475664394 | connected | connected | connected | connected | connected | osdk/ontology.json@fd7475664394; ui/src-tauri/tauri.conf.json@fd7475664394; apps/ongaku/operations/ongaku.mts; apps/ongaku/operations/screen.mts; packages/itonami-mcp-app/apps.json; packages/itonami-mcp-app/server.mts |
+| yotei | network.itonami.yotei | 7939149a1ad6 | connected | connected | connected | connected | connected | osdk/ontology.json@7939149a1ad6; src-tauri/tauri.conf.json@7939149a1ad6; apps/yotei/operations/yotei.mts; apps/yotei/operations/screen.mts; packages/itonami-mcp-app/apps.json; packages/itonami-mcp-app/server.mts |
+| chosei | network.awai.chosei | 3b4e58a6dcba | connected | connected | connected | connected | connected | osdk/ontology.json@3b4e58a6dcba; ui/src-tauri/tauri.conf.json@3b4e58a6dcba; apps/chosei/operations/chosei.mts; apps/chosei/operations/screen.mts; packages/itonami-mcp-app/apps.json; packages/itonami-mcp-app/server.mts |
+| bunsho | network.awai.bunsho | 31bbeb13d721 | connected | connected | connected | connected | connected | osdk/ontology.json@31bbeb13d721; ui/src-tauri/tauri.conf.json@31bbeb13d721; apps/bunsho/operations/bunsho.mts; apps/bunsho/operations/screen.mts; packages/itonami-mcp-app/apps.json; packages/itonami-mcp-app/server.mts |
+| otegami | network.awai.otegami | 6baf012be469 | connected | connected | connected | connected | connected | osdk/ontology.json@6baf012be469; src-tauri/tauri.conf.json@6baf012be469; apps/otegami/operations/otegami.mts; apps/otegami/operations/screen.mts; packages/itonami-mcp-app/apps.json; packages/itonami-mcp-app/server.mts |
+| hozon | network.awai.drive | 5d1887e14bdc | connected | connected | connected | connected | connected | osdk/ontology.json@5d1887e14bdc; tauri/src-tauri/tauri.conf.json@5d1887e14bdc; apps/hozon/operations/hozon.mts; apps/hozon/operations/screen.mts; packages/itonami-mcp-app/apps.json; packages/itonami-mcp-app/server.mts |
+| yoro | network.awai.yoro | 5e6d9b784302 | connected | connected | connected | connected | connected | osdk/ontology.json@5e6d9b784302; ui/src-tauri/tauri.conf.json@5e6d9b784302; apps/yoro/operations/yoro.mts; apps/yoro/operations/screen.mts; packages/itonami-mcp-app/apps.json; packages/itonami-mcp-app/server.mts |
+| fairu | network.awai.fairu | 44fa38b2dddc | connected | connected | connected | connected | connected | osdk/ontology.json@44fa38b2dddc; src-tauri/tauri.conf.json@44fa38b2dddc; apps/fairu/operations/fairu.mts; apps/fairu/operations/screen.mts; packages/itonami-mcp-app/apps.json; packages/itonami-mcp-app/server.mts |
+| kensaku | network.awai.kensaku | 66f12dc41b30 | connected | connected | connected | connected | connected | osdk/ontology.json@66f12dc41b30; src-tauri/tauri.conf.json@66f12dc41b30; apps/kensaku/operations/kensaku.mts; apps/kensaku/operations/screen.mts; packages/itonami-mcp-app/apps.json; packages/itonami-mcp-app/server.mts |

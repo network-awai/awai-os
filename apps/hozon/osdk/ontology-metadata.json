@@ -1,0 +1,4596 @@
+{
+  "actionTypes": {
+    "add-comment": {
+      "apiName": "add-comment",
+      "description": "Adds a comment to an active file.",
+      "displayName": "Add Comment",
+      "operations": [
+        {
+          "objectTypeApiName": "Comment",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "anchorRevisionId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "AnchorRevisionId",
+          "required": false,
+          "typeClasses": []
+        },
+        "authorPersonId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "AuthorPersonId",
+          "required": true,
+          "typeClasses": []
+        },
+        "body": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Body",
+          "required": true,
+          "typeClasses": []
+        },
+        "commentId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CommentId",
+          "required": true,
+          "typeClasses": []
+        },
+        "fileId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FileId",
+          "required": true,
+          "typeClasses": []
+        },
+        "postedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "PostedAt",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.add-comment",
+      "status": "ACTIVE"
+    },
+    "add-shared-space-member": {
+      "apiName": "add-shared-space-member",
+      "description": "Adds a renrakusaki Person to a shared space. Requires a consent receipt (KOTOBA-164).",
+      "displayName": "Add Shared Space Member",
+      "operations": [
+        {
+          "objectTypeApiName": "Permission",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "actor": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Actor",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "user",
+                    "value": "user"
+                  },
+                  {
+                    "displayName": "agent",
+                    "value": "agent"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "consentReceiptId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ConsentReceiptId",
+          "required": false,
+          "typeClasses": []
+        },
+        "consentScope": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ConsentScope",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "none",
+                    "value": "none"
+                  },
+                  {
+                    "displayName": "confirm",
+                    "value": "confirm"
+                  },
+                  {
+                    "displayName": "owner",
+                    "value": "owner"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "containsPersonalData": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "ContainsPersonalData",
+          "required": true,
+          "typeClasses": []
+        },
+        "grantedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "GrantedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "granteeKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GranteeKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "person",
+                    "value": "person"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "granteePersonId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GranteePersonId",
+          "required": true,
+          "typeClasses": []
+        },
+        "permissionId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "PermissionId",
+          "required": true,
+          "typeClasses": []
+        },
+        "role": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Role",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "reader",
+                    "value": "reader"
+                  },
+                  {
+                    "displayName": "commenter",
+                    "value": "commenter"
+                  },
+                  {
+                    "displayName": "writer",
+                    "value": "writer"
+                  },
+                  {
+                    "displayName": "manager",
+                    "value": "manager"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "sharedSpaceId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "SharedSpaceId",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.add-shared-space-member",
+      "status": "ACTIVE"
+    },
+    "capture-sync-snapshot": {
+      "apiName": "capture-sync-snapshot",
+      "description": "Records a snapshot of an online device's file tree.",
+      "displayName": "Capture Sync Snapshot",
+      "operations": [
+        {
+          "objectTypeApiName": "SyncSnapshot",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "capturedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "CapturedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "deviceHostId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "DeviceHostId",
+          "required": true,
+          "typeClasses": []
+        },
+        "fileCount": {
+          "dataType": {
+            "type": "integer"
+          },
+          "description": "",
+          "displayName": "FileCount",
+          "required": true,
+          "typeClasses": []
+        },
+        "isComplete": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "IsComplete",
+          "required": true,
+          "typeClasses": []
+        },
+        "snapshotDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "SnapshotDigest",
+          "required": true,
+          "typeClasses": []
+        },
+        "snapshotId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "SnapshotId",
+          "required": true,
+          "typeClasses": []
+        },
+        "totalSizeBytes": {
+          "dataType": {
+            "type": "long"
+          },
+          "description": "",
+          "displayName": "TotalSizeBytes",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.capture-sync-snapshot",
+      "status": "ACTIVE"
+    },
+    "change-permission-role": {
+      "apiName": "change-permission-role",
+      "description": "Changes the role of an active permission.",
+      "displayName": "Change Access",
+      "operations": [
+        {
+          "objectTypeApiName": "Permission",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Permission",
+            "objectTypeApiName": "Permission",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "role": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Role",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "reader",
+                    "value": "reader"
+                  },
+                  {
+                    "displayName": "commenter",
+                    "value": "commenter"
+                  },
+                  {
+                    "displayName": "writer",
+                    "value": "writer"
+                  },
+                  {
+                    "displayName": "manager",
+                    "value": "manager"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        }
+      },
+      "rid": "ri.action.change-permission-role",
+      "status": "ACTIVE"
+    },
+    "create-folder": {
+      "apiName": "create-folder",
+      "description": "Creates a folder under an active parent, or a root folder.",
+      "displayName": "Create Folder",
+      "operations": [
+        {
+          "objectTypeApiName": "Folder",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "folderName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderName",
+          "required": true,
+          "typeClasses": []
+        },
+        "ownerPersonId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OwnerPersonId",
+          "required": true,
+          "typeClasses": []
+        },
+        "parentFolderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ParentFolderId",
+          "required": false,
+          "typeClasses": []
+        },
+        "sharedSpaceId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "SharedSpaceId",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.create-folder",
+      "status": "ACTIVE"
+    },
+    "create-shared-space": {
+      "apiName": "create-shared-space",
+      "description": "Creates a shared space.",
+      "displayName": "Create Shared Space",
+      "operations": [
+        {
+          "objectTypeApiName": "SharedSpace",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "sharedSpaceId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "SharedSpaceId",
+          "required": true,
+          "typeClasses": []
+        },
+        "spaceName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "SpaceName",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.create-shared-space",
+      "status": "ACTIVE"
+    },
+    "delete-comment": {
+      "apiName": "delete-comment",
+      "description": "Deletes a comment.",
+      "displayName": "Delete Comment",
+      "operations": [
+        {
+          "objectTypeApiName": "Comment",
+          "type": "deleteObject"
+        }
+      ],
+      "parameters": {
+        "objectToDeleteParameter": {
+          "dataType": {
+            "objectApiName": "Comment",
+            "objectTypeApiName": "Comment",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Delete object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.delete-comment",
+      "status": "ACTIVE"
+    },
+    "delete-file": {
+      "apiName": "delete-file",
+      "description": "Permanently deletes a file that is already in the trash.",
+      "displayName": "Delete File Forever",
+      "operations": [
+        {
+          "objectTypeApiName": "File",
+          "type": "deleteObject"
+        }
+      ],
+      "parameters": {
+        "objectToDeleteParameter": {
+          "dataType": {
+            "objectApiName": "File",
+            "objectTypeApiName": "File",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Delete object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.delete-file",
+      "status": "ACTIVE"
+    },
+    "move-file": {
+      "apiName": "move-file",
+      "description": "Moves an active file into another active folder.",
+      "displayName": "Move File",
+      "operations": [
+        {
+          "objectTypeApiName": "File",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "File",
+            "objectTypeApiName": "File",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.move-file",
+      "status": "ACTIVE"
+    },
+    "register-device-host": {
+      "apiName": "register-device-host",
+      "description": "Registers one of the user's devices.",
+      "displayName": "Register Device",
+      "operations": [
+        {
+          "objectTypeApiName": "DeviceHost",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "attestationScore": {
+          "dataType": {
+            "type": "double"
+          },
+          "description": "",
+          "displayName": "AttestationScore",
+          "required": true,
+          "typeClasses": []
+        },
+        "deviceHostId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "DeviceHostId",
+          "required": true,
+          "typeClasses": []
+        },
+        "deviceName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "DeviceName",
+          "required": true,
+          "typeClasses": []
+        },
+        "platformType": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "PlatformType",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "android",
+                    "value": "android"
+                  },
+                  {
+                    "displayName": "macos",
+                    "value": "macos"
+                  },
+                  {
+                    "displayName": "ios",
+                    "value": "ios"
+                  },
+                  {
+                    "displayName": "web",
+                    "value": "web"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "registeredAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "RegisteredAt",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.register-device-host",
+      "status": "ACTIVE"
+    },
+    "rename-file": {
+      "apiName": "rename-file",
+      "description": "Renames an active file; the name must not be taken in its folder.",
+      "displayName": "Rename File",
+      "operations": [
+        {
+          "objectTypeApiName": "File",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "fileName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FileName",
+          "required": true,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "File",
+            "objectTypeApiName": "File",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.rename-file",
+      "status": "ACTIVE"
+    },
+    "rename-folder": {
+      "apiName": "rename-folder",
+      "description": "Renames an active folder.",
+      "displayName": "Rename Folder",
+      "operations": [
+        {
+          "objectTypeApiName": "Folder",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "folderName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderName",
+          "required": true,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Folder",
+            "objectTypeApiName": "Folder",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.rename-folder",
+      "status": "ACTIVE"
+    },
+    "resolve-comment": {
+      "apiName": "resolve-comment",
+      "description": "Marks an open comment resolved.",
+      "displayName": "Resolve Comment",
+      "operations": [
+        {
+          "objectTypeApiName": "Comment",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "commentState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CommentState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "resolved",
+                    "value": "resolved"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Comment",
+            "objectTypeApiName": "Comment",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "resolvedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "ResolvedAt",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.resolve-comment",
+      "status": "ACTIVE"
+    },
+    "restore-file": {
+      "apiName": "restore-file",
+      "description": "Restores a trashed file into its folder, which must be active.",
+      "displayName": "Restore File",
+      "operations": [
+        {
+          "objectTypeApiName": "File",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "lifecycleState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "LifecycleState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "active",
+                    "value": "active"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "File",
+            "objectTypeApiName": "File",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.restore-file",
+      "status": "ACTIVE"
+    },
+    "restore-folder": {
+      "apiName": "restore-folder",
+      "description": "Restores a trashed folder.",
+      "displayName": "Restore Folder",
+      "operations": [
+        {
+          "objectTypeApiName": "Folder",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "lifecycleState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "LifecycleState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "active",
+                    "value": "active"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Folder",
+            "objectTypeApiName": "Folder",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.restore-folder",
+      "status": "ACTIVE"
+    },
+    "restore-revision": {
+      "apiName": "restore-revision",
+      "description": "Makes an earlier revision of the file current; size, hash and sealed record follow the revision.",
+      "displayName": "Restore Version",
+      "operations": [
+        {
+          "objectTypeApiName": "File",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "currentRevisionId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CurrentRevisionId",
+          "required": true,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "File",
+            "objectTypeApiName": "File",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.restore-revision",
+      "status": "ACTIVE"
+    },
+    "revoke-encrypted-file": {
+      "apiName": "revoke-encrypted-file",
+      "description": "Revokes a sealed record that no active file still uses.",
+      "displayName": "Revoke Encrypted File",
+      "operations": [
+        {
+          "objectTypeApiName": "EncryptedFileRecord",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "EncryptedFileRecord",
+            "objectTypeApiName": "EncryptedFileRecord",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "revokedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "RevokedAt",
+          "required": false,
+          "typeClasses": []
+        },
+        "sealState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "SealState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "revoked",
+                    "value": "revoked"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        }
+      },
+      "rid": "ri.action.revoke-encrypted-file",
+      "status": "ACTIVE"
+    },
+    "seal-encrypted-file": {
+      "apiName": "seal-encrypted-file",
+      "description": "Records ciphertext sealed on an online device host.",
+      "displayName": "Seal Encrypted File",
+      "operations": [
+        {
+          "objectTypeApiName": "EncryptedFileRecord",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "ciphertextSha256": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CiphertextSha256",
+          "required": true,
+          "typeClasses": []
+        },
+        "ciphertextSizeBytes": {
+          "dataType": {
+            "type": "long"
+          },
+          "description": "",
+          "displayName": "CiphertextSizeBytes",
+          "required": true,
+          "typeClasses": []
+        },
+        "deviceHostId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "DeviceHostId",
+          "required": true,
+          "typeClasses": []
+        },
+        "encryptedRecordId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EncryptedRecordId",
+          "required": true,
+          "typeClasses": []
+        },
+        "sealedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "SealedAt",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.seal-encrypted-file",
+      "status": "ACTIVE"
+    },
+    "set-device-online": {
+      "apiName": "set-device-online",
+      "description": "Records whether a device is online.",
+      "displayName": "Set Device Online State",
+      "operations": [
+        {
+          "objectTypeApiName": "DeviceHost",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "isOnline": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "IsOnline",
+          "required": true,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "DeviceHost",
+            "objectTypeApiName": "DeviceHost",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.set-device-online",
+      "status": "ACTIVE"
+    },
+    "share-file": {
+      "apiName": "share-file",
+      "description": "Gives a renrakusaki Person, or anyone with the link, access to an active file. Requires a consent receipt (KOTOBA-164).",
+      "displayName": "Share File",
+      "operations": [
+        {
+          "objectTypeApiName": "Permission",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "actor": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Actor",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "user",
+                    "value": "user"
+                  },
+                  {
+                    "displayName": "agent",
+                    "value": "agent"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "consentReceiptId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ConsentReceiptId",
+          "required": false,
+          "typeClasses": []
+        },
+        "consentScope": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ConsentScope",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "none",
+                    "value": "none"
+                  },
+                  {
+                    "displayName": "confirm",
+                    "value": "confirm"
+                  },
+                  {
+                    "displayName": "owner",
+                    "value": "owner"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "containsPersonalData": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "ContainsPersonalData",
+          "required": true,
+          "typeClasses": []
+        },
+        "fileId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FileId",
+          "required": true,
+          "typeClasses": []
+        },
+        "grantedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "GrantedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "granteeKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GranteeKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "person",
+                    "value": "person"
+                  },
+                  {
+                    "displayName": "link",
+                    "value": "link"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "granteePersonId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GranteePersonId",
+          "required": false,
+          "typeClasses": []
+        },
+        "permissionId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "PermissionId",
+          "required": true,
+          "typeClasses": []
+        },
+        "role": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Role",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "reader",
+                    "value": "reader"
+                  },
+                  {
+                    "displayName": "commenter",
+                    "value": "commenter"
+                  },
+                  {
+                    "displayName": "writer",
+                    "value": "writer"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        }
+      },
+      "rid": "ri.action.share-file",
+      "status": "ACTIVE"
+    },
+    "share-folder": {
+      "apiName": "share-folder",
+      "description": "Gives a renrakusaki Person, or anyone with the link, access to an active folder. Requires a consent receipt (KOTOBA-164).",
+      "displayName": "Share Folder",
+      "operations": [
+        {
+          "objectTypeApiName": "Permission",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "actor": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Actor",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "user",
+                    "value": "user"
+                  },
+                  {
+                    "displayName": "agent",
+                    "value": "agent"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "consentReceiptId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ConsentReceiptId",
+          "required": false,
+          "typeClasses": []
+        },
+        "consentScope": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ConsentScope",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "none",
+                    "value": "none"
+                  },
+                  {
+                    "displayName": "confirm",
+                    "value": "confirm"
+                  },
+                  {
+                    "displayName": "owner",
+                    "value": "owner"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "containsPersonalData": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "ContainsPersonalData",
+          "required": true,
+          "typeClasses": []
+        },
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "grantedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "GrantedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "granteeKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GranteeKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "person",
+                    "value": "person"
+                  },
+                  {
+                    "displayName": "link",
+                    "value": "link"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "granteePersonId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GranteePersonId",
+          "required": false,
+          "typeClasses": []
+        },
+        "permissionId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "PermissionId",
+          "required": true,
+          "typeClasses": []
+        },
+        "role": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Role",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "reader",
+                    "value": "reader"
+                  },
+                  {
+                    "displayName": "commenter",
+                    "value": "commenter"
+                  },
+                  {
+                    "displayName": "writer",
+                    "value": "writer"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        }
+      },
+      "rid": "ri.action.share-folder",
+      "status": "ACTIVE"
+    },
+    "star-file": {
+      "apiName": "star-file",
+      "description": "Stars or unstars a file.",
+      "displayName": "Star or Unstar File",
+      "operations": [
+        {
+          "objectTypeApiName": "File",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "isStarred": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "IsStarred",
+          "required": true,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "File",
+            "objectTypeApiName": "File",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.star-file",
+      "status": "ACTIVE"
+    },
+    "trash-file": {
+      "apiName": "trash-file",
+      "description": "Moves an active file to the trash.",
+      "displayName": "Move File to Trash",
+      "operations": [
+        {
+          "objectTypeApiName": "File",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "lifecycleState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "LifecycleState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "trashed",
+                    "value": "trashed"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "File",
+            "objectTypeApiName": "File",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "trashedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "TrashedAt",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.trash-file",
+      "status": "ACTIVE"
+    },
+    "trash-folder": {
+      "apiName": "trash-folder",
+      "description": "Moves an active folder to the trash.",
+      "displayName": "Move Folder to Trash",
+      "operations": [
+        {
+          "objectTypeApiName": "Folder",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "lifecycleState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "LifecycleState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "trashed",
+                    "value": "trashed"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Folder",
+            "objectTypeApiName": "Folder",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "trashedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "TrashedAt",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.trash-folder",
+      "status": "ACTIVE"
+    },
+    "unshare": {
+      "apiName": "unshare",
+      "description": "Revokes an active permission.",
+      "displayName": "Remove Access",
+      "operations": [
+        {
+          "objectTypeApiName": "Permission",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Permission",
+            "objectTypeApiName": "Permission",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "permissionState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "PermissionState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "revoked",
+                    "value": "revoked"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "revokedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "RevokedAt",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.unshare",
+      "status": "ACTIVE"
+    },
+    "upload-file": {
+      "apiName": "upload-file",
+      "description": "Adds a file to an active folder. The bytes must already be sealed in an EncryptedFileRecord.",
+      "displayName": "Upload File",
+      "operations": [
+        {
+          "objectTypeApiName": "File",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "contentSha256": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ContentSha256",
+          "required": true,
+          "typeClasses": []
+        },
+        "encryptedRecordId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EncryptedRecordId",
+          "required": true,
+          "typeClasses": []
+        },
+        "fileId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FileId",
+          "required": true,
+          "typeClasses": []
+        },
+        "fileName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FileName",
+          "required": true,
+          "typeClasses": []
+        },
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "mimeType": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "MimeType",
+          "required": true,
+          "typeClasses": []
+        },
+        "modifiedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "ModifiedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "ownerPersonId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OwnerPersonId",
+          "required": true,
+          "typeClasses": []
+        },
+        "sharedSpaceId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "SharedSpaceId",
+          "required": false,
+          "typeClasses": []
+        },
+        "sizeBytes": {
+          "dataType": {
+            "type": "long"
+          },
+          "description": "",
+          "displayName": "SizeBytes",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.upload-file",
+      "status": "ACTIVE"
+    },
+    "upload-revision": {
+      "apiName": "upload-revision",
+      "description": "Saves a new version of an active file and makes it current (size, hash, sealed record and modified time follow it). Revision numbers increase by one.",
+      "displayName": "Upload New Version",
+      "operations": [
+        {
+          "objectTypeApiName": "Revision",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "authorPersonId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "AuthorPersonId",
+          "required": true,
+          "typeClasses": []
+        },
+        "contentSha256": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ContentSha256",
+          "required": true,
+          "typeClasses": []
+        },
+        "encryptedRecordId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EncryptedRecordId",
+          "required": true,
+          "typeClasses": []
+        },
+        "fileId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FileId",
+          "required": true,
+          "typeClasses": []
+        },
+        "keepForever": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "KeepForever",
+          "required": true,
+          "typeClasses": []
+        },
+        "revisionId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RevisionId",
+          "required": true,
+          "typeClasses": []
+        },
+        "revisionNumber": {
+          "dataType": {
+            "type": "integer"
+          },
+          "description": "",
+          "displayName": "RevisionNumber",
+          "required": true,
+          "typeClasses": []
+        },
+        "savedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "SavedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "sizeBytes": {
+          "dataType": {
+            "type": "long"
+          },
+          "description": "",
+          "displayName": "SizeBytes",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.upload-revision",
+      "status": "ACTIVE"
+    },
+    "view-file": {
+      "apiName": "view-file",
+      "description": "Records that the user opened a file (feeds Recent).",
+      "displayName": "Open File",
+      "operations": [
+        {
+          "objectTypeApiName": "File",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "lastViewedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "LastViewedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "File",
+            "objectTypeApiName": "File",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.view-file",
+      "status": "ACTIVE"
+    }
+  },
+  "actionTypesFullMetadata": {},
+  "interfaceTypes": {
+    "gov.DomainGovernedArtifact": {
+      "allExtendsInterfaces": [],
+      "allLinks": {},
+      "allProperties": {
+        "gov.egressPermitted": {
+          "apiName": "gov.egressPermitted",
+          "dataType": {
+            "type": "boolean"
+          },
+          "displayName": "gov.egressPermitted",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.egressPermitted",
+          "typeClasses": []
+        },
+        "gov.executionMode": {
+          "apiName": "gov.executionMode",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.executionMode",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.executionMode",
+          "typeClasses": []
+        },
+        "gov.governanceStatus": {
+          "apiName": "gov.governanceStatus",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.governanceStatus",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.governanceStatus",
+          "typeClasses": []
+        },
+        "gov.validationDigest": {
+          "apiName": "gov.validationDigest",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.validationDigest",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.validationDigest",
+          "typeClasses": []
+        }
+      },
+      "allPropertiesV2": {},
+      "apiName": "gov.DomainGovernedArtifact",
+      "description": "Canonical governed artifact interface imported from west-manifest governance-core.",
+      "displayName": "DomainGovernedArtifact",
+      "extendsInterfaces": [],
+      "implementedByObjectTypes": [],
+      "links": {},
+      "properties": {
+        "gov.egressPermitted": {
+          "apiName": "gov.egressPermitted",
+          "dataType": {
+            "type": "boolean"
+          },
+          "displayName": "gov.egressPermitted",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.egressPermitted",
+          "typeClasses": []
+        },
+        "gov.executionMode": {
+          "apiName": "gov.executionMode",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.executionMode",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.executionMode",
+          "typeClasses": []
+        },
+        "gov.governanceStatus": {
+          "apiName": "gov.governanceStatus",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.governanceStatus",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.governanceStatus",
+          "typeClasses": []
+        },
+        "gov.validationDigest": {
+          "apiName": "gov.validationDigest",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.validationDigest",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.validationDigest",
+          "typeClasses": []
+        }
+      },
+      "propertiesV2": {},
+      "rid": "ri.interface.gov.DomainGovernedArtifact"
+    }
+  },
+  "objectTypes": {
+    "Comment": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "file",
+          "cardinality": "ONE",
+          "displayName": "file",
+          "foreignKeyPropertyApiName": "fileId",
+          "linkTypeRid": "ri.File.comment-on-file.Comment",
+          "objectTypeApiName": "File",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "author",
+          "cardinality": "ONE",
+          "displayName": "author",
+          "foreignKeyPropertyApiName": "authorPersonId",
+          "linkTypeRid": "ri.renrakusaki.Person.comment-author.Comment",
+          "objectTypeApiName": "renrakusaki.Person",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "anchorRevision",
+          "cardinality": "ONE",
+          "displayName": "anchorRevision",
+          "foreignKeyPropertyApiName": "anchorRevisionId",
+          "linkTypeRid": "ri.Revision.comment-anchor.Comment",
+          "objectTypeApiName": "Revision",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "Comment",
+        "datasources": [],
+        "description": "A comment on a file, optionally anchored to a revision, open or resolved.",
+        "displayName": "Comment",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "commentId",
+        "properties": {
+          "anchorRevisionId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "AnchorRevisionId",
+            "rid": "ri.Comment.anchorRevisionId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "authorPersonId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "AuthorPersonId",
+            "rid": "ri.Comment.authorPersonId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "body": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Body",
+            "rid": "ri.Comment.body",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "commentId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CommentId",
+            "rid": "ri.Comment.commentId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "commentState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CommentState",
+            "rid": "ri.Comment.commentState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.Comment.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.Comment.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.Comment.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "fileId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "FileId",
+            "rid": "ri.Comment.fileId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.Comment.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "postedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "PostedAt",
+            "rid": "ri.Comment.postedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "resolvedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "ResolvedAt",
+            "rid": "ri.Comment.resolvedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.Comment.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.Comment.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.Comment",
+        "status": "ACTIVE",
+        "titleProperty": "commentId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "DeviceHost": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "encryptedRecords",
+          "cardinality": "MANY",
+          "displayName": "encryptedRecords",
+          "linkTypeRid": "ri.DeviceHost.record-sealed-on.EncryptedFileRecord",
+          "objectTypeApiName": "EncryptedFileRecord",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "syncSnapshots",
+          "cardinality": "MANY",
+          "displayName": "syncSnapshots",
+          "linkTypeRid": "ri.DeviceHost.snapshot-of-device.SyncSnapshot",
+          "objectTypeApiName": "SyncSnapshot",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "DeviceHost",
+        "datasources": [],
+        "description": "One of the user's devices that holds and syncs the drive, identified by platform and attestation.",
+        "displayName": "Device Host",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "deviceHostId",
+        "properties": {
+          "attestationScore": {
+            "dataType": {
+              "type": "double"
+            },
+            "displayName": "AttestationScore",
+            "rid": "ri.DeviceHost.attestationScore",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.DeviceHost.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "deviceHostId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "DeviceHostId",
+            "rid": "ri.DeviceHost.deviceHostId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "deviceName": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "DeviceName",
+            "rid": "ri.DeviceHost.deviceName",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.DeviceHost.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.DeviceHost.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.DeviceHost.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "isOnline": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "IsOnline",
+            "rid": "ri.DeviceHost.isOnline",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "platformType": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "PlatformType",
+            "rid": "ri.DeviceHost.platformType",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "registeredAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "RegisteredAt",
+            "rid": "ri.DeviceHost.registeredAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.DeviceHost.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.DeviceHost.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.DeviceHost",
+        "status": "ACTIVE",
+        "titleProperty": "deviceName"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "EncryptedFileRecord": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "files",
+          "cardinality": "MANY",
+          "displayName": "files",
+          "linkTypeRid": "ri.EncryptedFileRecord.file-sealed-as.File",
+          "objectTypeApiName": "File",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "revisions",
+          "cardinality": "MANY",
+          "displayName": "revisions",
+          "linkTypeRid": "ri.EncryptedFileRecord.revision-sealed-as.Revision",
+          "objectTypeApiName": "Revision",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "deviceHost",
+          "cardinality": "ONE",
+          "displayName": "deviceHost",
+          "foreignKeyPropertyApiName": "deviceHostId",
+          "linkTypeRid": "ri.DeviceHost.record-sealed-on.EncryptedFileRecord",
+          "objectTypeApiName": "DeviceHost",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "EncryptedFileRecord",
+        "datasources": [],
+        "description": "The sealed ciphertext of a file or revision in the WNFS store, sealed on one device host.",
+        "displayName": "Encrypted File Record",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "encryptedRecordId",
+        "properties": {
+          "ciphertextSha256": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CiphertextSha256",
+            "rid": "ri.EncryptedFileRecord.ciphertextSha256",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ciphertextSizeBytes": {
+            "dataType": {
+              "type": "long"
+            },
+            "displayName": "CiphertextSizeBytes",
+            "rid": "ri.EncryptedFileRecord.ciphertextSizeBytes",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.EncryptedFileRecord.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "deviceHostId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "DeviceHostId",
+            "rid": "ri.EncryptedFileRecord.deviceHostId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.EncryptedFileRecord.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "encryptedRecordId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "EncryptedRecordId",
+            "rid": "ri.EncryptedFileRecord.encryptedRecordId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.EncryptedFileRecord.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.EncryptedFileRecord.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "revokedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "RevokedAt",
+            "rid": "ri.EncryptedFileRecord.revokedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "sealState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "SealState",
+            "rid": "ri.EncryptedFileRecord.sealState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "sealedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "SealedAt",
+            "rid": "ri.EncryptedFileRecord.sealedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.EncryptedFileRecord.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.EncryptedFileRecord.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.EncryptedFileRecord",
+        "status": "ACTIVE",
+        "titleProperty": "encryptedRecordId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "File": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "folder",
+          "cardinality": "ONE",
+          "displayName": "folder",
+          "foreignKeyPropertyApiName": "folderId",
+          "linkTypeRid": "ri.Folder.file-in-folder.File",
+          "objectTypeApiName": "Folder",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "sharedSpace",
+          "cardinality": "ONE",
+          "displayName": "sharedSpace",
+          "foreignKeyPropertyApiName": "sharedSpaceId",
+          "linkTypeRid": "ri.SharedSpace.file-in-shared-space.File",
+          "objectTypeApiName": "SharedSpace",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "owner",
+          "cardinality": "ONE",
+          "displayName": "owner",
+          "foreignKeyPropertyApiName": "ownerPersonId",
+          "linkTypeRid": "ri.renrakusaki.Person.file-owned-by.File",
+          "objectTypeApiName": "renrakusaki.Person",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "permissions",
+          "cardinality": "MANY",
+          "displayName": "permissions",
+          "linkTypeRid": "ri.File.permission-on-file.Permission",
+          "objectTypeApiName": "Permission",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "revisions",
+          "cardinality": "MANY",
+          "displayName": "revisions",
+          "linkTypeRid": "ri.File.revision-of-file.Revision",
+          "objectTypeApiName": "Revision",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "currentRevision",
+          "cardinality": "ONE",
+          "displayName": "currentRevision",
+          "foreignKeyPropertyApiName": "currentRevisionId",
+          "linkTypeRid": "ri.Revision.file-current-revision.File",
+          "objectTypeApiName": "Revision",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "comments",
+          "cardinality": "MANY",
+          "displayName": "comments",
+          "linkTypeRid": "ri.File.comment-on-file.Comment",
+          "objectTypeApiName": "Comment",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "encryptedRecord",
+          "cardinality": "ONE",
+          "displayName": "encryptedRecord",
+          "foreignKeyPropertyApiName": "encryptedRecordId",
+          "linkTypeRid": "ri.EncryptedFileRecord.file-sealed-as.File",
+          "objectTypeApiName": "EncryptedFileRecord",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "repositoryAnchor",
+          "cardinality": "ONE",
+          "displayName": "repositoryAnchor",
+          "foreignKeyPropertyApiName": "repositoryAnchorId",
+          "linkTypeRid": "ri.gov.RepositoryAnchor.awai-drive-encrypted-file-delivery-to-repository-anchor.File",
+          "objectTypeApiName": "gov.RepositoryAnchor",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "canonicalDomain",
+          "cardinality": "ONE",
+          "displayName": "canonicalDomain",
+          "foreignKeyPropertyApiName": "canonicalTargetId",
+          "linkTypeRid": "ri.oac.SekaiShushuDomain.awai-drive-encrypted-file-delivery-to-canonical-parent.File",
+          "objectTypeApiName": "oac.SekaiShushuDomain",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "File",
+        "datasources": [],
+        "description": "A file in Awai Drive. Its bytes are sealed in an EncryptedFileRecord; the current revision, owner, folder and trash state live here. Other apps link to it as hozon.File.",
+        "displayName": "File",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "fileId",
+        "properties": {
+          "canonicalTargetId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CanonicalTargetId",
+            "rid": "ri.File.canonicalTargetId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "contentSha256": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ContentSha256",
+            "rid": "ri.File.contentSha256",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.File.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "currentRevisionId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CurrentRevisionId",
+            "rid": "ri.File.currentRevisionId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.File.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "encryptedRecordId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "EncryptedRecordId",
+            "rid": "ri.File.encryptedRecordId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.File.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "fileId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "FileId",
+            "rid": "ri.File.fileId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "fileName": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "FileName",
+            "rid": "ri.File.fileName",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "folderId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "FolderId",
+            "rid": "ri.File.folderId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.File.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "isStarred": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "IsStarred",
+            "rid": "ri.File.isStarred",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "lastViewedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "LastViewedAt",
+            "rid": "ri.File.lastViewedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "lifecycleState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "LifecycleState",
+            "rid": "ri.File.lifecycleState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "mimeType": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "MimeType",
+            "rid": "ri.File.mimeType",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "modifiedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "ModifiedAt",
+            "rid": "ri.File.modifiedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ownerPersonId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OwnerPersonId",
+            "rid": "ri.File.ownerPersonId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repositoryAnchorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepositoryAnchorId",
+            "rid": "ri.File.repositoryAnchorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "sharedSpaceId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "SharedSpaceId",
+            "rid": "ri.File.sharedSpaceId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "sizeBytes": {
+            "dataType": {
+              "type": "long"
+            },
+            "displayName": "SizeBytes",
+            "rid": "ri.File.sizeBytes",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "trashedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "TrashedAt",
+            "rid": "ri.File.trashedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.File.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.File.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.File",
+        "status": "ACTIVE",
+        "titleProperty": "fileName"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "Folder": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "files",
+          "cardinality": "MANY",
+          "displayName": "files",
+          "linkTypeRid": "ri.Folder.file-in-folder.File",
+          "objectTypeApiName": "File",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "subfolders",
+          "cardinality": "MANY",
+          "displayName": "subfolders",
+          "linkTypeRid": "ri.Folder.folder-in-parent.Folder",
+          "objectTypeApiName": "Folder",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "parentFolder",
+          "cardinality": "ONE",
+          "displayName": "parentFolder",
+          "foreignKeyPropertyApiName": "parentFolderId",
+          "linkTypeRid": "ri.Folder.folder-in-parent.Folder",
+          "objectTypeApiName": "Folder",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "sharedSpace",
+          "cardinality": "ONE",
+          "displayName": "sharedSpace",
+          "foreignKeyPropertyApiName": "sharedSpaceId",
+          "linkTypeRid": "ri.SharedSpace.folder-in-shared-space.Folder",
+          "objectTypeApiName": "SharedSpace",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "owner",
+          "cardinality": "ONE",
+          "displayName": "owner",
+          "foreignKeyPropertyApiName": "ownerPersonId",
+          "linkTypeRid": "ri.renrakusaki.Person.folder-owned-by.Folder",
+          "objectTypeApiName": "renrakusaki.Person",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "permissions",
+          "cardinality": "MANY",
+          "displayName": "permissions",
+          "linkTypeRid": "ri.Folder.permission-on-folder.Permission",
+          "objectTypeApiName": "Permission",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "Folder",
+        "datasources": [],
+        "description": "A folder in My Drive or in a shared space. A folder without a parent is a root.",
+        "displayName": "Folder",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "folderId",
+        "properties": {
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.Folder.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.Folder.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.Folder.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "folderId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "FolderId",
+            "rid": "ri.Folder.folderId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "folderName": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "FolderName",
+            "rid": "ri.Folder.folderName",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.Folder.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "lifecycleState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "LifecycleState",
+            "rid": "ri.Folder.lifecycleState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ownerPersonId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OwnerPersonId",
+            "rid": "ri.Folder.ownerPersonId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "parentFolderId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ParentFolderId",
+            "rid": "ri.Folder.parentFolderId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "sharedSpaceId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "SharedSpaceId",
+            "rid": "ri.Folder.sharedSpaceId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "trashedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "TrashedAt",
+            "rid": "ri.Folder.trashedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.Folder.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.Folder.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.Folder",
+        "status": "ACTIVE",
+        "titleProperty": "folderName"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "Permission": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "file",
+          "cardinality": "ONE",
+          "displayName": "file",
+          "foreignKeyPropertyApiName": "fileId",
+          "linkTypeRid": "ri.File.permission-on-file.Permission",
+          "objectTypeApiName": "File",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "folder",
+          "cardinality": "ONE",
+          "displayName": "folder",
+          "foreignKeyPropertyApiName": "folderId",
+          "linkTypeRid": "ri.Folder.permission-on-folder.Permission",
+          "objectTypeApiName": "Folder",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "sharedSpace",
+          "cardinality": "ONE",
+          "displayName": "sharedSpace",
+          "foreignKeyPropertyApiName": "sharedSpaceId",
+          "linkTypeRid": "ri.SharedSpace.permission-on-shared-space.Permission",
+          "objectTypeApiName": "SharedSpace",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "grantee",
+          "cardinality": "ONE",
+          "displayName": "grantee",
+          "foreignKeyPropertyApiName": "granteePersonId",
+          "linkTypeRid": "ri.renrakusaki.Person.permission-grantee.Permission",
+          "objectTypeApiName": "renrakusaki.Person",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "Permission",
+        "datasources": [],
+        "description": "Access to a file, folder or shared space for a renrakusaki Person or anyone with the link. Granting one is an external transmission gated by the KOTOBA-164 consent rule.",
+        "displayName": "Permission",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "permissionId",
+        "properties": {
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.Permission.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.Permission.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.Permission.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "fileId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "FileId",
+            "rid": "ri.Permission.fileId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "folderId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "FolderId",
+            "rid": "ri.Permission.folderId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.Permission.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "grantedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "GrantedAt",
+            "rid": "ri.Permission.grantedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "granteeKind": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GranteeKind",
+            "rid": "ri.Permission.granteeKind",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "granteePersonId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GranteePersonId",
+            "rid": "ri.Permission.granteePersonId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "permissionId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "PermissionId",
+            "rid": "ri.Permission.permissionId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "permissionState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "PermissionState",
+            "rid": "ri.Permission.permissionState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "revokedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "RevokedAt",
+            "rid": "ri.Permission.revokedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "role": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Role",
+            "rid": "ri.Permission.role",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "sharedSpaceId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "SharedSpaceId",
+            "rid": "ri.Permission.sharedSpaceId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "targetKind": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "TargetKind",
+            "rid": "ri.Permission.targetKind",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.Permission.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.Permission.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.Permission",
+        "status": "ACTIVE",
+        "titleProperty": "permissionId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "Revision": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "file",
+          "cardinality": "ONE",
+          "displayName": "file",
+          "foreignKeyPropertyApiName": "fileId",
+          "linkTypeRid": "ri.File.revision-of-file.Revision",
+          "objectTypeApiName": "File",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "currentOfFiles",
+          "cardinality": "MANY",
+          "displayName": "currentOfFiles",
+          "linkTypeRid": "ri.Revision.file-current-revision.File",
+          "objectTypeApiName": "File",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "author",
+          "cardinality": "ONE",
+          "displayName": "author",
+          "foreignKeyPropertyApiName": "authorPersonId",
+          "linkTypeRid": "ri.renrakusaki.Person.revision-author.Revision",
+          "objectTypeApiName": "renrakusaki.Person",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "comments",
+          "cardinality": "MANY",
+          "displayName": "comments",
+          "linkTypeRid": "ri.Revision.comment-anchor.Comment",
+          "objectTypeApiName": "Comment",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "encryptedRecord",
+          "cardinality": "ONE",
+          "displayName": "encryptedRecord",
+          "foreignKeyPropertyApiName": "encryptedRecordId",
+          "linkTypeRid": "ri.EncryptedFileRecord.revision-sealed-as.Revision",
+          "objectTypeApiName": "EncryptedFileRecord",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "Revision",
+        "datasources": [],
+        "description": "A saved version of a file's content.",
+        "displayName": "Revision",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "revisionId",
+        "properties": {
+          "authorPersonId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "AuthorPersonId",
+            "rid": "ri.Revision.authorPersonId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "contentSha256": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ContentSha256",
+            "rid": "ri.Revision.contentSha256",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.Revision.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.Revision.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "encryptedRecordId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "EncryptedRecordId",
+            "rid": "ri.Revision.encryptedRecordId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.Revision.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "fileId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "FileId",
+            "rid": "ri.Revision.fileId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.Revision.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "keepForever": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "KeepForever",
+            "rid": "ri.Revision.keepForever",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "revisionId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RevisionId",
+            "rid": "ri.Revision.revisionId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "revisionNumber": {
+            "dataType": {
+              "type": "integer"
+            },
+            "displayName": "RevisionNumber",
+            "rid": "ri.Revision.revisionNumber",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "savedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "SavedAt",
+            "rid": "ri.Revision.savedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "sizeBytes": {
+            "dataType": {
+              "type": "long"
+            },
+            "displayName": "SizeBytes",
+            "rid": "ri.Revision.sizeBytes",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.Revision.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.Revision.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.Revision",
+        "status": "ACTIVE",
+        "titleProperty": "revisionId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "SharedSpace": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "files",
+          "cardinality": "MANY",
+          "displayName": "files",
+          "linkTypeRid": "ri.SharedSpace.file-in-shared-space.File",
+          "objectTypeApiName": "File",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "folders",
+          "cardinality": "MANY",
+          "displayName": "folders",
+          "linkTypeRid": "ri.SharedSpace.folder-in-shared-space.Folder",
+          "objectTypeApiName": "Folder",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "members",
+          "cardinality": "MANY",
+          "displayName": "members",
+          "linkTypeRid": "ri.SharedSpace.permission-on-shared-space.Permission",
+          "objectTypeApiName": "Permission",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "SharedSpace",
+        "datasources": [],
+        "description": "A space whose files belong to its members together rather than to one owner (the shared drive counterpart).",
+        "displayName": "Shared Space",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "sharedSpaceId",
+        "properties": {
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.SharedSpace.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.SharedSpace.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.SharedSpace.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.SharedSpace.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "lifecycleState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "LifecycleState",
+            "rid": "ri.SharedSpace.lifecycleState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "sharedSpaceId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "SharedSpaceId",
+            "rid": "ri.SharedSpace.sharedSpaceId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "spaceName": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "SpaceName",
+            "rid": "ri.SharedSpace.spaceName",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.SharedSpace.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.SharedSpace.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.SharedSpace",
+        "status": "ACTIVE",
+        "titleProperty": "spaceName"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "SyncSnapshot": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "deviceHost",
+          "cardinality": "ONE",
+          "displayName": "deviceHost",
+          "foreignKeyPropertyApiName": "deviceHostId",
+          "linkTypeRid": "ri.DeviceHost.snapshot-of-device.SyncSnapshot",
+          "objectTypeApiName": "DeviceHost",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "SyncSnapshot",
+        "datasources": [],
+        "description": "A point-in-time capture of a device's WNFS file tree used for delta sync.",
+        "displayName": "Sync Snapshot",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "snapshotId",
+        "properties": {
+          "capturedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CapturedAt",
+            "rid": "ri.SyncSnapshot.capturedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.SyncSnapshot.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "deviceHostId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "DeviceHostId",
+            "rid": "ri.SyncSnapshot.deviceHostId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.SyncSnapshot.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.SyncSnapshot.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "fileCount": {
+            "dataType": {
+              "type": "integer"
+            },
+            "displayName": "FileCount",
+            "rid": "ri.SyncSnapshot.fileCount",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.SyncSnapshot.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "isComplete": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "IsComplete",
+            "rid": "ri.SyncSnapshot.isComplete",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "snapshotDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "SnapshotDigest",
+            "rid": "ri.SyncSnapshot.snapshotDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "snapshotId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "SnapshotId",
+            "rid": "ri.SyncSnapshot.snapshotId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "totalSizeBytes": {
+            "dataType": {
+              "type": "long"
+            },
+            "displayName": "TotalSizeBytes",
+            "rid": "ri.SyncSnapshot.totalSizeBytes",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.SyncSnapshot.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.SyncSnapshot.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.SyncSnapshot",
+        "status": "ACTIVE",
+        "titleProperty": "snapshotId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "gov.RepositoryAnchor": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {},
+      "linkTypes": [
+        {
+          "apiName": "awaiDriveEncryptedFileDeliveryGovernedRecords",
+          "cardinality": "MANY",
+          "displayName": "awaiDriveEncryptedFileDeliveryGovernedRecords",
+          "linkTypeRid": "ri.gov.RepositoryAnchor.awai-drive-encrypted-file-delivery-to-repository-anchor.File",
+          "objectTypeApiName": "File",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "gov.RepositoryAnchor",
+        "datasources": [],
+        "displayName": "Repository Anchor",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "repoId",
+        "properties": {
+          "org": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Owned Organization",
+            "rid": "ri.gov.RepositoryAnchor.org",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repoId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Repository ID",
+            "rid": "ri.gov.RepositoryAnchor.repoId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "verificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Verification State",
+            "rid": "ri.gov.RepositoryAnchor.verificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.gov.RepositoryAnchor",
+        "status": "ACTIVE",
+        "titleProperty": "repoId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "oac.SekaiShushuDomain": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {},
+      "linkTypes": [
+        {
+          "apiName": "awaiDriveEncryptedFileDeliveryDomainItems",
+          "cardinality": "MANY",
+          "displayName": "awaiDriveEncryptedFileDeliveryDomainItems",
+          "linkTypeRid": "ri.oac.SekaiShushuDomain.awai-drive-encrypted-file-delivery-to-canonical-parent.File",
+          "objectTypeApiName": "File",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "oac.SekaiShushuDomain",
+        "datasources": [],
+        "displayName": "Sekai Shushu Domain",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "domainId",
+        "properties": {
+          "canonicalCode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Canonical Code",
+            "rid": "ri.oac.SekaiShushuDomain.canonicalCode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "domainId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Canonical Parent ID",
+            "rid": "ri.oac.SekaiShushuDomain.domainId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.oac.SekaiShushuDomain",
+        "status": "ACTIVE",
+        "titleProperty": "domainId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "renrakusaki.Person": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {},
+      "linkTypes": [
+        {
+          "apiName": "hozonOwnedFiles",
+          "cardinality": "MANY",
+          "displayName": "hozonOwnedFiles",
+          "linkTypeRid": "ri.renrakusaki.Person.file-owned-by.File",
+          "objectTypeApiName": "File",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "hozonOwnedFolders",
+          "cardinality": "MANY",
+          "displayName": "hozonOwnedFolders",
+          "linkTypeRid": "ri.renrakusaki.Person.folder-owned-by.Folder",
+          "objectTypeApiName": "Folder",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "hozonPermissions",
+          "cardinality": "MANY",
+          "displayName": "hozonPermissions",
+          "linkTypeRid": "ri.renrakusaki.Person.permission-grantee.Permission",
+          "objectTypeApiName": "Permission",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "hozonRevisions",
+          "cardinality": "MANY",
+          "displayName": "hozonRevisions",
+          "linkTypeRid": "ri.renrakusaki.Person.revision-author.Revision",
+          "objectTypeApiName": "Revision",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "hozonComments",
+          "cardinality": "MANY",
+          "displayName": "hozonComments",
+          "linkTypeRid": "ri.renrakusaki.Person.comment-author.Comment",
+          "objectTypeApiName": "Comment",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "renrakusaki.Person",
+        "datasources": [],
+        "displayName": "Renrakusaki Person",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "personId",
+        "properties": {
+          "personId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "personId",
+            "rid": "ri.renrakusaki.Person.personId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.renrakusaki.Person",
+        "status": "ACTIVE",
+        "titleProperty": "personId"
+      },
+      "sharedPropertyTypeMapping": {}
+    }
+  },
+  "ontology": {
+    "apiName": "networkAwaiAppHozon",
+    "description": "User ontology for Awai Drive (Google Drive counterpart): files, folders, permissions shared with renrakusaki people or by link (consent-gated), revisions, comments, trash, shared spaces, and the encrypted records, device hosts and sync snapshots behind them, with folder, shared-with-me, recent, trash and search Functions.",
+    "displayName": "Awai Drive Ontology",
+    "rid": "ri.ontology.main.ontology.network-awai-app-hozon-v1"
+  },
+  "queryTypes": {
+    "fileRevisions": {
+      "apiName": "fileRevisions",
+      "description": "Revisions of a file, newest first.",
+      "displayName": "Version History",
+      "output": {
+        "objectApiName": "Revision",
+        "objectTypeApiName": "Revision",
+        "type": "objectSet"
+      },
+      "parameters": {
+        "fileId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "File",
+          "required": true
+        }
+      },
+      "rid": "ri.function-registry.main.function.networkAwaiAppHozon.fileRevisions",
+      "typeReferences": {},
+      "version": "1.0.0"
+    },
+    "filesInFolder": {
+      "apiName": "filesInFolder",
+      "description": "Active files directly in a folder, sorted by name.",
+      "displayName": "Files in Folder",
+      "output": {
+        "objectApiName": "File",
+        "objectTypeApiName": "File",
+        "type": "objectSet"
+      },
+      "parameters": {
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "Folder to list",
+          "required": true
+        }
+      },
+      "rid": "ri.function-registry.main.function.networkAwaiAppHozon.filesInFolder",
+      "typeReferences": {},
+      "version": "1.0.0"
+    },
+    "openComments": {
+      "apiName": "openComments",
+      "description": "Open comments on a file, oldest first.",
+      "displayName": "Open Comments",
+      "output": {
+        "objectApiName": "Comment",
+        "objectTypeApiName": "Comment",
+        "type": "objectSet"
+      },
+      "parameters": {
+        "fileId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "File",
+          "required": true
+        }
+      },
+      "rid": "ri.function-registry.main.function.networkAwaiAppHozon.openComments",
+      "typeReferences": {},
+      "version": "1.0.0"
+    },
+    "recentFiles": {
+      "apiName": "recentFiles",
+      "description": "Active files by the latest of modified and last opened time, newest first.",
+      "displayName": "Recent",
+      "output": {
+        "objectApiName": "File",
+        "objectTypeApiName": "File",
+        "type": "objectSet"
+      },
+      "parameters": {
+        "limit": {
+          "dataType": {
+            "type": "integer"
+          },
+          "description": "Maximum number of files",
+          "required": false
+        }
+      },
+      "rid": "ri.function-registry.main.function.networkAwaiAppHozon.recentFiles",
+      "typeReferences": {},
+      "version": "1.0.0"
+    },
+    "searchFiles": {
+      "apiName": "searchFiles",
+      "description": "Active files whose name contains the text (case-insensitive) and whose MIME type starts with the prefix (e.g. image/). Both are optional.",
+      "displayName": "Search",
+      "output": {
+        "objectApiName": "File",
+        "objectTypeApiName": "File",
+        "type": "objectSet"
+      },
+      "parameters": {
+        "mimeTypePrefix": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "MIME type prefix",
+          "required": false
+        },
+        "nameContains": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "Text the name contains",
+          "required": false
+        }
+      },
+      "rid": "ri.function-registry.main.function.networkAwaiAppHozon.searchFiles",
+      "typeReferences": {},
+      "version": "1.0.0"
+    },
+    "sharedWithMe": {
+      "apiName": "sharedWithMe",
+      "description": "Active files someone else owns that a person can open: shared with them directly or through a shared folder. Most recently modified first.",
+      "displayName": "Shared with Me",
+      "output": {
+        "objectApiName": "File",
+        "objectTypeApiName": "File",
+        "type": "objectSet"
+      },
+      "parameters": {
+        "personId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "renrakusaki Person primary key of the viewer",
+          "required": true
+        }
+      },
+      "rid": "ri.function-registry.main.function.networkAwaiAppHozon.sharedWithMe",
+      "typeReferences": {},
+      "version": "1.0.0"
+    },
+    "starredFiles": {
+      "apiName": "starredFiles",
+      "description": "Active starred files, sorted by name.",
+      "displayName": "Starred",
+      "output": {
+        "objectApiName": "File",
+        "objectTypeApiName": "File",
+        "type": "objectSet"
+      },
+      "parameters": {},
+      "rid": "ri.function-registry.main.function.networkAwaiAppHozon.starredFiles",
+      "typeReferences": {},
+      "version": "1.0.0"
+    },
+    "subfolders": {
+      "apiName": "subfolders",
+      "description": "Active folders directly in a folder, sorted by name.",
+      "displayName": "Subfolders",
+      "output": {
+        "objectApiName": "Folder",
+        "objectTypeApiName": "Folder",
+        "type": "objectSet"
+      },
+      "parameters": {
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "Parent folder",
+          "required": true
+        }
+      },
+      "rid": "ri.function-registry.main.function.networkAwaiAppHozon.subfolders",
+      "typeReferences": {},
+      "version": "1.0.0"
+    },
+    "trashedFiles": {
+      "apiName": "trashedFiles",
+      "description": "Files in the trash, most recently trashed first.",
+      "displayName": "Trash",
+      "output": {
+        "objectApiName": "File",
+        "objectTypeApiName": "File",
+        "type": "objectSet"
+      },
+      "parameters": {},
+      "rid": "ri.function-registry.main.function.networkAwaiAppHozon.trashedFiles",
+      "typeReferences": {},
+      "version": "1.0.0"
+    }
+  },
+  "sharedPropertyTypes": {
+    "gov.egressPermitted": {
+      "apiName": "gov.egressPermitted",
+      "dataType": {
+        "type": "boolean"
+      },
+      "displayName": "gov.egressPermitted",
+      "rid": "ri.spt.gov.egressPermitted",
+      "typeClasses": []
+    },
+    "gov.executionMode": {
+      "apiName": "gov.executionMode",
+      "dataType": {
+        "type": "string"
+      },
+      "displayName": "gov.executionMode",
+      "rid": "ri.spt.gov.executionMode",
+      "typeClasses": []
+    },
+    "gov.governanceStatus": {
+      "apiName": "gov.governanceStatus",
+      "dataType": {
+        "type": "string"
+      },
+      "displayName": "gov.governanceStatus",
+      "rid": "ri.spt.gov.governanceStatus",
+      "typeClasses": []
+    },
+    "gov.validationDigest": {
+      "apiName": "gov.validationDigest",
+      "dataType": {
+        "type": "string"
+      },
+      "displayName": "gov.validationDigest",
+      "rid": "ri.spt.gov.validationDigest",
+      "typeClasses": []
+    }
+  },
+  "valueTypes": {}
+}
