@@ -1,5 +1,5 @@
 import {fixedPlans} from "./fixed-plans.ts";
-import {preparePlan,prepareReadPlan} from "./manimani.ts";
+import {beginPlan,preparePlan,prepareReadPlan} from "./manimani.ts";
 import {prepareSourceAction} from "./source-app.ts";
 import {prepareWorkflow} from "./workflow.ts";
 import {changeQuestion,toolIntent,plannerMandate,type App,type Asset,type Providers,type Session} from "./session.ts";
@@ -23,6 +23,25 @@ export function requestRoute(s:Session,input:string,apps:App[],tools:AppSupport,
   const local=webIntent(input,urlInput?"WEB":"LINK "+input.normalize("NFKC").match(/(?:リンク|link)\s*(\d+)/i)?.[1],asset?.web?.links);
   if ((urlInput || linkInput) && !local) return {kind:"invalid"} as const;
   return {kind:"ordinary",local} as const;
+}
+
+// A rejected draft isn't a new turn. In particular, appending an error to
+// the transcript would invalidate the last observed movement on correction.
+// Called only after composerRequest validates the active session and draft.
+export function submitRoute(s:Session,input:string,apps:App[],tools:AppSupport,turnAvailable:boolean,
+                            canLaunch:boolean,asset?:Asset){
+  const request=requestRoute(s,input,apps,tools,turnAvailable,asset);
+  const correct=(text:string)=>({kind:"correction" as const,text});
+  if(request.kind==="invalid")
+    return correct("MCP Apps、RFC Editor、W3C の登録文書の URL か、表示中のリンク番号を指定してください。");
+  if(request.kind!=="action") return request;
+  const {action,workflow}=request;
+  if("error" in action && action.error) return correct(action.error);
+  if(workflow && !canLaunch) return correct("アプリの起動結果を確認できません。起動の依頼を外してください。");
+  if(!turnAvailable || !("prompt" in action) || !action.prompt)
+    return correct("営に接続してからもう一度お試しください。");
+  beginPlan(s,input);
+  return {kind:"action" as const,action};
 }
 
 // Return display text and a possible settings control only. No authorization,

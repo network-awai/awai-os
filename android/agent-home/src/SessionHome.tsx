@@ -22,7 +22,7 @@ import {locked,type Landing} from "./lookup.ts";
 import {forkAt,forkLanding,forkRow,forkTargets} from "./fork.ts";
 import {HomeSessionFork} from "./ontology.ts";
 import {appMovementExample,continueWorkflow,interruptWorkflows} from "./workflow.ts";
-import {draftReview,requestRoute} from "./draft-review.ts";
+import {draftReview,submitRoute} from "./draft-review.ts";
 import {actionReviewText,observeChoice,type ReviewSummary} from "./reviews.ts";
 import {HomeScreenMovement,HomeScreenSequence} from "./ontology.ts";
 import {motionOrigin} from "./session.ts";
@@ -312,9 +312,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const citation=!!topic || attached.length>0;
   const composer=useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(book.items[0].draft);
+  const [correction,setCorrection]=useState<string>();
   const s = book.items[0],
     asset = s.assets.find((a) => a.resourceId === s.selected);
   const target=browserTarget(s);
+  useLayoutEffect(()=>setCorrection(undefined),[s,asset,target?.page,page,topic,material,attached,draft]);
   // Coming back to the same page does not revive an abandoned request.
   // Invalidate on commit, including switches away and unmount of this Home.
   const selectionVersion=useRef(0);
@@ -989,6 +991,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     if (busy || !loaded) return;
     const message=composerRequest(book.items[0],s,draft,attached,topic,intent,material);
     if (!message) return;
+    setCorrection(undefined);
     const {input}=message;
     if (message.kind==="question") {
       if (!turnAvailable) return;
@@ -1003,16 +1006,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     }
     const plan=(read?:ReturnType<typeof prepareReadPlan>,source?:SourcePlan)=>
       native("plan",input,undefined,undefined,read,source,message.retainedTopic);
-    const request=requestRoute(s,input,apps,available,turnAvailable,asset);
+    const request=submitRoute(s,input,apps,available,turnAvailable,!!device?.launchApp,asset);
+    if(request.kind==="correction"){
+      setCorrection(request.text);
+      composer.current?.focus();
+      return;
+    }
     if(request.kind==="action") {
-      const {action:followup,workflow}=request;
-      beginPlan(s,input);
-      if(workflow && !device?.launchApp)
-        s.turns.push({by:"assistant",text:"アプリの起動結果を確認できないため、操作は始めていません。"});
-      else if(turnAvailable && "prompt" in followup && followup.prompt)
-        plan(undefined,followup);
-      else s.turns.push({by:"assistant",text:("error" in followup && followup.error) ||
-        "営に接続してからもう一度お試しください。"});
+      plan(undefined,request.action);
       setDraft("");
       setLog(false);
       refresh();
@@ -1036,11 +1037,6 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       return;
     }
     if (request.kind==="changes") { send(input); return; }
-    if (request.kind==="invalid") {
-      s.turns.push({by:"assistant",text:"開けるのは MCP Apps、RFC Editor、W3C の登録文書と表示中のリンクです。URL やリンク番号を確認してください。"});
-      refresh();
-      return;
-    }
     const {local}=request;
     if (local && !turnAvailable) {
       beginPlan(s,input); setDraft(""); void openDocument(local);
@@ -1485,7 +1481,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       setDraft(s.draft);
                     }}
                     aria-label="メッセージ"
-                    aria-describedby={hint?"ms-handoff-hint":undefined}
+                    aria-invalid={correction?true:undefined}
+                    aria-describedby={correction || hint?"ms-handoff-hint":undefined}
                     placeholder={topic?"質問や操作を入力":citation?"引用について質問":turnAvailable?"Manimani に頼む":"アプリや予定を調べる"}
                   />
                   <button type="submit" disabled={!draft.trim() || !loaded || busy || stale}
@@ -1522,10 +1519,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       }}>元のアプリを下に3回動かす例を入力</button>
                     </div>
                   )}
-                {hint ?
+                {hint || correction ?
                   <div className="ms-planner-line">
-                    <small id="ms-handoff-hint" role="status">{hint.text}</small>
-                    {hint.control && <button type="button" onClick={()=>changePlanner(hint.control==="revoke")}>
+                    <small id="ms-handoff-hint" role="status">{correction?"送信していません。"+correction:hint?.text}</small>
+                    {hint?.control && <button type="button" onClick={()=>changePlanner(hint.control==="revoke")}>
                       {hint.control==="review"?"委任の範囲を確認":"委任を解除"}
                     </button>}
                   </div> :

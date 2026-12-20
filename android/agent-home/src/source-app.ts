@@ -17,7 +17,7 @@ function prepareMotionFollowUp(s:Session,input:string,apps:App[],support:AppSupp
   if(!/^(?:今度は|続けて|次は|このアプリ(?:の一覧)?を)/u.test(text) ||
      !/(?:先頭|末尾|スクロール|[上下](?:に|へ)[0-9]+回)/u.test(text)) return;
   const match=/^(?:今度は|続けて|次は|このアプリ(?:の一覧)?を)[ 、,]*(?:(先頭|末尾)まで|(下|上)(?:に|へ)([2-5])回)(?:スクロールして|移動して)?(?:ください)?[。!]?$/u.exec(text);
-  if(!match) return {error:"「今度は先頭まで」「続けて下に3回スクロールして」のように、移動先か回数を一つ指定してください。"};
+  if(!match) return {error:"先頭・末尾、または方向と回数（2〜5回）を指定してください。例「今度は先頭まで」「続けて下に3回」"};
   const prior=recentMotion(s,apps);
   if(!prior) return {error:"同じアプリで直前の移動を確認できません。アプリ名と移動先を指定してください。"};
   const edge=match[1]==="先頭"?"start":match[1]==="末尾"?"end":undefined;

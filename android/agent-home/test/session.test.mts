@@ -4001,7 +4001,73 @@ test("a topic with no previous follow-up needs only two native slots when a file
   assert.equal(chooseMaterial(s,topic,{...s.assets[0],kind:"app"}),undefined);
 });
 
-import {draftReview,requestRoute} from "../src/draft-review.ts";
+import {draftReview,requestRoute,submitRoute} from "../src/draft-review.ts";
+
+test("local corrections preserve the last motion and recheck a new submission before moving",()=>{
+  const {s,first}=finishVisibleMotion();
+  const before=project([s]),turns=structuredClone(s.turns);
+  s.draft="次は上に6回";
+  const bad=submitRoute(s,s.draft,scrollApps,sequenceSupport,true,true);
+  assert.ok(bad.kind==="correction");
+  assert.match(bad.text,/2〜5回/);
+  assert.equal(s.draft,"次は上に6回");
+  assert.deepEqual(s.turns,turns);
+  assert.deepEqual(project([s]),before);
+  s.draft="次は上に3回";
+  const input=s.draft;
+  const fixed=submitRoute(s,input,scrollApps,sequenceSupport,true,true);
+  assert.ok(fixed.kind==="action");
+  assert.equal(s.draft,"");
+  assert.equal(s.turns.length,turns.length+1);
+  assert.equal(s.turns.at(-1)!.text,input);
+  assert.match(fixed.action.prompt,/上に3回/);
+  assert.ok(!fixedPlans.includes(fixed.action.prompt));
+  const turn=deviceRequest(s,"plan",input,()=>{});
+  assert.ok(turn.resolve(turn.id,"UP TargetApp",classification,"reviewed"));
+  assert.ok(fixed.action.finish(s,true,turn.record.stepId,"UP TargetApp",scrollApps,sequenceSupport));
+  const move=s.steps.at(-1)!;
+  assert.equal(move.state,"pending");
+  assert.equal(move.sequence?.confirmed,0);
+  observeChoice(s,s,move,"approved","scroll");
+  const run=startSequence(s,move.stepId,s,scrollApps,screens)!;
+  assert.ok(run.accept(0,null,s,scrollApps,screens));
+  for(let i=1;i<=3;i++){
+    if(i>1) assert.ok(run.continueAt(i-1,s,scrollApps,screens));
+    assert.ok(run.accept(i,movement(i,{direction:"up",before:40-i*10,after:30-i*10}),s,scrollApps,screens));
+  }
+  const p=project([s]);
+  assert.equal(p.HomeLaunchObservation.length,1);
+  assert.equal(p.HomeInferenceResult.length,before.HomeInferenceResult.length+1);
+  assert.equal(p.HomeReviewSummary[0].actionApproved,before.HomeReviewSummary[0].actionApproved+1);
+  const retry=p.HomeScreenSequence[1];
+  assert.deepEqual([retry.priorStepId,retry.confirmed,retry.lastPx,retry.state],[first.stepId,3,0,"done"]);
+});
+
+test("no stale route or supplied text survives local rejections and a new target check",()=>{
+  for(const change of ["selection","support","offline","turn"]){
+    const {s}=finishVisibleMotion();
+    s.draft="次は上に6回";
+    assert.equal(submitRoute(s,s.draft,scrollApps,sequenceSupport,true,true).kind,"correction");
+    s.draft="次は上に3回";
+    if(change==="selection") s.selected=undefined;
+    if(change==="turn") s.turns.push({by:"assistant",text:"another result"});
+    const support=change==="support"?{...sequenceSupport,sequence:new Set<string>()}:sequenceSupport;
+    const before=structuredClone(s);
+    const retry=submitRoute(s,s.draft,scrollApps,support,change!=="offline",true);
+    assert.equal(retry.kind,"correction");
+    assert.deepEqual(s,before);
+    assert.ok(!("action" in retry));
+  }
+  const s=create("invalid");
+  for(const input of ["https://example.org/private.html を開いて",counted,"元のアプリを開いて"]){
+    s.draft=input;
+    const before=structuredClone(s);
+    const result=submitRoute(s,input,scrollApps,sequenceSupport,true,false);
+    assert.ok(result.kind==="correction");
+    assert.doesNotMatch(result.text,/private\.html/);
+    assert.deepEqual(s,before);
+  }
+});
 test("each Home object exposes distinct field names through SDK metadata",()=>{
   const response=new HomeEngine({}).handle("GET",HOME_OSDK_URL+"/api/v2/ontologies/"+HOME_ONTOLOGY_RID+"/fullMetadata");
   assert.equal(response.status,200);
