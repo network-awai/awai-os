@@ -27,7 +27,7 @@ c633522cc012397afcd7a6c25959ab7f30d5399ad5ee1fd6ef270a162b0987df  android/deskto
 79b70ea5be9cab0933d74b8a1cd005ce07be670aff9ae5165abe5acb645d8926  android/desktop/pc-ab-device/patches/updater-unattended.patch
 4b0fe4c74ef8828e613c1df782e5e9a0fcfbdd0eafed169beade2cebdd152c2f  android/desktop/pc-ab-device/patches/updater-boot-report.patch
 79ce4878c59f82e3f7a7da5133726a87d4f76419d9ac090349310b733f1772c1  android/desktop/pc-ab-device/patches/updater-policy-minimum-build.patch
-be2c8bb19264226279b5652e9d074b8d25e206394089a1d34443c0352dbf3b06  android/desktop/pc-ab-device/patches/updater-direct-boot-storage.patch
+3637346d17409a2b4a00999f6ac77440401bc9ac69cb2aaf2284926467eb41e5  android/desktop/pc-ab-device/patches/updater-direct-boot-storage.patch
 7e3073b68f625c1d5b596ba85e7fa9f2cdc07b92b01fee34586362aaef04a033  android/desktop/pc-ab-device/patches/vendor-lineage-kernel-output-prefix.patch
 dc018af33da42827f1b9d21f16e44e99d5b4923009173eb7585658bea03d926d  android/desktop/pc-ab-device/patches/vendor-lineage-no-ota-downgrade.patch
 ed9eacea16b97901f32aec688cf10a404490803b551e1b06b414a27036f98d60  android/desktop/pc-ab-device/patches/virt-common-awai-boot-name.patch

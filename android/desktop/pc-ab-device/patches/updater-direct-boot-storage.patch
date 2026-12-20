@@ -212,7 +212,7 @@ new file mode 100644
 index 0000000..8facd13
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/updater/misc/DirectBootStorage.java
-@@ -0,0 +1,156 @@
+@@ -0,0 +1,154 @@
 +/*
 + * SPDX-FileCopyrightText: The Awai Network Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -224,8 +224,6 @@ index 0000000..8facd13
 +import android.os.UserManager;
 +import android.provider.Settings;
 +import android.util.Log;
-+
-+import androidx.preference.PreferenceManager;
 +
 +import java.io.File;
 +import java.io.FileInputStream;
@@ -284,7 +282,7 @@ index 0000000..8facd13
 +        Context ce = de.createCredentialProtectedStorageContext();
 +
 +        try {
-+            String prefsName = PreferenceManager.getDefaultSharedPreferencesName(de);
++            String prefsName = de.getPackageName() + "_preferences";
 +            File cePrefs = new File(new File(ce.getDataDir(), "shared_prefs"), prefsName + ".xml");
 +            File dePrefs = new File(new File(de.getDataDir(), "shared_prefs"), prefsName + ".xml");
 +            if (DirectBootPolicy.shouldCopyDataStoreFile(cePrefs.isFile(), dePrefs.isFile())) {
