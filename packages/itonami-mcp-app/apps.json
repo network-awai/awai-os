@@ -2,6 +2,7 @@
   "schema": "itonami.mcp-app.apps.v1",
   "note": "Awai apps this Itonami MCP app connects. Each entry is an operations module the Awai app ships (AWAI-4389).",
   "apps": [
+    { "appId": "network.itonami.app", "prefix": "itonami", "operations": "../../apps/itonami/operations/itonami.mts" },
     { "appId": "network.awai.shashin", "prefix": "shashin", "operations": "../../apps/shashin/operations/shashin.mts" },
     { "appId": "network.awai.renrakusaki", "prefix": "renrakusaki", "operations": "../../apps/renrakusaki/operations/renrakusaki.mts" },
     { "appId": "network.awai.burauza", "prefix": "burauza", "operations": "../../apps/burauza/operations/burauza.mts" },

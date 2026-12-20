@@ -1,0 +1,15 @@
+.itonami-library{font:14px/1.55 system-ui,sans-serif;color:inherit;overflow-wrap:anywhere;max-width:62rem;margin:12px auto;--line:color-mix(in srgb,currentColor 18%,transparent)}
+.itonami-library>div{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.itonami-library input,.itonami-library button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:9px;background:transparent;padding:7px 12px;min-height:38px}
+.itonami-library input{min-width:10em;flex:1}
+.itonami-library button,.itonami-library summary{cursor:pointer}
+.itonami-library button[aria-pressed=true]{background:color-mix(in srgb,#5799df 22%,transparent);border-color:#5799df}
+.itonami-library ul{margin:0;padding:0;max-height:51vh;overflow:auto;list-style:none}
+.itonami-library li{display:flex;align-items:flex-start;gap:12px;padding:10px 2px;border-top:1px solid var(--line)}
+.itonami-library li>button{flex:none;margin-left:auto}
+.itonami-library details{min-width:0;flex:1}
+.itonami-library summary{font-weight:600;line-height:2.5}
+.itonami-library small,.itonami-library code{font:400 12px/1.45 system-ui,sans-serif;opacity:.8}
+.itonami-library p{margin:6px 0;font-size:13px}
+.itonami-library :focus-visible{outline:2px solid #529bed;outline-offset:-2px}
+.itonami-library>small{display:block;margin:12px 0}

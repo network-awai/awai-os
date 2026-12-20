@@ -14,6 +14,9 @@ import { createProtocolAdapters } from "./protocol-bridge.mts";
 import type { StandardApp } from "./protocol-bridge.mts";
 
 const here = import.meta.dirname;
+import { bindOperations, projectApplications } from "../../apps/itonami/operations/owner/core.mts";
+import { catalog } from "../../apps/itonami/operations/owner/mcp.mts";
+projectApplications(catalog);
 const reg = JSON.parse(readFileSync(resolve(here, "apps.json"), "utf8"));
 const MIME = "text/html;profile=mcp-app";
 type Mod = { app: any; operations: any[]; screens: any[]; call: (n: string, a: any) => { text: string; structured: any } };
@@ -21,8 +24,11 @@ const apps: Array<{ prefix: string; mod: Mod; protocolAdapters: ReturnType<typeo
 for (const a of reg.apps) {
   const mod = await import(resolve(here, a.operations)) as Mod;
   if (mod.app.appId !== a.appId) throw new Error(`apps.json ${a.appId} does not match module ${mod.app.appId}`);
+  bindOperations(catalog,a.appId,a.prefix,mod.operations,mod.screens.map(s=>s.id));
   apps.push({ prefix: a.prefix, mod, protocolAdapters: createProtocolAdapters(a.appId as StandardApp, a.prefix, mod as any, a.operations) });
 }
+const registered = new Set(apps.map(({mod})=>mod.app.appId));
+if(registered.size!==apps.length || catalog.some(row=>["host","in-process"].includes(row.binding)&&!registered.has(row.id)))throw Error("APPLICATION_REGISTRY_DRIFT");
 const uri = (m: Mod, s: string) => `ui://${m.app.appId}/${s}`;
 const tools = apps.flatMap(({ prefix, mod }) => mod.operations.map((o) => ({
   name: `${prefix}_${o.name}`, title: `${mod.app.title}: ${o.title}`, inputSchema: o.input,
