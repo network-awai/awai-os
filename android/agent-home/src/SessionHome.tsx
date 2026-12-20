@@ -15,11 +15,13 @@ import { applyPlan, beginPlan, preparePlan } from "./manimani.ts";
 import { useEffect, useLayoutEffect, useRef, useState, useMemo, type TouchEvent } from "react";
 import { createClient } from "@osdk/client";
 import { OsdkProvider, useOsdkObjects } from "@osdk/react";
+import {prepareSourceAction} from "./source-app.ts";
+import {sourceApp,currentSource,returnToSource} from "./session.ts";
 import {prepareReadPlan} from "./manimani.ts";
 import {appToolLabels, type ProviderTool} from "./app-tools.ts";
 import { AgentHome, type HomeActions } from "./AgentHome.tsx";
 import { HomeEngine, HOME_OSDK_URL, HOME_ONTOLOGY_RID, type HostSnapshot } from "./engine.ts";
-import { HomeWebSource, HomeApp, HomePage, HomeSession, HomeSessionResource, HomeAppTool, HomeSessionCapability, HomeAgendaEvent } from "./ontology.ts";
+import { HomeSourceAction, HomeWebSource, HomeApp, HomePage, HomeSession, HomeSessionResource, HomeAppTool, HomeSessionCapability, HomeAgendaEvent } from "./ontology.ts";
 import {
   askTools, proposeTool, requestDirectRead, browserTarget, matchesBrowser, requestDocument, requestPageNote, leavePageNotes, requestLaunch, blockedApp, readAfterBlock, create,
   answer,
@@ -111,6 +113,30 @@ function SourceChange({session,index,busy,onOpen}:{
     </div>
   </details>;
 }
+function Journal({session:s,disabled,onReturn}:{session:Session;disabled:boolean;onReturn:(id:string)=>void}){
+  const actions=row(useOsdkObjects(HomeSourceAction,{pageSize:1024}));
+  const linked=new Set(actions.filter(a=>a.sessionId===s.sessionId).map(a=>a.stepId));
+  return s.steps.map((r) => (
+    <div className="ms-record" key={r.stepId}>
+      {ops[r.operation]}
+      {r.sourceRef && linked.has(r.stepId) && (
+        <button type="button" disabled={disabled} onClick={()=>onReturn(r.stepId)}>
+          {r.sourceRef.page}ページ目の{r.sourceRef.resourceId===r.sourceRef.browserId?"資料":"メモ"}に戻る
+        </button>
+      )}
+      {s.citations.filter(c=>c.stepId===r.stepId).map(c=><small key={c.stepId+c.slot}>{c.slot}　{({recent:"直近の会話",turn:"メッセージ",file:"ファイル",browser:"ページ"})[c.kind]} · {c.excerpt==="true"?"一部":"全文"}</small>)}
+      {r.sequence && <small>{r.sequence.edge ? (r.sequence.edge==="start"?"先頭":"末尾")+"へ · "+r.sequence.confirmed+" 回" :
+        (r.sequence.direction==="down"?"下":"上")+"へ · "+r.sequence.confirmed+" / "+r.sequence.requested+" 回"}
+        {r.sequence.confirmed>0 && " · "+r.sequence.startPx+" → "+r.sequence.lastPx+" px"}</small>}
+      {r.handoff && <small>{r.handoff==="delegated"?"定型依頼の委任で営に渡しました":"Home で確認後、営に渡しました"}</small>}
+      {r.inference && <small>{describeResult(r.inference)}</small>}
+      <small>
+        {r.operation === "observe" ? "端末内" : r.target} · {states[r.state]}
+      </small>
+    </div>
+  ));
+}
+
 function History({ onSelect, selected }: { onSelect: (id: string) => void; selected: string }) {
   const sessions = row(useOsdkObjects(HomeSession)),
     files = row(useOsdkObjects(HomeSessionResource));
@@ -208,8 +234,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   useLayoutEffect(()=>()=>{
     selectionVersion.current++;
   },[s,asset,target?.page,page]);
-  const [collapsed,collapse]=useState<ReturnType<typeof browserTarget>>();
-  const folded=matchesBrowser(s,collapsed);
+  const source=sourceApp(s,apps);
+  const follow=target ?? (source && asset?.kind==="file" ?
+    {sessionId:s.sessionId,browserId:source.ref.browserId,page:source.ref.page,fileId:asset.resourceId} : undefined);
+  const [collapsed,collapse]=useState<typeof follow>();
+  const folded=!!collapsed && ("fileId" in collapsed
+    ? collapsed.sessionId===s.sessionId && collapsed.fileId===asset?.resourceId && !!source &&
+      source.ref.browserId===collapsed.browserId && source.ref.page===collapsed.page
+    : matchesBrowser(s,collapsed));
   useEffect(()=>{
     if (collapsed && !folded) collapse(undefined);
   },[collapsed,folded]);
@@ -351,6 +383,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     catch { finish(id,null); }
     refresh();
   }
+  const latestScreens=useRef(screenApps);
+  latestScreens.current=screenApps;
   const latestReadable=useRef(pageApps);
   latestReadable.current=pageApps;
   function suggest(app:App, operation:ProviderTool) {
@@ -446,15 +480,16 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       }
     }
   }
-  function native(op: DeviceOperation, input = "", bundle?:QuestionBundle, review?:Review, readPlan?:ReturnType<typeof prepareReadPlan>) {
+  type SourcePlan=Extract<ReturnType<typeof prepareSourceAction>,{prompt:string}>;
+  function native(op: DeviceOperation, input = "", bundle?:QuestionBundle, review?:Review, readPlan?:ReturnType<typeof prepareReadPlan>, sourcePlan?:SourcePlan) {
     if (!device || busy) return;
     setBusy(true);
     const selected = s.selected;
     const requestedPage=browserTarget(s);
     const requestedVersion=selectionVersion.current;
-    const plan=op==="plan" && !readPlan && !review ? preparePlan(input,latestApps.current,screenApps) : undefined;
+    const plan=op==="plan" && !readPlan && !sourcePlan && !review ? preparePlan(input,latestApps.current,screenApps) : undefined;
     const request = deviceRequest(s, op, input, (id) => {
-      const prompt=readPlan?.prompt??plan?.prompt;
+      const prompt=sourcePlan?.prompt??readPlan?.prompt??plan?.prompt;
       if (review) device.request(id, "turn", input);
       else if (prompt!==undefined) {
         const binding=planner.current;
@@ -492,6 +527,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if (review) {
         if (request.record.state!=="done") review.status="cancelled";
         else finishReview(s,book.items[0],review,liveSchedule.current,request.record.stepId,value,request.record.inference);
+      }
+      if (sourcePlan && request.record.state==="done" && value!==null) {
+        sourcePlan.finish(book.items[0],requestedVersion===selectionVersion.current,request.record.stepId,value,
+          latestApps.current,{pages:latestReadable.current,screen:latestScreens.current,edge:latestEdges.current});
       }
       if (readPlan && request.record.state==="done" && value!==null) {
         const proposed=readPlan.finish(book.items[0],requestedVersion===selectionVersion.current,
@@ -569,6 +608,18 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if (n !== s.turns.length) refresh();
     }
   }, [signature]);
+  useLayoutEffect(()=>{
+    for (const r of s.steps) {
+      if(!r.sourceRef || r.state!=="pending") continue;
+      if(!currentSource(s,r,apps)) {refresh();continue;}
+      if(!pageApps.has(r.target) || (isScroll(r) && !screenApps.has(r.target)) ||
+         (r.sequence?.edge && !edgeApps.has(r.target))) {
+        r.state="unavailable";
+        s.turns.push({by:"assistant",text:"元のアプリの対応状況が変わったため、操作を取りやめました。"});
+        refresh();
+      }
+    }
+  });
   const pending = s.steps.filter((r) => r.state === "pending" && (r.operation === "launch" || r.operation === "page-request" || r.note || isScroll(r)));
   const reportId = monitoring.watch && monitoring.watch.report?.reportId;
   // The Android host detaches and reattaches the same React tree on resume.
@@ -953,9 +1004,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     </div>
                   ) : (
                     <div key={r.stepId} className="ms-confirm">
-                      <strong>このアプリを開きますか？</strong>
+                      <strong>{r.sourceRef?"元のアプリ「"+r.toolLabel+"」を開きますか？":"このアプリを開きますか？"}</strong>
                       <p>{r.target} · 今回のみ</p>
-                      {pageApps.has(r.target) && (
+                      {!r.sourceRef && pageApps.has(r.target) && (
                         <button disabled={busy} className="ms-read-pages" onClick={() => readPages(r.stepId, r.target)}>
                           会話内で読む（今回のみ）
                         </button>
@@ -978,14 +1029,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                 </div>
               </div>
               <footer>
-                {folded && asset && target && (
+                {folded && asset && follow && (
                   <div className="ms-follow">
                     <button type="button" onClick={()=>collapse(undefined)}>
-                      <I k="web" />
+                      <I k={asset.kind==="file"?"file":"web"} />
                       <span>{resourceTitle(s,asset)}</span>
-                      {target.page && <b>{target.page}ページ</b>}
+                      {follow.page && <b>{follow.page}ページ</b>}
                     </button>
-                    <button type="button" aria-label="ページの選択を解除" onClick={()=>{close();composer.current?.focus();}}>
+                    <button type="button" aria-label={asset.kind==="file"?"メモの選択を解除":"ページの選択を解除"} onClick={()=>{close();composer.current?.focus();}}>
                       <I k="close" />
                     </button>
                   </div>
@@ -1045,6 +1096,17 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       beginPlan(s,draft);
                       native("context",payload.prompt,payload);
                       setAttached([]);
+                      setDraft("");
+                      setLog(false);
+                      refresh();
+                      return;
+                    }
+                    const followup=prepareSourceAction(s,draft,apps,{pages:pageApps,screen:screenApps,edge:edgeApps});
+                    if(followup) {
+                      beginPlan(s,draft);
+                      if(!turnAvailable || !followup.prompt) s.turns.push({by:"assistant",
+                        text:followup.error ?? "営に接続してからもう一度お試しください。"});
+                      else native("plan",draft,undefined,undefined,undefined,followup);
                       setDraft("");
                       setLog(false);
                       refresh();
@@ -1125,6 +1187,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   {running ? "戻るキーや会話の切り替えでも停止します" : busy
                     ? navigation.current ? "文書の取得を確認中です…" : "営に依頼中です…"
                     : citation ? "選んだ引用と質問のみ · 回答からの操作なし"
+                    : folded && turnAvailable && source ? "「元のアプリを開いて」と頼めます · 本文は渡しません"
                     : folded && turnAvailable ? "操作対象を選択中 · 本文を渡すには「引用」" : turnAvailable
                     ? "営 · 質問ごとに端末で確認します"
                     : "端末内の操作のみ · 営の会話サービスは未接続"}
@@ -1144,10 +1207,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       : "ブラウザ"}
                   </strong>
                   <div />
-                  {!log && target && <button type="button" className="ms-continue" disabled={busy}
+                  {!log && follow && <button type="button" className="ms-continue" disabled={busy}
                     onClick={()=>{
-                      if (busy || s!==book.items[0] || !matchesBrowser(s,target)) return;
-                      collapse(target);
+                      if (busy || s!==book.items[0] || (target ? !matchesBrowser(s,target) :
+                          sourceApp(s,apps)?.item!==asset)) return;
+                      collapse(follow);
                       composer.current?.focus();
                     }}>
                     <I k="chat"/>会話で続ける
@@ -1160,20 +1224,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   ? <>
                     <OsdkProvider client={sessions}>
                       <AvailableOperations sessionId={s.sessionId} />
+                      <Journal session={s} disabled={busy || !!pending.length} onReturn={id=>{
+                        if(!busy && returnToSource(s,book.items[0],id)) showSource();
+                      }}/>
                     </OsdkProvider>
-                    {s.steps.map((r) => (
-                      <div className="ms-record" key={r.stepId}>
-                        {ops[r.operation]}{s.citations.filter(c=>c.stepId===r.stepId).map(c=><small key={c.stepId+c.slot}>{c.slot}　{({recent:"直近の会話",turn:"メッセージ",file:"ファイル",browser:"ページ"})[c.kind]} · {c.excerpt==="true"?"一部":"全文"}</small>)}
-                        {r.sequence && <small>{r.sequence.edge ? (r.sequence.edge==="start"?"先頭":"末尾")+"へ · "+r.sequence.confirmed+" 回" :
-                          (r.sequence.direction==="down"?"下":"上")+"へ · "+r.sequence.confirmed+" / "+r.sequence.requested+" 回"}
-                          {r.sequence.confirmed>0 && " · "+r.sequence.startPx+" → "+r.sequence.lastPx+" px"}</small>}
-                        {r.handoff && <small>{r.handoff==="delegated"?"定型依頼の委任で営に渡しました":"Home で確認後、営に渡しました"}</small>}
-                        {r.inference && <small>{describeResult(r.inference)}</small>}
-                        <small>
-                          {r.operation === "observe" ? "端末内" : r.target} · {states[r.state]}
-                        </small>
-                      </div>
-                    ))}
                   </>
                   : asset && (
                       <>

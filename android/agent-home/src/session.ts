@@ -20,7 +20,9 @@ type ScreenEffect = {stepId:string; sessionId:string; target:string; tool:string
 type Sequence = {
   direction:"up"|"down"; requested?:number; edge?:"start"|"end"; confirmed:number; startPx?:number; lastPx?:number; height?:number;
 };
+type SourceRef={resourceId:string;browserId:string;readStepId:string;page:number};
 type Request = {
+  sourceRef?:SourceRef;
   sequence?:Sequence;
   handoff?:"delegated"|"reviewed";
   toolLabel?:string;
@@ -140,14 +142,18 @@ export function project(sessions: Session[], ports: Providers = {}) {
       stepId:r.stepId,sessionId:s.sessionId,packageId:r.target,page:r.note.page,state:r.state,
       ...(r.note.browser?{browserId:r.note.browser,fileId:r.note.file}:{})
     }]:[])),
+    HomeSourceAction:sessions.flatMap(s=>s.steps.flatMap(r=>r.sourceRef && r.inferenceStepId ? [{
+      sessionId:s.sessionId,stepId:r.stepId,inferenceStepId:r.inferenceStepId,appId:r.target,
+      operation:r.operation,state:r.state,...r.sourceRef
+    }]:[])),
     HomeToolProposal:sessions.flatMap(s=>s.steps.flatMap(r=>r.toolLabel===undefined ? [] : [{
       stepId:r.stepId,sessionId:s.sessionId,appId:r.target,state:r.state,
       ...(r.inferenceStepId?{inferenceStepId:r.inferenceStepId}:{}),
       ...(r.readStepId?{readStepId:r.readStepId}:{}),
       ...(r.resultBrowserId?{browserId:r.resultBrowserId}:{}),
-      toolId:(r.operation==="page-request"?"read_pages":r.operation)+"."+r.target
+      toolId:(r.operation==="page-request"?"read_pages":r.operation==="launch"?"open":r.operation)+"."+r.target
     }])),
-    HomeSessionStep: sessions.flatMap((s) => s.steps.map(({sequence,inference,note,toolLabel,inferenceStepId,readStepId,resultBrowserId,...r}) => r)),
+    HomeSessionStep: sessions.flatMap((s) => s.steps.map(({sequence,inference,note,sourceRef,toolLabel,inferenceStepId,readStepId,resultBrowserId,...r}) => r)),
   };
 }
 function step(s: Session, operation: string, target: string, state = "done") {
@@ -299,11 +305,14 @@ export function ask(s: Session, prompt: string, apps: App[], agenda: string[], c
 // A direct read never creates a launch step. Keep proposal and approval distinct.
 export function proposeTool(s:Session,active:Session,apps:App[],support:AppSupport,app:App,operation:ProviderTool,inferenceStepId?:string) {
   if (!["read_pages","scroll_up","scroll_down"].includes(operation) || s!==active || s.steps.some(r=>r.state==="pending")) return false;
+  const source=inferenceStepId!==undefined && operation!=="read_pages" ? sourceApp(s,apps) : undefined;
   if (inferenceStepId!==undefined) {
+    if(operation!=="read_pages" && (!source || source.app.appId!==app.appId ||
+       source.app.label!==app.label || !support.pages.has(app.appId))) return false;
     const previous=s.steps.at(-1);
-    if (operation!=="read_pages" || !previous || previous.stepId!==inferenceStepId ||
+    if (!previous || previous.stepId!==inferenceStepId ||
         previous.sessionId!==s.sessionId || previous.operation!=="plan" || previous.state!=="done" ||
-        previous.inference?.outcome!=="generated") return false;
+        previous.inference?.outcome!=="generated" || previous.inference.tokens<1) return false;
   }
   const packet=launcherRpc(s,apps,{jsonrpc:"2.0",id:s.steps.length,method:"tools/call",
     params:{name:toolName(app,operation),arguments:{}}},support);
@@ -312,6 +321,7 @@ export function proposeTool(s:Session,active:Session,apps:App[],support:AppSuppo
       proposal.label!==app.label || proposal.operation!==operation) return false;
   const r=step(s,operation==="read_pages"?"page-request":operation,app.appId,"pending");
   r.toolLabel=app.label;
+  if(source) r.sourceRef=source.ref;
   r.expiresAt=Date.now()+(operation==="read_pages"?120000:30000);
   if (inferenceStepId!==undefined) r.inferenceStepId=inferenceStepId;
   else s.turns.push({by:"me",text:app.label+" · "+appToolLabels[operation]});
@@ -394,7 +404,7 @@ export function proposeSequence(s:Session,app:App,apps:App[],support:AppSupport,
 
 export function startSequence(s:Session,id:string,active:Session,apps:App[],available:ReadonlySet<string>) {
   const r=s.steps.find(t=>t.stepId===id && t.sessionId===s.sessionId && (t.operation==="scroll_sequence" || t.operation==="scroll_to_edge"));
-  if (!r?.sequence || r.state!=="pending" || active!==s) return;
+  if (!r?.sequence || r.state!=="pending" || active!==s || !currentSource(s,r,apps)) return;
   r.state="expired";
   if (!r.expiresAt || r.expiresAt<=Date.now() || r!==s.steps.at(-1)) return;
   const seq=r.sequence, selected=s.selected;
@@ -463,7 +473,7 @@ export function isScroll(r: Request) {
 // Consume one explicit gesture. Only trust a signed, correlated response from the native port.
 export function requestScroll(s: Session, id: string, apps: App[], active: Session) {
   const r = s.steps.find(x => x.stepId === id && x.sessionId === s.sessionId && (x.operation==="scroll_down" || x.operation==="scroll_up") && !x.sequence && x.state === "pending");
-  if (!r || s !== active) return;
+  if (!r || s !== active || !currentSource(s,r,apps)) return;
   r.state = "expired";
   if (!r.expiresAt || r.expiresAt <= Date.now()) return;
   r.state = "unavailable";
@@ -498,7 +508,7 @@ export function answer(s: Session, id: string, allow: boolean, apps: App[], laun
   const r = s.steps.find(
     (r) => r.stepId === id && r.sessionId === s.sessionId && (r.operation === "launch" || r.operation==="page-note" || r.operation==="page-request" || isScroll(r)) && r.state === "pending"
   );
-  if (!r) return false;
+  if (!r || (allow && !currentSource(s,r,apps))) return false;
   if (r.operation==="page-request") {
     if (allow) return false;
     const expired=!r.expiresAt || r.expiresAt<=Date.now();
@@ -555,7 +565,7 @@ export function requestLaunch(s:Session, active:Session, stepId:string, apps:App
   if (s !== active) return;
   const row = s.steps.find(r=>r.sessionId===s.sessionId && r.stepId===stepId &&
     r.operation==="launch" && r.state==="pending");
-  if (!row) return;
+  if (!row || !currentSource(s,row,apps)) return;
   const app = appsFor(apps).find(a=>a.appId===row.target);
   const expired = !row.expiresAt || Date.now()>=row.expiresAt;
   if (expired || !app || row.target.length>200) {
@@ -678,7 +688,7 @@ export function requestDirectRead(s:Session,active:Session,id:string,target:stri
   };
   if (!pages.has(target) || !matches(apps)) return;
   r.state="read-requested";
-  const finish=readSnapshot(s,target,r);
+  const finish=readSnapshot(s,target,apps,r);
   return (raw:string|null,current:Session,latest:App[])=>finish(matches(latest)?raw:null,current);
 }
 
@@ -686,13 +696,13 @@ export function requestDirectRead(s:Session,active:Session,id:string,target:stri
 // returned snapshot never invokes the provider again.
 export function requestPages(s: Session, id: string, apps: App[]) {
   const r = s.steps.find(x => x.stepId === id && x.sessionId === s.sessionId && x.operation === "launch" && x.state === "pending");
-  if (!r) return;
+  if (!r || r.sourceRef) return;
   r.state = "expired";
   if (!r.expiresAt || r.expiresAt <= Date.now()) return;
   r.state = "unavailable";
   if (!appsFor(apps).some(a => a.appId === r.target)) return;
   r.state = "read-requested";
-  return readSnapshot(s,r.target);
+  return readSnapshot(s,r.target,apps);
 }
 
 // A declined launch is never a read grant. Offer a new one-shot read from
@@ -708,7 +718,7 @@ export function readAfterBlock(s:Session, active:Session, id:string, target:stri
   if (s!==active) return;
   const launch=blockedApp(s,apps);
   if (launch?.stepId!==id || launch.target!==target) return;
-  return readSnapshot(s,target);
+  return readSnapshot(s,target,apps);
 }
 function decodePages(raw:string|null,target:string){
   if(!raw || raw.length>65536) throw Error();
@@ -782,6 +792,7 @@ export function requestPageNote(s:Session, active:Session, id:string, target:str
     step(s,"browse",doc.uri+"#"+note.page);
     note.browser=add(s,"browser",page.title,doc.uri,page.body);
     s.assets.at(-1)!.document={pages:doc.pages,index};
+    reads.set(s.assets.at(-1)!,{owner:s,read,label:note.label});
     note.file=save(s,[]);
     r.state="done";
     s.turns.push(checkedRead(s,{by:"assistant",text:note.label+" の "+note.page+" ページ目を開きました。",ref:note.browser,page:note.page}),
@@ -790,7 +801,11 @@ export function requestPageNote(s:Session, active:Session, id:string, target:str
   };
 }
 
-function readSnapshot(s:Session,target:string,proposal?:Request) {
+// Live identity only. Saved text and ui:// strings cannot establish a provider.
+const reads=new WeakMap<Asset,{owner:Session;read:Request;label:string}>();
+function readSnapshot(s:Session,target:string,apps:App[],proposal?:Request) {
+  const candidates=appsFor(apps).filter(a=>a.appId===target);
+  const label=candidates.length===1 ? candidates[0].label : undefined;
   const read = step(s, "read-pages", target, "pending");
   if(proposal) proposal.readStepId=read.stepId;
   const selected = s.selected;
@@ -803,6 +818,7 @@ function readSnapshot(s:Session,target:string,proposal?:Request) {
       const ref = add(s, "browser", pages[0].title, doc.uri, pages[0].body);
       s.assets.at(-1)!.document = { pages, index: 0 };
       read.state = "done";
+      if(label) reads.set(s.assets.at(-1)!,{owner:s,read,label});
       if(proposal) proposal.resultBrowserId=ref;
       s.turns.push(checkedRead(s,{by:"assistant", text:"アプリから " + pages.length + " ページを読み込みました。", ref,page:1}));
       return true;
@@ -904,4 +920,55 @@ export function browserTarget(s:Session) {
 export function matchesBrowser(s:Session,target:ReturnType<typeof browserTarget>) {
   const now=browserTarget(s);
   return !!now && !!target && target.sessionId===now.sessionId && target.browserId===now.browserId && target.page===now.page;
+}
+
+// Resolve only a selected, verified page or its exact memo. A same-named app,
+// restored tab or copied URI never supplies a fallback target.
+export function sourceApp(s:Session,apps:App[]) {
+  const item=s.assets.find(a=>a.sessionId===s.sessionId && a.resourceId===s.selected);
+  if(!item) return;
+  const file=item.kind==="file";
+  const tab=file ? memoSource(s,item)?.tab : item;
+  const page=file ? item.origin?.page : browserTarget(s)?.page;
+  if(!tab?.document || !page || !tab.document.pages[page-1]) return;
+  const receipt=reads.get(tab);
+  if(!receipt || receipt.owner!==s) return;
+  const {read,label}=receipt;
+  if(!s.steps.includes(read) || read.sessionId!==s.sessionId || read.operation!=="read-pages" ||
+     read.state!=="done" || tab.source!=="ui://"+read.target+"/pages" ||
+     !label.trim() || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(label)) return;
+  const matches=appsFor(apps).filter(a=>a.appId===read.target || a.label===label);
+  if(matches.length!==1 || matches[0].appId!==read.target || matches[0].label!==label) return;
+  return {app:{appId:read.target,label},item,tab,ref:{resourceId:item.resourceId,
+    browserId:tab.resourceId,page,readStepId:read.stepId}};
+}
+// Returning from the journal follows the observed resource, even if its app
+// is no longer installed. Never call the app or reuse the action decision.
+export function returnToSource(s:Session,active:Session,stepId:string) {
+  if(s!==active || s.steps.some(r=>r.state==="pending" || r.state==="executing")) return false;
+  const r=s.steps.find(t=>t.sessionId===s.sessionId && t.stepId===stepId);
+  const ref=r?.sourceRef;
+  if(!r || !ref) return false;
+  const tab=s.assets.find(a=>a.resourceId===ref.browserId && a.sessionId===s.sessionId);
+  const receipt=tab && reads.get(tab);
+  if(!tab || !receipt || receipt.owner!==s || receipt.read.stepId!==ref.readStepId ||
+     receipt.read.target!==r.target || tab.source!=="ui://"+r.target+"/pages") return false;
+  if(ref.resourceId===ref.browserId) return showPage(s,ref.browserId,ref.page-1);
+  const memo=s.assets.find(a=>a.resourceId===ref.resourceId && a.sessionId===s.sessionId);
+  if(!memo || memo.origin?.page!==ref.page || memoSource(s,memo)?.tab!==tab) return false;
+  s.selected=memo.resourceId;
+  return true;
+}
+export function currentSource(s:Session,r:Request,apps:App[]) {
+  const ref=r.sourceRef;
+  if(!ref) return true;
+  const now=sourceApp(s,apps);
+  if(now && r===s.steps.at(-1) && now.app.appId===r.target && now.app.label===r.toolLabel &&
+     ref.resourceId===now.ref.resourceId && ref.browserId===now.ref.browserId &&
+     ref.readStepId===now.ref.readStepId && ref.page===now.ref.page) return true;
+  if(r.state==="pending") {
+    r.state="expired";
+    s.turns.push({by:"assistant",text:"資料か元のアプリが変わったため、操作を取りやめました。"});
+  }
+  return false;
 }

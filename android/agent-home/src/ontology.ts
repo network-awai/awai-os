@@ -45,6 +45,7 @@ export const HomePageNote = def("HomePageNote", "stepId");
 export const HomePageReference = def("HomePageReference", "referenceId");
 export const HomeForegroundChange = def("HomeForegroundChange", "resourceId");
 export const HomeAgendaReview = def("HomeAgendaReview", "sourceId");
+export const HomeSourceAction = def("HomeSourceAction","stepId");
 export const HomeMemoOrigin = def("HomeMemoOrigin","fileId");
 export const HomeSourceRevision = def("HomeSourceRevision","browserId");
 export const HomeBrowserTarget = def("HomeBrowserTarget","browserId");

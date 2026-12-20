@@ -13,6 +13,18 @@ export const session = defineObject({
   titlePropertyApiName: "title",
   properties: { sessionId: string, botId: string, title: string, state: string, lifetime: string, savedId: { type: "string", nullable: true } },
 });
+export const sourceAction=defineObject({
+  apiName:"HomeSourceAction",displayName:"Source app action",pluralDisplayName:"Source app actions",
+  primaryKeyPropertyApiName:"stepId",titlePropertyApiName:"operation",
+  description:"Active read, selected page or exact memo, masked inference and independently reviewed app action. The state records the action outcome, not a reusable grant.",
+  properties:{stepId:string,sessionId:string,operation:string,state:string,appId:string,
+    readStepId:string,inferenceStepId:string,resourceId:string,browserId:string,page:{type:"integer"}}
+});
+export const sourceActions=defineLink({
+  apiName:"session-source-actions",
+  one:{object:session,metadata:{apiName:"sourceActions"}},
+  toMany:{object:sourceAction,metadata:{apiName:"conversation"}},manyForeignKeyProperty:"sessionId"
+});
 export const toolProposal = defineObject({
   apiName:"HomeToolProposal",displayName:"App tool proposal",pluralDisplayName:"App tool proposals",
   primaryKeyPropertyApiName:"stepId",titlePropertyApiName:"toolId",

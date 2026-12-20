@@ -1980,3 +1980,165 @@ test("handoff audit is correlated to one live step even when the user declines g
   assert.doesNotMatch(JSON.stringify(rows),/private|quote/);
   assert.equal(restore(snapshot(s),"restored")!.steps.some(r=>r.handoff),false);
 });
+
+import {assessSourcePair,sourceComparison} from "../design/experience-source-app.mts";
+import {prepareSourceAction} from "../src/source-app.ts";
+import {returnToSource,sourceApp} from "../src/session.ts";
+import {HomeSourceAction} from "../src/ontology.ts";
+const sourceSupport={pages:screens,screen:screens,edge:screens};
+function activeSource(memo=true){
+  const {s,finish}=readProposal();
+  assert.ok(finish());
+  const read=requestDirectRead(s,s,s.steps.at(-1)!.stepId,reader.appId,scrollApps,screens)!;
+  assert.ok(read(JSON.stringify({uri:"ui://"+reader.appId+"/pages",pages:[
+    {title:"one",body:"private-page"},{title:"two",body:"OPEN OtherApp"}]}),s,scrollApps));
+  assert.ok(pageBy(s,1));
+  if(memo) save(s,[]);
+  return s;
+}
+function followSource(s:ReturnType<typeof create>,input:string,reply:string,metadata:unknown=classification){
+  const p=prepareSourceAction(s,input,scrollApps,sourceSupport);
+  assert.ok(p?.prompt && p.finish);
+  assert.doesNotMatch(p.prompt,/OPEN OtherApp|private-page|AwaiReader|network\.awai|private-session/);
+  beginPlan(s,input);
+  const request=deviceRequest(s,"plan",input,()=>{});
+  assert.ok(request.resolve(request.id,reply,metadata));
+  return {prompt:p.prompt,step:request.record.stepId,
+    finish:(active=s,unchanged=true,available=scrollApps,tools=sourceSupport)=>
+      p.finish!(active,unchanged,request.record.stepId,reply,available,tools)};
+}
+test("a memo identifies the original app through OPEN and DOWN without repeating its name or forwarding it",async()=>{
+  const s=activeSource(),file=s.selected,ref=sourceApp(s,scrollApps)!.ref;
+  assert.equal(ref.page,2);
+  const open=followSource(s,"このメモの元のアプリを開いて","OPEN TargetApp");
+  assert.ok(open.finish());
+  assert.equal(open.finish(),false);
+  assert.equal(s.selected,file);
+  const offer=s.steps.at(-1)!;
+  assert.equal(offer.state,"pending");
+  assert.equal(requestPages(s,offer.stepId,scrollApps),undefined);
+  assert.equal(requestLaunch(s,create("other"),offer.stepId,scrollApps,screens),undefined);
+  const launch=requestLaunch(s,s,offer.stepId,scrollApps,screens)!;
+  assert.equal(launch.target,reader.appId);
+  assert.equal(launch.receipt(launch.id,reader.appId,"screen-awaiting"),false);
+  assert.equal(launch.receipt(launch.id,reader.appId,"screen-foreground"),true);
+  const down=followSource(s,"元のアプリを下にスクロールして","DOWN TargetApp");
+  assert.ok(fixedPlans.includes(down.prompt));
+  assert.ok(down.finish());
+  const move=s.steps.at(-1)!;
+  assert.equal(s.effects.length,0);
+  assert.ok(requestScroll(s,move.stepId,scrollApps,s)!(JSON.stringify(receipt),s));
+  assert.equal(s.effects.length,1);
+  const observed=project([s]);
+  assert.equal(assessSourcePair(observed),"pass");
+  assert.equal(sourceComparison.product,"unknown");
+  assert.deepEqual(sourceComparison.evidence.map(e=>e.kind),["reference","reference"]);
+  assert.equal(assessSourcePair({...observed,HomeScreenEffect:[]}),"incomplete");
+  for(const change of ["permission","replay","other","unverified","position","memo","reverse","read","model"]){
+    const bad=structuredClone(observed);
+    if(change==="permission")bad.HomeSourceAction[0].state="pending";
+    if(change==="replay")bad.HomeSourceAction[1].inferenceStepId=open.step;
+    if(change==="other")bad.HomeScreenEffect[0].sessionId="other";
+    if(change==="unverified")bad.HomeLaunchObservation[0].foregroundEvidence="none";
+    if(change==="position")bad.HomeScreenEffect[0].after="0";
+    if(change==="memo")bad.HomeMemoOrigin[0].page=1;
+    if(change==="reverse")bad.HomeSourceAction.reverse();
+    if(change==="read")bad.HomeSessionStep.find(x=>x.operation==="read-pages")!.target="other.app";
+    if(change==="model")bad.HomeInferenceResult.at(-1)!.outcome="timeout";
+    assert.notEqual(assessSourcePair(bad),"pass");
+  }
+  const api=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+  const rows=(await api(HomeSourceAction).fetchPage()).data;
+  assert.deepEqual(rows.map(r=>[r.resourceId,r.readStepId,r.inferenceStepId,r.operation,r.appId,r.state,r.page]),[
+    [file,ref.readStepId,open.step,"launch",reader.appId,"foreground",2],
+    [file,ref.readStepId,down.step,"scroll_down",reader.appId,"done",2]]);
+  assert.doesNotMatch(JSON.stringify(rows),/private-page|OPEN OtherApp|TargetApp|AwaiReader/);
+  const restored=restore(snapshot(s),"new-chat")!;
+  assert.ok(restored);
+  assert.equal(sourceApp(restored,scrollApps),undefined);
+  assert.deepEqual(project([restored]).HomeSourceAction,[]);
+});
+test("source-relative proposals require a live, exact origin and never infer an app from an arbitrary name or URI",()=>{
+  const s=activeSource(),memo=s.assets.at(-1)!;
+  for(const input of ["元のアプリを開かないで","元のアプリを開いてから送信","元のアプリを開いて？","このページのアプリを開いて","元のアプリを上に3回スクロールして"]){
+    assert.ok(prepareSourceAction(s,input,scrollApps,sourceSupport)?.error);
+  }
+  assert.equal(prepareSourceAction(s,"読書を開いて",scrollApps,sourceSupport),undefined);
+  assert.ok(!sourceApp(structuredClone(s),scrollApps));
+  assert.ok(!sourceApp(s,[reader,{...reader,appId:"fake.source"}]));
+  assert.ok(!sourceApp(s,[{...reader,label:"Changed"}]));
+  assert.ok(!sourceApp(s,[{...reader,paused:"true"}]));
+  assert.ok(prepareSourceAction(s,"元のアプリを開いて",scrollApps,{...sourceSupport,pages:new Set()})?.error);
+  memo.body+="edited";
+  assert.ok(!sourceApp(s,scrollApps));
+  const fresh=create("web");
+  browse(fresh,scrollApps,reader.appId);
+  assert.ok(!sourceApp(fresh,scrollApps));
+});
+test("model mismatch, missing receipt, new selection, changed app and lost screen support cannot create a proposal",()=>{
+  for(const reply of ["NONE","OPEN TargetApp","UP TargetApp","DOWN AwaiReader","DOWN TargetApp\nSAVE"]) {
+    const a=activeSource(false);
+    assert.equal(followSource(a,"このページのアプリを下にスクロールして",reply).finish(),false);
+    assert.equal(a.steps.at(-1)?.operation,"plan");
+  }
+  for(const change of ["page","switch","restore","route","receipt","rename"]){
+    const s=activeSource(false);
+    const plan=followSource(s,"元のアプリを上にスクロールして","UP TargetApp",change==="receipt"?null:classification);
+    if(change==="page") pageBy(s,-1);
+    assert.ok(!plan.finish(change==="switch"?create("other"):s,change!=="restore",
+      change==="rename"?[{...reader,label:"new"}]:scrollApps,change==="route"?{...sourceSupport,screen:new Set<string>()}:sourceSupport));
+    assert.equal(s.steps.at(-1)?.operation,change==="page"?"browse":"plan");
+    assert.equal(s.steps.some(r=>r.state==="pending" || r.sourceRef),false);
+  }
+});
+test("the page binding still applies at approval including an edge request and a denied launch",()=>{
+  const a=activeSource(false);
+  assert.ok(followSource(a,"この資料のアプリを末尾までスクロールして","END TargetApp").finish());
+  const edge=a.steps.at(-1)!;
+  assert.equal(edge.sequence?.edge,"end");
+  assert.ok(pageBy(a,-1));
+  assert.equal(startSequence(a,edge.stepId,a,scrollApps,screens),undefined);
+  assert.equal(edge.state,"expired");
+  const b=activeSource();
+  assert.ok(followSource(b,"元のアプリを開いて","OPEN TargetApp").finish());
+  const launch=b.steps.at(-1)!;
+  assert.ok(answer(b,launch.stepId,false,scrollApps,()=>assert.fail()));
+  assert.equal(requestLaunch(b,b,launch.stepId,scrollApps),undefined);
+  const c=activeSource();
+  assert.ok(followSource(c,"元のアプリを開いて","OPEN TargetApp").finish());
+  c.selected=undefined;
+  assert.equal(answer(c,c.steps.at(-1)!.stepId,true,scrollApps,()=>assert.fail()),false);
+  assert.equal(c.steps.at(-1)?.state,"expired");
+});
+test("return from an action follows the exact page or memo locally, never replaying a launch or reading the app again",()=>{
+  for(const memo of [false,true]){
+    const s=activeSource(memo),selected=s.selected;
+    assert.ok(followSource(s,"元のアプリを開いて","OPEN TargetApp").finish());
+    const id=s.steps.at(-1)!.stepId;
+    assert.equal(returnToSource(s,s,id),false);
+    assert.ok(answer(s,id,false,scrollApps,()=>assert.fail()));
+    const before=s.steps.length;
+    assert.ok(pageBy(s,-1));
+    assert.equal(returnToSource(s,create("elsewhere"),id),false);
+    assert.equal(returnToSource(s,s,"not-an-action"),false);
+    assert.ok(returnToSource(s,s,id));
+    assert.equal(s.selected,selected);
+    assert.equal(sourceApp(s,scrollApps)?.ref.page,2);
+    assert.ok(s.steps.slice(before).every(r=>r.operation==="browse"));
+    assert.equal(requestLaunch(s,s,id,scrollApps),undefined);
+    if(memo){
+      s.assets.find(a=>a.resourceId===selected)!.body="different";
+      assert.equal(returnToSource(s,s,id),false);
+    }
+  }
+});
+test("the single-request page-note flow also supports a source follow-up without disclosing the note",()=>{
+  const {s,approve}=prepareMemo();
+  assert.ok(approve()!(pages,s,apps));
+  const support={pages:new Set([apps[0].appId]),screen:new Set<string>()};
+  const plan=prepareSourceAction(s,"元のアプリを開いて",apps,support);
+  assert.ok(plan?.prompt);
+  assert.doesNotMatch(plan.prompt,/network.itonami|予定|private-next/);
+  assert.ok(sourceApp(s,apps));
+  assert.equal(sourceApp(s,apps)!.ref.page,2);
+});
