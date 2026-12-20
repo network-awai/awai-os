@@ -9,10 +9,11 @@ export const session = defineObject({
   apiName: "HomeSession",
   displayName: "Home Session",
   pluralDisplayName: "Home Sessions",
-  description: "One conversation workspace in the current unlocked WebView. A new launch starts on Manimani.",
+  description: "One live conversation in the unlocked WebView. unreadCount covers verified Manimani answers delivered to inactive conversations. firstUnread is the one-based address of the earliest unopened answer. A history jump consumes one notice only after focus and a matching readRevision. Volatile, independent of tool decisions and saved transcripts.",
   primaryKeyPropertyApiName: "sessionId",
   titlePropertyApiName: "title",
-  properties: { sessionId: textField(), botId: textField(), title: textField(), state: textField(), lifetime: textField(), savedId: { type: "string", nullable: true }, messageCount:{type:"integer"} },
+  properties: { sessionId: textField(), botId: textField(), title: textField(), state: textField(), lifetime: textField(), savedId: { type: "string", nullable: true }, messageCount:{type:"integer"},
+    unreadCount:{type:"integer"},firstUnread:{type:"integer",nullable:true},readRevision:{type:"string",nullable:true} },
 });
 export const recentMessage=defineObject({
   apiName:"HomeRecentMessage", displayName:"Recent message address", pluralDisplayName:"Recent message addresses",

@@ -1,4 +1,5 @@
 import type {Session} from "./session.ts";
+import type {ReplyAddress} from "./reply-position.ts";
 import {isExchange} from "./context.ts";
 
 // Ordinals are one-based throughout navigation. Keep the underlying transcript,
@@ -20,7 +21,7 @@ export function transcriptPage(s:Session,ordinal=s.turns.length){
   return {start,end,total,older:start||undefined,newer:end<total?end+1:undefined};
 }
 
-export type TranscriptCursor={session:Session;total:number;ordinal:number;focus:"match"|"first"|"last"};
+export type TranscriptCursor={session:Session;total:number;ordinal:number;focus:"match"|"first"|"last"|ReplyAddress};
 export function transcriptCursor(session:Session,ordinal:number,focus:TranscriptCursor["focus"]){
   if(!Number.isSafeInteger(ordinal) || ordinal<1 || ordinal>session.turns.length) return;
   return {session,total:session.turns.length,ordinal,focus};

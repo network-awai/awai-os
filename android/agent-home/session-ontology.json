@@ -3186,7 +3186,7 @@
       "HomeSession": {
         "objectType": {
           "displayMetadata": {
-            "description": "One conversation workspace in the current unlocked WebView. A new launch starts on Manimani.",
+            "description": "One live conversation in the unlocked WebView. unreadCount covers verified Manimani answers delivered to inactive conversations. firstUnread is the one-based address of the earliest unopened answer. A history jump consumes one notice only after focus and a matching readRevision. Volatile, independent of tool decisions and saved transcripts.",
             "displayName": "Home Session",
             "icon": {
               "type": "blueprint",
@@ -3407,6 +3407,88 @@
                 "type": "active",
                 "active": {}
               }
+            },
+            "unreadCount": {
+              "apiName": "unreadCount",
+              "displayMetadata": {
+                "displayName": "UnreadCount",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "firstUnread": {
+              "apiName": "firstUnread",
+              "displayMetadata": {
+                "displayName": "FirstUnread",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "readRevision": {
+              "apiName": "readRevision",
+              "displayMetadata": {
+                "displayName": "ReadRevision",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
             }
           },
           "titlePropertyTypeRid": "title",
@@ -3454,6 +3536,18 @@
                   "messageCount": {
                     "type": "column",
                     "column": "messageCount"
+                  },
+                  "unreadCount": {
+                    "type": "column",
+                    "column": "unreadCount"
+                  },
+                  "firstUnread": {
+                    "type": "column",
+                    "column": "firstUnread"
+                  },
+                  "readRevision": {
+                    "type": "column",
+                    "column": "readRevision"
                   }
                 }
               }
@@ -18234,6 +18328,18 @@
                       "messageCount": {
                         "type": "parameterId",
                         "parameterId": "messageCount"
+                      },
+                      "unreadCount": {
+                        "type": "parameterId",
+                        "parameterId": "unreadCount"
+                      },
+                      "firstUnread": {
+                        "type": "parameterId",
+                        "parameterId": "firstUnread"
+                      },
+                      "readRevision": {
+                        "type": "parameterId",
+                        "parameterId": "readRevision"
                       }
                     },
                     "structFieldValues": {}
@@ -18396,6 +18502,90 @@
                     }
                   },
                   "conditionalOverrides": []
+                },
+                "unreadCount": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "firstUnread": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "readRevision": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
                 }
               },
               "sectionValidations": {}
@@ -18435,7 +18625,10 @@
               "botId",
               "title",
               "savedId",
-              "messageCount"
+              "messageCount",
+              "unreadCount",
+              "firstUnread",
+              "readRevision"
             ],
             "formContentOrdering": [],
             "parameters": {
@@ -18495,6 +18688,42 @@
                 },
                 "displayMetadata": {
                   "displayName": "MessageCount",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "unreadCount": {
+                "id": "unreadCount",
+                "type": {
+                  "type": "integer",
+                  "integer": {}
+                },
+                "displayMetadata": {
+                  "displayName": "UnreadCount",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "firstUnread": {
+                "id": "firstUnread",
+                "type": {
+                  "type": "integer",
+                  "integer": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FirstUnread",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "readRevision": {
+                "id": "readRevision",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadRevision",
                   "description": "",
                   "typeClasses": []
                 }

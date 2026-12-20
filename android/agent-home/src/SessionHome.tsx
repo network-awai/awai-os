@@ -24,6 +24,7 @@ import {HomeSessionFork} from "./ontology.ts";
 import {appMovementExample,continueWorkflow,interruptWorkflows} from "./workflow.ts";
 import {draftReview,submitRoute} from "./draft-review.ts";
 import {currentCursor,transcriptCursor,transcriptPage,type TranscriptCursor} from "./transcript.ts";
+import {acknowledgeReply,noticeReply,replyDestination,replyPosition,type ReplyAddress} from "./reply-position.ts";
 import {actionReviewText,observeChoice,type ReviewSummary} from "./reviews.ts";
 import {HomeScreenMovement,HomeScreenSequence} from "./ontology.ts";
 import {motionOrigin} from "./session.ts";
@@ -210,7 +211,9 @@ function Journal({session:s,disabled,onReturn}:{session:Session;disabled:boolean
 }
 
 const branchName=(id:string)=>"分岐 "+id.replace(/^home-/,"");
-function History({ onSelect, selected }: { onSelect: (id: string) => void; selected: string }) {
+function History({ onSelect, selected, openReply, blocked }: {
+  onSelect: (id: string) => void; selected:string; openReply:(address:ReplyAddress)=>void; blocked:boolean
+}) {
   const sessions = row(useOsdkObjects(HomeSession)),
     branches = row(useOsdkObjects(HomeSessionFork)),
     files = row(useOsdkObjects(HomeSessionResource));
@@ -218,10 +221,15 @@ function History({ onSelect, selected }: { onSelect: (id: string) => void; selec
     <>
       {sessions.map((s) => {
         const branch=branches.find(b=>b.sessionId===s.sessionId);
+        const count=Number(s.unreadCount);
+        const reply=count>0 && s.readRevision ?
+          {sessionId:s.sessionId,firstUnread:Number(s.firstUnread),readRevision:s.readRevision}:undefined;
         return (
-          <button key={s.sessionId} aria-current={selected === s.sessionId} onClick={() => onSelect(s.sessionId)}>
+          <button key={s.sessionId} aria-current={selected === s.sessionId}
+            disabled={!!reply && blocked} onClick={() => reply?openReply(reply):onSelect(s.sessionId)}>
             <span>{s.title}</span>
             <small>
+              {reply && <strong>新着 {count} 件 · 回答へ　</strong>}
               {branch && branchName(s.sessionId)+" · 発言 "+branch.answerOrdinal+" から · "}
               {s.state === "needs-you" ? "確認待ち" : s.savedId ? "保存あり" : "Manimani"} ·{" "}
               発言 {s.messageCount} 件 · タブ {files.filter((f) => f.sessionId === s.sessionId).length} 件
@@ -671,6 +679,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if (id!==request.id || before!=="pending") return;
       if (uses[0] && bundle?.expected && value && value.length<=65000)
         value=compareAnswer(uses[0],bundle.expected,value);
+      const previousLength=s.turns.length;
       if (!request.resolve(id, value, metadata, handoff)) return;
       // First generation can load the stored model. Refresh the advisory status
       // independently, never infer a current loaded state from an earlier reply.
@@ -733,6 +742,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         }
       }
       clearTimeout(timeout);
+      noticeReply(s,book.items[0],request.record,previousLength);
       if(window.awaiSessionResult===receive) delete window.awaiSessionResult;
       setBusy(false);
       refresh();
@@ -824,10 +834,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   }
   useLayoutEffect(()=>{
     if(!reading || reading.focus==="match" || !jumpTarget.current) return;
-    jumpTarget.current.focus({preventScroll:true});
+    const node=jumpTarget.current;
+    const reply=typeof reading.focus==="object"?reading.focus:undefined;
+    if(reply && (document.hidden || replyDestination(book.items,reply)!==book.items[0])) return;
+    node.focus({preventScroll:true});
     if(reading.focus==="last" && transcript.current) transcript.current.scrollTop=transcript.current.scrollHeight;
-    else jumpTarget.current.scrollIntoView({block:"start",inline:"nearest"});
+    else node.scrollIntoView({block:reply?"center":"start",inline:"nearest"});
     if(transcript.current) rememberScroll(transcript.current);
+    if(reply && document.activeElement===node && !document.hidden && acknowledgeReply(book.items,reply)) refresh();
   },[reading]);
   const panelTitle=useRef<HTMLElement>(null);
   function highlight(text:string) {
@@ -945,6 +959,17 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if(kind==="me" || kind==="assistant") setCursor(transcriptCursor(next,ordinal,"match"));
     }
     refresh();
+  }
+  function openReply(address:ReplyAddress){
+    if(busy || document.hidden || book.items[0]!==s) return;
+    const next=replyDestination(book.items,address);
+    if(!next) return;
+    const cursor=transcriptCursor(next,address.firstUnread,address);
+    if(!cursor) return;
+    // Keep the tab in its session, but never obscure the answer on a phone.
+    if(matchMedia("(max-width:1199px)").matches) next.selected=undefined;
+    select(next.sessionId);
+    setCursor(cursor);
   }
   function send(text: string, app?: App) {
     if (!text.trim() || busy) return;
@@ -1081,8 +1106,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         read?"read":isScroll(r)?"scroll":r.operation==="launch"?"launch":"read");
     };
   }
+  const unread=book.items.reduce((count,item)=>count+replyPosition(item).unreadCount,0);
   return (
     <div className="ms" onTouchStart={(e) => (start.current = e.touches[0].clientX)} onTouchEnd={swipe}>
+      <span className="ah-sr" role="status">{unread>0?"履歴に新着の回答が "+unread+" 件あります":""}</span>
       <nav aria-label="Awai Home">
         <strong>営</strong>
         <button
@@ -1107,7 +1134,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           }}
         >
           <I k="menu" />
-          履歴{monitoring.updates && " · 新着"}
+          履歴{(monitoring.updates || unread>0) && " · 新着"}
         </button>
         <button className="ms-settings" onClick={actions.openSettings}>
           設定
@@ -1141,7 +1168,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           open={target=>select(target.session.sessionId,target,!target.resourceId)}>
           <div className="ms-history">
             <OsdkProvider client={sessions}>
-              <History selected={s.sessionId} onSelect={select} />
+              <History selected={s.sessionId} onSelect={select} openReply={openReply} blocked={navigating} />
             </OsdkProvider>
           </div>
         </ConversationSearch>
@@ -1228,7 +1255,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   </nav>}
                   {s.turns.slice(history.start,history.end).map((t, offset) => {
                     const i=history.start+offset;
-                    const jump=reading?.focus==="first"?i===history.start:reading?.focus==="last" && i===history.end-1;
+                    const jump=typeof reading?.focus==="object" ? i+1===reading.ordinal :
+                      reading?.focus==="first"?i===history.start:reading?.focus==="last" && i===history.end-1;
                     const a = turnResource(s,i);
                     const review = s.review;
                     return (
