@@ -24,7 +24,8 @@ import {HomeSessionFork} from "./ontology.ts";
 import {appMovementExample,continueWorkflow,interruptWorkflows} from "./workflow.ts";
 import {draftReview,requestRoute} from "./draft-review.ts";
 import {actionReviewText,observeChoice,type ReviewSummary} from "./reviews.ts";
-import {HomeScreenMovement} from "./ontology.ts";
+import {HomeScreenMovement,HomeScreenSequence} from "./ontology.ts";
+import {motionOrigin} from "./session.ts";
 import {HomeReviewSummary} from "./ontology.ts";
 import {storeReview,storeReviewPending,workflowStatus,type Workflow} from "./session.ts";
 import {prepareSourceAction,sourceScrollExample} from "./source-app.ts";
@@ -171,10 +172,13 @@ function Journal({session:s,disabled,onReturn}:{session:Session;disabled:boolean
   const actions=row(useOsdkObjects(HomeSourceAction,{pageSize:1024}));
   const plans=row(useOsdkObjects(HomeActionPlan,{pageSize:1024}));
   const movements=row(useOsdkObjects(HomeScreenMovement,{pageSize:1024}));
+  const sequences=row(useOsdkObjects(HomeScreenSequence,{pageSize:1024}));
   const linked=new Set(actions.filter(a=>a.sessionId===s.sessionId).map(a=>a.stepId));
   return s.steps.map((r) => (
     <div className="ms-record" key={r.stepId}>
       {ops[r.operation]}
+      {sequences.some(m=>m.sessionId===s.sessionId && m.stepId===r.stepId && m.priorStepId) &&
+        <small>{r.toolLabel} · 直前の移動と同じアプリ</small>}
       {r.workflow && (r.workflow.noteId??r.workflow.launchId)===r.stepId &&
         plans.some(p=>p.sessionId===s.sessionId && p.planId===r.workflow?.planId) &&
         <PlanProgress session={s} flow={r.workflow}/>}
@@ -680,13 +684,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         const offered=sourcePlan.finish(book.items[0],requestedVersion===selectionVersion.current,request.record.stepId,value,
           latestApps.current,{pages:latestReadable.current,screen:latestScreens.current,screenLaunch:latestScreenLaunch.current,
             edge:latestEdges.current,sequence:latestSequence.current});
-        // The new proposal replaces the tab's launch id. Keep this conversation
-        // visible only for the exact plan that started from the folded tab.
-        const next=offered && folded && tab && appTarget(s);
+        // Keep the composer visible when the plan creates its first app tab
+        // or replaces the launch id on the exact tab beside the composer.
+        const next=offered && appTarget(s);
         const flow=s.steps.at(-1)?.workflow;
-        if(next && tab && flow?.appTab?.launchStepId===tab.launchStepId &&
-           flow.planId===request.record.stepId && flow.launchId===next.launchStepId &&
-           next.resourceId===tab.resourceId && next.appId===tab.appId)
+        if(next && flow && flow.planId===request.record.stepId && flow.launchId===next.launchStepId &&
+           flow.selected===next.resourceId && flow.appId===next.appId &&
+           (!selected || (folded && tab && flow.appTab?.launchStepId===tab.launchStepId &&
+             next.resourceId===tab.resourceId && next.appId===tab.appId)))
           collapse({...next,page:undefined});
       }
       if (readPlan && request.record.state==="done" && value!==null) {
@@ -769,7 +774,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     for (const r of s.steps) {
       if(r.workflow && (r.state==="launching" || r.state==="awaiting") && !r.workflow.stopped &&
          r.workflow.selected!==s.selected) {interruptWorkflows(s);refresh();continue;}
-      if(!(r.sourceRef || r.workflow) || r.state!=="pending") continue;
+      if(!(r.sourceRef || r.workflow || motionOrigin(s,r)) || r.state!=="pending") continue;
       if(!currentSource(s,r,apps)) {refresh();continue;}
       if(((r.sourceRef || r.note) && !pageApps.has(r.target)) ||
          ((isScroll(r) || r.workflow) && !screenApps.has(r.target)) ||
@@ -1350,6 +1355,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                         ? " の一覧を"+(r.sequence.edge==="start"?"先頭":"末尾")+"まで移動しますか？"
                         : " を"+(r.sequence.direction==="down"?"下":"上")+"に "+r.sequence.requested+" 回スクロールしますか？"}</strong>
                       {r.sourceRef && <p>{r.sourceRef.page}ページ目の{r.sourceRef.browserId===r.sourceRef.resourceId?"資料":"メモ"}の提供元を操作します。</p>}
+                      {motionOrigin(s,r) && <p>直前と同じアプリです。開き直さず、表示中の一覧を動かします。</p>}
                       <p>{r.target} · Home とアプリの一覧を並べて表示してください。移動中はいつでも停止できます。</p>
                       <button type="button" onClickCapture={choice(r,false)} onClick={()=>{answer(s,r.stepId,false,apps,actions.launch);refresh();}}>やめる</button>
                       <button type="button" onClickCapture={choice(r,true)} disabled={busy || !(r.sequence.edge?edgeApps:sequenceApps).has(r.target)}
@@ -1498,11 +1504,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       const live=appMovementExample(s,latestApps.current,{pages:latestReadable.current,
                         screen:latestScreens.current,screenLaunch:latestScreenLaunch.current,
                         edge:latestEdges.current,sequence:latestSequence.current});
-                      if(live?.input!==example.input) return;
+                      if(live?.input!==example.input || live.priorStepId!==example.priorStepId) return;
                       s.draft=example.input;
                       setDraft(s.draft);
                       composer.current?.focus();
-                    }}>{app.label}を開いて{example.movement}スクロールする例を入力</button>
+                    }}>{app.label}{example.priorStepId?"で続けて":"を開いて"}{example.movement}スクロールする例を入力</button>
                   </div>
                 )}
                 {folded && source && !citation && !topic && !draft && !pending.length && !busy && loaded && turnAvailable &&

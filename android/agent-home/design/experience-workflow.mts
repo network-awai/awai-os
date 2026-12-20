@@ -10,6 +10,50 @@ const controls:Observation[]=[
 ].map(r=>({...r,scenarioId:"launch-sequence",observationId:"launch-sequence-help-"+r.product,
   observedAt:"2026-12-20T04:04:00Z",environment:"CLI help only",kind:"reference",outcome:"documented"}));
 export const launchSequenceComparison=evaluate(controls).find(s=>s.scenarioId==="launch-sequence")!;
+export const followUpComparison=evaluate(controls.map(r=>({...r,scenarioId:"motion-follow-up" as const,
+  observationId:"motion-follow-up-help-"+r.product}))).find(s=>s.scenarioId==="motion-follow-up")!;
+
+// Isolated two-turn trial on a scrollable list. Neither successful dispatch
+// nor the prior offset can substitute for either app-side observation.
+type EdgeReadback={stepId:string;sessionId:string;appId:string;edge:"start"|"end";offset:number};
+export function assessMotionFollowUp(p:ReturnType<typeof project>,screens:EdgeReadback[]){
+  const [first,second]=p.HomeScreenSequence,[launch]=p.HomeLaunchObservation,[tab]=p.HomeAppTarget,
+    [review]=p.HomeReviewSummary,[flow]=p.HomeActionPlan;
+  if(!first || !second || !launch || !tab || !flow || !review || screens.length<2) return "incomplete";
+  const id=tab.sessionId, app=tab.appId, steps=p.HomeSessionStep.filter(r=>r.operation!=="observe");
+  if(!id || !app || !tab.resourceId || screens.length!==2 || p.HomeScreenSequence.length!==2 ||
+     p.HomeAppTarget.length!==1 || p.HomeActionPlan.length!==1 || p.HomeLaunchObservation.length!==1 ||
+     p.HomeInferenceResult.length!==2 || p.HomeReviewSummary.length!==1 || p.HomeScreenEffect.length ||
+     steps.length!==5 || new Set(steps.map(r=>r.stepId)).size!==5 ||
+     [launch,review,flow,...steps].some(r=>r.sessionId!==id) ||
+     launch.packageId!==app || launch.state!=="foreground" || tab.state!=="foreground" ||
+     !["signed-target","signed-screen"].includes(launch.foregroundEvidence) ||
+     tab.launchStepId!==launch.stepId || second.launchStepId!==launch.stepId ||
+     second.appTabId!==tab.resourceId || second.priorStepId!==first.stepId || second.priorOffset!==first.lastPx ||
+     flow.appId!==app || flow.state!=="done" || flow.destination!=="end" || flow.scrollStepId!==first.stepId ||
+     flow.launchStepId!==launch.stepId || flow.planId!==first.inferenceStepId ||
+     steps[1].operation!=="launch" || steps[1].stepId!==launch.stepId || steps[1].target!==app ||
+     steps[1].state!=="foreground" || review.actionApproved!==3 || review.actionDeclined!==0) return "fail";
+  for(const [i,m] of [first,second].entries()){
+    const model=p.HomeInferenceResult[i],screen=screens[i],turn=steps[i?3:0],move=steps[i?4:2];
+    if(turn.operation!=="plan" || turn.state!=="done" || turn.target!=="network.itonami.app" ||
+       model.stepId!==turn.stepId || model.sessionId!==id || model.outcome!=="generated" ||
+       model.engine!=="llama.cpp" || !(Number(model.outputTokens)>0) || m.inferenceStepId!==model.stepId ||
+       move.operation!=="scroll_to_edge" || move.state!=="done" || move.target!==app || move.stepId!==m.stepId ||
+       m.sessionId!==id || m.target!==app || m.state!=="done" || !m.edgeVerified || m.requested!=null ||
+       m.direction!==(i?"up":"down") || m.destination!==(i?"start":"end") ||
+       screen.sessionId!==id || screen.appId!==app || screen.stepId!==m.stepId || screen.edge!==m.destination ||
+       screen.offset!==m.lastPx || !Number.isSafeInteger(screen.offset) || (i?screen.offset!==0:screen.offset<=0))
+      return "fail";
+    const rows=p.HomeScreenMovement.filter(r=>r.stepId===m.stepId);
+    if(!rows.length || rows.length!==m.confirmed || rows.at(-1)?.afterPx!==screen.offset ||
+       rows.some((r,j)=>r.sessionId!==id || r.ordinal!==j+1 || r.beforePx!==(j?rows[j-1].afterPx:m.startPx) ||
+         ![r.beforePx,r.afterPx,r.heightPx].every(n=>Number.isSafeInteger(n) && n>=0) ||
+         r.heightPx!==rows[0].heightPx || r.heightPx>32768 || (r.afterPx-r.beforePx)*(i?-1:1)<=0 ||
+         Math.abs(r.afterPx-r.beforePx)>Math.floor(r.heightPx*3/4))) return "fail";
+  }
+  return first.startPx===0 && p.HomeScreenMovement.length===first.confirmed+second.confirmed?"pass":"fail";
+}
 export const tabSequenceComparison=evaluate(controls.map(r=>({...r,scenarioId:"tab-sequence" as const,
   observationId:"tab-sequence-help-"+r.product}))).find(s=>s.scenarioId==="tab-sequence")!;
 

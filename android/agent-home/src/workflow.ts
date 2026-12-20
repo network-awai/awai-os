@@ -1,5 +1,5 @@
 import {
-  appTarget,selectedApp,appsFor,currentSource,launcherRpc,proposeLaunch,proposePageNote,proposeScroll,proposeWorkflowSequence,
+  appTarget,selectedApp,recentMotion,appsFor,currentSource,launcherRpc,proposeLaunch,proposePageNote,proposeScroll,proposeWorkflowSequence,
   sourceApp,toolName,verifiedForeground,workflowStatus,type App,type Session,type Workflow
 } from "./session.ts";
 import {describeResult} from "./inference.ts";
@@ -39,6 +39,9 @@ function idle(s:Session){
 function offerLaunch(s:Session,flow:Workflow,apps:App[],source?:ReturnType<typeof sourceApp>) {
   const row=proposeLaunch(s,flow,apps);
   if(!row) return false;
+  // In a new conversation the named app is the first resource. Retain its
+  // tab for the next turn without displacing an existing page or memo.
+  if(flow.goal!==undefined && flow.selected===undefined) flow.selected=s.selected;
   s.selected=flow.selected;
   flow.launchId=row.stepId;
   row.workflow=flow;
@@ -118,6 +121,11 @@ export function prepareWorkflow(s:Session,input:string,apps:App[],tools:AppSuppo
 export function appMovementExample(s:Session,apps:App[],tools:AppSupport) {
   const target=appTarget(s);
   if(!target) return;
+  const prior=recentMotion(s,apps);
+  if(prior && tools.screen.has(target.appId) && tools.edge?.has(target.appId)){
+    const movement=prior.move.sequence?.direction==="down"?"先頭まで":"末尾まで";
+    return {input:"今度は"+movement,movement,priorStepId:prior.stepId};
+  }
   const movement=tools.edge?.has(target.appId) ? "末尾まで" :
     tools.sequence?.has(target.appId) ? "下に3回" : "下に";
   const input="このアプリを開いて"+movement+"スクロールして";

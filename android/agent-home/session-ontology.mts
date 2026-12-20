@@ -209,9 +209,11 @@ export const launchObservations = defineLink({
 
 export const screenSequence = defineObject({
   apiName:"HomeScreenSequence",displayName:"Screen sequence",pluralDisplayName:"Screen sequences",
-  description:"A signed local scroll task. Destination tasks have no requested count. Only a verified edge observation establishes arrival, including zero moves. Never restore or replay.",
+  description:"A signed local scroll task. For follow-ups priorStepId and priorOffset describe the previous observation for the same appTabId and launchStepId. They grant no action and do not predict the new starting position. Only a verified edge observation establishes arrival, including zero moves. Never restore or replay.",
   primaryKeyPropertyApiName:"stepId",titlePropertyApiName:"target",
   properties:{stepId:textField(),sessionId:textField(),target:textField(),direction:textField(),state:textField(),
+    priorStepId:{type:"string",nullable:true},priorOffset:{type:"integer",nullable:true},
+    appTabId:{type:"string",nullable:true},launchStepId:{type:"string",nullable:true},
     destination:textField(),edgeVerified:{type:"boolean"},requested:{type:"integer",nullable:true},confirmed:{type:"integer"},startPx:{type:"integer",nullable:true},
     lastPx:{type:"integer",nullable:true},inferenceStepId:textField()}
 });

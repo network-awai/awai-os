@@ -7220,7 +7220,7 @@
       "HomeScreenSequence": {
         "objectType": {
           "displayMetadata": {
-            "description": "A signed local scroll task. Destination tasks have no requested count. Only a verified edge observation establishes arrival, including zero moves. Never restore or replay.",
+            "description": "A signed local scroll task. For follow-ups priorStepId and priorOffset describe the previous observation for the same appTabId and launchStepId. They grant no action and do not predict the new starting position. Only a verified edge observation establishes arrival, including zero moves. Never restore or replay.",
             "displayName": "Screen sequence",
             "icon": {
               "type": "blueprint",
@@ -7360,6 +7360,122 @@
               "apiName": "state",
               "displayMetadata": {
                 "displayName": "State",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "priorStepId": {
+              "apiName": "priorStepId",
+              "displayMetadata": {
+                "displayName": "PriorStepId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "priorOffset": {
+              "apiName": "priorOffset",
+              "displayMetadata": {
+                "displayName": "PriorOffset",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "appTabId": {
+              "apiName": "appTabId",
+              "displayMetadata": {
+                "displayName": "AppTabId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "launchStepId": {
+              "apiName": "launchStepId",
+              "displayMetadata": {
+                "displayName": "LaunchStepId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7614,6 +7730,22 @@
                   "state": {
                     "type": "column",
                     "column": "state"
+                  },
+                  "priorStepId": {
+                    "type": "column",
+                    "column": "priorStepId"
+                  },
+                  "priorOffset": {
+                    "type": "column",
+                    "column": "priorOffset"
+                  },
+                  "appTabId": {
+                    "type": "column",
+                    "column": "appTabId"
+                  },
+                  "launchStepId": {
+                    "type": "column",
+                    "column": "launchStepId"
                   },
                   "destination": {
                     "type": "column",

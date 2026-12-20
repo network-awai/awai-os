@@ -1,4 +1,4 @@
-import {sourceApp,proposeLaunch,proposeTool,proposeSequence,type Session,type App} from "./session.ts";
+import {sourceApp,proposeLaunch,proposeTool,proposeSequence,proposeFollowUp,recentMotion,type Session,type App} from "./session.ts";
 import type {AppSupport} from "./app-tools.ts";
 import {planPrompt,destinationPrompt} from "./manimani.ts";
 import {describeResult} from "./inference.ts";
@@ -10,9 +10,47 @@ const commands={
 type Verb=keyof typeof commands;
 export const sourceScrollExample="元のアプリを下に3回スクロールして";
 
+// A previous receipt identifies the subject. The next destination or count
+// must be present in this message, even when a draft helper supplied it.
+function prepareMotionFollowUp(s:Session,input:string,apps:App[],support:AppSupport) {
+  const text=input.trim().normalize("NFKC");
+  if(!/^(?:今度は|続けて|次は|このアプリ(?:の一覧)?を)/u.test(text) ||
+     !/(?:先頭|末尾|スクロール|[上下](?:に|へ)[0-9]+回)/u.test(text)) return;
+  const match=/^(?:今度は|続けて|次は|このアプリ(?:の一覧)?を)[ 、,]*(?:(先頭|末尾)まで|(下|上)(?:に|へ)([2-5])回)(?:スクロールして|移動して)?(?:ください)?[。!]?$/u.exec(text);
+  if(!match) return {error:"「今度は先頭まで」「続けて下に3回スクロールして」のように、移動先か回数を一つ指定してください。"};
+  const prior=recentMotion(s,apps);
+  if(!prior) return {error:"同じアプリで直前の移動を確認できません。アプリ名と移動先を指定してください。"};
+  const edge=match[1]==="先頭"?"start":match[1]==="末尾"?"end":undefined;
+  const direction=edge==="start" || match[2]==="上"?"up":"down";
+  const goal=edge??Number(match[3]);
+  const supported=(tools:AppSupport)=>tools.screen.has(prior.appId) &&
+    (edge?tools.edge:tools.sequence)?.has(prior.appId);
+  if(!supported(support)) return {error:"このアプリでは指定した移動を確認できません。"};
+  const prompt=edge ? destinationPrompt("TargetAppを"+match[1]+"までスクロールして") :
+    planPrompt("TargetAppを"+match[2]+"に"+match[3]+"回スクロールして");
+  const expected=(edge??direction).toUpperCase()+" TargetApp";
+  let used=false;
+  return {prompt,finish(active:Session,unchanged:boolean,stepId:string,answer:string,current:App[],tools:AppSupport){
+    if(used) return false;
+    used=true;
+    const plan=s.steps.at(-1),question=s.turns.at(-1);
+    if(active!==s || !unchanged || !supported(tools) || question?.by!=="me" || question.text!==input.trim() ||
+       plan?.stepId!==stepId || !plan.inference || answer.trim()!==expected ||
+       !proposeFollowUp(s,prior,current,tools,direction,goal,stepId)){
+      s.turns.push({by:"assistant",text:"直前の結果と今回の操作案を確認できなかったため、移動を見送りました。"});
+      return false;
+    }
+    s.turns.push({by:"assistant",text:prior.label+" を開き直さずに続けます。移動範囲を確認してください。",
+      generatedBy:describeResult(plan.inference)});
+    return true;
+  }};
+}
+
 // A source-relative command must not fall through to label matching when
 // the app is unknown. Do not pass the user's document or provider to Manimani.
 export function prepareSourceAction(s:Session,input:string,apps:App[],support:AppSupport) {
+  const follow=prepareMotionFollowUp(s,input,apps,support);
+  if(follow) return follow;
   const text=input.trim().normalize("NFKC");
   const prefix=/^(元のアプリ|この資料のアプリ|このページのアプリ|このメモの元のアプリ)/u.exec(text);
   if(!prefix) return;

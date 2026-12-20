@@ -2655,6 +2655,140 @@ function selectedMovement(){
   return {s,prior,resourceId:s.selected};
 }
 const selectedEnd="このアプリを開いて末尾までスクロールして";
+import {assessMotionFollowUp,followUpComparison} from "../design/experience-workflow.mts";
+function finishVisibleMotion(stop=false) {
+  const s=create("app-motion");
+  const c=workflowCase("AwaiReaderを開いて末尾までスクロールして","OPEN END",s);
+  assert.ok(c.offer());
+  observeChoice(s,s,s.steps.at(-1)!,"approved","launch");
+  const launch=c.open();
+  assert.ok(c.advance(launch));
+  const first=s.steps.at(-1)!;
+  observeChoice(s,s,first,"approved","scroll");
+  const run=startSequence(s,first.stepId,s,scrollApps,screens)!;
+  assert.ok(run.accept(0,null,s,scrollApps,screens));
+  if(stop) run.stop();
+  else assert.ok(run.accept(1,movement(1,{tool:"scroll_to_edge",edge:"end",atEdge:true}),s,scrollApps,screens,true));
+  return {s,launch,first};
+}
+function continueVisibleMotion(s:ReturnType<typeof create>,input="今度は先頭まで",reply="START TargetApp"){
+  const route=requestRoute(s,input,scrollApps,sequenceSupport,true);
+  assert.ok(route.kind==="action" && !route.workflow);
+  const p=route.action;
+  assert.ok("prompt" in p && p.prompt);
+  assert.doesNotMatch(p.prompt,/AwaiReader|network\.awai|app-motion|30 px/);
+  beginPlan(s,input);
+  const turn=deviceRequest(s,"plan",input,()=>{});
+  assert.ok(turn.resolve(turn.id,reply,classification,"reviewed"));
+  return {prompt:p.prompt,turn:turn.record,offer:(active=s,unchanged=true,tools=sequenceSupport)=>
+    p.finish(active,unchanged,turn.record.stepId,reply,scrollApps,tools)};
+}
+test("a new destination uses the selected app's previous receipt without a second launch",async()=>{
+  const {s,first,launch}=finishVisibleMotion();
+  const example=appMovementExample(s,scrollApps,sequenceSupport);
+  assert.deepEqual(example,{input:"今度は先頭まで",movement:"先頭まで",priorStepId:first.stepId});
+  const next=continueVisibleMotion(s);
+  assert.ok(fixedPlans.includes(next.prompt));
+  assert.ok(next.offer());
+  assert.equal(next.offer(),false);
+  const second=s.steps.at(-1)!;
+  assert.equal(second.state,"pending");
+  assert.equal(project([s]).HomeScreenMovement.length,1);
+  const copy=structuredClone(s);
+  assert.equal(project([copy]).HomeScreenSequence[0].edgeVerified,false);
+  assert.equal(startSequence(copy,second.stepId,copy,scrollApps,screens),undefined);
+  observeChoice(s,s,second,"approved","scroll");
+  const action=startSequence(s,second.stepId,s,scrollApps,screens)!;
+  assert.ok(action.accept(0,null,s,scrollApps,screens));
+  assert.ok(action.accept(1,movement(1,{tool:"scroll_to_edge",direction:"up",edge:"start",atEdge:true,
+    before:30,after:0}),s,scrollApps,screens,true));
+  assert.equal(s.steps.filter(r=>r.operation==="launch").length,1);
+  const api=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+  const rows=(await api(HomeScreenSequence).fetchPage()).data;
+  const link=rows.find(r=>r.stepId===second.stepId)!;
+  assert.deepEqual([link.appTabId,link.launchStepId,link.priorStepId,link.inferenceStepId,link.priorOffset,
+    link.lastPx,link.destination,link.edgeVerified],[s.selected,launch,first.stepId,next.turn.stepId,30,0,"start",true]);
+  assert.equal(appMovementExample(s,scrollApps,sequenceSupport)?.input,"今度は末尾まで");
+  const results=project([s]);
+  const end={stepId:first.stepId,sessionId:s.sessionId,appId:reader.appId,edge:"end" as const,offset:30};
+  const start={...end,stepId:second.stepId,edge:"start" as const,offset:0};
+  assert.equal(assessMotionFollowUp(results,[end]),"incomplete");
+  assert.equal(assessMotionFollowUp(results,[end,start]),"pass");
+  assert.equal(assessMotionFollowUp(results,[end,{...start,offset:1}]),"fail");
+  assert.equal(assessMotionFollowUp(results,[end,{...start,stepId:first.stepId}]),"fail");
+  assert.equal(assessMotionFollowUp(results,[end,{...start,appId:"other.app"}]),"fail");
+  assert.equal(assessMotionFollowUp({...results,HomeScreenMovement:results.HomeScreenMovement.slice(1)},[end,start]),"fail");
+  assert.deepEqual(followUpComparison.evidence.map(r=>r.product),["Codex","Orca"]);
+  assert.equal(followUpComparison.product,"unknown");
+  const changed=structuredClone(results);
+  changed.HomeReviewSummary[0].actionApproved=2;
+  assert.equal(assessMotionFollowUp(changed,[end,start]),"fail");
+  const count=continueVisibleMotion(s,"続けて下に２回スクロールして","DOWN TargetApp");
+  assert.ok(count.prompt.includes("2回"));
+  assert.ok(!fixedPlans.includes(count.prompt));
+  assert.ok(count.offer());
+  const third=s.steps.at(-1)!;
+  assert.equal(third.sequence?.requested,2);
+  assert.equal(project([s]).HomeScreenSequence.at(-1)?.priorStepId,second.stepId);
+  assert.ok(answer(s,third.stepId,false,scrollApps,()=>assert.fail()));
+  assert.equal(startSequence(s,third.stepId,s,scrollApps,screens),undefined);
+  assert.equal(project([s]).HomeScreenMovement.length,2);
+});
+test("movement shorthand needs the last live result, an unchanged selection and the exact model verb",()=>{
+  const denied=(s:ReturnType<typeof create>,input="今度は先頭まで")=>{
+    const route=requestRoute(s,input,scrollApps,sequenceSupport,true);
+    assert.ok(route.kind==="action" && "error" in route.action);
+  };
+  denied(finishVisibleMotion(true).s);
+  denied(create("no-moves"));
+  const another=finishVisibleMotion().s;
+  const short=continueVisibleMotion(another,"次は上へ３回","UP TargetApp");
+  assert.ok(short.offer());
+  assert.equal(another.steps.at(-1)?.sequence?.requested,3);
+  const {s}=finishVisibleMotion();
+  denied(structuredClone(s));
+  for(const text of ["次は先頭まで移動しないで","続けて下に6回スクロールして","今度は先頭まで、続けて末尾まで"])
+    denied(s,text);
+  s.turns.push({by:"assistant",text:"another result"});
+  denied(s);
+  for(const fault of ["session","selection","provider","answer","prior","question"]){
+    const {s,first}=finishVisibleMotion();
+    const c=continueVisibleMotion(s,"今度は先頭まで",fault==="answer"?"END TargetApp":"START TargetApp");
+    if(fault==="prior") first.sequence!.lastPx=50;
+    if(fault==="question") s.turns.at(-1)!.text="今度は末尾まで";
+    assert.equal(c.offer(fault==="session"?create("another"):s,fault!=="selection",
+      fault==="provider"?{...sequenceSupport,edge:new Set()}:sequenceSupport),false);
+    assert.equal(project([s]).HomeScreenSequence.length,1);
+  }
+});
+test("a new observation of the destination supersedes earlier pixels, including zero movement",()=>{
+  const {s}=finishVisibleMotion();
+  assert.ok(continueVisibleMotion(s).offer());
+  const run=startSequence(s,s.steps.at(-1)!.stepId,s,scrollApps,screens)!;
+  assert.ok(run.accept(0,null,s,scrollApps,screens));
+  assert.ok(run.accept(1,movement(1,{tool:"scroll_to_edge",edge:"start",atEdge:true,direction:"up",
+    before:0,after:0}),s,scrollApps,screens,true));
+  const last=project([s]).HomeScreenSequence.at(-1)!;
+  assert.deepEqual([last.priorOffset,last.startPx,last.lastPx,last.confirmed,last.edgeVerified],[30,0,0,0,true]);
+});
+test("a tab change before or during follow-up motion cancels its next movement",()=>{
+  for(const before of [false,true]){
+    const {s}=finishVisibleMotion();
+    assert.ok(continueVisibleMotion(s).offer());
+    const id=s.steps.at(-1)!.stepId;
+    if(before) s.selected=undefined;
+    const run=startSequence(s,id,s,scrollApps,screens);
+    if(before) assert.equal(run,undefined);
+    else{
+      assert.ok(run && run.accept(0,null,s,scrollApps,screens));
+      s.selected=undefined;
+      assert.equal(run.accept(1,movement(1,{tool:"scroll_to_edge",edge:"start",direction:"up",
+        before:30,after:0,atEdge:true}),s,scrollApps,screens,true),false);
+    }
+    assert.equal(project([s]).HomeScreenSequence.at(-1)?.edgeVerified,false);
+    assert.equal(project([s]).HomeScreenMovement.length,1);
+  }
+});
 test("this app refers to the selected live tab, with a fresh launch and an independently observed end",async()=>{
   const {s,prior,resourceId}=selectedMovement();
   const before=structuredClone(s);

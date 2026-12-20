@@ -20,6 +20,7 @@ export type Asset = {
 };
 type ScreenEffect = {stepId:string; sessionId:string; target:string; tool:string; before:string; after:string; height:string};
 type Sequence = {
+  priorStepId?:string;
   direction:"up"|"down"; requested?:number; edge?:"start"|"end"; confirmed:number; startPx?:number; lastPx?:number; height?:number;
 };
 type SourceRef={resourceId:string;browserId:string;readStepId:string;page:number};
@@ -103,6 +104,19 @@ const storeReviews = new WeakSet<Request>();
 const screenReceipts = new WeakSet<Request>();
 const foregroundReceipts = new WeakSet<Request>();
 const completedSequences = new WeakSet<Request>();
+// Only an observed movement from the currently selected app can be the
+// subject of a follow-up. This proof never travels in a snapshot or a prompt.
+type MotionReceipt={
+  owner:Session; move:Request; launch:Request; answer:Turn; resourceId:string;
+  stepId:string; launchStepId:string; appId:string; label:string; lastPx:number;
+};
+const motionReceipts=new WeakMap<Request,MotionReceipt>();
+const priorMotions=new WeakMap<Request,MotionReceipt>();
+export function motionOrigin(s:Session,r:Request) {
+  const prior=priorMotions.get(r);
+  if(prior?.owner!==s) return;
+  return {priorStepId:prior.stepId,priorOffset:prior.lastPx,appTabId:prior.resourceId,launchStepId:prior.launchStepId};
+}
 type Movement={ordinal:number;beforePx:number;afterPx:number;heightPx:number};
 const movements=new WeakMap<Request,{owner:Session;rows:Movement[]}>();
 export function verifiedForeground(r:Request) {
@@ -196,7 +210,9 @@ export function project(sessions: Session[], ports: Providers = {}) {
     }))),
     HomeScreenSequence:sessions.flatMap(s=>s.steps.flatMap(r=>r.sequence?[{
       sessionId:s.sessionId,stepId:r.stepId,target:r.target,state:r.state,inferenceStepId:r.inferenceStepId!,
-      direction:r.sequence.direction,destination:r.sequence.edge??"count",edgeVerified:!!r.sequence.edge && r.state==="done",
+      ...motionOrigin(s,r),
+      direction:r.sequence.direction,destination:r.sequence.edge??"count",edgeVerified:!!r.sequence.edge && r.state==="done" &&
+        completedSequences.has(r) && movements.get(r)?.owner===s,
       requested:r.sequence.requested,confirmed:r.sequence.confirmed,
       startPx:r.sequence.startPx,lastPx:r.sequence.lastPx
     }]:[])),
@@ -323,6 +339,40 @@ export function selectedApp(s:Session,apps:App[]) {
   const tab=s.assets.find(a=>a.resourceId===target.resourceId && a.sessionId===s.sessionId);
   if(matches.length!==1 || matches[0].label!==tab?.title) return;
   return matches[0];
+}
+
+function recordMotion(s:Session,r:Request){
+  const tab=appTarget(s), previous=priorMotions.get(r);
+  const launch=previous?.launch ?? (r.workflow ? s.steps.at(-2) : undefined);
+  if(!tab || !launch || !verifiedForeground(launch) || !completedSequences.has(r) ||
+     tab.launchStepId!==launch.stepId || tab.appId!==r.target || !r.toolLabel ||
+     r.sequence?.lastPx===undefined || (r.workflow && r.workflow.launchId!==launch.stepId)) return;
+  motionReceipts.set(r,{owner:s,move:r,launch,answer:s.turns.at(-1)!,resourceId:tab.resourceId,
+    stepId:r.stepId,launchStepId:launch.stepId,appId:r.target,label:r.toolLabel,lastPx:r.sequence.lastPx});
+}
+
+function currentMotion(s:Session,apps:App[],p:MotionReceipt) {
+  const tab=appTarget(s),app=selectedApp(s,apps);
+  return p.owner===s && tab?.resourceId===p.resourceId && tab.launchStepId===p.launchStepId &&
+    app?.appId===p.appId && app.label===p.label && appsFor(apps).filter(a=>a.label===p.label).length===1 &&
+    s.steps.includes(p.launch) && verifiedForeground(p.launch) && p.launch.stepId===p.launchStepId &&
+    p.move.stepId===p.stepId && p.move.sessionId===s.sessionId && p.move.target===p.appId &&
+    p.move.state==="done" && p.move.sequence?.lastPx===p.lastPx && motionReceipts.get(p.move)===p;
+}
+export function recentMotion(s:Session,apps:App[]) {
+  const last=s.steps.at(-1),p=last && motionReceipts.get(last);
+  return p && p.answer===s.turns.at(-1) && currentMotion(s,apps,p) ? p : undefined;
+}
+
+export function proposeFollowUp(s:Session,prior:MotionReceipt,apps:App[],tools:AppSupport,
+    direction:"up"|"down",goal:number|"start"|"end",planId:string) {
+  if(s.steps.at(-2)!==prior.move || s.turns.at(-2)!==prior.answer || !currentMotion(s,apps,prior) ||
+     !tools.screen.has(prior.appId) || !proposeSequence(s,{appId:prior.appId,label:prior.label},
+       apps,tools,direction,goal,planId)) return false;
+  const next=s.steps.at(-1)!;
+  next.sequence!.priorStepId=prior.stepId;
+  priorMotions.set(next,prior);
+  return true;
 }
 
 export function proposeLaunch(s: Session, candidate: App, apps: App[]) {
@@ -581,12 +631,14 @@ function beginSequence(s:Session,id:string,active:Session,apps:App[],available:R
       const text=state==="done" ? (seq.confirmed ? label+"に到達しました。" : "すでに"+label+"です。") :
         state==="stopped" ? "スクロールを停止しました。" : label+"への到達を確認できなかったため、停止しました。";
       s.turns.push({by:"assistant",text:r!.toolLabel+" · "+text+(seq.confirmed?" 移動を"+seq.confirmed+"回確認しました。":"")});
+      if(state==="done") recordMotion(s,r!);
       return;
     }
     const summary=state==="done" ? "スクロールが完了しました。" :
       state==="stopped" ? "続きの操作を止めました。" : "移動を確認できなかったため、ここで止めました。";
     s.turns.push({by:"assistant",text:summary+" "+seq.confirmed+" / "+seq.requested+" 回を確認"+
       (seq.confirmed ? " · "+seq.startPx+" → "+seq.lastPx+" px" : "")});
+    if(state==="done") recordMotion(s,r!);
   }
   return {target:r.target,direction:seq.direction,edge:seq.edge,count:seq.requested,stop:()=>end("stopped"),fail:()=>end("failed"),
     // Progress acknowledges the previous movement only. After the interruption
@@ -1272,6 +1324,16 @@ export function returnToSource(s:Session,active:Session,stepId:string) {
   return true;
 }
 export function currentSource(s:Session,r:Request,apps:App[]) {
+  const prior=priorMotions.get(r);
+  if(r.sequence?.priorStepId!==prior?.stepId || (prior && (s.steps.at(-1)!==r ||
+      s.steps.at(-3)!==prior.move || r.target!==prior.appId ||
+      s.steps.at(-2)?.stepId!==r.inferenceStepId || !currentMotion(s,apps,prior)))){
+    if(r.state==="pending"){
+      r.state="expired";
+      s.turns.push({by:"assistant",text:"選択したアプリか直前の移動結果が変わったため、操作を取りやめました。"});
+    }
+    return false;
+  }
   const ref=r.sourceRef;
   const flow=r.workflow;
   if(flow) {
