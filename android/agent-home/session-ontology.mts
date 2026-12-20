@@ -241,8 +241,14 @@ export const plannerMandate=defineObject({
   apiName:"HomePlannerMandate",displayName:"Local planning role",pluralDisplayName:"Local planning roles",
   description:"Native readback for this live Home conversation only. Allows handing fixed local templates to the verified offline planner. A handoff is not a generation, app operation or grant. No transcript, token or permission is saved.",
   primaryKeyPropertyApiName:"sessionId",titlePropertyApiName:"role",
-  properties:{sessionId:string,role:string,actor:string,state:string,resource:string,lifetime:string,
-    delegatedHandoffs:{type:"integer"},generationReview:string,toolAuthority:{type:"boolean"}},
+  // Maker annotates each descriptor with a label. Each field needs its own
+  // object or all string properties inherit the first field's display name.
+  properties:{sessionId:{type:"string"},role:{type:"string"},actor:{type:"string"},
+    state:{type:"string"},resource:{type:"string"},lifetime:{type:"string"},
+    delegatedHandoffs:{type:"integer"},
+    fixedHandoffReview:{type:"string",displayName:"Fixed template handoff review"},
+    otherHandoffReview:{type:"string",displayName:"Other handoff review"},
+    generationReview:{type:"string",displayName:"Generation review"},toolAuthority:{type:"boolean"}},
 });
 export const plannerMandates=defineLink({
   apiName:"session-planner-mandates",

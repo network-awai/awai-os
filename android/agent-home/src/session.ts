@@ -110,6 +110,18 @@ export function workflowStatus(s:Session,flow:Workflow) {
     state,completed,total};
 }
 const reportsVisibility=(pkg:string)=>pkg==="network.awai.store" || pkg==="network.itonami.yotei";
+// The draft never enters the SDK. Both the composer and the SDK read the
+// same volatile rule. Only the native bridge can approve a particular handoff.
+export function plannerMandate(s:Session|undefined,{planner,route}:Providers) {
+  if(!s || !planner || planner.sessionId!==s.sessionId || !route || !canRequest(route)) return [];
+  return [{
+    sessionId:s.sessionId,role:"home.local-planner.v1",actor:"network.itonami.app",
+    state:planner.mode,delegatedHandoffs:planner.sent,resource:"fixed-offline-templates",
+    fixedHandoffReview:planner.mode==="active"?"delegated":"each-operation",
+    otherHandoffReview:"each-operation",lifetime:"foreground-conversation",
+    generationReview:"each-operation",toolAuthority:false,
+  }];
+}
 export function project(sessions: Session[], ports: Providers = {}) {
   return {
     HomeSessionCapability: sessions.flatMap((s) => capabilities(s, ports)),
@@ -148,12 +160,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
         resourceId:link.resourceId,page:link.page}] : [];
     })),
     HomeInferenceRoute: sessions.map(s=>routeRow(s,ports.route)),
-    HomePlannerMandate: ports.planner && sessions[0]?.sessionId===ports.planner.sessionId &&
-      ports.route && canRequest(ports.route) ? [{
-        sessionId:ports.planner.sessionId,role:"home.local-planner.v1",actor:"network.itonami.app",
-        state:ports.planner.mode,delegatedHandoffs:ports.planner.sent,resource:"fixed-offline-templates",
-        lifetime:"foreground-conversation",generationReview:"each-operation",toolAuthority:false,
-      }] : [],
+    HomePlannerMandate: plannerMandate(sessions[0],ports),
     HomeContextUse: sessions.flatMap(s => s.citations.map(use => ({...use,useId:use.stepId+"-"+use.slot}))),
     HomeLaunchObservation: sessions.flatMap(s=>s.steps.filter(r=>r.operation==="launch" &&
       !["pending","read-requested"].includes(r.state)).map(r=>({
@@ -379,12 +386,17 @@ export function readIntent(s:Session,input:string,apps:App[]) {
 
 // Exact requests about the local catalog can be answered without sending
 // app names to inference. No substring-fuzzy dispatch on similar app names.
-export function askTools(s:Session,active:Session,prompt:string,apps:App[],support:AppSupport) {
+export function toolIntent(s:Session,prompt:string,apps:App[]) {
   const text=prompt.trim();
-  if (active!==s || !text || text.length>300) return false;
+  if (!text || text.length>300) return;
   const query=/^(?:この)?(?:会話で)?(読める|スクロールできる)アプリ(?:は|を教えて|を見せて)?[？?。]?$/.exec(text);
   const read=readIntent(s,text,apps);
-  if (!query && !read) return false;
+  if (query || read) return {text,query,read};
+}
+export function askTools(s:Session,active:Session,prompt:string,apps:App[],support:AppSupport) {
+  const intent=active===s && toolIntent(s,prompt,apps);
+  if (!intent) return false;
+  const {text,query,read}=intent;
   const selected=appsFor(apps);
   const matches=read?.candidates??[];
   const title=!s.saved && !s.turns.some(t=>t.by==="me");

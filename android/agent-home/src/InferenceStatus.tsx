@@ -9,8 +9,8 @@ export function InferenceStatus({sessionId,recheck,store,settings,model,busy,cha
   const query=useOsdkObjects(HomeInferenceRoute);
   const roles=useOsdkObjects(HomePlannerMandate);
   const role=roles.data?.find(r=>r.sessionId===sessionId) as unknown as
-    {state:string; delegatedHandoffs:number}|undefined;
-  const active=role?.state==="active";
+    {state:string; delegatedHandoffs:number; fixedHandoffReview:string}|undefined;
+  const active=role?.state==="active" && role.fixedHandoffReview==="delegated";
   const route=query.data?.find(r=>r.sessionId===sessionId) as unknown as
     (Route & {lastReply:string; lastResult:string; request:string}) | undefined;
   // Preserve the native details node and its open state while the SDK rebinds.
@@ -33,7 +33,7 @@ export function InferenceStatus({sessionId,recheck,store,settings,model,busy,cha
       <strong>定型の操作案</strong>
       <p role="status">{active?"この会話で営に任せています。":role.state==="revoked"?"委任を解除しました。":"営に渡す前に毎回確認します。"}
         {role.delegatedHandoffs>0 && " 定型依頼を営に渡した回数 "+role.delegatedHandoffs+" 回"}</p>
-      <p>ページ移動やスクロールなど、決められた文だけが対象です。自由な質問や引用、生成やアプリ操作の確認は変わりません。会話を切り替えると解除されます。</p>
+      <p>「次のページへ」などの定型文だけが対象です。自由な質問、引用、複数手順の依頼は Home で確認します。生成とアプリ操作は別に確認します。会話を切り替えると解除されます。</p>
       <button type="button" disabled={busy && !active} onClick={()=>changePlanner(active)}>
         {active?"委任を解除":"この会話で任せる範囲を確認"}</button>
     </section>}

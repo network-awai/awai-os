@@ -2,29 +2,8 @@
 // Generate complete native string comparisons. Never accept just a prefix,
 // a user-supplied tool name, a model answer or a caller's approval flag.
 import {writeFileSync} from "node:fs";
-import {destinationPrompt,planPrompt,prepareReadPlan} from "../src/manimani.ts";
-import {create} from "../src/session.ts";
-
-export const scope="home.local-planner.v1";
-const app={appId:"network.awai.sample",label:"仮の名前"};
-function read(phrase:string){
-  const prompt=prepareReadPlan(create("sample"),app.label+phrase,[app],new Set([app.appId]))?.prompt;
-  if(!prompt || prompt.includes(app.label) || prompt.includes(app.appId)) throw Error("Unmasked planner request");
-  return prompt;
-}
-const navigation=[
-  "次のページへ","次のページに進んで","次のページを開いて","次ページに進んで","前のページに戻って","前のページへ",
-  "前ページに戻って","今のページを保存して","今のページをメモにして","表示中のページをメモにして","メモにして",
-  "操作履歴を表示して","履歴を見せて","履歴を閉じて","アプリ一覧を開いて","アプリ画面に切り替えて",
-];
-const readRequests=["資料","ページ"].flatMap(noun=>["読んで","読み込んで"].flatMap(verb=>
-  ["","会話で","この会話で"].map(where=>read("の"+noun+"を"+where+verb))));
-const screen=["下","上"].flatMap(direction=>[" の画面を","の画面を"," を","を"].map(prefix=>
-  planPrompt("TargetApp"+prefix+direction+"にスクロールして")));
-const edges=["先頭","末尾","最後","一番上","一番下"].flatMap(edge=>
-  [" の一覧を","の一覧を"," を","を"].flatMap(prefix=>["移動して","スクロールして"].map(verb=>
-    destinationPrompt("TargetApp"+prefix+edge+"まで"+verb))));
-export const fixedPlans=[...navigation.map(planPrompt),...readRequests,...screen,...edges];
+import {scope,fixedPlans} from "../src/fixed-plans.ts";
+export {scope,fixedPlans};
 export const file=new URL("../../home/src/network/awai/home/FixedPlannerInputs.java",import.meta.url);
 
 export function source() {

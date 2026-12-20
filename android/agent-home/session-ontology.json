@@ -8173,7 +8173,7 @@
             "role": {
               "apiName": "role",
               "displayMetadata": {
-                "displayName": "SessionId",
+                "displayName": "Role",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -8203,7 +8203,7 @@
             "actor": {
               "apiName": "actor",
               "displayMetadata": {
-                "displayName": "SessionId",
+                "displayName": "Actor",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -8233,7 +8233,7 @@
             "state": {
               "apiName": "state",
               "displayMetadata": {
-                "displayName": "SessionId",
+                "displayName": "State",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -8263,7 +8263,7 @@
             "resource": {
               "apiName": "resource",
               "displayMetadata": {
-                "displayName": "SessionId",
+                "displayName": "Resource",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -8293,7 +8293,7 @@
             "lifetime": {
               "apiName": "lifetime",
               "displayMetadata": {
-                "displayName": "SessionId",
+                "displayName": "Lifetime",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -8346,10 +8346,70 @@
                 "active": {}
               }
             },
+            "fixedHandoffReview": {
+              "apiName": "fixedHandoffReview",
+              "displayMetadata": {
+                "displayName": "Fixed template handoff review",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "otherHandoffReview": {
+              "apiName": "otherHandoffReview",
+              "displayMetadata": {
+                "displayName": "Other handoff review",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "generationReview": {
               "apiName": "generationReview",
               "displayMetadata": {
-                "displayName": "SessionId",
+                "displayName": "Generation review",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -8448,6 +8508,14 @@
                   "delegatedHandoffs": {
                     "type": "column",
                     "column": "delegatedHandoffs"
+                  },
+                  "fixedHandoffReview": {
+                    "type": "column",
+                    "column": "fixedHandoffReview"
+                  },
+                  "otherHandoffReview": {
+                    "type": "column",
+                    "column": "otherHandoffReview"
                   },
                   "generationReview": {
                     "type": "column",

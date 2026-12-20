@@ -1884,7 +1884,7 @@ test("end-of-list cannot be inferred from a stall or incomplete final callback",
   }
 });
 
-import {bindPlanner,type PlannerPort} from "../src/planner.ts";
+import {bindPlanner,type PlannerPort,type PlannerState} from "../src/planner.ts";
 import {HomePlannerMandate} from "../src/ontology.ts";
 import {source as plannerSource,file as plannerFile,fixedPlans,scope} from "../design/planner-role.mts";
 import {plannerComparison,assessPlanner,type PlannerTrace} from "../design/experience-planner-role.mts";
@@ -1926,6 +1926,7 @@ test("native readback controls the visible session role and snapshots never tran
   assert.equal(rows.length,1);
   assert.deepEqual([rows[0].role,rows[0].sessionId,rows[0].state,rows[0].delegatedHandoffs,
     rows[0].generationReview,rows[0].toolAuthority],[scope,"chat-A","active",1,"each-operation",false]);
+  assert.deepEqual([rows[0].fixedHandoffReview,rows[0].otherHandoffReview],["delegated","each-operation"]);
   assert.ok(!JSON.stringify(rows).includes(id));
   assert.deepEqual(project([b,s],ports).HomePlannerMandate,[]);
   assert.deepEqual(project([s],{...ports,route:{...installed,itonami:"networked"}}).HomePlannerMandate,[]);
@@ -3105,4 +3106,85 @@ test("a topic with no previous follow-up needs only two native slots when a file
   assert.deepEqual(payload.uses.map(u=>u.slot),["A","B"]);
   assert.doesNotMatch(snapshot(s),/single-use file/);
   assert.equal(chooseMaterial(s,topic,{...s.assets[0],kind:"app"}),undefined);
+});
+
+import {draftReview,requestRoute} from "../src/draft-review.ts";
+test("Home metadata distinguishes fixed, other and generation review labels",()=>{
+  const response=new HomeEngine({}).handle("GET",HOME_OSDK_URL+"/api/v2/ontologies/"+HOME_ONTOLOGY_RID+"/objectTypes/HomePlannerMandate");
+  assert.equal(response.status,200);
+  const {properties}=response.body as {properties:Record<string,{displayName:string}>};
+  const labels=Object.values(properties).map(p=>p.displayName);
+  assert.equal(new Set(labels).size,labels.length);
+  for(const key of ["fixedHandoffReview","otherHandoffReview","generationReview"])
+    assert.match(properties[key].displayName,/review$/);
+});
+
+test("every fixed native input is previewed from an actual user phrase with no tool or inference step",()=>{
+  const s=create("preview-all");
+  const planner:PlannerState={sessionId:s.sessionId,mode:"active",sent:0};
+  for(const prompt of fixedPlans){
+    const phrase=prompt.slice(prompt.lastIndexOf("\n依頼：")+4,-4);
+    s.draft=phrase.replace(/^(TargetApp|対象アプリ)/,reader.label);
+    const hint=draftReview(s,s.draft,scrollApps,sourceSupport,{route:installed,planner},true);
+    assert.match(hint?.text??"",/^委任対象/,phrase);
+  }
+  assert.deepEqual([s.steps.length,s.turns.length,planner.sent],[0,0,0]);
+});
+
+test("a draft explains the particular handoff and offers native review without sending or saving it",()=>{
+  const s=create("draft-a"),other=create("draft-b");
+  const planner:PlannerState={sessionId:s.sessionId,mode:"ask",sent:0};
+  const ports={route:installed,planner};
+  const show=(text:string)=>{
+    s.draft=text;
+    const before=JSON.stringify(s);
+    const hint=draftReview(s,text,scrollApps,sourceSupport,ports,true);
+    assert.equal(JSON.stringify(s),before);
+    assert.equal(planner.sent,0);
+    return hint;
+  };
+  assert.equal(show(""),undefined);
+  assert.equal(show("今のページを保存して")?.control,"review");
+  assert.equal(show("自由な質問")?.control,undefined);
+  planner.mode="active";
+  for(const input of ["次のページへ","AwaiReaderの資料を読んで",down,"AwaiReaderを末尾まで移動して"]){
+    const hint=show(input)!;
+    assert.match(hint.text,/^委任対象.*生成.*アプリ操作/);
+    assert.equal(hint.control,"revoke");
+  }
+  for(const input of ["次のページへ。追記","明日の天気は？",flowInput,indexURL+" を開いて","AwaiReader を開いて"]){
+    const hint=show(input)!;
+    assert.match(hint.text,/^委任の対象外.*Home.*生成/);
+    assert.equal(hint.control,"revoke");
+  }
+  assert.equal(draftReview(s,"次のページへ",scrollApps,sourceSupport,ports,true),undefined);
+  other.draft=down;
+  assert.equal(draftReview(other,down,scrollApps,sourceSupport,ports,true),undefined);
+  assert.equal(draftReview(s,s.draft,scrollApps,sourceSupport,{...ports,route:{...installed,itonami:"networked"}},true),undefined);
+  const [role]=project([s],ports).HomePlannerMandate;
+  assert.deepEqual([role.fixedHandoffReview,role.otherHandoffReview,role.generationReview,role.toolAuthority],
+    ["delegated","each-operation","each-operation",false]);
+  assert.doesNotMatch(JSON.stringify(project([s],ports)),/AwaiReader|次のページ|明日の天気/);
+  planner.mode="revoked";
+  assert.equal(show(down)?.control,"review");
+  assert.equal(project([s],ports).HomePlannerMandate[0].fixedHandoffReview,"each-operation");
+});
+
+test("route selection distinguishes local replies, missing targets, source-relative actions and workflows before submission",()=>{
+  const s=activeSource(),ports={route:installed,planner:{sessionId:s.sessionId,mode:"active" as const,sent:2}};
+  const show=(input:string,launch=true)=>{
+    s.draft=input;
+    return draftReview(s,input,scrollApps,sourceSupport,ports,launch)!.text;
+  };
+  for(const input of ["読めるアプリは？","何が変わった？","未登録の資料を読んで"])
+    assert.match(show(input),/送信なし/);
+  assert.match(show("元のアプリを下にスクロールして"),/^委任対象/);
+  assert.match(show("元のアプリを開いて"),/対象外/);
+  assert.match(show(flowInput,false),/渡せません/);
+  assert.match(show("https://invalid.example/test を開いて"),/渡せません/);
+  assert.equal(requestRoute(s,"AwaiReaderの資料を読んで",scrollApps,sourceSupport,true).kind,"read");
+  assert.equal(requestRoute(s,"AwaiReaderの資料を読んで",scrollApps,sourceSupport,false).kind,"tools");
+  assert.equal(requestRoute(s,flowInput,scrollApps,sourceSupport,true).kind,"action");
+  s.selected=undefined;
+  assert.match(show("元のアプリを下にスクロールして"),/渡せません/);
 });

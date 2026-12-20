@@ -5,6 +5,17 @@ import { readIntent, proposeTool, assistantTurn, appsFor, pageBy, browse, save, 
 import { scopedPrompt, agrees, refusesAction } from "../design/turn-policy.mts";
 import {describeResult} from "./inference.ts";
 
+export function readPrompt(masked:string){
+  return [
+    "最後の依頼を分類し、READ（ページの読み込み）、OPEN（アプリ起動）、NONE（それ以外）のどれか1語だけ答えてください。操作は実行しません。",
+    "依頼：対象アプリを起動して","回答：OPEN",
+    "依頼：対象アプリの資料を読み込んで","回答：READ",
+    "依頼：対象アプリの使い方は？","回答：NONE",
+    "依頼：対象アプリのページを会話で読んで","回答：READ",
+    "依頼："+masked,"回答："
+  ].join("\n");
+}
+
 // The model sees the requested operation on an alias. Only this closure can
 // bind that proposal to the current local provider. Generation grants no read.
 export function prepareReadPlan(s:Session,input:string,apps:App[],pages:ReadonlySet<string>) {
@@ -13,14 +24,7 @@ export function prepareReadPlan(s:Session,input:string,apps:App[],pages:Readonly
   const {appId,label}=intent.candidates[0];
   if (!pages.has(appId)) return;
   const selected=s.selected, index=s.steps.length;
-  const prompt=[
-    "最後の依頼を分類し、READ（ページの読み込み）、OPEN（アプリ起動）、NONE（それ以外）のどれか1語だけ答えてください。操作は実行しません。",
-    "依頼：対象アプリを起動して","回答：OPEN",
-    "依頼：対象アプリの資料を読み込んで","回答：READ",
-    "依頼：対象アプリの使い方は？","回答：NONE",
-    "依頼：対象アプリのページを会話で読んで","回答：READ",
-    "依頼："+intent.masked,"回答："
-  ].join("\n");
+  const prompt=readPrompt(intent.masked);
   let consumed=false;
   return {prompt,finish(active:Session,unchanged:boolean,stepId:string,answer:string,
       current:App[],readable:ReadonlySet<string>) {
