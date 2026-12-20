@@ -440,3 +440,23 @@ test("display confirmation requires fresh and reused foreground, and a matched o
   for(const change of [{focus:"other"},{drawnWithFocus:false},{sent:false},{received:false},{journal:"dispatched"},{reused:false}])
     assert.equal(assessLaunchReceipts([{...warm,...change},off,on]),"fail");
 });
+
+import {assessIntegrated,integrated} from "../design/experience-integrated.mts";
+test("one offline build and one session keep MCP actions separate from the Freefall benchmark",()=>{
+  const {turns,context,scenario}=integrated;
+  assert.equal(scenario.fixture,"pass");
+  assert.equal(scenario.product,"unknown");
+  assert.equal(integrated.checks,16);
+  assert.equal(integrated.homeActionsPerSecond,null);
+  assert.equal(assessIntegrated(turns.slice(1),context),"blocked");
+  assert.equal(assessIntegrated(turns,{...context,source:context.memo}),"blocked");
+  const changeDown=(patch:Partial<typeof turns[number]>)=>
+    assessIntegrated(turns.map(r=>r.ordinal===6?{...r,...patch}:r),context);
+  for(const change of [{revision:"other"},{evidence:""},{evidence:turns[6].evidence},{ordinal:7}])
+    assert.equal(changeDown(change),"blocked");
+  for(const change of [{sessionAlias:"B"},{operation:"UP"},{result:"0 to 0 px"},
+    {actionChecks:0},{modelChecks:1},{route:"freefall"},{route:"cua-driver"}])
+    assert.equal(changeDown(change),"fail");
+  for(const change of [{foreground:"other"},{restoredMemo:false},{restoredPage:1},{tabs:2}])
+    assert.equal(assessIntegrated(turns,{...context,...change}),"fail");
+});

@@ -21,3 +21,16 @@ export const evidence = defineLink({
   one:{object:scenario,metadata:{apiName:"observations"}},
   toMany:{object:observation,metadata:{apiName:"scenario"}},manyForeignKeyProperty:"scenarioId"
 });
+
+export const interaction = defineObject({
+  apiName:"AgentOsInteraction",displayName:"Agent OS interaction",pluralDisplayName:"Agent OS interactions",
+  description:"One ordered request and observed result. Use a trial-local session alias. Exclude prompts, screen data and credentials.",
+  primaryKeyPropertyApiName:"interactionId",titlePropertyApiName:"operation",
+  properties:{interactionId:text,observationId:text,sessionAlias:text,ordinal:integer,revision:text,
+    operation:text,route:text,modelChecks:integer,actionChecks:integer,result:text,evidence:text}
+});
+export const sequence = defineLink({
+  apiName:"observation-interactions",
+  one:{object:observation,metadata:{apiName:"interactions"}},
+  toMany:{object:interaction,metadata:{apiName:"observation"}},manyForeignKeyProperty:"observationId"
+});
