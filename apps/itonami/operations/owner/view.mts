@@ -1,7 +1,16 @@
-import type {applicationCore, SetPin} from "./core.mts";
+import type {applicationCore, SetPin,WorkspaceInput,SyncInput} from "./core.mts";
 import type {Labels} from "./labels.mts";
 type View=ReturnType<ReturnType<typeof applicationCore>["list"]>;
-export interface LibraryPort {list:()=>Promise<View>;setPin:(input:SetPin)=>Promise<unknown>}
+import type {mountWorkspace} from "./workspace.mts";
+export interface WorkspacePort {
+  mount:typeof mountWorkspace;
+  en:boolean;
+  get:(id:string)=>Promise<ReturnType<ReturnType<typeof applicationCore>["getWorkspace"]>>;
+  put:(s:WorkspaceInput)=>Promise<unknown>;
+  exportSync:()=>Promise<string>;
+  merge:(s:SyncInput)=>Promise<unknown>;
+}
+export interface LibraryPort {workspace?:WorkspacePort;list:()=>Promise<View>;setPin:(input:SetPin)=>Promise<unknown>}
 
 // Self-contained so the MCP host can use exactly the same view in its opaque sandbox.
 export function mountLibrary(root:HTMLElement,port:LibraryPort,t:Labels) {
@@ -20,6 +29,41 @@ export function mountLibrary(root:HTMLElement,port:LibraryPort,t:Labels) {
   root.replaceChildren(heading,filters,info,list,el("small",t.note));
   let current:View|undefined,alive=true,busy=false,generation=0,limit=12;
   let tab:"all"|"declared"|"pinned"|"conflict"="all";
+  const ws=port.workspace;
+  const label=(ja:string,en:string)=>ws?.en?en:ja;
+  const editor=el("section");
+  editor.hidden=true;
+  if(ws){
+    const sync=el("details"),code=el("textarea"),message=el("p");
+    code.id="sync-"+crypto.randomUUID();
+    code.rows=3;code.maxLength=3000000;code.spellcheck=false;
+    const hint=el("label",label("同期コードには全アプリのメモ・種別・固定状態が平文で含まれます。信頼できる端末間だけで共有してください。同じ項目は更新回数で決まります。",
+      "Includes all workspace notes, types and pins in plaintext. Share only between trusted devices. The higher edit count wins per field."));
+    hint.htmlFor=code.id;
+    message.setAttribute("role","status");
+    const transfer=async(importing:boolean)=>{
+      if(!current||busy)return;
+      busy=code.disabled=send.disabled=receive.disabled=true;
+      try{
+        if(importing){
+          await ws.merge({code:code.value.trim(),expectedRevision:current.state.revision});
+          code.value="";await refresh();
+          message.textContent=label("取り込みました。もう一方にも反映するには、書き出して送り返してください。","Merged. Export back to update the other device.");
+        }else{
+          code.value=await ws.exportSync();
+          code.disabled=false;code.focus();code.select();
+          message.textContent=label("選択したコードをもう一方の端末にコピーしてください。","Copy the selected code to your other device.");
+        }
+      }catch{message.textContent=t.unavailable}
+      finally{busy=code.disabled=send.disabled=receive.disabled=false}
+    };
+    const send=button(label("書き出す","Export"),()=>void transfer(false));
+    const receive=button(label("貼り付けた内容を統合","Merge pasted code"),()=>void transfer(true));
+    sync.append(el("summary",label("端末間で同期","Sync devices")),hint,code,send,receive,message);
+    sync.ontoggle=()=>{if(!sync.open){code.value="";message.textContent=""}};
+    root.insertBefore(sync,info);
+    root.prepend(editor);
+  }
   const opened=new Set<string>();
   function render(){
     if(!alive||!current)return;
@@ -46,6 +90,22 @@ export function mountLibrary(root:HTMLElement,port:LibraryPort,t:Labels) {
       details.open=opened.has(r.id);
       details.ontoggle=()=>{if(details.isConnected)details.open?opened.add(r.id):opened.delete(r.id)};
       summary.append(el("small",t[r.mapping as keyof Labels]));details.append(summary,el("code",r.id));
+      if(ws){
+        const open=button(label("作業メモを開く","Open workspace"),()=>{
+          if(busy)return;
+          const close=button(label("一覧に戻る","Back to apps"),()=>{
+            editor.replaceChildren();editor.hidden=true;
+            for(const n of Array.from(root.children))if(n!==editor)(n as HTMLElement).hidden=false;
+            void refresh();
+          });
+          for(const n of Array.from(root.children))(n as HTMLElement).hidden=n!==editor;
+          editor.replaceChildren(close);
+          ws.mount(editor,r.title,r.kinds??["Note"],{read:()=>ws.get(r.id),write:data=>ws.put({...data,id:r.id})},ws.en);
+          close.focus();
+        });
+        details.append(open);
+        if(r.binding==="workspace")details.append(el("small",label("  共通メモのみ","  Shared workspace only")));
+      }
       const fields=[
         [t.source,r.tauri.map(s=>s.repo+(s.repo===r.ownerRepo?" ✓":"")+" / "+s.path)],
         [t.catalog,r.apk.map(a=>a.catalog+" · APK "+a.code+" · "+a.sha256.slice(0,12))],

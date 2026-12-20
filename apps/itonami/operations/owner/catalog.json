@@ -4,7 +4,7 @@
     {
       "id": "app.aozora.awai.preview",
       "title": "Aozora",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-aozora-appview",
       "tauri": [
         {
           "repo": "network-awai/app-aozora",
@@ -18,15 +18,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://app.aozora.awai.preview/workspace"
+      ],
+      "actions": [
+        "ws_preview_5f532e8e0f_put_state"
+      ],
+      "functions": [
+        "ws_preview_5f532e8e0f_open",
+        "ws_preview_5f532e8e0f_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_preview_5f532e8e0f"
     },
     {
       "id": "cloud.itonami.agent",
       "title": "Itonami",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/itonami-agent",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-itonami-agent",
@@ -40,15 +51,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://cloud.itonami.agent/workspace"
+      ],
+      "actions": [
+        "ws_agent_e2fb36467f_put_state"
+      ],
+      "functions": [
+        "ws_agent_e2fb36467f_open",
+        "ws_agent_e2fb36467f_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_agent_e2fb36467f"
     },
     {
       "id": "cloud.itonami.app",
       "title": "Cloud Itonami",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-cloud-itonami-app",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-cloud-itonami-app",
@@ -57,15 +79,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://cloud.itonami.app/workspace"
+      ],
+      "actions": [
+        "ws_app_cf87a99a56_put_state"
+      ],
+      "functions": [
+        "ws_app_cf87a99a56_open",
+        "ws_app_cf87a99a56_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_app_cf87a99a56"
     },
     {
       "id": "cloud.itonami.arbitrage",
       "title": "Awai Arbitrage",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-arbitrage",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-arbitrage",
@@ -74,15 +107,41 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://cloud.itonami.arbitrage/workspace"
+      ],
+      "actions": [
+        "ws_arbitrage_532967404a_put_state"
+      ],
+      "functions": [
+        "ws_arbitrage_532967404a_open",
+        "ws_arbitrage_532967404a_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "ActivationRequest",
+        "AllowlistEntry",
+        "ArbitrageOpportunity",
+        "ArbitrageSignal",
+        "BotProfile",
+        "CapPolicy",
+        "CronJob",
+        "DonationIntake",
+        "EvidenceArtifact",
+        "GateEvaluation",
+        "KillSwitch",
+        "MeasurementRun",
+        "PriceObservation",
+        "RevenueAllocation",
+        "TradeDesign",
+        "WorkerFacade"
+      ],
+      "prefix": "ws_arbitrage_532967404a"
     },
     {
       "id": "cloud.itonami.manabi-cert-prep",
       "title": "Manabi Cert Prep",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-manabi-cert-prep",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-manabi-cert-prep",
@@ -91,15 +150,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://cloud.itonami.manabi-cert-prep/workspace"
+      ],
+      "actions": [
+        "ws_manabi_cert_prep_98aa822491_put_state"
+      ],
+      "functions": [
+        "ws_manabi_cert_prep_98aa822491_open",
+        "ws_manabi_cert_prep_98aa822491_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_manabi_cert_prep_98aa822491"
     },
     {
       "id": "network.awai.baminiku.dev",
       "title": "baminiku",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-baminiku",
       "tauri": [
         {
           "repo": "network-awai/app-baminiku",
@@ -108,10 +178,21 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.awai.baminiku.dev/workspace"
+      ],
+      "actions": [
+        "ws_dev_bc3aafe69b_put_state"
+      ],
+      "functions": [
+        "ws_dev_bc3aafe69b_open",
+        "ws_dev_bc3aafe69b_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_dev_bc3aafe69b"
     },
     {
       "id": "network.awai.bunsho",
@@ -150,7 +231,15 @@
         "bunsho_list_validation_evidence",
         "bunsho_get_state"
       ],
-      "binding": "in-process"
+      "binding": "in-process",
+      "kinds": [
+        "BunshoDocument",
+        "CrossHostSession",
+        "DocumentGateway",
+        "KotobaSform",
+        "TransactionalStorage",
+        "ValidationEvidence"
+      ]
     },
     {
       "id": "network.awai.burauza",
@@ -190,7 +279,15 @@
         "burauza_list_browsing-history-entry",
         "burauza_get_state"
       ],
-      "binding": "in-process"
+      "binding": "in-process",
+      "kinds": [
+        "Bookmark",
+        "BookmarkFolder",
+        "BrowserTab",
+        "BrowsingHistoryEntry",
+        "BrowsingSession",
+        "DownloadArtifact"
+      ]
     },
     {
       "id": "network.awai.chosei",
@@ -230,7 +327,15 @@
         "chosei_chosei_request_read",
         "chosei_get_state"
       ],
-      "binding": "in-process"
+      "binding": "in-process",
+      "kinds": [
+        "Availability",
+        "CandidateSlot",
+        "ChoseiDecision",
+        "ChoseiInvitation",
+        "ChoseiParticipant",
+        "ChoseiRequest"
+      ]
     },
     {
       "id": "network.awai.drive",
@@ -306,7 +411,10 @@
         "hozon_trashed_files",
         "hozon_get_state"
       ],
-      "binding": "in-process"
+      "binding": "in-process",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "network.awai.fairu",
@@ -358,12 +466,19 @@
         "fairu_run_trashed_entries",
         "fairu_get_state"
       ],
-      "binding": "in-process"
+      "binding": "in-process",
+      "kinds": [
+        "Entry",
+        "Folder",
+        "Grant",
+        "SourceProvider",
+        "Volume"
+      ]
     },
     {
       "id": "network.awai.gaka",
       "title": "Gaka",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-gaka",
       "tauri": [
         {
           "repo": "network-awai/app-gaka",
@@ -379,16 +494,38 @@
           "signer": "a90ff0c5b71570eb239356bc8bf2d97005f63c6b92924e001e065b5063a2f049"
         }
       ],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.awai.gaka/workspace"
+      ],
+      "actions": [
+        "ws_gaka_e771be991d_put_state"
+      ],
+      "functions": [
+        "ws_gaka_e771be991d_open",
+        "ws_gaka_e771be991d_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "AppBuildArtifact",
+        "ImageGenerationJob",
+        "MurakumoReadiness",
+        "PromptDraft",
+        "SavedImageAsset",
+        "SemanticOperation"
+      ],
+      "prefix": "ws_gaka_e771be991d"
     },
     {
       "id": "network.awai.hozon",
       "title": "Hozon",
-      "ownerRepo": null,
-      "tauri": [],
+      "ownerRepo": "network-awai/app-hozon",
+      "tauri": [
+        {
+          "repo": "network-awai/app-hozon",
+          "path": "tauri/src-tauri/tauri.android.conf.json",
+          "revision": "5d1887e14bdc07176d7321d304c883d1a763fea6"
+        }
+      ],
       "apk": [
         {
           "catalog": "dev-20261217-r115",
@@ -397,15 +534,26 @@
           "signer": "2507930b6c21b3c1cd0655527227dba75772096eff85e887bfcce2fb25b49b29"
         }
       ],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.awai.hozon/workspace"
+      ],
+      "actions": [
+        "ws_hozon_f38209d325_put_state"
+      ],
+      "functions": [
+        "ws_hozon_f38209d325_open",
+        "ws_hozon_f38209d325_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_hozon_f38209d325"
     },
     {
       "id": "network.awai.itonami.market",
       "title": "営 市場情報",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-market-android",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-market-android",
@@ -414,15 +562,31 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.awai.itonami.market/workspace"
+      ],
+      "actions": [
+        "ws_market_2b7d929b6a_put_state"
+      ],
+      "functions": [
+        "ws_market_2b7d929b6a_open",
+        "ws_market_2b7d929b6a_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "DeployGateCheck",
+        "DisabledFeatureEntry",
+        "KanseiBlockRecord",
+        "KotobaConsentGrant",
+        "PoolPairDefinition",
+        "ProtocolMessage"
+      ],
+      "prefix": "ws_market_2b7d929b6a"
     },
     {
       "id": "network.awai.kagitaba",
       "title": "Kagitaba",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-kagitaba",
       "tauri": [
         {
           "repo": "network-awai/app-kagitaba",
@@ -431,15 +595,31 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.awai.kagitaba/workspace"
+      ],
+      "actions": [
+        "ws_kagitaba_8b217a1b8d_put_state"
+      ],
+      "functions": [
+        "ws_kagitaba_8b217a1b8d_open",
+        "ws_kagitaba_8b217a1b8d_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "KagitabaVault",
+        "LedgerAuditEntry",
+        "RevealedFieldValue",
+        "SecretLeaseRequest",
+        "VaultItemField",
+        "VaultItemMetadata"
+      ],
+      "prefix": "ws_kagitaba_8b217a1b8d"
     },
     {
       "id": "network.awai.kekkai",
       "title": "Kekkai",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-kekkai",
       "tauri": [
         {
           "repo": "network-awai/app-kekkai",
@@ -448,10 +628,23 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.awai.kekkai/workspace"
+      ],
+      "actions": [
+        "ws_kekkai_e5cd30e908_put_state"
+      ],
+      "functions": [
+        "ws_kekkai_e5cd30e908_open",
+        "ws_kekkai_e5cd30e908_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "EnrollmentRequest",
+        "KekkaiNode",
+        "NetmapSnapshot"
+      ],
+      "prefix": "ws_kekkai_e5cd30e908"
     },
     {
       "id": "network.awai.kensaku",
@@ -488,12 +681,20 @@
         "kensaku_search_path_read",
         "kensaku_search_query_read"
       ],
-      "binding": "in-process"
+      "binding": "in-process",
+      "kinds": [
+        "Document",
+        "RankingSignal",
+        "SearchHistory",
+        "SearchIndex",
+        "SearchPath",
+        "SearchQuery"
+      ]
     },
     {
       "id": "network.awai.meiji",
       "title": "Awai Meiji",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/awai-os",
       "tauri": [
         {
           "repo": "network-awai/awai-os",
@@ -507,10 +708,21 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.awai.meiji/workspace"
+      ],
+      "actions": [
+        "ws_meiji_b7f4293ca2_put_state"
+      ],
+      "functions": [
+        "ws_meiji_b7f4293ca2_open",
+        "ws_meiji_b7f4293ca2_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_meiji_b7f4293ca2"
     },
     {
       "id": "network.awai.memo",
@@ -545,12 +757,20 @@
         "memo_list_reminder",
         "memo_get_state"
       ],
-      "binding": "in-process"
+      "binding": "in-process",
+      "kinds": [
+        "Checklist",
+        "ChecklistItem",
+        "Label",
+        "Note",
+        "NoteShare",
+        "Reminder"
+      ]
     },
     {
       "id": "network.awai.murakumo",
       "title": "Murakumo",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/awai-os",
       "tauri": [
         {
           "repo": "network-awai/awai-os",
@@ -564,15 +784,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.awai.murakumo/workspace"
+      ],
+      "actions": [
+        "ws_murakumo_09ee6dea40_put_state"
+      ],
+      "functions": [
+        "ws_murakumo_09ee6dea40_open",
+        "ws_murakumo_09ee6dea40_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_murakumo_09ee6dea40"
     },
     {
       "id": "network.awai.murakumo.net",
       "title": "Murakumo Net",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/awai-os",
       "tauri": [
         {
           "repo": "network-awai/awai-os",
@@ -586,10 +817,21 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.awai.murakumo.net/workspace"
+      ],
+      "actions": [
+        "ws_net_024665494b_put_state"
+      ],
+      "functions": [
+        "ws_net_024665494b_open",
+        "ws_net_024665494b_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_net_024665494b"
     },
     {
       "id": "network.awai.ongaku",
@@ -624,7 +866,15 @@
         "ongaku_list_library_grant",
         "ongaku_get_state"
       ],
-      "binding": "in-process"
+      "binding": "in-process",
+      "kinds": [
+        "Album",
+        "Artist",
+        "LibraryGrant",
+        "PlaybackSession",
+        "Playlist",
+        "Track"
+      ]
     },
     {
       "id": "network.awai.otegami",
@@ -664,12 +914,20 @@
         "otegami_list_otehon_verification_run",
         "otegami_get_state"
       ],
-      "binding": "in-process"
+      "binding": "in-process",
+      "kinds": [
+        "MailBinding",
+        "MailDraft",
+        "MailLabel",
+        "MailRouteRule",
+        "MailThread",
+        "OtehonVerificationRun"
+      ]
     },
     {
       "id": "network.awai.physai",
       "title": "Physical AI",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-physai",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-physai",
@@ -678,10 +936,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.awai.physai/workspace"
+      ],
+      "actions": [
+        "ws_physai_077d09d09e_put_state"
+      ],
+      "functions": [
+        "ws_physai_077d09d09e_open",
+        "ws_physai_077d09d09e_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "DeviceRecomputation",
+        "EvidenceArtifact",
+        "ItonamiVertical",
+        "PhysicalAiCandidate",
+        "PhysicsSpec",
+        "ProbeRecord"
+      ],
+      "prefix": "ws_physai_077d09d09e"
     },
     {
       "id": "network.awai.renrakusaki",
@@ -716,7 +990,15 @@
         "renrakusaki_list_contact_share",
         "renrakusaki_get_state"
       ],
-      "binding": "in-process"
+      "binding": "in-process",
+      "kinds": [
+        "ContactGroup",
+        "ContactIdentity",
+        "ContactShare",
+        "FollowRelationship",
+        "Organization",
+        "TransmissionConsent"
+      ]
     },
     {
       "id": "network.awai.shashin",
@@ -778,12 +1060,22 @@
         "shashin_trashed_photos",
         "shashin_get_state"
       ],
-      "binding": "in-process"
+      "binding": "in-process",
+      "kinds": [
+        "Album",
+        "AlbumItem",
+        "Edit",
+        "FaceGroup",
+        "FaceTag",
+        "Photo",
+        "PhotoMetadata",
+        "Share"
+      ]
     },
     {
       "id": "network.awai.soshiki",
       "title": "Soshiki",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-soshiki",
       "tauri": [
         {
           "repo": "network-awai/app-soshiki",
@@ -792,15 +1084,30 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.awai.soshiki/workspace"
+      ],
+      "actions": [
+        "ws_soshiki_e37ebf633a_put_state"
+      ],
+      "functions": [
+        "ws_soshiki_e37ebf633a_open",
+        "ws_soshiki_e37ebf633a_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "SoshikiBotProfile",
+        "SoshikiCircle",
+        "SoshikiFillRecord",
+        "SoshikiProposal",
+        "SoshikiRole"
+      ],
+      "prefix": "ws_soshiki_e37ebf633a"
     },
     {
       "id": "network.awai.suji",
       "title": "Suji",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-suji",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-suji",
@@ -809,15 +1116,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.awai.suji/workspace"
+      ],
+      "actions": [
+        "ws_suji_4db3d5fd54_put_state"
+      ],
+      "functions": [
+        "ws_suji_4db3d5fd54_open",
+        "ws_suji_4db3d5fd54_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_suji_4db3d5fd54"
     },
     {
       "id": "network.awai.tatara",
       "title": "Tatara",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-tatara",
       "tauri": [
         {
           "repo": "network-awai/app-tatara",
@@ -826,15 +1144,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.awai.tatara/workspace"
+      ],
+      "actions": [
+        "ws_tatara_9657d9aafd_put_state"
+      ],
+      "functions": [
+        "ws_tatara_9657d9aafd_open",
+        "ws_tatara_9657d9aafd_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_tatara_9657d9aafd"
     },
     {
       "id": "network.awai.worlddynamics",
       "title": "World Dynamics",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-world-dynamics",
       "tauri": [
         {
           "repo": "network-awai/app-world-dynamics",
@@ -843,15 +1172,30 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.awai.worlddynamics/workspace"
+      ],
+      "actions": [
+        "ws_worlddynamics_01b031e6b8_put_state"
+      ],
+      "functions": [
+        "ws_worlddynamics_01b031e6b8_open",
+        "ws_worlddynamics_01b031e6b8_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "BotProfileBundle",
+        "DatasetPin",
+        "SourceLedgerCandidate",
+        "VerificationRun",
+        "WorldDynamicsModel"
+      ],
+      "prefix": "ws_worlddynamics_01b031e6b8"
     },
     {
       "id": "network.awai.worldobservatory",
       "title": "World Observatory",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-world-observatory",
       "tauri": [
         {
           "repo": "network-awai/app-world-observatory",
@@ -860,15 +1204,31 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.awai.worldobservatory/workspace"
+      ],
+      "actions": [
+        "ws_worldobservatory_c95a8f3f96_put_state"
+      ],
+      "functions": [
+        "ws_worldobservatory_c95a8f3f96_open",
+        "ws_worldobservatory_c95a8f3f96_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "ObservatoryProfile",
+        "RelationAssertion",
+        "RelationDatasetVersion",
+        "RelationEntity",
+        "RelationSource",
+        "VerificationReceipt"
+      ],
+      "prefix": "ws_worldobservatory_c95a8f3f96"
     },
     {
       "id": "network.awai.yataverse",
       "title": "Yataverse",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-yataverse",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-yataverse",
@@ -877,10 +1237,21 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.awai.yataverse/workspace"
+      ],
+      "actions": [
+        "ws_yataverse_8e9d75a6cf_put_state"
+      ],
+      "functions": [
+        "ws_yataverse_8e9d75a6cf_open",
+        "ws_yataverse_8e9d75a6cf_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_yataverse_8e9d75a6cf"
     },
     {
       "id": "network.awai.yoro",
@@ -915,13 +1286,27 @@
         "yoro_list_reaction",
         "yoro_get_state"
       ],
-      "binding": "in-process"
+      "binding": "in-process",
+      "kinds": [
+        "Member",
+        "Mention",
+        "Message",
+        "Reaction",
+        "Space",
+        "Thread"
+      ]
     },
     {
       "id": "network.awai.yotei",
       "title": "Yotei",
-      "ownerRepo": null,
-      "tauri": [],
+      "ownerRepo": "network-awai/app-yotei",
+      "tauri": [
+        {
+          "repo": "network-awai/app-yotei",
+          "path": "src-tauri/tauri.android.conf.json",
+          "revision": "7939149a1ad6315c6f52e10600087c0737e6e2f8"
+        }
+      ],
       "apk": [
         {
           "catalog": "dev-20261217-r115",
@@ -930,15 +1315,35 @@
           "signer": "2507930b6c21b3c1cd0655527227dba75772096eff85e887bfcce2fb25b49b29"
         }
       ],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.awai.yotei/app"
+      ],
+      "actions": [
+        "yotei_add_event",
+        "yotei_delete_event",
+        "yotei_put_state"
+      ],
+      "functions": [
+        "yotei_list_events",
+        "yotei_get_state"
+      ],
+      "binding": "in-process",
+      "kinds": [
+        "Calendar",
+        "CalendarAttendee",
+        "CalendarEvent",
+        "CalendarResource",
+        "CalendarShare",
+        "OverlapCheck",
+        "RecurrenceRule",
+        "ReminderRule",
+        "ScheduleProposal"
+      ]
     },
     {
       "id": "network.itonami.abaki",
       "title": "Abaki",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-abaki",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-abaki",
@@ -947,10 +1352,21 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.abaki/workspace"
+      ],
+      "actions": [
+        "ws_abaki_51f4a0323a_put_state"
+      ],
+      "functions": [
+        "ws_abaki_51f4a0323a_open",
+        "ws_abaki_51f4a0323a_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_abaki_51f4a0323a"
     },
     {
       "id": "network.itonami.animeka",
@@ -965,10 +1381,21 @@
           "signer": "a90ff0c5b71570eb239356bc8bf2d97005f63c6b92924e001e065b5063a2f049"
         }
       ],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.animeka/workspace"
+      ],
+      "actions": [
+        "ws_animeka_7319469e09_put_state"
+      ],
+      "functions": [
+        "ws_animeka_7319469e09_open",
+        "ws_animeka_7319469e09_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_animeka_7319469e09"
     },
     {
       "id": "network.itonami.app",
@@ -998,18 +1425,25 @@
         "ui://network.itonami.app/app"
       ],
       "actions": [
-        "itonami_set_pin"
+        "itonami_set_pin",
+        "itonami_put_workspace",
+        "itonami_merge_sync"
       ],
       "functions": [
         "itonami_list_applications",
-        "itonami_get_state"
+        "itonami_get_state",
+        "itonami_get_workspace",
+        "itonami_export_sync"
       ],
-      "binding": "host"
+      "binding": "host",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "network.itonami.bengoshi",
       "title": "Bengoshi",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/awai-os",
       "tauri": [
         {
           "repo": "network-awai/awai-os",
@@ -1023,15 +1457,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.bengoshi/workspace"
+      ],
+      "actions": [
+        "ws_bengoshi_23e9241c2b_put_state"
+      ],
+      "functions": [
+        "ws_bengoshi_23e9241c2b_open",
+        "ws_bengoshi_23e9241c2b_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_bengoshi_23e9241c2b"
     },
     {
       "id": "network.itonami.browser",
       "title": "Awai Browser",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-browser",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-browser",
@@ -1045,15 +1490,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.browser/workspace"
+      ],
+      "actions": [
+        "ws_browser_f6055a9523_put_state"
+      ],
+      "functions": [
+        "ws_browser_f6055a9523_open",
+        "ws_browser_f6055a9523_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_browser_f6055a9523"
     },
     {
       "id": "network.itonami.datacontribution",
       "title": "Data Contributions",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/awai-os",
       "tauri": [
         {
           "repo": "network-awai/awai-os",
@@ -1067,15 +1523,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.datacontribution/workspace"
+      ],
+      "actions": [
+        "ws_datacontribution_8216a0595a_put_state"
+      ],
+      "functions": [
+        "ws_datacontribution_8216a0595a_open",
+        "ws_datacontribution_8216a0595a_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_datacontribution_8216a0595a"
     },
     {
       "id": "network.itonami.deai",
       "title": "deai",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-deai",
       "tauri": [
         {
           "repo": "network-awai/app-deai",
@@ -1096,15 +1563,26 @@
           "signer": "2507930b6c21b3c1cd0655527227dba75772096eff85e887bfcce2fb25b49b29"
         }
       ],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.deai/workspace"
+      ],
+      "actions": [
+        "ws_deai_97ecc5a871_put_state"
+      ],
+      "functions": [
+        "ws_deai_97ecc5a871_open",
+        "ws_deai_97ecc5a871_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_deai_97ecc5a871"
     },
     {
       "id": "network.itonami.dougaka",
       "title": "Dougaka Studio",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-dougaka",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-dougaka",
@@ -1120,15 +1598,26 @@
           "signer": "a90ff0c5b71570eb239356bc8bf2d97005f63c6b92924e001e065b5063a2f049"
         }
       ],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.dougaka/workspace"
+      ],
+      "actions": [
+        "ws_dougaka_218ad23a3f_put_state"
+      ],
+      "functions": [
+        "ws_dougaka_218ad23a3f_open",
+        "ws_dougaka_218ad23a3f_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_dougaka_218ad23a3f"
     },
     {
       "id": "network.itonami.explorer",
       "title": "Explorer",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-explorer",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-explorer",
@@ -1137,10 +1626,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.explorer/workspace"
+      ],
+      "actions": [
+        "ws_explorer_3ef70517d5_put_state"
+      ],
+      "functions": [
+        "ws_explorer_3ef70517d5_open",
+        "ws_explorer_3ef70517d5_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "AttributeQuery",
+        "ChainVerification",
+        "Datom",
+        "DatomLog",
+        "DatomTransaction",
+        "ExplorerEntity"
+      ],
+      "prefix": "ws_explorer_3ef70517d5"
     },
     {
       "id": "network.itonami.gameka",
@@ -1155,15 +1660,26 @@
           "signer": "a90ff0c5b71570eb239356bc8bf2d97005f63c6b92924e001e065b5063a2f049"
         }
       ],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.gameka/workspace"
+      ],
+      "actions": [
+        "ws_gameka_93e146991e_put_state"
+      ],
+      "functions": [
+        "ws_gameka_93e146991e_open",
+        "ws_gameka_93e146991e_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_gameka_93e146991e"
     },
     {
       "id": "network.itonami.globalcollectiondashboard",
       "title": "収集状況ダッシュボード",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-global-collection-dashboard",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-global-collection-dashboard",
@@ -1172,15 +1688,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.globalcollectiondashboard/workspace"
+      ],
+      "actions": [
+        "ws_globalcollectiondashboar_7fe07b60d5_put_state"
+      ],
+      "functions": [
+        "ws_globalcollectiondashboar_7fe07b60d5_open",
+        "ws_globalcollectiondashboar_7fe07b60d5_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_globalcollectiondashboar_7fe07b60d5"
     },
     {
       "id": "network.itonami.hakkou",
       "title": "Hakkou",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-hakkou",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-hakkou",
@@ -1189,15 +1716,31 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.hakkou/workspace"
+      ],
+      "actions": [
+        "ws_hakkou_0e7d028715_put_state"
+      ],
+      "functions": [
+        "ws_hakkou_0e7d028715_open",
+        "ws_hakkou_0e7d028715_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "FermentRun",
+        "FermentationAuditTrail",
+        "FermentationBatch",
+        "HakkouCharterGate",
+        "HakkouGateReceipt",
+        "VascularFlowLink"
+      ],
+      "prefix": "ws_hakkou_0e7d028715"
     },
     {
       "id": "network.itonami.hibiki",
       "title": "Hibiki",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-hibiki",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-hibiki",
@@ -1206,15 +1749,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.hibiki/workspace"
+      ],
+      "actions": [
+        "ws_hibiki_477845378c_put_state"
+      ],
+      "functions": [
+        "ws_hibiki_477845378c_open",
+        "ws_hibiki_477845378c_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_hibiki_477845378c"
     },
     {
       "id": "network.itonami.hiramekietz",
       "title": "Hirameki (etz)",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-hirameki-etz",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-hirameki-etz",
@@ -1223,15 +1777,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.hiramekietz/workspace"
+      ],
+      "actions": [
+        "ws_hiramekietz_307d4430a6_put_state"
+      ],
+      "functions": [
+        "ws_hiramekietz_307d4430a6_open",
+        "ws_hiramekietz_307d4430a6_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_hiramekietz_307d4430a6"
     },
     {
       "id": "network.itonami.hiring",
       "title": "Hiring",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-hiring",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-hiring",
@@ -1247,15 +1812,31 @@
           "signer": "2507930b6c21b3c1cd0655527227dba75772096eff85e887bfcce2fb25b49b29"
         }
       ],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.hiring/workspace"
+      ],
+      "actions": [
+        "ws_hiring_072ebcfe4a_put_state"
+      ],
+      "functions": [
+        "ws_hiring_072ebcfe4a_open",
+        "ws_hiring_072ebcfe4a_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "BlockedBotRecord",
+        "DraftCheck",
+        "ExportedText",
+        "HiringDraftBundle",
+        "RecruitApplication",
+        "ReviewDecision"
+      ],
+      "prefix": "ws_hiring_072ebcfe4a"
     },
     {
       "id": "network.itonami.horei",
       "title": "Horei",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/awai-os",
       "tauri": [
         {
           "repo": "network-awai/awai-os",
@@ -1269,15 +1850,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.horei/workspace"
+      ],
+      "actions": [
+        "ws_horei_4756baf38a_put_state"
+      ],
+      "functions": [
+        "ws_horei_4756baf38a_open",
+        "ws_horei_4756baf38a_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_horei_4756baf38a"
     },
     {
       "id": "network.itonami.icc",
       "title": "OpenICC",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-icc",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-icc",
@@ -1286,15 +1878,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.icc/workspace"
+      ],
+      "actions": [
+        "ws_icc_c978a762b5_put_state"
+      ],
+      "functions": [
+        "ws_icc_c978a762b5_open",
+        "ws_icc_c978a762b5_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_icc_c978a762b5"
     },
     {
       "id": "network.itonami.isco2423",
       "title": "Community Careers Practice",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-cloud-itonami-isco-2423",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-cloud-itonami-isco-2423",
@@ -1303,10 +1906,21 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.isco2423/workspace"
+      ],
+      "actions": [
+        "ws_isco2423_f1406695f6_put_state"
+      ],
+      "functions": [
+        "ws_isco2423_f1406695f6_open",
+        "ws_isco2423_f1406695f6_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_isco2423_f1406695f6"
     },
     {
       "id": "network.itonami.isco2641",
@@ -1321,15 +1935,26 @@
           "signer": "a90ff0c5b71570eb239356bc8bf2d97005f63c6b92924e001e065b5063a2f049"
         }
       ],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.isco2641/workspace"
+      ],
+      "actions": [
+        "ws_isco2641_eb9e1daebf_put_state"
+      ],
+      "functions": [
+        "ws_isco2641_eb9e1daebf_open",
+        "ws_isco2641_eb9e1daebf_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_isco2641_eb9e1daebf"
     },
     {
       "id": "network.itonami.isco3333",
       "title": "Independent Employment Placement Coordination Practice",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-cloud-itonami-isco-3333",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-cloud-itonami-isco-3333",
@@ -1338,15 +1963,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.isco3333/workspace"
+      ],
+      "actions": [
+        "ws_isco3333_536fd7ec75_put_state"
+      ],
+      "functions": [
+        "ws_isco3333_536fd7ec75_open",
+        "ws_isco3333_536fd7ec75_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_isco3333_536fd7ec75"
     },
     {
       "id": "network.itonami.isekai",
       "title": "Isekai Fork",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/awai-os",
       "tauri": [
         {
           "repo": "network-awai/awai-os",
@@ -1360,15 +1996,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.isekai/workspace"
+      ],
+      "actions": [
+        "ws_isekai_de502091b6_put_state"
+      ],
+      "functions": [
+        "ws_isekai_de502091b6_open",
+        "ws_isekai_de502091b6_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_isekai_de502091b6"
     },
     {
       "id": "network.itonami.isic5820",
       "title": "Governed CRM and Subscription-Commerce Pipeline Actor",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-cloud-itonami-isic-5820",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-5820",
@@ -1377,15 +2024,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.isic5820/workspace"
+      ],
+      "actions": [
+        "ws_isic5820_b199eb63eb_put_state"
+      ],
+      "functions": [
+        "ws_isic5820_b199eb63eb_open",
+        "ws_isic5820_b199eb63eb_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_isic5820_b199eb63eb"
     },
     {
       "id": "network.itonami.isic6202",
       "title": "Governed CRM-Integrated Customer-Service Hub Actor",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-cloud-itonami-isic-6202",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-6202",
@@ -1394,15 +2052,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.isic6202/workspace"
+      ],
+      "actions": [
+        "ws_isic6202_3249bde75f_put_state"
+      ],
+      "functions": [
+        "ws_isic6202_3249bde75f_open",
+        "ws_isic6202_3249bde75f_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_isic6202_3249bde75f"
     },
     {
       "id": "network.itonami.isic6310",
       "title": "Governed HR and Talent-Management Actor",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-cloud-itonami-isic-6310",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-6310",
@@ -1411,15 +2080,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.isic6310/workspace"
+      ],
+      "actions": [
+        "ws_isic6310_6e00c3dcd1_put_state"
+      ],
+      "functions": [
+        "ws_isic6310_6e00c3dcd1_open",
+        "ws_isic6310_6e00c3dcd1_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_isic6310_6e00c3dcd1"
     },
     {
       "id": "network.itonami.isic649",
       "title": "Digital Identity Verification (eKYC AML) Actor",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-cloud-itonami-isic-649",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-649",
@@ -1428,15 +2108,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.isic649/workspace"
+      ],
+      "actions": [
+        "ws_isic649_90294fefb0_put_state"
+      ],
+      "functions": [
+        "ws_isic649_90294fefb0_open",
+        "ws_isic649_90294fefb0_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_isic649_90294fefb0"
     },
     {
       "id": "network.itonami.isic6910legalsupport",
       "title": "Governed AI Legal-Document and Procedure Support (jurisdiction-gated, referral-fee-free)",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-cloud-itonami-isic-6910-legalsupport",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-6910-legalsupport",
@@ -1445,15 +2136,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.isic6910legalsupport/workspace"
+      ],
+      "actions": [
+        "ws_isic6910legalsupport_a381da1a27_put_state"
+      ],
+      "functions": [
+        "ws_isic6910legalsupport_a381da1a27_open",
+        "ws_isic6910legalsupport_a381da1a27_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_isic6910legalsupport_a381da1a27"
     },
     {
       "id": "network.itonami.isic7810",
       "title": "Community Employment Agency",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-cloud-itonami-isic-7810",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-7810",
@@ -1462,15 +2164,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.isic7810/workspace"
+      ],
+      "actions": [
+        "ws_isic7810_397211ab82_put_state"
+      ],
+      "functions": [
+        "ws_isic7810_397211ab82_open",
+        "ws_isic7810_397211ab82_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_isic7810_397211ab82"
     },
     {
       "id": "network.itonami.isic7830",
       "title": "Governed Payroll Processing and Administration Actor",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-cloud-itonami-isic-7830",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-7830",
@@ -1479,15 +2192,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.isic7830/workspace"
+      ],
+      "actions": [
+        "ws_isic7830_144170505f_put_state"
+      ],
+      "functions": [
+        "ws_isic7830_144170505f_open",
+        "ws_isic7830_144170505f_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_isic7830_144170505f"
     },
     {
       "id": "network.itonami.isic8299",
       "title": "Governed Virtual-Assistant and BPO Task-Matching Actor",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-cloud-itonami-isic-8299",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-8299",
@@ -1496,15 +2220,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.isic8299/workspace"
+      ],
+      "actions": [
+        "ws_isic8299_4cea08ffa3_put_state"
+      ],
+      "functions": [
+        "ws_isic8299_4cea08ffa3_open",
+        "ws_isic8299_4cea08ffa3_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_isic8299_4cea08ffa3"
     },
     {
       "id": "network.itonami.isic9499",
       "title": "Activities of other membership organizations n.e.c.",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-cloud-itonami-isic-9499",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-9499",
@@ -1513,15 +2248,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.isic9499/workspace"
+      ],
+      "actions": [
+        "ws_isic9499_04c59cb3db_put_state"
+      ],
+      "functions": [
+        "ws_isic9499_04c59cb3db_open",
+        "ws_isic9499_04c59cb3db_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_isic9499_04c59cb3db"
     },
     {
       "id": "network.itonami.kabi",
       "title": "Kabi",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-kabi",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-kabi",
@@ -1530,18 +2276,34 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.kabi/workspace"
+      ],
+      "actions": [
+        "ws_kabi_28cd6f18cb_put_state"
+      ],
+      "functions": [
+        "ws_kabi_28cd6f18cb_open",
+        "ws_kabi_28cd6f18cb_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "FusionProbeRecord",
+        "HyphaChannel",
+        "KabiCharterGate",
+        "KabiGateReceipt",
+        "MyceliumNode",
+        "NutrientFlowSnapshot"
+      ],
+      "prefix": "ws_kabi_28cd6f18cb"
     },
     {
       "id": "network.itonami.kaisha",
       "title": "Kaisha",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-kaisha",
       "tauri": [
         {
-          "repo": "network-awai/app-itonami-kaisha",
+          "repo": "cloud-itonami/app-itonami-kaisha",
           "path": "src-tauri/tauri.conf.json",
           "revision": "f964867345eb3114abe9de8a747f15de3c4b3398"
         },
@@ -1552,15 +2314,28 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.kaisha/workspace"
+      ],
+      "actions": [
+        "ws_kaisha_acae9e0e00_put_state"
+      ],
+      "functions": [
+        "ws_kaisha_acae9e0e00_open",
+        "ws_kaisha_acae9e0e00_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "CompanyLedgerSnapshot",
+        "CorporateDecision",
+        "RingiApproval"
+      ],
+      "prefix": "ws_kaisha_acae9e0e00"
     },
     {
       "id": "network.itonami.karute",
       "title": "Karute",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-karute",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-karute",
@@ -1569,15 +2344,31 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.karute/workspace"
+      ],
+      "actions": [
+        "ws_karute_ac3ce1ec0c_put_state"
+      ],
+      "functions": [
+        "ws_karute_ac3ce1ec0c_open",
+        "ws_karute_ac3ce1ec0c_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "BillingClaim",
+        "BotProfile",
+        "PatientRecord",
+        "PrescriptionOrder",
+        "SoapNote",
+        "VitalSignRecord"
+      ],
+      "prefix": "ws_karute_ac3ce1ec0c"
     },
     {
       "id": "network.itonami.ki",
       "title": "Ki",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-ki",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-ki",
@@ -1586,15 +2377,31 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.ki/workspace"
+      ],
+      "actions": [
+        "ws_ki_583da835ab_put_state"
+      ],
+      "functions": [
+        "ws_ki_583da835ab_open",
+        "ws_ki_583da835ab_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "AbsorbRecord",
+        "BloomRecord",
+        "KiCharterGate",
+        "KiGateReceipt",
+        "RingSnapshot",
+        "SynthesisRecord"
+      ],
+      "prefix": "ws_ki_583da835ab"
     },
     {
       "id": "network.itonami.kinoko",
       "title": "Kinoko",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-kinoko",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-kinoko",
@@ -1603,15 +2410,31 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.kinoko/workspace"
+      ],
+      "actions": [
+        "ws_kinoko_48ddf826c7_put_state"
+      ],
+      "functions": [
+        "ws_kinoko_48ddf826c7_open",
+        "ws_kinoko_48ddf826c7_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "ChainVerification",
+        "FlowThresholdCheck",
+        "KinokoCharterGate",
+        "KinokoGateReceipt",
+        "NutrientFlow",
+        "PonfBlock"
+      ],
+      "prefix": "ws_kinoko_48ddf826c7"
     },
     {
       "id": "network.itonami.kiyome",
       "title": "Kiyome",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-kiyome",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-kiyome",
@@ -1620,15 +2443,31 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.kiyome/workspace"
+      ],
+      "actions": [
+        "ws_kiyome_8c28591c7c_put_state"
+      ],
+      "functions": [
+        "ws_kiyome_8c28591c7c_open",
+        "ws_kiyome_8c28591c7c_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "ComplianceAuditLog",
+        "ComplianceClearance",
+        "ComplianceStatusSnapshot",
+        "KiyomeCharterGate",
+        "KiyomeGateReceipt",
+        "PurificationRun"
+      ],
+      "prefix": "ws_kiyome_8c28591c7c"
     },
     {
       "id": "network.itonami.kobo",
       "title": "Kobo",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-kobo",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-kobo",
@@ -1637,15 +2476,31 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.kobo/workspace"
+      ],
+      "actions": [
+        "ws_kobo_60c26b5ca7_put_state"
+      ],
+      "functions": [
+        "ws_kobo_60c26b5ca7_open",
+        "ws_kobo_60c26b5ca7_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "BuddingEvent",
+        "FermentationBatch",
+        "KoboAgent",
+        "KoboCharterGate",
+        "KoboGateReceipt",
+        "SporulationRecord"
+      ],
+      "prefix": "ws_kobo_60c26b5ca7"
     },
     {
       "id": "network.itonami.koke",
       "title": "Koke",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-koke",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-koke",
@@ -1654,15 +2509,31 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.koke/workspace"
+      ],
+      "actions": [
+        "ws_koke_1f67e84109_put_state"
+      ],
+      "functions": [
+        "ws_koke_1f67e84109_open",
+        "ws_koke_1f67e84109_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "CarbonBatch",
+        "CarbonOffset",
+        "CarbonRelease",
+        "KokeCharterGate",
+        "KokeGateReceipt",
+        "OffsetProject"
+      ],
+      "prefix": "ws_koke_1f67e84109"
     },
     {
       "id": "network.itonami.koukoku",
       "title": "Koukoku",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-adserver",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-adserver",
@@ -1671,15 +2542,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.koukoku/workspace"
+      ],
+      "actions": [
+        "ws_koukoku_e7412561ea_put_state"
+      ],
+      "functions": [
+        "ws_koukoku_e7412561ea_open",
+        "ws_koukoku_e7412561ea_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_koukoku_e7412561ea"
     },
     {
       "id": "network.itonami.koukokuscout",
       "title": "Koukoku Scout",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-adserver",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-adserver",
@@ -1688,15 +2570,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.koukokuscout/workspace"
+      ],
+      "actions": [
+        "ws_koukokuscout_16cca4aa64_put_state"
+      ],
+      "functions": [
+        "ws_koukokuscout_16cca4aa64_open",
+        "ws_koukokuscout_16cca4aa64_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_koukokuscout_16cca4aa64"
     },
     {
       "id": "network.itonami.kumade",
       "title": "Kumade",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-kumade",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-kumade",
@@ -1710,10 +2603,24 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.kumade/workspace"
+      ],
+      "actions": [
+        "ws_kumade_09ea89331c_put_state"
+      ],
+      "functions": [
+        "ws_kumade_09ea89331c_open",
+        "ws_kumade_09ea89331c_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "CrawlApproval",
+        "CrawlRun",
+        "LocalSearchIndexEntry",
+        "WebSnapshot"
+      ],
+      "prefix": "ws_kumade_09ea89331c"
     },
     {
       "id": "network.itonami.mangaka",
@@ -1728,15 +2635,26 @@
           "signer": "a90ff0c5b71570eb239356bc8bf2d97005f63c6b92924e001e065b5063a2f049"
         }
       ],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.mangaka/workspace"
+      ],
+      "actions": [
+        "ws_mangaka_bb497c0e16_put_state"
+      ],
+      "functions": [
+        "ws_mangaka_bb497c0e16_open",
+        "ws_mangaka_bb497c0e16_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_mangaka_bb497c0e16"
     },
     {
       "id": "network.itonami.maps",
       "title": "Maps",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-maps",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-maps",
@@ -1745,15 +2663,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.maps/workspace"
+      ],
+      "actions": [
+        "ws_maps_0217970e70_put_state"
+      ],
+      "functions": [
+        "ws_maps_0217970e70_open",
+        "ws_maps_0217970e70_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_maps_0217970e70"
     },
     {
       "id": "network.itonami.minori",
       "title": "Minori",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-minori",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-minori",
@@ -1762,15 +2691,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.minori/workspace"
+      ],
+      "actions": [
+        "ws_minori_8bef95a6bb_put_state"
+      ],
+      "functions": [
+        "ws_minori_8bef95a6bb_open",
+        "ws_minori_8bef95a6bb_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_minori_8bef95a6bb"
     },
     {
       "id": "network.itonami.moldallergy",
       "title": "Mold Allergy",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-mold-allergy",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-mold-allergy",
@@ -1779,15 +2719,30 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.moldallergy/workspace"
+      ],
+      "actions": [
+        "ws_moldallergy_22be29d92f_put_state"
+      ],
+      "functions": [
+        "ws_moldallergy_22be29d92f_open",
+        "ws_moldallergy_22be29d92f_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "AllergenCatalog",
+        "FungalAllergen",
+        "ResearchProtocol",
+        "SafetyObservation",
+        "SlitFormulation"
+      ],
+      "prefix": "ws_moldallergy_22be29d92f"
     },
     {
       "id": "network.itonami.mottai",
       "title": "Mottai",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-mottai",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-mottai",
@@ -1796,15 +2751,28 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.mottai/workspace"
+      ],
+      "actions": [
+        "ws_mottai_b5c5e5e284_put_state"
+      ],
+      "functions": [
+        "ws_mottai_b5c5e5e284_open",
+        "ws_mottai_b5c5e5e284_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "BottleneckFinding",
+        "DeviceSnapshot",
+        "ResourceConsumer"
+      ],
+      "prefix": "ws_mottai_b5c5e5e284"
     },
     {
       "id": "network.itonami.nagare",
       "title": "Nagare",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-nagare",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-nagare",
@@ -1813,15 +2781,31 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.nagare/workspace"
+      ],
+      "actions": [
+        "ws_nagare_f212454a53_put_state"
+      ],
+      "functions": [
+        "ws_nagare_f212454a53_open",
+        "ws_nagare_f212454a53_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "NagareBotProposal",
+        "NagareChannel",
+        "NagareDistributionArtifact",
+        "NagareEngagement",
+        "NagarePost",
+        "NagareProfile"
+      ],
+      "prefix": "ws_nagare_f212454a53"
     },
     {
       "id": "network.itonami.omikuji",
       "title": "Omikuji",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-omikuji",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-omikuji",
@@ -1830,10 +2814,25 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.omikuji/workspace"
+      ],
+      "actions": [
+        "ws_omikuji_6a0d03a1cf_put_state"
+      ],
+      "functions": [
+        "ws_omikuji_6a0d03a1cf_open",
+        "ws_omikuji_6a0d03a1cf_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "DrawSession",
+        "FortuneRecord",
+        "FortuneWeightEntry",
+        "LocalStorageSnapshot",
+        "Shrine"
+      ],
+      "prefix": "ws_omikuji_6a0d03a1cf"
     },
     {
       "id": "network.itonami.ongakuka",
@@ -1848,15 +2847,26 @@
           "signer": "a90ff0c5b71570eb239356bc8bf2d97005f63c6b92924e001e065b5063a2f049"
         }
       ],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.ongakuka/workspace"
+      ],
+      "actions": [
+        "ws_ongakuka_821c3d9d9f_put_state"
+      ],
+      "functions": [
+        "ws_ongakuka_821c3d9d9f_open",
+        "ws_ongakuka_821c3d9d9f_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_ongakuka_821c3d9d9f"
     },
     {
       "id": "network.itonami.openossekai",
       "title": "Open Ossekai",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-open-ossekai",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-open-ossekai",
@@ -1865,15 +2875,30 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.openossekai/workspace"
+      ],
+      "actions": [
+        "ws_openossekai_ee56526faf_put_state"
+      ],
+      "functions": [
+        "ws_openossekai_ee56526faf_open",
+        "ws_openossekai_ee56526faf_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "ArbitrageOpportunity",
+        "JochoAssessment",
+        "LocalStoreRecord",
+        "PassphraseDerivation",
+        "ReadCapEntry"
+      ],
+      "prefix": "ws_openossekai_ee56526faf"
     },
     {
       "id": "network.itonami.organismviz",
       "title": "Organism Viz",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-organism-viz",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-organism-viz",
@@ -1882,15 +2907,31 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.organismviz/workspace"
+      ],
+      "actions": [
+        "ws_organismviz_25ad90ff57_put_state"
+      ],
+      "functions": [
+        "ws_organismviz_25ad90ff57_open",
+        "ws_organismviz_25ad90ff57_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "AlivenessVector",
+        "CellAssessment",
+        "IdealStateRange",
+        "ObservationCycle",
+        "OrganismApp",
+        "PruningCandidate"
+      ],
+      "prefix": "ws_organismviz_25ad90ff57"
     },
     {
       "id": "network.itonami.otakiage",
       "title": "Otakiage",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-otakiage",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-otakiage",
@@ -1899,15 +2940,31 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.otakiage/workspace"
+      ],
+      "actions": [
+        "ws_otakiage_09cdd048b4_put_state"
+      ],
+      "functions": [
+        "ws_otakiage_09cdd048b4_open",
+        "ws_otakiage_09cdd048b4_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "AgentChatRecord",
+        "Certificate",
+        "MatsuriSchedule",
+        "OfferingItem",
+        "ReuseRequest",
+        "RitualRequest"
+      ],
+      "prefix": "ws_otakiage_09cdd048b4"
     },
     {
       "id": "network.itonami.paymentdrafts",
       "title": "Payment Drafts",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/awai-os",
       "tauri": [
         {
           "repo": "network-awai/awai-os",
@@ -1928,15 +2985,26 @@
           "signer": "1c73b625bebc3e897b27d74e32813c12c34628288f037eed59ec6120d6f65061"
         }
       ],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.paymentdrafts/workspace"
+      ],
+      "actions": [
+        "ws_paymentdrafts_405fbc5311_put_state"
+      ],
+      "functions": [
+        "ws_paymentdrafts_405fbc5311_open",
+        "ws_paymentdrafts_405fbc5311_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_paymentdrafts_405fbc5311"
     },
     {
       "id": "network.itonami.publicfunds",
       "title": "Public Funds",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/awai-os",
       "tauri": [
         {
           "repo": "network-awai/awai-os",
@@ -1950,15 +3018,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.publicfunds/workspace"
+      ],
+      "actions": [
+        "ws_publicfunds_9ba6335040_put_state"
+      ],
+      "functions": [
+        "ws_publicfunds_9ba6335040_open",
+        "ws_publicfunds_9ba6335040_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_publicfunds_9ba6335040"
     },
     {
       "id": "network.itonami.registry",
       "title": "Registry",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-cloud-itonami-isic-6810",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-6810",
@@ -1972,15 +3051,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.registry/workspace"
+      ],
+      "actions": [
+        "ws_registry_5007ca8914_put_state"
+      ],
+      "functions": [
+        "ws_registry_5007ca8914_open",
+        "ws_registry_5007ca8914_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_registry_5007ca8914"
     },
     {
       "id": "network.itonami.registry.assoc",
       "title": "Itonami Registry Assoc",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-itonami-registry",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-itonami-registry",
@@ -1996,15 +3086,26 @@
           "signer": "2dfd2669315058eab39d98e4aa2424721e2dfd752995a0597d226bd4e1e7159f"
         }
       ],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.registry.assoc/workspace"
+      ],
+      "actions": [
+        "ws_assoc_194205e355_put_state"
+      ],
+      "functions": [
+        "ws_assoc_194205e355_open",
+        "ws_assoc_194205e355_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_assoc_194205e355"
     },
     {
       "id": "network.itonami.reuse",
       "title": "Reuse",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-reuse",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-reuse",
@@ -2013,15 +3114,30 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.reuse/workspace"
+      ],
+      "actions": [
+        "ws_reuse_afdb185c91_put_state"
+      ],
+      "functions": [
+        "ws_reuse_afdb185c91_open",
+        "ws_reuse_afdb185c91_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "ActivityRecord",
+        "BotProfile",
+        "ConsentGrant",
+        "DeviceSession",
+        "EvidenceBundle"
+      ],
+      "prefix": "ws_reuse_afdb185c91"
     },
     {
       "id": "network.itonami.rodo",
       "title": "Rodo",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-rodo",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-rodo",
@@ -2030,15 +3146,31 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.rodo/workspace"
+      ],
+      "actions": [
+        "ws_rodo_3fee0f62c4_put_state"
+      ],
+      "functions": [
+        "ws_rodo_3fee0f62c4_open",
+        "ws_rodo_3fee0f62c4_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "ApprovalEvidence",
+        "BotProfile",
+        "JobPosting",
+        "PlacementRecord",
+        "RunnerResult",
+        "TalentReview"
+      ],
+      "prefix": "ws_rodo_3fee0f62c4"
     },
     {
       "id": "network.itonami.saikin",
       "title": "Saikin",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-saikin",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-saikin",
@@ -2047,15 +3179,31 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.saikin/workspace"
+      ],
+      "actions": [
+        "ws_saikin_a226d31d8b_put_state"
+      ],
+      "functions": [
+        "ws_saikin_a226d31d8b_open",
+        "ws_saikin_a226d31d8b_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "ColonyRecord",
+        "KiHandoffRecord",
+        "LocationRecord",
+        "LyseRecord",
+        "ProbeRecord",
+        "TransferRecord"
+      ],
+      "prefix": "ws_saikin_a226d31d8b"
     },
     {
       "id": "network.itonami.securitiesdrafts",
       "title": "Securities Drafts",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/awai-os",
       "tauri": [
         {
           "repo": "network-awai/awai-os",
@@ -2076,15 +3224,26 @@
           "signer": "1c73b625bebc3e897b27d74e32813c12c34628288f037eed59ec6120d6f65061"
         }
       ],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.securitiesdrafts/workspace"
+      ],
+      "actions": [
+        "ws_securitiesdrafts_3f8ead08bb_put_state"
+      ],
+      "functions": [
+        "ws_securitiesdrafts_3f8ead08bb_open",
+        "ws_securitiesdrafts_3f8ead08bb_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_securitiesdrafts_3f8ead08bb"
     },
     {
       "id": "network.itonami.seibutsu",
       "title": "Seibutsu",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-seibutsu",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-seibutsu",
@@ -2093,15 +3252,30 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.seibutsu/workspace"
+      ],
+      "actions": [
+        "ws_seibutsu_dba900d53d_put_state"
+      ],
+      "functions": [
+        "ws_seibutsu_dba900d53d_open",
+        "ws_seibutsu_dba900d53d_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "CoverageSummary",
+        "Observation",
+        "PresetTaxon",
+        "Taxon",
+        "Trait"
+      ],
+      "prefix": "ws_seibutsu_dba900d53d"
     },
     {
       "id": "network.itonami.shakai",
       "title": "shakai",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/network-awai-apex",
       "tauri": [
         {
           "repo": "network-awai/network-awai-apex",
@@ -2110,15 +3284,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.shakai/workspace"
+      ],
+      "actions": [
+        "ws_shakai_05206c8f8b_put_state"
+      ],
+      "functions": [
+        "ws_shakai_05206c8f8b_open",
+        "ws_shakai_05206c8f8b_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_shakai_05206c8f8b"
     },
     {
       "id": "network.itonami.shinka",
       "title": "Shinka",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-shinka",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-shinka",
@@ -2127,10 +3312,25 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.shinka/workspace"
+      ],
+      "actions": [
+        "ws_shinka_d41d5730b9_put_state"
+      ],
+      "functions": [
+        "ws_shinka_d41d5730b9_open",
+        "ws_shinka_d41d5730b9_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "ActorProfile",
+        "CoverageMetric",
+        "EncryptionKeyBundle",
+        "HistoricalEvent",
+        "JouchoAssessment"
+      ],
+      "prefix": "ws_shinka_d41d5730b9"
     },
     {
       "id": "network.itonami.shirohan",
@@ -2145,15 +3345,26 @@
           "signer": "2507930b6c21b3c1cd0655527227dba75772096eff85e887bfcce2fb25b49b29"
         }
       ],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.shirohan/workspace"
+      ],
+      "actions": [
+        "ws_shirohan_8b6dec8581_put_state"
+      ],
+      "functions": [
+        "ws_shirohan_8b6dec8581_open",
+        "ws_shirohan_8b6dec8581_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_shirohan_8b6dec8581"
     },
     {
       "id": "network.itonami.soudan",
       "title": "Soudan",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/awai-os",
       "tauri": [
         {
           "repo": "network-awai/awai-os",
@@ -2167,15 +3378,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.soudan/workspace"
+      ],
+      "actions": [
+        "ws_soudan_2dd62092d2_put_state"
+      ],
+      "functions": [
+        "ws_soudan_2dd62092d2_open",
+        "ws_soudan_2dd62092d2_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_soudan_2dd62092d2"
     },
     {
       "id": "network.itonami.syachi",
       "title": "Syachi",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-syachi",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-syachi",
@@ -2184,10 +3406,54 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.syachi/workspace"
+      ],
+      "actions": [
+        "ws_syachi_da144c0bac_put_state"
+      ],
+      "functions": [
+        "ws_syachi_da144c0bac_open",
+        "ws_syachi_da144c0bac_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "DeliveryStageRun",
+        "DeployExecutionReceipt",
+        "DeployPipelineTarget",
+        "OrgOsdkAdoptionRecord",
+        "PrGovernancePolicyRun",
+        "SyachiActionConfirmationPolicy",
+        "SyachiAgentPlugin",
+        "SyachiAgentUsage",
+        "SyachiAuditRecord",
+        "SyachiAutomation",
+        "SyachiBot",
+        "SyachiBotOrgChart",
+        "SyachiHost",
+        "SyachiMcpAppResource",
+        "SyachiMcpServer",
+        "SyachiMessage",
+        "SyachiMigrationGap",
+        "SyachiOrcaFeature",
+        "SyachiPluginCapabilityGrant",
+        "SyachiPluginInvocation",
+        "SyachiProject",
+        "SyachiRemoteDevice",
+        "SyachiRemoteInputPolicy",
+        "SyachiRemoteInputReceipt",
+        "SyachiRemoteScreenFrame",
+        "SyachiRemoteScreenSession",
+        "SyachiSession",
+        "SyachiSshHost",
+        "SyachiSshHostKeyPin",
+        "SyachiStageEstimate",
+        "SyachiStageSpan",
+        "SyachiWorkItem",
+        "SyachiWorktree",
+        "WorktreeControlRecord"
+      ],
+      "prefix": "ws_syachi_da144c0bac"
     },
     {
       "id": "network.itonami.tanaoroshi",
@@ -2221,12 +3487,15 @@
         "tanaoroshi_gaps",
         "tanaoroshi_history"
       ],
-      "binding": "in-process"
+      "binding": "in-process",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "network.itonami.tawami",
       "title": "Tawami",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-tawami",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-tawami",
@@ -2235,15 +3504,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.tawami/workspace"
+      ],
+      "actions": [
+        "ws_tawami_5f241cd02b_put_state"
+      ],
+      "functions": [
+        "ws_tawami_5f241cd02b_open",
+        "ws_tawami_5f241cd02b_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_tawami_5f241cd02b"
     },
     {
       "id": "network.itonami.tomoshibi",
       "title": "Tomoshibi",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-tomoshibi",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-tomoshibi",
@@ -2252,15 +3532,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.tomoshibi/workspace"
+      ],
+      "actions": [
+        "ws_tomoshibi_b95a23793a_put_state"
+      ],
+      "functions": [
+        "ws_tomoshibi_b95a23793a_open",
+        "ws_tomoshibi_b95a23793a_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_tomoshibi_b95a23793a"
     },
     {
       "id": "network.itonami.torifune",
       "title": "Torifune",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-torifune",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-torifune",
@@ -2269,10 +3560,21 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.torifune/workspace"
+      ],
+      "actions": [
+        "ws_torifune_4d2eb70e8b_put_state"
+      ],
+      "functions": [
+        "ws_torifune_4d2eb70e8b_open",
+        "ws_torifune_4d2eb70e8b_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_torifune_4d2eb70e8b"
     },
     {
       "id": "network.itonami.torihiki",
@@ -2287,15 +3589,26 @@
           "signer": "2507930b6c21b3c1cd0655527227dba75772096eff85e887bfcce2fb25b49b29"
         }
       ],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.torihiki/workspace"
+      ],
+      "actions": [
+        "ws_torihiki_0c7aca7d04_put_state"
+      ],
+      "functions": [
+        "ws_torihiki_0c7aca7d04_open",
+        "ws_torihiki_0c7aca7d04_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_torihiki_0c7aca7d04"
     },
     {
       "id": "network.itonami.torihiki.bot",
       "title": "Torihiki",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-torihiki",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-torihiki",
@@ -2316,15 +3629,26 @@
           "signer": "2507930b6c21b3c1cd0655527227dba75772096eff85e887bfcce2fb25b49b29"
         }
       ],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.torihiki.bot/workspace"
+      ],
+      "actions": [
+        "ws_bot_c1224caafa_put_state"
+      ],
+      "functions": [
+        "ws_bot_c1224caafa_open",
+        "ws_bot_c1224caafa_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_bot_c1224caafa"
     },
     {
       "id": "network.itonami.training",
       "title": "murakumo traning",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-training",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-training",
@@ -2333,15 +3657,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.training/workspace"
+      ],
+      "actions": [
+        "ws_training_7a42cf6b07_put_state"
+      ],
+      "functions": [
+        "ws_training_7a42cf6b07_open",
+        "ws_training_7a42cf6b07_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_training_7a42cf6b07"
     },
     {
       "id": "network.itonami.tsukuru",
       "title": "Tsukuru",
-      "ownerRepo": null,
+      "ownerRepo": "cloud-itonami/app-itonami-tsukuru",
       "tauri": [
         {
           "repo": "cloud-itonami/app-itonami-tsukuru",
@@ -2355,15 +3690,38 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.tsukuru/workspace"
+      ],
+      "actions": [
+        "ws_tsukuru_b82b4a06e1_put_state"
+      ],
+      "functions": [
+        "ws_tsukuru_b82b4a06e1_open",
+        "ws_tsukuru_b82b4a06e1_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "TsukuruAuditRecord",
+        "TsukuruBotDraft",
+        "TsukuruCatalogListing",
+        "TsukuruDesignArtifact",
+        "TsukuruFactoryFacility",
+        "TsukuruPurchaseOrder",
+        "TsukuruQualityInspection",
+        "TsukuruRfqInquiry",
+        "TsukuruSampleRequest",
+        "TsukuruShipment",
+        "TsukuruSupplier",
+        "TsukuruSupplierQuote",
+        "TsukuruTradeAssurance"
+      ],
+      "prefix": "ws_tsukuru_b82b4a06e1"
     },
     {
       "id": "network.itonami.tsumugi",
       "title": "Tsumugi",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-tsumugi",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-tsumugi",
@@ -2372,15 +3730,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.tsumugi/workspace"
+      ],
+      "actions": [
+        "ws_tsumugi_61698b26ab_put_state"
+      ],
+      "functions": [
+        "ws_tsumugi_61698b26ab_open",
+        "ws_tsumugi_61698b26ab_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_tsumugi_61698b26ab"
     },
     {
       "id": "network.itonami.umisachi",
       "title": "Umisachi",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-umisachi",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-umisachi",
@@ -2389,15 +3758,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.umisachi/workspace"
+      ],
+      "actions": [
+        "ws_umisachi_355c20693a_put_state"
+      ],
+      "functions": [
+        "ws_umisachi_355c20693a_open",
+        "ws_umisachi_355c20693a_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_umisachi_355c20693a"
     },
     {
       "id": "network.itonami.wakai",
       "title": "Wakai",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-wakai",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-wakai",
@@ -2406,15 +3786,26 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.wakai/workspace"
+      ],
+      "actions": [
+        "ws_wakai_70ca07d688_put_state"
+      ],
+      "functions": [
+        "ws_wakai_70ca07d688_open",
+        "ws_wakai_70ca07d688_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_wakai_70ca07d688"
     },
     {
       "id": "network.itonami.x402",
       "title": "x402 Pay",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/awai-os",
       "tauri": [
         {
           "repo": "network-awai/awai-os",
@@ -2428,10 +3819,21 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.x402/workspace"
+      ],
+      "actions": [
+        "ws_x402_0e99eff43b_put_state"
+      ],
+      "functions": [
+        "ws_x402_0e99eff43b_open",
+        "ws_x402_0e99eff43b_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_x402_0e99eff43b"
     },
     {
       "id": "network.itonami.yotei",
@@ -2463,23 +3865,33 @@
         }
       ],
       "screens": [
-        "ui://network.itonami.yotei/app"
+        "ui://network.itonami.yotei/workspace"
       ],
       "actions": [
-        "yotei_add_event",
-        "yotei_delete_event",
-        "yotei_put_state"
+        "ws_yotei_fdf5cea753_put_state"
       ],
       "functions": [
-        "yotei_list_events",
-        "yotei_get_state"
+        "ws_yotei_fdf5cea753_open",
+        "ws_yotei_fdf5cea753_get_state"
       ],
-      "binding": "in-process"
+      "binding": "workspace",
+      "kinds": [
+        "Calendar",
+        "CalendarAttendee",
+        "CalendarEvent",
+        "CalendarResource",
+        "CalendarShare",
+        "OverlapCheck",
+        "RecurrenceRule",
+        "ReminderRule",
+        "ScheduleProposal"
+      ],
+      "prefix": "ws_yotei_fdf5cea753"
     },
     {
       "id": "network.itonami.yudane",
       "title": "Yudane",
-      "ownerRepo": null,
+      "ownerRepo": "network-awai/app-itonami-yudane",
       "tauri": [
         {
           "repo": "network-awai/app-itonami-yudane",
@@ -2488,10 +3900,21 @@
         }
       ],
       "apk": [],
-      "screens": [],
-      "actions": [],
-      "functions": [],
-      "binding": "unknown"
+      "screens": [
+        "ui://network.itonami.yudane/workspace"
+      ],
+      "actions": [
+        "ws_yudane_0d8cebab91_put_state"
+      ],
+      "functions": [
+        "ws_yudane_0d8cebab91_open",
+        "ws_yudane_0d8cebab91_get_state"
+      ],
+      "binding": "workspace",
+      "kinds": [
+        "Note"
+      ],
+      "prefix": "ws_yudane_0d8cebab91"
     },
     {
       "id": "plugin:bengo-bengoshi",
@@ -2504,7 +3927,10 @@
       ],
       "actions": [],
       "functions": [],
-      "binding": "plugin"
+      "binding": "plugin",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "plugin:bengo-soudan",
@@ -2517,7 +3943,10 @@
       ],
       "actions": [],
       "functions": [],
-      "binding": "plugin"
+      "binding": "plugin",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "plugin:genjitsu",
@@ -2530,7 +3959,10 @@
       ],
       "actions": [],
       "functions": [],
-      "binding": "plugin"
+      "binding": "plugin",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "plugin:gijiroku",
@@ -2543,7 +3975,10 @@
       ],
       "actions": [],
       "functions": [],
-      "binding": "plugin"
+      "binding": "plugin",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "plugin:gyosei-tetsuzuki",
@@ -2556,7 +3991,10 @@
       ],
       "actions": [],
       "functions": [],
-      "binding": "plugin"
+      "binding": "plugin",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "plugin:handan",
@@ -2569,7 +4007,10 @@
       ],
       "actions": [],
       "functions": [],
-      "binding": "plugin"
+      "binding": "plugin",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "plugin:handan-worker",
@@ -2582,7 +4023,10 @@
       ],
       "actions": [],
       "functions": [],
-      "binding": "plugin"
+      "binding": "plugin",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "plugin:horitsu-jimusho",
@@ -2595,7 +4039,10 @@
       ],
       "actions": [],
       "functions": [],
-      "binding": "plugin"
+      "binding": "plugin",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "plugin:kensatsu",
@@ -2608,7 +4055,10 @@
       ],
       "actions": [],
       "functions": [],
-      "binding": "plugin"
+      "binding": "plugin",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "plugin:okaimono",
@@ -2621,7 +4071,10 @@
       ],
       "actions": [],
       "functions": [],
-      "binding": "plugin"
+      "binding": "plugin",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "plugin:omise",
@@ -2634,7 +4087,10 @@
       ],
       "actions": [],
       "functions": [],
-      "binding": "plugin"
+      "binding": "plugin",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "plugin:saiban",
@@ -2647,7 +4103,10 @@
       ],
       "actions": [],
       "functions": [],
-      "binding": "plugin"
+      "binding": "plugin",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "plugin:shikakari",
@@ -2660,7 +4119,10 @@
       ],
       "actions": [],
       "functions": [],
-      "binding": "plugin"
+      "binding": "plugin",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "plugin:shuppisha",
@@ -2673,7 +4135,10 @@
       ],
       "actions": [],
       "functions": [],
-      "binding": "plugin"
+      "binding": "plugin",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "plugin:souko",
@@ -2686,7 +4151,10 @@
       ],
       "actions": [],
       "functions": [],
-      "binding": "plugin"
+      "binding": "plugin",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "plugin:tayori",
@@ -2699,7 +4167,10 @@
       ],
       "actions": [],
       "functions": [],
-      "binding": "plugin"
+      "binding": "plugin",
+      "kinds": [
+        "Note"
+      ]
     },
     {
       "id": "plugin:touki",
@@ -2712,7 +4183,10 @@
       ],
       "actions": [],
       "functions": [],
-      "binding": "plugin"
+      "binding": "plugin",
+      "kinds": [
+        "Note"
+      ]
     }
   ],
   "unresolved": [],

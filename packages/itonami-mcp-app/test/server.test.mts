@@ -144,3 +144,65 @@ test("Itonami library binds the shared screen, consent and revision to this host
     } finally {s.stop()}
   }
 });
+
+test("merge sync round-trip across two isolated hosts", async () => {
+  const s1 = start({ elicit: "accept" });
+  const s2 = start({ elicit: "accept" });
+  try {
+    await s1.init();
+    await s2.init();
+
+    const list = await s1.rpc("tools/call", { name: "itonami_list_applications", arguments: {} });
+    const apps = list.result.structuredContent.applications;
+    const ws = apps.find((a: any) => a.binding === "workspace");
+    assert.ok(ws, "workspace application exists");
+    const { prefix, kinds } = ws;
+    const kind = kinds[0];
+
+    // Write initial state on host 1
+    const put1 = await s1.rpc("tools/call", { name: `${prefix}_put_state`, arguments: { kind, note: "initial", pinned: false, expectedRevision: 0 } });
+    assert.equal(put1.result.structuredContent.revision, 1);
+
+    // Read back on host 1
+    const get1 = await s1.rpc("tools/call", { name: `${prefix}_get_state`, arguments: {} });
+    assert.equal(get1.result.structuredContent.note, "initial");
+    assert.equal(get1.result.structuredContent.revision, 1);
+
+    // Export from host 1
+    const exp = await s1.rpc("tools/call", { name: "itonami_export_sync", arguments: {} });
+    assert.equal(typeof exp.result.structuredContent.code, "string");
+
+    // Import on host 2
+    const imp = await s2.rpc("tools/call", { name: "itonami_merge_sync", arguments: { code: exp.result.structuredContent.code, expectedRevision: 0 } });
+    assert.equal(imp.result.structuredContent.revision, 1);
+
+    // Verify host 2 has the state
+    const get2 = await s2.rpc("tools/call", { name: `${prefix}_get_state`, arguments: {} });
+    assert.equal(get2.result.structuredContent.note, "initial");
+    assert.equal(get2.result.structuredContent.revision, 1);
+
+    // Update note on host 2 with revision=1
+    const put2 = await s2.rpc("tools/call", { name: `${prefix}_put_state`, arguments: { kind, note: "updated", pinned: true, expectedRevision: 1 } });
+    assert.equal(put2.result.structuredContent.revision, 2);
+
+    // Export from host 2 and merge into host 1
+    const exp2 = await s2.rpc("tools/call", { name: "itonami_export_sync", arguments: {} });
+    const imp2 = await s1.rpc("tools/call", { name: "itonami_merge_sync", arguments: { code: exp2.result.structuredContent.code, expectedRevision: 1 } });
+    assert.equal(imp2.result.structuredContent.revision, 2);
+
+    // Verify host 1 now has updated state
+    const get1b = await s1.rpc("tools/call", { name: `${prefix}_get_state`, arguments: {} });
+    assert.equal(get1b.result.structuredContent.note, "updated");
+    assert.equal(get1b.result.structuredContent.pinned, true);
+    assert.equal(get1b.result.structuredContent.revision, 2);
+
+    // Invalid id injection to scoped put_state is rejected
+    const bad = await s1.rpc("tools/call", { name: `${prefix}_put_state`, arguments: { id:"network.itonami.app", kind, note: "invalid", pinned: false, expectedRevision: 2 } });
+    assert.equal(bad.result.isError, true);
+    const inject = await s1.rpc("tools/call", { name: `${prefix}_put_state`, arguments: { kind: "MissingKind", note: "x", pinned: false, expectedRevision: 2 } });
+    assert.equal(inject.result.isError, true);
+  } finally {
+    s1.stop();
+    s2.stop();
+  }
+});

@@ -12,7 +12,7 @@ const lock=join(directory,"write.lock");
 function verify(path:string,isFile=false){
   const info=lstatSync(path);
   if(info.uid!==process.getuid?.()||(info.mode&0o077)||
-      (isFile?(!info.isFile()||info.nlink!==1||info.size>131072):!info.isDirectory()))throw Error("UNSAFE_LIBRARY_STORAGE");
+      (isFile?(!info.isFile()||info.nlink!==1||info.size>3000000):!info.isDirectory()))throw Error("UNSAFE_LIBRARY_STORAGE");
 }
 const run=createLibraryOperations(()=>{
   if(!existsSync(directory))return null;
@@ -26,7 +26,7 @@ const run=createLibraryOperations(()=>{
   renameSync(tmp,file);
 });
 export function call(name:string,args:unknown={}){
-  if(name!=="set_pin")return run(name,args);
+  if(!["set_pin","put_workspace","merge_sync"].includes(name))return run(name,args);
   mkdirSync(directory,{recursive:true,mode:0o700});
   verify(directory);
   const handle=openSync(lock,"wx",0o600);
