@@ -55,3 +55,4 @@ export const HomeSourceAction = def("HomeSourceAction","stepId");
 export const HomeMemoOrigin = def("HomeMemoOrigin","fileId");
 export const HomeSourceRevision = def("HomeSourceRevision","browserId");
 export const HomeBrowserTarget = def("HomeBrowserTarget","browserId");
+export const HomeAppTarget = def("HomeAppTarget","resourceId");

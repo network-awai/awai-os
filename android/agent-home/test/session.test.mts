@@ -1681,6 +1681,93 @@ test("tool questions answer from the current chat and exact reads cannot launch 
 
 import {prepareReadPlan} from "../src/manimani.ts";
 const oneReadable=new Set([reader.appId]);
+import {appTarget,selectedApp} from "../src/session.ts";
+import {HomeAppTarget} from "../src/ontology.ts";
+test("a selected app tab anchors a masked READ follow-up, independently of launch and read decisions",async()=>{
+  for(const allow of [false,true]){
+    const s=create("tab-"+allow),other=create("other"),sent:string[]=[];
+    const duplicateName={...reader,appId:"network.awai.other"};
+    const apps=[reader,duplicateName],text="このアプリの資料を読んで";
+    const launch=proposeLaunch(s,reader,apps);
+    assert.ok(launch);
+    assert.equal(prepareReadPlan(s,text,apps,oneReadable),undefined);
+    answer(s,launch.stepId,allow,apps,id=>sent.push(id));
+    const tabId=s.selected;
+    const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s,other]).fetch);
+    const tabRows=(await client(HomeAppTarget).fetchPage()).data;
+    assert.equal(tabRows.length,1);
+    const [tab]=tabRows;
+    assert.deepEqual([tab.resourceId,tab.appId,tab.sessionId,tab.launchStepId,tab.state],
+      [tabId,reader.appId,s.sessionId,launch.stepId,allow?"dispatched":"denied"]);
+    assert.equal(project([s]).HomeLaunchObservation[0].foregroundEvidence,"none");
+    const p=prepareReadPlan(s,text,apps,oneReadable)!;
+    assert.match(p.prompt,/対象アプリ/);
+    assert.doesNotMatch(p.prompt,/network\.awai|AwaiReader|tab-/);
+    beginPlan(s,text);
+    const q=deviceRequest(s,"plan",text,()=>{});
+    assert.ok(q.resolve(q.id,"READ",classification));
+    assert.ok(p.finish(s,true,q.record.stepId,"READ",apps,oneReadable));
+    const request=s.steps.at(-1)!;
+    assert.deepEqual([request.operation,request.state,request.target,request.readStepId],
+      ["page-request","pending",reader.appId,undefined]);
+    assert.equal(requestDirectRead(s,other,request.stepId,reader.appId,apps,oneReadable),undefined);
+    assert.equal(requestDirectRead(s,s,launch.stepId,reader.appId,apps,oneReadable),undefined);
+    const read=requestDirectRead(s,s,request.stepId,reader.appId,apps,oneReadable)!;
+    assert.ok(read(JSON.stringify({uri:"ui://"+reader.appId+"/pages",pages:[{title:"Doc",body:"private"}]}),s,apps));
+    assert.deepEqual(sent,allow?[reader.appId]:[]);
+    assert.equal(appTarget(s),undefined);
+    assert.deepEqual(project([s]).HomeAppTarget,[]);
+    s.selected=tabId;
+    assert.equal(selectedApp(s,apps)?.appId,reader.appId);
+  }
+});
+
+test("a delayed READ cannot use the next launch of the same app in the same tab",()=>{
+  const s=create("tab"),input="このアプリの資料を読んで";
+  const first=proposeLaunch(s,reader,scrollApps);
+  assert.ok(first);
+  answer(s,first.stepId,false,scrollApps,()=>assert.fail());
+  const selected=s.selected,plan=prepareReadPlan(s,input,scrollApps,oneReadable)!;
+  beginPlan(s,input);
+  const q=deviceRequest(s,"plan",input,()=>{});
+  assert.ok(q.resolve(q.id,"READ",classification));
+  const next=proposeLaunch(s,reader,scrollApps);
+  assert.ok(next);
+  answer(s,next.stepId,false,scrollApps,()=>assert.fail());
+  assert.equal(s.selected,selected);
+  assert.notEqual(first.stepId,next.stepId);
+  assert.equal(appTarget(s)?.launchStepId,next.stepId);
+  assert.equal(plan.finish(s,true,q.record.stepId,"READ",scrollApps,oneReadable),false);
+  assert.match(s.turns.at(-1)!.text,/状態が変わった/);
+  assert.equal(project([s]).HomeToolProposal.length,0);
+  assert.ok(prepareReadPlan(s,input,scrollApps,oneReadable));
+});
+
+test("app tab selection cannot be reconstructed, retargeted or carried into another conversation",()=>{
+  const s=create("tab"),input="このアプリのページを読んで";
+  const launch=proposeLaunch(s,reader,scrollApps);
+  assert.ok(launch);
+  answer(s,launch.stepId,false,scrollApps,()=>assert.fail());
+  const plan=prepareReadPlan(s,input,scrollApps,oneReadable)!;
+  for(const changed of [[],[reader,reader],[{...reader,label:"changed"}],[{...reader,appId:"other.app"}],[{...reader,paused:"true"}]]){
+    assert.equal(prepareReadPlan(s,input,changed,oneReadable),undefined);
+  }
+  assert.equal(prepareReadPlan(s,input,scrollApps,new Set()),undefined);
+  const copy=structuredClone(s);
+  assert.equal(appTarget(copy),undefined);
+  assert.equal(prepareReadPlan(copy,input,scrollApps,oneReadable),undefined);
+  const other=create("other");
+  other.assets=s.assets;other.selected=s.selected;other.steps=s.steps;
+  assert.equal(appTarget(other),undefined);
+  beginPlan(s,input);
+  const q=deviceRequest(s,"plan",input,()=>{});
+  assert.ok(q.resolve(q.id,"READ",classification));
+  assert.equal(appTarget(restore(snapshot(s),"restored")!),undefined);
+  s.assets.at(-1)!.body="other.app";
+  assert.equal(appTarget(s),undefined);
+  assert.equal(plan.finish(s,true,q.record.stepId,"READ",scrollApps,oneReadable),false);
+  assert.equal(project([s]).HomeToolProposal.length,0);
+});
 const classification={outcome:"generated",engine:"llama.cpp",model:"qwen3-0.6b",tokens:2};
 function readProposal(input="このアプリの資料を読んで",reply="READ",metadata:unknown=classification){
   const s=create("private-session");

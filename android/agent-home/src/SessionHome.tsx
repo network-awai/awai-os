@@ -28,7 +28,8 @@ import {HomeScreenMovement} from "./ontology.ts";
 import {HomeReviewSummary} from "./ontology.ts";
 import {storeReview,storeReviewPending,workflowStatus,type Workflow} from "./session.ts";
 import {prepareSourceAction,sourceScrollExample} from "./source-app.ts";
-import {sourceApp,currentSource,returnToSource} from "./session.ts";
+import {sourceApp,currentSource,returnToSource,appTarget,selectedApp} from "./session.ts";
+import {HomeAppTarget} from "./ontology.ts";
 import {prepareReadPlan} from "./manimani.ts";
 import {appToolLabels, type ProviderTool} from "./app-tools.ts";
 import { AgentHome, type HomeActions } from "./AgentHome.tsx";
@@ -260,6 +261,14 @@ const states: Record<string, string> = {
   done: "完了",
   unavailable: "利用不可",
 };
+function AppTabStatus({target}:{target:NonNullable<ReturnType<typeof appTarget>>}){
+  const query=useOsdkObjects(HomeAppTarget,{pageSize:1024});
+  const item=row(query).find(a=>a.resourceId===target.resourceId && a.sessionId===target.sessionId &&
+    a.appId===target.appId && a.launchStepId===target.launchStepId && a.state===target.state);
+  return <p role="status">{query.error ? "起動記録を取得できません。" : !item ? "起動記録を確認中…" :
+    "直近の起動依頼 · "+(states[item.state]??"未確認")}</p>;
+}
+
 const ops: Record<string, string> = {
   "page-note": "指定ページのメモ作成",
   "page-request": "ページの読み込みを確認",
@@ -311,10 +320,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     stopStoreReview.current?.();
   },[s,asset,target?.page,page]);
   const source=sourceApp(s,apps);
-  const follow=target ?? (source && asset?.kind==="file" ?
+  const tab=appTarget(s), app=selectedApp(s,apps);
+  const follow=target ?? (tab && app ? {...tab,page:undefined} : source && asset?.kind==="file" ?
     {sessionId:s.sessionId,browserId:source.ref.browserId,page:source.ref.page,fileId:asset.resourceId} : undefined);
   const [collapsed,collapse]=useState<typeof follow>();
-  const folded=!!collapsed && ("fileId" in collapsed
+  const folded=!!collapsed && ("launchStepId" in collapsed
+    ? !!app && tab?.sessionId===collapsed.sessionId && tab.resourceId===collapsed.resourceId &&
+      tab.launchStepId===collapsed.launchStepId && tab.appId===collapsed.appId
+    : "fileId" in collapsed
     ? collapsed.sessionId===s.sessionId && collapsed.fileId===asset?.resourceId && !!source &&
       source.ref.browserId===collapsed.browserId && source.ref.page===collapsed.page
     : matchesBrowser(s,collapsed));
@@ -1374,11 +1387,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                 {folded && asset && follow && (
                   <div className="ms-follow">
                     <button type="button" onClick={()=>collapse(undefined)}>
-                      <I k={asset.kind==="file"?"file":"web"} />
+                      <I k={asset.kind==="file"?"file":asset.kind==="app"?"grid":"web"} />
                       <span>{resourceTitle(s,asset)}</span>
                       {follow.page && <b>{follow.page}ページ</b>}
                     </button>
-                    <button type="button" aria-label={asset.kind==="file"?"メモの選択を解除":"ページの選択を解除"} onClick={()=>{close();composer.current?.focus();}}>
+                    <button type="button" aria-label={asset.kind==="file"?"メモの選択を解除":asset.kind==="app"?"アプリの選択を解除":"ページの選択を解除"} onClick={()=>{close();composer.current?.focus();}}>
                       <I k="close" />
                     </button>
                   </div>
@@ -1492,6 +1505,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       : pending.length ? "操作の確認待ちです · 話題は保持されます"
                       : "質問には話題を添え、操作には今の依頼だけを使います"
                     : citation ? "選んだ引用と質問のみ · 回答からの操作なし"
+                    : folded && app ? pageApps.has(app.appId) ? "「このアプリの資料を読んで」と頼めます" : "このアプリは資料の読み込みに対応していません"
                     : folded && turnAvailable && source ? "「元のアプリを開いて」と頼めます · 本文は渡しません"
                     : folded && turnAvailable ? "操作対象を選択中 · 本文を渡すには「引用」" : turnAvailable
                     ? "営 · 質問ごとに端末で確認します"
@@ -1515,7 +1529,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   <div />
                   {!log && follow && <button type="button" className="ms-continue" disabled={busy}
                     onClick={()=>{
-                      if (busy || s!==book.items[0] || (target ? !matchesBrowser(s,target) :
+                      if (busy || s!==book.items[0] || (tab ? appTarget(s)?.launchStepId!==tab.launchStepId ||
+                          selectedApp(s,latestApps.current)?.appId!==tab.appId : target ? !matchesBrowser(s,target) :
                           sourceApp(s,apps)?.item!==asset)) return;
                       collapse(follow);
                       composer.current?.focus();
@@ -1538,7 +1553,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   </>
                   : asset && (
                       <>
-                        <small className="ms-uri">{asset.source === changeSource ? "Awai Home · 表示中に確認した変更" : asset.source === "awai://home/agenda-draft" ? "Manimani · 予定の下書き" : asset.source}</small>
+                        <small className="ms-uri">{asset.kind==="app" ? tab?.appId : asset.source === changeSource ? "Awai Home · 表示中に確認した変更" : asset.source === "awai://home/agenda-draft" ? "Manimani · 予定の下書き" : asset.source}</small>
                         <h2>{resourceTitle(s,asset)}</h2>
                         {topic && asset.kind!=="app" && asset.body.trim() && (
                           <button type="button" className="ms-save" disabled={busy} onClick={()=>{
@@ -1550,7 +1565,18 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                             composer.current?.focus();
                           }}>話題に添えて質問する</button>
                         )}
-                        {asset.kind === "browser" ? (
+                        {asset.kind==="app" ? <>
+                          {tab && <OsdkProvider client={sessions}><AppTabStatus target={tab}/></OsdkProvider>}
+                          {!loaded ? <p>アプリを確認中…</p> : !app ? <p>現在このアプリは利用できません。</p> :
+                            pageApps.has(app.appId) ? <>
+                              <p>「会話で続ける」を選ぶと「このアプリの資料を読んで」と頼めます。読み込む前に確認します。</p>
+                              <button type="button" className="ms-save" disabled={busy || !!pending.length}
+                                onClick={()=>{
+                                  if(s===book.items[0] && appTarget(s)?.launchStepId===tab?.launchStepId &&
+                                     selectedApp(s,latestApps.current)?.appId===app.appId) suggest(app,"read_pages");
+                                }}>会話で読む</button>
+                            </> : <p>このアプリは資料の読み込みに対応していません。</p>}
+                        </> : asset.kind === "browser" ? (
                           <>
                             <button className="ms-save" onClick={() => send("このページをメモに保存")}>
                               <I k="file" />

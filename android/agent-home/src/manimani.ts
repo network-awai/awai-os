@@ -1,6 +1,6 @@
 // A plan is a one-turn proposal. Only Home resolves package IDs. No prompt, file,
 // history, agenda, screenshot, or application list is concatenated into another turn.
-import { readIntent, proposeTool, assistantTurn, appsFor, pageBy, browse, save, proposePageNote, proposeLaunch, proposeSequence, proposeScroll, type App, type Session } from "./session.ts";
+import { appTarget, readIntent, proposeTool, assistantTurn, appsFor, pageBy, browse, save, proposePageNote, proposeLaunch, proposeSequence, proposeScroll, type App, type Session } from "./session.ts";
 
 import { scopedPrompt, agrees, refusesAction } from "../design/turn-policy.mts";
 import {describeResult} from "./inference.ts";
@@ -24,6 +24,7 @@ export function prepareReadPlan(s:Session,input:string,apps:App[],pages:Readonly
   const {appId,label}=intent.candidates[0];
   if (!pages.has(appId)) return;
   const selected=s.selected, index=s.steps.length;
+  const launchStepId=intent.contextual ? appTarget(s)?.launchStepId : undefined;
   const prompt=readPrompt(intent.masked);
   let consumed=false;
   return {prompt,finish(active:Session,unchanged:boolean,stepId:string,answer:string,
@@ -33,6 +34,7 @@ export function prepareReadPlan(s:Session,input:string,apps:App[],pages:Readonly
     const turn=s.steps[index], latest=readIntent(s,input,current)?.candidates;
     const reject=(text:string)=>{s.turns.push({by:"assistant",text});return false;};
     if (s!==active || !unchanged || selected!==s.selected || latest?.length!==1 ||
+        (intent.contextual && appTarget(s)?.launchStepId!==launchStepId) ||
         latest[0].appId!==appId || latest[0].label!==label || !readable.has(appId))
       return reject("会話、タブ、またはアプリの状態が変わったため、読み込みを見送りました。");
     if (answer.trim()!=="READ" || !turn || turn.stepId!==stepId ||

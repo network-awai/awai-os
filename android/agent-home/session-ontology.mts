@@ -412,3 +412,15 @@ export const browserTargets=defineLink({
   toMany:{object:browserTarget,metadata:{apiName:"session"}},
   manyForeignKeyProperty:"sessionId",
 });
+export const appTarget=defineObject({
+  apiName:"HomeAppTarget",displayName:"Selected app tab",pluralDisplayName:"Selected app tabs",
+  description:"A live conversation tab and its latest launch proposal. Selection alone proves neither visibility nor authorization.",
+  primaryKeyPropertyApiName:"resourceId",titlePropertyApiName:"appId",
+  properties:{sessionId:textField(),resourceId:textField(),appId:textField(),launchStepId:textField(),state:textField()},
+});
+export const appTargets=defineLink({
+  apiName:"session-app-targets",
+  one:{object:session,metadata:{apiName:"appTargets"}},
+  toMany:{object:appTarget,metadata:{apiName:"session"}},
+  manyForeignKeyProperty:"sessionId",
+});

@@ -163,6 +163,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
       const target=browserTarget(s);
       return target ? [target] : [];
     }),
+    HomeAppTarget:sessions.flatMap(s=>appTarget(s)??[]),
     HomeMemoOrigin: sessions.flatMap(s=>s.assets.flatMap(a=>a.origin && memoSource(s,a)
       ? [{sessionId:s.sessionId,fileId:a.resourceId,...a.origin}] : [])),
     HomeSourceRevision: sessions.flatMap(s=>s.turns.flatMap(t=>{
@@ -297,6 +298,31 @@ export function save(s: Session, apps: App[]) {
     s.assets.at(-1)!.origin={browserId:page.resourceId,page:page.document ? page.document.index+1 : undefined};
   return file;
 }
+const appTabs=new WeakMap<Asset,{session:Session;launch:Request;appId:string;label:string;id:string}>();
+
+// The tab identifies the user's intended app, even if Android never opened it.
+// Copied assets, restored transcripts and arbitrary launcher URIs have no binding.
+export function appTarget(s:Session) {
+  const tab=s.assets.find(a=>a.sessionId===s.sessionId && a.resourceId===s.selected && a.kind==="app");
+  if(!tab || tab.source!==launcherUri) return;
+  const binding=appTabs.get(tab);
+  if(!binding || binding.session!==s || binding.id!==tab.resourceId ||
+     tab.title!==binding.label || tab.body!==binding.appId) return;
+  const {launch,appId}=binding;
+  if(!s.steps.includes(launch) || launch.sessionId!==s.sessionId ||
+     launch.operation!=="launch" || launch.target!==appId) return;
+  return {sessionId:s.sessionId,resourceId:tab.resourceId,appId,launchStepId:launch.stepId,state:launch.state};
+}
+
+export function selectedApp(s:Session,apps:App[]) {
+  const target=appTarget(s);
+  if(!target) return;
+  const matches=appsFor(apps).filter(a=>a.appId===target.appId);
+  const tab=s.assets.find(a=>a.resourceId===target.resourceId && a.sessionId===s.sessionId);
+  if(matches.length!==1 || matches[0].label!==tab?.title) return;
+  return matches[0];
+}
+
 export function proposeLaunch(s: Session, candidate: App, apps: App[]) {
     const say = (text: string, ref?: string) => { s.turns.push(assistantTurn(s,text,ref)); };
     const r = launcherRpc(s, apps, {
@@ -310,8 +336,9 @@ export function proposeLaunch(s: Session, candidate: App, apps: App[]) {
     const { appId, label } = r.result.structuredContent;
     const request = step(s, "launch", appId, "pending");
     request.expiresAt = Date.now() + 120000;
-    const existing = s.assets.find(a=>a.kind==="app" && a.sessionId===s.sessionId && a.body===appId && a.title===label);
+    const existing = s.assets.find(a=>a.kind==="app" && a.sessionId===s.sessionId && a.source===launcherUri && a.body===appId && a.title===label);
     const ref = existing?.resourceId ?? add(s, "app", label, launcherUri, appId);
+    appTabs.set(existing??s.assets.at(-1)!,{session:s,launch:request,appId,label,id:ref});
     s.selected = ref;
     say(label + " を開きますか？ 会話の内容は渡しません。", ref);
     return request;
@@ -398,7 +425,7 @@ export function proposeTool(s:Session,active:Session,apps:App[],support:AppSuppo
   return true;
 }
 
-// Resolve "this app" only against the selected app detail in this session.
+// Resolve "this app" from an explicit selection, never the last mentioned name.
 export function readIntent(s:Session,input:string,apps:App[]) {
   const text=input.trim();
   if (text.length>300 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text)) return;
@@ -407,8 +434,9 @@ export function readIntent(s:Session,input:string,apps:App[]) {
   const target=match[1], selected=appsFor(apps);
   const tab=s.assets.find(a=>a.sessionId===s.sessionId && a.resourceId===s.selected && a.kind==="browser");
   const contextual=target==="このアプリ";
+  const live=contextual && !tab ? selectedApp(s,apps) : undefined;
   const candidates=contextual
-    ? selected.filter(a=>tab?.source==="awai://apps/"+a.appId && tab.title===a.label)
+    ? live ? [live] : selected.filter(a=>tab?.source==="awai://apps/"+a.appId && tab.title===a.label)
     : selected.filter(a=>a.label===target || a.appId===target);
   return {candidates,contextual,masked:"対象アプリ"+match[2]};
 }
@@ -447,7 +475,7 @@ export function askTools(s:Session,active:Session,prompt:string,apps:App[],suppo
     const ref=found.length ? browse(s,selected,found.length===1?found[0].appId:undefined) : undefined;
     s.turns.push(assistantTurn(s,message,ref));
   } else {
-    const message=read?.contextual && !matches.length?"アプリ一覧から対象のアプリの詳細を開いてください。":
+    const message=read?.contextual && !matches.length?"対象のアプリのタブを選ぶか、アプリ一覧から詳細を開いてください。":
       matches.length>1?"同じ名前のアプリがあります。アプリ一覧から選んでください。":
       matches.length===1 && support.pages.has(matches[0].appId)?"先に確認待ちの操作を完了してください。":
       "このアプリのページは会話で読み込めません。アプリは起動していません。";
