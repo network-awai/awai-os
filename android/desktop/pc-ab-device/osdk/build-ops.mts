@@ -85,7 +85,7 @@ export const RE = {
 };
 
 /** An APK entry of a target-files tree that stage-target-files may replace. */
-export const APK_ENTRY = /^(SYSTEM|SYSTEM_EXT|PRODUCT|VENDOR)\/(app|priv-app)\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.apk$/;
+export const APK_ENTRY = /^(SYSTEM(?:\/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)\/(app|priv-app)\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.apk$/;
 /** Values that may never be an Action parameter: key material, vault paths, raw block devices. */
 /** A signing argument (release builds with a keystore are signing Actions, not build recipes). */
 const KEY_ARG = /^--?(keystore|ks|ks-key-alias|key|key-alias|storepass|keypass|store-pass(word)?|key-pass(word)?|sign|signing)(=|$)/i;
@@ -183,7 +183,8 @@ except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
 export const SOURCE_BUILD_OVERLAY_STEP = PRELUDE_PY + String.raw`
 SHARED_SOURCE = r"/home/gad/awai-desktop-[0-9a-f]{8}/src"
 HOST_DIRS = ("/usr/bin", "/usr/lib/x86_64-linux-gnu", "/usr/lib/python3/dist-packages")
-LUNCH_BUILD = 'set -e; source build/envsetup.sh >/dev/null; lunch "$1" $2 "$3"; exec build/soong/soong_ui.bash --make-mode "$4" target-files-package otatools'
+LUNCH_BUILD = 'set -e; jobs="$4"; source build/envsetup.sh >/dev/null; lunch "$1" $2 "$3"; shift 4; exec build/soong/soong_ui.bash --make-mode "$jobs" "$@"'
+ALLOWED_TARGETS = ("target-files-package otatools", "Updater sysconfig_awai_updater")
 def rel_ok(r):
     return isinstance(r, str) and re.fullmatch(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*", r) and not {".", ".."} & set(r.split("/"))
 def mnt(*args):
@@ -219,11 +220,15 @@ try:
         raise ValueError("product not allowlisted")
     if variant not in ("user", "userdebug") or not 1 <= jobs <= 64 or not re.fullmatch(r"out[a-z0-9_]{0,30}", a["outDirName"]):
         raise ValueError("variant, jobs or outDirName out of range")
+    targets_str = a.get("targets") or "target-files-package otatools"
+    if targets_str not in ALLOWED_TARGETS:
+        raise ValueError("targets not allowlisted: " + str(targets_str))
+    targets = targets_str.split()
     free = shutil.disk_usage(os.path.dirname(root)).free
     if free < int(a["minFreeGiB"]) * 2**30:
         raise ValueError("only %d GiB free on the scratch disk" % (free >> 30))
-    upper, work, merged, home, empty = (os.path.join(root, d) for d in ("upper", "work", "source", "home", "empty"))
-    for d in (upper, work, merged, home, empty):
+    upper, work, merged, home, empty, tmp = (os.path.join(root, d) for d in ("upper", "work", "source", "home", "empty", "tmp"))
+    for d in (upper, work, merged, home, empty, tmp):
         os.makedirs(d)
     if a.get("mergedAt"):
         # The earlier build's out/ names its tree by absolute path: mount this tree there, inside the namespace only.
@@ -254,9 +259,9 @@ try:
                 if os.path.isdir(tools + d):
                     mnt("-t", "overlay", "overlay", "-o", "ro,lowerdir=%s%s:%s" % (tools, d, d), d)
         gad = __import__("pwd").getpwnam("gad")
-        for d in (root, upper, work, merged, home, empty, w):
+        for d in (root, upper, work, merged, home, empty, tmp, w):
             os.chown(d, gad.pw_uid, gad.pw_gid)
-    env = dict(PATH="/usr/bin:/bin", HOME=home, USER="gad", TARGET_PRODUCT=product, TARGET_BUILD_VARIANT=variant, OUT_DIR=a["outDirName"],
+    env = dict(PATH="/usr/bin:/bin", HOME=home, TMPDIR=tmp, USER="gad", TARGET_PRODUCT=product, TARGET_BUILD_VARIANT=variant, OUT_DIR=a["outDirName"],
                GOMAXPROCS="8", GOMEMLIMIT="24GiB", PYTHONDONTWRITEBYTECODE="1",
                GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0="*")
     if a.get("targetRelease"):
@@ -274,9 +279,9 @@ try:
     with open(log, "w") as lf:
         # As AWAI-4297 did: envsetup and lunch (Lineage's product setup) before Soong. The script is fixed; the
         # validated product, release, variant and job count are its positional arguments, never interpolated.
-        argv = ["bash", "-c", LUNCH_BUILD, "build", product, a.get("targetRelease") or "", variant, "-j%d" % jobs]
+        argv = ["bash", "-c", LUNCH_BUILD, "build", product, a.get("targetRelease") or "", variant, "-j%d" % jobs, *targets]
         if allow_any:
-            argv = [os.path.join(merged, "build/soong/soong_ui.bash"), "--make-mode", "-j%d" % jobs, "target-files-package", "otatools"]
+            argv = [os.path.join(merged, "build/soong/soong_ui.bash"), "--make-mode", "-j%d" % jobs, *targets]
         proc = subprocess.Popen(argv,
                                 cwd=merged, env=env, stdout=lf, stderr=subprocess.STDOUT, start_new_session=True, **as_gad)
         while proc.poll() is None:
@@ -291,14 +296,47 @@ try:
     rc = proc.returncode
     with open(log, "rb") as f:
         f.seek(max(0, os.path.getsize(log) - 2000)); tail = f.read().decode("utf-8", "replace")
-    out = {"ok": rc == 0 and not stopped, "soongRc": rc, "stoppedForSpace": stopped, "seconds": int(time.time() - started), "logTail": tail[-800:]}
-    found = sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/obj/PACKAGING/target_files_intermediates/" + product + "-target_files*.zip")), key=os.path.getmtime)
-    if rc == 0 and found:
-        tf = found[-1]
-        out.update({"targetFiles": os.path.relpath(tf, merged), "targetFilesSha256": sha256_file(tf), "targetFilesBytes": os.path.getsize(tf),
-                    "targetFilesWritten": os.path.exists(os.path.join(upper, os.path.relpath(tf, merged)))})
-    elif rc == 0:
-        out.update({"ok": False, "error": "no target-files zip"})
+    out = {"ok": rc == 0 and not stopped, "soongRc": rc, "stoppedForSpace": stopped, "seconds": int(time.time() - started), "targets": targets_str, "tmpDir": tmp, "logTail": tail[-800:]}
+    if rc == 0 and targets_str == "Updater sysconfig_awai_updater":
+        out_dir = os.path.join(root, "out")
+        os.makedirs(out_dir, exist_ok=True)
+        want = [
+            ("Updater-unsigned.apk", os.path.join(merged, a["outDirName"], "soong/.intermediates/packages/apps/Updater/app/Updater/android_common/Updater-unsigned.apk")),
+            ("Updater.apk", os.path.join(merged, a["outDirName"], "soong/.intermediates/packages/apps/Updater/app/Updater/android_common/Updater.apk")),
+        ]
+        for name, rel in (
+            ("Updater.xml", "target/product/*/system/system_ext/etc/permissions/Updater.xml"),
+            ("sysconfig_awai_updater.xml", "target/product/*/system/system_ext/etc/sysconfig/sysconfig_awai_updater.xml"),
+            ("default-permissions_org.lineageos.updater.xml", "target/product/*/system/system_ext/etc/default-permissions/default-permissions_org.lineageos.updater.xml"),
+        ):
+            matches = sorted(glob.glob(os.path.join(merged, a["outDirName"], rel)))
+            want.append((name, matches[-1] if matches else os.path.join(merged, a["outDirName"], rel)))
+        artifacts = {}
+        missing = []
+        gad = None if allow_any else __import__("pwd").getpwnam("gad")
+        for name, src_path in want:
+            if not os.path.isfile(src_path):
+                missing.append(name)
+                continue
+            dst_path = os.path.join(out_dir, name)
+            shutil.copyfile(src_path, dst_path)
+            os.chmod(dst_path, 0o644)
+            if gad:
+                os.chown(dst_path, gad.pw_uid, gad.pw_gid)
+            artifacts[name] = {"path": dst_path, "sha256": sha256_file(dst_path), "bytes": os.path.getsize(dst_path)}
+        if gad:
+            os.chown(out_dir, gad.pw_uid, gad.pw_gid)
+        out["artifacts"] = artifacts
+        if missing:
+            out.update({"ok": False, "error": "missing built Updater artifacts: " + ", ".join(missing)})
+    else:
+        found = sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/obj/PACKAGING/target_files_intermediates/" + product + "-target_files*.zip")), key=os.path.getmtime)
+        if rc == 0 and found:
+            tf = found[-1]
+            out.update({"targetFiles": os.path.relpath(tf, merged), "targetFilesSha256": sha256_file(tf), "targetFilesBytes": os.path.getsize(tf),
+                        "targetFilesWritten": os.path.exists(os.path.join(upper, os.path.relpath(tf, merged)))})
+        elif rc == 0:
+            out.update({"ok": False, "error": "no target-files zip"})
     out["upperBytes"] = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(upper) for f in fs if os.path.isfile(os.path.join(r, f)))
     finish(out)
 except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
@@ -313,7 +351,7 @@ except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
  * that already has IMAGES/).
  */
 export const STAGE_TARGET_FILES_STEP = PRELUDE_PY + String.raw`
-ENTRY = r"(SYSTEM|SYSTEM_EXT|PRODUCT|VENDOR)/(app|priv-app)/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.apk"
+ENTRY = r"(SYSTEM(?:/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)/(app|priv-app)/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.apk"
 PROP_KEY = r"ro\.([a-z_]+\.)?build\.(version\.incremental|fingerprint|description|display\.id)"
 try:
     prev = host_path(a["previousTargetFiles"], "previousTargetFiles")
@@ -438,7 +476,9 @@ try:
     out_zip = host_path(a["outZip"], "outZip")
     if os.path.exists(out_zip):
         raise ValueError("outZip already exists")
-    env = dict(os.environ, PATH=os.path.join(otatools, "bin") + ":" + os.environ.get("PATH", "/usr/bin:/bin"))
+    tmp_dir = os.path.join(os.path.dirname(out_zip), ".add-img-tmp-" + os.path.basename(w))
+    os.makedirs(tmp_dir, exist_ok=True)
+    env = dict(os.environ, PATH=os.path.join(otatools, "bin") + ":" + os.environ.get("PATH", "/usr/bin:/bin"), TMPDIR=tmp_dir)
     misc = os.path.join(tree, "META/misc_info.txt")
     original = open(misc).read()
     avb_lines = [l for l in original.split("\n") if l.startswith("avb_") and ("key_path" in l or l.startswith("avb_vbmeta_args"))]
@@ -458,6 +498,7 @@ try:
     finally:
         if rehearsal:
             open(misc, "w").write(original)
+        shutil.rmtree(tmp_dir, ignore_errors=True)
     if rc:
         finish({"ok": False, "error": "add_img_to_target_files exited %d" % rc, "logTail": tail, "avbMiscInfo": avb_lines})
     images = {os.path.basename(p): sha256_file(p) for p in sorted(glob.glob(os.path.join(tree, "IMAGES/*.img")))}
@@ -759,7 +800,7 @@ export const FLEET_BUILD_ACTIONS: Record<string, BuildActionSpec> = {
   "create-persistence-images": fleetAction("create-persistence-images", "image", "state-changing", ["sourceDir", "outDir"], ["userdataBytes", "metadataBytes", "cacheBytes", "minFreeKb"], ["persistence/create-images.sh (retired, AWAI-4377)"]),
   "gbl-build": fleetAction("gbl-build", "image", "state-changing", ["efiRev"], ["profile", "profileSha256"], ["bazel product build of the GBL (typed in a shell on gad)"], "required"),
   "ab-packaging-check": fleetAction("ab-packaging-check", "boot-check", "read-only", ["profile", "check"], ["lineageRoot", "hardwareRoot", "out", "sharedPersistHeader"], ["ab/check-*.sh (retired, AWAI-4377)"]),
-  "qemu-boot-check": fleetAction("vm-boot-test", "boot-check", "read-only", ["raw"], ["cert", "sequence", "label", "secs", "swapArtifact"], ["qemu-system-x86_64 boots of a disk copy (typed in a shell on gad)"], "optional"),
+  "qemu-boot-check": fleetAction("vm-boot-test", "boot-check", "read-only", ["raw"], ["cert", "sequence", "label", "secs", "swapArtifact", "targetFiles", "targetSha256", "vbmeta", "vbmetaSha256", "scratch"], ["qemu-system-x86_64 boots of a disk copy (typed in a shell on gad)"], "optional"),
   "installer-vm-check": fleetAction("vm-installer-test", "boot-check", "read-only", ["installerRev"], ["iso", "overlay", "actions", "compare", "secs", "size", "vga"], ["installer/tests/vm/qmp.py and cmp.py (run by hand)"]),
   "live-iso-check": fleetAction("vm-live-iso-check", "boot-check", "read-only", ["dir"], ["gpu", "secs"], ["QEMU live ISO boot (typed in a shell on gad)"]),
   "misc-recovery-vm-check": fleetAction("vm-misc-recovery-test", "boot-check", "read-only", [], ["minFreeGb"], ["lab/misc-recovery VM rehearsal (typed in a shell on gad)"]),
@@ -816,6 +857,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
       targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
+      targets: { re: /^(target-files-package otatools|Updater sysconfig_awai_updater)$/, default: "target-files-package otatools", doc: "allowlisted Soong targets" },
       minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
     },
     impl: {
@@ -824,7 +866,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
         lowerSource: p.lowerSource, lowerLayers: split(p.lowerLayers), layerRoot: p.layerRoot, hide: split(p.hide),
         binds: split(p.binds).map((b) => ({ target: b.slice(0, b.indexOf("=")), source: b.slice(b.indexOf("=") + 1) })),
         hostTools: p.hostTools, mergedAt: p.mergedAt, soongNinja: truthy(p.soongNinja), ccache: truthy(p.ccache), product: p.product, variant: p.variant, jobs: Number(p.jobs), targetRelease: p.targetRelease,
-        outDirName: p.outDirName, minFreeGiB: Number(p.minFreeGiB), stopBelowGiB: Number(p.stopBelowGiB),
+        outDirName: p.outDirName, targets: p.targets, minFreeGiB: Number(p.minFreeGiB), stopBelowGiB: Number(p.stopBelowGiB),
       }),
     },
     replaces: ["build_full.py / build_updater139.py (AWAI-4297 root overlay builds on gad, run by hand)"],
