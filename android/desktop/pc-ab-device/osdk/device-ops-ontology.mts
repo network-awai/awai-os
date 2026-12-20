@@ -38,9 +38,10 @@ export const DEVICE_ACTION_NAMES = [
   "unlock-device",
   "enable-wireless-debugging",
   "updater-install",
+  "verify-agent-access-pairing",
 ];
 /** The read-only Functions. */
-export const DEVICE_FUNCTION_NAMES = ["device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns", "updater-jobs", "boot-reports"];
+export const DEVICE_FUNCTION_NAMES = ["device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns", "updater-jobs", "boot-reports", "agent-access-state"];
 
 /**
  * The named device procedures (device-procedures.mts, codex:osdk-device-ops): runbook and README device steps as one

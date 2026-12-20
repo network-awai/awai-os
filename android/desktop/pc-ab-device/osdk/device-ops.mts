@@ -52,12 +52,12 @@ export type HumanStepSignal = (typeof HUMAN_STEP_SIGNALS)[number];
 export const DEVICE_ACTION_NAMES = [
   "arm-pxe-relocate", "disarm-pxe", "reboot-device", "relocate-userdata", "readback-device", "trigger-ota-check", "adb-connect",
   "comet-wake", "comet-key", "comet-type", "adb-key", "adb-type", "unlock-device", "enable-wireless-debugging",
-  "updater-install",
+  "updater-install", "verify-agent-access-pairing",
 ] as const;
 export type DeviceActionName = (typeof DEVICE_ACTION_NAMES)[number];
 export const DEVICE_FUNCTION_NAMES = [
   "device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns",
-  "updater-jobs", "boot-reports",
+  "updater-jobs", "boot-reports", "agent-access-state",
 ] as const;
 
 /**
@@ -173,6 +173,8 @@ export const DEVICE_ACTIONS: Record<DeviceActionName, Spec> = {
   "enable-wireless-debugging": { effect: "state-changing", needs: ["comet-hid"], removes: [], updateEngine: "any", otaWindow: "any", comet: "procedure" },
   // The Updater's own screen: check, Download/Install on the single offer, OK, then its Reboot button (AWAI-4332).
   "updater-install": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: ["wifi-adb"], updateEngine: "idle", otaWindow: "open", plan: wirelessDebuggingPlan },
+  // Agent access screen open/close/reopen verification, ADR-0093 redacted; never taps Turn on or Turn off (AWAI-4349, item 1328).
+  "verify-agent-access-pairing": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "idle", otaWindow: "any" },
 };
 
 // ------------------------------------------------------------------------------------------------ Functions
@@ -321,7 +323,7 @@ export function validateAction(action: string, runId: string, f: DeviceFacts, no
   }
   if (spec.otaWindow === "open" && f.otaWindowOpen !== true) reasons.push(`ota-window-not-open:${f.otaWindowOpen}`);
   // The Updater's WorkManager schedule lives in credential-encrypted storage: before the first unlock it has no job to run.
-  if ((action === "trigger-ota-check" || action === "updater-install") && f.userState !== "RUNNING_UNLOCKED") reasons.push(`user-not-unlocked:${f.userState}`);
+  if ((action === "trigger-ota-check" || action === "updater-install" || action === "verify-agent-access-pairing") && f.userState !== "RUNNING_UNLOCKED") reasons.push(`user-not-unlocked:${f.userState}`);
   if (spec.fleetKind && !RE.id.test(f.unitId)) reasons.push("no-fleet-unit");
 
   const remaining = paths.available.filter((k) => !spec.removes.includes(k));
@@ -398,7 +400,13 @@ export type DevicePort = {
   tap(endpoint: string, x: number, y: number): void;
   /** Closes the Updater's overflow menu (KEYCODE_BACK only). */
   back(endpoint: string): void;
+  /** Returns to Home (KEYCODE_HOME only). */
+  home(endpoint: string): void;
   sleep(ms: number): void;
+  /** Read-only redacted state of network.awai.agentaccess (no pairing codes, IPs, ports or serials). */
+  agentAccessState(endpoint: string, serialSha256: string): AgentAccessState;
+  /** Wakes the display, refuses if the keyguard is showing, and opens AgentAccessActivity. */
+  agentAccessOpen(endpoint: string): { ok: boolean; detail: string };
   /** `dumpsys user` state of user 0 (RUNNING_LOCKED, RUNNING_UNLOCKED, ...), read only. */
   userState(endpoint: string): { ok: boolean; state: string; detail: string };
   /** `dumpsys window` keyguard and screen state, read only. */
@@ -631,6 +639,218 @@ export function parseWindowState(text: string): Omit<WindowState, "ok" | "detail
 }
 
 
+export const AGENT_ACCESS_PACKAGE = "network.awai.agentaccess";
+export const AGENT_ACCESS_ACTIVITY = "network.awai.agentaccess/.AgentAccessActivity";
+export const AGENT_ACCESS_LEASE_SERVICE = "network.awai.agentaccess/.LeaseOverlayService";
+export const AGENT_ACCESS_SETTINGS_ACTION = "com.android.settings.action.EXTRA_SETTINGS";
+export const AGENT_ACCESS_PERMISSIONS = [
+  "MANAGE_DEBUGGING",
+  "WRITE_SECURE_SETTINGS",
+  "USE_EXACT_ALARM",
+  "HIDE_OVERLAY_WINDOWS",
+  "POST_NOTIFICATIONS",
+  "RECEIVE_BOOT_COMPLETED",
+] as const;
+
+export type AgentAccessStatusKind =
+  | "on-lease"
+  | "on-no-lease"
+  | "on-legacy-no-lease"
+  | "off"
+  | "paired"
+  | "no-network"
+  | "failed"
+  | "unknown";
+
+export type AgentAccessState = {
+  ok: boolean;
+  installed: boolean;
+  apkPath?: string;
+  versionCode?: string;
+  hasAgentAccessActivity: boolean;
+  hasLeaseOverlayService: boolean;
+  hasLeaseReceiver: boolean;
+  settingsTileResolves: boolean;
+  grantedPermissions: Record<string, boolean>;
+  adbWifiEnabled: boolean | "unknown";
+  developmentSettingsEnabled: boolean | "unknown";
+  leaseServiceRunning: boolean;
+  leaseActive: boolean;
+  overlayState?: string;
+  mdnsConnectPresent: boolean;
+  mdnsPairingPresent: boolean;
+  detail: string;
+};
+
+export type AgentAccessUiSummary = {
+  titlePresent: boolean;
+  statusKind: AgentAccessStatusKind;
+  leaseRemainingShown: boolean;
+  pairingCodeLabelPresent: boolean;
+  pairingCodePresent: boolean;
+  pairingCodeDigits: number;
+  pairingAddressFormatValid: boolean;
+  connectAddressFormatValid: boolean;
+  pairCommandFormatValid: boolean;
+  pairCommandMatchesCode: boolean;
+  connectCommandFormatValid: boolean;
+  pairingStarting: boolean;
+  pairingFailedOrUnavailable: boolean;
+  buttons: { close: boolean; notNow: boolean; turnOn: boolean; turnOff: boolean; newCode: boolean };
+};
+
+export type ParsedAgentAccessUi = {
+  summary: AgentAccessUiSummary;
+  closeButton?: { x: number; y: number };
+  /** In-memory only for open1 vs open2 comparison; never returned, logged, hashed or persisted (ADR-0093). */
+  rawCode?: string;
+  /** In-memory only for open1 vs open2 comparison; never returned, logged, hashed or persisted (ADR-0093). */
+  rawPairingPort?: string;
+};
+
+const AGENT_ACCESS_STRINGS = {
+  title: ["Agent access", "エージェントのアクセス"],
+  statusOn: ["On. Agents can pair with the code below.", "オン。下のコードでエージェントをペア設定できます。"],
+  statusOff: ["Off. No agent can connect.", "オフ。どのエージェントも接続できません。"],
+  statusPaired: ["An agent paired.", "エージェントがペア設定されました。"],
+  statusNoNetwork: ["Connect to Wi-Fi or Ethernet first.", "先に Wi-Fi か有線 LAN に接続してください。"],
+  statusFailed: ["Could not turn on agent access.", "エージェントのアクセスをオンにできませんでした。"],
+  statusOnNoLease: [
+    "On, with no time limit. Press Turn on to start a 30-minute session and show a pairing code.",
+    "オン (時間制限なし)。オンにする を押すと 30 分のアクセスを始めて、ペア設定コードを表示します。",
+  ],
+  leaseRemaining: [/^(?:Ends in \d+ min|あと \d+ 分で終了)$/],
+  pairingCodeLabel: ["Pairing code", "ペア設定コード"],
+  pairingStarting: ["Starting pairing…", "ペア設定を開始しています…"],
+  pairingFailedOrUnavailable: [
+    "Pairing did not complete. Press New code to try again.",
+    "Pairing could not start. Press New code to try again.",
+    "ペア設定できませんでした。新しいコード を押してやり直してください。",
+    "ペア設定を開始できませんでした。新しいコード を押してやり直してください。",
+  ],
+  close: ["Close", "閉じる"],
+  notNow: ["Not now", "今はしない"],
+  turnOn: ["Turn on", "オンにする"],
+  turnOff: ["Turn off and forget agents", "オフにしてエージェントを削除"],
+  newCode: ["New code", "新しいコード"],
+} as const;
+
+export function isValidIpv4Port(value: string): boolean {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):(\d{1,5})$/.exec(value.trim());
+  if (!m) return false;
+  for (let i = 1; i <= 4; i += 1) if (Number(m[i]) > 255) return false;
+  const port = Number(m[5]);
+  return port >= 1 && port <= 65535;
+}
+
+/** Parses package metadata for network.awai.agentaccess without exposing keys, codes or addresses. */
+export function parseAgentAccessPackage(pkgDump: string, pmPath: string, queryOut: string) {
+  const apkPath = /^package:(\S+)/m.exec(pmPath.trim())?.[1];
+  const installed = Boolean(apkPath) || pkgDump.includes(`Package [${AGENT_ACCESS_PACKAGE}]`);
+  const versionCode = /versionCode=(\d+)/.exec(pkgDump)?.[1];
+  const grantedPermissions: Record<string, boolean> = {};
+  for (const perm of AGENT_ACCESS_PERMISSIONS) {
+    grantedPermissions[perm] = new RegExp(`android\\.permission\\.${perm}:\\s*granted=true`).test(pkgDump);
+  }
+  return {
+    installed,
+    ...(apkPath ? { apkPath } : {}),
+    ...(versionCode ? { versionCode } : {}),
+    hasAgentAccessActivity: pkgDump.includes("AgentAccessActivity"),
+    hasLeaseOverlayService: pkgDump.includes("LeaseOverlayService"),
+    hasLeaseReceiver: pkgDump.includes("LeaseReceiver"),
+    settingsTileResolves: queryOut.includes(`${AGENT_ACCESS_PACKAGE}/.AgentAccessActivity`)
+      || queryOut.includes(`${AGENT_ACCESS_PACKAGE}/${AGENT_ACCESS_PACKAGE}.AgentAccessActivity`),
+    grantedPermissions,
+  };
+}
+
+/** Parses `dumpsys activity service network.awai.agentaccess/.LeaseOverlayService` (schema awai.agent-lease-readback.v1). */
+export function parseLeaseOverlayDump(dump: string): { serviceRunning: boolean; leaseActive: boolean; overlayState?: string; wirelessDebugging?: boolean } {
+  if (!dump.trim() || /No services match:/i.test(dump)) return { serviceRunning: false, leaseActive: false };
+  const serviceRunning = /ServiceRecord\{[^}]*LeaseOverlayService/.test(dump) || /schema=awai\.agent-lease-readback\.v1/.test(dump);
+  const leaseActive = /^leaseActive=true\s*$/m.test(dump);
+  const overlayState = /^overlay=([a-z0-9-]+)\s*$/m.exec(dump)?.[1];
+  const wd = /^wirelessDebugging=(\d+)\s*$/m.exec(dump)?.[1];
+  return {
+    serviceRunning,
+    leaseActive,
+    ...(overlayState ? { overlayState } : {}),
+    ...(wd !== undefined ? { wirelessDebugging: wd === "1" } : {}),
+  };
+}
+
+/** Parses AgentAccessActivity UI nodes (EN & JA) with ADR-0093 redaction; raw code/port stay in memory only. */
+export function parseAgentAccessUi(nodes: UiNode[]): ParsedAgentAccessUi {
+  const lines = nodes.flatMap((n) => n.text.split(/\r?\n/)).map((l) => l.trim()).filter(Boolean);
+  const hasAny = (list: readonly string[]) => lines.some((l) => list.includes(l));
+  const hasButton = (list: readonly string[]) => nodes.some((n) => list.includes(n.text.trim()) || list.includes(n.desc.trim()));
+  const closeNode = nodes.find((n) => (AGENT_ACCESS_STRINGS.close as readonly string[]).includes(n.text.trim()) || (AGENT_ACCESS_STRINGS.close as readonly string[]).includes(n.desc.trim()));
+
+  const titlePresent = hasAny(AGENT_ACCESS_STRINGS.title);
+  const leaseRemainingShown = lines.some((l) => AGENT_ACCESS_STRINGS.leaseRemaining.some((re) => re.test(l)));
+  let statusKind: AgentAccessStatusKind = "unknown";
+  if (hasAny(AGENT_ACCESS_STRINGS.statusOnNoLease)) statusKind = "on-no-lease";
+  else if (hasAny(AGENT_ACCESS_STRINGS.statusOn)) statusKind = leaseRemainingShown ? "on-lease" : "on-legacy-no-lease";
+  else if (hasAny(AGENT_ACCESS_STRINGS.statusOff)) statusKind = "off";
+  else if (hasAny(AGENT_ACCESS_STRINGS.statusPaired)) statusKind = "paired";
+  else if (hasAny(AGENT_ACCESS_STRINGS.statusNoNetwork)) statusKind = "no-network";
+  else if (hasAny(AGENT_ACCESS_STRINGS.statusFailed)) statusKind = "failed";
+
+  const rawCode = lines.find((l) => /^\d{6}$/.test(l));
+  let pairingAddressFormatValid = false;
+  let connectAddressFormatValid = false;
+  let pairCommandFormatValid = false;
+  let pairCommandMatchesCode = false;
+  let connectCommandFormatValid = false;
+  let rawPairingPort: string | undefined;
+
+  for (const line of lines) {
+    const pm = /^(?:Pairing address|ペア設定のアドレス):\s*(\S+)$/.exec(line);
+    if (pm && isValidIpv4Port(pm[1])) {
+      pairingAddressFormatValid = true;
+      rawPairingPort = pm[1].split(":")[1];
+    }
+    const cm = /^(?:Connect address|接続のアドレス):\s*(\S+)$/.exec(line);
+    if (cm && isValidIpv4Port(cm[1])) connectAddressFormatValid = true;
+    const pairCmd = /^adb pair (\S+) (\S+)$/.exec(line);
+    if (pairCmd && isValidIpv4Port(pairCmd[1]) && /^\d{6}$/.test(pairCmd[2])) {
+      pairCommandFormatValid = true;
+      if (rawCode !== undefined && pairCmd[2] === rawCode) pairCommandMatchesCode = true;
+    }
+    const connCmd = /^adb connect (\S+)$/.exec(line);
+    if (connCmd && isValidIpv4Port(connCmd[1])) connectCommandFormatValid = true;
+  }
+
+  return {
+    summary: {
+      titlePresent,
+      statusKind,
+      leaseRemainingShown,
+      pairingCodeLabelPresent: hasAny(AGENT_ACCESS_STRINGS.pairingCodeLabel),
+      pairingCodePresent: rawCode !== undefined,
+      pairingCodeDigits: rawCode ? rawCode.length : 0,
+      pairingAddressFormatValid,
+      connectAddressFormatValid,
+      pairCommandFormatValid,
+      pairCommandMatchesCode,
+      connectCommandFormatValid,
+      pairingStarting: hasAny(AGENT_ACCESS_STRINGS.pairingStarting),
+      pairingFailedOrUnavailable: hasAny(AGENT_ACCESS_STRINGS.pairingFailedOrUnavailable),
+      buttons: {
+        close: hasButton(AGENT_ACCESS_STRINGS.close),
+        notNow: hasButton(AGENT_ACCESS_STRINGS.notNow),
+        turnOn: hasButton(AGENT_ACCESS_STRINGS.turnOn),
+        turnOff: hasButton(AGENT_ACCESS_STRINGS.turnOff),
+        newCode: hasButton(AGENT_ACCESS_STRINGS.newCode),
+      },
+    },
+    ...(closeNode ? { closeButton: { x: closeNode.x, y: closeNode.y } } : {}),
+    ...(rawCode !== undefined ? { rawCode } : {}),
+    ...(rawPairingPort !== undefined ? { rawPairingPort } : {}),
+  };
+}
+
 /** The real port: fixed adb argument lists only (no shell strings). */
 export const adbPort: DevicePort = {
   adbConnect(endpoint) {
@@ -690,10 +910,13 @@ export const adbPort: DevicePort = {
   uiNodes(endpoint) {
     if (!RE.endpoint.test(endpoint)) return [];
     const file = "/data/local/tmp/awai-updater-ui.xml";
-    adb(["-s", endpoint, "shell", "uiautomator", "dump", file]);
-    const xml = adb(["-s", endpoint, "shell", "cat", file]);
-    adb(["-s", endpoint, "shell", "rm", "-f", file]);
-    return parseUiNodes(xml);
+    try {
+      adb(["-s", endpoint, "shell", "uiautomator", "dump", file]);
+      const xml = adb(["-s", endpoint, "shell", "cat", file]);
+      return parseUiNodes(xml);
+    } finally {
+      try { adb(["-s", endpoint, "shell", "rm", "-f", file]); } catch { /* ignore cleanup error */ }
+    }
   },
   tap(endpoint, x, y) {
     if (!RE.endpoint.test(endpoint) || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x > 10000 || y > 10000) throw new FleetError("INVALID_ARGUMENT", "tap");
@@ -703,8 +926,54 @@ export const adbPort: DevicePort = {
     if (!RE.endpoint.test(endpoint)) throw new FleetError("INVALID_ARGUMENT", "back");
     adb(["-s", endpoint, "shell", "input", "keyevent", "KEYCODE_BACK"]);
   },
+  home(endpoint) {
+    if (!RE.endpoint.test(endpoint)) throw new FleetError("INVALID_ARGUMENT", "home");
+    adb(["-s", endpoint, "shell", "input", "keyevent", "KEYCODE_HOME"]);
+  },
   sleep(ms) {
     pause(ms);
+  },
+  agentAccessState(endpoint, serialSha256) {
+    if (!RE.endpoint.test(endpoint)) {
+      return {
+        ok: false, installed: false, hasAgentAccessActivity: false, hasLeaseOverlayService: false, hasLeaseReceiver: false,
+        settingsTileResolves: false, grantedPermissions: {}, adbWifiEnabled: "unknown", developmentSettingsEnabled: "unknown",
+        leaseServiceRunning: false, leaseActive: false, mdnsConnectPresent: false, mdnsPairingPresent: false, detail: "endpoint",
+      };
+    }
+    const sh = (...args: string[]) => {
+      try { return adb(["-s", endpoint, "shell", ...args]); } catch { return ""; }
+    };
+    const pmPath = sh("pm", "path", AGENT_ACCESS_PACKAGE);
+    const pkgDump = sh("dumpsys", "package", AGENT_ACCESS_PACKAGE);
+    const queryOut = sh("cmd", "package", "query-activities", "--brief", "-a", AGENT_ACCESS_SETTINGS_ACTION);
+    const pkg = parseAgentAccessPackage(pkgDump, pmPath, queryOut);
+    const lease = parseLeaseOverlayDump(sh("dumpsys", "activity", "service", AGENT_ACCESS_LEASE_SERVICE));
+    const adbWifiRaw = sh("settings", "get", "global", "adb_wifi_enabled").trim();
+    const devRaw = sh("settings", "get", "global", "development_settings_enabled").trim();
+    const mdns = adbPort.mdnsServices();
+    const mdnsConnectPresent = mdnsSeesDevice(mdns, serialSha256);
+    const mdnsPairingPresent = Boolean(mdnsPairingEndpoint(mdns, serialSha256));
+    return {
+      ok: true,
+      ...pkg,
+      adbWifiEnabled: adbWifiRaw === "1" ? true : adbWifiRaw === "0" ? false : "unknown",
+      developmentSettingsEnabled: devRaw === "1" ? true : devRaw === "0" ? false : "unknown",
+      leaseServiceRunning: lease.serviceRunning,
+      leaseActive: lease.leaseActive,
+      ...(lease.overlayState ? { overlayState: lease.overlayState } : {}),
+      mdnsConnectPresent,
+      mdnsPairingPresent,
+      detail: `installed=${pkg.installed} tile=${pkg.settingsTileResolves} leaseActive=${lease.leaseActive} mdnsConnect=${mdnsConnectPresent} mdnsPairing=${mdnsPairingPresent}`,
+    };
+  },
+  agentAccessOpen(endpoint) {
+    if (!RE.endpoint.test(endpoint)) return { ok: false, detail: "endpoint" };
+    adb(["-s", endpoint, "shell", "input", "keyevent", "KEYCODE_WAKEUP"]);
+    const w = parseWindowState(adb(["-s", endpoint, "shell", "dumpsys", "window"], 60_000));
+    if (w.keyguardShowing !== false) return { ok: false, detail: `keyguard ${w.keyguardShowing}` };
+    const out = adb(["-s", endpoint, "shell", "am", "start", "-W", "-a", AGENT_ACCESS_SETTINGS_ACTION, "-n", AGENT_ACCESS_ACTIVITY]);
+    return { ok: !/Error:/i.test(out) && !/Exception/i.test(out), detail: "AgentAccessActivity open" };
   },
   triggerOtaCheck(endpoint) {
     const jobs = adbPort.updaterJobs(endpoint);
@@ -753,6 +1022,16 @@ export function mdnsEndpoint(lines: string[], serialSha256: string): string | un
   for (const l of lines) {
     const m = /^adb-([A-Za-z0-9]+)-\S*\s+_adb-tls-connect\._tcp\.?\s+(\S+)/.exec(l.trim());
     if (m && sha256(m[1]) === serialSha256 && RE.endpoint.test(m[2])) return m[2];
+  }
+  return undefined;
+}
+
+/** The pairing endpoint adb mDNS advertises for this device (serial compared by sha256 only). */
+export function mdnsPairingEndpoint(lines: string[], serialSha256: string): string | undefined {
+  if (!RE.sha256.test(serialSha256)) return undefined;
+  for (const l of lines) {
+    const m = /^adb-([A-Za-z0-9]+)-\S*\s+_adb-tls-pairing\._tcp\.?\s+(\S+)/.exec(l.trim());
+    if (m && sha256(m[1]) === serialSha256 && isValidIpv4Port(m[2])) return m[2];
   }
   return undefined;
 }
@@ -879,6 +1158,10 @@ async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: Devic
     case "updater-install": {
       const endpoint = endpointOf(f, ["wired-adb", "wifi-adb"]);
       return updaterInstall(ctx.port, endpoint, Number(params.expectBytes));
+    }
+    case "verify-agent-access-pairing": {
+      const endpoint = endpointOf(f, ["wired-adb", "wifi-adb"]);
+      return verifyAgentAccessPairing(ctx.port, endpoint, f.serialSha256);
     }
     case "trigger-ota-check": {
       // A hand-started run of the Updater's own periodic check: download, install and restart follow its unattended path.
@@ -1219,6 +1502,158 @@ export function updaterInstall(port: DevicePort, endpoint: string, expectBytes: 
   }
 }
 
+/**
+ * verify-agent-access-pairing (AWAI-4349, item 1328): opens Settings > System > Agent access twice, checks UI and
+ * mDNS pairing state with strict ADR-0093 redaction, closes cleanly and returns Home. Never taps "Turn off and forget
+ * agents" and never taps "Turn on" (both cause AgentLease.revoke() to unpair all agents, clear authorized keys and set
+ * adb_wifi_enabled=0, either immediately or when the 30-minute lease alarm fires).
+ */
+export function verifyAgentAccessPairing(
+  port: DevicePort,
+  endpoint: string,
+  serialSha256: string,
+  limits = { settleMs: 1500, pollMs: 1000, polls: 10 },
+): { ok: boolean; summary: string; evidence: Record<string, unknown> } {
+  const before = port.agentAccessState(endpoint, serialSha256);
+  if (!before.ok || !before.installed) {
+    return {
+      ok: false,
+      summary: `verify-agent-access-pairing: agent-access unavailable (ok=${before.ok} installed=${before.installed})`,
+      evidence: { before },
+    };
+  }
+  const win = port.windowState(endpoint);
+  if (win.keyguardShowing !== false) {
+    return {
+      ok: false,
+      summary: `verify-agent-access-pairing: keyguard ${win.keyguardShowing}; screen not unlocked`,
+      evidence: { before, window: { ok: win.ok, keyguardShowing: win.keyguardShowing, screenOn: win.screenOn } },
+    };
+  }
+
+  const readScreen = (): ParsedAgentAccessUi => {
+    let parsed = parseAgentAccessUi([]);
+    for (let i = 0; i < limits.polls; i += 1) {
+      let nodes: UiNode[] = [];
+      try { nodes = port.uiNodes(endpoint); } catch { nodes = []; }
+      parsed = parseAgentAccessUi(nodes);
+      const s = parsed.summary;
+      const ready = s.titlePresent && !s.pairingStarting
+        && !(s.statusKind === "on-lease" && !s.pairingCodePresent && !s.pairingFailedOrUnavailable);
+      if (ready) return parsed;
+      if (i + 1 < limits.polls) port.sleep(limits.pollMs);
+    }
+    return parsed;
+  };
+
+  const closeScreen = (parsed: ParsedAgentAccessUi) => {
+    if (parsed.closeButton) port.tap(endpoint, parsed.closeButton.x, parsed.closeButton.y);
+    else port.back(endpoint);
+    port.sleep(limits.settleMs);
+    let checkNodes: UiNode[] = [];
+    try { checkNodes = port.uiNodes(endpoint); } catch { checkNodes = []; }
+    if (parseAgentAccessUi(checkNodes).summary.titlePresent) {
+      port.back(endpoint);
+      port.sleep(limits.settleMs);
+    }
+    const mdns = port.mdnsServices();
+    return {
+      mdnsConnectPresent: mdnsSeesDevice(mdns, serialSha256),
+      mdnsPairingPresent: Boolean(mdnsPairingEndpoint(mdns, serialSha256)),
+    };
+  };
+
+  const openAndRead = () => {
+    const opened = port.agentAccessOpen(endpoint);
+    if (!opened.ok) return { opened, parsed: parseAgentAccessUi([]), mdnsConnectPresent: false, mdnsPairingPresent: false };
+    port.sleep(limits.settleMs);
+    const parsed = readScreen();
+    const mdns = port.mdnsServices();
+    return {
+      opened,
+      parsed,
+      mdnsConnectPresent: mdnsSeesDevice(mdns, serialSha256),
+      mdnsPairingPresent: Boolean(mdnsPairingEndpoint(mdns, serialSha256)),
+    };
+  };
+
+  const first = openAndRead();
+  if (!first.opened.ok) {
+    port.home(endpoint);
+    return {
+      ok: false,
+      summary: `verify-agent-access-pairing: open1 failed (${first.opened.detail})`,
+      evidence: { before, open1: first.opened },
+    };
+  }
+  const close1 = closeScreen(first.parsed);
+
+  const second = openAndRead();
+  if (!second.opened.ok) {
+    port.home(endpoint);
+    return {
+      ok: false,
+      summary: `verify-agent-access-pairing: open2 failed (${second.opened.detail})`,
+      evidence: { before, open1: first.parsed.summary, close1, open2: second.opened },
+    };
+  }
+  const close2 = closeScreen(second.parsed);
+  port.home(endpoint);
+  port.sleep(limits.settleMs);
+  const after = port.agentAccessState(endpoint, serialSha256);
+
+  // Compare codes and pairing ports strictly in memory; never persist or hash a 6-digit code (ADR-0093).
+  const bothCodes = first.parsed.rawCode !== undefined && second.parsed.rawCode !== undefined;
+  const codeChanged: boolean | null = bothCodes ? first.parsed.rawCode !== second.parsed.rawCode : null;
+  const bothPorts = first.parsed.rawPairingPort !== undefined && second.parsed.rawPairingPort !== undefined;
+  const pairingPortChanged: boolean | null = bothPorts ? first.parsed.rawPairingPort !== second.parsed.rawPairingPort : null;
+
+  const s1 = first.parsed.summary;
+  const s2 = second.parsed.summary;
+  const skippedForControlPathSafety = ["turn-off-and-forget-agents:immediate-wifi-adb-revoke"];
+  if (s1.statusKind === "on-no-lease" || !before.leaseActive) {
+    skippedForControlPathSafety.push("turn-on-consent:arms-30m-AgentLease-auto-revoke");
+  }
+
+  const commonOk = s1.titlePresent && s2.titlePresent
+    && s1.connectAddressFormatValid && s2.connectAddressFormatValid
+    && !close1.mdnsPairingPresent && close1.mdnsConnectPresent
+    && !close2.mdnsPairingPresent
+    && after.ok && after.adbWifiEnabled === true && after.mdnsConnectPresent && !after.mdnsPairingPresent
+    && after.leaseActive === before.leaseActive;
+
+  let modeOk = false;
+  if (s1.statusKind === "on-lease" && s2.statusKind === "on-lease") {
+    modeOk = s1.pairingCodePresent && s1.pairingCodeDigits === 6
+      && s1.pairingAddressFormatValid && s1.pairCommandFormatValid && s1.pairCommandMatchesCode
+      && s2.pairingCodePresent && s2.pairingCodeDigits === 6
+      && s2.pairingAddressFormatValid && s2.pairCommandFormatValid && s2.pairCommandMatchesCode
+      && codeChanged === true;
+  } else if (s1.statusKind === "on-no-lease" && s2.statusKind === "on-no-lease") {
+    modeOk = !s1.buttons.newCode && s1.buttons.turnOn && s1.buttons.close
+      && !s2.buttons.newCode && s2.buttons.turnOn && s2.buttons.close
+      && !s1.pairingCodePresent && !s2.pairingCodePresent;
+  }
+
+  const ok = commonOk && modeOk;
+  const wifiAdbOk = after.ok && after.adbWifiEnabled === true && after.mdnsConnectPresent && !after.mdnsPairingPresent;
+  const summary = `verify-agent-access-pairing: status=${s1.statusKind}/${s2.statusKind} digits=${s1.pairingCodeDigits}/${s2.pairingCodeDigits} pairingAddr=${s1.pairingAddressFormatValid}/${s2.pairingAddressFormatValid} connectAddr=${s1.connectAddressFormatValid}/${s2.connectAddressFormatValid} codeChanged=${codeChanged ?? "na"} pairingPortChanged=${pairingPortChanged ?? "na"} closeStoppedPairing=${!close1.mdnsPairingPresent && !close2.mdnsPairingPresent} wifiAdbOk=${wifiAdbOk} leaseBefore=${before.leaseActive} leaseAfter=${after.leaseActive} skipped=${skippedForControlPathSafety.join(",")}`;
+  const evidence = {
+    schema: "awai.agent-access-pairing-verify.v1",
+    before,
+    open1: { ui: s1, mdnsConnectPresent: first.mdnsConnectPresent, mdnsPairingPresent: first.mdnsPairingPresent },
+    close1,
+    open2: { ui: s2, mdnsConnectPresent: second.mdnsConnectPresent, mdnsPairingPresent: second.mdnsPairingPresent },
+    close2,
+    codeChanged,
+    pairingPortChanged,
+    after,
+    skippedForControlPathSafety,
+    redaction: "ADR-0093: no pairing code, code hash, IP, port or serial recorded",
+  };
+  return { ok, summary, evidence };
+}
+
 // ------------------------------------------------------------------------------------------- human steps
 
 export type ObservedSignal = { kind: HumanStepSignal; match: string; observedAt: string };
@@ -1364,6 +1799,10 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
       if (name === "adb-mdns") {
         const f = factsOf(writer, deviceId);
         return { seen: mdnsSeesDevice(ctx.port.mdnsServices(), f.serialSha256), endpoint: mdnsEndpoint(ctx.port.mdnsServices(), f.serialSha256) };
+      }
+      if (name === "agent-access-state") {
+        const f = factsOf(writer, deviceId);
+        return ctx.port.agentAccessState(endpointOf(f, ["wired-adb", "wifi-adb"]), f.serialSha256);
       }
       throw new FleetError("UNKNOWN_FUNCTION", String(name));
     }
