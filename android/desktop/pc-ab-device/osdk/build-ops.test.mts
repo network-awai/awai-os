@@ -299,6 +299,8 @@ test("a guarded recipe step gets the run receipt, and run-guard accepts only tha
   assert.equal(v.implementationSha256["standard-apps.lock"],hex("{}"));
   for(const f of ["session-apk.mts","session-publishers.mts","session-versions.mts"])
     assert.ok(v.implementationSha256["android/agent-home/design/"+f]);
+  for(const file of ["apps/murakumo/scripts/verify-native-pins.py","apps/murakumo/native-pins.json"])
+    assert.equal(v.implementationSha256[file],hex(readFileSync(path.join(REPO_ROOT,file),"utf8")));
   assert.equal(v.decision, "allow-execute");
   const r = await execute(c, v.runId, v.receipt, "AWAI-1336");
   assert.equal(r.state, "done");

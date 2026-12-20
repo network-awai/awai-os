@@ -13,7 +13,8 @@
 
 import {fileURLToPath} from "node:url";
 const apkInspector="android/agent-home/design/session-apk.mts";
-const inspectorSources=["android/agent-home/design/session-publishers.mts","android/agent-home/design/session-versions.mts"];
+const modelInputs=["apps/murakumo/scripts/verify-native-pins.py","apps/murakumo/native-pins.json"];
+const inspectorSources=["android/agent-home/design/session-publishers.mts","android/agent-home/design/session-versions.mts",...modelInputs];
 const abi={re:/^(x86_64|arm64-v8a)$/,required:true};
 
 export type RecipeParam = { re: RegExp; required?: boolean; default?: string; doc?: string };
@@ -328,7 +329,7 @@ export function guardedStep(steps: Step[], params: Record<string, string>): { pr
 /** Repo files a recipe names (their digests go into the receipt). */
 export function recipeFiles(steps: Step[]): string[] {
   const out = new Set<string>();
-  const walk = (tokens: Token[]) => tokens.forEach((t) => (typeof t === "string" ? /^(android|ci|dapps|otehon)\/[A-Za-z0-9._/-]+\.[a-z]+$/.test(t) && out.add(t) : walk(t.argv)));
+  const walk = (tokens: Token[]) => tokens.forEach((t) => (typeof t === "string" ? (modelInputs.includes(t) || /^(android|ci|dapps|otehon)\/[A-Za-z0-9._/-]+\.[a-z]+$/.test(t)) && out.add(t) : walk(t.argv)));
   steps.forEach((s) => { walk(s.argv); walk(s.inputs ?? []); });
   return [...out].sort();
 }

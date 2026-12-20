@@ -103,7 +103,25 @@ test("the launcher's MAIN, HOME and DEFAULT must be on the same activity filter"
 import {mkdtempSync,writeFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {inspectLock} from "../design/session-apk.mts";
+import {execFileSync} from "node:child_process";
+import {mkdirSync} from "node:fs";
+import {inspectLock,modelEngineIssues} from "../design/session-apk.mts";
+
+test("a declared ABI with only a wrapper cannot provide local inference",()=>{
+  const dir=mkdtempSync(join(tmpdir(),"session-native-"));
+  try {
+    const apk=join(dir,"model.apk");
+    assert.deepEqual(modelEngineIssues(apk),["model-engine-unverified"]);
+    for(const abi of ["x86_64","arm64-v8a"]){
+      const folder="lib/"+abi;
+      mkdirSync(join(dir,folder),{recursive:true});
+      const wrapper=folder+"/libmurakumo_app_lib.so";
+      writeFileSync(join(dir,wrapper),"wrapper");
+      execFileSync("zip",["-q",abi+".apk",wrapper],{cwd:dir});
+      assert.deepEqual(modelEngineIssues(join(dir,abi+".apk")),["model-engine-mismatch"]);
+    }
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
 test("a launcher-only lock is scoped, never proof of inference. Old or incomplete Itonami cannot opt out",async()=>{
   const dir=mkdtempSync(join(tmpdir(),"session-lock-"));
   try {

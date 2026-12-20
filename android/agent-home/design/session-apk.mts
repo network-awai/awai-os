@@ -3,7 +3,8 @@
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { publishers } from "./session-publishers.mts";
@@ -241,6 +242,18 @@ export async function inspectDex(tools:string,apk:string,check:(lines:AsyncItera
   }
 }
 
+// An APK can advertise an ABI with the Tauri wrapper alone. Use the same
+// text-engine pins and ELF import policy as Murakumo's release check.
+export function modelEngineIssues(apk:string){
+  const verifier=fileURLToPath(new URL("../../../apps/murakumo/scripts/verify-native-pins.py",import.meta.url));
+  const result=spawnSync("python3",["-I",verifier,"--apk",apk],{
+    encoding:"utf8",timeout:120000,maxBuffer:1024*1024,stdio:["ignore","pipe","ignore"]
+  });
+  if(result.error || result.signal) return ["model-engine-unverified"];
+  if(result.status===0 && result.stdout.trimEnd().endsWith("native pins: all pinned libraries match")) return [];
+  return [result.status===1 && /^FAIL /m.test(result.stdout) ? "model-engine-mismatch" : "model-engine-unverified"];
+}
+
 export async function inspectApk(role:Role,apk:string,tools:string,abi:Abi){
   if(!roles.includes(role) || !["x86_64","arm64-v8a"].includes(abi)) throw Error("unknown role or ABI");
   if(!isAbsolute(apk) || !isAbsolute(tools) || !statSync(apk).isFile()) throw Error("absolute paths required");
@@ -261,6 +274,8 @@ export async function inspectApk(role:Role,apk:string,tools:string,abi:Abi){
       .matchAll(/^Signer #\d+ certificate SHA-256 digest: ([a-f0-9]{64})\s*$/gm),m=>m[1]);
     if(certs.length!==1 || certs[0]!==publishers[role][2]) issues.push("publisher");
   } catch { issues.push("signature-unverified"); }
+  if(role==="model" && !issues.includes("publisher") && !issues.includes("signature-unverified"))
+    issues.push(...modelEngineIssues(apk));
   if(sha(apk)!==digest) issues.push("input-changed");
   return {role,abi,abis,sha256:digest,versionCode:Number(v?.[2]??0),issues,compatible:issues.length===0};
 }
