@@ -10,7 +10,7 @@ import { test } from "node:test";
 import {
   CONTROL_PATH_KINDS, DEVICE_ACTION_NAMES, DEVICE_FUNCTION_NAMES, HUMAN_STEP_SIGNALS, RELOCATE_DONE_STEP,
   UPDATER_CHECK_WORKER, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, updaterServiceForeground, deviceState, execute, factsOf, humanNext,
-  mdnsSeesDevice, otaWindowOpenAt, parseDfKib, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, updaterInstall, updaterUiStep, workDelayed, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
+  isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAgentAccessPackage, parseAgentAccessUi, parseDfKib, parseLeaseOverlayDump, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, updaterInstall, updaterUiStep, verifyAgentAccessPairing, workDelayed, type AgentAccessState, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
 } from "./device-ops.mts";
 import { FleetError, Journal, PXE_PROGRAM, act, main as fleetMain, runOperation, type Gate, type HostRunner, type Writer } from "./fleet-ops.mts";
@@ -56,7 +56,16 @@ const port = (log: string[], mdns: string[] = []): DevicePort => ({
   updaterOpen: () => ({ ok: true, detail: "open" }),
   uiNodes: () => [],
   tap: () => {},
+  back: () => {},
+  home: () => {},
   sleep: () => {},
+  agentAccessState: () => ({
+    ok: true, installed: true, hasAgentAccessActivity: true, hasLeaseOverlayService: true, hasLeaseReceiver: true,
+    settingsTileResolves: true, grantedPermissions: { MANAGE_DEBUGGING: true, WRITE_SECURE_SETTINGS: true },
+    adbWifiEnabled: true, developmentSettingsEnabled: true, leaseServiceRunning: false, leaseActive: false,
+    mdnsConnectPresent: true, mdnsPairingPresent: false, detail: "installed=true",
+  }),
+  agentAccessOpen: () => ({ ok: true, detail: "open" }),
   userState: () => ({ ok: true, state: "RUNNING_UNLOCKED", detail: "user 0 RUNNING_UNLOCKED" }),
   windowState: () => ({ ok: true, keyguardShowing: true, screenOn: true, detail: "keyguard true screen true" }),
   inputKey: (e, k) => (log.push(`keyevent ${k}`), { ok: true, detail: `keyevent ${k}` }),
@@ -694,4 +703,197 @@ test("device procedures include the generic standard-app local-vm install, launc
   assert.ok(run?.parameters.has("actionName"));
   assert.ok(run?.parameters.has("mode"));
   assert.ok(run?.parameters.has("validateReceiptDigest"));
+});
+
+test("agent-access helpers: IPv4:port, pairing mDNS, package dump and lease overlay dump", () => {
+  assert.equal(isValidIpv4Port("192.0.2.10:38865"), true);
+  assert.equal(isValidIpv4Port("256.0.2.10:38865"), false);
+  assert.equal(isValidIpv4Port("192.0.2.10:0"), false);
+  assert.equal(isValidIpv4Port("192.0.2.10:65536"), false);
+
+  const mdns = [
+    `adb-${SERIAL}-abc _adb-tls-connect._tcp. 192.0.2.10:38865`,
+    `adb-${SERIAL}-xyz _adb-tls-pairing._tcp. 192.0.2.10:41234`,
+  ];
+  assert.equal(mdnsPairingEndpoint(mdns, sha(SERIAL)), "192.0.2.10:41234");
+  assert.equal(mdnsPairingEndpoint(mdns, sha("OTHER")), undefined);
+
+  const pkgDump = `
+    Package [network.awai.agentaccess] (deadbeef):
+      versionCode=37 minSdk=37
+      network.awai.agentaccess/.AgentAccessActivity
+      network.awai.agentaccess/.LeaseOverlayService
+      network.awai.agentaccess/.LeaseReceiver
+      android.permission.MANAGE_DEBUGGING: granted=true
+      android.permission.WRITE_SECURE_SETTINGS: granted=true
+      android.permission.USE_EXACT_ALARM: granted=true
+      android.permission.HIDE_OVERLAY_WINDOWS: granted=true
+      android.permission.POST_NOTIFICATIONS: granted=true, flags=[USER_SET]
+      android.permission.RECEIVE_BOOT_COMPLETED: granted=true
+  `;
+  const pkg = parseAgentAccessPackage(pkgDump, "package:/system_ext/priv-app/AwaiAgentAccess/AwaiAgentAccess.apk\n", "network.awai.agentaccess/.AgentAccessActivity\n");
+  assert.equal(pkg.installed, true);
+  assert.equal(pkg.versionCode, "37");
+  assert.equal(pkg.hasAgentAccessActivity, true);
+  assert.equal(pkg.hasLeaseOverlayService, true);
+  assert.equal(pkg.hasLeaseReceiver, true);
+  assert.equal(pkg.settingsTileResolves, true);
+  assert.equal(pkg.grantedPermissions.MANAGE_DEBUGGING, true);
+  assert.equal(pkg.grantedPermissions.POST_NOTIFICATIONS, true);
+
+  assert.deepEqual(parseLeaseOverlayDump("No services match: network.awai.agentaccess/.LeaseOverlayService\n"), { serviceRunning: false, leaseActive: false });
+  assert.deepEqual(
+    parseLeaseOverlayDump("ServiceRecord{123 u0 network.awai.agentaccess/.LeaseOverlayService}\nschema=awai.agent-lease-readback.v1\nleaseActive=true\noverlay=hidden-consent-visible\nwirelessDebugging=1\n"),
+    { serviceRunning: true, leaseActive: true, overlayState: "hidden-consent-visible", wirelessDebugging: true },
+  );
+});
+
+test("verify-agent-access-pairing validation requires unlocked user, idle update_engine and confirmed adb", async () => {
+  const locked = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_LOCKED" });
+  assert.ok(validateAction("verify-agent-access-pairing", "aa-1", factsOf(locked, DEVICE), at(1), "VALIDATE_ONLY").reasons.includes("user-not-unlocked:RUNNING_LOCKED"));
+  const busy = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED", updateEngineStatus: "UPDATE_STATUS_DOWNLOADING" });
+  assert.ok(validateAction("verify-agent-access-pairing", "aa-2", factsOf(busy, DEVICE), at(1), "VALIDATE_ONLY").reasons.includes("update-engine-not-idle:UPDATE_STATUS_DOWNLOADING"));
+  const stale = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+  assert.ok(validateAction("verify-agent-access-pairing", "aa-3", factsOf(stale, DEVICE), at(45), "VALIDATE_ONLY").reasons.includes("stale-control-path:wifi-adb"));
+  const ok = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+  const v = validateAction("verify-agent-access-pairing", "aa-4", factsOf(ok, DEVICE), at(1), "VALIDATE_ONLY");
+  assert.equal(v.decision, "allow-validate-only");
+  assert.deepEqual(v.remainingControlPaths, ["wifi-adb"]);
+});
+
+test("verify-agent-access-pairing verifies active lease pairing codes in EN & JA and redacts secrets (ADR-0093)", () => {
+  for (const locale of ["en", "ja"] as const) {
+    const code1 = "123456";
+    const code2 = "654321";
+    const ip = "192.0.2.42";
+    const state = (pairing: boolean, leaseActive = true): AgentAccessState => ({
+      ok: true, installed: true, hasAgentAccessActivity: true, hasLeaseOverlayService: true, hasLeaseReceiver: true,
+      settingsTileResolves: true, grantedPermissions: { MANAGE_DEBUGGING: true }, adbWifiEnabled: true, developmentSettingsEnabled: true,
+      leaseServiceRunning: leaseActive, leaseActive, mdnsConnectPresent: true, mdnsPairingPresent: pairing, detail: "ok",
+    });
+    const screen = (code: string, pport: string): UiNode[] => locale === "en" ? [
+      { text: "Agent access", desc: "", x: 100, y: 50 },
+      { text: "On. Agents can pair with the code below.\nEnds in 29 min", desc: "", x: 100, y: 120 },
+      { text: "Pairing code", desc: "", x: 100, y: 180 },
+      { text: code, desc: code.split("").join(" "), x: 100, y: 240 },
+      { text: `Pairing address: ${ip}:${pport}\nConnect address: ${ip}:38865\n\nadb pair ${ip}:${pport} ${code}\nadb connect ${ip}:38865`, desc: "", x: 100, y: 320 },
+      { text: "Close", desc: "", x: 200, y: 400 },
+      { text: "Turn off and forget agents", desc: "", x: 400, y: 400 },
+      { text: "New code", desc: "", x: 600, y: 400 },
+      { text: "Turn on", desc: "", x: 800, y: 400 },
+    ] : [
+      { text: "エージェントのアクセス", desc: "", x: 100, y: 50 },
+      { text: "オン。下のコードでエージェントをペア設定できます。\nあと 29 分で終了", desc: "", x: 100, y: 120 },
+      { text: "ペア設定コード", desc: "", x: 100, y: 180 },
+      { text: code, desc: code.split("").join(" "), x: 100, y: 240 },
+      { text: `ペア設定のアドレス: ${ip}:${pport}\n接続のアドレス: ${ip}:38865\n\nadb pair ${ip}:${pport} ${code}\nadb connect ${ip}:38865`, desc: "", x: 100, y: 320 },
+      { text: "閉じる", desc: "", x: 200, y: 400 },
+      { text: "オフにしてエージェントを削除", desc: "", x: 400, y: 400 },
+      { text: "新しいコード", desc: "", x: 600, y: 400 },
+      { text: "オンにする", desc: "", x: 800, y: 400 },
+    ];
+    let phase = 0;
+    const taps: string[] = [];
+    let homed = false;
+    let pairingOpen = false;
+    const fake: DevicePort = {
+      ...port([]),
+      agentAccessState: () => state(pairingOpen, true),
+      windowState: () => ({ ok: true, keyguardShowing: false, screenOn: true, detail: "keyguard false screen true" }),
+      agentAccessOpen: () => { phase += 1; pairingOpen = true; return { ok: true, detail: "open" }; },
+      uiNodes: () => (!pairingOpen ? [] : phase === 1 ? screen(code1, "40001") : screen(code2, "40002")),
+      tap: (_e, x, y) => { taps.push(`${x},${y}`); if (x === 200) pairingOpen = false; },
+      back: () => { pairingOpen = false; },
+      home: () => { homed = true; },
+      mdnsServices: () => [
+        `adb-${SERIAL}-c _adb-tls-connect._tcp. ${ip}:38865`,
+        ...(pairingOpen ? [`adb-${SERIAL}-p _adb-tls-pairing._tcp. ${ip}:${phase === 1 ? "40001" : "40002"}`] : []),
+      ],
+    };
+    const r = verifyAgentAccessPairing(fake, `${ip}:38865`, sha(SERIAL), { settleMs: 0, pollMs: 0, polls: 3 });
+    assert.equal(r.ok, true, locale);
+    assert.equal(r.evidence.codeChanged, true, locale);
+    assert.equal(r.evidence.pairingPortChanged, true, locale);
+    assert.deepEqual(taps, ["200,400", "200,400"], locale);
+    assert.equal(homed, true, locale);
+    const serialized = JSON.stringify(r);
+    for (const secret of [code1, code2, ip, "40001", "40002", "38865", SERIAL]) {
+      assert.equal(serialized.includes(secret), false, `${locale} leaked ${secret}`);
+    }
+    assert.match(r.summary, /digits=6\/6 pairingAddr=true\/true connectAddr=true\/true codeChanged=true/);
+  }
+});
+
+test("verify-agent-access-pairing handles on-no-lease safely without tapping Turn on or Turn off (EN & JA)", () => {
+  for (const locale of ["en", "ja"] as const) {
+    const ip = "192.0.2.42";
+    const screen = (): UiNode[] => locale === "en" ? [
+      { text: "Agent access", desc: "", x: 100, y: 50 },
+      { text: "On, with no time limit. Press Turn on to start a 30-minute session and show a pairing code.", desc: "", x: 100, y: 120 },
+      { text: `Connect address: ${ip}:38865`, desc: "", x: 100, y: 200 },
+      { text: "Close", desc: "", x: 200, y: 400 },
+      { text: "Turn off and forget agents", desc: "", x: 400, y: 400 },
+      { text: "Turn on", desc: "", x: 800, y: 400 },
+    ] : [
+      { text: "エージェントのアクセス", desc: "", x: 100, y: 50 },
+      { text: "オン (時間制限なし)。オンにする を押すと 30 分のアクセスを始めて、ペア設定コードを表示します。", desc: "", x: 100, y: 120 },
+      { text: `接続のアドレス: ${ip}:38865`, desc: "", x: 100, y: 200 },
+      { text: "閉じる", desc: "", x: 200, y: 400 },
+      { text: "オフにしてエージェントを削除", desc: "", x: 400, y: 400 },
+      { text: "オンにする", desc: "", x: 800, y: 400 },
+    ];
+    let open = false;
+    const taps: string[] = [];
+    const fake: DevicePort = {
+      ...port([]),
+      windowState: () => ({ ok: true, keyguardShowing: false, screenOn: true, detail: "keyguard false screen true" }),
+      agentAccessOpen: () => { open = true; return { ok: true, detail: "open" }; },
+      uiNodes: () => (open ? screen() : []),
+      tap: (_e, x, y) => { taps.push(`${x},${y}`); if (x === 200) open = false; },
+      mdnsServices: () => [`adb-${SERIAL}-c _adb-tls-connect._tcp. ${ip}:38865`],
+    };
+    const r = verifyAgentAccessPairing(fake, `${ip}:38865`, sha(SERIAL), { settleMs: 0, pollMs: 0, polls: 2 });
+    assert.equal(r.ok, true, locale);
+    assert.equal(r.evidence.codeChanged, null, locale);
+    assert.deepEqual(taps, ["200,400", "200,400"], locale);
+    const skipped = r.evidence.skippedForControlPathSafety as string[];
+    assert.ok(skipped.some((s) => s.includes("turn-off")), locale);
+    assert.ok(skipped.some((s) => s.includes("turn-on")), locale);
+    assert.equal(JSON.stringify(r).includes(ip), false, locale);
+    assert.equal(JSON.stringify(r).includes("38865"), false, locale);
+  }
+});
+
+test("verify-agent-access-pairing refuses locked keyguard and fails on legacy pre-#1233 screen", () => {
+  const locked = verifyAgentAccessPairing({
+    ...port([]),
+    windowState: () => ({ ok: true, keyguardShowing: true, screenOn: true, detail: "keyguard true screen true" }),
+  }, "192.0.2.42:38865", sha(SERIAL), { settleMs: 0, pollMs: 0, polls: 1 });
+  assert.equal(locked.ok, false);
+  assert.match(locked.summary, /keyguard true/);
+
+  let open = false;
+  const legacyUi = parseAgentAccessUi([
+    { text: "Agent access", desc: "", x: 100, y: 50 },
+    { text: "On. Agents can pair with the code below.", desc: "", x: 100, y: 120 },
+    { text: "Connect address: 192.0.2.42:38865", desc: "", x: 100, y: 200 },
+    { text: "Close", desc: "", x: 200, y: 400 },
+    { text: "Turn on", desc: "", x: 800, y: 400 },
+  ]);
+  assert.equal(legacyUi.summary.statusKind, "on-legacy-no-lease");
+  const legacy = verifyAgentAccessPairing({
+    ...port([]),
+    windowState: () => ({ ok: true, keyguardShowing: false, screenOn: true, detail: "keyguard false screen true" }),
+    agentAccessOpen: () => { open = true; return { ok: true, detail: "open" }; },
+    uiNodes: () => (open ? [
+      { text: "Agent access", desc: "", x: 100, y: 50 },
+      { text: "On. Agents can pair with the code below.", desc: "", x: 100, y: 120 },
+      { text: "Connect address: 192.0.2.42:38865", desc: "", x: 100, y: 200 },
+      { text: "Close", desc: "", x: 200, y: 400 },
+    ] : []),
+    tap: (_e, x) => { if (x === 200) open = false; },
+    mdnsServices: () => [`adb-${SERIAL}-c _adb-tls-connect._tcp. 192.0.2.42:38865`],
+  }, "192.0.2.42:38865", sha(SERIAL), { settleMs: 0, pollMs: 0, polls: 1 });
+  assert.equal(legacy.ok, false);
+  assert.match(legacy.summary, /status=on-legacy-no-lease\/on-legacy-no-lease/);
 });
