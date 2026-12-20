@@ -83,8 +83,8 @@ final class StoreScrollReview extends ResultReceiver {
                 if (batch.edge()) label=ja ? (direction==1?"末尾まで移動":"先頭まで移動")
                     : (direction==1?"Scroll to end":"Scroll to start");
                 else label=ja ? (direction==1?"下へ":"上へ")+batch.count+"回スクロール" : label+" "+batch.count+" times";
-                message=ja ? "この一覧だけを動かします。移動ごとに位置を元の会話に返します。途中で「停止」を押せます。"
-                           : "Only this list will move. Each position goes back to your chat. Tap Stop to interrupt.";
+                message=ja ? "この一覧だけを動かし、移動ごとに位置を元の会話に返します。画面に触れるかホイールを回すと停止します。最初のタッチでは項目を開きません。"
+                           : "Only this list will move. Each position goes back to your chat. Touch the screen or scroll to stop. The first touch won't open an item.";
             }
             dialog = new AlertDialog.Builder(activity)
                 .setTitle("Manimani · Awai Store")
@@ -169,6 +169,13 @@ final class StoreScrollReview extends ResultReceiver {
             }
         }));
         reply.send(prior==null?1:3,request);
+    }
+
+    boolean takeOver() {
+        // The approval dialog itself takes focus before the sequence is accepted.
+        if (closed || !accepted || batch == null) return false;
+        finish(-2, null);
+        return true;
     }
 
     void close() { finish(-1, null); }

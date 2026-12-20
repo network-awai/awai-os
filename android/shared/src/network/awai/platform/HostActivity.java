@@ -83,7 +83,23 @@ public abstract class HostActivity extends Activity {
             receiver.send(Activity.RESULT_OK, storeReview.channel());
         } else receiver.send(Activity.RESULT_OK, null);
     }
+    // Removing Stop on DOWN must not let the same gesture select the item underneath.
+    private boolean consumingStoreStop;
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            consumingStoreStop = storeReview != null && storeReview.takeOver();
+        }
+        if (!consumingStoreStop) return super.dispatchTouchEvent(event);
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) consumingStoreStop = false;
+        return true;
+    }
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_SCROLL && storeReview != null && storeReview.takeOver()) return true;
+        return super.dispatchGenericMotionEvent(event);
+    }
     @Override public void onWindowFocusChanged(boolean focused) {
+        if (!focused && storeReview != null) storeReview.takeOver();
         super.onWindowFocusChanged(focused);
         if (focused && launchReceipt != null && web != null) web.post(this::receiptIfVisible);
     }

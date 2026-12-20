@@ -3470,6 +3470,25 @@ test("a foreground sequence requires an explicit capability and one exact Store 
   assert.ok(single.send("approve") && single.send("moved",[60,0,100]));
 });
 
+test("Store takeover ends counted and edge grants even with a continuation in flight",()=>{
+  for(const goal of [3,"end"] as const) for(const stage of ["waiting","approved","progress","granted"]){
+    const {s,move,review,send}=storeFlow("下","store-sequence-foreground",goal);
+    const moved=stage==="progress" || stage==="granted";
+    if(stage!=="waiting") assert.ok(send("approve"));
+    if(moved) assert.ok(send("progress",[1,0,75,100]));
+    if(stage==="granted") assert.ok(send("continue",1));
+    assert.equal(send("stopped"),false);
+    assert.ok(review.finished);
+    assert.equal(move.state,stage==="waiting"?"expired":"stopped");
+    const count=s.turns.length;
+    for(const phase of ["approve","continue","progress","moved","stopped"])
+      assert.equal(send(phase,phase==="continue"?1:phase==="progress" || phase==="moved"?[2,75,150,100]:null),false);
+    assert.equal(s.turns.length,count);
+    assert.equal(project([s]).HomeScreenMovement.length,moved?1:0);
+    assert.equal(project([s]).HomeActionPlan[0].state,"stopped");
+  }
+});
+
 test("Store cannot continue on stale, stopped, denied, excessive, interrupted or discontinuous evidence",()=>{
   for(const scenario of ["early","denied","stopped","lost","other","changed","expired","repeat","gap","short","over","closed","wrong-index","no-check","duplicate-check"]){
     const {s,move,review,send}=storeFlow("上","store-sequence-foreground",3);
