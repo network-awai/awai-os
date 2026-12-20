@@ -2755,3 +2755,114 @@ test("exchange preview and wire excerpts agree on Unicode boundaries and reject 
   assert.equal(JSON.parse(bundle.prompt.split("\n")[1]).資料A,"前の質問　"+"🌏".repeat(800));
   assert.equal(contextBundle(s,pair,"続".repeat(220)),null);
 });
+
+import {startTopic,topicSources,topicBundle,trackTopic,type Topic} from "../src/topic.ts";
+function conversationTopic(){
+  const original=create("chat");
+  original.turns.push({by:"me",text:"集合は西口"},{by:"assistant",text:"西口ですね。"},
+    {by:"me",text:"別件"},{by:"assistant",text:"別の予定"});
+  const s=restore(snapshot(original),"live")!;
+  return {s,topic:startTopic(s,s,1)!};
+}
+function followTopic(topic:Topic,question:string) {
+  const s=topic.owner;
+  const bundle=topicBundle(s,topic,question)!;
+  assert.deepEqual(bundle.quotes,topicSources(s,topic)!.quotes);
+  beginPlan(s,question);
+  const request=deviceRequest(s,"context",bundle.prompt,()=>{});
+  s.citations.push(...bundle.uses.map(use=>({...use,stepId:request.record.stepId})));
+  const advance=trackTopic(topic,request.record,s.turns.at(-1)!)!;
+  return {bundle,request,advance};
+}
+test("one selected topic carries the anchor and latest reviewed pair across three questions, with text-free OSDK links",async()=>{
+  const {s,topic}=conversationTopic();
+  let current=topic;
+  for (const [index,question] of ["何時？","その後は？","集合場所は？"].entries()){
+    const {bundle,request,advance}=followTopic(current,question);
+    const content=JSON.parse(bundle.prompt.split("\n")[1]);
+    assert.equal(content.質問,question);
+    assert.equal(content[index===0?"引用":"資料A"],"話題の起点\nあなた　集合は西口\nManimani　西口ですね。");
+    assert.equal(content.資料B,index===0?undefined:index===1?"直前のやりとり\nあなた　何時？\nManimani　朝9時":"直前のやりとり\nあなた　その後は？\nManimani　昼食");
+    assert.doesNotMatch(bundle.prompt,/別件|別の予定/);
+    if(index===2) assert.doesNotMatch(bundle.prompt,/朝9時/);
+    assert.equal(request.resolve("other","無関係",generated,"reviewed"),false);
+    assert.equal(advance(s,current),current);
+    assert.ok(request.resolve(request.id,["朝9時","昼食","OPEN Reader"][index],generated,"reviewed"));
+    current=advance(s,current)!;
+    assert.equal(current.latest!.i,5+2*index);
+    assert.equal(advance(s,current),current);
+  }
+  assert.deepEqual(s.steps.map(r=>r.operation),["context","context","context"]);
+  assert.equal(s.assets.length,0);
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+  const rows=(await client(HomeContextUse).fetchPage()).data;
+  assert.deepEqual(rows.map(x=>[x.exchangeRole,x.sourceId,x.kind]),[
+    ["anchor","0-1","exchange"],["anchor","0-1","exchange"],["latest","4-5","exchange"],
+    ["anchor","0-1","exchange"],["latest","6-7","exchange"]]);
+  assert.doesNotMatch(JSON.stringify(rows),/西口|朝9時|OPEN/);
+  const copy=restore(snapshot(s),s.sessionId)!;
+  assert.deepEqual(copy.citations,[]);
+  assert.equal(startTopic(s,copy,1),undefined);
+  assert.equal(topicBundle(copy,current,"次"),null);
+});
+test("stopping, switching, declined requests, missing receipts and intervening turns cannot advance the topic",()=>{
+  for(const mode of ["stop","switch","reselect","decline","metadata","review","interleaved","edit","empty","error","zero"]){
+    const {s,topic}=conversationTopic();
+    const {request,advance}=followTopic(topic,"次は？");
+    if(mode==="interleaved") s.turns.push({by:"assistant",text:"関係ない通知"});
+    if(mode==="edit") s.turns.at(-1)!.text="changed";
+    if(mode==="decline" || mode==="error") request.resolve(request.id,null,{outcome:mode==="error"?"timeout":"not-sent"});
+    else request.resolve(request.id,mode==="empty"?" ":"応答",mode==="metadata"?undefined:mode==="zero"?{...generated,tokens:0}:generated,mode==="review"?undefined:"reviewed");
+    const active=mode==="switch"?create(s.sessionId):s;
+    const current=mode==="stop"?undefined:mode==="reselect"?startTopic(s,s,3):topic;
+    assert.equal(advance(active,current),current,mode);
+  }
+});
+test("topic excerpts reflect wire text, reject stale sources and stay inside native review limits",()=>{
+  const {s}=conversationTopic();
+  s.turns[0].text="🌏".repeat(900);
+  s.turns[1].text="長".repeat(900);
+  const topic=startTopic(s,s,1)!;
+  const {bundle,request,advance}=followTopic(topic,"短く");
+  assert.equal(bundle.quotes[0].excerpt,true);
+  assert.equal(bundle.quotes[0].perSpeakerLimit,540);
+  assert.equal(JSON.parse(bundle.prompt.split("\n")[1]).引用,bundle.quotes[0].text);
+  assert.ok(request.resolve(request.id,"回答",generated,"reviewed"));
+  const next=advance(s,topic)!;
+  const again=topicBundle(s,next,"それで")!;
+  assert.equal(again.quotes[0].perSpeakerLimit,330);
+  assert.equal(JSON.parse(again.prompt.split("\n")[1]).資料A,again.quotes[0].text);
+  assert.equal(topicBundle(s,next,"🌏".repeat(1200)),null);
+  assert.equal(topicBundle(s,next," "),null);
+  s.turns[5]={...s.turns[5]};
+  assert.equal(topicBundle(s,next,"次"),null);
+  s.turns[0].text+="変更";
+  assert.equal(topicBundle(s,topic,"次"),null);
+});
+
+import {topicComparison,assessTopicLinks} from "../design/experience-topic.mts";
+test("a valid topic trial needs the original pair and the actual preceding reviewed request at every step",()=>{
+  assert.equal(topicComparison.product,"unknown");
+  assert.deepEqual(topicComparison.evidence.map(r=>r.product),["Codex","Orca"]);
+  const {s,topic}=conversationTopic();
+  let current=topic;
+  for(let i=0;i<3;i++){
+    assert.equal(assessTopicLinks(project([s])),"incomplete");
+    const {request,advance}=followTopic(current,"質問"+i);
+    request.resolve(request.id,"回答"+i,generated,"reviewed");
+    current=advance(s,current)!;
+  }
+  const p=project([s]);
+  assert.equal(assessTopicLinks(p),"pass");
+  for (const mutate of [
+    (r:typeof p)=>r.HomeContextUse[4].sourceId="4-5",
+    (r:typeof p)=>r.HomeContextUse[1].sessionId="other",
+    (r:typeof p)=>r.HomeInferenceResult[0].stepId="wrong",
+    (r:typeof p)=>r.HomeSessionStep[1].handoff="delegated",
+    (r:typeof p)=>r.HomeSessionStep[2].operation="launch",
+  ]){
+    const bad=structuredClone(p);
+    mutate(bad);
+    assert.equal(assessTopicLinks(bad),"fail");
+  }
+});

@@ -225,7 +225,7 @@ export const effects = defineLink({
 
 export const contextUse = defineObject({
   apiName: "HomeContextUse", displayName: "Context Use", pluralDisplayName: "Context Uses",
-  description: "User selected source for a single answer-only request. An adjacent question and answer in transcript order share stepId and have exchangeRole question and answer, otherwise none. Transient metadata, no body or permission.",
+  description: "User selected source for a single answer-only request. An adjacent question and answer selected as two turns have roles question and answer. A topic uses an anchor exchange plus at most the latest reviewed generated exchange in the same chat. Each exchange references a zero-based inclusive turn range. Other sources have role none. Removing the topic or switching chat clears future selection. Transient metadata, no body or permission.",
   primaryKeyPropertyApiName: "useId", titlePropertyApiName: "kind",
   properties: {useId:string,stepId:string,sessionId:string,slot:string,kind:string,sourceId:string,exchangeRole:{type:"string",displayName:"Exchange Role"},excerpt:string,comparison:string},
 });

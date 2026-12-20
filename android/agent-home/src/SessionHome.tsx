@@ -4,7 +4,8 @@ import {changeSource, describeEvent} from "./changes.ts";
 import {bindPlanner,type PlannerState} from "./planner.ts";
 import {InferenceStatus} from "./InferenceStatus.tsx";
 import {readModelState, type Route, type ModelState, inspect, canRequest, routeRow, describeResult} from "./inference.ts";
-import {ContextPicker, Quotes} from "./ContextPicker.tsx";
+import {startTopic, topicBundle, topicSources, trackTopic, type Topic} from "./topic.ts";
+import {ContextPicker, Quotes, TopicPreview} from "./ContextPicker.tsx";
 import {isExchange, selectExchange, contextBundle, preview, compareAnswer, type QuestionBundle, type Citation} from "./context.ts";
 import {fetchDocument,webIntent} from "./web.ts";
 import {WatchReport,useLauncherWatch} from "./LauncherWatch.tsx";
@@ -145,7 +146,7 @@ function Journal({session:s,disabled,onReturn}:{session:Session;disabled:boolean
           {r.sourceRef.page}ページ目の{r.sourceRef.resourceId===r.sourceRef.browserId?"資料":"メモ"}に戻る
         </button>
       )}
-      {s.citations.filter(c=>c.stepId===r.stepId).map(c=><small key={c.stepId+c.slot}>{c.slot}　{c.exchangeRole==="question"?"前の質問":c.exchangeRole==="answer"?"前の回答":({recent:"直近の会話",turn:"メッセージ",file:"ファイル",browser:"ページ"})[c.kind]} · {c.excerpt==="true"?"一部":"全文"}</small>)}
+      {s.citations.filter(c=>c.stepId===r.stepId).map(c=><small key={c.stepId+c.slot}>{c.slot}　{({question:"前の質問",answer:"前の回答",anchor:"話題の起点",latest:"直前のやりとり",none:""})[c.exchangeRole] || ({recent:"直近の会話",turn:"メッセージ",file:"ファイル",browser:"ページ",exchange:"やりとり"})[c.kind]} · {c.excerpt==="true"?"一部":"全文"}</small>)}
       {r.sequence && <small>{r.sequence.edge ? (r.sequence.edge==="start"?"先頭":"末尾")+"へ · "+r.sequence.confirmed+" 回" :
         (r.sequence.direction==="down"?"下":"上")+"へ · "+r.sequence.confirmed+" / "+r.sequence.requested+" 回"}
         {r.sequence.confirmed>0 && " · "+r.sequence.startPx+" → "+r.sequence.lastPx+" px"}</small>}
@@ -243,7 +244,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     [page, setPage] = useState("chat"),
     [log, setLog] = useState(false);
   const [attached,setAttached] = useState<Citation[]>([]);
-  const citation=attached.length>0;
+  const [topic,setTopic]=useState<Topic>();
+  const citation=!!topic || attached.length>0;
   const composer=useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(book.items[0].draft);
   const s = book.items[0],
@@ -566,6 +568,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       review.stepId = request.record.stepId;
       if (request.record.state!=="pending") review.status="cancelled";
     }
+    const advance=op==="context" && topic && bundle && s.turns.length
+      ? trackTopic(topic,request.record,s.turns[s.turns.length-1]) : undefined;
     const uses=op==="context" && bundle ? bundle.uses.map(use=>({...use,stepId:request.record.stepId})) : [];
     s.citations.push(...uses);
     if (request.record.state !== "pending") {
@@ -587,6 +591,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if (op==="context" && request.record.state==="done" && bundle) {
         const answer=s.turns.at(-1);
         if (answer?.by==="assistant") answer.quotes=bundle.quotes;
+        if (advance) setTopic(current=>advance(book.items[0],current));
       }
       if (review) {
         if (request.record.state!=="done") review.status="cancelled";
@@ -783,7 +788,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     if (!next || (destination && (destination.session!==next || busy || running || pending.length))) return;
     if (next!==s) {stop.current?.();planner.current?.close();interruptWorkflows(s);}
     if (next!==s && s.review?.status==="requested") s.review.status="stale";
-    if (next!==s) {collapse(undefined);leavePageNotes(s);navigation.current?.abort();setAttached([]);}
+    if (next!==s) {collapse(undefined);leavePageNotes(s);navigation.current?.abort();setAttached([]);setTopic(undefined);}
     if (next !== s)
       for (const r of s.steps) if (r.state === "pending") answer(s, r.stepId, false, apps, actions.launch);
     // A restored full-width tab must not hide a new report. Its tab is still available.
@@ -851,7 +856,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     }, Math.max(0, Math.min(...pending.map(r => r.expiresAt ?? Date.now())) - Date.now()) + 20);
     return () => clearTimeout(id);
   }, [s.sessionId, pending.length, pending.at(-1)?.stepId]);
-  const quoted = citation && contextBundle(s,attached,draft.trim() || "?");
+  function prepareQuestion(text:string) {
+    return topic ? topicBundle(s,topic,text) : contextBundle(s,attached,text);
+  }
+  const quoted = citation && prepareQuestion(draft.trim() || "?");
   const stale = !!citation && (!turnAvailable || !quoted);
   const model=apps.find(a=>a.appId==="network.awai.murakumo");
   const blocked = blockedApp(s,apps);
@@ -1013,15 +1021,26 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                           <Quotes items={t.quotes}/>
                         </details>}
                         {turnAvailable && isExchange(s,i) && (
-                          <button type="button" className="ms-ref" disabled={busy || citation}
-                            aria-label={"このやりとりを引用して続ける · メッセージ "+i+" と "+(i+1)}
-                            onClick={()=>{
-                              if (busy) return;
-                              const pair=selectExchange(book.items[0],s,i,attached);
-                              if (!pair) return;
-                              setAttached(pair);
-                              composer.current?.focus();
-                            }}>このやりとりを引用して続ける</button>
+                          <div className="ms-reply-options">
+                            <button type="button" className="ms-ref" disabled={busy || citation}
+                              aria-label={"この話題を続ける · メッセージ "+i+" と "+(i+1)}
+                              onClick={()=>{
+                                if (busy || citation) return;
+                                const next=startTopic(book.items[0],s,i);
+                                if (!next) return;
+                                setTopic(next);
+                                composer.current?.focus();
+                              }}>この話題を続ける</button>
+                            <button type="button" className="ms-ref" disabled={busy || citation}
+                              aria-label={"一度だけ引用 · メッセージ "+i+" と "+(i+1)}
+                              onClick={()=>{
+                                if (busy || citation) return;
+                                const pair=selectExchange(book.items[0],s,i,attached);
+                                if (!pair) return;
+                                setAttached(pair);
+                                composer.current?.focus();
+                              }}>一度だけ引用</button>
+                          </div>
                         )}
                         {a && (
                           <button
@@ -1194,7 +1213,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     ))}
                   </div>
                 )}
-                {citation && <div className="ms-quote" role="status">
+                {topic && <TopicPreview items={topicSources(s,topic)?.quotes??[]}
+                  stop={()=>{setTopic(undefined);composer.current?.focus();}}/>}
+                {!topic && citation && <div className="ms-quote" role="status">
                   <div>
                     {preview(attached).map(c=><b key={c.slot}>{c.slot}　{c.label}{c.excerpt?" · 抜粋":""}</b>)}
                     <span>{stale ? "資料の選び直し、または質問を短くしてください。" : "今回のみ · 引用ボタンで内容を確認"}</span>
@@ -1224,7 +1245,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     if (busy || !loaded || !draft.trim()) return;
                     if (citation) {
                       if (!turnAvailable || book.items[0]!==s) return;
-                      const payload=contextBundle(s,attached,draft);
+                      const payload=prepareQuestion(draft);
                       if (!payload) return;
                       beginPlan(s,draft);
                       native("context",payload.prompt,payload);
@@ -1297,7 +1318,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       <I k="plus" />
                     </button>
                   )}
-                  {turnAvailable && (s.assets.some(a=>a.kind!=="app") || s.turns.some(t=>t.by==="me")) &&
+                  {!topic && turnAvailable && (s.assets.some(a=>a.kind!=="app") || s.turns.some(t=>t.by==="me")) &&
                     <ContextPicker key={s.sessionId} session={s} disabled={busy}
                       draft={draft} attached={attached} choose={c=>{setAttached(c);composer.current?.focus();}}/>}
                   <input
@@ -1310,7 +1331,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       setDraft(s.draft);
                     }}
                     aria-label="メッセージ"
-                    placeholder={citation?"引用について質問":turnAvailable?"Manimani に頼む":"アプリや予定を調べる"}
+                    placeholder={topic?"続けて質問":citation?"引用について質問":turnAvailable?"Manimani に頼む":"アプリや予定を調べる"}
                   />
                   <button disabled={!draft.trim() || !loaded || busy || stale} aria-label="送信">
                     <I k="arrow" />
@@ -1324,6 +1345,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                 <small role="status">
                   {running ? "戻るキーや会話の切り替えでも停止します" : busy
                     ? navigation.current ? "文書の取得を確認中です…" : "営に依頼中です…"
+                    : topic ? !turnAvailable ? "営に接続できません。話題を解除すると端末操作に戻ります。"
+                      : stale ? "質問を短くするか、話題を解除してください"
+                      : "引用内容をタップして確認 · 操作を頼むには解除"
                     : citation ? "選んだ引用と質問のみ · 回答からの操作なし"
                     : folded && turnAvailable && source ? "「元のアプリを開いて」と頼めます · 本文は渡しません"
                     : folded && turnAvailable ? "操作対象を選択中 · 本文を渡すには「引用」" : turnAvailable

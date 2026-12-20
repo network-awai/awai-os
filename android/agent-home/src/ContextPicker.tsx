@@ -6,10 +6,32 @@ export function Quotes({items}:{items:SubmittedQuote[]}) {
   return <div className="ms-excerpts">
     {items.map(item=><section key={item.slot}>
       <b>{item.slot}　{item.label}</b>
-      <small>{item.excerpt?"先頭 "+(item.sourceLength??Array.from(item.text).length).toLocaleString("ja-JP")+" 文字":"全文"}</small>
+      <small>{item.excerpt && item.perSpeakerLimit ? "各発言の先頭最大 "+item.perSpeakerLimit+" 文字" : item.excerpt?"先頭 "+(item.sourceLength??Array.from(item.text).length).toLocaleString("ja-JP")+" 文字":"全文"}</small>
       <pre>{item.text}</pre>
     </section>)}
   </div>;
+}
+
+export function TopicPreview({items,stop}:{items:SubmittedQuote[];stop:()=>void}) {
+  const dialog=useRef<HTMLDialogElement>(null);
+  return <>
+    <div className="ms-topic">
+      <button type="button" aria-haspopup="dialog" onClick={()=>dialog.current?.showModal()}>
+        <b>話題を継続中</b>
+        <span>{items.length ? items.map(q=>q.label+(q.excerpt?"（抜粋）":"")).join(" ＋ ") : "引用元を確認できません"}</span>
+      </button>
+      <button type="button" onClick={stop}>解除</button>
+    </div>
+    <dialog ref={dialog} aria-labelledby="ms-topic-title" className="ms-picker">
+      <h2 id="ms-topic-title">次の質問に添える内容</h2>
+      <p>最初に選んだやりとりと、この話題で最後に回答を受け取ったやりとりを引用します。会話を切り替えると解除されます。</p>
+      <Quotes items={items}/>
+      <div className="ms-choices">
+        <button type="button" onClick={()=>{dialog.current?.close();stop();}}>継続を解除</button>
+        <button type="button" className="ms-attach" autoFocus onClick={()=>dialog.current?.close()}>閉じる</button>
+      </div>
+    </dialog>
+  </>;
 }
 
 export function ContextPicker({session, disabled, attached, draft, choose}:{

@@ -7638,7 +7638,7 @@
       "HomeContextUse": {
         "objectType": {
           "displayMetadata": {
-            "description": "User selected source for a single answer-only request. An adjacent question and answer in transcript order share stepId and have exchangeRole question and answer, otherwise none. Transient metadata, no body or permission.",
+            "description": "User selected source for a single answer-only request. An adjacent question and answer selected as two turns have roles question and answer. A topic uses an anchor exchange plus at most the latest reviewed generated exchange in the same chat. Each exchange references a zero-based inclusive turn range. Other sources have role none. Removing the topic or switching chat clears future selection. Transient metadata, no body or permission.",
             "displayName": "Context Use",
             "icon": {
               "type": "blueprint",

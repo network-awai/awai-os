@@ -1,0 +1,60 @@
+import {isExchange, quotePrompt, type ContextUse, type QuestionBundle, type SubmittedQuote} from "./context.ts";
+import type {Session, Turn} from "./session.ts";
+
+function capture(s:Session,i:number) {
+  const question=s.turns[i-1], answer=s.turns[i];
+  return {i, question, answer, q:question.text, a:answer.text};
+}
+type Exchange=ReturnType<typeof capture>;
+export type Topic={owner:Session; anchor:Exchange; latest?:Exchange};
+
+export function startTopic(active:Session,s:Session,i:number):Topic|undefined {
+  if (active===s && isExchange(s,i)) return {owner:s,anchor:capture(s,i)};
+}
+
+function matches(s:Session,p:Exchange) {
+  return isExchange(s,p.i) && s.turns[p.i-1]===p.question && s.turns[p.i]===p.answer &&
+    p.question.text===p.q && p.answer.text===p.a;
+}
+
+// Reserve room for both speakers even when the first answer is long.
+// The exact excerpts below are also the ones displayed before and after review.
+export function topicSources(active:Session,topic:Topic) {
+  const {owner,anchor,latest}=topic;
+  if (owner!==active || !matches(active,anchor) || (latest && !matches(active,latest))) return null;
+  const quotes:SubmittedQuote[]=[], uses:Omit<ContextUse,"stepId">[]=[];
+  for (const p of latest?[anchor,latest]:[anchor]) {
+    const slot=p===anchor?"A":"B", title=p===anchor?"話題の起点":"直前のやりとり";
+    const q=Array.from(p.q), a=Array.from(p.a);
+    const limit=latest?330:540;
+    const excerpt=q.length>limit || a.length>limit;
+    const clip=(chars:string[])=>chars.slice(0,limit).join("")+(chars.length>limit?"…":"");
+    quotes.push({slot,perSpeakerLimit:limit,label:title+" · "+p.i+"–"+(p.i+1),excerpt,
+      text:title+"\nあなた　"+clip(q)+"\nManimani　"+clip(a)});
+    uses.push({sessionId:owner.sessionId,kind:"exchange",sourceId:(p.i-1)+"-"+p.i,slot,
+      exchangeRole:p===anchor?"anchor":"latest",excerpt:String(excerpt),comparison:"none"});
+  }
+  return {quotes,uses};
+}
+export function topicBundle(active:Session,topic:Topic,question:string):QuestionBundle|null {
+  const sources=topicSources(active,topic);
+  if (!question.trim() || !sources) return null;
+  const prompt=quotePrompt(sources.quotes[0].text,question,sources.quotes[1]?.text);
+  if (new TextEncoder().encode(prompt).length>6144) return null;
+  return {...sources,prompt,expected:undefined};
+}
+
+// Bind the continuation to this pending reviewed request. No scan of the tail
+// for "some assistant reply": unrelated operations may also append turns.
+export function trackTopic(topic:Topic,request:Session["steps"][number],question:Turn) {
+  const s=topic.owner, index=s.turns.length-1, text=question.text;
+  if (s.steps.at(-1)!==request || request.sessionId!==s.sessionId || request.state!=="pending" ||
+      request.operation!=="context" || s.turns[index]!==question || question.by!=="me") return;
+  return (active:Session,current:Topic|undefined) => {
+    if (current!==topic || active!==s || request.state!=="done" || request.handoff!=="reviewed" ||
+        request.inference?.outcome!=="generated" || request.inference.tokens<=0 || s.turns.length!==index+2 ||
+        s.turns[index]!==question || question.text!==text || !isExchange(s,index+1) ||
+        !topicSources(active,topic)) return current;
+    return {...topic,latest:capture(s,index+1)};
+  };
+}

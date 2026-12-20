@@ -396,6 +396,13 @@
 .ms-quote{margin:0 0 8px;padding:6px 6px 6px 16px;border-inline-start:3px solid var(--blue);background:var(--tint);border-radius:4px 14px 14px 4px}
 .ms-quote div{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;flex:1;overflow-wrap:anywhere}
 .ms-quote button{flex:none}
+.ms-reply-options{display:flex;gap:6px;flex-wrap:wrap;margin-block:6px}
+.ms .ms-reply-options button{min-height:48px;padding-inline:12px}
+.ms .ms-reply-options button+button{border-color:transparent}
+.ms-topic{display:flex;align-items:center;gap:4px;margin-block-end:8px;border-radius:16px;background:var(--tint)}
+.ms .ms-topic button{min-height:48px;color:var(--blue);font-size:14px}
+.ms .ms-topic button:first-child{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;text-align:start}
+.ms-topic span{font-weight:400;color:var(--ink);overflow-wrap:anywhere}
 .ms .ms-bot i{background:var(--hint)}
 .ms .ms-bot i[data-reply=received]{background:#34896c}
 .ms-route{margin-block:14px;padding:0 15px;border:1px solid var(--line);border-radius:16px;background:var(--fog)}
