@@ -8,10 +8,14 @@ import android.os.Looper;
 import android.os.ResultReceiver;
 import android.os.SystemClock;
 import android.webkit.WebView;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.view.Gravity;
+import android.view.ViewGroup;
 import java.util.concurrent.CompletableFuture;
 
-/** One Store discovery scroll on the Activity that reported this launch.
- * The channel carries a direction, never the conversation or a generic tool call.
+/** Bounded discovery scroll on the Activity that reported this launch.
+ * The channel carries a direction and scope, never the conversation or a generic tool call.
  * All state transitions run on the main thread. */
 final class StoreScrollReview extends ResultReceiver {
     private final Activity activity;
@@ -21,7 +25,10 @@ final class StoreScrollReview extends ResultReceiver {
     private final Runnable timeout = this::close;
     private ResultReceiver reply;
     private AlertDialog dialog;
-    private boolean closed, accepted, dispatched;
+    private boolean closed, accepted;
+    private StoreSequence batch;
+    private Button stop;
+    private long movementDeadline;
     private int direction, offset, height;
 
     StoreScrollReview(Activity activity, WebView web) {
@@ -35,6 +42,7 @@ final class StoreScrollReview extends ResultReceiver {
         Bundle data = new Bundle();
         data.putInt("display", activity.getDisplay().getDisplayId());
         data.putParcelable("review", SessionLaunch.remoteReceiver(this));
+        data.putInt("sequenceVersion",1);
         return data;
     }
 
@@ -46,12 +54,16 @@ final class StoreScrollReview extends ResultReceiver {
     }
 
     @Override protected void onReceiveResult(int move, Bundle request) {
-        if (closed || reply != null || request == null || (move != 1 && move != -1)) return;
+        if (closed || reply != null || request == null || (move != 1 && move != -1 && move != 2)) return;
         try {
             reply = request.getParcelable("reply", ResultReceiver.class);
             if (reply == null || !current()) { close(); return; }
-            direction = move;
-            ScreenProvider.inspectReview(web, direction, deadline, ready -> {
+            if (move==2) {
+                batch=StoreSequence.parse(request.getString("goal"));
+                if (batch==null) { close(); return; }
+            } else if (request.containsKey("goal")) { close(); return; }
+            direction = batch==null?move:batch.direction;
+            ScreenProvider.inspectReview(web, direction, deadline, batch!=null && batch.edge(), ready -> {
                 if (!ready || !current()) { close(); return; }
                 offset = web.getScrollY();
                 height = web.getHeight();
@@ -65,10 +77,18 @@ final class StoreScrollReview extends ResultReceiver {
             boolean ja = "ja".equals(activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
             String label = ja ? (direction == 1 ? "下へスクロール" : "上へスクロール")
                               : (direction == 1 ? "Scroll down" : "Scroll up");
+            String message=ja ? "この一覧を一度だけ動かし、移動前後の位置を元の会話に返します。"
+                              : "Scroll this list once and return the before and after positions to your chat.";
+            if (batch!=null) {
+                if (batch.edge()) label=ja ? (direction==1?"末尾まで移動":"先頭まで移動")
+                    : (direction==1?"Scroll to end":"Scroll to start");
+                else label=ja ? (direction==1?"下へ":"上へ")+batch.count+"回スクロール" : label+" "+batch.count+" times";
+                message=ja ? "この一覧だけを動かします。移動ごとに位置を元の会話に返します。途中で「停止」を押せます。"
+                           : "Only this list will move. Each position goes back to your chat. Tap Stop to interrupt.";
+            }
             dialog = new AlertDialog.Builder(activity)
                 .setTitle("Manimani · Awai Store")
-                .setMessage(ja ? "この一覧を一度だけ動かし、移動前後の位置を元の会話に返します。"
-                               : "Scroll this list once and return the before and after positions to your chat.")
+                .setMessage(message)
                 .setNegativeButton(android.R.string.cancel, (d, which) -> finish(0, null))
                 .setPositiveButton(label, (d, which) -> approve())
                 .setOnCancelListener(d -> finish(0, null)).create();
@@ -89,26 +109,66 @@ final class StoreScrollReview extends ResultReceiver {
                 if (SystemClock.elapsedRealtime() >= until) { close(); return; }
                 if (!activity.hasWindowFocus()) { main.postDelayed(this, 32); return; }
                 if (!current()) { close(); return; }
-                Bundle request = new Bundle();
-                request.putParcelable("go", SessionLaunch.remoteReceiver(new ResultReceiver(main) {
-                    @Override protected void onReceiveResult(int result, Bundle ignored) {
-                        if (closed || dispatched) return;
-                        if (result != 1 || !current()) { close(); return; }
-                        dispatched = true;
-                        long end = Math.min(deadline, SystemClock.elapsedRealtime() + 3000);
-                        CompletableFuture.supplyAsync(() -> ScreenProvider.reviewedMove(web, direction, offset, height, end,
-                                StoreScrollReview.this::current))
-                            .whenComplete((offsets, error) -> main.post(() -> {
-                                if (error != null || offsets == null || !current()) { close(); return; }
-                                Bundle data = new Bundle();
-                                data.putIntArray("position", offsets);
-                                finish(2, data);
-                            }));
-                    }
-                }));
-                reply.send(1, request);
+                if (batch==null) requestNext(null);
+                else showStop();
             }
         });
+    }
+
+    private void showStop() {
+        try {
+            stop=new Button(activity);
+            boolean ja="ja".equals(activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
+            stop.setText(ja?"停止":"Stop");
+            stop.setFilterTouchesWhenObscured(true);
+            stop.setOnClickListener(v->finish(-2,null));
+            FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT,Gravity.CENTER_VERTICAL|Gravity.END);
+            params.rightMargin=Math.round(16*activity.getResources().getDisplayMetrics().density);
+            activity.addContentView(stop,params);
+            stop.postDelayed(()->requestNext(null),350);
+        } catch (RuntimeException unavailable) { close(); }
+    }
+
+    private boolean ready() {
+        if (!current()) return false;
+        if (batch==null) return true;
+        android.graphics.Rect bounds=new android.graphics.Rect();
+        return stop!=null && stop.isEnabled() && stop.isShown() && stop.hasWindowFocus()
+            && stop.getGlobalVisibleRect(bounds) && bounds.height()==stop.getHeight() && bounds.width()==stop.getWidth();
+    }
+    // Every continuation has a distinct one-use reply. The Store never drives
+    // another move without the original Home session checking the last one.
+    private void requestNext(Bundle prior) {
+        if (!ready()) { close(); return; }
+        Bundle request=prior==null?new Bundle():prior;
+        request.putParcelable("go",SessionLaunch.remoteReceiver(new ResultReceiver(main) {
+            private boolean used;
+            @Override protected void onReceiveResult(int result,Bundle ignored) {
+                if (closed || used) return;
+                used=true;
+                if (result!=1 || !ready()) { close(); return; }
+                if (prior==null) movementDeadline=Math.min(deadline,SystemClock.elapsedRealtime()+(batch==null?3000:8000));
+                if (SystemClock.elapsedRealtime()>=movementDeadline) { close(); return; }
+                boolean firstEdge=batch!=null && batch.edge() && batch.index()==0;
+                CompletableFuture.supplyAsync(()->ScreenProvider.reviewedMove(web,direction,offset,height,movementDeadline,
+                    firstEdge,StoreScrollReview.this::ready)).whenComplete((pos,error)->main.post(()->{
+                        if (error!=null || pos==null || !ready()) { close(); return; }
+                        Bundle data=new Bundle();
+                        data.putIntArray("position",pos.offsets);
+                        if (batch==null) { finish(2,data); return; }
+                        if (!batch.record(batch.index()+1,pos.offsets,pos.atEdge)) { close(); return; }
+                        data.putInt("index",batch.index());
+                        data.putBoolean("atEdge",pos.atEdge);
+                        if (batch.complete()) { finish(2,data); return; }
+                        offset=pos.offsets[1];
+                        // Publish immediately, even if the user stops during the
+                        // pause before the next session check.
+                        requestNext(data);
+                    }));
+            }
+        }));
+        reply.send(prior==null?1:3,request);
     }
 
     void close() { finish(-1, null); }
@@ -116,6 +176,8 @@ final class StoreScrollReview extends ResultReceiver {
         if (closed) return;
         closed = true;
         main.removeCallbacks(timeout);
+        if (stop!=null && stop.getParent() instanceof ViewGroup) ((ViewGroup)stop.getParent()).removeView(stop);
+        stop=null;
         if (dialog != null && dialog.isShowing()) dialog.dismiss();
         if (reply != null) reply.send(code, data);
         reply = null;

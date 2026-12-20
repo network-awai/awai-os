@@ -36,6 +36,7 @@ export const HomeLauncherWatch = def("HomeLauncherWatch", "watchId");
 export const HomeWebSource = def("HomeWebSource", "service");
 export const HomeLaunchObservation = def("HomeLaunchObservation", "stepId");
 export const HomeScreenSequence = def("HomeScreenSequence", "stepId");
+export const HomeScreenMovement = def("HomeScreenMovement", "movementId");
 export const HomeScreenEffect = def("HomeScreenEffect", "stepId");
 export const HomeContextUse = def("HomeContextUse", "useId");
 export const HomePlannerMandate = def("HomePlannerMandate", "sessionId");

@@ -11,6 +11,7 @@ import android.os.ResultReceiver;
 import android.os.SystemClock;
 import network.awai.platform.SessionLaunch;
 import network.awai.platform.SessionPublishers;
+import network.awai.platform.StoreSequence;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.view.WindowManager;
@@ -85,7 +86,7 @@ public final class SessionBridge {
             };
             if (pending != null) { reply.accept("blocked"); return; }
             SessionLaunch.start(owner, view, pkg, reply, requireScreenReceipt,
-                channel -> offerStoreReview(id, pkg, channel));
+                (channel, sequences) -> offerStoreReview(id, pkg, channel, sequences));
         });
     }
     private boolean currentStore() {
@@ -95,34 +96,67 @@ public final class SessionBridge {
 
     // This is not a JavascriptInterface. Only a native foreground receipt
     // from the pinned Store can supply the channel for the next review.
-    private void offerStoreReview(String id, String pkg, ResultReceiver channel) {
+    private void offerStoreReview(String id, String pkg, ResultReceiver channel, boolean sequences) {
         if (!"network.awai.store".equals(pkg) || !currentStore()) return;
         String args = JSONObject.quote(id) + "," + JSONObject.quote(pkg);
         final long deadline = SystemClock.elapsedRealtime() + 30000;
-        view.evaluateJavascript("window.awaiLaunchResult?.(" + args + ",'store-foreground')", tool -> {
+        String state=sequences?"store-sequence-foreground":"store-foreground";
+        view.evaluateJavascript("window.awaiLaunchResult?.(" + args + ",'" + state + "')", tool -> {
             int direction = "\"scroll_down\"".equals(tool) ? 1 : "\"scroll_up\"".equals(tool) ? -1 : 0;
-            if (direction == 0 || !currentStore() || SystemClock.elapsedRealtime() >= deadline) return;
+            String goal = sequences && tool!=null && tool.length()>2 && tool.startsWith("\"") && tool.endsWith("\"")
+                ? tool.substring(1,tool.length()-1) : null;
+            StoreSequence batch=StoreSequence.parse(goal);
+            if ((direction == 0 && batch==null) || !currentStore() || SystemClock.elapsedRealtime() >= deadline) return;
             String call = "window.awaiStoreReview?.(" + args + "," + tool + ",";
             ResultReceiver reply = new ResultReceiver(new Handler(Looper.getMainLooper())) {
                 private boolean requested, allowed, done;
+                private void grant(ResultReceiver go, String active) {
+                    allowed="true".equals(active) && !done && currentStore() && SystemClock.elapsedRealtime()<deadline;
+                    if (!allowed) done=true;
+                    go.send(allowed?1:0,null);
+                }
                 @Override protected void onReceiveResult(int code, Bundle data) {
                     if (done || !currentStore() || SystemClock.elapsedRealtime() >= deadline) return;
-                    if (code == 1) {
-                        if (requested || data == null) return;
+                    String values="null";
+                    if (batch!=null && (code==2 || code==3)) {
+                        int[] p=data==null?null:data.getIntArray("position");
+                        int index=data==null?-1:data.getInt("index",-1);
+                        if (!allowed || data==null || !data.containsKey("atEdge") ||
+                            !batch.record(index,p,data.getBoolean("atEdge")) || batch.complete()!=(code==2)) {
+                            done=true;
+                            view.evaluateJavascript(call+"'failed',null)",null);
+                            return;
+                        }
+                        values="["+index+","+p[0]+","+p[1]+","+p[2]+"]";
+                    }
+                    if (code == 1 || (code==3 && batch!=null)) {
+                        if ((code==1 && requested) || data == null) return;
                         ResultReceiver go = data.getParcelable("go", ResultReceiver.class);
                         if (go == null) return;
                         requested = true;
-                        view.evaluateJavascript(call + "'approve',null)", active -> {
-                            allowed = "true".equals(active) && !done && currentStore()
-                                && SystemClock.elapsedRealtime() < deadline;
-                            go.send(allowed ? 1 : 0, null);
+                        allowed=false;
+                        view.evaluateJavascript(call + (code==1?"'approve',":"'progress',")+values+")", active -> {
+                            if (code==1 || !"true".equals(active)) { grant(go,active); return; }
+                            // Never carry a previous answer across the pause.
+                            // Recheck the session after the opportunity to stop.
+                            int index=batch.index();
+                            view.postDelayed(()->{
+                                if (done || !currentStore() || SystemClock.elapsedRealtime()>=deadline) {
+                                    grant(go,null); return;
+                                }
+                                view.evaluateJavascript(call+"'continue',"+index+")",live->grant(go,live));
+                            },batch.edge()?150:400);
                         });
                         return;
                     }
                     done = true;
+                    if (batch!=null) {
+                        String phase=code==2?"moved":code==0 && !requested?"denied":code==-2?"stopped":"failed";
+                        view.evaluateJavascript(call+JSONObject.quote(phase)+","+values+")",null);
+                        return;
+                    }
                     int[] pos = code == 2 && allowed && data != null ? data.getIntArray("position") : null;
                     String phase = code == 0 && !requested ? "denied" : "failed";
-                    String values = "null";
                     if (pos != null && pos.length == 3) {
                         phase = "moved";
                         values = "[" + pos[0] + "," + pos[1] + "," + pos[2] + "]";
@@ -132,7 +166,8 @@ public final class SessionBridge {
             };
             Bundle request = new Bundle();
             request.putParcelable("reply", SessionLaunch.remoteReceiver(reply));
-            channel.send(direction, request);
+            if (batch!=null) request.putString("goal",goal);
+            channel.send(batch!=null?2:direction, request);
         });
     }
 

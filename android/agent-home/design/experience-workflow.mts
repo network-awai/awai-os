@@ -14,7 +14,9 @@ export const launchSequenceComparison=evaluate(controls).find(s=>s.scenarioId===
 // Isolated Store trial. Correlate the terminal position with an independent
 // screen readback. This does not measure latency or prove consent coverage.
 export function assessStoreSequence(p:ReturnType<typeof project>,goal:3|"end",
-    screen?:{sessionId:string;packageId:string;stepId:string;offset:number;atEnd:boolean}){
+    screen?:{sessionId:string;packageId:string;stepId:string;offset:number;atEnd:boolean},
+    foreground?:{launchStepId:string;reviewPackage:string;resumedSessionId:string;fullscreen:boolean;
+      homeReturnsBeforeReview:number;stopVisible:boolean;positions:number[]}){
   const [plan]=p.HomeActionPlan,[launch]=p.HomeLaunchObservation,[move]=p.HomeScreenSequence,
     [model]=p.HomeInferenceResult;
   if(!plan || !launch || !move || !model || !screen) return "incomplete";
@@ -24,7 +26,7 @@ export function assessStoreSequence(p:ReturnType<typeof project>,goal:3|"end",
      p.HomeScreenEffect.length || steps.length!==3 || !id || steps.some(s=>s.sessionId!==id) ||
      [launch,move,model,screen].some(r=>r.sessionId!==id) ||
      [plan.appId,launch.packageId,move.target,screen.packageId,steps[1].target,steps[2].target].some(x=>x!==app) ||
-     plan.state!=="done" || plan.total!==2 || plan.completed!==2 || plan.scrollReview!=="home" ||
+     plan.state!=="done" || plan.total!==2 || plan.completed!==2 || plan.scrollReview!==(foreground?"store":"home") ||
      plan.direction!=="down" || plan.planId!==model.stepId || plan.launchStepId!==launch.stepId ||
      plan.scrollStepId!==move.stepId || move.stepId!==screen.stepId || move.inferenceStepId!==model.stepId ||
      model.outcome!=="generated" || model.engine!=="llama.cpp" || !(Number(model.outputTokens)>0) ||
@@ -38,6 +40,19 @@ export function assessStoreSequence(p:ReturnType<typeof project>,goal:3|"end",
   if(steps[0].target!=="network.itonami.app" || new Set(steps.map(s=>s.stepId)).size!==3 ||
       steps.some((s,i)=>s.operation!==expected[i][0] || s.stepId!==expected[i][1] || s.state!==expected[i][2])) return "fail";
   const travel=screen.offset-move.startPx;
+  if(foreground){
+    const {positions}=foreground;
+    const trace=p.HomeScreenMovement;
+    if(trace.length!==move.confirmed || trace.some((m,i)=>m.sessionId!==id || m.stepId!==move.stepId ||
+      m.ordinal!==i+1 || m.beforePx!==positions[i] || m.afterPx!==positions[i+1] ||
+      m.heightPx!==trace[0].heightPx || !Number.isSafeInteger(m.heightPx) || m.heightPx<=0 ||
+      m.heightPx>32768 || m.afterPx-m.beforePx>Math.floor(m.heightPx*3/4))) return "fail";
+    if(foreground.launchStepId!==launch.stepId || foreground.reviewPackage!==app ||
+       foreground.resumedSessionId!==id || foreground.fullscreen!==true ||
+       foreground.homeReturnsBeforeReview!==0 || foreground.stopVisible!==true ||
+       positions.length!==move.confirmed+1 || positions[0]!==move.startPx || positions.at(-1)!==screen.offset ||
+       positions.some((v,i)=>!Number.isSafeInteger(v) || (i>0 && v<=positions[i-1]))) return "fail";
+  }
   if(goal==="end") return screen.atEnd===true && plan.destination==="end" && plan.requestedMoves==null &&
     move.destination==="end" && move.requested==null && move.edgeVerified &&
     (move.confirmed===0?travel===0:travel>0) ? "pass":"fail";

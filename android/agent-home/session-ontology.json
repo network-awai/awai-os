@@ -7439,6 +7439,284 @@
           "v2": {}
         }
       },
+      "HomeScreenMovement": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "One verified nonzero movement in a live sequence. Preserve completed movements on stop. No screen contents or control grant.",
+            "displayName": "Screen movement",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Screen movements",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "movementId"
+          ],
+          "propertyTypes": {
+            "movementId": {
+              "apiName": "movementId",
+              "displayMetadata": {
+                "displayName": "MovementId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "sessionId": {
+              "apiName": "sessionId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "stepId": {
+              "apiName": "stepId",
+              "displayMetadata": {
+                "displayName": "StepId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "ordinal": {
+              "apiName": "ordinal",
+              "displayMetadata": {
+                "displayName": "Ordinal",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "beforePx": {
+              "apiName": "beforePx",
+              "displayMetadata": {
+                "displayName": "BeforePx",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "afterPx": {
+              "apiName": "afterPx",
+              "displayMetadata": {
+                "displayName": "AfterPx",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "heightPx": {
+              "apiName": "heightPx",
+              "displayMetadata": {
+                "displayName": "HeightPx",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "movementId",
+          "apiName": "HomeScreenMovement",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "HomeScreenMovement",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "HomeScreenMovement",
+                "propertyMapping": {
+                  "movementId": {
+                    "type": "column",
+                    "column": "movementId"
+                  },
+                  "sessionId": {
+                    "type": "column",
+                    "column": "sessionId"
+                  },
+                  "stepId": {
+                    "type": "column",
+                    "column": "stepId"
+                  },
+                  "ordinal": {
+                    "type": "column",
+                    "column": "ordinal"
+                  },
+                  "beforePx": {
+                    "type": "column",
+                    "column": "beforePx"
+                  },
+                  "afterPx": {
+                    "type": "column",
+                    "column": "afterPx"
+                  },
+                  "heightPx": {
+                    "type": "column",
+                    "column": "heightPx"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
+      },
       "HomeScreenEffect": {
         "objectType": {
           "displayMetadata": {
@@ -12186,6 +12464,60 @@
             }
           },
           "id": "session-screen-sequences",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false
+        },
+        "datasources": [],
+        "entityMetadata": {
+          "arePatchesEnabled": false
+        }
+      },
+      "screen-sequence-movements": {
+        "linkType": {
+          "definition": {
+            "type": "oneToMany",
+            "oneToMany": {
+              "cardinalityHint": "ONE_TO_MANY",
+              "manyToOneLinkMetadata": {
+                "apiName": "sequence",
+                "displayMetadata": {
+                  "displayName": "Sequence",
+                  "pluralDisplayName": "Sequences",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "objectTypeRidManySide": "HomeScreenMovement",
+              "objectTypeRidOneSide": "HomeScreenSequence",
+              "oneToManyLinkMetadata": {
+                "apiName": "movements",
+                "displayMetadata": {
+                  "displayName": "Movements",
+                  "pluralDisplayName": "Movements",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "oneSidePrimaryKeyToManySidePropertyMapping": [
+                {
+                  "from": {
+                    "apiName": "stepId",
+                    "object": "HomeScreenSequence"
+                  },
+                  "to": {
+                    "apiName": "stepId",
+                    "object": "HomeScreenMovement"
+                  }
+                }
+              ]
+            }
+          },
+          "id": "screen-sequence-movements",
           "status": {
             "type": "active",
             "active": {}

@@ -209,6 +209,18 @@ export const screenSequences=defineLink({
   one:{object:session,metadata:{apiName:"screenSequences"}},
   toMany:{object:screenSequence,metadata:{apiName:"session"}},manyForeignKeyProperty:"sessionId"
 });
+export const screenMovement=defineObject({
+  apiName:"HomeScreenMovement",displayName:"Screen movement",pluralDisplayName:"Screen movements",
+  description:"One verified nonzero movement in a live sequence. Preserve completed movements on stop. No screen contents or control grant.",
+  primaryKeyPropertyApiName:"movementId",titlePropertyApiName:"movementId",
+  properties:{movementId:textField(),sessionId:textField(),stepId:textField(),ordinal:{type:"integer"},
+    beforePx:{type:"integer"},afterPx:{type:"integer"},heightPx:{type:"integer"}}
+});
+export const screenMovements=defineLink({
+  apiName:"screen-sequence-movements",
+  one:{object:screenSequence,metadata:{apiName:"movements"}},
+  toMany:{object:screenMovement,metadata:{apiName:"sequence"}},manyForeignKeyProperty:"stepId"
+});
 export const screenEffect = defineObject({
   apiName: "HomeScreenEffect",
   displayName: "Screen Effect",

@@ -96,10 +96,13 @@ import {appsFor,toolName,launcherRpc,launcherUri,appToolLabels,type ProviderTool
 
 // A restored log or a package name alone is not proof of a live receipt.
 const storeOffers = new WeakMap<Request,string>();
+const storeBatches = new WeakSet<Request>();
 const storeReviews = new WeakSet<Request>();
 const screenReceipts = new WeakSet<Request>();
 const foregroundReceipts = new WeakSet<Request>();
 const completedSequences = new WeakSet<Request>();
+type Movement={ordinal:number;beforePx:number;afterPx:number;heightPx:number};
+const movements=new WeakMap<Request,{owner:Session;rows:Movement[]}>();
 export function verifiedForeground(r:Request) {
   return r.operation==="launch" && r.state==="foreground" && foregroundReceipts.has(r);
 }
@@ -192,6 +195,12 @@ export function project(sessions: Session[], ports: Providers = {}) {
       requested:r.sequence.requested,confirmed:r.sequence.confirmed,
       startPx:r.sequence.startPx,lastPx:r.sequence.lastPx
     }]:[])),
+    HomeScreenMovement:sessions.flatMap(s=>s.steps.flatMap(r=>{
+      const proof=movements.get(r);
+      return proof?.owner===s && r.sessionId===s.sessionId ? proof.rows.map(m=>({
+        movementId:r.stepId+"-m"+m.ordinal,sessionId:s.sessionId,stepId:r.stepId,...m
+      })):[];
+    })),
     HomeScreenEffect: sessions.flatMap(s => s.effects.map(effect => ({...effect}))),
     HomeInferenceResult: sessions.flatMap(s=>s.steps.flatMap(r=>r.inference ?
       [{stepId:r.stepId,sessionId:s.sessionId,...resultRow(r.inference)}] : [])),
@@ -485,7 +494,9 @@ export function proposeWorkflowSequence(s:Session,launch:Request,apps:App[],supp
   flow.scrollId=move.stepId;
   move.workflow=flow;
   move.sourceRef=launch.sourceRef;
-  s.turns.push({by:"assistant",text:flow.label+" の起動を確認しました。続けるには、Home とアプリを並べて移動範囲を確認してください。"});
+  s.turns.push({by:"assistant",text:storeBatches.has(launch)
+    ? "ストアの移動範囲をストアで確認できます。移動中は「停止」を押せます。"
+    : flow.label+" の起動を確認しました。続けるには、Home とアプリを並べて移動範囲を確認してください。"});
   return true;
 }
 
@@ -498,8 +509,11 @@ function matchesGoal(flow:Workflow,r:Request){
 }
 
 export function startSequence(s:Session,id:string,active:Session,apps:App[],available:ReadonlySet<string>) {
+  return beginSequence(s,id,active,apps,available,false);
+}
+function beginSequence(s:Session,id:string,active:Session,apps:App[],available:ReadonlySet<string>,inStore:boolean) {
   const r=s.steps.find(t=>t.stepId===id && t.sessionId===s.sessionId && (t.operation==="scroll_sequence" || t.operation==="scroll_to_edge"));
-  if (!r?.sequence || r.state!=="pending" || active!==s || !currentSource(s,r,apps)) return;
+  if (!r?.sequence || storeReviews.has(r)!==inStore || r.state!=="pending" || active!==s || !currentSource(s,r,apps)) return;
   r.state="expired";
   if (!r.expiresAt || r.expiresAt<=Date.now() || r!==s.steps.at(-1)) return;
   const seq=r.sequence, selected=s.selected;
@@ -516,6 +530,8 @@ export function startSequence(s:Session,id:string,active:Session,apps:App[],avai
   if(!matches(apps,available)) {r.state="unavailable";return;}
   r.state="executing";
   const deadline=Date.now()+9000;
+  const rows:Movement[]=[];
+  movements.set(r,{owner:s,rows});
   let expected=0;
   function end(state:"stopped"|"failed"|"done") {
     if(r!.state!=="executing") return;
@@ -533,7 +549,7 @@ export function startSequence(s:Session,id:string,active:Session,apps:App[],avai
     s.turns.push({by:"assistant",text:summary+" "+seq.confirmed+" / "+seq.requested+" 回を確認"+
       (seq.confirmed ? " · "+seq.startPx+" → "+seq.lastPx+" px" : "")});
   }
-  return {target:r.target,direction:seq.direction,edge:seq.edge,count:seq.requested,stop:()=>end("stopped"),
+  return {target:r.target,direction:seq.direction,edge:seq.edge,count:seq.requested,stop:()=>end("stopped"),fail:()=>end("failed"),
     accept(index:number,raw:string|null,current:Session,list:App[],set:ReadonlySet<string>,final=false) {
       if(r.state!=="executing") return false;
       if(current!==s || selected!==s.selected || r!==s.steps.at(-1) || Date.now()>=deadline ||
@@ -556,6 +572,7 @@ export function startSequence(s:Session,id:string,active:Session,apps:App[],avai
         seq.height=height;
         seq.lastPx=after;
         seq.confirmed=already?0:index;
+        if(!already) rows.push({ordinal:index,beforePx:before,afterPx:after,heightPx:height});
         if(seq.edge?final:index===seq.requested) end("done");
         return true;
       } catch {end("failed");return false;}
@@ -612,6 +629,62 @@ export function storeReviewPending(r:Request) {
   return r.state==="pending" && storeReviews.has(r);
 }
 
+// The signed launch acknowledgement advertises sequence review separately.
+// A legacy direction-only receiver never sees a batch as a single gesture.
+function storeSequenceReview(s:Session,move:Request,flow:Workflow,token:string){
+  const {goal,direction,appId}=flow;
+  const tool=typeof goal==="number"?"batch_"+direction+"_"+goal:"edge_"+goal;
+  const available=new Set([appId]);
+  let run:ReturnType<typeof beginSequence>,finished=false;
+  let awaiting:number|undefined;
+  function close(denied=false,failed=false){
+    if(finished) return;
+    finished=true;
+    if(run) {if(failed) run.fail(); else run.stop();}
+    else if(move.state==="pending"){
+      move.state=denied?"denied":failed?"failed":"expired";
+      s.turns.push({by:"assistant",text:denied?"ストアで移動を取りやめました。":"ストアでの移動は開始していません。"});
+    }
+  }
+  return {tool,close,get finished(){return finished;},
+    receive(id:string,target:string,operation:string,phase:string,position:unknown,active:Session,apps:App[],supported:boolean){
+      if(finished || id!==token || target!==appId || operation!==tool) return false;
+      if(active!==s || !supported || flow.goal!==goal || flow.direction!==direction || flow.stopped ||
+          !matchesGoal(flow,move) || !currentSource(s,move,apps) || !move.expiresAt || Date.now()>=move.expiresAt){
+        close(false,true);return false;
+      }
+      if(phase==="approve" && !run && move.state==="pending" && position===null){
+        observeChoice(s,active,move,"approved","scroll","store");
+        run=beginSequence(s,move.stepId,active,apps,available,true);
+        if(run?.accept(0,null,active,apps,available)) return true;
+      }else if(phase==="denied" && !run){
+        observeChoice(s,active,move,"declined","scroll","store");
+        close(true);return false;
+      }else if(phase==="stopped"){
+        close();return false;
+      }else if(phase==="continue" && run && awaiting!==undefined && position===awaiting &&
+          move.state==="executing" && move.sequence?.confirmed===awaiting){
+        awaiting=undefined;
+        return true;
+      }else if(run && awaiting===undefined && (phase==="progress" || phase==="moved") && Array.isArray(position) &&
+          position.length===4 && position.every(Number.isSafeInteger)){
+        const [index,before,after,height]=position;
+        const final=phase==="moved";
+        if(typeof goal==="number" && (index===goal)!==final){close(false,true);return false;}
+        const raw=JSON.stringify({index,before,after,height,target,direction,tool:move.operation,
+          ...(run.edge?{edge:run.edge,atEdge:final}:{})});
+        if(run.accept(index,raw,active,apps,available,final)){
+          finished=final;
+          if(!final) awaiting=index;
+          return true;
+        }
+      }
+      close(false,true);
+      return false;
+    }
+  };
+}
+
 // Consume the fresh, signed launch channel only after continueWorkflow has
 // proposed the exact next step. Tapping in Store requests a session check.
 // Only the subsequent visual readback can complete the step.
@@ -621,7 +694,14 @@ export function storeReview(s:Session,launchId:string,token:string) {
   if(!launch || !verifiedForeground(launch) || storeOffers.get(launch)!==token ||
      !flow || flow.stopped || flow.launchId!==launchId || flow.appId!=="network.awai.store" ||
      !move || move.workflow!==flow || move.stepId!==flow.scrollId || move.target!==flow.appId ||
-     move.operation!=="scroll_"+flow.direction || move.state!=="pending") return;
+     move.state!=="pending") return;
+  if(flow.goal!==undefined){
+    if(!storeBatches.has(launch) || !matchesGoal(flow,move)) return;
+    storeOffers.delete(launch);
+    storeReviews.add(move);
+    return storeSequenceReview(s,move,flow,token);
+  }
+  if(move.operation!=="scroll_"+flow.direction) return;
   storeOffers.delete(launch);
   storeReviews.add(move);
   const tool=move.operation;
@@ -748,8 +828,10 @@ export function requestLaunch(s:Session, active:Session, stepId:string, apps:App
     if (id!==token || target!==pkg || row.sessionId!==s.sessionId || row.target!==target) return false;
     if (Date.now()>=deadline) return expire();
     if (row.state==="awaiting") {
-      if (result==="store-foreground" && target==="network.awai.store" && row.workflow)
+      if ((result==="store-foreground" || result==="store-sequence-foreground") && target==="network.awai.store" && row.workflow){
         storeOffers.set(row,id);
+        if(result==="store-sequence-foreground") storeBatches.add(row);
+      }
       else if (canReportScreen && result==="screen-foreground") screenReceipts.add(row);
       else if (!reportsVisibility(target) || result!=="foreground") return false;
       foregroundReceipts.add(row);

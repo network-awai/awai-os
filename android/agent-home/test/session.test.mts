@@ -1701,7 +1701,7 @@ test("missing screen provider, pinned app, stale and late results never accept a
 });
 
 import {startSequence} from "../src/session.ts";
-import {HomeScreenSequence} from "../src/ontology.ts";
+import {HomeScreenSequence,HomeScreenMovement} from "../src/ontology.ts";
 
 function sequenceProposal(input="AwaiReader の画面を下に3回スクロールして",available=screens,metadata:unknown=classification) {
   const s=create("sequence");
@@ -2728,17 +2728,19 @@ test("only an accepted Store review callback counts, independently of measured m
   }
 });
 
-function storeFlow(direction="下",result="store-foreground"){
-  const s=create("store-flow"),input="ストアを開いて"+direction+"へスクロールして";
-  const screen=new Set(["network.awai.store"]),tools={pages:new Set<string>(),screen,screenLaunch:screen};
+function storeFlow(direction="下",result="store-foreground",goal?:number|"start"|"end"){
+  const destination=goal==="start"?"先頭まで":goal==="end"?"末尾まで":direction+"へ"+(goal?goal+"回":"");
+  const s=create("store-flow"),input="ストアを開いて"+destination+"スクロールして";
+  const screen=new Set(["network.awai.store"]),tools={pages:new Set<string>(),screen,screenLaunch:screen,sequence:screen,edge:screen};
   const plan=prepareWorkflow(s,input,storeApps,tools)!;
   assert.ok(plan.prompt);
   beginPlan(s,input);
-  const turn=deviceRequest(s,"plan",input,()=>{}),answer=direction==="下"?"OPEN DOWN":"OPEN UP";
+  const turn=deviceRequest(s,"plan",input,()=>{}),answer="OPEN "+(typeof goal==="string"?goal.toUpperCase():
+    (direction==="下"?"DOWN":"UP")+(goal?" "+goal:""));
   turn.resolve(turn.id,answer,classification,"reviewed");
   assert.ok(plan.finish!(s,true,turn.record.stepId,answer,storeApps,tools));
   const id=s.steps.at(-1)!.stepId;
-  const launch=requestLaunch(s,s,id,storeApps,screen)!;
+  const launch=requestLaunch(s,s,id,storeApps,screen,{supportsSequence:()=>true,supportsEdge:()=>true})!;
   assert.equal(storeReview(s,id,launch.id),undefined);
   assert.equal(launch.receipt(launch.id,launch.target,"awaiting"),false);
   assert.equal(launch.receipt(launch.id,launch.target,result),true);
@@ -2752,6 +2754,85 @@ function storeFlow(direction="下",result="store-foreground"){
     review.receive(launch.id,launch.target,review.tool,phase,position,active,apps,supported);
   return {s,move,review,send,launch};
 }
+test("a foreground sequence requires an explicit capability and one exact Store review",async()=>{
+  const state="store-sequence-foreground";
+  for(const goal of [3,"end"] as const){
+    const {s,move,review,send,launch}=storeFlow("下",state,goal);
+    assert.ok(storeReviewPending(move));
+    assert.equal(review.tool,goal===3?"batch_down_3":"edge_end");
+    assert.equal(startSequence(s,move.stepId,s,storeApps,new Set([launch.target])),undefined);
+    for(const tool of ["scroll_down","batch_down_2","edge_start"])
+      assert.equal(review.receive(launch.id,launch.target,tool,"approve",null,s,storeApps,true),false);
+    assert.equal(move.state,"pending");
+    assert.equal(send("approve"),true);
+    assert.equal(send("progress",[1,0,75,100]),true);
+    assert.equal(send("continue",1),true);
+    assert.equal(send("progress",[2,75,150,100]),true);
+    assert.equal(send("continue",2),true);
+    assert.equal(send("moved",[3,150,200,100]),true);
+    assert.equal(send("progress",[4,200,225,100]),false);
+    assert.equal(send("approve"),false);
+    const p=project([s]),plan=p.HomeActionPlan[0];
+    assert.equal(plan.scrollReview,"store");
+    assert.equal(observedReviews(s).actionApproved,1);
+    assert.equal(actionReviewText(s,move),"ストア でスクロールを許可");
+    assert.ok(!JSON.stringify(p).includes(launch.id));
+    const screen={sessionId:s.sessionId,packageId:launch.target,stepId:move.stepId,offset:200,atEnd:true};
+    const window={launchStepId:plan.launchStepId!,reviewPackage:launch.target,resumedSessionId:s.sessionId,
+      fullscreen:true,homeReturnsBeforeReview:0,stopVisible:true,positions:[0,75,150,200]};
+    assert.equal(assessStoreSequence(p,goal,screen,window),"pass");
+    for(const patch of [{stopVisible:false},{homeReturnsBeforeReview:1},{resumedSessionId:"other"},
+      {positions:[0,75,200]},{positions:[0,80,20,200]},{positions:[0,75,149,200]},{fullscreen:false}]){
+      assert.equal(assessStoreSequence(p,goal,screen,{...window,...patch}),"fail");
+    }
+    const api=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+    const row=(await api(HomeScreenSequence).fetchPage()).data[0];
+    assert.deepEqual([row.confirmed,row.lastPx,row.edgeVerified],[3,200,goal==="end"]);
+    const rows=(await api(HomeScreenMovement).fetchPage()).data;
+    assert.deepEqual(rows.map(m=>[m.ordinal,m.beforePx,m.afterPx]),[[1,0,75],[2,75,150],[3,150,200]]);
+    assert.equal(project([structuredClone(s)]).HomeScreenMovement.length,0);
+  }
+  const top=storeFlow("上",state,"start");
+  assert.equal(top.review.tool,"edge_start");
+  assert.ok(top.send("approve") && top.send("moved",[1,0,0,100]));
+  assert.equal(top.move.sequence?.confirmed,0);
+  assert.equal(project([top.s]).HomeScreenMovement.length,0);
+  assert.equal(top.move.state,"done");
+  const single=storeFlow("上",state);
+  assert.ok(single.send("approve") && single.send("moved",[60,0,100]));
+});
+
+test("Store cannot continue on stale, stopped, denied, excessive, interrupted or discontinuous evidence",()=>{
+  for(const scenario of ["early","denied","stopped","lost","other","changed","expired","repeat","gap","short","over","closed","wrong-index","no-check","duplicate-check"]){
+    const {s,move,review,send}=storeFlow("上","store-sequence-foreground",3);
+    assert.equal(review.tool,"batch_up_3");
+    if(scenario==="early") assert.equal(send("moved",[1,200,150,100]),false);
+    else if(scenario==="denied") {
+      assert.equal(send("denied"),false);
+      assert.equal(observedReviews(s).actionDeclined,1);
+    }else{
+      assert.ok(send("approve") && send("progress",[1,200,150,100]));
+      if(scenario==="closed") review.close();
+      if(scenario==="changed") s.selected="other";
+      if(scenario==="expired") move.expiresAt=Date.now()-1;
+      if(scenario==="stopped") send("stopped");
+      if(scenario!=="no-check"){
+        const allowed=send("continue",scenario==="wrong-index"?2:1,scenario==="other"?create("other"):s,scenario!=="lost");
+        assert.equal(allowed,["repeat","gap","short","over","duplicate-check"].includes(scenario),scenario);
+      }
+      if(scenario==="duplicate-check") assert.equal(send("continue",1),false);
+      if(scenario==="over") assert.ok(send("progress",[2,150,100,100]) && send("continue",2));
+      const pos=scenario==="repeat"?[1,200,150,100]:scenario==="gap"?[2,140,100,100]:
+        scenario==="over"?[3,100,50,100]:[2,150,100,100];
+      assert.equal(send(scenario==="short"?"moved":"progress",pos,
+        scenario==="other"?create("else"):s,scenario!=="lost"),false,scenario);
+    }
+    assert.equal(send("moved",[3,100,50,100]),false);
+    assert.equal(review.finished,true);
+    if(scenario==="stopped") assert.equal(project([s]).HomeScreenMovement.length,1);
+    assert.equal(project([s]).HomeActionPlan[0].state,"stopped",scenario);
+  }
+});
 test("the signed Store reviews the next scroll in place, then reports only the measured effect to its chat",async()=>{
   for(const direction of ["下","上"]){
     const {s,move,review,send,launch}=storeFlow(direction);

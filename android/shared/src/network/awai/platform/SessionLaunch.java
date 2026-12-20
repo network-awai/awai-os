@@ -89,7 +89,7 @@ public final class SessionLaunch {
     }
 
     public static void start(Activity home, WebView web, String pkg, Consumer<String> reply,
-                             boolean requireScreenReceipt, Consumer<ResultReceiver> storeReview) {
+                             boolean requireScreenReceipt, java.util.function.BiConsumer<ResultReceiver,Boolean> storeReview) {
         try {
             if (!HOME.equals(home.getPackageName()) || HOME.equals(pkg) || !foreground(home, web)
                 || !AccountGate.canLaunch(home, pkg)) { reply.accept("blocked"); return; }
@@ -129,7 +129,7 @@ public final class SessionLaunch {
                             if (!display.isValid() || result.getInt("display", -1) != display.getDisplayId()
                                 || !SessionPublishers.trusted(home, STORE) || !AccountGate.canLaunch(home, pkg)) return;
                             ResultReceiver channel = result.getParcelable("review", ResultReceiver.class);
-                            if (channel != null) { storeReview.accept(channel); return; }
+                            if (channel != null) { storeReview.accept(channel, result.getInt("sequenceVersion",0)==1); return; }
                         }
                         if (STORE.equals(pkg) ? SessionPublishers.trusted(home, STORE)
                             : SessionPublishers.calendarHome(home) && AccountGate.canLaunch(home, pkg))

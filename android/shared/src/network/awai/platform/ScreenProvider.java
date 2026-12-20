@@ -87,7 +87,7 @@ public class ScreenProvider extends ContentProvider {
             int index=0;
             do {
                 if (sequence && !current(controller,index,observed==null?null:observed.offsets,deadline)) return null;
-                observed = move(view,direction,observed==null?null:observed.offsets,deadline,edgeGoal,()->true);
+                observed = move(view,direction,observed==null?null:observed.offsets,deadline,edgeGoal && observed==null,()->true);
                 if (observed==null) return null;
                 index++;
             } while (edgeGoal ? !observed.atEdge : index<count);
@@ -119,7 +119,7 @@ public class ScreenProvider extends ContentProvider {
         return answer.get(1500, TimeUnit.MILLISECONDS) && SystemClock.elapsedRealtime() < deadline;
     }
 
-    private static final class Position {
+    static final class Position {
         final int[] offsets;
         final boolean atEdge;
         Position(int before,int after,int height,boolean atEdge) {
@@ -127,23 +127,22 @@ public class ScreenProvider extends ContentProvider {
             this.atEdge = atEdge;
         }
     }
-    static void inspectReview(WebView w, int direction, long deadline, java.util.function.Consumer<Boolean> ready) {
+    static void inspectReview(WebView w, int direction, long deadline, boolean edge, java.util.function.Consumer<Boolean> ready) {
         w.evaluateJavascript(DISCOVERY, allowed -> ready.accept("true".equals(allowed)
-            && visible(w, deadline, () -> !busy.get()) && w.canScrollVertically(direction)));
+            && visible(w, deadline, () -> !busy.get()) && (edge || w.canScrollVertically(direction))));
     }
 
     // Same discovery-only surface, lock, movement and visual readback as MCP.
     // A foreground Store review additionally binds the resumed Activity and focus.
-    static int[] reviewedMove(WebView view, int direction, int offset, int height, long deadline,
+    static Position reviewedMove(WebView view, int direction, int offset, int height, long deadline, boolean allowAlready,
                               java.util.function.BooleanSupplier active) {
         if ((direction != 1 && direction != -1) || !busy.compareAndSet(false, true)) return null;
         try {
-            Position result = move(view, direction, new int[]{offset, offset, height}, deadline, false, active);
-            return result == null ? null : result.offsets;
+            return move(view, direction, new int[]{offset, offset, height}, deadline, allowAlready, active);
         } catch (Exception unavailable) { return null; }
         finally { busy.set(false); }
     }
-    private static Position move(WebView w, int direction, int[] prior, long deadline, boolean edgeGoal,
+    private static Position move(WebView w, int direction, int[] prior, long deadline, boolean allowAlready,
                                  java.util.function.BooleanSupplier active) throws Exception {
         CompletableFuture<Position> readback = new CompletableFuture<>();
         try {
@@ -154,7 +153,7 @@ public class ScreenProvider extends ContentProvider {
                         readback.complete(null); return;
                     }
                     boolean already = !w.canScrollVertically(direction);
-                    if (already && (!edgeGoal || prior!=null)) { readback.complete(null); return; }
+                    if (already && !allowAlready) { readback.complete(null); return; }
                     int before = w.getScrollY(), height = w.getHeight();
                     if (prior != null && (before != prior[1] || height != prior[2])) { readback.complete(null); return; }
                     if (!already) w.scrollBy(0, direction * (height * 3 / 4));

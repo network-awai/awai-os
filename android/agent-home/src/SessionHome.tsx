@@ -22,6 +22,7 @@ import type {Landing} from "./lookup.ts";
 import {continueWorkflow,interruptWorkflows} from "./workflow.ts";
 import {draftReview,requestRoute} from "./draft-review.ts";
 import {actionReviewText,observeChoice,type ReviewSummary} from "./reviews.ts";
+import {HomeScreenMovement} from "./ontology.ts";
 import {HomeReviewSummary} from "./ontology.ts";
 import {storeReview,storeReviewPending,workflowStatus,type Workflow} from "./session.ts";
 import {prepareSourceAction} from "./source-app.ts";
@@ -165,6 +166,7 @@ function ReviewHistory({sessionId}:{sessionId:string}){
 function Journal({session:s,disabled,onReturn}:{session:Session;disabled:boolean;onReturn:(id:string)=>void}){
   const actions=row(useOsdkObjects(HomeSourceAction,{pageSize:1024}));
   const plans=row(useOsdkObjects(HomeActionPlan,{pageSize:1024}));
+  const movements=row(useOsdkObjects(HomeScreenMovement,{pageSize:1024}));
   const linked=new Set(actions.filter(a=>a.sessionId===s.sessionId).map(a=>a.stepId));
   return s.steps.map((r) => (
     <div className="ms-record" key={r.stepId}>
@@ -181,6 +183,12 @@ function Journal({session:s,disabled,onReturn}:{session:Session;disabled:boolean
       {r.sequence && <small>{r.sequence.edge ? (r.sequence.edge==="start"?"先頭":"末尾")+"へ · "+r.sequence.confirmed+" 回" :
         (r.sequence.direction==="down"?"下":"上")+"へ · "+r.sequence.confirmed+" / "+r.sequence.requested+" 回"}
         {r.sequence.confirmed>0 && " · "+r.sequence.startPx+" → "+r.sequence.lastPx+" px"}</small>}
+      {r.sequence && r.sequence.confirmed>0 && <details>
+        <summary>移動ごとの位置</summary>
+        <ol>{movements.filter(m=>m.sessionId===s.sessionId && m.stepId===r.stepId)
+          .sort((a,b)=>Number(a.ordinal)-Number(b.ordinal))
+          .map(m=><li key={String(m.movementId)}>{String(m.beforePx)} → {String(m.afterPx)} px</li>)}</ol>
+      </details>}
       {r.retainedTopic && <small>話題を保持 · 操作の依頼には会話を添付していません</small>}
       {actionReviewText(s,r) && <small>{actionReviewText(s,r)}</small>}
       {r.handoff && <small>{r.handoff==="delegated"?"定型依頼の委任で営に渡しました":"Home で確認後、営に渡しました"}</small>}
@@ -493,7 +501,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     }
     function receive(token:string,pkg:string,tool:string,phase:string,position:unknown){
       const accepted=review!.receive(token,pkg,tool,phase,position,book.items[0],latestApps.current,
-        latestScreenLaunch.current.has(pkg) && latestScreens.current.has(pkg));
+        latestScreenLaunch.current.has(pkg) && latestScreens.current.has(pkg) &&
+        (!tool.startsWith("batch_") || latestSequence.current.has(pkg)) &&
+        (!tool.startsWith("edge_") || latestEdges.current.has(pkg)));
       if(review!.finished) stopReview();
       refresh();
       return accepted;
@@ -517,7 +527,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if (!launch!.receipt(id,pkg,state)) { refresh();return; }
       if(version!==selectionVersion.current) interruptWorkflows(s);
       const next=advance(stepId);
-      const tool=next && state==="store-foreground" ? reviewInStore(stepId,id) : undefined;
+      const tool=next && (state==="store-foreground" || state==="store-sequence-foreground") ? reviewInStore(stepId,id) : undefined;
       clear();
       refresh();
       return tool;
@@ -792,6 +802,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   useEffect(() => {
     const w = window as any;
     const back = () => {
+      if (stopStoreReview.current) {stopStoreReview.current();refresh();return true;}
       if (stop.current) {stop.current();return true;}
       if (document.querySelector(".ms-picker[open]")) {
         document.querySelector<HTMLDialogElement>(".ms-picker[open]")?.close();
@@ -812,7 +823,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if (e.key === "Escape") back();
     };
     w.awaiSessionBack = back;
-    w.awaiSessionHome = () => {stop.current?.();go("chat");};
+    w.awaiSessionHome = () => {stopStoreReview.current?.();stop.current?.();go("chat");};
     window.addEventListener("keydown", key);
     return () => {
       delete w.awaiSessionBack;
@@ -1244,6 +1255,12 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       <button type="button" onClickCapture={choice(r,true)} disabled={busy || !pageApps.has(r.target)}
                         onClick={()=>readPages(r.stepId,r.target,"direct")}>今回だけ読み込む</button>
                     </div>
+                  ) : storeReviewPending(r) ? (
+                    <div key={r.stepId} className="ms-confirm">
+                      <strong>ストアでスクロールの確認を待っています</strong>
+                      <button type="button" aria-label="ストアでのスクロール確認をやめる" onClickCapture={choice(r,false)}
+                        onClick={()=>{stopStoreReview.current?.();refresh();}}>やめる</button>
+                    </div>
                   ) : r.sequence ? (
                     <div key={r.stepId} className="ms-confirm">
                       <strong>{r.toolLabel}{r.sequence.edge
@@ -1253,11 +1270,6 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       <button type="button" onClickCapture={choice(r,false)} onClick={()=>{answer(s,r.stepId,false,apps,actions.launch);refresh();}}>やめる</button>
                       <button type="button" onClickCapture={choice(r,true)} disabled={busy || !(r.sequence.edge?edgeApps:sequenceApps).has(r.target)}
                         onClick={()=>runSequence(r.stepId)}>スクロールを開始</button>
-                    </div>
-                  ) : storeReviewPending(r) ? (
-                    <div key={r.stepId} className="ms-confirm">
-                      <strong>ストアでスクロールの確認を待っています</strong>
-                      <button type="button" onClickCapture={choice(r,false)} onClick={()=>{stopStoreReview.current?.();refresh();}}>やめる</button>
                     </div>
                   ) : isScroll(r) ? (
                     <div key={r.stepId} className="ms-confirm">
@@ -1271,8 +1283,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     <div key={r.stepId} className="ms-confirm">
                       <strong>{r.sourceRef?"元のアプリ「"+r.toolLabel+"」を開きますか？":r.workflow?r.workflow.label+" を開きますか？":"このアプリを開きますか？"}</strong>
                       <p>{r.target} · 今回のみ</p>
-                      {r.workflow && <p>{r.target==="network.awai.store" && !r.workflow.goal
-                        ? "対応するストアでは、開いた画面でスクロールを確認できます。"
+                      {r.workflow && <p>{r.target==="network.awai.store"
+                        ? "対応するストアでは開いた画面で移動範囲を確認できます。旧版での連続操作は Home と並べてください。"
                         : "起動後は Home とアプリを並べて、Home でスクロールの範囲を確認してください。"}</p>}
                       {!r.sourceRef && !r.workflow && pageApps.has(r.target) && (
                         <button disabled={busy} className="ms-read-pages" onClickCapture={choice(r,true,true)} onClick={() => readPages(r.stepId, r.target)}>
@@ -1355,7 +1367,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                         </label>
                       </>}
                     </div>
-                    <button type="button" ref={stopButton} onClick={()=>stop.current?.()}>停止</button>
+                    <button type="button" ref={stopButton} aria-label={running.toolLabel+" のスクロールを停止"}
+                      onClick={()=>{if(stopStoreReview.current){stopStoreReview.current();refresh();}else stop.current?.();}}>停止</button>
                   </div>
                 ) : <form className={topic?"ms-topic-form":undefined} aria-label="Manimani へのメッセージ"
                   onSubmit={e=>{e.preventDefault();submitMessage("send");}}>
