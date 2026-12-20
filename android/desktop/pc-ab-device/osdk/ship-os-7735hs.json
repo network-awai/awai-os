@@ -244,6 +244,52 @@
           "source": "RC 132 carries no awai_userdata_grow (patch virtio-common-awai-userdata-grow.patch merged after it) and the installed units are still on the 16 GiB p13 at LBA 26877952 (fact userdata-16g); pass needs a build with the patch and the one-time installer move on the unit"
         }
       }
+    },
+    {
+      "build": "1796450143",
+      "label": "RC 1796450143 (awai-meiji-7735hs-1796450143-os-ota; pilot only, ship decision HOLD)",
+      "measurements": {
+        "user-release-keys": {
+          "value": "pass",
+          "at": "2026-12-20T10:00:00Z",
+          "source": "7735hs-609cbf readback DeviceOps fingerprint Generic/lineage_Generic_x86_64_awai_ab/Generic_x86_64:17/CP2A.260605.016/1796450143:user/release-keys via Function device-state (recorded readback 2026-12-19T14:32:19.702Z); live device-state 2026-12-20T11:01Z repeats user/release-keys green RUNNING_UNLOCKED"
+        },
+        "avb-ab": {
+          "value": "pass",
+          "at": "2026-12-20T10:00:00Z",
+          "source": "7735hs-609cbf on slot b 1796450143 vbstate green (Function boot-reports boot/7735hs-609cbf/2026-12-19T14:30:50.949Z and device-state readback); manifest sourceRevision ed3692f8 is ancestor-including the A/B fixes #1288 #1289 #1290 merged 2026-12-19"
+        },
+        "standard-apps": {
+          "value": "pass",
+          "at": "2026-12-20T11:09:52Z",
+          "source": "gad read-only zip listing (no extraction) of pub143/tf-1796450143.zip 5475120110 bytes, 11905 entries: SYSTEM/product/app/AwaiStandard{Murakumo 37029925 sha256 92203413..., Itonami 88803347 sha256 9ae3ae5a..., Gaka 16450264 sha256 c918c565..., Dougaka 11376899 sha256 aaaec712..., Drive 9296578 sha256 714fb49e..., ItonamiStore 13219942 sha256 23dd1e7d...}.apk at probe paths; SYSTEM/build.prop fingerprint 1796450143:user/release-keys"
+        },
+        "agent-access": {
+          "value": "pass",
+          "at": "2026-12-20T11:09:52Z",
+          "source": "gad read-only zip listing of tf-1796450143.zip: SYSTEM/system_ext/priv-app/AwaiAgentAccess/AwaiAgentAccess.apk 24989 sha256 ecdbab0a00c868dfd04c73f5147fb6cc98995a3a2ec368038b43bba0287e8b28 plus SYSTEM/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml granting MANAGE_DEBUGGING and WRITE_SECURE_SETTINGS to network.awai.agentaccess; sourceRevision ed3692f8 includes #1233 (21fa3c51) and #1234 (20ed89c3). Criterion probe is target-files presence; on-unit pairing UI runtime remains a separate unmeasured check and is not claimed by this pass"
+        },
+        "product-signed-ota": {
+          "value": "pass",
+          "at": "2026-12-19T11:50:39Z",
+          "source": "release awai-meiji-7735hs-1796450143-os-ota asset f6775655...zip sha256 f677565555b2de35c0ca83d5d14c21cdd1db1037bf790cd9c1927e76436f3a4e plus ota-manifest.json Ed25519 release-2026-12 signed (sourceRevision ed3692f8, policy deferHours 168); live pilot feed ota.awai.network/v1/pc/pilot/Generic_x86_64/1796450138/ offers 1796450143 signed and /1796450143/ returns [] on 2026-12-20 readback; pilot only, customer feed untouched"
+        },
+        "boots-on-fleet-unit": {
+          "value": "pass",
+          "at": "2026-12-19T14:30:50.949Z",
+          "source": "Function boot-reports live 2026-12-20T11:01Z total 1: boot/7735hs-609cbf/2026-12-19T14:30:50.949Z build 1796450143 slot b vbstate green dataKiB 216198876 bootCount 40; plus QEMU VM boot gate op-2026-12-19-5a459ead AVB green sys.boot_completed within 170s (.agent-output/awai-4332/1796450143/release-notes.md)"
+        },
+        "ota-from-installed": {
+          "value": "unknown",
+          "at": "2026-12-20T11:01:30Z",
+          "source": "138 slot a (1796450138, /data 16337788 KiB) to 143 slot b readback observed, but no independent proof of unattended wake or user-data retention to this build recorded; staged readback 2026-12-20T10:00Z shows UPDATE_STATUS_IDLE, timer earliest about 22:31 JST 2026-12-20, and live wifi-adb 192.168.1.35:38865 unreachable 2026-12-20T11:01Z so updater-jobs is stale/unknown; no manual install/job-force/reboot evidence found after 2026-12-19T12:00Z is absence of evidence, not proof"
+        },
+        "data-full-disk": {
+          "value": "pass",
+          "at": "2026-12-19T14:30:50.949Z",
+          "source": "boot-reports dataKiB 216198876 on nvme0n1p13 (device-state userdataBlock nvme0n1p13, dataSizeKib 216198876, verbatim full-disk size vs 16337788 KiB on 138)"
+        }
+      }
     }
   ],
   "platformConstraints": [

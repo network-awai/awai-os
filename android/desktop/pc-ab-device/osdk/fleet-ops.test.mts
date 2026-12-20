@@ -260,6 +260,35 @@ ${completed ? "" : "BOOT_FAILURE=privileged permissions not in privileged permis
   const refused = await main(["run", "--operation", bare, "--approval", "x"], { writer: w, runner: () => { throw new Error("must not run"); }, gate: gate([]) });
   assert.equal((refused as { state: string }).state, "failed");
   assert.match((refused as { summary: string }).summary, /targetFiles/);
+
+  // Optional scratch param passes through and UPDATER_CRASH fails an android boot even if BOOT_COMPLETED=yes.
+  const withScratch = String(await main(["plan", "--kind", "vm-boot-test", "--issue", "AWAI-4296", ...params,
+    "--param", "scratch=/home/gad/github/workspaces/claude/x/scratch"], { writer: w }));
+  const crashOut = `COMPOSED target-files ${"a".repeat(64)} vbmeta ${"b".repeat(64)}
+== 1-android
+[1.4619] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.
+[1.5009] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd1b018
+GBL_STARTS=1
+BOOT_COMPLETED=yes
+BOOT_SECONDS=170
+UPDATER_CRASH=Process: org.lineageos.updater IllegalStateException: credential encrypted storage
+DIRECT_BOOT_CLUE=AwaiBootReport wrote report
+`;
+  const crashRun = await import("./fleet-ops.mts").then((m) => m.runOperation({
+    writer: w,
+    runner: (_program, input) => {
+      assert.equal((input.input as { scratch?: string }).scratch, "/home/gad/github/workspaces/claude/x/scratch");
+      return { ok: true, output: crashOut, log: "/home/gad/github/workspaces/claude/awai-fleet-ops/x.log" };
+    },
+    gate: gate([]),
+  }, withScratch, "vm only"));
+  assert.equal(crashRun.state, "failed");
+  const crashObs = w.journal.objects().get("BootObservation")?.get(`${withScratch}.boot1`);
+  assert.match(String(crashObs?.bootFailure), /org\.lineageos\.updater/);
+  const badScratch = String(await main(["plan", "--kind", "vm-boot-test", ...params, "--param", "scratch=/tmp/nope"], { writer: w }));
+  const badScratchRun = await main(["run", "--operation", badScratch, "--approval", "x"], { writer: w, runner: () => { throw new Error("must not run"); }, gate: gate([]) });
+  assert.equal((badScratchRun as { state: string }).state, "failed");
+  assert.match((badScratchRun as { summary: string }).summary, /param scratch/);
 });
 
 test("the executor's state machine is the ontology's", () => {

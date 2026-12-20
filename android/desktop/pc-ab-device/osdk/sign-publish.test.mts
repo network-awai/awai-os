@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
-  Audit, DELEGATED_KEYS, bootGateReasons, fleetBootObservations, unshippableReasons, WORKER_PROBES, workerProbe, isPilotKey, isRehearsalBuild, PATHS, REHEARSAL, REPO_ROOT, SPECS, SIGN_PUBLISH_ACTIONS, diffKeys, execute, ledgerStatus,
+  Audit, DELEGATED_KEYS, bootGateReasons, fleetBootObservations, unshippableReasons, validateOtaPolicy, manifestVerify, WORKER_PROBES, workerProbe, isPilotKey, isRehearsalBuild, PATHS, REHEARSAL, REPO_ROOT, SPECS, SIGN_PUBLISH_ACTIONS, diffKeys, execute, ledgerStatus,
   parseFlags, parseVbmeta, pilotAssetUrl, readLedger, realSys, validate, wholeFileDigest, type Sys,
 } from "./sign-publish.mts";
 import { flagsFromHelp } from "./script-actions.mts";
@@ -502,4 +502,119 @@ test("workerProbe: the boot report route must answer a GET with 405 and allow: P
   const old = { sys: { ...fakeSys(), async fetch() { return { status: 404, headers: { "cache-control": "no-store" }, body: "" }; } } } as never;
   assert.equal((await workerProbe(old, probe)).matches, false);
   assert.equal((await workerProbe(live, probe)).url, "https://ota.awai.network/v1/report");
+});
+
+test("validateOtaPolicy and make-ota-manifest enforce policy schema and minimumBuild <= build (AWAI-4294)", async () => {
+  const dir = tmp(), audit = new Audit(tmp());
+  const bytes = Buffer.from("ota-policy-test"), name = `${sha(bytes)}.zip`, asset = join(dir, name);
+  writeFileSync(asset, bytes);
+  const rev = realSys.run("git", ["rev-parse", "origin/main"], { cwd: REPO_ROOT }).stdout.trim();
+  const ctx = { sys: fakeSys(), audit, repo: REPO_ROOT };
+
+  const okPolicy = join(dir, "ok.json");
+  writeFileSync(okPolicy, JSON.stringify({ minimumBuild: "1796450140", deadline: "2027-01-31T00:00:00Z", mandatory: true, deferHours: 48 }));
+  assert.deepEqual(validateOtaPolicy(okPolicy, "1796450144"), {
+    reasons: [],
+    policy: { minimumBuild: "1796450140", deadline: "2027-01-31T00:00:00Z", mandatory: true, deferHours: 48 },
+  });
+
+  const out = join(dir, "ota-manifest.json");
+  const v = await validate(ctx, "make-ota-manifest", { asset, revision: rev, out, build: "1796450144", policy: okPolicy });
+  assert.equal(v.decision, "allow-validate-only", v.reasons.join());
+  const r = await execute(ctx, v.runId, v.receipt);
+  assert.equal(r.state, "done", r.summary);
+  assert.deepEqual((r.result as { policy: unknown }).policy, {
+    minimumBuild: "1796450140", deadline: "2027-01-31T00:00:00Z", mandatory: true, deferHours: 48,
+  });
+
+  const badCases: Array<[string, string, RegExp]> = [
+    ["{not json", "1796450144", /policy-not-json/],
+    [JSON.stringify([]), "1796450144", /policy-not-object/],
+    [JSON.stringify({}), "1796450144", /policy-empty/],
+    [JSON.stringify({ forceReboot: true }), "1796450144", /policy-unknown-field:forceReboot/],
+    [JSON.stringify({ minimumBuild: 123 }), "1796450144", /policy-minimum-build-invalid/],
+    [JSON.stringify({ minimumBuild: "1796450145" }), "1796450144", /policy-minimum-build-above-target:1796450145>1796450144/],
+    [JSON.stringify({ deadline: "2027-02-30T00:00:00Z" }), "1796450144", /policy-deadline-invalid/],
+    [JSON.stringify({ mandatory: "yes" }), "1796450144", /policy-mandatory-invalid/],
+    [JSON.stringify({ deferHours: 0 }), "1796450144", /policy-defer-hours-invalid/],
+    [JSON.stringify({ deferHours: 721 }), "1796450144", /policy-defer-hours-invalid/],
+  ];
+  for (const [i, [raw, build, pattern]] of badCases.entries()) {
+    const f = join(dir, `bad-${i}.json`);
+    writeFileSync(f, raw);
+    const bad = await validate(ctx, "make-ota-manifest", { asset, revision: rev, out: join(dir, `out-${i}.json`), build, policy: f });
+    assert.equal(bad.decision, "fail-closed-block", raw);
+    assert.ok(bad.reasons.some((reason) => pattern.test(reason)), `${raw}: ${bad.reasons.join()}`);
+  }
+});
+
+test("manifestVerify and publish-index bind policy and reject minimumBuild > build (AWAI-4294)", async () => {
+  const dir = tmp();
+  const zipSha = "a".repeat(64);
+  const asset = join(dir, `${zipSha}.zip`);
+  const manifest = join(dir, "ota-manifest.json");
+  const sig = join(dir, "ota-manifest.json.sig");
+  const stub = join(dir, "stub.bin");
+  for (const f of [asset, manifest, sig, stub]) writeFileSync(f, "x");
+  const policy = { minimumBuild: "1796450144", mandatory: true, deferHours: 72 };
+  const sysWithPolicy = (p: Record<string, unknown> | null): Sys => ({
+    run(cmd, args, o) {
+      if (cmd === process.execPath && args.includes("verify-ota")) {
+        return { status: 0, stdout: JSON.stringify({ files: { [`${zipSha}.zip`]: { bytes: 1, sha256: zipSha } }, policy: p, rehearsal: false, manifest: "bQ==", signature: "cw==" }), stderr: "" };
+      }
+      if (cmd === "git" || cmd === process.execPath) return realSys.run(cmd, args, o);
+      return { status: 1, stdout: "", stderr: "" };
+    },
+    async fetch() { return { status: 200, headers: { "cache-control": "no-store" }, body: "[]" }; },
+    now: () => new Date().toISOString(),
+    readManifestKey: () => "",
+  });
+
+  const mv = manifestVerify(sysWithPolicy(policy), manifest, sig);
+  assert.equal(mv.ok, true);
+  assert.deepEqual(mv.policy, policy);
+  assert.equal(mv.rehearsal, false);
+
+  const baseParams = {
+    device: "Generic_x86_64", asset, sha256: zipSha, manifest, manifestSignature: sig,
+    otaCertificate: stub, otaCertificateSha256: "b".repeat(64),
+    targetFiles: stub, targetSha256: "c".repeat(64),
+    sourceTargetFiles: stub, sourceSha256: "d".repeat(64),
+    releaseType: "RELEASE", version: "24.0", verifyInputs: "false",
+    artifactUrl: `https://github.com/network-awai/awai-os/releases/download/awai-meiji-7735hs-1796450144-os-ota/${zipSha}.zip`,
+  };
+  const ctx = {
+    sys: sysWithPolicy(policy), audit: new Audit(tmp()), repo: REPO_ROOT,
+    bootObservations: [{ observationId: "op1.boot1", subject: "vm", targetFilesSha256: "c".repeat(64), bootCompleted: true }],
+  };
+  const below = await validate(ctx, "publish-index", { ...baseParams, build: "1796450144", incr: "1796450143" });
+  assert.deepEqual(below.facts.policy, policy);
+  assert.equal(below.facts.enforcesMinimumBuild, true);
+  assert.ok(!below.reasons.some((reason) => reason.startsWith("policy-minimum-build")));
+
+  const atMin = await validate(ctx, "publish-index", { ...baseParams, build: "1796450144", incr: "1796450144" });
+  assert.equal(atMin.facts.enforcesMinimumBuild, false);
+
+  const badTarget = await validate(
+    { ...ctx, sys: sysWithPolicy({ minimumBuild: "1796450145", deferHours: 168 }) },
+    "publish-index",
+    { ...baseParams, build: "1796450144", incr: "1796450143" },
+  );
+  assert.ok(badTarget.reasons.includes("policy-minimum-build-above-target:1796450145>1796450144"), badTarget.reasons.join());
+});
+
+test("updater-feed.check-privapp script spec is a read-only Function taking one existing file (AWAI-4332)", async () => {
+  const dir = tmp(), audit = new Audit(tmp()), sys = fakeSysWithPython();
+  const ctx = { sys, audit, repo: REPO_ROOT };
+  const tf = join(dir, "tf.zip");
+  writeFileSync(tf, "zip");
+  const asAction = await validate(ctx, "script", { spec: "updater-feed.check-privapp", build: "1796450144", args: JSON.stringify([tf]) });
+  assert.equal(asAction.decision, "fail-closed-block");
+  assert.ok(asAction.reasons.some((r) => r.startsWith("spec-is-a-function")));
+  const { scriptFunction } = await import("./sign-publish.mts");
+  const ok = scriptFunction(ctx, { spec: "updater-feed.check-privapp", args: JSON.stringify([tf]) });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  const missing = scriptFunction(ctx, { spec: "updater-feed.check-privapp", args: JSON.stringify([join(dir, "missing.zip")]) });
+  assert.equal(missing.ok, false);
+  assert.ok(missing.reasons?.includes("input-missing:#0"));
 });

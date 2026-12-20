@@ -383,9 +383,50 @@ open(os.path.join(d, os.environ["TARGET_PRODUCT"] + "-target_files.zip"), "w").w
   const base = { lowerSource: "/home/gad/awai-desktop-e0b6e768/src", layerRoot: "/home/gad/github/workspaces/x/layer",
     lowerLayers: "/home/gad/github/workspaces/a/upper", hide: "vendor/motorola", binds: ".awai-qa-inputs=/home/gad/github/workspaces/a/inputs" };
   assert.equal((await validate(c, "source-build-overlay", base)).decision, "allow-execute");
-  for (const bad of [{ lowerSource: "/home/gad/github/workspaces/x/src" }, { hide: "vendor/../etc" }, { binds: ".awai-qa-inputs=/etc" }, { lowerLayers: "/srv/x" }]) {
+  for (const bad of [{ lowerSource: "/home/gad/github/workspaces/x/src" }, { hide: "vendor/../etc" }, { binds: ".awai-qa-inputs=/etc" }, { lowerLayers: "/srv/x" }, { targets: "m shell" }]) {
     assert.equal((await validate(c, "source-build-overlay", { ...base, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
   }
+  assert.equal((await validate(c, "source-build-overlay", { ...base, targets: "Updater sysconfig_awai_updater" })).decision, "allow-execute");
+  // Updater target copies built APK/XML artifacts into layerRoot/out and sets TMPDIR inside layerRoot.
+  writeFileSync(path.join(src, "build/soong/soong_ui.bash"), `#!/usr/bin/env python3
+import os, sys
+assert sys.argv[3:] == ["Updater", "sysconfig_awai_updater"], sys.argv
+assert os.environ["TMPDIR"].endswith("/tmp"), os.environ["TMPDIR"]
+out = os.environ["OUT_DIR"]
+for rel, body in [
+    ("soong/.intermediates/packages/apps/Updater/app/Updater/android_common/Updater-unsigned.apk", "u"),
+    ("soong/.intermediates/packages/apps/Updater/app/Updater/android_common/Updater.apk", "s"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/permissions/Updater.xml", "p"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/sysconfig/sysconfig_awai_updater.xml", "c"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/default-permissions/default-permissions_org.lineageos.updater.xml", "d"),
+]:
+    full = os.path.join(out, rel); os.makedirs(os.path.dirname(full), exist_ok=True); open(full, "w").write(body)
+`);
+  chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
+  const upd = runStep(SOURCE_BUILD_OVERLAY_STEP, { ...input, layerRoot: path.join(dir, "l-upd"), targets: "Updater sysconfig_awai_updater" });
+  assert.equal(upd.ok, true, JSON.stringify(upd));
+  assert.equal(upd.tmpDir, path.join(dir, "l-upd", "tmp"));
+  assert.equal(((upd.artifacts as Record<string, { sha256: string }>)["Updater-unsigned.apk"]).sha256, hex("u"));
+  assert.equal(((upd.artifacts as Record<string, { sha256: string }>)["Updater.xml"]).sha256, hex("p"));
+  // stage-target-files accepts SYSTEM/system_ext/priv-app/Updater/Updater.apk, and qemu-boot-check accepts compose+scratch.
+  const stageOk = await validate(c, "stage-target-files", {
+    previousTargetFiles: "/home/gad/github/workspaces/x/prev.zip",
+    previousSha256: "a".repeat(64),
+    tree: "/home/gad/github/workspaces/x/tree",
+    replacements: JSON.stringify([{ entry: "SYSTEM/system_ext/priv-app/Updater/Updater.apk", source: "/home/gad/github/workspaces/x/Updater.apk", sha256: "b".repeat(64) }]),
+    incremental: "1796450903",
+  }, { runId: "stage-sys-ext" });
+  assert.equal(stageOk.decision, "allow-execute", stageOk.reasons.join());
+  const qbc = await validate(c, "qemu-boot-check", {
+    raw: "/home/gad/github/workspaces/x/rc117.raw",
+    sequence: "android",
+    targetFiles: "/home/gad/github/workspaces/x/tf.zip",
+    targetSha256: "a".repeat(64),
+    vbmeta: "/home/gad/github/workspaces/x/vb.img",
+    vbmetaSha256: "b".repeat(64),
+    scratch: "/home/gad/github/workspaces/x/vmboot",
+  }, { runId: "qbc-scratch" });
+  assert.equal(qbc.decision, "allow-execute", qbc.reasons.join());
 });
 
 // ---------------------------------------------------------------- codex:rehearsal-signing (item 1341)
@@ -530,4 +571,57 @@ test("remove-build-output: deletes a test tree or zip only when a done run produ
   assert.ok(wrong.reasons.includes("path-not-an-output-of-source-run"));
   const ok = await validate(c, "remove-build-output", { path: `${host}/tree`, sourceRun: "stage-x" }, { runId: "rm-2" });
   assert.equal(ok.decision, "allow-execute", ok.reasons.join());
+});
+
+test("stage-build-candidate accepts pilot feed template placeholders and requires updaterFeed for otaLayout stage (AWAI-4297)", async () => {
+  const c = ctx();
+  const base = {
+    repoRev: REV,
+    source: "/home/gad/github/workspaces/x/src",
+    config: "/home/gad/github/workspaces/x/c.mk",
+  };
+  const ok = await validate(c, "stage-build-candidate", {
+    ...base,
+    mode: "stage",
+    otaLayout: "true",
+    updaterFeed: "https://ota.awai.network/v1/pc/pilot/{device}/{incr}/builds.json",
+  }, { runId: "sbc-ok" });
+  assert.equal(ok.decision, "allow-execute", ok.reasons.join());
+
+  const badPlaceholder = await validate(c, "stage-build-candidate", {
+    ...base,
+    mode: "stage",
+    otaLayout: "true",
+    updaterFeed: "https://ota.awai.network/v1/pc/pilot/{unknown}/builds.json",
+  }, { runId: "sbc-bad-ph" });
+  assert.equal(badPlaceholder.decision, "fail-closed-block");
+  assert.ok(badPlaceholder.reasons.includes("invalid-param:updaterFeed"), badPlaceholder.reasons.join());
+
+  const missingFeed = await validate(c, "stage-build-candidate", {
+    ...base,
+    mode: "stage",
+    otaLayout: "true",
+  }, { runId: "sbc-no-feed" });
+  assert.equal(missingFeed.decision, "fail-closed-block");
+  assert.ok(missingFeed.reasons.includes("ota-layout-stage-needs-updaterFeed"), missingFeed.reasons.join());
+
+  const checkOk = await validate(c, "stage-build-candidate", {
+    ...base,
+    mode: "check",
+    otaLayout: "true",
+  }, { runId: "sbc-check" });
+  assert.equal(checkOk.decision, "allow-execute", checkOk.reasons.join());
+});
+
+test("updater-checks suite runs all four plain-JVM Updater policy checks (AWAI-4294/4295/4297)", async () => {
+  const { TEST_SUITES } = await import("./build-recipes.mts");
+  const joined = TEST_SUITES["updater-checks"].steps.map((s) => s.argv.join(" ")).join("\n");
+  for (const cls of [
+    "org.lineageos.updater.controller.AbResumePolicyCheck",
+    "org.lineageos.updater.misc.ReleaseManifestVerifierCheck",
+    "org.lineageos.updater.controller.RebootScheduleCheck",
+    "org.lineageos.updater.controller.PcPackagePolicyTest",
+  ]) {
+    assert.ok(joined.includes(cls), `missing ${cls}`);
+  }
 });
