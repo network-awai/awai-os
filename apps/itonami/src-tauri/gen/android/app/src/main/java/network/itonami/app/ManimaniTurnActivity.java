@@ -75,7 +75,9 @@ public final class ManimaniTurnActivity extends Activity {
                 case "busy": case "timeout": reason = error; break;
                 default: return null;
             }
-            return new Intent("awai.manimani.failure.v1").putExtra("requestId",pending).putExtra("reason",reason);
+            Intent out = new Intent("awai.manimani.failure.v1").putExtra("requestId",pending).putExtra("reason",reason);
+            // A refusal and a stop after approval have the same public reason.
+            return withReview(data, out, "denied".equals(error) ? "declined" : "approved");
         }
         if (result != RESULT_OK) return null;
         String answer = data.getStringExtra("text");
@@ -89,6 +91,14 @@ public final class ManimaniTurnActivity extends Activity {
             if (model == null || !model.matches("[a-z0-9][a-z0-9._-]{0,63}")) return null;
             out.putExtra("modelId",model).putExtra("outputTokens",tokens).putExtra("engine","llama.cpp");
         }
-        return out;
+        if (!out.hasExtra("modelId") && data.hasExtra("generationReview")) return null;
+        return withReview(data, out, "approved");
+    }
+
+    // A missing observation stays unknown. Never infer consent or copy this field into a request.
+    private static Intent withReview(Intent data, Intent out, String expected) {
+        if (!data.hasExtra("generationReview")) return out;
+        if (!expected.equals(data.getStringExtra("generationReview"))) return null;
+        return out.putExtra("generationReview", expected);
     }
 }

@@ -202,12 +202,12 @@ test("one prompt keeps the review and produces the expected page note on both pr
 });
 
 import {createHash} from "node:crypto";
-test("OS relay matches the Android source in cloud-itonami/itonami aea8f846",()=>{
+test("OS relay matches the Android source in cloud-itonami/itonami 2a3b0454",()=>{
   // Pin this small boundary across repositories. Advance with the matching Android
   // source and its relay cases, independently of the rest of the app and its grants.
   const activity=new URL("../../../apps/itonami/src-tauri/gen/android/app/src/main/java/network/itonami/app/ManimaniTurnActivity.java",import.meta.url);
   assert.equal(createHash("sha256").update(readFileSync(activity)).digest("hex"),
-    "f0b65ad7208068d629b8d80fe1c7a07b7d8d2ad4fd4361cd2b805489b91db469");
+    "956c63a06aa01c508e3bf58f784b7b0bda0451c735eb551303570796a843b7ef");
 });
 
 import {modelChecks,missingModelCheck} from "../design/experience-route.mts";
