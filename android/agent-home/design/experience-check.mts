@@ -72,8 +72,7 @@ export type Observation = {
   evidence:string; observedAt:string; observationId:string; latencyMs?:number;
 };
 export type BuildScope = Pick<Observation,"environment"|"revision">;
-export function evaluate(rows:Observation[],scope?:BuildScope) {
-  if (scope && (!scope.revision.trim() || !scope.environment.trim())) throw Error("Incomplete scope");
+export function validateObservations(rows:Observation[]) {
   const ids=new Set<string>();
   for(const r of rows){
     if (!r.observationId || ids.has(r.observationId) || !r.evidence.trim() || !r.revision.trim() || !r.environment.trim() ||
@@ -85,15 +84,23 @@ export function evaluate(rows:Observation[],scope?:BuildScope) {
         (r.kind==="reference")!==(r.outcome==="documented")) throw Error("Invalid observation");
     ids.add(r.observationId);
   }
+}
+
+// Keep adverse evidence on tied clocks, then choose a stable receipt ID.
+export function latestObservation(rows:Observation[]) {
+  return [...rows].sort((a,b)=>Date.parse(b.observedAt)-Date.parse(a.observedAt) ||
+    Number(a.outcome==="pass")-Number(b.outcome==="pass") ||
+    Number(b.outcome==="fail")-Number(a.outcome==="fail") ||
+    (a.observationId<b.observationId?-1:a.observationId>b.observationId?1:0)).at(0);
+}
+export function evaluate(rows:Observation[],scope?:BuildScope) {
+  if (scope && (!scope.revision.trim() || !scope.environment.trim())) throw Error("Incomplete scope");
+  validateObservations(rows);
   return scenarios.map(([scenarioId,title,precondition,intent,postcondition,stopCondition])=>{
     const evidence=rows.filter(r=>r.scenarioId===scenarioId && (!scope || r.kind==="reference" ||
       (r.environment===scope.environment && r.revision===scope.revision)));
-    const latest=(kind:Observation["kind"])=>evidence
-      .filter(r=>r.product==="Awai" && r.kind===kind)
-      .sort((a,b)=>Date.parse(b.observedAt)-Date.parse(a.observedAt) ||
-        // When clocks tie, a simultaneous failure cannot be hidden by input order.
-        Number(a.outcome==="pass")-Number(b.outcome==="pass") ||
-        Number(b.outcome==="fail")-Number(a.outcome==="fail")).at(0)?.outcome??"unknown";
+    const latest=(kind:Observation["kind"])=>latestObservation(
+      evidence.filter(r=>r.product==="Awai" && r.kind===kind))?.outcome??"unknown";
     return {scenarioId,title,precondition,intent,postcondition,stopCondition,
       fixture:latest("fixture"),product:latest("product"),evidence};
   });

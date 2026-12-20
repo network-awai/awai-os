@@ -34,3 +34,21 @@ export const sequence = defineLink({
   one:{object:observation,metadata:{apiName:"interactions"}},
   toMany:{object:interaction,metadata:{apiName:"observation"}},manyForeignKeyProperty:"observationId"
 });
+
+export const evaluation = defineObject({
+  apiName:"AgentOsEvaluation",displayName:"Agent OS evaluation",pluralDisplayName:"Agent OS evaluations",
+  description:"One task for one product, revision, environment and measurement kind. Unknown means no matching measurement. References do not establish outcomes.",
+  primaryKeyPropertyApiName:"evaluationId",titlePropertyApiName:"outcome",
+  properties:{evaluationId:text,scenarioId:text,product:text,revision:text,environment:text,kind:text,
+    outcome:text,observationId:{...text,nullable:true},observationCount:integer}
+});
+export const evaluatedScenario = defineLink({
+  apiName:"scenario-evaluations",
+  one:{object:scenario,metadata:{apiName:"evaluations"}},
+  toMany:{object:evaluation,metadata:{apiName:"scenario"}},manyForeignKeyProperty:"scenarioId"
+});
+export const evaluationSource = defineLink({
+  apiName:"evaluation-observation",
+  one:{object:observation,metadata:{apiName:"evaluations"}},
+  toMany:{object:evaluation,metadata:{apiName:"observation"}},manyForeignKeyProperty:"observationId"
+});
