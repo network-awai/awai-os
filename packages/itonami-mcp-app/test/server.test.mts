@@ -10,7 +10,7 @@ import { createInterface } from "node:readline";
 const root = resolve(import.meta.dirname, "..");
 function start(opts: { elicit?: "accept" | "decline" | "silent" | null } = {}) {
   const state = join(mkdtempSync(join(tmpdir(), "itonami-mcp-")), "yotei.json");
-  const p = spawn(process.execPath, [join(root, "server.mts")], { env: { ...process.env, YOTEI_STATE: state, ITONAMI_ASK_TIMEOUT_MS: "300" }, stdio: ["pipe", "pipe", "inherit"] });
+  const p = spawn(process.execPath, [join(root, "server.mts")], { env: { ...process.env, HOME: resolve(state, '..'), YOTEI_STATE: state, ITONAMI_ASK_TIMEOUT_MS: "300" }, stdio: ["pipe", "pipe", "inherit"] });
   const waiters = new Map<number, (m: any) => void>(); const asked: any[] = [];
   createInterface({ input: p.stdout! }).on("line", (l) => {
     const m = JSON.parse(l);
@@ -116,4 +116,31 @@ test("a second app is offered beside Yotei: Tanaoroshi's tools and screen (AWAI-
     const r = await s.rpc("resources/read", { uri: "ui://network.itonami.tanaoroshi/app" });
     assert.match(r.result.contents[0].text, /tanaoroshi_/);
   } finally { s.stop(); }
+});
+
+test("Itonami library binds the shared screen, consent and revision to this host", async () => {
+  for (const elicit of ["decline", "accept"] as const) {
+    const s = start({ elicit });
+    try {
+      await s.init();
+      const id = "network.itonami.app";
+      const call = async (name:string, args={}) => (await s.rpc("tools/call", {name:"itonami_"+name, arguments:args})).result;
+      const html = (await s.rpc("resources/read", {uri:"ui://"+id+"/app"})).result.contents[0].text;
+      assert.match(html, /ui\/initialize/);
+      assert.match(html, /itonami_set_pin/);
+      const {applications, state} = (await call("list_applications")).structuredContent;
+      assert.ok(applications.some((a:any)=>a.id===id && a.ownerRepo==="cloud-itonami/itonami"));
+      assert.equal(state.revision,0);
+      const input = {id,pinned:true,expectedRevision:0};
+      const action = await call("set_pin",input);
+      assert.equal(s.asked.length,1);
+      if(elicit==="accept"){
+        assert.equal(action.structuredContent.revision,1);
+        assert.equal((await call("set_pin",input)).isError,true);
+      }else assert.equal(action.structuredContent.code,"consent-declined");
+      const after = (await call("get_state")).structuredContent;
+      assert.deepEqual(after.pins,elicit==="accept"?[id]:[]);
+      assert.equal(after.revision,elicit==="accept"?1:0);
+    } finally {s.stop()}
+  }
 });

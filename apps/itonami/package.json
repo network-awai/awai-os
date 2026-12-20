@@ -4,12 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "npm run build:shell && node scripts/build.mjs",
-    "tauri": "tauri",
-    "build:android": "npm run build && tauri android build --apk --target x86_64",
-    "build:shell": "cd ../../otehon/shell && OTEHON_HTTP=1 npm run build",
-    "package:frontend": "node scripts/build.mjs",
-    "test": "node --test test/offline-capabilities.test.js"
+    "build": "node scripts/owner.mts build",
+    "tauri": "node scripts/owner.mts tauri",
+    "build:android": "node scripts/owner.mts android",
+    "build:shell": "node scripts/owner.mts build",
+    "package:frontend": "node scripts/owner.mts build",
+    "test": "node scripts/owner.mts check && node --test test/offline-capabilities.test.js",
+    "owner:check": "node scripts/owner.mts check",
+    "owner:sync": "node scripts/owner.mts sync",
+    "owner:verify": "node scripts/owner.mts verify"
   },
   "devDependencies": {
     "@tauri-apps/cli": "3.0.0-alpha.6"
