@@ -206,3 +206,30 @@ test("merge sync round-trip across two isolated hosts", async () => {
     s2.stop();
   }
 });
+
+test("Pinned owner actions require consent, reject stale writes and isolate records",async()=>{
+ for(const elicit of ["accept","decline"] as const){
+  const s=start({elicit});
+  try{
+   await s.init();
+   const {result}=await s.rpc("tools/list");
+   const tool=result.tools.find((t:any)=>t.name.endsWith("_run_createShrine"));
+   assert.deepEqual(tool._meta.ui.visibility,["app"]);
+   const call=async(name:string,args:any={})=>(await s.rpc("tools/call",{name,arguments:args})).result;
+   const args={expectedRevision:0,input:{shrineId:"test",name:"Test"}};
+   const saved=await call(tool.name,args);
+   if(elicit==="decline"){
+    assert.equal(saved.structuredContent.code,"consent-declined");
+    assert.equal(s.asked.length,1);continue;
+   }
+   assert.equal(saved.structuredContent.output.status,"created");
+   assert.equal((await call(tool.name,args)).isError,true);
+   const state=(await call(tool.name.replace("run_createShrine","read_records"))).structuredContent;
+   assert.equal(state.revision,1);
+   assert.equal(Object.keys(state.cells).length,1);
+   const other=result.tools.find((t:any)=>t.name.endsWith("_run_absorb"));
+   assert.equal((await call(other.name.replace("run_absorb","read_records"))).structuredContent.revision,0);
+   assert.ok(!Buffer.from((await call("itonami_export_sync")).structuredContent.code, "base64url").toString().includes("shrine"));
+  }finally{s.stop()}
+ }
+});

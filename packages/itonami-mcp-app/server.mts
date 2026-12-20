@@ -20,7 +20,7 @@ import { catalog,workspaceModules } from "../../apps/itonami/operations/owner/mc
 projectApplications(catalog);
 const reg = JSON.parse(readFileSync(resolve(here, "apps.json"), "utf8"));
 const MIME = "text/html;profile=mcp-app";
-type Mod = { app: any; operations: any[]; screens: any[]; call: (n: string, a: any) => { text: string; structured: any } };
+type Mod = { app: any; operations: any[]; screens: any[]; call: (n: string, a: any) => { text: string; structured: any } | Promise<{ text: string; structured: any }> };
 const apps: Array<{ prefix: string; mod: Mod; protocolAdapters: ReturnType<typeof createProtocolAdapters> }> = [];
 for (const a of reg.apps) {
   const mod = await import(resolve(here, a.operations)) as Mod;
@@ -81,7 +81,7 @@ async function handle(m: any): Promise<any> {
       const args = m.params?.arguments ?? {};
       if ((!t.o.readOnly || t.o.requiresConsent) && !(await consent(t.mod, t.o, args)))
         return { isError: true, structuredContent: { code: "consent-declined" }, content: [{ type: "text", text: clientElicits ? "ユーザーが許可しなかったので、何も変えていません。" : "この host は確認を出せないので、書き込みはしません。" }] };
-      try { const r = t.mod.call(t.o.name, args); return { content: [{ type: "text", text: r.text }], structuredContent: r.structured }; }
+      try { const r = await t.mod.call(t.o.name, args); return { content: [{ type: "text", text: r.text }], structuredContent: r.structured }; }
       catch (e: any) { return { isError: true, content: [{ type: "text", text: String(e.message) }], ...(e.code ? { structuredContent: { code: e.code } } : {}) }; }
     }
     case "resources/list":

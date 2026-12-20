@@ -124,3 +124,24 @@ test("each step of a guarded gate is bound to its own program (one run row per s
     assert.deepEqual([r.ok, r.exitCode], [true, 0], r.reasons.join(","));
   } finally { f.done(); }
 });
+
+test("nested guards require a pinned child, unambiguous argv and a matching plan", () => {
+  const child = "android/desktop/pc-ab-device/osdk/run-guard.mts";
+  const gate: Gate = {
+    id: "nested", kind: "ci", runsOn: "awai-ci", guarded: true,
+    programs: [child], description: "Test nested guard receipt",
+    steps: [{ argv: [process.execPath, "-e", "process.stdout.write('invoked')"], guardedChild: child }],
+  };
+  const req = { gateId: gate.id };
+  const plan = validateGate(req, REPO_ROOT, [gate]);
+  assert.ok(plan.ok);
+  for (const invalid of [{ ...gate, programs: [] }, { ...gate, guarded: false },
+    { ...gate, steps: [{ argv: [process.execPath, child], guardedChild: child }] }]) {
+    assert.equal(validateGate(req, REPO_ROOT, [invalid]).ok, false);
+  }
+  const capture = {stdout:"",stderr:"",timeout:10000};
+  assert.equal(executeGate(req,"invalid",REPO_ROOT,[gate],undefined,capture).ok,false);
+  assert.equal(capture.stdout,"");
+  assert.ok(executeGate(req,plan.receiptDigest,REPO_ROOT,[gate],undefined,capture).ok);
+  assert.equal(capture.stdout,"invoked");
+});

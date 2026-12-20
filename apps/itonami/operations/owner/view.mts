@@ -10,7 +10,7 @@ export interface WorkspacePort {
   exportSync:()=>Promise<string>;
   merge:(s:SyncInput)=>Promise<unknown>;
 }
-export interface LibraryPort {workspace?:WorkspacePort;list:()=>Promise<View>;setPin:(input:SetPin)=>Promise<unknown>}
+export interface LibraryPort {records?:{has:(id:string)=>boolean;open:(id:string,root:HTMLElement)=>()=>void};workspace?:WorkspacePort;list:()=>Promise<View>;setPin:(input:SetPin)=>Promise<unknown>}
 
 // Self-contained so the MCP host can use exactly the same view in its opaque sandbox.
 export function mountLibrary(root:HTMLElement,port:LibraryPort,t:Labels) {
@@ -29,6 +29,7 @@ export function mountLibrary(root:HTMLElement,port:LibraryPort,t:Labels) {
   root.replaceChildren(heading,filters,info,list,el("small",t.note));
   let current:View|undefined,alive=true,busy=false,generation=0,limit=12;
   let tab:"all"|"declared"|"pinned"|"conflict"="all";
+  let detach:(()=>void)|undefined;
   const ws=port.workspace;
   const label=(ja:string,en:string)=>ws?.en?en:ja;
   const editor=el("section");
@@ -59,7 +60,7 @@ export function mountLibrary(root:HTMLElement,port:LibraryPort,t:Labels) {
     };
     const send=button(label("書き出す","Export"),()=>void transfer(false));
     const receive=button(label("貼り付けた内容を統合","Merge pasted code"),()=>void transfer(true));
-    sync.append(el("summary",label("端末間で同期","Sync devices")),hint,code,send,receive,message);
+    sync.append(el("summary",label("共通メモの手動転送","Transfer workspace notes")),hint,code,send,receive,message);
     sync.ontoggle=()=>{if(!sync.open){code.value="";message.textContent=""}};
     root.insertBefore(sync,info);
     root.prepend(editor);
@@ -87,24 +88,27 @@ export function mountLibrary(root:HTMLElement,port:LibraryPort,t:Labels) {
     info.textContent=visible.length?"":t.empty;
     for(const r of visible.slice(0,limit)){
       const li=el("li"),details=el("details"),summary=el("summary",r.title+"  ");
-      details.open=opened.has(r.id);
+      details.open=opened.has(r.id)||!!port.records?.has(r.id)&&visible.length===1;
       details.ontoggle=()=>{if(details.isConnected)details.open?opened.add(r.id):opened.delete(r.id)};
       summary.append(el("small",t[r.mapping as keyof Labels]));details.append(summary,el("code",r.id));
       if(ws){
-        const open=button(label("作業メモを開く","Open workspace"),()=>{
+        const supported=port.records?.has(r.id);
+        const openEditor=(business:boolean)=>{
           if(busy)return;
           const close=button(label("一覧に戻る","Back to apps"),()=>{
-            editor.replaceChildren();editor.hidden=true;
+            detach?.();detach=undefined;editor.replaceChildren();editor.hidden=true;
             for(const n of Array.from(root.children))if(n!==editor)(n as HTMLElement).hidden=false;
             void refresh();
           });
           for(const n of Array.from(root.children))(n as HTMLElement).hidden=n!==editor;
           editor.replaceChildren(close);
-          ws.mount(editor,r.title,r.kinds??["Note"],{read:()=>ws.get(r.id),write:data=>ws.put({...data,id:r.id})},ws.en);
+          if(business)detach=port.records!.open(r.id,editor);
+          else ws.mount(editor,r.title,r.kinds??["Note"],{read:()=>ws.get(r.id),write:data=>ws.put({...data,id:r.id})},ws.en);
           close.focus();
-        });
-        details.append(open);
-        if(r.binding==="workspace")details.append(el("small",label("  共通メモのみ","  Shared workspace only")));
+        };
+        if(supported)details.append(button(label("アプリを開く","Open app"),()=>openEditor(true)));
+        details.append(button(label("作業メモを開く","Open workspace"),()=>openEditor(false)));
+        if(!supported&&r.binding==="workspace")details.append(el("small",label("  共通メモのみ","  Shared workspace only")));
       }
       const fields=[
         [t.source,r.tauri.map(s=>s.repo+(s.repo===r.ownerRepo?" ✓":"")+" / "+s.path)],
@@ -148,5 +152,5 @@ export function mountLibrary(root:HTMLElement,port:LibraryPort,t:Labels) {
   }
   search.oninput=()=>{limit=12;render()};
   void refresh();
-  return ()=>{alive=false;root.replaceChildren()};
+  return ()=>{alive=false;detach?.();root.replaceChildren()};
 }

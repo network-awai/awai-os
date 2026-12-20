@@ -20,3 +20,15 @@
 .itonami-workspace input[type=checkbox]{min-width:auto;min-height:auto;margin-inline-end:8px;accent-color:#5799df}
 .itonami-workspace button[type=submit]{margin-inline-start:18px;background:#1558a7;color:white;min-width:7em}
 .itonami-library details>button{display:block;margin:8px 0}
+.itonami-records{max-width:42rem;margin:1rem auto;display:grid;gap:.6rem}
+.itonami-records h2,.itonami-records p{margin:0}
+.itonami-records form,.itonami-records fieldset{display:grid;gap:.55rem;min-width:0}
+.itonami-records fieldset{border:0;margin:0;padding:0}
+.itonami-records legend{color:inherit;opacity:.8;padding:.5rem 0}
+.itonami-records :is(select,textarea,input:not([type=checkbox])){width:100%;box-sizing:border-box;min-width:0;background:Canvas;color:CanvasText;font:inherit;border:1px solid var(--line);padding:.6rem;border-radius:.6rem}
+.itonami-records button{min-height:44px}
+.itonami-records button[type=submit]{background:#195cc0;color:white;font-weight:600}
+.itonami-records pre{white-space:pre-wrap;overflow:auto;max-height:15rem;word-break:break-word;margin:0}
+.itonami-records button:disabled{opacity:.55}
+.itonami-records details{border-block:1px solid var(--line);padding:.4rem 0}
+.itonami-records input[type=checkbox]{justify-self:start;min-width:1.5rem}
