@@ -3966,7 +3966,7 @@
       "HomeSessionStep": {
         "objectType": {
           "displayMetadata": {
-            "description": "A local observation, one-shot proposed operation, denial or dispatch. Dispatch is not proof of completion.",
+            "description": "A local observation, proposal, denial or dispatch. Handoff records a native Home review or delegated planner transfer and never authorizes generation or execution.",
             "displayName": "Session Step",
             "icon": {
               "type": "blueprint",
@@ -4131,6 +4131,36 @@
                 "type": "active",
                 "active": {}
               }
+            },
+            "handoff": {
+              "apiName": "handoff",
+              "displayMetadata": {
+                "displayName": "Handoff",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
             }
           },
           "titlePropertyTypeRid": "operation",
@@ -4170,6 +4200,10 @@
                   "state": {
                     "type": "column",
                     "column": "state"
+                  },
+                  "handoff": {
+                    "type": "column",
+                    "column": "handoff"
                   }
                 }
               }
@@ -6622,6 +6656,360 @@
                   "comparison": {
                     "type": "column",
                     "column": "comparison"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
+      },
+      "HomePlannerMandate": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "Native readback for this live Home conversation only. Allows handing fixed local templates to the verified offline planner. A handoff is not a generation, app operation or grant. No transcript, token or permission is saved.",
+            "displayName": "Local planning role",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Local planning roles",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "sessionId"
+          ],
+          "propertyTypes": {
+            "sessionId": {
+              "apiName": "sessionId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "role": {
+              "apiName": "role",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "actor": {
+              "apiName": "actor",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "state": {
+              "apiName": "state",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "resource": {
+              "apiName": "resource",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "lifetime": {
+              "apiName": "lifetime",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "delegatedHandoffs": {
+              "apiName": "delegatedHandoffs",
+              "displayMetadata": {
+                "displayName": "DelegatedHandoffs",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "generationReview": {
+              "apiName": "generationReview",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "toolAuthority": {
+              "apiName": "toolAuthority",
+              "displayMetadata": {
+                "displayName": "ToolAuthority",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "boolean",
+                "boolean": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "role",
+          "apiName": "HomePlannerMandate",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "HomePlannerMandate",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "HomePlannerMandate",
+                "propertyMapping": {
+                  "sessionId": {
+                    "type": "column",
+                    "column": "sessionId"
+                  },
+                  "role": {
+                    "type": "column",
+                    "column": "role"
+                  },
+                  "actor": {
+                    "type": "column",
+                    "column": "actor"
+                  },
+                  "state": {
+                    "type": "column",
+                    "column": "state"
+                  },
+                  "resource": {
+                    "type": "column",
+                    "column": "resource"
+                  },
+                  "lifetime": {
+                    "type": "column",
+                    "column": "lifetime"
+                  },
+                  "delegatedHandoffs": {
+                    "type": "column",
+                    "column": "delegatedHandoffs"
+                  },
+                  "generationReview": {
+                    "type": "column",
+                    "column": "generationReview"
+                  },
+                  "toolAuthority": {
+                    "type": "column",
+                    "column": "toolAuthority"
                   }
                 }
               }
@@ -9752,6 +10140,60 @@
             }
           },
           "id": "session-context-uses",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false
+        },
+        "datasources": [],
+        "entityMetadata": {
+          "arePatchesEnabled": false
+        }
+      },
+      "session-planner-mandates": {
+        "linkType": {
+          "definition": {
+            "type": "oneToMany",
+            "oneToMany": {
+              "cardinalityHint": "ONE_TO_MANY",
+              "manyToOneLinkMetadata": {
+                "apiName": "session",
+                "displayMetadata": {
+                  "displayName": "Session",
+                  "pluralDisplayName": "Sessions",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "objectTypeRidManySide": "HomePlannerMandate",
+              "objectTypeRidOneSide": "HomeSession",
+              "oneToManyLinkMetadata": {
+                "apiName": "plannerMandates",
+                "displayMetadata": {
+                  "displayName": "PlannerMandates",
+                  "pluralDisplayName": "PlannerMandates",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "oneSidePrimaryKeyToManySidePropertyMapping": [
+                {
+                  "from": {
+                    "apiName": "sessionId",
+                    "object": "HomeSession"
+                  },
+                  "to": {
+                    "apiName": "sessionId",
+                    "object": "HomePlannerMandate"
+                  }
+                }
+              ]
+            }
+          },
+          "id": "session-planner-mandates",
           "status": {
             "type": "active",
             "active": {}
@@ -14430,6 +14872,10 @@
                       "target": {
                         "type": "parameterId",
                         "parameterId": "target"
+                      },
+                      "handoff": {
+                        "type": "parameterId",
+                        "parameterId": "handoff"
                       }
                     },
                     "structFieldValues": {}
@@ -14564,6 +15010,34 @@
                     }
                   },
                   "conditionalOverrides": []
+                },
+                "handoff": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
                 }
               },
               "sectionValidations": {}
@@ -14602,7 +15076,8 @@
               "stepId",
               "sessionId",
               "operation",
-              "target"
+              "target",
+              "handoff"
             ],
             "formContentOrdering": [],
             "parameters": {
@@ -14650,6 +15125,18 @@
                 },
                 "displayMetadata": {
                   "displayName": "SessionId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "handoff": {
+                "id": "handoff",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "Handoff",
                   "description": "",
                   "typeClasses": []
                 }

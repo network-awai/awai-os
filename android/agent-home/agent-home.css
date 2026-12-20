@@ -265,6 +265,9 @@
 .ms-tabs button{white-space:nowrap;flex:none;font-size:14px}
 .ms footer{padding-block:14px 20px}
 .ms footer small{text-align:center;margin-top:10px}
+.ms-planner-line{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap}
+.ms footer .ms-planner-line small{margin:0}
+.ms .ms-planner-line button{padding-inline:10px;font-size:14px;color:var(--blue);text-decoration:underline;text-underline-offset:3px}
 .ms form{display:flex;flex-direction:row;gap:6px;align-items:center;background:var(--fog);border-radius:23px;padding:12px;border:1px solid var(--line);box-shadow:0 6px 28px #19345c0c}
 .ms form input{flex:1;background:none;border:none;padding:8px 12px;font-size:17px}
 .ms form>button,.ms-confirm button:last-child{background:var(--blue);color:var(--onPrimary,white);border-radius:25px}

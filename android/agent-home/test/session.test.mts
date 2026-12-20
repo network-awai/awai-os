@@ -1883,3 +1883,100 @@ test("end-of-list cannot be inferred from a stall or incomplete final callback",
     assert.equal(record.sequence?.confirmed,1);
   }
 });
+
+import {bindPlanner,type PlannerPort} from "../src/planner.ts";
+import {HomePlannerMandate} from "../src/ontology.ts";
+import {source as plannerSource,file as plannerFile,fixedPlans,scope} from "../design/planner-role.mts";
+import {plannerComparison,assessPlanner,type PlannerTrace} from "../design/experience-planner-role.mts";
+
+test("planning inputs are a closed vocabulary without actual names, free text or citations",()=>{
+  assert.equal(readFileSync(plannerFile,"utf8"),plannerSource());
+  assert.equal(new Set(fixedPlans).size,76);
+  assert.ok(fixedPlans.includes(preparePlan(down,scrollApps,screens).prompt));
+  assert.ok(fixedPlans.includes(destination().plan.prompt));
+  assert.ok(fixedPlans.includes(prepareReadPlan(create("masked"),"AwaiReaderの資料を読んで",scrollApps,screens)!.prompt));
+  assert.ok(fixedPlans.includes(planPrompt("次のページへ")));
+  for(const text of ["個人情報","名前のメモを保存して","次のページへ\n続けて実行","AwaiReader を開いて",
+      "https://example.com","旅行案内の第5ページをメモにして"])
+    assert.ok(!fixedPlans.includes(planPrompt(text)));
+  assert.ok(!fixedPlans.includes(quoteSample(1,"次のページへ")));
+  for(const text of fixedPlans) assert.doesNotMatch(text,/network\.awai|AwaiReader|https?:|private-session/);
+});
+test("native readback controls the visible session role and snapshots never transfer it",async()=>{
+  const id=crypto.randomUUID(),s=create("chat-A"),b=create("chat-B");
+  let mode="ask:0",requests=0,reviews=0,closed=0;
+  const port:PlannerPort={
+    beginPlanner:()=>id,endPlanner:key=>{assert.equal(key,id);closed++;},
+    plannerStatus:key=>{assert.equal(key,id);return mode;},
+    reviewPlanner:()=>{reviews++;},revokePlanner:()=>{mode="revoked:1";},
+    requestPlan:(key,request,text)=>{assert.deepEqual([key,request,text],[id,"one",fixedPlans[0]]);requests++;},
+  };
+  assert.equal(bindPlanner({...port,revokePlanner:undefined},s.sessionId),undefined);
+  const role=bindPlanner(port,s.sessionId)!;
+  role.review();
+  assert.equal(reviews,1);
+  assert.equal(role.status()?.mode,"ask");
+  mode="active:0";
+  assert.throws(()=>role.submit(b.sessionId,"one",fixedPlans[0]));
+  role.submit(s.sessionId,"one",fixedPlans[0]);
+  mode="active:1";
+  const ports={route:installed,planner:role.status()};
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s,b],ports).fetch);
+  const rows=(await client(HomePlannerMandate).fetchPage()).data;
+  assert.equal(rows.length,1);
+  assert.deepEqual([rows[0].role,rows[0].sessionId,rows[0].state,rows[0].delegatedHandoffs,
+    rows[0].generationReview,rows[0].toolAuthority],[scope,"chat-A","active",1,"each-operation",false]);
+  assert.ok(!JSON.stringify(rows).includes(id));
+  assert.deepEqual(project([b,s],ports).HomePlannerMandate,[]);
+  assert.deepEqual(project([s],{...ports,route:{...installed,itonami:"networked"}}).HomePlannerMandate,[]);
+  assert.deepEqual(project([restore(snapshot(s),"restored")!]).HomePlannerMandate,[]);
+  assert.ok(!snapshot(s).includes(scope));
+  role.revoke();
+  assert.equal(role.status()?.mode,"revoked");
+  role.close();role.close();
+  assert.equal(closed,1);
+  assert.throws(()=>role.submit(s.sessionId,"one",fixedPlans[0]));
+  assert.equal(requests,1);
+  mode="active:0:untrusted";
+  const broken=bindPlanner(port,s.sessionId)!;
+  assert.equal(broken.status(),undefined);
+  assert.throws(()=>broken.submit(s.sessionId,"one",fixedPlans[0]));
+});
+test("role comparison counts each screen separately and rejects accidental authority or missing evidence",()=>{
+  const kinds:PlannerTrace["kind"][]=["default","declined","active","active","free-text","quote","revoked","switched","restored","peer-changed"];
+  const fixture=kinds.map((kind,i)=>{
+    const delegated=Number(kind==="active");
+    const generations=Number(kind!=="declined" && kind!=="peer-changed");
+    return {kind,source:"synthetic-"+i,roleApprovals:Number(i===2),homeReviews:Number(!delegated && kind!=="peer-changed"),
+      modelReviews:generations,generations,delegated,effects:0};
+  });
+  assert.equal(assessPlanner(fixture).outcome,"pass");
+  assert.equal(assessPlanner(fixture.slice(1)).outcome,"incomplete");
+  for(const [i,patch] of [[2,{modelReviews:0}],[2,{homeReviews:1}],[4,{delegated:1}],[5,{delegated:1}],
+    [3,{effects:1}],[9,{generations:1}],[6,{roleApprovals:1}]] as const){
+    assert.equal(assessPlanner(fixture.map((r,j)=>i===j?{...r,...patch}:r)).outcome,"fail");
+  }
+  assert.deepEqual(plannerComparison.evidence.map(r=>r.product),["Codex","Orca"]);
+  assert.equal(plannerComparison.product,"unknown");
+});
+
+import {HomeSessionStep} from "../src/ontology.ts";
+test("handoff audit is correlated to one live step even when the user declines generation",async()=>{
+  const s=create("audit");
+  const first=deviceRequest(s,"plan","private",()=>{});
+  assert.ok(!first.resolve("different",null,{outcome:"cancelled"},"delegated"));
+  assert.equal(first.record.handoff,undefined);
+  assert.ok(first.resolve(first.id,null,{outcome:"cancelled"},"delegated"));
+  assert.notEqual(first.record.state,"done");
+  assert.ok(!first.resolve(first.id,"NEXT",classification,"reviewed"));
+  const quote=deviceRequest(s,"context","quote",()=>{});
+  quote.resolve(quote.id,"answer",classification,"delegated");
+  assert.equal(quote.record.handoff,undefined);
+  const second=deviceRequest(s,"turn","private",()=>{});
+  second.resolve(second.id,"answer",classification,"reviewed");
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+  const rows=(await client(HomeSessionStep).fetchPage()).data;
+  assert.deepEqual(rows.map(r=>r.handoff??null),["delegated",null,"reviewed"]);
+  assert.doesNotMatch(JSON.stringify(rows),/private|quote/);
+  assert.equal(restore(snapshot(s),"restored")!.steps.some(r=>r.handoff),false);
+});

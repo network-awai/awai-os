@@ -39,10 +39,10 @@ export const step = defineObject({
   displayName: "Session Step",
   pluralDisplayName: "Session Steps",
   description:
-    "A local observation, one-shot proposed operation, denial or dispatch. Dispatch is not proof of completion.",
+    "A local observation, proposal, denial or dispatch. Handoff records a native Home review or delegated planner transfer and never authorizes generation or execution.",
   primaryKeyPropertyApiName: "stepId",
   titlePropertyApiName: "operation",
-  properties: { stepId: string, sessionId: string, operation: string, target: string, state: string },
+  properties: { stepId: string, sessionId: string, operation: string, target: string, state: string, handoff: {type:"string",nullable:true} },
 });
 export const resources = defineLink({
   apiName: "session-resources",
@@ -188,6 +188,20 @@ export const citations = defineLink({
   one: { object: session, metadata: { apiName: "contextUses" } },
   toMany: { object: contextUse, metadata: { apiName: "session" } },
   manyForeignKeyProperty: "sessionId",
+});
+
+export const plannerMandate=defineObject({
+  apiName:"HomePlannerMandate",displayName:"Local planning role",pluralDisplayName:"Local planning roles",
+  description:"Native readback for this live Home conversation only. Allows handing fixed local templates to the verified offline planner. A handoff is not a generation, app operation or grant. No transcript, token or permission is saved.",
+  primaryKeyPropertyApiName:"sessionId",titlePropertyApiName:"role",
+  properties:{sessionId:string,role:string,actor:string,state:string,resource:string,lifetime:string,
+    delegatedHandoffs:{type:"integer"},generationReview:string,toolAuthority:{type:"boolean"}},
+});
+export const plannerMandates=defineLink({
+  apiName:"session-planner-mandates",
+  one:{object:session,metadata:{apiName:"plannerMandates"}},
+  toMany:{object:plannerMandate,metadata:{apiName:"session"}},
+  manyForeignKeyProperty:"sessionId",
 });
 
 export const inferenceRoute=defineObject({

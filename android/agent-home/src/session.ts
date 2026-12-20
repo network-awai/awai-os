@@ -22,6 +22,7 @@ type Sequence = {
 };
 type Request = {
   sequence?:Sequence;
+  handoff?:"delegated"|"reviewed";
   toolLabel?:string;
   inferenceStepId?:string;
   readStepId?:string;
@@ -113,6 +114,12 @@ export function project(sessions: Session[], ports: Providers = {}) {
         resourceId:link.resourceId,page:link.page}] : [];
     })),
     HomeInferenceRoute: sessions.map(s=>routeRow(s,ports.route)),
+    HomePlannerMandate: ports.planner && sessions[0]?.sessionId===ports.planner.sessionId &&
+      ports.route && canRequest(ports.route) ? [{
+        sessionId:ports.planner.sessionId,role:"home.local-planner.v1",actor:"network.itonami.app",
+        state:ports.planner.mode,delegatedHandoffs:ports.planner.sent,resource:"fixed-offline-templates",
+        lifetime:"foreground-conversation",generationReview:"each-operation",toolAuthority:false,
+      }] : [],
     HomeContextUse: sessions.flatMap(s => s.citations.map(use => ({...use,useId:use.stepId+"-"+use.slot}))),
     HomeLaunchObservation: sessions.flatMap(s=>s.steps.filter(r=>r.operation==="launch" &&
       !["pending","read-requested"].includes(r.state)).map(r=>({
@@ -596,7 +603,7 @@ export function requestLaunch(s:Session, active:Session, stepId:string, apps:App
 // A native result is always rendered as data. Prompts, file bytes and responses are
 // excluded from the SDK step journal. The callback captures its originating session.
 export type DeviceOperation = "context" | "plan" | "open" | "save" | "turn";
-export type DevicePort = {
+export type DevicePort = import("./planner.ts").PlannerPort & {
   launchApp?(id: string, pkg: string): void;
   inferenceRoute?(): string;
   checkModel?(id:string):void;
@@ -606,10 +613,12 @@ export type DevicePort = {
 export function deviceRequest(s: Session, op: DeviceOperation, input: string, invoke: (id: string) => void) {
   const id = crypto.randomUUID();
   const record = step(s, op, (op === "turn" || op === "plan" || op === "context") ? "network.itonami.app" : "Android Documents", "pending");
-  function resolve(requestId: string, value: string | null, metadata?:unknown) {
+  function resolve(requestId: string, value: string | null, metadata?:unknown, handoff?:unknown) {
     if (requestId !== id || record.state !== "pending") return false;
     const inference=op==="turn" || op==="plan" || op==="context";
     const receipt=inference ? readInference(metadata,value) : undefined;
+    if (op==="plan" && handoff==="delegated") record.handoff="delegated";
+    if (inference && handoff==="reviewed") record.handoff="reviewed";
     const ok = typeof value === "string" && value.length <= 65536 && (op !== "save" || value === "saved")
       && (!inference || (value.trim().length>0 && (metadata==null || receipt?.outcome==="generated")));
     if (receipt && (ok || receipt.outcome!=="generated")) record.inference=receipt;
@@ -633,7 +642,7 @@ export function deviceRequest(s: Session, op: DeviceOperation, input: string, in
   return { id, resolve, record };
 }
 
-export type Providers = { appSupport?:AppSupport; documents?: boolean; route?:Route; launcher?: boolean; pages?: boolean; background?: boolean; screen?:boolean; web?:boolean };
+export type Providers = { planner?:import("./planner.ts").PlannerState; appSupport?:AppSupport; documents?: boolean; route?:Route; launcher?: boolean; pages?: boolean; background?: boolean; screen?:boolean; web?:boolean };
 function capabilities(s: Session, ports: Providers) {
   const rows = [
     ["home", "会話・画面の切り替え", "Awai Home", "local", "local", "webview"],

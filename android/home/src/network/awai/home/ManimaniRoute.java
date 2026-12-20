@@ -92,6 +92,24 @@ public final class ManimaniRoute {
         return "available".equals(app) && "available".equals(engine) && "granted".equals(grant);
     }
 
+    // Package identity at the two ends of the local handoff. Re-evaluate signer,
+    // explicit components, effective INTERNET and the signature permission on use.
+    static String plannerRoute(Context context) {
+        if (!inspect(context).requestable()) return null;
+        try {
+            PackageManager pm=context.getPackageManager();
+            StringBuilder key=new StringBuilder(FixedPlannerInputs.SCOPE);
+            for (String pkg:new String[]{APP,ENGINE}) {
+                android.content.pm.PackageInfo info=pm.getPackageInfo(pkg,0);
+                if (info.applicationInfo==null || !pkg.equals(info.packageName) ||
+                    info.lastUpdateTime<=0 || info.getLongVersionCode()<=0) return null;
+                key.append(':').append(pkg).append(':').append(info.applicationInfo.uid)
+                    .append(':').append(info.getLongVersionCode()).append(':').append(info.lastUpdateTime);
+            }
+            return key.toString();
+        } catch (PackageManager.NameNotFoundException | RuntimeException unavailable) { return null; }
+    }
+
     /** Worker thread only. A read-only observation, independent of turn authorization. */
     public static String modelReadiness(Context context) {
         String authority = APP + ".manimani.readiness";

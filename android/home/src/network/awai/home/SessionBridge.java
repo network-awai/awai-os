@@ -21,17 +21,24 @@ public final class SessionBridge {
     private final Activity owner;
     private final WebView view;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
-    private String pending, bytes;
+    private String pending, bytes, handoff;
     private int code;
-    private boolean destroyed;
+    private volatile boolean destroyed;
+    private final PlannerHandoff planner=new PlannerHandoff();
+    private AlertDialog review;
     private static final String ORIGIN="https://appassets.androidplatform.net";
     SessionBridge(Activity owner,WebView view) { this.owner=owner; this.view=view; }
 
+    private ManimaniRoute inspectRoute() {
+        ManimaniRoute route=ManimaniRoute.inspect(owner);
+        if (!route.requestable()) planner.routeLost();
+        return route;
+    }
     private boolean trusted() {
-        return ManimaniRoute.inspect(owner).requestable();
+        return inspectRoute().requestable();
     }
     @JavascriptInterface public String inferenceRoute() {
-        return ManimaniRoute.inspect(owner).json();
+        return inspectRoute().json();
     }
     private final ExecutorService probes=Executors.newSingleThreadExecutor();
     private volatile String latestProbe;
@@ -72,24 +79,73 @@ public final class SessionBridge {
         });
     }
     @JavascriptInterface public boolean supportsTurn() { return trusted(); }
+    // A fresh binding starts with no authority, including after restoring a chat.
+    @JavascriptInterface public String beginPlanner() { return destroyed ? "" : planner.begin(); }
+    @JavascriptInterface public void endPlanner(String binding) { planner.end(binding); }
+    @JavascriptInterface public String plannerStatus(String binding) {
+        if (destroyed || !planner.current(binding)) return "";
+        return planner.status(binding,ManimaniRoute.plannerRoute(owner));
+    }
+    @JavascriptInterface public void revokePlanner(String binding) { planner.revoke(binding); }
+    @JavascriptInterface public void reviewPlanner(String binding) {
+        owner.runOnUiThread(()->{
+            if (!local() || !owner.hasWindowFocus() || pending!=null || review!=null || !planner.current(binding)) return;
+            try {
+                PlannerHandoff.Review proposal=planner.propose(binding,ManimaniRoute.plannerRoute(owner));
+                if (proposal==null) return;
+                review=new AlertDialog.Builder(owner).setTitle("定型の操作案を営に任せますか？")
+                    .setMessage("この会話では、ページ移動・メモ作成・アプリ一覧・履歴・資料の読み込み・スクロールの定型依頼を、Home で毎回確認せずに端末内の営へ渡します。\n\n"
+                        +"入力は決められた文だけです。対象アプリは仮名にし、資料の本文、会話履歴、自由な質問は含めません。外部には送信しません。\n\n"
+                        +"Murakumo での生成確認と、アプリを操作する際の確認は残ります。Home で解除でき、会話を切り替えるか Home を終了すると解除されます。")
+                    .setNegativeButton("やめる",null)
+                    .setPositiveButton("この会話で任せる",(d,w)->{
+                        if (local() && pending==null && review==d)
+                            planner.approve(proposal,ManimaniRoute.plannerRoute(owner));
+                    }).create();
+                review.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                review.setOnDismissListener(d->{
+                    if (review==d) review=null;
+                    if (local()) view.evaluateJavascript("window.awaiPlannerChanged?.()",null);
+                });
+                review.show();
+                review.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
+            } catch(RuntimeException unavailable) {
+                planner.revoke(binding);
+                if (review!=null) review.dismiss();
+                review=null;
+            }
+        });
+    }
+    @JavascriptInterface public void requestPlan(String binding,String id,String input) {
+        if (binding==null) return;
+        requestBound(id,"turn",input,binding);
+    }
     @JavascriptInterface public void request(String id,String operation,String input) {
+        requestBound(id,operation,input,null);
+    }
+    private void forward(String id,String input,String decision) {
+        owner.startActivityForResult(turn().putExtra("requestId",id).putExtra("prompt",input),TURN);
+        handoff=decision;
+    }
+    private void requestBound(String id,String operation,String input,String binding) {
         if (id==null || !id.matches("[a-f0-9-]{36}") || input==null || input.length()>65536) return;
         owner.runOnUiThread(()->{
             if (!local()) return;
             if (!owner.hasWindowFocus()) { post(id,null); return; }
-            if (pending!=null) { post(id,null); return; }
+            if (pending!=null || review!=null || (binding!=null && !planner.current(binding))) { post(id,null); return; }
             pending=id;
             try {
                 boolean citation = "context".equals(operation);
                 if (("turn".equals(operation) || citation) && trusted() && !input.trim().isEmpty() &&
                     input.getBytes(StandardCharsets.UTF_8).length<=6144) {
                     code=TURN;
+                    if (binding!=null && planner.dispatch(binding,ManimaniRoute.plannerRoute(owner),input,()->forward(id,input,"delegated"))) return;
                     AlertDialog dialog=new AlertDialog.Builder(owner).setTitle("営の Manimani に渡しますか？")
                         .setMessage(network.awai.review.ManimaniReview.home(input,citation))
                         .setNegativeButton("やめる",(d,w)->decline()).setOnCancelListener(d->decline())
                         .setPositiveButton("今回のみ",(d,w)->{
-                            if (!local() || !id.equals(pending) || !trusted()) { finish(null); return; }
-                            try { owner.startActivityForResult(turn().putExtra("requestId",id).putExtra("prompt",input),TURN); }
+                            if (!local() || !id.equals(pending) || !trusted() || (binding!=null && !planner.current(binding))) { finish(null); return; }
+                            try { forward(id,input,"reviewed"); }
                             catch(RuntimeException unavailable) { finish(null); }
                         }).create();
                     dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -142,15 +198,16 @@ public final class SessionBridge {
         try { finish(null,new JSONObject().put("outcome","not-sent")); }
         catch (org.json.JSONException invalid) { finish(null); }
     }
-    private void post(String id,String text) { post(id,text,null); }
-    private void post(String id,String text,JSONObject details) {
+    private void post(String id,String text) { post(id,text,null,null); }
+    private void post(String id,String text,JSONObject details,String route) {
         if (local()) view.evaluateJavascript("window.awaiSessionResult?.("+JSONObject.quote(id)+","+
-            (text==null?"null":JSONObject.quote(text))+","+(details==null?"null":details.toString())+")",null);
+            (text==null?"null":JSONObject.quote(text))+","+(details==null?"null":details.toString())+","+
+            (route==null?"null":JSONObject.quote(route))+")",null);
     }
     private void finish(String text) { finish(text,null); }
     private void finish(String text,JSONObject details) {
-        if (pending!=null) post(pending,text,details);
-        pending=null; bytes=null; code=0;
+        if (pending!=null) post(pending,text,details,handoff);
+        handoff=null; pending=null; bytes=null; code=0;
     }
-    void close() { destroyed=true; latestProbe=null; probes.shutdownNow(); pending=null; bytes=null;io.shutdownNow();view.removeJavascriptInterface("AwaiSession"); }
+    void close() { destroyed=true; planner.clear(); if (review!=null) review.dismiss(); latestProbe=null; probes.shutdownNow(); pending=null; bytes=null;io.shutdownNow();view.removeJavascriptInterface("AwaiSession"); }
 }

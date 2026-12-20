@@ -1,6 +1,7 @@
 import {firstDifference,revision,resourceTitle} from "./revisions.ts";
 import {startReview, finishReview, type Review} from "./agenda.ts";
 import {changeSource, describeEvent} from "./changes.ts";
+import {bindPlanner,type PlannerState} from "./planner.ts";
 import {InferenceStatus} from "./InferenceStatus.tsx";
 import {readModelState, type Route, type ModelState, inspect, canRequest, routeRow, describeResult} from "./inference.ts";
 import {ContextPicker, Quotes} from "./ContextPicker.tsx";
@@ -38,6 +39,7 @@ import {
 declare global {
   interface Window {
     AwaiSession?: DevicePort;
+    awaiPlannerChanged?:()=>void;
     awaiModelState?: (id:string, state:unknown)=>void;
     awaiLaunchResult?: (id:string, pkg:string, state:string)=>void;
     awaiScreenResult?: (id: string, raw: string | null) => void;
@@ -46,7 +48,7 @@ declare global {
       supportsSequence?(name:string):boolean; scrollSequence?(name:string,id:string,direction:string,count:number):void;
       stopSequence?(id:string):void; supportsScreen?(name: string): boolean; scroll(name:string,id:string,tool:string):void; supports(name: string): boolean; read(name: string, id: string): void };
     awaiPageResult?: (id: string, raw: string | null) => void;
-    awaiSessionResult?: (id: string, value: string | null, metadata?:unknown) => void;
+    awaiSessionResult?: (id: string, value: string | null, metadata?:unknown, handoff?:unknown) => void;
   }
 }
 const book = { items: [create("home-1")], next: 2 };
@@ -247,6 +249,34 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const latestApps = useRef(apps);
   latestApps.current = apps;
   const [busy, setBusy] = useState(false);
+  const planner=useRef<ReturnType<typeof bindPlanner>>(undefined);
+  const [planning,setPlanning]=useState<PlannerState>();
+  useLayoutEffect(()=>{
+    const binding=turnAvailable ? bindPlanner(device,s.sessionId) : undefined;
+    planner.current=binding;
+    function read() {
+      if (planner.current===binding && book.items[0]===s) setPlanning(binding?.status());
+    }
+    window.awaiPlannerChanged=read;
+    read();
+    return ()=>{
+      binding?.close();
+      if(planner.current===binding) planner.current=undefined;
+      if(window.awaiPlannerChanged===read) delete window.awaiPlannerChanged;
+    };
+  },[device,s,turnAvailable]);
+  useEffect(()=>{
+    if(!busy) window.awaiPlannerChanged?.();
+  },[busy,probe]);
+  function changePlanner(revoke:boolean) {
+    const binding=planner.current;
+    if(!binding || book.items[0]!==s || binding.sessionId!==s.sessionId) return;
+    try {
+      if(revoke) binding.revoke();
+      else if(!busy && turnAvailable) binding.review();
+    } catch {binding.close();}
+    setPlanning(binding.status());
+  }
   const pagesPort = window.AwaiAppPages;
   const pageApps = new Set(catalog.filter(t=>t.name==="read_pages."+t.appId).map(t=>t.appId));
   const screenApps = new Set(catalog.filter(t=>t.name==="scroll_down."+t.appId).map(t=>t.appId));
@@ -424,10 +454,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     const requestedVersion=selectionVersion.current;
     const plan=op==="plan" && !readPlan && !review ? preparePlan(input,latestApps.current,screenApps) : undefined;
     const request = deviceRequest(s, op, input, (id) => {
+      const prompt=readPlan?.prompt??plan?.prompt;
       if (review) device.request(id, "turn", input);
-      else if (readPlan) device.request(id,"turn",readPlan.prompt);
-      else if (plan) device.request(id, "turn", plan.prompt);
-      else device.request(id, op, input);
+      else if (prompt!==undefined) {
+        const binding=planner.current;
+        if (binding && planning?.sessionId===s.sessionId && planning.mode==="active")
+          binding.submit(book.items[0].sessionId,id,prompt);
+        else device.request(id,"turn",prompt);
+      } else device.request(id, op, input);
     });
     if (review) {
       review.stepId = request.record.stepId;
@@ -441,13 +475,13 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       return;
     }
     const timeout = window.setTimeout(() => receive(request.id, null, {outcome:"timeout"}), 180000);
-    function receive(id: string, value: string | null, metadata?:unknown) {
+    function receive(id: string, value: string | null, metadata?:unknown, handoff?:unknown) {
       // resolve() updates the same record. Keep the initial state separate.
       const before=request.record.state;
       if (id!==request.id || before!=="pending") return;
       if (uses[0] && bundle?.expected && value && value.length<=65000)
         value=compareAnswer(uses[0],bundle.expected,value);
-      if (!request.resolve(id, value, metadata)) return;
+      if (!request.resolve(id, value, metadata, handoff)) return;
       // First generation can load the stored model. Refresh the advisory status
       // independently, never infer a current loaded state from an earlier reply.
       if (request.record.inference && device?.checkModel) recheck();
@@ -512,10 +546,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         async () => "local",
         undefined,
         new HomeEngine({}, book.items, {
-          documents: !!device, route, launcher: apps.length > 0, web: true, screen: screenApps.size > 0, pages: pageApps.size > 0, background: monitoring.available,
+          documents: !!device, route, planner:planning, launcher: apps.length > 0, web: true, screen: screenApps.size > 0, pages: pageApps.size > 0, background: monitoring.available,
         },[],s.saved && monitoring.watch?[watchRow(s.saved,monitoring.watch)]:[]).fetch
       ),
-    [rev, device, route, apps.length, screenApps.size, pageApps.size, monitoring.available, monitoring.watch]
+    [rev, device, route, planning, apps.length, screenApps.size, pageApps.size, monitoring.available, monitoring.watch]
   );
   const transcript = useRef<HTMLDivElement>(null),
     position = useRef<{session: Session; top: number; turns: number} | null>(null),
@@ -603,7 +637,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   function select(id?: string) {
     const next = id ? book.items.find((a) => a.sessionId === id) : create("home-" + book.next++);
     if (!next) return;
-    if (next!==s) stop.current?.();
+    if (next!==s) {stop.current?.();planner.current?.close();}
     if (next!==s && s.review?.status==="requested") s.review.status="stale";
     if (next!==s) {collapse(undefined);leavePageNotes(s);navigation.current?.abort();setAttached([]);}
     if (next !== s)
@@ -789,7 +823,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   </div>
                   <h1>{s.turns.some((t) => t.by === "me") ? s.title : "今日は何をしましょう？"}</h1>
                   {device && <OsdkProvider client={sessions}>
-                    <InferenceStatus sessionId={s.sessionId} busy={busy} recheck={recheck}
+                    <InferenceStatus sessionId={s.sessionId} busy={busy} recheck={recheck} changePlanner={changePlanner}
                       store={actions.openStore} settings={actions.openSettings}
                       model={model ? ()=>send("Murakumo を開いて",model) : undefined}/>
                   </OsdkProvider>}
@@ -1082,6 +1116,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     <I k="arrow" />
                   </button>
                 </form>}
+                {planning?.sessionId===s.sessionId && planning.mode==="active" && !running && !busy && !citation ?
+                  <div className="ms-planner-line">
+                    <small role="status">定型依頼を委任中 · 生成時に確認</small>
+                    <button type="button" onClick={()=>changePlanner(true)}>委任を解除</button>
+                  </div> :
                 <small role="status">
                   {running ? "戻るキーや会話の切り替えでも停止します" : busy
                     ? navigation.current ? "文書の取得を確認中です…" : "営に依頼中です…"
@@ -1089,7 +1128,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     : folded && turnAvailable ? "操作対象を選択中 · 本文を渡すには「引用」" : turnAvailable
                     ? "営 · 質問ごとに端末で確認します"
                     : "端末内の操作のみ · 営の会話サービスは未接続"}
-                </small>
+                </small>}
               </footer>
             </section>
             {(log || (asset && !folded)) && (
@@ -1128,6 +1167,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                         {r.sequence && <small>{r.sequence.edge ? (r.sequence.edge==="start"?"先頭":"末尾")+"へ · "+r.sequence.confirmed+" 回" :
                           (r.sequence.direction==="down"?"下":"上")+"へ · "+r.sequence.confirmed+" / "+r.sequence.requested+" 回"}
                           {r.sequence.confirmed>0 && " · "+r.sequence.startPx+" → "+r.sequence.lastPx+" px"}</small>}
+                        {r.handoff && <small>{r.handoff==="delegated"?"定型依頼の委任で営に渡しました":"Home で確認後、営に渡しました"}</small>}
                         {r.inference && <small>{describeResult(r.inference)}</small>}
                         <small>
                           {r.operation === "observe" ? "端末内" : r.target} · {states[r.state]}

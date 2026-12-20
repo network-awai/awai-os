@@ -1,12 +1,16 @@
 import {useOsdkObjects} from "@osdk/react";
-import {HomeInferenceRoute} from "./ontology.ts";
+import {HomeInferenceRoute,HomePlannerMandate} from "./ontology.ts";
 import {guidance,networkedPeers,modelStateName,statusName,updates,type Route} from "./inference.ts";
 
-export function InferenceStatus({sessionId,recheck,store,settings,model,busy}:{
+export function InferenceStatus({sessionId,recheck,store,settings,model,busy,changePlanner}:{
   sessionId:string; recheck:()=>void; store:()=>void; settings:()=>void;
-  model?:()=>void; busy:boolean;
+  model?:()=>void; busy:boolean; changePlanner:(revoke:boolean)=>void;
 }){
   const query=useOsdkObjects(HomeInferenceRoute);
+  const roles=useOsdkObjects(HomePlannerMandate);
+  const role=roles.data?.find(r=>r.sessionId===sessionId) as unknown as
+    {state:string; delegatedHandoffs:number}|undefined;
+  const active=role?.state==="active";
   const route=query.data?.find(r=>r.sessionId===sessionId) as unknown as
     (Route & {lastReply:string; lastResult:string; request:string}) | undefined;
   // Preserve the native details node and its open state while the SDK rebinds.
@@ -24,7 +28,15 @@ export function InferenceStatus({sessionId,recheck,store,settings,model,busy}:{
   const label=(name:string,code?:string)=>code ? name+" · v"+code : name;
   const disabled=route.itonami==="disabled" || route.murakumo==="disabled";
   return <details className="ms-route">
-    <summary>Manimani の接続状況　{networkedPeers(route) ? "オフライン版が必要です" : older.length>0 && !available ? "更新の案内" : status}</summary>
+    <summary>Manimani の接続状況　{networkedPeers(route) ? "オフライン版が必要です" : older.length>0 && !available ? "更新の案内" : status}{active ? " · 定型依頼を委任中" : role && available ? " · 委任の設定" : ""}</summary>
+    {role && available && <section aria-label="定型依頼の委任">
+      <strong>定型の操作案</strong>
+      <p role="status">{active?"この会話で営に任せています。":role.state==="revoked"?"委任を解除しました。":"営に渡す前に毎回確認します。"}
+        {role.delegatedHandoffs>0 && " 定型依頼を営に渡した回数 "+role.delegatedHandoffs+" 回"}</p>
+      <p>ページ移動やスクロールなど、決められた文だけが対象です。自由な質問や引用、生成やアプリ操作の確認は変わりません。会話を切り替えると解除されます。</p>
+      <button type="button" disabled={busy && !active} onClick={()=>changePlanner(active)}>
+        {active?"委任を解除":"この会話で任せる範囲を確認"}</button>
+    </section>}
     <dl>
       {route.lastResult && <><dt>前回の結果</dt><dd>{route.lastResult}</dd></>}
       {route.homeCode && <><dt>Home</dt><dd>v{route.homeCode}</dd></>}
