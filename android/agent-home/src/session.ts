@@ -1,5 +1,6 @@
 import {resourceTitle, memoSource, checkedRead, revision, memoText, type Origin} from "./revisions.ts";
 import {findReview, type Review} from "./agenda.ts";
+import {observedReviews,observeChoice,observeTurn} from "./reviews.ts";
 import {changeSource, baseline, changes, describeEvent, type Baseline, type EventRow} from "./changes.ts";
 import {routeRow,canRequest,readInference,resultRow,describeResult,type InferenceResult,type Route} from "./inference.ts";
 // The local assistant has no network, shell or arbitrary-intent capability. Its observations
@@ -161,6 +162,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
     })),
     HomeInferenceRoute: sessions.map(s=>routeRow(s,ports.route)),
     HomePlannerMandate: plannerMandate(sessions[0],ports),
+    HomeReviewSummary: sessions.map(observedReviews),
     HomeContextUse: sessions.flatMap(s => s.citations.map(use => ({...use,useId:use.stepId+"-"+use.slot}))),
     HomeLaunchObservation: sessions.flatMap(s=>s.steps.filter(r=>r.operation==="launch" &&
       !["pending","read-requested"].includes(r.state)).map(r=>({
@@ -586,6 +588,7 @@ export function storeReview(s:Session,launchId:string,token:string) {
       if(active!==s || flow.stopped || !supported || move.operation!==tool || !currentSource(s,move,apps) ||
           !move.expiresAt || Date.now()>=move.expiresAt) {close();return false;}
       if(phase==="approve" && !resolve && move.state==="pending"){
+        observeChoice(s,active,move,"approved","scroll","store");
         resolve=startScroll(s,move.stepId,apps,active,true);
         if(!resolve) close();
         return !!resolve;
@@ -596,6 +599,7 @@ export function storeReview(s:Session,launchId:string,token:string) {
         const [before,after,height]=position;
         return resolve(JSON.stringify({target,tool,before,after,height}),active);
       }
+      if(phase==="denied" && !resolve) observeChoice(s,active,move,"declined","scroll","store");
       close(phase==="denied" && !resolve);
       return false;
     }
@@ -740,6 +744,7 @@ export function deviceRequest(s: Session, op: DeviceOperation, input: string, in
     const ok = typeof value === "string" && value.length <= 65536 && (op !== "save" || value === "saved")
       && (!inference || (value.trim().length>0 && (metadata==null || receipt?.outcome==="generated")));
     if (receipt && (ok || receipt.outcome!=="generated")) record.inference=receipt;
+    if (inference) observeTurn(s,record,record.inference,metadata);
     record.state = ok ? "done" : "unavailable";
     if (!ok) s.turns.push({ by: "assistant", text: record.inference ? describeResult(record.inference) : "処理が中止されたか、利用できませんでした。" });
     else if (op === "open") {

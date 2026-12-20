@@ -23,6 +23,8 @@ class InferenceRequestActivity:Activity(){
  private var imageJob=false
  private var requestId=""
  private var itonamiTurn=false
+ // Observation only. Never accept a decision from the requesting intent.
+ private var generationReview:String?=null
  private var backCallback:OnBackInvokedCallback?=null
  private val resultSet=java.util.concurrent.atomic.AtomicBoolean(false)
  override fun onCreate(saved:Bundle?){super.onCreate(saved)
@@ -40,8 +42,9 @@ class InferenceRequestActivity:Activity(){
   AlertDialog.Builder(this).setTitle("${label} からの生成")
    .setMessage(if(itonamiTurn && !phi) network.awai.review.ManimaniReview.model(prompt)
       else (if(modality=="image")"この端末の Qwen Image 2.1 Turbo (AD-Q2_K / Vulkan) で画像を生成します。"else "この端末の Qwen3 でテキストを生成します。")+"外部へ送信しません。\n\n"+(if(phi)"健康の情報を含む ${"%,d".format(prompt.codePointCount(0,prompt.length))} 文字のテキスト（内容はこの画面に出しません）" else prompt.take(240)))
-   .setNegativeButton("キャンセル"){_,_->finishWith("denied")}.setOnCancelListener{finishWith("denied")}
+   .setNegativeButton("キャンセル"){_,_->decline()}.setOnCancelListener{decline()}
    .setPositiveButton("生成する"){_,_->
+    generationReview="approved"
     if(!Models.busy.compareAndSet(false,true)){finishWith("busy");return@setPositiveButton}
     ownsJob=true
     // The engine flag is reset before the requestId is published, so a cancel taken from here on is not
@@ -91,12 +94,17 @@ class InferenceRequestActivity:Activity(){
   )
  }
  private fun secure(w:android.view.Window){w.setFlags(WindowManager.LayoutParams.FLAG_SECURE,WindowManager.LayoutParams.FLAG_SECURE)}
+ private fun decline(){generationReview="declined";finishWith("denied")}
+ private fun attachReview(result:Intent){
+  if(itonamiTurn) generationReview?.let{result.putExtra("generationReview",it)}
+ }
  private fun finishWith(code:String){if(!resultSet.compareAndSet(false,true))return;check(code in ErrorCodes.ALL)
   val data=Intent().putExtra("error",code)
   if(itonamiTurn) data.putExtra("schema","awai.inference.failure.v1").putExtra("requestId",requestId)
+  attachReview(data)
   setResult(RESULT_CANCELED,data);finish()
  }
- private fun finishOk(result:Intent){if(!resultSet.compareAndSet(false,true))return;setResult(RESULT_OK,result);finish()}
+ private fun finishOk(result:Intent){if(!resultSet.compareAndSet(false,true))return;attachReview(result);setResult(RESULT_OK,result);finish()}
  override fun onDestroy(){
   backCallback?.let{onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it)}
   if(ownsJob)Models.cancelJob(requestId)

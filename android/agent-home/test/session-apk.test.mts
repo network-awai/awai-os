@@ -240,7 +240,18 @@ test("the readiness provider must be the exact class and authority and have no U
     assert.ok(componentIssues("agent",agent,code.replace(agentProvider,replacement)).includes("readiness-class:network.itonami.app.ManimaniReadinessProvider"));
 });
 
-import {homeIssues,reviewIssues} from "../design/experience-bundle.mts";
+import {homeIssues,reviewIssues,reviewMarkerIssues} from "../design/experience-bundle.mts";
+test("the two Android endpoints alone cannot supply generation review evidence through a legacy relay",async()=>{
+  const marker=literal("generationReview");
+  const agent=declaration("network/itonami/app/ManimaniTurnActivity");
+  const home=declaration("network/awai/home/ManimaniReceipt");
+  const model=declaration("network/awai/murakumo/InferenceRequestActivity");
+  const lines=[home,marker,agent,literal("cancelled"),model,marker];
+  for(const role of ["home","model"] as const) assert.deepEqual(await reviewMarkerIssues(role,lines),[]);
+  assert.deepEqual(await reviewMarkerIssues("agent",lines),["missing-generation-review:agent"]);
+  assert.deepEqual(await reviewMarkerIssues("agent",[agent,marker]),[]);
+  assert.deepEqual(await reviewMarkerIssues("agent",[...lines,agent,marker]),["review-owner:agent"]);
+});
 import {quoteSample} from "../design/turn-review.mts";
 
 test("the third citation must survive both compiled review paths in the recording pair",async()=>{

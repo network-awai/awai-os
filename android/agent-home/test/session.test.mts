@@ -2501,6 +2501,93 @@ test("a withdrawn launch capability before memo approval prevents the provider r
 });
 
 import {storeReview,storeReviewPending} from "../src/session.ts";
+import {proposeScroll} from "../src/session.ts";
+import {HomeReviewSummary} from "../src/ontology.ts";
+import {observedReviews,observeChoice,actionReviewText} from "../src/reviews.ts";
+
+test("six signed turn fixtures and four action choices reproduce the 16-answer baseline only with complete evidence",async()=>{
+  const current=create("current"),legacy=create("legacy");
+  for(const s of [current,legacy]){
+    for(let i=0;i<6;i++){
+      const q=deviceRequest(s,"plan","unused",()=>{});
+      const data=s===current?{...generated,generationReview:"approved"}:generated;
+      assert.equal(q.resolve("old","READ",data,"reviewed"),false);
+      assert.ok(q.resolve(q.id,"READ",data,"reviewed"));
+      assert.equal(q.resolve(q.id,"READ",data,"reviewed"),false);
+    }
+    for(let i=0;i<4;i++){
+      proposeScroll(s,reader,"scroll_down");
+      const r=s.steps.at(-1)!;
+      observeChoice(s,s,r,"approved","scroll");
+      observeChoice(s,s,r,"declined","scroll");
+      assert.equal(r.state,"pending");
+      requestScroll(s,r.stepId,scrollApps,s)!(null,s);
+    }
+    assert.equal(observedReviews(structuredClone(s)).actionApproved,0);
+    assert.equal(observedReviews(structuredClone(s)).generationApproved,0);
+    assert.ok(!JSON.stringify(s).includes("generationReview"));
+  }
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[current,legacy]).fetch);
+  const rows=(await client(HomeReviewSummary).fetchPage()).data;
+  assert.equal(rows.length,2);
+  for(const s of [current,legacy]){
+    const row=rows.find(x=>x.sessionId===s.sessionId)!;
+    assert.deepEqual([row.homeApproved,row.generationApproved,row.actionApproved,row.generationUnknown],
+      s===current?[6,6,4,0]:[6,0,4,6]);
+    assert.deepEqual([row.homeDeclined,row.homeUnknown,row.actionDeclined,row.generationDeclined,row.delegated],[0,0,0,0,0]);
+  }
+});
+
+test("generation cancellation, refusal and missing relay evidence stay distinct from planner delegation",()=>{
+  const s=create("decisions");
+  function receive(data:unknown,handoff?:string){
+    const q=deviceRequest(s,"plan","unused",()=>{});
+    q.resolve(q.id,null,data,handoff);
+  }
+  receive({outcome:"not-sent"});
+  receive({outcome:"cancelled",generationReview:"declined"},"delegated");
+  receive({outcome:"cancelled",generationReview:"approved"},"reviewed");
+  receive({outcome:"cancelled"},"reviewed");
+  receive({outcome:"busy",generationReview:"declined"},"reviewed");
+  receive({outcome:"cancelled",generationReview:"approved"});
+  receive({outcome:"invalid",generationReview:"approved"},"delegated");
+  assert.deepEqual(observedReviews(s),{sessionId:s.sessionId,homeApproved:3,homeDeclined:1,homeUnknown:1,delegated:2,
+    generationApproved:1,generationDeclined:1,generationUnknown:4,actionApproved:0,actionDeclined:0});
+});
+
+test("expiry and automatic answers are not taps, one batch counts once, fallback read has its own decision",()=>{
+  const t=propose(),r=t.steps[0];
+  observeChoice(t,create("other"),r,"declined","scroll");
+  observeChoice(t,t,r,"declined","launch");
+  r.expiresAt=Date.now()-1;
+  observeChoice(t,t,r,"declined","scroll");
+  answer(t,r.stepId,false,scrollApps,()=>{});
+  assert.equal(observedReviews(t).actionDeclined,0);
+  const batch=sequenceProposal();
+  observeChoice(batch.s,batch.s,batch.record,"approved","scroll");
+  assert.equal(observedReviews(batch.s).actionApproved,1);
+  const {s,proposal,start}=launchCase("two");
+  observeChoice(s,s,proposal,"approved","launch");
+  const launch=start();
+  launch.receipt(launch.id,launch.target,"blocked");
+  observeChoice(s,s,proposal,"approved","read");
+  observeChoice(s,s,proposal,"approved","read");
+  assert.equal(observedReviews(s).actionApproved,2);
+  assert.equal(actionReviewText(s,proposal),"Home で起動を許可 · Home で読取を許可");
+  assert.equal(actionReviewText(create("elsewhere"),proposal),undefined);
+});
+
+test("only an accepted Store review callback counts, independently of measured movement",()=>{
+  for(const phase of ["approve","denied","timeout"]){
+    const {s,send,move,launch,review}=storeFlow();
+    review.receive("other",launch.target,review.tool,"approve",null,s,storeApps,true);
+    assert.equal(actionReviewText(s,move),undefined);
+    send(phase);
+    send("denied");
+    const row=observedReviews(s);
+    assert.deepEqual([row.actionApproved,row.actionDeclined],[Number(phase==="approve"),Number(phase==="denied")]);
+  }
+});
 
 function storeFlow(direction="下",result="store-foreground"){
   const s=create("store-flow"),input="ストアを開いて"+direction+"へスクロールして";

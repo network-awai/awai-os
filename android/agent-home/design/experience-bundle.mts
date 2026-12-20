@@ -10,6 +10,22 @@ import {publishers} from "./session-publishers.mts";
 import {quoteSample} from "./turn-review.mts";
 
 type Role="home"|"model";
+// For counting generation reviews only. A missing key rules out this
+// measurement, while its presence cannot prove forwarding or user consent.
+const reviewOwner={home:"ManimaniReceipt",agent:"ManimaniTurnActivity",model:"InferenceRequestActivity"};
+export async function reviewMarkerIssues(role:keyof typeof reviewOwner,lines:Iterable<string>|AsyncIterable<string>){
+  const owner=publishers[role][1].replaceAll(".","/")+"/"+reviewOwner[role];
+  let inside=false,seen=0,found=false;
+  for await(const line of lines){
+    if(line.startsWith("Class #") || line.startsWith("  Class descriptor")){
+      inside=/^  Class descriptor +: 'L([^']+);'$/.exec(line)?.[1]===owner;
+      if(inside) seen++;
+    }else if(inside && /^[\da-f]+: [\da-f ]+\|[\da-f]+: const-string(?:\/jumbo)? v\d+, "generationReview" \/\/ string@[\da-f]+$/.test(line)){
+      found=true;
+    }
+  }
+  return seen!==1?["review-owner:"+role]:found?[]:["missing-generation-review:"+role];
+}
 const review="network/awai/review/ManimaniReview";
 const templates="network/awai/review/ManimaniTemplates";
 const prefix=quoteSample(3,"question").split("\n")[0]+"\\n";
@@ -94,8 +110,21 @@ export async function inspectRecordingPair(tools:string,home:string,model:string
 }
 
 if(import.meta.main){
-  const [tools,home,model]=process.argv.slice(2);
+  const [tools,home,model,agent]=process.argv.slice(2);
   const result=await inspectRecordingPair(tools,home,model);
-  console.log(JSON.stringify(result));
+  if(agent!==undefined){
+    if(!isAbsolute(agent)) throw Error("absolute paths required");
+    const paths={home,model,agent};
+    const markers=[];
+    for(const role of ["home","model","agent"] as const){
+      const apk=paths[role];
+      const digest=result.checks.find(c=>c.role===role)?.sha256??await sha(apk);
+      const issues=await inspectDex(tools,apk,lines=>reviewMarkerIssues(role,lines));
+      if(await sha(apk)!==digest) issues.push("input-changed");
+      markers.push({role,sha256:digest,issues});
+    }
+    console.log(JSON.stringify({pair:result,generationReviewMarkers:markers}));
+    if(markers.some(m=>m.issues.length)) process.exitCode=1;
+  }else console.log(JSON.stringify(result));
   if(!result.matches) process.exitCode=1;
 }

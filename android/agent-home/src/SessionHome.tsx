@@ -21,6 +21,8 @@ import {ConversationSearch} from "./ConversationSearch.tsx";
 import type {Landing} from "./lookup.ts";
 import {continueWorkflow,interruptWorkflows} from "./workflow.ts";
 import {draftReview,requestRoute} from "./draft-review.ts";
+import {actionReviewText,observeChoice,type ReviewSummary} from "./reviews.ts";
+import {HomeReviewSummary} from "./ontology.ts";
 import {storeReview,storeReviewPending,workflowStatus,type Workflow} from "./session.ts";
 import {prepareSourceAction} from "./source-app.ts";
 import {sourceApp,currentSource,returnToSource} from "./session.ts";
@@ -133,6 +135,31 @@ function PlanProgress({session,flow}:{session:Session;flow:Workflow}){
   </div>;
 }
 
+function ReviewHistory({sessionId}:{sessionId:string}){
+  const query=useOsdkObjects(HomeReviewSummary,{pageSize:1024});
+  const r=query.data?.find(item=>item.sessionId===sessionId) as unknown as ReviewSummary|undefined;
+  if(query.error) return <small>確認の記録を取得できません。</small>;
+  if(!r) return null;
+  const decisions=r.homeApproved+r.homeDeclined+r.generationApproved+r.generationDeclined+r.actionApproved+r.actionDeclined;
+  const unknown=r.homeUnknown+r.generationUnknown;
+  if(!decisions && !unknown && !r.delegated) return null;
+  const pair=(yes:number,no:number,missing=0)=>[
+    ...(yes?["許可 "+yes]:[]),...(no?["中止 "+no]:[]),...(missing?["不明 "+missing]:[])
+  ].join(" · ") || "記録なし";
+  return <details className="ms-route">
+    <summary>{!decisions && unknown ? "確認への回答は不明です" :
+      "確認への回答 "+decisions+"件"+(unknown>0?" · 一部不明":"")}</summary>
+    <dl>
+      <dt>営への引き渡し</dt><dd>{pair(r.homeApproved,r.homeDeclined,r.homeUnknown)}</dd>
+      <dt>端末内の生成</dt><dd>{pair(r.generationApproved,r.generationDeclined,r.generationUnknown)}</dd>
+      <dt>アプリ操作</dt><dd>{pair(r.actionApproved,r.actionDeclined)}</dd>
+      <dt>委任で引き渡し</dt><dd>{r.delegated}件</dd>
+    </dl>
+    <p>この会話で記録できた回答です。委任での引き渡し、設定変更、Web の送信、ファイル選択は回答数に含みません。</p>
+    {unknown>0 && <p>確認結果が届かなかった項目は不明です。生成や操作の成否は下の履歴で確認できます。</p>}
+  </details>;
+}
+
 function Journal({session:s,disabled,onReturn}:{session:Session;disabled:boolean;onReturn:(id:string)=>void}){
   const actions=row(useOsdkObjects(HomeSourceAction,{pageSize:1024}));
   const plans=row(useOsdkObjects(HomeActionPlan,{pageSize:1024}));
@@ -153,6 +180,7 @@ function Journal({session:s,disabled,onReturn}:{session:Session;disabled:boolean
         (r.sequence.direction==="down"?"下":"上")+"へ · "+r.sequence.confirmed+" / "+r.sequence.requested+" 回"}
         {r.sequence.confirmed>0 && " · "+r.sequence.startPx+" → "+r.sequence.lastPx+" px"}</small>}
       {r.retainedTopic && <small>話題を保持 · 操作の依頼には会話を添付していません</small>}
+      {actionReviewText(s,r) && <small>{actionReviewText(s,r)}</small>}
       {r.handoff && <small>{r.handoff==="delegated"?"定型依頼の委任で営に渡しました":"Home で確認後、営に渡しました"}</small>}
       {r.inference && <small>{describeResult(r.inference)}</small>}
       <small>
@@ -942,6 +970,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     t.ref===asset.origin?.browserId && t.page===asset.origin?.page) : -1;
   const showSource = () => { collapse(undefined); setLog(false); refresh(); };
   const provider = apps.find((a) => a.appId === "network.itonami.app");
+  // Only a direct choice enters the review count. answer() also runs on
+  // expiry and session change, so its state cannot establish user intent.
+  function choice(r:Session["steps"][number],allow:boolean,read=false){
+    return (e:{isTrusted:boolean})=>{
+      if(e.isTrusted) observeChoice(s,book.items[0],r,allow?"approved":"declined",
+        read?"read":isScroll(r)?"scroll":r.operation==="launch"?"launch":"read");
+    };
+  }
   return (
     <div className="ms" onTouchStart={(e) => (start.current = e.touches[0].clientX)} onTouchEnd={swipe}>
       <nav aria-label="Awai Home">
@@ -1180,7 +1216,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     <div className="ms-confirm">
                       <strong>この会話でページを読みますか？</strong>
                       <p>{blocked.target} · アプリを起動せずに、今回だけ読み込みます。</p>
-                      <button type="button" className="ms-read-after-block" disabled={busy}
+                      <button type="button" className="ms-read-after-block" disabled={busy} onClickCapture={choice(blocked,true,true)}
                         onClick={()=>readPages(blocked.stepId,blocked.target,"blocked")}>会話内で読む（今回のみ）</button>
                     </div>
                   )}
@@ -1191,16 +1227,16 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     <div key={r.stepId} className="ms-confirm">
                       <strong>{r.note.label} の {r.note.page} ページ目をメモにしますか？</strong>
                       <p>{r.target} から今回だけ文書を読み、指定ページとメモをこの会話に開きます。会話の内容は渡しません。</p>
-                      <button type="button" onClick={() => {answer(s,r.stepId,false,apps,actions.launch);refresh();}}>やめる</button>
-                      <button type="button" className="ms-read-note" disabled={busy || !pageApps.has(r.target)}
+                      <button type="button" onClickCapture={choice(r,false)} onClick={() => {answer(s,r.stepId,false,apps,actions.launch);refresh();}}>やめる</button>
+                      <button type="button" className="ms-read-note" onClickCapture={choice(r,true)} disabled={busy || !pageApps.has(r.target)}
                         onClick={()=>readPages(r.stepId,r.target,"note")}>読み取ってメモを作る</button>
                     </div>
                   ) : r.operation==="page-request" ? (
                     <div key={r.stepId} className="ms-confirm">
                       <strong>{r.toolLabel} のページを読みますか？</strong>
                       <p>{r.target} を起動せずに、この会話だけに読み込みます。会話の内容は渡しません。</p>
-                      <button type="button" onClick={()=>{answer(s,r.stepId,false,apps,actions.launch);refresh();}}>やめる</button>
-                      <button type="button" disabled={busy || !pageApps.has(r.target)}
+                      <button type="button" onClickCapture={choice(r,false)} onClick={()=>{answer(s,r.stepId,false,apps,actions.launch);refresh();}}>やめる</button>
+                      <button type="button" onClickCapture={choice(r,true)} disabled={busy || !pageApps.has(r.target)}
                         onClick={()=>readPages(r.stepId,r.target,"direct")}>今回だけ読み込む</button>
                     </div>
                   ) : r.sequence ? (
@@ -1209,21 +1245,21 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                         ? " の一覧を"+(r.sequence.edge==="start"?"先頭":"末尾")+"まで移動しますか？"
                         : " を"+(r.sequence.direction==="down"?"下":"上")+"に "+r.sequence.requested+" 回スクロールしますか？"}</strong>
                       <p>{r.target} · Home とアプリの一覧を並べて表示してください。移動中はいつでも停止できます。</p>
-                      <button type="button" onClick={()=>{answer(s,r.stepId,false,apps,actions.launch);refresh();}}>やめる</button>
-                      <button type="button" disabled={busy || !(r.sequence.edge?edgeApps:sequenceApps).has(r.target)}
+                      <button type="button" onClickCapture={choice(r,false)} onClick={()=>{answer(s,r.stepId,false,apps,actions.launch);refresh();}}>やめる</button>
+                      <button type="button" onClickCapture={choice(r,true)} disabled={busy || !(r.sequence.edge?edgeApps:sequenceApps).has(r.target)}
                         onClick={()=>runSequence(r.stepId)}>スクロールを開始</button>
                     </div>
                   ) : storeReviewPending(r) ? (
                     <div key={r.stepId} className="ms-confirm">
                       <strong>ストアでスクロールの確認を待っています</strong>
-                      <button type="button" onClick={()=>{stopStoreReview.current?.();refresh();}}>やめる</button>
+                      <button type="button" onClickCapture={choice(r,false)} onClick={()=>{stopStoreReview.current?.();refresh();}}>やめる</button>
                     </div>
                   ) : isScroll(r) ? (
                     <div key={r.stepId} className="ms-confirm">
                       <strong>{apps.find(a => a.appId === r.target)?.label} を{r.operation === "scroll_down" ? "下" : "上"}にスクロールしますか？</strong>
                       <p>{r.target} · Home とアプリを並べてください。表示中の一覧だけを動かし、移動量を確認します。</p>
-                      <button type="button" onClick={() => { answer(s, r.stepId, false, apps, actions.launch); refresh(); }}>やめる</button>
-                      <button type="button" disabled={busy || !screenApps.has(r.target)} className="ms-scroll-once"
+                      <button type="button" onClickCapture={choice(r,false)} onClick={() => { answer(s, r.stepId, false, apps, actions.launch); refresh(); }}>やめる</button>
+                      <button type="button" onClickCapture={choice(r,true)} disabled={busy || !screenApps.has(r.target)} className="ms-scroll-once"
                         onClick={() => scrollOnce(r.stepId, r.target, r.operation)}>今回だけスクロール</button>
                     </div>
                   ) : (
@@ -1234,13 +1270,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                         ? "対応するストアでは、開いた画面でスクロールを確認できます。"
                         : "起動後はアプリの一覧を表示したまま Home に戻り、スクロールを確認してください。"}</p>}
                       {!r.sourceRef && !r.workflow && pageApps.has(r.target) && (
-                        <button disabled={busy} className="ms-read-pages" onClick={() => readPages(r.stepId, r.target)}>
+                        <button disabled={busy} className="ms-read-pages" onClickCapture={choice(r,true,true)} onClick={() => readPages(r.stepId, r.target)}>
                           会話内で読む（今回のみ）
                         </button>
                       )}
                       {[false, true].map((allow) => (
                         <button
                           key={String(allow)}
+                          onClickCapture={choice(r,allow)}
                           disabled={allow && (busy || !!window.awaiLaunchResult || (!!r.workflow && !device?.launchApp))}
                           onClick={() => {
                             if (allow && device?.launchApp) return launchOnce(r.stepId);
@@ -1402,6 +1439,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                 {log
                   ? <>
                     <OsdkProvider client={sessions}>
+                      <ReviewHistory key={s.sessionId} sessionId={s.sessionId}/>
                       <AvailableOperations sessionId={s.sessionId} />
                       <Journal session={s} disabled={busy || !!pending.length} onReturn={id=>{
                         if(!busy && returnToSource(s,book.items[0],id)) showSource();

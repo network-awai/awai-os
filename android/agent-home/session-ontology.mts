@@ -238,6 +238,20 @@ export const citations = defineLink({
   manyForeignKeyProperty: "sessionId",
 });
 
+const countField=()=>({type:"integer"} as const);
+export const reviewSummary=defineObject({
+  apiName:"HomeReviewSummary",displayName:"Observed session reviews",pluralDisplayName:"Observed session reviews",
+  primaryKeyPropertyApiName:"sessionId",titlePropertyApiName:"sessionId",
+  description:"Volatile per-conversation evidence from resolved handoffs, reported generation choices and direct app decisions. Missing relay evidence is unknown, not a denial. Counts are observations only, never grants or an execution result. Excludes settings, external services and system pickers.",
+  properties:{sessionId:textField(),homeApproved:countField(),homeDeclined:countField(),delegated:countField(),
+    homeUnknown:countField(),generationApproved:countField(),generationDeclined:countField(),generationUnknown:countField(),
+    actionApproved:countField(),actionDeclined:countField()}
+});
+export const sessionReviews=defineLink({
+  apiName:"session-review-summaries",
+  one:{object:session,metadata:{apiName:"reviewSummaries"}},
+  toMany:{object:reviewSummary,metadata:{apiName:"session"}},manyForeignKeyProperty:"sessionId"
+});
 export const plannerMandate=defineObject({
   apiName:"HomePlannerMandate",displayName:"Local planning role",pluralDisplayName:"Local planning roles",
   description:"Native readback for this live Home conversation only. Allows handing fixed local templates to the verified offline planner. A handoff is not a generation, app operation or grant. No transcript, token or permission is saved.",
