@@ -26,7 +26,8 @@
 //     and update_engine idle, so it never runs while an OTA is being applied;
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { closeSync, openSync, readFileSync, statSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DEVICE_OPS_POLICY, MAX_FACT_AGE_MS, controlPathsAvailable, factsOf } from "./device-ops.mts";
@@ -52,6 +53,7 @@ const RE = {
   deviceFile: /^android\/desktop\/pc-ab-device\/devices\/[a-z0-9][a-z0-9-]{0,62}\.json$/,
   /** Repository-relative or absolute path without `..` segments or shell metacharacters. */
   path: /^(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9_./+@-]{1,400}$/,
+  apk: /^(?!.*(^|\/)\.\.(\/|$))\.agent-output\/[A-Za-z0-9][A-Za-z0-9._/-]{0,180}\.apk$/,
 };
 
 /** The target class of an explicit adb serial. */
@@ -62,7 +64,7 @@ export function classOf(serial: string): TargetClass {
 }
 
 /** detachedLog: start the process detached (a server), its output to this new file; the step returns its pid. */
-export type Step = { cmd: string; args: string[]; env?: Record<string, string>; timeoutMs?: number; expect?: RegExp; detachedLog?: string };
+export type Step = { cmd: string; args: string[]; env?: Record<string, string>; timeoutMs?: number; expect?: RegExp; detachedLog?: string; stdoutTo?: string };
 /** A step only a person at the unit can do (device-operations-policy HumanStep): exact instruction, precondition, completion signal. */
 export type HumanStep = { stepId: string; instruction: string; commands: string[]; precondition: string; doNotUntilSignal: string; completionSignal: { kind: "file-appears"; match: string } };
 type Param = { re: RegExp; required?: boolean; allowed?: readonly string[] };
@@ -74,6 +76,8 @@ export type Procedure = {
   /** Repository scripts the procedure runs; their SHA-256 is bound into the receipt. */
   scripts?: readonly string[];
   params?: Record<string, Param>;
+  /** Local input files whose actual SHA-256 and optional Android package are bound into the receipt. */
+  artifacts?: (p: Record<string, string>) => Array<{ path: string; sha256: string; package?: string }>;
   /** Extra checks of parameters against the target. */
   check?: (p: Record<string, string>, t: Target) => string[];
   steps: (p: Record<string, string>, t: Target, run?: { runId: string; receipt: string; history: string }) => Step[];
@@ -166,6 +170,37 @@ export const NEARBY_PROBE_OPS = ["state", "perms", "nsd-adv", "nsd-browse", "ble
 const NEARBY_PACKAGE = "network.awai.nearbyprobe";
 const ANY_ADB: readonly TargetClass[] = ["emulator", "local-vm", "device"];
 const VMS: readonly TargetClass[] = ["emulator", "local-vm"];
+const LOCAL_VM: readonly TargetClass[] = ["local-vm"];
+
+/**
+ * The 13 standard Awai apps (scripts/check-standard13-react.py) and their Android packages. This inventory is the
+ * allowlist for the generic app procedures: an app name selects exactly one package, and nothing outside this table
+ * can be installed, launched, read back or captured.
+ */
+export const STANDARD_APP_PACKAGES = {
+  shashin: "network.awai.shashin",
+  renrakusaki: "network.awai.renrakusaki",
+  burauza: "network.awai.burauza",
+  memo: "network.awai.memo",
+  ongaku: "network.awai.ongaku",
+  yotei: "network.awai.yotei",
+  chosei: "network.awai.chosei",
+  bunsho: "network.awai.bunsho",
+  otegami: "network.awai.otegami",
+  hozon: "network.awai.hozon",
+  yoro: "network.awai.yoro",
+  fairu: "network.awai.fairu",
+  kensaku: "network.awai.kensaku",
+} as const;
+const STANDARD_APP_IDS = Object.keys(STANDARD_APP_PACKAGES) as Array<keyof typeof STANDARD_APP_PACKAGES>;
+const STANDARD_APP_PARAM: Param = { re: /^[a-z0-9-]{1,40}$/, required: true, allowed: STANDARD_APP_IDS };
+const appPackage = (app: string): string => STANDARD_APP_PACKAGES[app as keyof typeof STANDARD_APP_PACKAGES];
+const apkParam: Param = { re: RE.apk, required: true };
+const captureParam = (ext: "png" | "mp4"): Param => ({
+  re: ext === "png" ? /^(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9][A-Za-z0-9._/-]{0,159}\.png$/ : /^(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9][A-Za-z0-9._/-]{0,159}\.mp4$/,
+  required: true,
+});
+const capturePath = (file: string): string => `.agent-output/${file}`;
 
 export const PROCEDURES: Record<string, Procedure> = {
   // ---------------------------------------------------------------------------------------- Functions (read-only)
@@ -208,6 +243,19 @@ export const PROCEDURES: Record<string, Procedure> = {
   "nearby-probe-log": {
     effect: "read-only", targets: ANY_ADB, purpose: "The nearby probe's AwaiProbe log lines (logcat dump, not a stream)",
     steps: (_p, t) => [adbS(t, "logcat", "-d", "-s", "AwaiProbe:I")],
+  },
+  "standard-app-status": {
+    effect: "read-only", targets: LOCAL_VM, purpose: "Read installed state of one standard app on a local-vm target: package path, version, launcher activity and foreground activity",
+    params: { app: STANDARD_APP_PARAM },
+    steps: (p, t) => {
+      const pkg = appPackage(p.app);
+      return [
+        adbS(t, "shell", "pm", "path", pkg),
+        adbS(t, "shell", "dumpsys", "package", pkg),
+        adbS(t, "shell", "cmd", "package", "resolve-activity", "--brief", "-c", "android.intent.category.LAUNCHER", pkg),
+        adbS(t, "shell", "dumpsys", "activity", "activities"),
+      ];
+    },
   },
   "installer-autorun": {
     effect: "read-only", targets: ["host"], purpose: "One fleet installer autorun script (path, SHA-256, generated header); the PXE Actions serve it",
@@ -274,6 +322,50 @@ export const PROCEDURES: Record<string, Procedure> = {
   "nearby-probe-uninstall": {
     effect: "state-changing", targets: ANY_ADB, purpose: "Remove the nearby probe package",
     steps: (_p, t) => [adbS(t, "uninstall", NEARBY_PACKAGE)],
+  },
+  "standard-app-install": {
+    effect: "state-changing", targets: LOCAL_VM,
+    purpose: "Install one standard app APK under .agent-output after the allowlisted app name and declared SHA-256 match the bytes on disk",
+    params: { app: STANDARD_APP_PARAM, apk: apkParam, sha256: { re: RE.sha256, required: true } },
+    artifacts: (p) => [{ path: p.apk, sha256: p.sha256, package: appPackage(p.app) }],
+    steps: (p, t) => [
+      adbS(t, "install", "-r", p.apk),
+      { ...adbS(t, "shell", "pm", "path", appPackage(p.app)), expect: new RegExp(`^package:\\S*${appPackage(p.app).replace(/\./g, "\\.")}`, "m") },
+    ],
+  },
+  "standard-app-launch": {
+    effect: "state-changing", targets: LOCAL_VM, purpose: "Launch one installed standard app on a local-vm target using its package's launcher activity",
+    params: { app: STANDARD_APP_PARAM },
+    steps: (p, t) => [
+      { ...adbS(t, "shell", "pm", "path", appPackage(p.app)), expect: /^package:\S+/m },
+      adbS(t, "shell", "monkey", "-p", appPackage(p.app), "-c", "android.intent.category.LAUNCHER", "1"),
+    ],
+  },
+  "standard-app-screenshot": {
+    effect: "state-changing", targets: LOCAL_VM, purpose: "Capture the local-vm screen to .agent-output/<file>.png with screencap -p and record its SHA-256",
+    params: { app: STANDARD_APP_PARAM, file: captureParam("png") },
+    steps: (p, t) => [
+      { ...adbS(t, "shell", "dumpsys", "activity", "activities"), expect: new RegExp(`(?:topResumedActivity|mResumedActivity)[^\\n]*${appPackage(p.app).replace(/\./g, "\\.")}`) },
+      { cmd: "mkdir", args: [path.posix.dirname(capturePath(p.file))] },
+      { cmd: "adb", args: ["-s", String(t.serial), "exec-out", "screencap", "-p"], timeoutMs: 60_000, stdoutTo: capturePath(p.file) },
+      { cmd: "sha256-file", args: [capturePath(p.file)] },
+    ],
+  },
+  "standard-app-screen-record": {
+    effect: "state-changing", targets: LOCAL_VM, purpose: "Record the local-vm screen for 1-30 seconds with screenrecord, pull it to .agent-output/<file>.mp4, remove the device copy and record its SHA-256",
+    params: { app: STANDARD_APP_PARAM, file: captureParam("mp4"), seconds: { re: /^\d{1,2}$/, required: true } },
+    check: (p) => {
+      const seconds = Number(p.seconds);
+      return seconds >= 1 && seconds <= 30 ? [] : ["seconds-1-to-30"];
+    },
+    steps: (p, t) => [
+      { ...adbS(t, "shell", "dumpsys", "activity", "activities"), expect: new RegExp(`(?:topResumedActivity|mResumedActivity)[^\\n]*${appPackage(p.app).replace(/\./g, "\\.")}`) },
+      { cmd: "mkdir", args: [path.posix.dirname(capturePath(p.file))] },
+      { cmd: "adb", args: ["-s", String(t.serial), "shell", "screenrecord", "--time-limit", p.seconds, "/sdcard/awai-capture.mp4"], timeoutMs: 120_000 },
+      { cmd: "adb", args: ["-s", String(t.serial), "pull", "/sdcard/awai-capture.mp4", capturePath(p.file)], timeoutMs: 120_000 },
+      { cmd: "adb", args: ["-s", String(t.serial), "shell", "rm", "-f", "/sdcard/awai-capture.mp4"] },
+      { cmd: "sha256-file", args: [capturePath(p.file)] },
+    ],
   },
   "qa-device-run": {
     effect: "state-changing", targets: ["emulator", "device"], purpose: "Isolated QA run (run-qa-device.mjs) on a new owned emulator or the handed-off physical 6600H", scripts: [SCRIPTS.qaDevice],
@@ -366,6 +458,10 @@ export type StepResult = { ok: boolean; status: number; stdout: string; stderr: 
 /** The only way a procedure reaches a process or a file. Tests pass a fake. */
 export type ProcedurePort = {
   run(step: Step): StepResult;
+  /** Creates a repository-relative output directory for a capture step. */
+  mkdir?(repoPath: string): { ok: boolean; detail: string };
+  /** The Android package declared by an APK manifest, read without installing or running it. */
+  apkPackage?(repoPath: string): string | undefined;
   /** SHA-256 of a repository file, or undefined when it is missing. */
   sha256File(repoPath: string): string | undefined;
   readFile(repoPath: string): string | undefined;
@@ -388,6 +484,15 @@ const defaultWaitForFile = (file: string, timeoutMs: number) => {
 export const realPort = (root = REPO_ROOT): ProcedurePort => ({
   run(step) {
     try {
+      if (step.stdoutTo) {
+        mkdirSync(path.dirname(path.resolve(root, step.stdoutTo)), { recursive: true });
+        const bytes = execFileSync(step.cmd, step.args, {
+          cwd: root, timeout: step.timeoutMs ?? 120_000, maxBuffer: 512 * 1024 * 1024,
+          env: { ...process.env, ...(step.env ?? {}) }, stdio: ["ignore", "pipe", "pipe"],
+        });
+        writeFileSync(path.resolve(root, step.stdoutTo), bytes);
+        return { ok: true, status: 0, stdout: JSON.stringify({ path: step.stdoutTo, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length }), stderr: "" };
+      }
       const stdout = execFileSync(step.cmd, step.args, {
         cwd: root, encoding: "utf8", timeout: step.timeoutMs ?? 120_000, maxBuffer: 64 * 1024 * 1024,
         env: { ...process.env, ...(step.env ?? {}) }, stdio: ["ignore", "pipe", "pipe"],
@@ -397,6 +502,15 @@ export const realPort = (root = REPO_ROOT): ProcedurePort => ({
       const err = e as { status?: number; stdout?: string; stderr?: string; message: string };
       return { ok: false, status: err.status ?? -1, stdout: String(err.stdout ?? ""), stderr: String(err.stderr ?? err.message).slice(0, 4000) };
     }
+  },
+  mkdir(p) { try { mkdirSync(path.resolve(root, p), { recursive: true }); return { ok: true, detail: p }; } catch (e) { return { ok: false, detail: (e as Error).message }; } },
+  apkPackage(p) {
+    try {
+      const out = execFileSync(aapt2Binary(), ["dump", "badging", path.resolve(root, p)], {
+        encoding: "utf8", timeout: 60_000, maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
+      });
+      return /^package: name='([^']+)'/m.exec(out)?.[1];
+    } catch { return undefined; }
   },
   sha256File(p) { try { return createHash("sha256").update(readFileSync(path.join(root, p))).digest("hex"); } catch { return undefined; } },
   readFile(p) { try { return readFileSync(path.join(root, p), "utf8"); } catch { return undefined; } },
@@ -411,12 +525,37 @@ export const realPort = (root = REPO_ROOT): ProcedurePort => ({
   },
 });
 
+/** aapt2 from AWAI_AAPT2, ANDROID_HOME / ANDROID_SDK_ROOT, or the host Android SDK; fixed argv only. */
+function aapt2Binary(): string {
+  if (process.env.AWAI_AAPT2) return process.env.AWAI_AAPT2;
+  const roots = [process.env.ANDROID_HOME, process.env.ANDROID_SDK_ROOT, path.join(homedir(), "Library/Android/sdk"), "/opt/android-sdk"].filter(Boolean) as string[];
+  for (const root of roots) {
+    const buildTools = path.join(root, "build-tools");
+    try {
+      for (const version of readdirSync(buildTools).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))) {
+        const candidate = path.join(buildTools, version, "aapt2");
+        if (existsSync(candidate)) return candidate;
+      }
+    } catch { /* try the next SDK root */ }
+  }
+  return "aapt2";
+}
+
 /** In-process steps: file reads and hash checks need no process. */
 function runStep(port: ProcedurePort, step: Step): StepResult {
   if (step.cmd === "read-file") {
     const text = port.readFile(step.args[0]);
     if (text === undefined) return { ok: false, status: 1, stdout: "", stderr: `missing ${step.args[0]}` };
     return { ok: true, status: 0, stdout: JSON.stringify({ path: step.args[0], sha256: sha256(text), bytes: Buffer.byteLength(text), generated: /Do not edit; change the (fleet|device) file and regenerate/.test(text) }), stderr: "" };
+  }
+  if (step.cmd === "mkdir") {
+    if (!port.mkdir) return { ok: false, status: 1, stdout: "", stderr: "procedure port has no mkdir" };
+    const r = port.mkdir(step.args[0]);
+    return { ok: r.ok, status: r.ok ? 0 : 1, stdout: r.ok ? step.args[0] : "", stderr: r.ok ? "" : r.detail };
+  }
+  if (step.cmd === "sha256-file") {
+    const digest = port.sha256File(step.args[0]);
+    return digest ? { ok: true, status: 0, stdout: `${digest}  ${step.args[0]}`, stderr: "" } : { ok: false, status: 1, stdout: "", stderr: `missing ${step.args[0]}` };
   }
   if (step.cmd === "human-step") {
     const human = JSON.parse(step.args[0]) as HumanStep;
@@ -445,6 +584,7 @@ function runStep(port: ProcedurePort, step: Step): StepResult {
 export type ProcedureValidation = {
   decision: "allow-validate-only" | "allow-execute" | "fail-closed-block";
   reasons: string[]; receipt: string; steps: Array<{ cmd: string; args: string[] }>; scripts: Record<string, string>;
+  artifacts: Record<string, string>;
   requiresOwner: false; policyVersion: string;
 };
 
@@ -500,7 +640,7 @@ export function validateProcedure(
 ): ProcedureValidation {
   const base = { requiresOwner: false as const, policyVersion: DEVICE_OPS_POLICY.version };
   const proc = PROCEDURES[name];
-  if (!proc) return { ...base, decision: "fail-closed-block", reasons: [`unknown-procedure:${name}`], receipt: "", steps: [], scripts: {} };
+  if (!proc) return { ...base, decision: "fail-closed-block", reasons: [`unknown-procedure:${name}`], receipt: "", steps: [], scripts: {}, artifacts: {} };
   const reasons: string[] = [];
   if (!RE.id.test(runId)) reasons.push("run-id");
   if (proc.effect !== "state-changing") reasons.push("read-only-procedure-is-a-function");
@@ -510,11 +650,25 @@ export function validateProcedure(
     const h = port.sha256File(s);
     if (!h) reasons.push(`missing-script:${s}`); else scripts[s] = h;
   }
+  const artifacts: Record<string, string> = {};
+  for (const a of reasons.length ? [] : proc.artifacts?.(params) ?? []) {
+    const h = port.sha256File(a.path);
+    if (!h) reasons.push(`missing-artifact:${a.path}`);
+    else {
+      artifacts[a.path] = h;
+      if (h !== a.sha256) reasons.push(`artifact-sha256-mismatch:${a.path}`);
+      else if (a.package) {
+        const declared = port.apkPackage?.(a.path);
+        if (!declared) reasons.push(`apk-package-unreadable:${a.path}`);
+        else if (declared !== a.package) reasons.push(`apk-package-mismatch:${a.path}:${declared}`);
+      }
+    }
+  }
   const steps = reasons.length ? [] : proc.steps(params, t).map((s) => ({ cmd: s.cmd, args: s.args }));
-  const digest = sha256({ policy: DEVICE_OPS_POLICY, procedure: name, runId, target: t, params, steps, scripts, facts: boundFacts(t, writer) });
+  const digest = sha256({ policy: DEVICE_OPS_POLICY, procedure: name, runId, target: t, params, steps, scripts, artifacts, facts: boundFacts(t, writer) });
   if (mode === "VALIDATE_AND_EXECUTE" && receipt !== digest) reasons.push("validate-receipt-missing-or-stale");
   const decision = reasons.length ? "fail-closed-block" : mode === "VALIDATE_ONLY" ? "allow-validate-only" : "allow-execute";
-  return { ...base, decision, reasons, receipt: digest, steps, scripts };
+  return { ...base, decision, reasons, receipt: digest, steps, scripts, artifacts };
 }
 
 // ------------------------------------------------------------------------------------------ Function, Actions
