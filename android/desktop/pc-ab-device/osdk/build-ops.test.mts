@@ -531,3 +531,56 @@ test("remove-build-output: deletes a test tree or zip only when a done run produ
   const ok = await validate(c, "remove-build-output", { path: `${host}/tree`, sourceRun: "stage-x" }, { runId: "rm-2" });
   assert.equal(ok.decision, "allow-execute", ok.reasons.join());
 });
+
+test("stage-build-candidate accepts pilot feed template placeholders and requires updaterFeed for otaLayout stage (AWAI-4297)", async () => {
+  const c = ctx();
+  const base = {
+    repoRev: REV,
+    source: "/home/gad/github/workspaces/x/src",
+    config: "/home/gad/github/workspaces/x/c.mk",
+  };
+  const ok = await validate(c, "stage-build-candidate", {
+    ...base,
+    mode: "stage",
+    otaLayout: "true",
+    updaterFeed: "https://ota.awai.network/v1/pc/pilot/{device}/{incr}/builds.json",
+  }, { runId: "sbc-ok" });
+  assert.equal(ok.decision, "allow-execute", ok.reasons.join());
+
+  const badPlaceholder = await validate(c, "stage-build-candidate", {
+    ...base,
+    mode: "stage",
+    otaLayout: "true",
+    updaterFeed: "https://ota.awai.network/v1/pc/pilot/{unknown}/builds.json",
+  }, { runId: "sbc-bad-ph" });
+  assert.equal(badPlaceholder.decision, "fail-closed-block");
+  assert.ok(badPlaceholder.reasons.includes("invalid-param:updaterFeed"), badPlaceholder.reasons.join());
+
+  const missingFeed = await validate(c, "stage-build-candidate", {
+    ...base,
+    mode: "stage",
+    otaLayout: "true",
+  }, { runId: "sbc-no-feed" });
+  assert.equal(missingFeed.decision, "fail-closed-block");
+  assert.ok(missingFeed.reasons.includes("ota-layout-stage-needs-updaterFeed"), missingFeed.reasons.join());
+
+  const checkOk = await validate(c, "stage-build-candidate", {
+    ...base,
+    mode: "check",
+    otaLayout: "true",
+  }, { runId: "sbc-check" });
+  assert.equal(checkOk.decision, "allow-execute", checkOk.reasons.join());
+});
+
+test("updater-checks suite runs all four plain-JVM Updater policy checks (AWAI-4294/4295/4297)", async () => {
+  const { TEST_SUITES } = await import("./build-recipes.mts");
+  const joined = TEST_SUITES["updater-checks"].steps.map((s) => s.argv.join(" ")).join("\n");
+  for (const cls of [
+    "org.lineageos.updater.controller.AbResumePolicyCheck",
+    "org.lineageos.updater.misc.ReleaseManifestVerifierCheck",
+    "org.lineageos.updater.controller.RebootScheduleCheck",
+    "org.lineageos.updater.controller.PcPackagePolicyTest",
+  ]) {
+    assert.ok(joined.includes(cls), `missing ${cls}`);
+  }
+});

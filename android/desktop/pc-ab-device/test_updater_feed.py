@@ -287,7 +287,51 @@ class UpdaterFeedTest(unittest.TestCase):
                     requested.update(re.findall(r'<uses-permission android:name="([^"]+)"', line))
                     allowlisted.update(re.findall(r'<permission name="([^"]+)"', line))
         self.assertIn("android.permission.SCHEDULE_EXACT_ALARM", requested)
+        self.assertIn("android.permission.SCHEDULE_EXACT_ALARM", allowlisted)
+        self.assertIn("android.permission.READ_PRIVILEGED_PHONE_STATE", requested)
+        self.assertIn("android.permission.READ_PRIVILEGED_PHONE_STATE", allowlisted)
         self.assertEqual(requested - not_privileged - allowlisted, set())
+
+    def test_release_proof_and_markers_cover_every_release_patch(self):
+        covered = set(updater.RELEASE_PROOF) | {name for name, _, _ in updater.RELEASE_MARKERS}
+        self.assertEqual(set(updater.RELEASE_PATCHES) - covered, set())
+
+    def test_release_missing_detects_missing_non_leaf_patch_markers(self):
+        with TemporaryDirectory() as directory:
+            checkout = Path(directory)
+            strings = checkout / updater.STRINGS
+            strings.parent.mkdir(parents=True)
+            strings.write_text(
+                f'<resources><string name="updater_server_url" translatable="false">{FEED}</string></resources>',
+                encoding="utf-8",
+            )
+            for _, rel_path, markers in updater.RELEASE_MARKERS:
+                target = checkout / rel_path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                existing = target.read_text(encoding="utf-8") if target.exists() else ""
+                target.write_text(existing + "\n" + "\n".join(markers) + "\n", encoding="utf-8")
+
+            def git_ok(cmd, **_):
+                if "rev-parse" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=updater.UPDATER_REVISION + "\n")
+                return subprocess.CompletedProcess(cmd, 0)
+
+            with patch.object(updater.subprocess, "run", side_effect=git_ok):
+                self.assertEqual(updater.release_missing(checkout), [])
+                for patch_name, rel_path, markers in (
+                    ("updater-signed-release-manifest.patch", "app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt", "filter { it.isSignedRelease() }"),
+                    ("updater-restart-deadline.patch", "app/src/main/java/org/lineageos/updater/controller/RebootSchedule.java", "class RebootSchedule"),
+                    ("updater-empty-feed-withdrawal.patch", "app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt", "localDataSource.removeUpdate(it.downloadId)"),
+                    ("updater-serialize-ab-preparation.patch", "app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java", "reservePreparation(String downloadId)"),
+                ):
+                    with self.subTest(missing_patch=patch_name):
+                        target = checkout / rel_path
+                        saved = target.read_text(encoding="utf-8")
+                        target.write_text(saved.replace(markers, ""), encoding="utf-8")
+                        try:
+                            self.assertIn(patch_name, updater.release_missing(checkout))
+                        finally:
+                            target.write_text(saved, encoding="utf-8")
 
     def test_privapp_check_finds_privileged_permissions_missing_from_the_allowlist(self):
         framework = """N: android=http://schemas.android.com/apk/res/android
