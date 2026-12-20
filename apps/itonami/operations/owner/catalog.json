@@ -518,8 +518,14 @@
     {
       "id": "network.awai.hozon",
       "title": "Hozon",
-      "ownerRepo": null,
-      "tauri": [],
+      "ownerRepo": "network-awai/app-hozon",
+      "tauri": [
+        {
+          "repo": "network-awai/app-hozon",
+          "path": "tauri/src-tauri/tauri.android.conf.json",
+          "revision": "5d1887e14bdc07176d7321d304c883d1a763fea6"
+        }
+      ],
       "apk": [
         {
           "catalog": "dev-20261217-r115",
@@ -1293,8 +1299,14 @@
     {
       "id": "network.awai.yotei",
       "title": "Yotei",
-      "ownerRepo": null,
-      "tauri": [],
+      "ownerRepo": "network-awai/app-yotei",
+      "tauri": [
+        {
+          "repo": "network-awai/app-yotei",
+          "path": "src-tauri/tauri.android.conf.json",
+          "revision": "7939149a1ad6315c6f52e10600087c0737e6e2f8"
+        }
+      ],
       "apk": [
         {
           "catalog": "dev-20261217-r115",
@@ -1304,20 +1316,29 @@
         }
       ],
       "screens": [
-        "ui://network.awai.yotei/workspace"
+        "ui://network.awai.yotei/app"
       ],
       "actions": [
-        "ws_yotei_ce244c9566_put_state"
+        "yotei_add_event",
+        "yotei_delete_event",
+        "yotei_put_state"
       ],
       "functions": [
-        "ws_yotei_ce244c9566_open",
-        "ws_yotei_ce244c9566_get_state"
+        "yotei_list_events",
+        "yotei_get_state"
       ],
-      "binding": "workspace",
+      "binding": "in-process",
       "kinds": [
-        "Note"
-      ],
-      "prefix": "ws_yotei_ce244c9566"
+        "Calendar",
+        "CalendarAttendee",
+        "CalendarEvent",
+        "CalendarResource",
+        "CalendarShare",
+        "OverlapCheck",
+        "RecurrenceRule",
+        "ReminderRule",
+        "ScheduleProposal"
+      ]
     },
     {
       "id": "network.itonami.abaki",
@@ -3844,18 +3865,16 @@
         }
       ],
       "screens": [
-        "ui://network.itonami.yotei/app"
+        "ui://network.itonami.yotei/workspace"
       ],
       "actions": [
-        "yotei_add_event",
-        "yotei_delete_event",
-        "yotei_put_state"
+        "ws_yotei_fdf5cea753_put_state"
       ],
       "functions": [
-        "yotei_list_events",
-        "yotei_get_state"
+        "ws_yotei_fdf5cea753_open",
+        "ws_yotei_fdf5cea753_get_state"
       ],
-      "binding": "in-process",
+      "binding": "workspace",
       "kinds": [
         "Calendar",
         "CalendarAttendee",
@@ -3866,7 +3885,8 @@
         "RecurrenceRule",
         "ReminderRule",
         "ScheduleProposal"
-      ]
+      ],
+      "prefix": "ws_yotei_fdf5cea753"
     },
     {
       "id": "network.itonami.yudane",

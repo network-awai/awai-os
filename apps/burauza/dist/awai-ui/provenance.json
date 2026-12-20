@@ -1,0 +1,21 @@
+{
+  "schema": "awai.ui.consumer.v1",
+  "package": "@awai/ui",
+  "version": "0.2.0",
+  "files": {
+    "tokens/figma-android-v2.json": "10f6612a4a26cb7a297253eaeaddfc2dc4ec12b13d9b4718840cd7a39c70b033",
+    "dist/awai-ui.css": "efa48b9416be304e41fd8c5986559a83ebac94eea93518b5bd70f69cbae953dd",
+    "dist/index.js": "718c31124b13b420372c915a1b08accf28066a8f723b177a56c8d198e10b1bcb",
+    "src/awai/ui.cljc": "a8e68840ba229eb3ff1f37529378e2a40429b5aea7f5091dba8683a68d4ec24e",
+    "src/awai/dom.cljs": "c76166e928c6569a2fc3ae1a255df940a2a816f5ed5b6036cd8d9822f9f62e57",
+    "src/awai/native.cljs": "0804b1634c4c23f331330e0e2ad83c0137713aa0f0cc091c96a6964238918010",
+    "src/awai/ui.css": "2643627cac50c42a9c4338b51bbff0cf3e025160f3f48d378bd49248263d0103",
+    "tokens/figma-hiru.json": "b75f8aeb5e045cff5baee7496cbd02b803f8bbbb3f7b526c87568e2ad4e565fb",
+    "assets/search.svg": "10a8cceeffe565174c23d83d671eb7acd5ca989038fb476d2281e2b432c01259",
+    "assets/store.svg": "5719e425c3870756336ea641dfe4fdeb6dabf52c4abe9d2d83528627c50ab37e",
+    "assets/noto-jp.woff2": "ed85d35a7db01e551510e0973745c17315c03ea01742d82b2bf8e5ac3bf76038",
+    "assets/font-OFL.txt": "babcfe66c8a098b2fa279bc724a3a342f8124f77ce18941fbcc1bbb39823cded",
+    "assets/apps.svg": "91439675adc58dd01e25bb1f797da7528a1519fc346e3e918f85d6de4359314b",
+    "assets/download.svg": "f3921e1c96d85c24ff36a330acbfe1c3bd46699abb56fc86db10dfc419f4273f"
+  }
+}

@@ -27,6 +27,7 @@ test("the pinned standard 13 fixture is complete and derives honest statuses", a
 
   const yotei = registry.compatibility.find((row) => row.appId === "yotei");
   assert.ok(yotei);
+  assert.equal(yotei.packageId, "network.awai.yotei");
   assert.equal(yotei.mcpApp, "connected");
   assert.equal(yotei.agentPlugin, "connected");
   assert.equal(yotei.agUi, "connected");
@@ -53,7 +54,7 @@ test("the pinned standard 13 fixture is complete and derives honest statuses", a
   assert.equal(summary.overall["adapter-ready"], 0);
 
   const matrix = renderCompatibilityMatrix(registry);
-  assert.match(matrix, /\| yotei \| network\.itonami\.yotei \| 7939149a1ad6 \| connected \| connected \| connected \| connected \| connected \|/);
+  assert.match(matrix, /\| yotei \| network\.awai\.yotei \| 7939149a1ad6 \| connected \| connected \| connected \| connected \| connected \|/);
   assert.match(matrix, /\| renrakusaki \| network\.awai\.renrakusaki \| 9371a2c89c1d \| connected \| connected \| connected \| connected \| connected \|/);
   assert.match(matrix, /\| otegami \| network\.awai\.otegami \| 6baf012be469 \| connected \| connected \| connected \| connected \| connected \|/);
 });
@@ -73,6 +74,8 @@ test("no fake connected status without a bridge or plugin manifests", () => {
 test("a fixture app reaches connected only with operations, bridge registration, and both mappings", () => {
   const fixture = loadCompatibilityEvidence(fixturePath);
   const yotei = fixture.apps.find((app) => app.app === "yotei")!;
+  assert.equal(yotei.androidAppId, "network.awai.yotei");
+  assert.equal(yotei.tauriAppId, "network.itonami.yotei");
   const optedIn = structuredClone(fixture);
   Object.assign(optedIn.apps.find((app) => app.app === "yotei")!, {
     bridgeRegistration: "packages/itonami-mcp-app/apps.json",
@@ -122,16 +125,16 @@ test("validateProtocolRegistry rejects connected mappings when a bridge entry or
     a2uiMappingImplemented: true,
   });
   const registry = buildProtocolRegistry(optedIn, { yotei: {
-    app: { appId: "network.itonami.yotei" },
+    app: { appId: "network.awai.yotei" },
     operations: [{ name: "read", readOnly: true, destructive: false, openWorld: false }],
   } });
-  const yoteiAgUi = registry.agUiMappings.filter((mapping) => mapping.packageId === "network.itonami.yotei");
+  const yoteiAgUi = registry.agUiMappings.filter((mapping) => mapping.packageId === "network.awai.yotei");
   for (const mapping of yoteiAgUi) mapping.mappingStatus = "planned";
   assert.ok(validateProtocolRegistry(registry).some((error) => error.includes("connected ag-ui without implemented mapping and bridge: yotei")));
   for (const mapping of yoteiAgUi) mapping.mappingStatus = "implemented";
   yoteiAgUi[0].mappingStatus = "planned";
   assert.ok(validateProtocolRegistry(registry).some((error) => error.includes("connected ag-ui without implemented mapping and bridge: yotei")));
-  registry.capabilities.find((capability) => capability.packageId === "network.itonami.yotei" && capability.protocol === "a2ui")!.bridgeModule = "";
+  registry.capabilities.find((capability) => capability.packageId === "network.awai.yotei" && capability.protocol === "a2ui")!.bridgeModule = "";
   assert.ok(validateProtocolRegistry(registry).some((error) => error.includes("connected a2ui without implemented mapping and bridge: yotei")));
 });
 
@@ -165,7 +168,7 @@ test("mapping records cover MCP tools, AG-UI, A2UI, and plugin targets", async (
   assert.ok(registry.agUiMappings.some((mapping) => mapping.mappingStatus === "implemented"));
   assert.ok(registry.a2UiMappings.some((mapping) => mapping.mappingStatus === "implemented"));
   assert.ok(registry.mcpTools.every((mapping) => !mapping.resourceUri || mapping.resourceUri.startsWith(`ui://${mapping.packageId}/`)));
-  assert.ok(registry.mcpTools.some((mapping) => mapping.resourceUri === "ui://network.itonami.yotei/app"));
+  assert.ok(registry.mcpTools.some((mapping) => mapping.resourceUri === "ui://network.awai.yotei/app"));
   assert.ok(registry.mcpTools.some((mapping) => mapping.resourceUri === "ui://network.awai.shashin/app"));
   assert.equal(registry.agentPluginTargets.length, 1);
   assert.equal(registry.agentPluginTargets[0].packageId, "itonami-mcp-app");
@@ -199,7 +202,7 @@ test("a status/read adapter is read-only and reports the same matrix row", async
   const registry = buildProtocolRegistry(fixture, await loadOperationModules(fixture, fixturePath));
   const adapter = createStatusReadAdapter(registry, "yotei");
   assert.equal(adapter.readOnly, true);
-  assert.equal(adapter.packageId, "network.itonami.yotei");
+  assert.equal(adapter.packageId, "network.awai.yotei");
   const result = await adapter.read({ request: "status" });
   assert.equal(result.structuredContent.appId, "yotei");
   assert.deepEqual(result.structuredContent.statuses, {

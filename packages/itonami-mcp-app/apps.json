@@ -8,7 +8,7 @@
     { "appId": "network.awai.burauza", "prefix": "burauza", "operations": "../../apps/burauza/operations/burauza.mts" },
     { "appId": "network.awai.memo", "prefix": "memo", "operations": "../../apps/memo/operations/memo.mts" },
     { "appId": "network.awai.ongaku", "prefix": "ongaku", "operations": "../../apps/ongaku/operations/ongaku.mts" },
-    { "appId": "network.itonami.yotei", "prefix": "yotei", "operations": "../../apps/yotei/operations/yotei.mts" },
+    { "appId": "network.awai.yotei", "prefix": "yotei", "operations": "../../apps/yotei/operations/yotei.mts" },
     { "appId": "network.itonami.tanaoroshi", "prefix": "tanaoroshi", "operations": "../../apps/tanaoroshi/operations/tanaoroshi.mts" },
     { "appId": "network.awai.chosei", "prefix": "chosei", "operations": "../../apps/chosei/operations/chosei.mts" },
     { "appId": "network.awai.bunsho", "prefix": "bunsho", "operations": "../../apps/bunsho/operations/bunsho.mts" },

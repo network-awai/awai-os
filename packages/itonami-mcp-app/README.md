@@ -14,9 +14,14 @@ claude --plugin-dir packages/itonami-mcp-app   # from the awai-os checkout
 ```
 
 Screens are the Awai app's own UI (AWAI-4390): `apps/yotei/operations/screen.mts` inlines Yotei's index.html, app.js,
-styles and Awai UI into one `ui://network.itonami.yotei/app` file and swaps only the Awai Shell host's storage for the
-app-only tools `yotei_get_state` / `yotei_put_state` (each save asks the user). Needs `packages/awai-ui/dist`, like
-Yotei's own build.
+styles and Awai UI into one `ui://network.awai.yotei/app` file and swaps only the Awai Shell host's storage for the
+app-only tools `yotei_get_state` / `yotei_put_state` (each save asks the user). The shared `packages/awai-ui/dist`
+assets and the 12 standard-app `dist` bundles are checked in so a clean checkout can serve screens without a per-app
+build step.
+
+Yotei's bridge/Android identity is `network.awai.yotei`, matching the installed APK. Its Tauri desktop identifier and
+Awai Shell host storage key remain `network.itonami.yotei` (`apps/yotei/src-tauri/tauri.conf.json` and
+`apps/yotei/src/app.js`), so desktop and Android identities are kept explicit rather than rewritten together.
 
 Pilot limits: operations run in this process against a separate state file (`$YOTEI_STATE`), not the installed app's
 data; the plugin runs from an awai-os checkout. Next: device bridge (Android provider, desktop IPC) and the consent

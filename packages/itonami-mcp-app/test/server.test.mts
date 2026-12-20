@@ -38,8 +38,8 @@ test("lists Yotei's operations as tools with hints and a ui:// screen", async ()
     assert.deepEqual(result.tools.find((t: any) => t.name === n)._meta.ui.visibility, ["app"]);
   const del = result.tools.find((t: any) => t.name === "yotei_delete_event");
   assert.equal(del.annotations.destructiveHint, true);
-  assert.equal(del._meta.ui.resourceUri, "ui://network.itonami.yotei/app");
-  const r = await s.rpc("resources/read", { uri: "ui://network.itonami.yotei/app" });
+  assert.equal(del._meta.ui.resourceUri, "ui://network.awai.yotei/app");
+  const r = await s.rpc("resources/read", { uri: "ui://network.awai.yotei/app" });
   assert.equal(r.result.contents[0].mimeType, "text/html;profile=mcp-app");
   const html = r.result.contents[0].text;
   assert.match(html, /default-src 'none'/);
@@ -69,7 +69,7 @@ test("a write asks first; accept writes, the screen data comes back", async () =
   const r = await s.rpc("tools/call", { name: "yotei_add_event", arguments: { title: "打ち合わせ", at: "2026-12-11T10:00:00+09:00" } });
   assert.equal(r.result.isError, undefined);
   assert.equal(s.asked.length, 1);
-  assert.match(s.asked[0].message, /打ち合わせ/); assert.match(s.asked[0].message, /network\.itonami\.yotei/);
+  assert.match(s.asked[0].message, /打ち合わせ/); assert.match(s.asked[0].message, /network\.awai\.yotei/);
   assert.equal(r.result.structuredContent.events[0].title, "打ち合わせ");
   const id = r.result.structuredContent.events[0].id;
   const d = await s.rpc("tools/call", { name: "yotei_delete_event", arguments: { id } });

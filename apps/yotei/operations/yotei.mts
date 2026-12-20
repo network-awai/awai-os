@@ -23,13 +23,18 @@ const { decode, saveEvent } = await import("../src/model.js");
 const { buildScreen } = await import("./screen.mts");
 const HOST = "awai.shell.host.v1";
 const conf = JSON.parse(readFileSync(join(appDir, "src-tauri/tauri.conf.json"), "utf8"));
+const androidConf = JSON.parse(readFileSync(join(appDir, "src-tauri/tauri.android.conf.json"), "utf8"));
 
-export const app = { appId: conf.identifier as string, title: conf.productName as string, version: conf.version as string,
+// The installed Android package is the bridge identity. The Tauri desktop identifier and the
+// host storage key remain network.itonami.yotei; see README and tauri.conf.json.
+export const app = { appId: androidConf.identifier as string, packageId: androidConf.identifier as string,
+  androidAppId: androidConf.identifier as string, tauriAppId: conf.identifier as string,
+  title: conf.productName as string, version: (androidConf.version ?? conf.version) as string,
   description: "A local agenda. Events stay on this device; nothing is sent anywhere." };
 
 const dataDir = platform() === "darwin" ? join(homedir(), "Library", "Application Support")
   : process.env.XDG_DATA_HOME ?? join(homedir(), ".local", "share");
-const statePath = () => process.env.YOTEI_STATE ?? join(dataDir, app.appId, "operations-state.json");
+const statePath = () => process.env.YOTEI_STATE ?? join(dataDir, app.tauriAppId, "operations-state.json");
 /** The stored envelope: { schema: awai.shell.host.v1, revision, data: itonami.yotei.state.v1 | null }. */
 function envelope(): { schema: string; revision: number; data: any } {
   if (!existsSync(statePath())) return { schema: HOST, revision: 0, data: null };

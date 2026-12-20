@@ -172,7 +172,9 @@
       "app": "yotei",
       "repo": "network-awai/app-yotei",
       "appId": "yotei",
-      "packageId": "network.itonami.yotei",
+      "packageId": "network.awai.yotei",
+      "androidAppId": "network.awai.yotei",
+      "tauriAppId": "network.itonami.yotei",
       "sourceRevision": "7939149a1ad6315c6f52e10600087c0737e6e2f8",
       "tauriConf": "src-tauri/tauri.conf.json",
       "ontologyPath": "osdk/ontology.json",
@@ -192,6 +194,7 @@
       "evidencePaths": [
         "osdk/ontology.json@7939149a1ad6",
         "src-tauri/tauri.conf.json@7939149a1ad6",
+        "src-tauri/tauri.android.conf.json@7939149a1ad6",
         "apps/yotei/operations/yotei.mts",
         "apps/yotei/operations/screen.mts",
         "packages/itonami-mcp-app/apps.json",
