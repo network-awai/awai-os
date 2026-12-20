@@ -16,9 +16,9 @@ export const session = defineObject({
 export const actionPlan=defineObject({
   apiName:"HomeActionPlan",displayName:"Manimani action plan",pluralDisplayName:"Manimani action plans",
   primaryKeyPropertyApiName:"planId",titlePropertyApiName:"appId",
-  description:"One verified generation, one app and an ordered chain of separately confirmed operations. Only observed effects advance progress. Volatile and never an authorization.",
+  description:"One verified generation, one app and an ordered chain of separately confirmed operations. Only observed effects advance progress. scrollReview identifies the review surface, never an authorization. Volatile.",
   properties:{planId:string,sessionId:string,appId:string,state:string,direction:string,
-    total:{type:"integer"},completed:{type:"integer"},page:{type:"integer",nullable:true},
+    scrollReview:{type:"string",nullable:true},total:{type:"integer"},completed:{type:"integer"},page:{type:"integer",nullable:true},
     noteStepId:{type:"string",nullable:true},launchStepId:{type:"string",nullable:true},scrollStepId:{type:"string",nullable:true}}
 });
 export const actionPlans=defineLink({

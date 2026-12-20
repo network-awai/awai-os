@@ -53,3 +53,44 @@ export function assessWorkflow(p:ReturnType<typeof project>){
      delta<=0 || delta>Number(move.height)*0.75 || Number(move.height)>32768) return "fail";
   return "pass";
 }
+
+// Single-request, full-screen Store trial. Correlate the observed session and
+// displacement with an independent observation. A projected "done" alone
+// does not establish the arrangement of windows or even a visible motion.
+export type StoreObservation={
+  sessionId:string; launchStepId:string; scrollStepId:string;
+  resumedSessionId:string; reviewPackage:string; decision:"allow"|"deny";
+  fullscreen:boolean; homeReturnsBeforeReview:number; before:number; after:number;
+};
+export function assessStoreReview(p:ReturnType<typeof project>,observed?:StoreObservation){
+  const [plan]=p.HomeActionPlan,[launch]=p.HomeLaunchObservation,[model]=p.HomeInferenceResult;
+  if(!observed || !plan || !launch || !model || !plan.scrollStepId) return "incomplete";
+  const pkg="network.awai.store";
+  const steps=p.HomeSessionStep.filter(r=>r.operation!=="observe");
+  const [first,open,scroll]=steps;
+  if(p.HomeSession.length!==1 || p.HomeActionPlan.length!==1 || p.HomeLaunchObservation.length!==1 ||
+     p.HomeInferenceResult.length!==1 || steps.length!==3 || new Set(steps.map(r=>r.stepId)).size!==3 ||
+     !plan.sessionId || p.HomeSession[0].sessionId!==plan.sessionId ||
+     [observed,launch,model,...steps].some(row=>row.sessionId!==plan.sessionId) ||
+     observed.resumedSessionId!==plan.sessionId || observed.reviewPackage!==pkg || observed.fullscreen!==true ||
+     observed.homeReturnsBeforeReview!==0 || ![observed.before,observed.after].every(n=>Number.isSafeInteger(n)&&n>=0) ||
+     plan.appId!==pkg || plan.direction!=="down" || plan.total!==2 || plan.scrollReview!=="store" ||
+     first.operation!=="plan" || first.state!=="done" || first.target!=="network.itonami.app" ||
+     first.stepId!==plan.planId || model.stepId!==plan.planId || model.outcome!=="generated" ||
+     model.engine!=="llama.cpp" || !/^[1-9]\d*$/.test(model.outputTokens) ||
+     open.operation!=="launch" || open.target!==pkg || open.state!=="foreground" ||
+     open.stepId!==plan.launchStepId || launch.stepId!==open.stepId || launch.packageId!==pkg ||
+     launch.foregroundEvidence!=="signed-target" || launch.state!=="foreground" ||
+     observed.launchStepId!==open.stepId || scroll.operation!=="scroll_down" || scroll.target!==pkg ||
+     observed.scrollStepId!==scroll.stepId || scroll.stepId!==plan.scrollStepId) return "fail";
+  if(observed.decision==="deny") return observed.before===observed.after && plan.completed===1 &&
+    plan.state==="stopped" && scroll.state==="denied" && !p.HomeScreenEffect.length ? "pass" : "fail";
+  const [move]=p.HomeScreenEffect;
+  if(!move) return "incomplete";
+  const delta=observed.after-observed.before;
+  return observed.decision==="allow" && p.HomeScreenEffect.length===1 && move.target===pkg &&
+    move.tool===scroll.operation && move.sessionId===plan.sessionId && move.stepId===scroll.stepId &&
+    move.before===String(observed.before) && move.after===String(observed.after) &&
+    /^[1-9]\d*$/.test(move.height) && Number(move.height)<=32768 && delta>0 && delta<=Number(move.height)*0.75 &&
+    plan.completed===2 && plan.state==="done" && scroll.state==="done" ? "pass" : "fail";
+}

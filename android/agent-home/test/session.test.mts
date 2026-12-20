@@ -2309,7 +2309,7 @@ test("one masked model plan links note, foreground and measured movement while e
   assert.equal(s.steps.filter(r=>r.operation==="plan").length,1);
   assert.equal(s.turns.filter(t=>t.by==="me").length,1);
   assert.deepEqual(status(),{planId:turn.record.stepId,sessionId:s.sessionId,appId:reader.appId,
-    direction:"down",page:2,noteStepId:noteId,launchStepId:launchId,scrollStepId:move.stepId,
+    direction:"down",page:2,noteStepId:noteId,launchStepId:launchId,scrollStepId:move.stepId,scrollReview:"home",
     state:"done",completed:3,total:3});
   const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
   const observed=project([s]);
@@ -2496,5 +2496,108 @@ test("a withdrawn launch capability before memo approval prevents the provider r
     assert.equal(note.state,"unavailable");
     assert.equal(c.s.assets.length,0);
     assert.deepEqual(c.s.steps.map(r=>r.operation),["plan","page-note"]);
+  }
+});
+
+import {storeReview,storeReviewPending} from "../src/session.ts";
+
+function storeFlow(direction="下",result="store-foreground"){
+  const s=create("store-flow"),input="ストアを開いて"+direction+"へスクロールして";
+  const screen=new Set(["network.awai.store"]),tools={pages:new Set<string>(),screen,screenLaunch:screen};
+  const plan=prepareWorkflow(s,input,storeApps,tools)!;
+  assert.ok(plan.prompt);
+  beginPlan(s,input);
+  const turn=deviceRequest(s,"plan",input,()=>{}),answer=direction==="下"?"OPEN DOWN":"OPEN UP";
+  turn.resolve(turn.id,answer,classification,"reviewed");
+  assert.ok(plan.finish!(s,true,turn.record.stepId,answer,storeApps,tools));
+  const id=s.steps.at(-1)!.stepId;
+  const launch=requestLaunch(s,s,id,storeApps,screen)!;
+  assert.equal(storeReview(s,id,launch.id),undefined);
+  assert.equal(launch.receipt(launch.id,launch.target,"awaiting"),false);
+  assert.equal(launch.receipt(launch.id,launch.target,result),true);
+  assert.equal(storeReview(s,id,launch.id),undefined);
+  assert.ok(continueWorkflow(s,s,id,storeApps,tools));
+  assert.equal(storeReview(s,id,"unknown"),undefined);
+  const review=storeReview(s,id,launch.id)!;
+  assert.equal(storeReview(s,id,launch.id),undefined);
+  const move=s.steps.at(-1)!;
+  const send=(phase:string,position:unknown=null,active=s,supported=true,apps=storeApps)=>
+    review.receive(launch.id,launch.target,review.tool,phase,position,active,apps,supported);
+  return {s,move,review,send,launch};
+}
+test("the signed Store reviews the next scroll in place, then reports only the measured effect to its chat",async()=>{
+  for(const direction of ["下","上"]){
+    const {s,move,review,send,launch}=storeFlow(direction);
+    assert.ok(storeReviewPending(move));
+    assert.equal(requestScroll(s,move.stepId,storeApps,s),undefined);
+    const down=direction==="下", tool=down?"scroll_down":"scroll_up";
+    assert.equal(review.tool,tool);
+    assert.equal(review.receive("old",launch.target,tool,"approve",null,s,storeApps,true),false);
+    assert.equal(review.receive(launch.id,"other.app",tool,"approve",null,s,storeApps,true),false);
+    assert.equal(review.receive(launch.id,launch.target,down?"scroll_up":"scroll_down","approve",null,s,storeApps,true),false);
+    assert.equal(move.state,"pending");
+    assert.equal(send("approve"),true);
+    assert.equal(project([s]).HomeActionPlan[0].state,"running");
+    assert.equal(s.effects.length,0);
+    assert.equal(send("moved",down?[0,300,400]:[300,0,400]),true);
+    assert.equal(send("moved",[0,300,400]),false);
+    assert.equal(send("approve"),false);
+    const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+    const rows=(await client(HomeActionPlan).fetchPage()).data;
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].scrollReview,"store");
+    assert.equal(rows[0].state,"done");
+    assert.equal(rows[0].completed,2);
+    assert.deepEqual(s.effects.map(e=>e.tool),[tool]);
+    assert.equal(JSON.stringify(project([s])).includes(launch.id),false);
+    assert.equal(project([restore(snapshot(s),"again")!]).HomeActionPlan.length,0);
+  }
+});
+test("an ordinary launch receipt cannot opt in to a review in Store",()=>{
+  const {s,review,move}=storeFlow("下","foreground");
+  assert.equal(review,undefined);
+  assert.equal(storeReviewPending(move),false);
+  assert.equal(project([s]).HomeActionPlan[0].scrollReview,"home");
+  assert.ok(requestScroll(s,move.stepId,storeApps,s));
+});
+test("Store review fails closed on denial, stale session, replay, failed visual checks or a changed target",()=>{
+  for(const reason of ["denied","late","closed","unapproved","lost","switch","tab","rename","repeat","paused","reverse","oversize","invalid","after-switch","stopped"]){
+    const {s,review,move,send}=storeFlow();
+    if(reason==="denied") assert.equal(send("denied"),false);
+    if(reason==="late") move.expiresAt=Date.now()-1;
+    if(reason==="closed") review.close();
+    if(reason==="unapproved") assert.equal(send("moved",[0,120,400]),false);
+    if(reason==="tab") s.selected="another-tab";
+    const execute=["repeat","paused","reverse","oversize","invalid","after-switch","stopped"].includes(reason);
+    const active=reason==="switch"?create("elsewhere"):s;
+    const apps=reason==="rename"?[{...storeApps[0],label:"changed"}]:storeApps;
+    assert.equal(send("approve",null,active,reason!=="lost",apps),execute,reason);
+    if(reason==="repeat") assert.equal(send("approve"),false);
+    if(reason==="paused") assert.equal(send("failed"),false);
+    if(reason==="stopped") interruptWorkflows(s);
+    const offsets=reason==="reverse"?[120,0,400]:reason==="oversize"?[0,301,400]:reason==="invalid"?[0,"5",400]:[0,120,400];
+    assert.equal(send("moved",offsets,reason==="after-switch"?create("other"):s),false,reason);
+    assert.equal(s.effects.length,0);
+    assert.equal(project([s]).HomeActionPlan[0].state,"stopped",reason);
+    assert.equal(move.state==="denied",reason==="denied");
+  }
+});
+import {assessStoreReview,type StoreObservation} from "../design/experience-workflow.mts";
+test("a Store review must match external observations, including the full-screen refusal control",()=>{
+  for(const decision of ["deny","allow"] as const){
+    const {s,move,send}=storeFlow();
+    if(decision==="deny") send("denied");
+    else {assert.ok(send("approve"));assert.ok(send("moved",[0,300,400]));}
+    const p=project([s]);
+    const trace:StoreObservation={sessionId:s.sessionId,resumedSessionId:s.sessionId,decision,
+      launchStepId:s.steps[1].stepId,scrollStepId:move.stepId,reviewPackage:"network.awai.store",
+      fullscreen:true,homeReturnsBeforeReview:0,before:0,after:decision==="deny"?0:300};
+    assert.equal(assessStoreReview(p),"incomplete");
+    assert.equal(assessStoreReview(p,trace),"pass");
+    for(const change of [{fullscreen:false},{homeReturnsBeforeReview:1},{reviewPackage:"network.awai.home"},
+        {after:1},{resumedSessionId:"other"},{scrollStepId:"stale"},{launchStepId:"stale"}])
+      assert.equal(assessStoreReview(p,{...trace,...change}),"fail");
+    p.HomeActionPlan[0].scrollReview="home";
+    assert.equal(assessStoreReview(p,trace),"fail");
   }
 });

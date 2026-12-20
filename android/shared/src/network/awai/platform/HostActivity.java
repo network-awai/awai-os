@@ -52,12 +52,21 @@ public abstract class HostActivity extends Activity {
     private JSONArray cachedApps;
     private boolean ready;
     private android.os.ResultReceiver launchReceipt;
+    private StoreScrollReview storeReview;
+    private boolean offerStoreReview;
+    private void endStoreReview() {
+        if (storeReview != null) { storeReview.close(); storeReview = null; }
+    }
     private boolean sessionResumed;
     private boolean fixedLaunchReceiver() { return "store".equals(mode()) || "yotei".equals(mode()); }
     private void takeLaunchReceipt(Intent intent, boolean reuse) {
+        endStoreReview();
         if ("home".equals(mode())) return;
         launchReceipt = fixedLaunchReceiver() ? SessionLaunch.take(this, intent, reuse)
             : ScreenVisibility.take(this, intent, reuse);
+        offerStoreReview = launchReceipt != null && "store".equals(mode())
+            && intent.getBooleanExtra(SessionLaunch.STORE_REVIEW, false);
+        if (offerStoreReview) intent.removeExtra(SessionLaunch.STORE_REVIEW);
     }
     private void receiptIfVisible() {
         if (launchReceipt == null || !sessionResumed || !ready || !pageVisible || !pageDrawn
@@ -68,7 +77,11 @@ public abstract class HostActivity extends Activity {
         }
         android.os.ResultReceiver receiver = launchReceipt;
         launchReceipt = null;
-        receiver.send(Activity.RESULT_OK, null);
+        if (offerStoreReview) {
+            offerStoreReview = false;
+            storeReview = new StoreScrollReview(this, web);
+            receiver.send(Activity.RESULT_OK, storeReview.channel());
+        } else receiver.send(Activity.RESULT_OK, null);
     }
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
@@ -296,7 +309,7 @@ public abstract class HostActivity extends Activity {
     private final BroadcastReceiver packagesChanged = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { cachedApps=null; if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
     };
-    @Override protected void onPause() { sessionResumed=false; launchReceipt=null; if("store".equals(mode()))ScreenProvider.detach(web); if(timeChangedRegistered){unregisterReceiver(timeChanged);unregisterReceiver(packagesChanged);unregisterReceiver(powerSaveChanged);getContentResolver().unregisterContentObserver(animatorScaleChanged);timeChangedRegistered=false;} if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(true)",null); super.onPause(); }
+    @Override protected void onPause() { sessionResumed=false; launchReceipt=null; endStoreReview(); if("store".equals(mode()))ScreenProvider.detach(web); if(timeChangedRegistered){unregisterReceiver(timeChanged);unregisterReceiver(packagesChanged);unregisterReceiver(powerSaveChanged);getContentResolver().unregisterContentObserver(animatorScaleChanged);timeChangedRegistered=false;} if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(true)",null); super.onPause(); }
     @Override protected void onResume() { super.onResume(); sessionResumed=true; if (launchReceipt!=null && web!=null) web.post(this::receiptIfVisible); if("store".equals(mode()))ScreenProvider.attach(web); IntentFilter tf=new IntentFilter(Intent.ACTION_TIMEZONE_CHANGED);tf.addAction(Intent.ACTION_TIME_CHANGED);registerReceiver(timeChanged,tf,Context.RECEIVER_NOT_EXPORTED);timeChangedRegistered=true;IntentFilter pf=new IntentFilter(Intent.ACTION_PACKAGE_ADDED);pf.addAction(Intent.ACTION_PACKAGE_REMOVED);pf.addAction(Intent.ACTION_PACKAGE_CHANGED);pf.addAction(Intent.ACTION_PACKAGE_REPLACED);pf.addDataScheme("package");registerReceiver(packagesChanged,pf,Context.RECEIVER_NOT_EXPORTED);IntentFilter sf=new IntentFilter(Intent.ACTION_PACKAGES_SUSPENDED);sf.addAction(Intent.ACTION_PACKAGES_UNSUSPENDED);registerReceiver(packagesChanged,sf,Context.RECEIVER_NOT_EXPORTED);registerReceiver(powerSaveChanged,new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),Context.RECEIVER_NOT_EXPORTED);getContentResolver().registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),false,animatorScaleChanged);if(ready&&web!=null)web.evaluateJavascript("window.dispatchEvent(new Event('awai:time'))",null); if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(false)",null); cachedApps=null; if (ready) web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
     // AWAI-4358 D93: a pinch or Ctrl and + enlarges the page (kept for low vision), and the size stayed through every page
     // and the Home button: at 3x nothing on Home could be read. Home returns to normal size; zoomBy stops at the minimum.

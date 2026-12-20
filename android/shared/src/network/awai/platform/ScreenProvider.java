@@ -23,7 +23,7 @@ import org.json.JSONObject;
 /** Fixed, content-free MCP operation on the resumed Store discovery page only. */
 public class ScreenProvider extends ContentProvider {
     private static WeakReference<WebView> surface = new WeakReference<>(null);
-    private final AtomicBoolean busy = new AtomicBoolean();
+    private static final AtomicBoolean busy = new AtomicBoolean();
     private static final String DISCOVERY =
         "!!document.querySelector('.store-nav button:first-child[aria-current=page]')"
         + " && !document.querySelector('dialog[open],input:focus,textarea:focus,[contenteditable]:focus')";
@@ -31,12 +31,12 @@ public class ScreenProvider extends ContentProvider {
     public static void detach(WebView view) { if (surface.get() == view) surface.clear(); }
     protected String homePackage() { return "network.awai.home"; }
 
-    private boolean visible(WebView w, long deadline) {
+    private static boolean visible(WebView w, long deadline, java.util.function.BooleanSupplier active) {
         if (w == null || w != surface.get() || !w.isAttachedToWindow() || !w.isShown()
             || w.getWindowVisibility() != View.VISIBLE || w.getHeight() <= 0
             || SystemClock.elapsedRealtime() >= deadline
             || !"https://appassets.androidplatform.net/awai/index.html".equals(w.getUrl())
-            || getContext().getSystemService(KeyguardManager.class).isKeyguardLocked()) return false;
+            || !active.getAsBoolean() || w.getContext().getSystemService(KeyguardManager.class).isKeyguardLocked()) return false;
         if (w.getContext() instanceof Activity) {
             Activity a = (Activity) w.getContext();
             if (a.isFinishing() || a.isDestroyed() ||
@@ -87,7 +87,7 @@ public class ScreenProvider extends ContentProvider {
             int index=0;
             do {
                 if (sequence && !current(controller,index,observed==null?null:observed.offsets,deadline)) return null;
-                observed = move(view,direction,observed==null?null:observed.offsets,deadline,edgeGoal);
+                observed = move(view,direction,observed==null?null:observed.offsets,deadline,edgeGoal,()->true);
                 if (observed==null) return null;
                 index++;
             } while (edgeGoal ? !observed.atEdge : index<count);
@@ -127,13 +127,30 @@ public class ScreenProvider extends ContentProvider {
             this.atEdge = atEdge;
         }
     }
-    private Position move(WebView w, int direction, int[] prior, long deadline, boolean edgeGoal) throws Exception {
+    static void inspectReview(WebView w, int direction, long deadline, java.util.function.Consumer<Boolean> ready) {
+        w.evaluateJavascript(DISCOVERY, allowed -> ready.accept("true".equals(allowed)
+            && visible(w, deadline, () -> !busy.get()) && w.canScrollVertically(direction)));
+    }
+
+    // Same discovery-only surface, lock, movement and visual readback as MCP.
+    // A foreground Store review additionally binds the resumed Activity and focus.
+    static int[] reviewedMove(WebView view, int direction, int offset, int height, long deadline,
+                              java.util.function.BooleanSupplier active) {
+        if ((direction != 1 && direction != -1) || !busy.compareAndSet(false, true)) return null;
+        try {
+            Position result = move(view, direction, new int[]{offset, offset, height}, deadline, false, active);
+            return result == null ? null : result.offsets;
+        } catch (Exception unavailable) { return null; }
+        finally { busy.set(false); }
+    }
+    private static Position move(WebView w, int direction, int[] prior, long deadline, boolean edgeGoal,
+                                 java.util.function.BooleanSupplier active) throws Exception {
         CompletableFuture<Position> readback = new CompletableFuture<>();
         try {
             new Handler(Looper.getMainLooper()).post(() -> {
-                if (!visible(w, deadline)) { readback.complete(null); return; }
+                if (!visible(w, deadline, active)) { readback.complete(null); return; }
                 w.evaluateJavascript(DISCOVERY, allowed -> {
-                    if (!"true".equals(allowed) || readback.isDone() || !visible(w, deadline)) {
+                    if (!"true".equals(allowed) || readback.isDone() || !visible(w, deadline, active)) {
                         readback.complete(null); return;
                     }
                     boolean already = !w.canScrollVertically(direction);
@@ -143,12 +160,12 @@ public class ScreenProvider extends ContentProvider {
                     if (!already) w.scrollBy(0, direction * (height * 3 / 4));
                     w.postVisualStateCallback(1, new WebView.VisualStateCallback() {
                         @Override public void onComplete(long requestId) {
-                            if (!visible(w, deadline)) { readback.complete(null); return; }
+                            if (!visible(w, deadline, active)) { readback.complete(null); return; }
                             w.evaluateJavascript(DISCOVERY, stillAllowed -> {
                                 int after = w.getScrollY(), delta = direction * (after - before);
                                 boolean atEdge = !w.canScrollVertically(direction);
                                 boolean valid = already ? atEdge && before==after : delta>0 && delta<=height*3/4;
-                                readback.complete("true".equals(stillAllowed) && visible(w,deadline)
+                                readback.complete("true".equals(stillAllowed) && visible(w,deadline,active)
                                     && w.getHeight()==height && valid && before>=0 && after>=0
                                     ? new Position(before,after,height,atEdge) : null);
                             });

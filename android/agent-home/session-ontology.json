@@ -3446,7 +3446,7 @@
       "HomeActionPlan": {
         "objectType": {
           "displayMetadata": {
-            "description": "One verified generation, one app and an ordered chain of separately confirmed operations. Only observed effects advance progress. Volatile and never an authorization.",
+            "description": "One verified generation, one app and an ordered chain of separately confirmed operations. Only observed effects advance progress. scrollReview identifies the review surface, never an authorization. Volatile.",
             "displayName": "Manimani action plan",
             "icon": {
               "type": "blueprint",
@@ -3586,6 +3586,36 @@
               "apiName": "direction",
               "displayMetadata": {
                 "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "scrollReview": {
+              "apiName": "scrollReview",
+              "displayMetadata": {
+                "displayName": "ScrollReview",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3818,6 +3848,10 @@
                   "direction": {
                     "type": "column",
                     "column": "direction"
+                  },
+                  "scrollReview": {
+                    "type": "column",
+                    "column": "scrollReview"
                   },
                   "total": {
                     "type": "column",

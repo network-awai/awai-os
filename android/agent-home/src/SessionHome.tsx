@@ -18,7 +18,7 @@ import { OsdkProvider, useOsdkObjects } from "@osdk/react";
 import {ConversationSearch} from "./ConversationSearch.tsx";
 import type {Landing} from "./lookup.ts";
 import {prepareWorkflow,continueWorkflow,interruptWorkflows} from "./workflow.ts";
-import {workflowStatus,type Workflow} from "./session.ts";
+import {storeReview,storeReviewPending,workflowStatus,type Workflow} from "./session.ts";
 import {prepareSourceAction} from "./source-app.ts";
 import {sourceApp,currentSource,returnToSource} from "./session.ts";
 import {prepareReadPlan} from "./manimani.ts";
@@ -47,7 +47,8 @@ declare global {
     AwaiSession?: DevicePort;
     awaiPlannerChanged?:()=>void;
     awaiModelState?: (id:string, state:unknown)=>void;
-    awaiLaunchResult?: (id:string, pkg:string, state:string)=>void;
+    awaiLaunchResult?: (id:string, pkg:string, state:string)=>string|undefined;
+    awaiStoreReview?: (id:string,pkg:string,tool:string,phase:string,position:unknown)=>boolean;
     awaiScreenResult?: (id: string, raw: string | null) => void;
     awaiSequenceProgress?: (id:string,index:number,raw:string|null)=>boolean;
     AwaiAppPages?: { supportsEdge?(name:string):boolean; scrollToEdge?(name:string,id:string,edge:"start"|"end"):void;
@@ -251,8 +252,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   // Coming back to the same page does not revive an abandoned request.
   // Invalidate on commit, including switches away and unmount of this Home.
   const selectionVersion=useRef(0);
+  const stopStoreReview=useRef<(()=>void)|undefined>(undefined);
   useLayoutEffect(()=>()=>{
     selectionVersion.current++;
+    stopStoreReview.current?.();
   },[s,asset,target?.page,page]);
   const source=sourceApp(s,apps);
   const follow=target ?? (source && asset?.kind==="file" ?
@@ -437,13 +440,36 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     refresh();
   }
   function advance(stepId:string){
-    continueWorkflow(s,book.items[0],stepId,latestApps.current,
+    return continueWorkflow(s,book.items[0],stepId,latestApps.current,
       {pages:latestReadable.current,screen:latestScreens.current,screenLaunch:latestScreenLaunch.current});
+  }
+  function reviewInStore(stepId:string,id:string) {
+    const review=storeReview(s,stepId,id);
+    if(!review) return;
+    if(window.awaiStoreReview) {review.close();return;}
+    const timer=setTimeout(()=>{stopReview();refresh();},30000);
+    function stopReview(){
+      clearTimeout(timer);
+      review!.close();
+      if(window.awaiStoreReview===receive) delete window.awaiStoreReview;
+      if(stopStoreReview.current===stopReview) stopStoreReview.current=undefined;
+    }
+    function receive(token:string,pkg:string,tool:string,phase:string,position:unknown){
+      const accepted=review!.receive(token,pkg,tool,phase,position,book.items[0],latestApps.current,
+        latestScreenLaunch.current.has(pkg) && latestScreens.current.has(pkg));
+      if(review!.finished) stopReview();
+      refresh();
+      return accepted;
+    }
+    stopStoreReview.current=stopReview;
+    window.awaiStoreReview=receive;
+    return review.tool;
   }
   function launchOnce(stepId:string) {
     if (busy || window.awaiLaunchResult || !device?.launchApp) return;
     const launch=requestLaunch(s,book.items[0],stepId,latestApps.current,screenApps);
     if (!launch) { refresh(); return; }
+    const version=selectionVersion.current;
     const timer=setTimeout(()=>{launch.expire();clear();},15000);
     function clear(){
       clearTimeout(timer);
@@ -451,8 +477,13 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       window.dispatchEvent(new Event("awai-launch-change"));
     }
     function receive(id:string,pkg:string,state:string){
-      if (launch!.receipt(id,pkg,state)) {advance(stepId);clear();refresh();}
-      else refresh();
+      if (!launch!.receipt(id,pkg,state)) { refresh();return; }
+      if(version!==selectionVersion.current) interruptWorkflows(s);
+      const next=advance(stepId);
+      const tool=next && state==="store-foreground" ? reviewInStore(stepId,id) : undefined;
+      clear();
+      refresh();
+      return tool;
     }
     window.awaiLaunchResult=receive;
     try {
@@ -1068,6 +1099,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       <button type="button" disabled={busy || !(r.sequence.edge?edgeApps:sequenceApps).has(r.target)}
                         onClick={()=>runSequence(r.stepId)}>スクロールを開始</button>
                     </div>
+                  ) : storeReviewPending(r) ? (
+                    <div key={r.stepId} className="ms-confirm">
+                      <strong>ストアでスクロールの確認を待っています</strong>
+                      <button type="button" onClick={()=>{stopStoreReview.current?.();refresh();}}>やめる</button>
+                    </div>
                   ) : isScroll(r) ? (
                     <div key={r.stepId} className="ms-confirm">
                       <strong>{apps.find(a => a.appId === r.target)?.label} を{r.operation === "scroll_down" ? "下" : "上"}にスクロールしますか？</strong>
@@ -1080,7 +1116,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     <div key={r.stepId} className="ms-confirm">
                       <strong>{r.sourceRef?"元のアプリ「"+r.toolLabel+"」を開きますか？":r.workflow?r.workflow.label+" を開きますか？":"このアプリを開きますか？"}</strong>
                       <p>{r.target} · 今回のみ</p>
-                      {r.workflow && <p>起動後はアプリの一覧を表示したまま Home に戻り、スクロールを確認してください。</p>}
+                      {r.workflow && <p>{r.target==="network.awai.store"
+                        ? "対応するストアでは、開いた画面でスクロールを確認できます。"
+                        : "起動後はアプリの一覧を表示したまま Home に戻り、スクロールを確認してください。"}</p>}
                       {!r.sourceRef && !r.workflow && pageApps.has(r.target) && (
                         <button disabled={busy} className="ms-read-pages" onClick={() => readPages(r.stepId, r.target)}>
                           会話内で読む（今回のみ）

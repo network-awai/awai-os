@@ -4,6 +4,13 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.ResultReceiver;
+import android.os.SystemClock;
+import network.awai.platform.SessionLaunch;
+import network.awai.platform.SessionPublishers;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.view.WindowManager;
@@ -77,9 +84,58 @@ public final class SessionBridge {
                     + JSONObject.quote(pkg) + "," + JSONObject.quote(state) + ")", null);
             };
             if (pending != null) { reply.accept("blocked"); return; }
-            network.awai.platform.SessionLaunch.start(owner, view, pkg, reply, requireScreenReceipt);
+            SessionLaunch.start(owner, view, pkg, reply, requireScreenReceipt,
+                channel -> offerStoreReview(id, pkg, channel));
         });
     }
+    private boolean currentStore() {
+        return local() && !owner.isDestroyed() && pending == null
+            && SessionPublishers.trusted(owner, "network.awai.store");
+    }
+
+    // This is not a JavascriptInterface. Only a native foreground receipt
+    // from the pinned Store can supply the channel for the next review.
+    private void offerStoreReview(String id, String pkg, ResultReceiver channel) {
+        if (!"network.awai.store".equals(pkg) || !currentStore()) return;
+        String args = JSONObject.quote(id) + "," + JSONObject.quote(pkg);
+        final long deadline = SystemClock.elapsedRealtime() + 30000;
+        view.evaluateJavascript("window.awaiLaunchResult?.(" + args + ",'store-foreground')", tool -> {
+            int direction = "\"scroll_down\"".equals(tool) ? 1 : "\"scroll_up\"".equals(tool) ? -1 : 0;
+            if (direction == 0 || !currentStore() || SystemClock.elapsedRealtime() >= deadline) return;
+            String call = "window.awaiStoreReview?.(" + args + "," + tool + ",";
+            ResultReceiver reply = new ResultReceiver(new Handler(Looper.getMainLooper())) {
+                private boolean requested, allowed, done;
+                @Override protected void onReceiveResult(int code, Bundle data) {
+                    if (done || !currentStore() || SystemClock.elapsedRealtime() >= deadline) return;
+                    if (code == 1) {
+                        if (requested || data == null) return;
+                        ResultReceiver go = data.getParcelable("go", ResultReceiver.class);
+                        if (go == null) return;
+                        requested = true;
+                        view.evaluateJavascript(call + "'approve',null)", active -> {
+                            allowed = "true".equals(active) && !done && currentStore()
+                                && SystemClock.elapsedRealtime() < deadline;
+                            go.send(allowed ? 1 : 0, null);
+                        });
+                        return;
+                    }
+                    done = true;
+                    int[] pos = code == 2 && allowed && data != null ? data.getIntArray("position") : null;
+                    String phase = code == 0 && !requested ? "denied" : "failed";
+                    String values = "null";
+                    if (pos != null && pos.length == 3) {
+                        phase = "moved";
+                        values = "[" + pos[0] + "," + pos[1] + "," + pos[2] + "]";
+                    }
+                    view.evaluateJavascript(call + JSONObject.quote(phase) + "," + values + ")", null);
+                }
+            };
+            Bundle request = new Bundle();
+            request.putParcelable("reply", SessionLaunch.remoteReceiver(reply));
+            channel.send(direction, request);
+        });
+    }
+
     @JavascriptInterface public boolean supportsTurn() { return trusted(); }
     // A fresh binding starts with no authority, including after restoring a chat.
     @JavascriptInterface public String beginPlanner() { return destroyed ? "" : planner.begin(); }

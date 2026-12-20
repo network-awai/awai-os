@@ -83,6 +83,8 @@ export {appsFor,toolName,launcherRpc} from "./app-tools.ts";
 import {appsFor,toolName,launcherRpc,launcherUri,appToolLabels,type ProviderTool,type AppSupport} from "./app-tools.ts";
 
 // A restored log or a package name alone is not proof of a live receipt.
+const storeOffers = new WeakMap<Request,string>();
+const storeReviews = new WeakSet<Request>();
 const screenReceipts = new WeakSet<Request>();
 const foregroundReceipts = new WeakSet<Request>();
 export function verifiedForeground(r:Request) {
@@ -103,7 +105,7 @@ export function workflowStatus(s:Session,flow:Workflow) {
     last?.state==="pending" ? "review" : ["launching","awaiting","executing"].includes(last?.state??"") ? "running" : "stopped";
   return {planId:flow.planId,sessionId:s.sessionId,appId:flow.appId,direction:flow.direction,
     ...(flow.page ? {page:flow.page,noteStepId:flow.noteId}:{}),
-    ...(flow.launchId ? {launchStepId:flow.launchId}:{}),...(flow.scrollId ? {scrollStepId:flow.scrollId}:{}),
+    ...(flow.launchId ? {launchStepId:flow.launchId}:{}),...(flow.scrollId ? {scrollStepId:flow.scrollId,scrollReview:scroll && storeReviews.has(scroll)?"store":"home"}:{}),
     state,completed,total};
 }
 const reportsVisibility=(pkg:string)=>pkg==="network.awai.store" || pkg==="network.itonami.yotei";
@@ -502,8 +504,11 @@ export function isScroll(r: Request) {
 
 // Consume one explicit gesture. Only trust a signed, correlated response from the native port.
 export function requestScroll(s: Session, id: string, apps: App[], active: Session) {
+  return startScroll(s,id,apps,active,false);
+}
+function startScroll(s:Session,id:string,apps:App[],active:Session,inStore:boolean) {
   const r = s.steps.find(x => x.stepId === id && x.sessionId === s.sessionId && (x.operation==="scroll_down" || x.operation==="scroll_up") && !x.sequence && x.state === "pending");
-  if (!r || s !== active || !currentSource(s,r,apps)) return;
+  if (!r || s !== active || storeReviews.has(r)!==inStore || !currentSource(s,r,apps)) return;
   r.state = "expired";
   if (!r.expiresAt || r.expiresAt <= Date.now()) return;
   r.state = "unavailable";
@@ -515,7 +520,7 @@ export function requestScroll(s: Session, id: string, apps: App[], active: Sessi
     if (r.state !== "executing") return false;
     r.state = "failed";
     try {
-      if (!raw || raw.length > 1024 || s !== current || selected !== s.selected || Date.now() >= deadline) throw Error();
+      if (!raw || raw.length > 1024 || s !== current || selected !== s.selected || r.workflow?.stopped || Date.now() >= deadline) throw Error();
       const {target, tool, before, after, height} = JSON.parse(raw);
       const delta = (after - before) * (tool === "scroll_down" ? 1 : -1);
       if (target !== r.target || tool !== r.operation || ![before,after,height].every(n => Number.isSafeInteger(n) && n >= 0)
@@ -527,7 +532,57 @@ export function requestScroll(s: Session, id: string, apps: App[], active: Sessi
         "にスクロールしました。表示位置 " + before + " → " + after + " px"});
       return true;
     } catch {
-      s.turns.push({by:"assistant", text:"画面の移動を確認できませんでした。対象の一覧を並べて表示してください。"});
+      s.turns.push({by:"assistant", text:inStore?"ストアの移動を確認できませんでした。":"画面の移動を確認できませんでした。対象の一覧を並べて表示してください。"});
+      return false;
+    }
+  };
+}
+
+export function storeReviewPending(r:Request) {
+  return r.state==="pending" && storeReviews.has(r);
+}
+
+// Consume the fresh, signed launch channel only after continueWorkflow has
+// proposed the exact next step. Tapping in Store requests a session check.
+// Only the subsequent visual readback can complete the step.
+export function storeReview(s:Session,launchId:string,token:string) {
+  const launch=s.steps.find(r=>r.sessionId===s.sessionId && r.stepId===launchId);
+  const flow=launch?.workflow,move=s.steps.at(-1);
+  if(!launch || !verifiedForeground(launch) || storeOffers.get(launch)!==token ||
+     !flow || flow.stopped || flow.launchId!==launchId || flow.appId!=="network.awai.store" ||
+     !move || move.workflow!==flow || move.stepId!==flow.scrollId || move.target!==flow.appId ||
+     move.operation!=="scroll_"+flow.direction || move.state!=="pending") return;
+  storeOffers.delete(launch);
+  storeReviews.add(move);
+  const tool=move.operation;
+  let resolve:ReturnType<typeof startScroll>,finished=false;
+  function close(denied=false) {
+    if(finished) return;
+    finished=true;
+    if(resolve) resolve(null,s);
+    else if(move!.state==="pending") {
+      move!.state=denied?"denied":"expired";
+      s.turns.push({by:"assistant",text:denied?"ストアでのスクロールを取りやめました。":"ストアでの確認を終了しました。"});
+    }
+  }
+  return {tool,close,get finished(){return finished;},
+    receive(id:string,target:string,operation:string,phase:string,position:unknown,active:Session,
+            apps:App[],supported:boolean){
+      if(finished || id!==token || target!==flow.appId || operation!==tool) return false;
+      if(active!==s || flow.stopped || !supported || move.operation!==tool || !currentSource(s,move,apps) ||
+          !move.expiresAt || Date.now()>=move.expiresAt) {close();return false;}
+      if(phase==="approve" && !resolve && move.state==="pending"){
+        resolve=startScroll(s,move.stepId,apps,active,true);
+        if(!resolve) close();
+        return !!resolve;
+      }
+      if(phase==="moved" && resolve && Array.isArray(position) && position.length===3 &&
+         position.every(Number.isSafeInteger)){
+        finished=true;
+        const [before,after,height]=position;
+        return resolve(JSON.stringify({target,tool,before,after,height}),active);
+      }
+      close(phase==="denied" && !resolve);
       return false;
     }
   };
@@ -616,7 +671,9 @@ export function requestLaunch(s:Session, active:Session, stepId:string, apps:App
     if (id!==token || target!==pkg || row.sessionId!==s.sessionId || row.target!==target) return false;
     if (Date.now()>=deadline) return expire();
     if (row.state==="awaiting") {
-      if (canReportScreen && result==="screen-foreground") screenReceipts.add(row);
+      if (result==="store-foreground" && target==="network.awai.store" && row.workflow)
+        storeOffers.set(row,id);
+      else if (canReportScreen && result==="screen-foreground") screenReceipts.add(row);
       else if (!reportsVisibility(target) || result!=="foreground") return false;
       foregroundReceipts.add(row);
       return finish("foreground",label+" が前面に表示されたことを確認しました。");

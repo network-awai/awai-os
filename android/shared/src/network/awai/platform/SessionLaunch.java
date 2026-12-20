@@ -24,6 +24,7 @@ import java.util.function.Consumer;
 public final class SessionLaunch {
     private static final String HOME = "network.awai.home", STORE = "network.awai.store";
     private static final String ACK = "network.awai.home.extra.APP_VISIBLE";
+    static final String STORE_REVIEW = "network.awai.home.extra.REVIEW_SCROLL";
     private static final long LIMIT = 12000;
     private SessionLaunch() {}
 
@@ -42,7 +43,7 @@ public final class SessionLaunch {
 
     // The target APK cannot load Home's anonymous ResultReceiver subclass.
     // Only the framework receiver and its one-use binder cross the process boundary.
-    private static ResultReceiver remoteReceiver(ResultReceiver local) {
+    public static ResultReceiver remoteReceiver(ResultReceiver local) {
         Parcel data = Parcel.obtain();
         try {
             local.writeToParcel(data, 0);
@@ -84,11 +85,11 @@ public final class SessionLaunch {
     }
 
     public static void start(Activity home, WebView web, String pkg, Consumer<String> reply) {
-        start(home, web, pkg, reply, false);
+        start(home, web, pkg, reply, false, null);
     }
 
     public static void start(Activity home, WebView web, String pkg, Consumer<String> reply,
-                             boolean requireScreenReceipt) {
+                             boolean requireScreenReceipt, Consumer<ResultReceiver> storeReview) {
         try {
             if (!HOME.equals(home.getPackageName()) || HOME.equals(pkg) || !foreground(home, web)
                 || !AccountGate.canLaunch(home, pkg)) { reply.accept("blocked"); return; }
@@ -108,7 +109,8 @@ public final class SessionLaunch {
             if (requireScreenReceipt && !screen && !storeTarget(target)) { reply.accept("blocked"); return; }
             // NEW_TASK alone may just restore the top window without delivering
             // the new request. Do not clear or recreate the app's existing task.
-            if (screen) target.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            if (screen || (requireScreenReceipt && storeTarget(target))) target.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            if (requireScreenReceipt && storeTarget(target)) target.putExtra(STORE_REVIEW, true);
             if (observe || screen) {
                 options.setShareIdentityEnabled(true);
                 long deadline = SystemClock.elapsedRealtime() + LIMIT;
@@ -122,6 +124,12 @@ public final class SessionLaunch {
                                 && display.isValid() && ScreenVisibility.supports(pm, component)
                                 && AccountGate.canLaunch(home, pkg)) reply.accept("screen-foreground");
                             return;
+                        }
+                        if (STORE.equals(pkg) && requireScreenReceipt && storeReview != null && result != null) {
+                            if (!display.isValid() || result.getInt("display", -1) != display.getDisplayId()
+                                || !SessionPublishers.trusted(home, STORE) || !AccountGate.canLaunch(home, pkg)) return;
+                            ResultReceiver channel = result.getParcelable("review", ResultReceiver.class);
+                            if (channel != null) { storeReview.accept(channel); return; }
                         }
                         if (STORE.equals(pkg) ? SessionPublishers.trusted(home, STORE)
                             : SessionPublishers.calendarHome(home) && AccountGate.canLaunch(home, pkg))
