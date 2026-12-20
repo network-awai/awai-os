@@ -7,6 +7,11 @@
 // and app source are present and can be adapted without claiming runtime compatibility.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { buildAgUiTools, mapAgUiModule } from "./ag-ui-adapter.mts";
+import { mapA2UiModule } from "./a2ui-adapter.mts";
+import { buildAgUiActionEvents, buildAgUiActionResult, buildAgUiRunFinished, buildAgUiRunStarted, buildAgUiStateSnapshot } from "./ag-ui-adapter.mts";
+import { buildA2UiAction, buildA2UiSurface, buildA2UiToolMetadata } from "./a2ui-adapter.mts";
 
 export const STANDARD_13 = [
   "shashin",
@@ -37,6 +42,7 @@ export interface ProtocolCapability {
   sourceModule: string;
   descriptorPath: string;
   bridgeModule: string;
+  bridgeRegistration: string;
   evidencePath: string;
   consentMode: string;
   notes: string;
@@ -71,6 +77,9 @@ export interface AgUiMapping {
   sourceApiName: string;
   direction: "input" | "output" | "state" | "action";
   payloadSchema: string;
+  operationsModule: string;
+  bridgeModule: string;
+  specVersion: string;
   mappingStatus: "implemented" | "planned";
   evidencePath: string;
 }
@@ -86,6 +95,9 @@ export interface A2UiMapping {
   sourceKind: "object" | "action" | "function" | "screen";
   sourceApiName: string;
   payloadSchema: string;
+  operationsModule: string;
+  bridgeModule: string;
+  specVersion: string;
   mappingStatus: "implemented" | "planned";
   evidencePath: string;
 }
@@ -134,6 +146,12 @@ export interface AppEvidence {
   /** MCP Apps screen ids (for example "app"), not UI source paths. */
   screens: string[];
   bridgeModule: string | null;
+  /** apps.json entry that registers this app's operations module with the shared bridge. */
+  bridgeRegistration?: string | null;
+  /** The app operations module has opted into the shared AG-UI 1.0 adapter. */
+  agUiMappingImplemented?: boolean;
+  /** The app operations module has opted into the shared A2UI 1.0 adapter. */
+  a2uiMappingImplemented?: boolean;
   evidencePaths: string[];
 }
 
@@ -164,10 +182,31 @@ export interface CompatibilityEvidenceFixture {
   apps: AppEvidence[];
 }
 
+export type AppOperationsModule = {
+  app: { appId: string; title?: string; version?: string; description?: string };
+  operations: ReadonlyArray<{
+    name: string;
+    title?: string;
+    readOnly: boolean;
+    destructive: boolean;
+    openWorld: boolean;
+    input?: Record<string, unknown>;
+    screen?: string;
+    visibility?: string[];
+  }>;
+};
+
+export interface ImplementedProtocolMappings {
+  agUi?: boolean;
+  a2ui?: boolean;
+}
+
 const MCP_PROTOCOL_VERSION = "2025-11-25";
-const AG_UI_SPEC_VERSION = "unknown";
-const A2UI_SPEC_VERSION = "unknown";
+export const AG_UI_SPEC_VERSION = "1.0";
+export const A2UI_SPEC_VERSION = "1.0";
 const AGENT_PLUGIN_SPEC_VERSION = "1.0.0";
+export const AG_UI_BRIDGE_MODULE = "packages/itonami-mcp-app/ag-ui-adapter.mts";
+export const A2UI_BRIDGE_MODULE = "packages/itonami-mcp-app/a2ui-adapter.mts";
 
 const statusRank: Record<CompatibilityStatus, number> = {
   missing: 0,
@@ -182,30 +221,47 @@ export function aggregateStatus(statuses: CompatibilityStatus[]): CompatibilityS
     statusRank[status] > statusRank[best] ? status : best, "missing");
 }
 
-export function deriveProtocolStatus(evidence: AppEvidence, protocol: ProtocolName): CompatibilityStatus {
+export function deriveProtocolStatus(
+  evidence: AppEvidence,
+  protocol: ProtocolName,
+  mappings: ImplementedProtocolMappings = {},
+): CompatibilityStatus {
+  const bridgeRegistered = Boolean(evidence.bridgeModule && evidence.bridgeRegistration);
+  const hasCatalog = evidence.ontologyCounts.objects > 0;
   if (protocol === "mcp-app") {
-    if (evidence.bridgeModule && evidence.operationsModule) return "connected";
+    if (bridgeRegistered && evidence.operationsModule && evidence.screens.length > 0 && hasCatalog) return "connected";
     if (evidence.operationsModule && evidence.screens.length > 0) return "pilot";
-    if (evidence.ontologyCounts.objects > 0) return "adapter-ready";
+    if (hasCatalog) return "adapter-ready";
     return "missing";
   }
   if (protocol === "agent-plugin") {
     // The 2026-12-10 owner premise installs the single Itonami MCP app once through
     // plugin.json + mcp.json. Awai apps do not carry per-app agent plugins.
-    if (evidence.bridgeModule && evidence.operationsModule) return "connected";
+    if (bridgeRegistered && evidence.operationsModule) return "connected";
     if (evidence.operationsModule) return "adapter-ready";
     return "missing";
   }
-  // AG-UI and A2UI have no direct bridge implementation in awai-os yet. OSDK sources make
-  // them adapter-ready; absent ontology/operations evidence stays missing.
+  if (protocol === "ag-ui") {
+    if (bridgeRegistered && evidence.operationsModule && hasCatalog && mappings.agUi === true) return "connected";
+    if (evidence.operationsModule || evidence.ontologyCounts.objects > 0) return "adapter-ready";
+    return "missing";
+  }
+  if (protocol === "a2ui") {
+    if (bridgeRegistered && evidence.operationsModule && hasCatalog && mappings.a2ui === true) return "connected";
+    if (evidence.operationsModule || evidence.ontologyCounts.objects > 0) return "adapter-ready";
+    return "missing";
+  }
   if (evidence.operationsModule || evidence.ontologyCounts.objects > 0) return "adapter-ready";
   return "missing";
 }
 
-export function buildCompatibilityRow(evidence: AppEvidence): AppProtocolCompatibility {
+export function buildCompatibilityRow(
+  evidence: AppEvidence,
+  mappings: ImplementedProtocolMappings = {},
+): AppProtocolCompatibility {
   const mcpApp = deriveProtocolStatus(evidence, "mcp-app");
-  const agUi = deriveProtocolStatus(evidence, "ag-ui");
-  const a2ui = deriveProtocolStatus(evidence, "a2ui");
+  const agUi = deriveProtocolStatus(evidence, "ag-ui", mappings);
+  const a2ui = deriveProtocolStatus(evidence, "a2ui", mappings);
   const agentPlugin = deriveProtocolStatus(evidence, "agent-plugin");
   return {
     compatibilityId: `${evidence.appId}:standard13`,
@@ -224,7 +280,10 @@ export function buildCompatibilityRow(evidence: AppEvidence): AppProtocolCompati
   };
 }
 
-export function buildProtocolRegistry(fixture: CompatibilityEvidenceFixture): BridgeRegistry {
+export function buildProtocolRegistry(
+  fixture: CompatibilityEvidenceFixture,
+  operationModules: Partial<Record<StandardApp, AppOperationsModule>> = {},
+): BridgeRegistry {
   if (fixture.schema !== "awai.standard13.protocol-evidence.v1") {
     throw new Error(`unexpected evidence schema: ${fixture.schema}`);
   }
@@ -241,7 +300,25 @@ export function buildProtocolRegistry(fixture: CompatibilityEvidenceFixture): Br
     if (!seen.has(app)) throw new Error(`missing standard app: ${app}`);
   }
 
-  const compatibility = fixture.apps.map(buildCompatibilityRow);
+  const implementedByApp = new Map<StandardApp, ImplementedProtocolMappings>();
+  for (const evidence of fixture.apps) {
+    const operationModule = operationModules[evidence.app];
+    const bridgeRegistered = Boolean(evidence.bridgeModule && (evidence.bridgeRegistration || evidence.operationsModule && evidence.screens.length > 0));
+    const hasCatalog = evidence.ontologyCounts.objects > 0;
+    if (!operationModule || !bridgeRegistered || !hasCatalog || (evidence.agUiMappingImplemented !== true && evidence.a2uiMappingImplemented !== true)) {
+      implementedByApp.set(evidence.app, { agUi: false, a2ui: false });
+      continue;
+    }
+    const evidencePath = evidence.operationsModule ?? evidence.ontologyPath;
+    const binding = { operationsModule: evidence.operationsModule ?? evidence.ontologyPath, bridgeModule: evidence.bridgeModule ?? undefined, specVersion: AG_UI_SPEC_VERSION };
+    const agUiMappings = mapAgUiModule(operationModule, evidencePath, evidence.app, binding);
+    const a2uiMappings = mapA2UiModule(operationModule, evidencePath, evidence.app, { ...binding, specVersion: A2UI_SPEC_VERSION });
+    implementedByApp.set(evidence.app, {
+      agUi: evidence.agUiMappingImplemented === true && agUiMappings.length > 0 && agUiMappings.every((mapping) => mapping.mappingStatus === "implemented"),
+      a2ui: evidence.a2uiMappingImplemented === true && a2uiMappings.length > 0 && a2uiMappings.every((mapping) => mapping.mappingStatus === "implemented"),
+    });
+  }
+  const compatibility = fixture.apps.map((evidence) => buildCompatibilityRow(evidence, implementedByApp.get(evidence.app)));
   const capabilities: ProtocolCapability[] = [];
   const mcpTools: McpToolMapping[] = [];
   const agUiMappings: AgUiMapping[] = [];
@@ -250,6 +327,10 @@ export function buildProtocolRegistry(fixture: CompatibilityEvidenceFixture): Br
 
   for (const evidence of fixture.apps) {
     const row = compatibility.find((item) => item.appId === evidence.app)!;
+    const operationModule = operationModules[evidence.app];
+    const bridgeRegistered = Boolean(evidence.bridgeModule && (evidence.bridgeRegistration || evidence.operationsModule && evidence.screens.length > 0));
+    const hasCatalog = evidence.ontologyCounts.objects > 0;
+    const mappings = implementedByApp.get(evidence.app);
     for (const protocol of ["mcp-app", "ag-ui", "a2ui", "agent-plugin"] as const) {
       const status = protocol === "mcp-app" ? row.mcpApp : protocol === "ag-ui" ? row.agUi : protocol === "a2ui" ? row.a2ui : row.agentPlugin;
       capabilities.push({
@@ -260,11 +341,20 @@ export function buildProtocolRegistry(fixture: CompatibilityEvidenceFixture): Br
         status,
         sourceModule: evidence.operationsModule ?? (evidence.ontologyPath ? evidence.ontologyPath : "missing"),
         descriptorPath: evidence.descriptorPath ?? "",
-        bridgeModule: protocol === "agent-plugin" ? (evidence.bridgeModule ? "packages/itonami-mcp-app/plugin.json" : "") : (evidence.bridgeModule ?? ""),
+        bridgeModule: protocol === "agent-plugin"
+          ? (evidence.bridgeModule ? "packages/itonami-mcp-app/plugin.json" : "")
+          : protocol === "ag-ui"
+            ? (evidence.bridgeModule ? AG_UI_BRIDGE_MODULE : "")
+            : protocol === "a2ui"
+              ? (evidence.bridgeModule ? A2UI_BRIDGE_MODULE : "")
+              : (evidence.bridgeModule ?? ""),
+        bridgeRegistration: evidence.bridgeRegistration ?? "",
         evidencePath: evidence.evidencePaths.join("; "),
-        consentMode: protocol === "mcp-app" ? "elicitation" : protocol === "agent-plugin" ? "host-managed" : "none",
+        consentMode: protocol === "mcp-app" ? "elicitation" : protocol === "agent-plugin" ? "host-managed" : protocol === "ag-ui" || protocol === "a2ui" ? "elicitation" : "none",
         notes: status === "adapter-ready"
-          ? "OSDK source exists; bridge adapter is not implemented."
+          ? protocol === "ag-ui" || protocol === "a2ui"
+            ? "OSDK source exists; this app has not opted into the implemented adapter and bridge registration."
+            : "OSDK source exists; bridge adapter is not implemented."
           : status === "pilot"
             ? "Operations module and screen exist; in-process pilot only."
             : status === "connected"
@@ -305,7 +395,10 @@ export function buildProtocolRegistry(fixture: CompatibilityEvidenceFixture): Br
         sourceApiName: objectName,
         direction: "state",
         payloadSchema: JSON.stringify({ type: "object", description: `${objectName} state snapshot` }),
-        mappingStatus: "planned",
+        operationsModule: evidence.operationsModule ?? evidence.ontologyPath,
+        bridgeModule: evidence.bridgeModule ?? "",
+        specVersion: AG_UI_SPEC_VERSION,
+        mappingStatus: operationModule && bridgeRegistered && hasCatalog && mappings?.agUi === true ? "implemented" : "planned",
         evidencePath: evidence.ontologyPath,
       });
       a2UiMappings.push({
@@ -319,7 +412,10 @@ export function buildProtocolRegistry(fixture: CompatibilityEvidenceFixture): Br
         sourceKind: "object",
         sourceApiName: objectName,
         payloadSchema: JSON.stringify({ type: "array", items: { type: "object" } }),
-        mappingStatus: "planned",
+        operationsModule: evidence.operationsModule ?? evidence.ontologyPath,
+        bridgeModule: evidence.bridgeModule ?? "",
+        specVersion: A2UI_SPEC_VERSION,
+        mappingStatus: operationModule && bridgeRegistered && hasCatalog && mappings?.a2ui === true ? "implemented" : "planned",
         evidencePath: evidence.ontologyPath,
       });
     }
@@ -354,7 +450,10 @@ export function buildProtocolRegistry(fixture: CompatibilityEvidenceFixture): Br
         sourceApiName: actionName,
         direction: "action",
         payloadSchema: JSON.stringify({ type: "object", description: `${actionName} action payload` }),
-        mappingStatus: "planned",
+        operationsModule: evidence.operationsModule ?? evidence.ontologyPath,
+        bridgeModule: evidence.bridgeModule ?? "",
+        specVersion: AG_UI_SPEC_VERSION,
+        mappingStatus: operationModule && bridgeRegistered && hasCatalog && mappings?.agUi === true ? "implemented" : "planned",
         evidencePath: evidence.ontologyPath,
       });
       a2UiMappings.push({
@@ -368,7 +467,10 @@ export function buildProtocolRegistry(fixture: CompatibilityEvidenceFixture): Br
         sourceKind: "action",
         sourceApiName: actionName,
         payloadSchema: JSON.stringify({ type: "object", description: `${actionName} action payload` }),
-        mappingStatus: "planned",
+        operationsModule: evidence.operationsModule ?? evidence.ontologyPath,
+        bridgeModule: evidence.bridgeModule ?? "",
+        specVersion: A2UI_SPEC_VERSION,
+        mappingStatus: operationModule && bridgeRegistered && hasCatalog && mappings?.a2ui === true ? "implemented" : "planned",
         evidencePath: evidence.ontologyPath,
       });
     }
@@ -403,7 +505,10 @@ export function buildProtocolRegistry(fixture: CompatibilityEvidenceFixture): Br
         sourceApiName: functionName,
         direction: "output",
         payloadSchema: JSON.stringify({ type: "object", description: `${functionName} result` }),
-        mappingStatus: "planned",
+        operationsModule: evidence.operationsModule ?? evidence.ontologyPath,
+        bridgeModule: evidence.bridgeModule ?? "",
+        specVersion: AG_UI_SPEC_VERSION,
+        mappingStatus: operationModule && bridgeRegistered && hasCatalog && mappings?.agUi === true ? "implemented" : "planned",
         evidencePath: evidence.ontologyPath,
       });
       a2UiMappings.push({
@@ -417,9 +522,32 @@ export function buildProtocolRegistry(fixture: CompatibilityEvidenceFixture): Br
         sourceKind: "function",
         sourceApiName: functionName,
         payloadSchema: JSON.stringify({ type: "string", description: `${functionName} result` }),
-        mappingStatus: "planned",
+        operationsModule: evidence.operationsModule ?? evidence.ontologyPath,
+        bridgeModule: evidence.bridgeModule ?? "",
+        specVersion: A2UI_SPEC_VERSION,
+        mappingStatus: operationModule && bridgeRegistered && hasCatalog && mappings?.a2ui === true ? "implemented" : "planned",
         evidencePath: evidence.ontologyPath,
       });
+    }
+    if (operationModule && bridgeRegistered && hasCatalog && mappings?.agUi === true) {
+      for (let index = agUiMappings.length - 1; index >= 0; index -= 1) {
+        if (agUiMappings[index].packageId === evidence.packageId) agUiMappings.splice(index, 1);
+      }
+      agUiMappings.push(...mapAgUiModule(operationModule, evidence.operationsModule ?? evidence.ontologyPath, evidence.app, {
+        operationsModule: evidence.operationsModule ?? evidence.ontologyPath,
+        bridgeModule: evidence.bridgeModule ?? AG_UI_BRIDGE_MODULE,
+        specVersion: AG_UI_SPEC_VERSION,
+      }));
+    }
+    if (operationModule && bridgeRegistered && hasCatalog && mappings?.a2ui === true) {
+      for (let index = a2UiMappings.length - 1; index >= 0; index -= 1) {
+        if (a2UiMappings[index].packageId === evidence.packageId) a2UiMappings.splice(index, 1);
+      }
+      a2UiMappings.push(...mapA2UiModule(operationModule, evidence.operationsModule ?? evidence.ontologyPath, evidence.app, {
+        operationsModule: evidence.operationsModule ?? evidence.ontologyPath,
+        bridgeModule: evidence.bridgeModule ?? A2UI_BRIDGE_MODULE,
+        specVersion: A2UI_SPEC_VERSION,
+      }));
     }
   }
 
@@ -443,8 +571,8 @@ export function buildProtocolRegistry(fixture: CompatibilityEvidenceFixture): Br
     ontologyCompiled: "android/agent-home/design/dapp-package-ontology.json",
     protocols: [
       { protocol: "mcp-app", specVersion: MCP_PROTOCOL_VERSION, transport: "stdio", bridgeModule: "packages/itonami-mcp-app/server.mts", consentMode: "elicitation" },
-      { protocol: "ag-ui", specVersion: AG_UI_SPEC_VERSION, transport: "event-stream", bridgeModule: "", consentMode: "none" },
-      { protocol: "a2ui", specVersion: A2UI_SPEC_VERSION, transport: "surface-message", bridgeModule: "", consentMode: "none" },
+      { protocol: "ag-ui", specVersion: AG_UI_SPEC_VERSION, transport: "event-stream", bridgeModule: AG_UI_BRIDGE_MODULE, consentMode: "elicitation" },
+      { protocol: "a2ui", specVersion: A2UI_SPEC_VERSION, transport: "surface-message", bridgeModule: A2UI_BRIDGE_MODULE, consentMode: "elicitation" },
       { protocol: "agent-plugin", specVersion: AGENT_PLUGIN_SPEC_VERSION, transport: "stdio", bridgeModule: "packages/itonami-mcp-app/plugin.json", consentMode: "host-managed" },
     ],
     capabilities,
@@ -460,20 +588,41 @@ export function validateProtocolRegistry(registry: BridgeRegistry): string[] {
   const errors: string[] = [];
   if (registry.schema !== "awai.protocol-bridge.v1") errors.push(`invalid schema: ${registry.schema}`);
   const seenCapabilities = new Set<string>();
+  const protocolRows = new Map(registry.protocols.map((protocol) => [protocol.protocol, protocol]));
   for (const capability of registry.capabilities) {
     if (seenCapabilities.has(capability.capabilityId)) errors.push(`duplicate capability: ${capability.capabilityId}`);
     seenCapabilities.add(capability.capabilityId);
     if (!["connected", "pilot", "adapter-ready", "missing", "unknown"].includes(capability.status)) {
       errors.push(`invalid capability status: ${capability.capabilityId}`);
     }
+    const declared = protocolRows.get(capability.protocol);
+    if (capability.status === "connected") {
+      if (!declared || !declared.bridgeModule || !declared.specVersion || declared.specVersion === "unknown") errors.push(`connected ${capability.protocol} without pinned bridge contract: ${capability.packageId}`);
+      if (!capability.bridgeModule) errors.push(`connected ${capability.protocol} without bridge module: ${capability.packageId}`);
+      if (!capability.sourceModule || capability.sourceModule === "missing") errors.push(`connected ${capability.protocol} without source module: ${capability.packageId}`);
+      if (!capability.bridgeRegistration) errors.push(`connected ${capability.protocol} without bridge registration: ${capability.packageId}`);
+    }
   }
   for (const row of registry.compatibility) {
-    if (row.mcpApp === "connected" && !registry.capabilities.some((c) => c.packageId === row.packageId && c.protocol === "mcp-app" && c.bridgeModule)) {
+    const hasBridge = (protocol: ProtocolName) => registry.capabilities.some((c) => c.packageId === row.packageId && c.protocol === protocol && c.bridgeModule && c.bridgeRegistration && c.sourceModule && c.sourceModule !== "missing");
+    if (row.mcpApp === "connected" && !hasBridge("mcp-app")) {
       errors.push(`connected mcp-app without bridge: ${row.appId}`);
     }
-    if (row.agentPlugin === "connected" && !registry.capabilities.some((c) => c.packageId === row.packageId && c.protocol === "agent-plugin" && c.bridgeModule)) {
+    const agUiForApp = registry.agUiMappings.filter((m) => m.packageId === row.packageId);
+    if (row.agUi === "connected" && (!hasBridge("ag-ui") || agUiForApp.length === 0 || !agUiForApp.every((m) => m.mappingStatus === "implemented"))) {
+      errors.push(`connected ag-ui without implemented mapping and bridge: ${row.appId}`);
+    }
+    const a2UiForApp = registry.a2UiMappings.filter((m) => m.packageId === row.packageId);
+    if (row.a2ui === "connected" && (!hasBridge("a2ui") || a2UiForApp.length === 0 || !a2UiForApp.every((m) => m.mappingStatus === "implemented"))) {
+      errors.push(`connected a2ui without implemented mapping and bridge: ${row.appId}`);
+    }
+    if (row.agentPlugin === "connected" && !hasBridge("agent-plugin")) {
       errors.push(`connected agent-plugin without bridge registration: ${row.appId}`);
     }
+  }
+  for (const protocol of ["ag-ui", "a2ui"] as const) {
+    const declared = registry.protocols.find((item) => item.protocol === protocol);
+    if (!declared?.bridgeModule || declared.specVersion === "unknown") errors.push(`${protocol} adapter is not pinned and implemented`);
   }
   for (const target of registry.agentPluginTargets) {
     if (!target.manifestPath) errors.push(`agent plugin target missing manifest: ${target.targetId}`);
@@ -522,6 +671,48 @@ export function createStatusReadAdapter(registry: BridgeRegistry, app: StandardA
   });
 }
 
+/** Library entrypoint the MCP server can call for AG-UI and A2UI projections of one registered app. */
+export function createProtocolAdapters(
+  app: StandardApp,
+  prefix: string,
+  mod: AppOperationsModule,
+  operationsModule = mod.app.appId,
+): {
+  agUi: {
+    tools: ReturnType<typeof buildAgUiTools>;
+    mappings: ReturnType<typeof mapAgUiModule>;
+    stateSnapshot: ReturnType<typeof buildAgUiStateSnapshot>;
+    actionEvents: typeof buildAgUiActionEvents;
+    actionResult: typeof buildAgUiActionResult;
+    runStarted: typeof buildAgUiRunStarted;
+    runFinished: typeof buildAgUiRunFinished;
+  };
+  a2ui: {
+    mappings: ReturnType<typeof mapA2UiModule>;
+    surface: ReturnType<typeof buildA2UiSurface>;
+    toolMetadata: typeof buildA2UiToolMetadata;
+    action: typeof buildA2UiAction;
+  };
+} {
+  return {
+    agUi: {
+      tools: buildAgUiTools(mod, prefix),
+      mappings: mapAgUiModule(mod, operationsModule, app, { operationsModule, bridgeModule: AG_UI_BRIDGE_MODULE, specVersion: AG_UI_SPEC_VERSION }),
+      stateSnapshot: buildAgUiStateSnapshot,
+      actionEvents: buildAgUiActionEvents,
+      actionResult: buildAgUiActionResult,
+      runStarted: buildAgUiRunStarted,
+      runFinished: buildAgUiRunFinished,
+    },
+    a2ui: {
+      mappings: mapA2UiModule(mod, operationsModule, app, { operationsModule, bridgeModule: A2UI_BRIDGE_MODULE, specVersion: A2UI_SPEC_VERSION }),
+      surface: buildA2UiSurface,
+      toolMetadata: buildA2UiToolMetadata,
+      action: buildA2UiAction,
+    },
+  };
+}
+
 export function renderCompatibilityMatrix(registry: BridgeRegistry): string {
   const rows = registry.compatibility.map((row) =>
     `| ${row.appId} | ${row.packageId} | ${row.sourceRevision.slice(0, 12)} | ${row.mcpApp} | ${row.agUi} | ${row.a2ui} | ${row.agentPlugin} | ${row.overallStatus} | ${row.evidencePaths} |`,
@@ -551,12 +742,32 @@ export function loadCompatibilityEvidence(path: string): CompatibilityEvidenceFi
   return JSON.parse(readFileSync(path, "utf8")) as CompatibilityEvidenceFixture;
 }
 
+/** Load only the app operations modules named by an evidence fixture; no manifest-only claim is made. */
+export async function loadOperationModules(
+  fixture: CompatibilityEvidenceFixture,
+  fixturePath: string,
+): Promise<Partial<Record<StandardApp, AppOperationsModule>>> {
+  const modules: Partial<Record<StandardApp, AppOperationsModule>> = {};
+  for (const evidence of fixture.apps) {
+    if (!evidence.operationsModule) continue;
+    const modulePath = resolve(fixturePath, "..", evidence.operationsModule);
+    const loaded = await import(pathToFileURL(modulePath).href) as AppOperationsModule;
+    if (loaded.app?.appId !== evidence.packageId) throw new Error(`operations module ${evidence.operationsModule} does not match ${evidence.packageId}`);
+    modules[evidence.app] = loaded;
+  }
+  return modules;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2);
-  const input = args[args.indexOf("--evidence") + 1] || resolve(import.meta.dirname, "protocol-evidence.json");
-  const out = args[args.indexOf("--out") + 1];
+  const option = (name: string) => {
+    const index = args.indexOf(name);
+    return index >= 0 ? args[index + 1] : undefined;
+  };
+  const input = option("--evidence") || resolve(import.meta.dirname, "protocol-evidence.json");
+  const out = option("--out");
   const fixture = loadCompatibilityEvidence(input);
-  const registry = buildProtocolRegistry(fixture);
+  const registry = buildProtocolRegistry(fixture, await loadOperationModules(fixture, input));
   const errors = validateProtocolRegistry(registry);
   if (errors.length) {
     console.error(errors.join("\n"));

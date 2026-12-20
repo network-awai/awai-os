@@ -10,16 +10,18 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
+import { createProtocolAdapters } from "./protocol-bridge.mts";
+import type { StandardApp } from "./protocol-bridge.mts";
 
 const here = import.meta.dirname;
 const reg = JSON.parse(readFileSync(resolve(here, "apps.json"), "utf8"));
 const MIME = "text/html;profile=mcp-app";
 type Mod = { app: any; operations: any[]; screens: any[]; call: (n: string, a: any) => { text: string; structured: any } };
-const apps: Array<{ prefix: string; mod: Mod }> = [];
+const apps: Array<{ prefix: string; mod: Mod; protocolAdapters: ReturnType<typeof createProtocolAdapters> }> = [];
 for (const a of reg.apps) {
-  const mod: Mod = await import(resolve(here, a.operations));
+  const mod = await import(resolve(here, a.operations)) as Mod;
   if (mod.app.appId !== a.appId) throw new Error(`apps.json ${a.appId} does not match module ${mod.app.appId}`);
-  apps.push({ prefix: a.prefix, mod });
+  apps.push({ prefix: a.prefix, mod, protocolAdapters: createProtocolAdapters(a.appId as StandardApp, a.prefix, mod as any, a.operations) });
 }
 const uri = (m: Mod, s: string) => `ui://${m.app.appId}/${s}`;
 const tools = apps.flatMap(({ prefix, mod }) => mod.operations.map((o) => ({

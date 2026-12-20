@@ -2446,6 +2446,36 @@
                 "active": {}
               }
             },
+            "bridgeRegistration": {
+              "apiName": "bridgeRegistration",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "evidencePath": {
               "apiName": "evidencePath",
               "displayMetadata": {
@@ -2586,6 +2616,10 @@
                   "bridgeModule": {
                     "type": "column",
                     "column": "bridgeModule"
+                  },
+                  "bridgeRegistration": {
+                    "type": "column",
+                    "column": "bridgeRegistration"
                   },
                   "evidencePath": {
                     "type": "column",
@@ -3502,6 +3536,96 @@
                 "active": {}
               }
             },
+            "operationsModule": {
+              "apiName": "operationsModule",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "bridgeModule": {
+              "apiName": "bridgeModule",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "specVersion": {
+              "apiName": "specVersion",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "mappingStatus": {
               "apiName": "mappingStatus",
               "displayMetadata": {
@@ -3620,6 +3744,18 @@
                   "payloadSchema": {
                     "type": "column",
                     "column": "payloadSchema"
+                  },
+                  "operationsModule": {
+                    "type": "column",
+                    "column": "operationsModule"
+                  },
+                  "bridgeModule": {
+                    "type": "column",
+                    "column": "bridgeModule"
+                  },
+                  "specVersion": {
+                    "type": "column",
+                    "column": "specVersion"
                   },
                   "mappingStatus": {
                     "type": "column",
@@ -3966,6 +4102,96 @@
                 "active": {}
               }
             },
+            "operationsModule": {
+              "apiName": "operationsModule",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "bridgeModule": {
+              "apiName": "bridgeModule",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "specVersion": {
+              "apiName": "specVersion",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "mappingStatus": {
               "apiName": "mappingStatus",
               "displayMetadata": {
@@ -4084,6 +4310,18 @@
                   "payloadSchema": {
                     "type": "column",
                     "column": "payloadSchema"
+                  },
+                  "operationsModule": {
+                    "type": "column",
+                    "column": "operationsModule"
+                  },
+                  "bridgeModule": {
+                    "type": "column",
+                    "column": "bridgeModule"
+                  },
+                  "specVersion": {
+                    "type": "column",
+                    "column": "specVersion"
                   },
                   "mappingStatus": {
                     "type": "column",
@@ -6956,6 +7194,10 @@
                         "type": "parameterId",
                         "parameterId": "bridgeModule"
                       },
+                      "bridgeRegistration": {
+                        "type": "parameterId",
+                        "parameterId": "bridgeRegistration"
+                      },
                       "evidencePath": {
                         "type": "parameterId",
                         "parameterId": "evidencePath"
@@ -7214,6 +7456,34 @@
                   },
                   "conditionalOverrides": []
                 },
+                "bridgeRegistration": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
                 "evidencePath": {
                   "defaultValidation": {
                     "display": {
@@ -7340,6 +7610,7 @@
               "sourceModule",
               "descriptorPath",
               "bridgeModule",
+              "bridgeRegistration",
               "evidencePath",
               "consentMode",
               "notes"
@@ -7432,6 +7703,18 @@
               },
               "bridgeModule": {
                 "id": "bridgeModule",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "PackageId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "bridgeRegistration": {
+                "id": "bridgeRegistration",
                 "type": {
                   "type": "string",
                   "string": {}
@@ -8306,6 +8589,18 @@
                         "type": "parameterId",
                         "parameterId": "payloadSchema"
                       },
+                      "operationsModule": {
+                        "type": "parameterId",
+                        "parameterId": "operationsModule"
+                      },
+                      "bridgeModule": {
+                        "type": "parameterId",
+                        "parameterId": "bridgeModule"
+                      },
+                      "specVersion": {
+                        "type": "parameterId",
+                        "parameterId": "specVersion"
+                      },
                       "mappingStatus": {
                         "type": "parameterId",
                         "parameterId": "mappingStatus"
@@ -8616,6 +8911,90 @@
                   },
                   "conditionalOverrides": []
                 },
+                "operationsModule": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "bridgeModule": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "specVersion": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
                 "mappingStatus": {
                   "defaultValidation": {
                     "display": {
@@ -8716,6 +9095,9 @@
               "sourceApiName",
               "direction",
               "payloadSchema",
+              "operationsModule",
+              "bridgeModule",
+              "specVersion",
               "mappingStatus",
               "evidencePath"
             ],
@@ -8841,6 +9223,42 @@
                   "typeClasses": []
                 }
               },
+              "operationsModule": {
+                "id": "operationsModule",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "PackageId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "bridgeModule": {
+                "id": "bridgeModule",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "PackageId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "specVersion": {
+                "id": "specVersion",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "PackageId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
               "mappingStatus": {
                 "id": "mappingStatus",
                 "type": {
@@ -8931,6 +9349,18 @@
                       "payloadSchema": {
                         "type": "parameterId",
                         "parameterId": "payloadSchema"
+                      },
+                      "operationsModule": {
+                        "type": "parameterId",
+                        "parameterId": "operationsModule"
+                      },
+                      "bridgeModule": {
+                        "type": "parameterId",
+                        "parameterId": "bridgeModule"
+                      },
+                      "specVersion": {
+                        "type": "parameterId",
+                        "parameterId": "specVersion"
                       },
                       "mappingStatus": {
                         "type": "parameterId",
@@ -9242,6 +9672,90 @@
                   },
                   "conditionalOverrides": []
                 },
+                "operationsModule": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "bridgeModule": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "specVersion": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
                 "mappingStatus": {
                   "defaultValidation": {
                     "display": {
@@ -9342,6 +9856,9 @@
               "sourceKind",
               "sourceApiName",
               "payloadSchema",
+              "operationsModule",
+              "bridgeModule",
+              "specVersion",
               "mappingStatus",
               "evidencePath"
             ],
@@ -9457,6 +9974,42 @@
               },
               "payloadSchema": {
                 "id": "payloadSchema",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "PackageId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "operationsModule": {
+                "id": "operationsModule",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "PackageId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "bridgeModule": {
+                "id": "bridgeModule",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "PackageId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "specVersion": {
+                "id": "specVersion",
                 "type": {
                   "type": "string",
                   "string": {}
