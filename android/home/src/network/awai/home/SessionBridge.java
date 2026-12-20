@@ -64,7 +64,9 @@ public final class SessionBridge {
     private boolean local() {
         return !destroyed && !owner.isFinishing() && (ORIGIN+"/awai/index.html").equals(view.getUrl());
     }
-    @JavascriptInterface public void launchApp(String id, String pkg) {
+    @JavascriptInterface public void launchApp(String id, String pkg) { launch(id, pkg, false); }
+    @JavascriptInterface public void launchForScreen(String id, String pkg) { launch(id, pkg, true); }
+    private void launch(String id, String pkg, boolean requireScreenReceipt) {
         if (id == null || !id.matches("[0-9a-f-]{36}") || pkg == null || pkg.length() > 200
             || !pkg.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")) return;
         owner.runOnUiThread(() -> {
@@ -75,7 +77,7 @@ public final class SessionBridge {
                     + JSONObject.quote(pkg) + "," + JSONObject.quote(state) + ")", null);
             };
             if (pending != null) { reply.accept("blocked"); return; }
-            network.awai.platform.SessionLaunch.start(owner, view, pkg, reply);
+            network.awai.platform.SessionLaunch.start(owner, view, pkg, reply, requireScreenReceipt);
         });
     }
     @JavascriptInterface public boolean supportsTurn() { return trusted(); }

@@ -52,7 +52,7 @@ declare global {
     awaiSequenceProgress?: (id:string,index:number,raw:string|null)=>boolean;
     AwaiAppPages?: { supportsEdge?(name:string):boolean; scrollToEdge?(name:string,id:string,edge:"start"|"end"):void;
       supportsSequence?(name:string):boolean; scrollSequence?(name:string,id:string,direction:string,count:number):void;
-      stopSequence?(id:string):void; supportsScreen?(name: string): boolean; scroll(name:string,id:string,tool:string):void; supports(name: string): boolean; read(name: string, id: string): void };
+      stopSequence?(id:string):void; supportsScreenLaunch?(name:string):boolean; supportsScreen?(name: string): boolean; scroll(name:string,id:string,tool:string):void; supports(name: string): boolean; read(name: string, id: string): void };
     awaiPageResult?: (id: string, raw: string | null) => void;
     awaiSessionResult?: (id: string, value: string | null, metadata?:unknown, handoff?:unknown) => void;
   }
@@ -332,6 +332,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const pagesPort = window.AwaiAppPages;
   const pageApps = new Set(catalog.filter(t=>t.name==="read_pages."+t.appId).map(t=>t.appId));
   const screenApps = new Set(catalog.filter(t=>t.name==="scroll_down."+t.appId).map(t=>t.appId));
+  const screenLaunchApps=new Set(catalog.filter(t=>t.name==="open."+t.appId && t.screenLaunch==="signed" &&
+    !!device?.launchForScreen && screenApps.has(t.appId)).map(t=>t.appId));
+  const latestScreenLaunch=useRef(screenLaunchApps);
+  latestScreenLaunch.current=screenLaunchApps;
   const sequenceApps=new Set(catalog.filter(t=>t.name==="scroll_sequence."+t.appId).map(t=>t.appId));
   const edgeApps=new Set(catalog.filter(t=>t.name==="scroll_to_edge."+t.appId).map(t=>t.appId));
   const latestEdges=useRef(edgeApps);
@@ -434,7 +438,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   }
   function advance(stepId:string){
     continueWorkflow(s,book.items[0],stepId,latestApps.current,
-      {pages:latestReadable.current,screen:latestScreens.current});
+      {pages:latestReadable.current,screen:latestScreens.current,screenLaunch:latestScreenLaunch.current});
   }
   function launchOnce(stepId:string) {
     if (busy || window.awaiLaunchResult || !device?.launchApp) return;
@@ -451,7 +455,12 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       else refresh();
     }
     window.awaiLaunchResult=receive;
-    try { device.launchApp(launch.id,launch.target); }
+    try {
+      if (!launch.requireScreenReceipt) device.launchApp(launch.id,launch.target);
+      else if (device.launchForScreen && pagesPort?.supportsScreenLaunch?.(launch.target)===true)
+        device.launchForScreen(launch.id,launch.target);
+      else receive(launch.id,launch.target,"blocked");
+    }
     catch { receive(launch.id,launch.target,"failed"); }
     refresh();
   }
@@ -461,7 +470,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   },[]);
   function readPages(stepId: string, target: string, mode:"launch"|"blocked"|"note"|"direct"="launch") {
     if (!pagesPort || busy || !pageApps.has(target) || book.items[0]!==s) return;
-    const resolve = mode==="note" ? requestPageNote(s,book.items[0],stepId,target,latestApps.current)
+    const resolve = mode==="note" ? requestPageNote(s,book.items[0],stepId,target,latestApps.current,pagesPort)
       : mode==="direct" ? requestDirectRead(s,book.items[0],stepId,target,latestApps.current,pageApps)
       : mode==="blocked" ? readAfterBlock(s,book.items[0],stepId,target,latestApps.current)
       : requestPages(s, stepId, latestApps.current);
@@ -554,7 +563,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       }
       if (sourcePlan && request.record.state==="done" && value!==null) {
         sourcePlan.finish(book.items[0],requestedVersion===selectionVersion.current,request.record.stepId,value,
-          latestApps.current,{pages:latestReadable.current,screen:latestScreens.current,edge:latestEdges.current});
+          latestApps.current,{pages:latestReadable.current,screen:latestScreens.current,screenLaunch:latestScreenLaunch.current,edge:latestEdges.current});
       }
       if (readPlan && request.record.state==="done" && value!==null) {
         const proposed=readPlan.finish(book.items[0],requestedVersion===selectionVersion.current,
@@ -640,6 +649,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if(!currentSource(s,r,apps)) {refresh();continue;}
       if(((r.sourceRef || r.note) && !pageApps.has(r.target)) ||
          ((isScroll(r) || r.workflow) && !screenApps.has(r.target)) ||
+         (r.workflow && !screenLaunchApps.has(r.target)) ||
          (r.sequence?.edge && !edgeApps.has(r.target))) {
         r.state="unavailable";
         s.turns.push({by:"assistant",text:"元のアプリの対応状況が変わったため、操作を取りやめました。"});
@@ -1061,7 +1071,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   ) : isScroll(r) ? (
                     <div key={r.stepId} className="ms-confirm">
                       <strong>{apps.find(a => a.appId === r.target)?.label} を{r.operation === "scroll_down" ? "下" : "上"}にスクロールしますか？</strong>
-                      <p>{r.target} · 表示中の一覧だけを動かし、移動量を確認します。</p>
+                      <p>{r.target} · Home とアプリを並べてください。表示中の一覧だけを動かし、移動量を確認します。</p>
                       <button type="button" onClick={() => { answer(s, r.stepId, false, apps, actions.launch); refresh(); }}>やめる</button>
                       <button type="button" disabled={busy || !screenApps.has(r.target)} className="ms-scroll-once"
                         onClick={() => scrollOnce(r.stepId, r.target, r.operation)}>今回だけスクロール</button>
@@ -1070,6 +1080,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     <div key={r.stepId} className="ms-confirm">
                       <strong>{r.sourceRef?"元のアプリ「"+r.toolLabel+"」を開きますか？":r.workflow?r.workflow.label+" を開きますか？":"このアプリを開きますか？"}</strong>
                       <p>{r.target} · 今回のみ</p>
+                      {r.workflow && <p>起動後はアプリの一覧を表示したまま Home に戻り、スクロールを確認してください。</p>}
                       {!r.sourceRef && !r.workflow && pageApps.has(r.target) && (
                         <button disabled={busy} className="ms-read-pages" onClick={() => readPages(r.stepId, r.target)}>
                           会話内で読む（今回のみ）
@@ -1165,7 +1176,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       refresh();
                       return;
                     }
-                    const available={pages:pageApps,screen:screenApps,edge:edgeApps};
+                    const available={pages:pageApps,screen:screenApps,screenLaunch:screenLaunchApps,edge:edgeApps};
                     const workflow=prepareWorkflow(s,draft,apps,available);
                     const followup=workflow ?? prepareSourceAction(s,draft,apps,available);
                     if(followup) {
@@ -1364,7 +1375,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                                       {(["scroll_up","scroll_down"] as const).map(op=>
                                         <button type="button" key={op} disabled={busy || !!pending.length}
                                           onClick={()=>suggest(a,op)}>{appToolLabels[op]}</button>)}
-                                      {turnAvailable && !!device?.launchApp && (
+                                      {turnAvailable && !!device?.launchApp && screenLaunchApps.has(a.appId) && (
                                         <button type="button" disabled={busy || !!pending.length || !!draft || citation}
                                           onClick={()=>{
                                             if(s!==book.items[0] || s.draft || busy || citation) return;

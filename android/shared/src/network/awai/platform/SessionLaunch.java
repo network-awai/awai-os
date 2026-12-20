@@ -53,31 +53,59 @@ public final class SessionLaunch {
         }
     }
 
+    private static Intent launcher(PackageManager pm, String pkg) {
+        // Only the exported MAIN/LAUNCHER component, never a supplied intent or deep link.
+        Intent target = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg);
+        ActivityInfo chosen = null;
+        for (ResolveInfo info : pm.queryIntentActivities(target, 0)) {
+            ActivityInfo a = info.activityInfo;
+            if (a != null && pkg.equals(a.packageName) && a.enabled && a.exported && a.applicationInfo.enabled
+                && (a.applicationInfo.flags & ApplicationInfo.FLAG_SUSPENDED) == 0) { chosen = a; break; }
+        }
+        if (chosen == null) return null;
+        return target.setClassName(pkg, chosen.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    private static boolean storeTarget(Intent target) {
+        return Build.VERSION.SDK_INT >= 35 && STORE.equals(target.getComponent().getPackageName())
+            && "network.awai.store.StoreActivity".equals(target.getComponent().getClassName());
+    }
+
+    // A screen provider alone does not imply a compatible launcher Activity.
+    // Discovery never stands in for an actual on-screen acknowledgement.
+    public static boolean supportsScreenLaunch(Context home, String pkg) {
+        try {
+            if (!HOME.equals(home.getPackageName()) || !AccountGate.canLaunch(home, pkg)) return false;
+            PackageManager pm = home.getPackageManager();
+            Intent target = launcher(pm, pkg);
+            return target != null && (storeTarget(target) ? SessionPublishers.trusted(home, STORE)
+                : ScreenVisibility.supports(pm, target.getComponent()));
+        } catch (RuntimeException unavailable) { return false; }
+    }
+
     public static void start(Activity home, WebView web, String pkg, Consumer<String> reply) {
+        start(home, web, pkg, reply, false);
+    }
+
+    public static void start(Activity home, WebView web, String pkg, Consumer<String> reply,
+                             boolean requireScreenReceipt) {
         try {
             if (!HOME.equals(home.getPackageName()) || HOME.equals(pkg) || !foreground(home, web)
                 || !AccountGate.canLaunch(home, pkg)) { reply.accept("blocked"); return; }
             PackageManager pm = home.getPackageManager();
-            // Only the exported MAIN/LAUNCHER component, never a supplied intent or deep link.
-            Intent target = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg);
-            ActivityInfo chosen = null;
-            for (ResolveInfo info : pm.queryIntentActivities(target, 0)) {
-                ActivityInfo a = info.activityInfo;
-                if (a != null && pkg.equals(a.packageName) && a.enabled && a.exported && a.applicationInfo.enabled
-                    && (a.applicationInfo.flags & ApplicationInfo.FLAG_SUSPENDED) == 0) { chosen = a; break; }
-            }
-            if (chosen == null) { reply.accept("unavailable"); return; }
-            target.setClassName(pkg, chosen.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            Intent target = launcher(pm, pkg);
+            if (target == null) { reply.accept("unavailable"); return; }
             Display display = home.getDisplay();
             if (!allowed(home, display, target)) { reply.accept("blocked"); return; }
             ActivityOptions options = ActivityOptions.makeBasic().setLaunchDisplayId(display.getDisplayId());
             boolean observe = Build.VERSION.SDK_INT >= 35 && (
-                (STORE.equals(pkg) && "network.awai.store.StoreActivity".equals(chosen.name))
-                || (AccountGate.YOTEI.equals(pkg) && "network.itonami.yotei.YoteiActivity".equals(chosen.name)
+                storeTarget(target)
+                || (AccountGate.YOTEI.equals(pkg) && "network.itonami.yotei.YoteiActivity".equals(target.getComponent().getClassName())
                     && SessionPublishers.calendarHome(home)));
             if (STORE.equals(pkg) && !SessionPublishers.trusted(home, pkg)) { reply.accept("blocked"); return; }
             android.content.ComponentName component = target.getComponent();
             boolean screen = !observe && ScreenVisibility.supports(pm, component);
+            if (requireScreenReceipt && !screen && !storeTarget(target)) { reply.accept("blocked"); return; }
             // NEW_TASK alone may just restore the top window without delivering
             // the new request. Do not clear or recreate the app's existing task.
             if (screen) target.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);

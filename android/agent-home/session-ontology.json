@@ -3091,6 +3091,36 @@
                 "type": "active",
                 "active": {}
               }
+            },
+            "screenLaunch": {
+              "apiName": "screenLaunch",
+              "displayMetadata": {
+                "displayName": "PageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
             }
           },
           "titlePropertyTypeRid": "name",
@@ -3130,6 +3160,10 @@
                   "asksUser": {
                     "type": "column",
                     "column": "asksUser"
+                  },
+                  "screenLaunch": {
+                    "type": "column",
+                    "column": "screenLaunch"
                   }
                 }
               }

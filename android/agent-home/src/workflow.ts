@@ -19,7 +19,7 @@ export function workflowPrompt(masked:string) {
 function eligible(app:App,apps:App[],tools:AppSupport,needsRead:boolean){
   const matches=appsFor(apps).filter(a=>a.appId===app.appId || a.label===app.label);
   return matches.length===1 && matches[0].appId===app.appId && matches[0].label===app.label &&
-    tools.screen.has(app.appId) && (!needsRead || tools.pages.has(app.appId));
+    tools.screen.has(app.appId) && tools.screenLaunch?.has(app.appId)===true && (!needsRead || tools.pages.has(app.appId));
 }
 function idle(s:Session){
   return !s.steps.some(r=>["pending","executing","launching","awaiting"].includes(r.state));
@@ -51,6 +51,8 @@ export function prepareWorkflow(s:Session,input:string,apps:App[],tools:AppSuppo
   const source=relative ? sourceApp(s,apps) : undefined;
   const named=appsFor(apps).filter(a=>a.label===label);
   const provider=relative ? source?.app : named.length===1 ? named[0] : undefined;
+  if(provider && tools.screen.has(provider.appId) && !tools.screenLaunch?.has(provider.appId))
+    return {error:"このアプリは起動後の表示を確認できません。Home とアプリを並べてから、スクロールだけを依頼してください。"};
   if(!provider || (relative && (page || named.length)) || !eligible(provider,apps,tools,!!page || relative))
     return {error:"対象のアプリと、資料の読み取り・画面操作への対応を確認してください。"};
   if(!idle(s)) return {error:"進行中の操作を完了するか、取り消してから依頼してください。"};

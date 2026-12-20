@@ -35,6 +35,9 @@ public final class AppPages {
 
     @JavascriptInterface public boolean supports(String name) { return provider(name, ".mcp"); }
     @JavascriptInterface public boolean supportsScreen(String name) { return provider(name, ".mcp.screen"); }
+    @JavascriptInterface public boolean supportsScreenLaunch(String name) {
+        return supportsScreen(name) && network.awai.platform.SessionLaunch.supportsScreenLaunch(context, name);
+    }
     @JavascriptInterface public boolean supportsSequence(String name) {
         return capability(name, "network.awai.screen.sequence");
     }

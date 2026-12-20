@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { create, ask, answer, observe, launcherRpc, browse, project } from "../src/session.ts";
+import { create, ask, answer, observe, proposeLaunch, launcherRpc, browse, project } from "../src/session.ts";
 import { HomeEngine, HOME_OSDK_URL, HOME_ONTOLOGY_RID } from "../src/engine.ts";
 import { HomeSession, HomeSessionResource, HomePage, HomeAppTool } from "../src/ontology.ts";
 import { createClient } from "@osdk/client";
@@ -1985,7 +1985,7 @@ import {assessSourcePair,sourceComparison} from "../design/experience-source-app
 import {prepareSourceAction} from "../src/source-app.ts";
 import {returnToSource,sourceApp} from "../src/session.ts";
 import {HomeSourceAction} from "../src/ontology.ts";
-const sourceSupport={pages:screens,screen:screens,edge:screens};
+const sourceSupport={pages:screens,screen:screens,screenLaunch:screens,edge:screens};
 function activeSource(memo=true){
   const {s,finish}=readProposal();
   assert.ok(finish());
@@ -2261,13 +2261,14 @@ function workflowCase(input=flowInput,reply="NOTE 2 OPEN DOWN",s=create("flow"),
   const advance=(id:string,active=s,tools=sourceSupport)=>continueWorkflow(s,active,id,scrollApps,tools);
   const note=()=>{
     const id=s.steps.at(-1)!.stepId;
-    const receive=requestPageNote(s,s,id,reader.appId,scrollApps)!;
+    const receive=requestPageNote(s,s,id,reader.appId,scrollApps,{supportsScreenLaunch:id=>screens.has(id)})!;
     assert.ok(receive(flowDoc,s,scrollApps));
     return id;
   };
   const open=()=>{
     const id=s.steps.at(-1)!.stepId;
     const launcher=requestLaunch(s,s,id,scrollApps,screens)!;
+    assert.equal(launcher.requireScreenReceipt,true);
     assert.equal(launcher.receipt(launcher.id,reader.appId,"screen-awaiting"),false);
     assert.equal(launcher.receipt(launcher.id,reader.appId,"screen-foreground"),true);
     return id;
@@ -2408,7 +2409,7 @@ test("the compound plan cannot inherit a planner handoff grant and declines at e
       assert.ok(answer(s,note.stepId,false,scrollApps,()=>assert.fail()));
       assert.equal(requestPageNote(s,s,note.stepId,reader.appId,scrollApps),undefined);
     }else if(phase==="missing-page"){
-      const read=requestPageNote(s,s,note.stepId,reader.appId,scrollApps)!;
+      const read=requestPageNote(s,s,note.stepId,reader.appId,scrollApps,{supportsScreenLaunch:id=>screens.has(id)})!;
       assert.equal(read(JSON.stringify({uri:"ui://network.awai.reader/pages",pages:[{title:"one",body:"none"}]}),s,scrollApps),false);
     }else{
       assert.ok(c.advance(c.note()));
@@ -2443,5 +2444,57 @@ test("a late foreground callback cannot resume an abandoned or renamed app reque
     assert.ok(!c.advance(row.stepId));
     assert.deepEqual(s.steps.map(r=>r.operation),["plan","launch"]);
     assert.equal(project([s]).HomeActionPlan[0].state,"stopped");
+  }
+});
+
+test("screen launch discovery requires a second opt-in and stays separate from launch evidence",async()=>{
+  for(const [optIn,ready] of [[undefined,false],[()=>false,false],[()=>{throw Error("unavailable")},false],[()=>true,true]] as const){
+    const support=discover(scrollApps,{supports:()=>true,supportsScreen:()=>true,supportsScreenLaunch:optIn});
+    const s=create("visibility");
+    assert.equal(support.screenLaunch!.has(reader.appId),ready);
+    const osdk=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,
+      new HomeEngine({apps:[{id:reader.appId,label:reader.label,paused:false}]},[s],{appSupport:support}).fetch);
+    const result=(await osdk(HomeAppTool).fetchPage()).data;
+    assert.deepEqual(result.map(t=>t.screenLaunch),[ready?"signed":"unknown","unknown","unknown","unknown"]);
+    const listing=launcherRpc(s,scrollApps,{jsonrpc:"2.0",id:1,method:"tools/list"},support);
+    assert.ok("result" in listing && listing.result.tools);
+    assert.deepEqual(listing.result.tools.map(t=>t.name),result.map(t=>t.name));
+    assert.equal(listing.result.tools[0]._meta["network.awai/screenLaunch"],ready?"signed":undefined);
+    const plan=prepareWorkflow(s,flowInput,scrollApps,support)!;
+    assert.equal("prompt" in plan,ready);
+    if(!ready) assert.match(plan.error!,/並べて/);
+    assert.equal(s.steps.length,0);
+    assert.deepEqual(project([s]).HomeLaunchObservation,[]);
+    assert.ok(proposeLaunch(s,reader,scrollApps));
+    assert.equal(requestLaunch(s,s,s.steps.at(-1)!.stepId,scrollApps,screens)?.requireScreenReceipt,false);
+  }
+  const noScreen=discover(scrollApps,{supports:()=>true,supportsScreen:()=>false,supportsScreenLaunch:()=>true});
+  assert.equal(noScreen.screenLaunch!.size,0);
+});
+test("losing launch receipt support stops the linked request after inference or a completed note",()=>{
+  const missing={...sourceSupport,screenLaunch:new Set<string>()};
+  const s=create("changed");
+  const plan=prepareWorkflow(s,flowInput,scrollApps,sourceSupport)!;
+  assert.ok(plan.prompt);
+  beginPlan(s,flowInput);
+  const turn=deviceRequest(s,"plan",flowInput,()=>{});
+  turn.resolve(turn.id,"NOTE 2 OPEN DOWN",classification,"reviewed");
+  assert.equal(plan.finish!(s,true,turn.record.stepId,"NOTE 2 OPEN DOWN",scrollApps,missing),false);
+  assert.equal(s.steps.length,1);
+  const c=workflowCase();
+  assert.ok(c.offer());
+  assert.equal(c.advance(c.note(),c.s,missing),false);
+  assert.equal(project([c.s]).HomeActionPlan[0].state,"stopped");
+  assert.equal(c.s.steps.some(r=>r.operation==="launch"),false);
+});
+test("a withdrawn launch capability before memo approval prevents the provider read",()=>{
+  for(const port of [undefined,{supportsScreenLaunch:()=>false},{supportsScreenLaunch:()=>{throw Error("removed")}}]){
+    const c=workflowCase();
+    assert.ok(c.offer());
+    const note=c.s.steps.at(-1)!;
+    assert.equal(requestPageNote(c.s,c.s,note.stepId,reader.appId,scrollApps,port),undefined);
+    assert.equal(note.state,"unavailable");
+    assert.equal(c.s.assets.length,0);
+    assert.deepEqual(c.s.steps.map(r=>r.operation),["plan","page-note"]);
   }
 });

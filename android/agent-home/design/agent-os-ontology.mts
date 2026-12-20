@@ -235,6 +235,8 @@ export const appTool = defineObject({
     effect: string,
     /** true when the app asks the user before it acts. */
     asksUser: string,
+    /** signed for open with a screen provider and an opt-in launcher. Never evidence of visibility. */
+    screenLaunch: string,
   },
 });
 

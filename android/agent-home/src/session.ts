@@ -638,7 +638,7 @@ export function requestLaunch(s:Session, active:Session, stepId:string, apps:App
   };
   const expire=()=>["launching","awaiting"].includes(row.state) &&
     finish("unconfirmed",label+" が前面に表示されたか確認できませんでした。");
-  return {id,target,receipt,expire};
+  return {id,target,receipt,expire,requireScreenReceipt:!!row.workflow};
 }
 
 // A native result is always rendered as data. Prompts, file bytes and responses are
@@ -646,6 +646,7 @@ export function requestLaunch(s:Session, active:Session, stepId:string, apps:App
 export type DeviceOperation = "context" | "plan" | "open" | "save" | "turn";
 export type DevicePort = import("./planner.ts").PlannerPort & {
   launchApp?(id: string, pkg: string): void;
+  launchForScreen?(id: string, pkg: string): void;
   inferenceRoute?(): string;
   checkModel?(id:string):void;
   supportsTurn(): boolean;
@@ -780,7 +781,8 @@ export function leavePageNotes(s:Session){
   }
 }
 
-export function requestPageNote(s:Session, active:Session, id:string, target:string, apps:App[]) {
+export function requestPageNote(s:Session, active:Session, id:string, target:string, apps:App[],
+    port?:{supportsScreenLaunch?(id:string):boolean}) {
   const r=s.steps.find(x=>x.stepId===id && x.sessionId===s.sessionId && x.operation==="page-note" &&
     x.target===target && x.state==="pending");
   if(!r?.note || active!==s || !currentSource(s,r,apps)) return;
@@ -798,6 +800,14 @@ export function requestPageNote(s:Session, active:Session, id:string, target:str
   if (!r.expiresAt || r.expiresAt<=Date.now() || note.selected!==s.selected || !sameApp(apps)) {
     stop("expired","確認期限が切れたか、対象が変わりました。もう一度依頼してください。");
     return;
+  }
+  if(r.workflow){
+    let supported=false;
+    try { supported=port?.supportsScreenLaunch?.(target)===true; } catch { /* package changed */ }
+    if(!supported){
+      stop("unavailable","起動後の表示を確認できなくなったため、資料は読み込んでいません。");
+      return;
+    }
   }
   r.state="executing";
   const read=step(s,"read-pages",target,"executing");

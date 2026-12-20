@@ -1,6 +1,6 @@
 import type {App} from "./session.ts";
 
-export type AppSupport = {pages:ReadonlySet<string>; screen:ReadonlySet<string>; sequence?:ReadonlySet<string>; edge?:ReadonlySet<string>};
+export type AppSupport = {pages:ReadonlySet<string>; screen:ReadonlySet<string>; screenLaunch?:ReadonlySet<string>; sequence?:ReadonlySet<string>; edge?:ReadonlySet<string>};
 export type ProviderTool = "read_pages" | "scroll_down" | "scroll_up";
 export type AppTool = ProviderTool | "open" | "scroll_sequence" | "scroll_to_edge";
 export const appToolLabels = {
@@ -12,16 +12,17 @@ export const appsFor = (apps: App[]) =>
 
 // Never infer a provider from an APK name, saved page, or conversation. Android's
 // signature checks run again inside AppPages before and after each actual call.
-export function discover(apps:App[],port?:{supports(id:string):boolean;supportsScreen?(id:string):boolean;supportsSequence?(id:string):boolean;supportsEdge?(id:string):boolean}):AppSupport {
-  const pages=new Set<string>(), screen=new Set<string>();
+export function discover(apps:App[],port?:{supports(id:string):boolean;supportsScreen?(id:string):boolean;supportsScreenLaunch?(id:string):boolean;supportsSequence?(id:string):boolean;supportsEdge?(id:string):boolean}):AppSupport {
+  const pages=new Set<string>(), screen=new Set<string>(), screenLaunch=new Set<string>();
   const sequence=new Set<string>(), edge=new Set<string>();
   if(port) for (const {appId} of appsFor(apps)) {
     try { if(port.supports(appId)===true) pages.add(appId); } catch { /* not available */ }
     try { if(port.supportsScreen?.(appId)===true) screen.add(appId); } catch { /* not available */ }
+    try { if(screen.has(appId) && port.supportsScreenLaunch?.(appId)===true) screenLaunch.add(appId); } catch { /* unconfirmed */ }
     try { if(screen.has(appId) && port.supportsSequence?.(appId)===true) sequence.add(appId); } catch { /* opt-in only */ }
     try { if(screen.has(appId) && port.supportsEdge?.(appId)===true) edge.add(appId); } catch { /* opt-in only */ }
   }
-  return {pages,screen,sequence,edge};
+  return {pages,screen,screenLaunch,sequence,edge};
 }
 
 export const toolName=(app:App,operation:AppTool="open")=>operation+"."+app.appId;
@@ -43,7 +44,8 @@ export function toolCatalog(apps:App[],support?:AppSupport) {
     return operations.map(operation=>{
       const name=toolName(app,operation);
       const effect=operation==="open"?"open":operation==="read_pages"?"read":"write";
-      return {app,operation,row:{toolId:name,appId:id,name,effect,asksUser:"true"}};
+      const screenLaunch=operation==="open" && support?.screen.has(id) && support.screenLaunch?.has(id) ? "signed" : "unknown";
+      return {app,operation,row:{toolId:name,appId:id,name,effect,asksUser:"true",screenLaunch}};
     });
   });
 }
@@ -78,7 +80,7 @@ export function launcherRpc(s:{sessionId:string},apps:App[],req:Request,support?
         type:"object",properties:{direction:{type:"string",enum:["up","down"]},count:{type:"integer",minimum:2,maximum:5}},
         required:["direction","count"],additionalProperties:false
       } : {type:"object",properties:{},additionalProperties:false},
-      _meta:{ui:{resourceUri:resource(operation)}}
+      _meta:{ui:{resourceUri:resource(operation)},...(row.screenLaunch==="signed" ? {"network.awai/screenLaunch":"signed"} : {})}
     }))}};
   }
   if (req.method==="resources/read") {
