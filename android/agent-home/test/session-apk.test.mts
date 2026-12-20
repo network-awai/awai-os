@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {componentIssues} from "../design/session-apk.mts";
+import {componentIssues,sequenceManifestIssues} from "../design/session-apk.mts";
+import {readFileSync} from "node:fs";
 import {publishers} from "../design/session-publishers.mts";
 
 const local="network.awai.permission.LOCAL_INFERENCE";
@@ -186,6 +187,19 @@ test("signed Store route requires both MCP providers on concrete classes and a l
   const dex=cls(pkg+".StoreActivity")+impl(pages)+impl(screen);
   const check=(xml:string,code=dex)=>componentIssues("store",xml,code);
   assert.deepEqual(check(doc),[]);
+  const meta=(key:string,value="1")=>`
+        E: meta-data
+          ${text("name","network.awai.screen."+key)}
+          A: android:value(0x01010024)=${value}`;
+  const flags=meta("sequence")+meta("edge");
+  assert.deepEqual(sequenceManifestIssues(doc+flags),[]);
+  for(const value of ['"1"',"true","0","2","@0x00000001"])
+    assert.deepEqual(sequenceManifestIssues(doc+meta("sequence",value)+meta("edge")),["screen-capability:sequence"]);
+  assert.deepEqual(sequenceManifestIssues(doc+flags+meta("edge")),["screen-capability:edge"]);
+  assert.deepEqual(sequenceManifestIssues(doc.replace(provider(pages,".mcp"),provider(pages,".mcp")+flags)),
+    ["screen-capability:sequence","screen-capability:edge"]);
+  assert.deepEqual(sequenceManifestIssues(doc.replace("E: application","E: queries")+flags),["screen-provider"]);
+  assert.deepEqual(sequenceManifestIssues(doc+flags+provider(screen,".mcp.screen")),["screen-provider"]);
   assert.deepEqual(check(doc.replace("LAUNCHER","DEFAULT")),["store-launcher"]);
   assert.deepEqual(check(doc.replace("network.awai.home","other")),["visibility:network.awai.home"]);
   for(const [name,suffix] of [[pages,".mcp"],[screen,".mcp.screen"]]){
@@ -240,7 +254,46 @@ test("the readiness provider must be the exact class and authority and have no U
     assert.ok(componentIssues("agent",agent,code.replace(agentProvider,replacement)).includes("readiness-class:network.itonami.app.ManimaniReadinessProvider"));
 });
 
-import {homeIssues,reviewIssues,reviewMarkerIssues} from "../design/experience-bundle.mts";
+import {homeIssues,reviewIssues,reviewMarkerIssues,screenAssetIssues,screenProtocolIssues} from "../design/experience-bundle.mts";
+
+test("foreground control checks the two owners of the handshake and the Store callback",async()=>{
+  const shared="network/awai/platform/";
+  const parser=[declaration(shared+"StoreSequence"),...["edge_start","edge_end","batch_(down|up)_[2-5]"].map(literal)];
+  const launch=[declaration("network/awai/home/SessionBridge"),literal("store-sequence-foreground"),
+    declaration(shared+"SessionLaunch$1"),literal("sequenceVersion")];
+  const review=[declaration(shared+"StoreScrollReview"),...["sequenceVersion","Stop","go"].map(literal)];
+  const callback=[declaration(shared+"StoreScrollReview$2"),...["position","index","atEdge"].map(literal)];
+  assert.deepEqual(await screenProtocolIssues("home",[...parser,...launch]),[]);
+  assert.deepEqual(await screenProtocolIssues("store",[...parser,...review,...callback]),[]);
+  assert.deepEqual(await screenProtocolIssues("store",[...parser,...launch,...review.slice(0,1),...review.slice(2),...callback]),
+    ["protocol:"+shared+"StoreScrollReview:sequenceVersion"]);
+  assert.deepEqual(await screenProtocolIssues("home",[...parser,...launch.slice(0,-1),...review]),
+    ["protocol:"+shared+"SessionLaunch$1:sequenceVersion"]);
+  assert.deepEqual(await screenProtocolIssues("store",[...parser,...review,...callback.slice(0,-1),declaration("Helper"),literal("atEdge")]),
+    ["protocol:"+shared+"StoreScrollReview$2:atEdge"]);
+});
+
+test("screen trial requires readable UI entry points and separates native catalog files",()=>{
+  const ui="index.html client.js client.css setup.css tokens.css runtime.js runtime-consent.css setup.js identity.js domain.js catalog-data.js online-data.js online.js key-list.js torihiki.js store-ux.js".split(" ");
+  const files=[...ui,"assets.list","keys.txt","keys.sig","catalog.json","catalog.sig","store-root.der"].map(n=>"assets/"+n);
+  const list=ui.join("\n")+"\n";
+  const check=(entries=files,allow=list,override:Record<string,string>={})=>screenAssetIssues("store",entries,name=>{
+    if(name in override) return Buffer.from(override[name]);
+    if(name==="assets.list") return Buffer.from(allow);
+    if(["client.js","client.css","store-ux.js","index.html"].includes(name))
+      return readFileSync(new URL("../../client/"+name,import.meta.url));
+    return Buffer.from("fixture");
+  });
+  assert.deepEqual(check(),[]);
+  assert.deepEqual(check([]),["missing-or-duplicate:assets.list"]);
+  assert.deepEqual(check([...files,"assets/keys.sig"]),["missing-or-duplicate:keys.sig"]);
+  assert.deepEqual(check(files,list,{"catalog.sig":""}),["empty:catalog.sig"]);
+  assert.deepEqual(check(files,list,{"store-ux.js":"old"}),["stale:store-ux.js"]);
+  assert.deepEqual(check(files,list,{"index.html":"<main></main>"}),["entry:client.js"]);
+  assert.deepEqual(check(files,list+"packages/example.apk\n"),["native-in-ui"]);
+  assert.deepEqual(check(files,list.replace("client.js\n","client.js\r\n")),["allowlist:client.js"]);
+  assert.deepEqual(check(files,list+"x".repeat(65536)),["oversized:assets.list"]);
+});
 test("the two Android endpoints alone cannot supply generation review evidence through a legacy relay",async()=>{
   const marker=literal("generationReview");
   const agent=declaration("network/itonami/app/ManimaniTurnActivity");

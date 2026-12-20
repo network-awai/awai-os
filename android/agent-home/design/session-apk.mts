@@ -17,7 +17,7 @@ type Abi = "x86_64" | "arm64-v8a";
 const targets = {home:"HomeActivity",agent:"ManimaniTurnActivity",model:"InferenceRequestActivity",store:"StoreActivity"};
 const permission = "network.awai.permission.LOCAL_INFERENCE";
 const android = "http://schemas.android.com/apk/res/android:";
-type Element = {tag:string; attrs:Map<string,string>; children:Element[]};
+type Element = {tag:string; attrs:Map<string,string>; children:Element[]; quoted?:Set<string>};
 
 // aapt2 dump xmltree emits the compiled value first. Ignore Raw annotations and
 // namespace aliases. Keep attribute ownership, including intent-filter boundaries.
@@ -40,7 +40,9 @@ function manifest(tree:string) {
       const key=attr[1].replace(android,"android:");
       if(parent.attrs.has(key)) throw Error("duplicate compiled attribute");
       const value=attr[2].split(" (Raw: ")[0];
-      parent.attrs.set(key,value.startsWith('"') && value.endsWith('"') ? value.slice(1,-1) : value);
+      const quoted=value.startsWith('"') && value.endsWith('"');
+      if(quoted) (parent.quoted??=new Set()).add(key);
+      parent.attrs.set(key,quoted ? value.slice(1,-1) : value);
     }
   }
   if(root.children.length!==1 || root.children[0].tag!=="manifest") throw Error("invalid manifest");
@@ -51,6 +53,26 @@ const children=(node:Element,tag:string)=>node.children.filter(c=>c.tag===tag);
 const named=(node:Element,tag:string,name:string)=>children(node,tag).some(c=>attr(c,"name")===name);
 const enabled=(node:Element)=>[undefined,"true"].includes(attr(node,"enabled"));
 const sha=(file:string)=>createHash("sha256").update(readFileSync(file)).digest("hex");
+
+// The foreground trial needs both getInt(...,0) capabilities on the actual
+// screen provider. Legacy single-move builds need neither.
+export function sequenceManifestIssues(tree:string){
+  const doc=manifest(tree),apps=children(doc,"application");
+  const pkg=publishers.store[1],authority=pkg+".mcp.screen";
+  const owners=apps.flatMap(app=>children(app,"provider"))
+    .filter(p=>attr(p,"authorities")?.split(";").includes(authority));
+  const owner=owners[0];
+  if(doc.attrs.get("package")!==pkg || apps.length!==1 || !enabled(apps[0]) ||
+      owners.length!==1 || attr(owner,"name")!=="network.awai.platform.ScreenProvider" ||
+      attr(owner,"authorities")!==authority || !enabled(owner) || attr(owner,"exported")!=="true")
+    return ["screen-provider"];
+  return ["sequence","edge"].flatMap(key=>{
+    const entries=children(owner,"meta-data").filter(m=>attr(m,"name")==="network.awai.screen."+key);
+    const m=entries[0];
+    return entries.length===1 && !m.quoted?.has("android:value") && !m.attrs.has("android:resource") &&
+      /^(?:1|0x0*1)$/.test(attr(m,"value")??"") ? [] : ["screen-capability:"+key];
+  });
+}
 
 export function componentIssues(role:Role,tree:string,dex:string) {
   const doc=manifest(tree);
@@ -174,8 +196,12 @@ const turnProtocol:Record<Role,Record<string,string[]>>={
 };
 
 export async function protocolIssues(role:Role,lines:AsyncIterable<string>|Iterable<string>) {
-  const classes=new Map(Object.entries(turnProtocol[role]).map(([name,fields])=>
-    [publishers[role][1].replaceAll(".","/")+"/"+name,new Set(fields)] as const));
+  return compiledLiteralIssues(Object.fromEntries(Object.entries(turnProtocol[role]).map(([name,fields])=>
+    [publishers[role][1].replaceAll(".","/")+"/"+name,fields])),lines);
+}
+
+export async function compiledLiteralIssues(required:Record<string,readonly string[]>,lines:AsyncIterable<string>|Iterable<string>){
+  const classes=new Map(Object.entries(required).map(([name,fields])=>[name,new Set(fields)] as const));
   const seen=new Set<string>();
   const issues:string[]=[];
   let current:Set<string>|undefined;
@@ -188,7 +214,7 @@ export async function protocolIssues(role:Role,lines:AsyncIterable<string>|Itera
       seen.add(name);
       current=classes.get(name);
     } else if(current?.size && line.includes("const-string")) {
-      const use=/^[\da-f]+: [\da-f ]+\|[\da-f]+: const-string(?:\/jumbo)? v\d+, "([a-zA-Z0-9.-]+)" \/\/ string@[\da-f]+$/i.exec(line);
+      const use=/^[\da-f]+: [\da-f ]+\|[\da-f]+: const-string(?:\/jumbo)? v\d+, "([^"]+)" \/\/ string@[\da-f]+$/i.exec(line);
       if(use) current.delete(use[1]);
     }
   }

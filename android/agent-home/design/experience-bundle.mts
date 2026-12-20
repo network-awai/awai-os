@@ -5,7 +5,7 @@ import {createHash} from "node:crypto";
 import {createReadStream,readFileSync} from "node:fs";
 import {isAbsolute,join} from "node:path";
 import {expectedHomeScript} from "../build.mts";
-import {inspectDex} from "./session-apk.mts";
+import {compiledLiteralIssues,inspectDex,sequenceManifestIssues} from "./session-apk.mts";
 import {publishers} from "./session-publishers.mts";
 import {quoteSample} from "./turn-review.mts";
 
@@ -75,10 +75,97 @@ export function homeIssues(asset:AssetReader,script:Uint8Array,style:Uint8Array)
   return issues;
 }
 
+type ScreenRole="home"|"store";
+export function screenProtocolIssues(role:ScreenRole,lines:Iterable<string>|AsyncIterable<string>){
+  const platform="network/awai/platform/";
+  const required:Record<string,string[]>={
+    [platform+"StoreSequence"]:["edge_start","edge_end","batch_(down|up)_[2-5]"]
+  };
+  // Both APKs contain shared classes. Check the sending and receiving sides
+  // separately, including the anonymous callback in this build's Store review.
+  if(role==="home"){
+    required["network/awai/home/SessionBridge"]=["store-sequence-foreground"];
+    required[platform+"SessionLaunch$1"]=["sequenceVersion"];
+  }else{
+    required[platform+"StoreScrollReview"]=["sequenceVersion","Stop","go"];
+    required[platform+"StoreScrollReview$2"]=["position","index","atEdge"];
+  }
+  return compiledLiteralIssues(required,lines);
+}
+
+const uiFiles=["index.html","client.css","client.js","store-ux.js","tokens.css","setup.css",
+  "runtime-consent.css","runtime.js","domain.js","setup.js","identity.js","catalog-data.js",
+  "online-data.js","online.js","key-list.js","torihiki.js"];
+const nativeFiles=["store-root.der","keys.txt","keys.sig","catalog.json","catalog.sig"];
+
+export function screenAssetIssues(role:ScreenRole,files:string[],asset:AssetReader){
+  const issues:string[]=[];
+  const counts=new Map<string,number>();
+  for(const file of files) counts.set(file,(counts.get(file)??0)+1);
+  const read=(name:string)=>{
+    if(counts.get("assets/"+name)!==1){
+      issues.push("missing-or-duplicate:"+name);
+      return Buffer.alloc(0);
+    }
+    const bytes=asset(name);
+    if(!bytes.length) issues.push("empty:"+name);
+    return bytes;
+  };
+  const list=read("assets.list");
+  if(!list.length) return issues;
+  // HostActivity reads at most 65536 bytes and splits on LF without trimming.
+  if(list.length>65536) return ["oversized:assets.list"];
+  const names=list.toString("utf8").split("\n");
+  const ui=[...uiFiles,...(role==="home"?["agent-home.js","agent-home.css"]:[])];
+  for(const name of ui){
+    if(names.filter(n=>n===name).length!==1) issues.push("allowlist:"+name);
+    const bytes=read(name);
+    if(name==="index.html" && bytes.toString().split('<script type="module" src="client.js"></script>').length!==2)
+      issues.push("entry:client.js");
+    if(["client.js","client.css","store-ux.js"].includes(name) &&
+        !bytes.equals(readFileSync(new URL("../../client/"+name,import.meta.url)))) issues.push("stale:"+name);
+  }
+  if(role==="store"){
+    for(const name of nativeFiles) read(name);
+    if(names.some(n=>nativeFiles.includes(n) || n.startsWith("packages/"))) issues.push("native-in-ui");
+  }
+  return issues;
+}
+
 async function sha(file:string){
   const hash=createHash("sha256");
   for await(const chunk of createReadStream(file)) hash.update(chunk);
   return hash.digest("hex");
+}
+
+const run=(cmd:string,...args:string[])=>execFileSync(cmd,args,{
+  timeout:120000,maxBuffer:8*1024*1024,stdio:["ignore","pipe","pipe"]
+});
+
+// Opt-in for the full-screen Store task. A match does not verify signatures,
+// catalog contents, live visibility of Stop, or any movement on a device.
+export async function inspectScreenPair(tools:string,home:string,store:string){
+  if(![tools,home,store].every(isAbsolute)) throw Error("absolute paths required");
+  const paths={home,store},checks=[];
+  const hashes={home:await sha(home),store:await sha(store)};
+  for(const role of ["home","store"] as const){
+    const apk=paths[role];
+    const issues=await inspectDex(tools,apk,lines=>screenProtocolIssues(role,lines));
+    const info=run(join(tools,"aapt2"),"dump","badging",apk).toString();
+    if(/^package: name='([^']+)'/m.exec(info)?.[1]!==publishers[role][1]) issues.push("package");
+    if(role==="store") issues.push(...sequenceManifestIssues(
+      run(join(tools,"aapt2"),"dump","xmltree","--file","AndroidManifest.xml",apk).toString()));
+    const files=run("unzip","-Z1",apk).toString().split("\n");
+    const read=(name:string)=>run("unzip","-p",apk,"assets/"+name);
+    const assets=screenAssetIssues(role,files,read);
+    issues.push(...assets);
+    if(role==="home" && !assets.length) issues.push(...homeIssues(read,await expectedHomeScript(),
+      readFileSync(new URL("../agent-home.css",import.meta.url))));
+    checks.push({role,sha256:hashes[role],issues});
+  }
+  for(const check of checks)
+    if(await sha(paths[check.role])!==check.sha256) check.issues.push("input-changed");
+  return {scope:"foreground-store-static-only",matches:checks.every(c=>!c.issues.length),checks};
 }
 
 export async function inspectRecordingPair(tools:string,home:string,model:string){
@@ -88,9 +175,6 @@ export async function inspectRecordingPair(tools:string,home:string,model:string
   const checks=[];
   for(const role of ["home","model"] as const){
     const apk=paths[role];
-    const run=(cmd:string,...args:string[])=>execFileSync(cmd,args,{
-      timeout:120000,maxBuffer:8*1024*1024,stdio:["ignore","pipe","pipe"]
-    });
     const info=run(join(tools,"aapt2"),"dump","badging",apk).toString();
     const issues=await inspectDex(tools,apk,lines=>reviewIssues(role,lines));
     if(/^package: name='([^']+)'/m.exec(info)?.[1]!==publishers[role][1]) issues.push("package");
@@ -109,7 +193,12 @@ export async function inspectRecordingPair(tools:string,home:string,model:string
   return {scope:"three-source-static-only",matches:checks.every(c=>!c.issues.length),checks};
 }
 
-if(import.meta.main){
+if(import.meta.main && process.argv[2]==="--store"){
+  if(process.argv.length!==6) throw Error("expected --store BUILD_TOOLS HOME_APK STORE_APK");
+  const result=await inspectScreenPair(process.argv[3],process.argv[4],process.argv[5]);
+  console.log(JSON.stringify(result));
+  if(!result.matches) process.exitCode=1;
+}else if(import.meta.main){
   const [tools,home,model,agent]=process.argv.slice(2);
   const result=await inspectRecordingPair(tools,home,model);
   if(agent!==undefined){
