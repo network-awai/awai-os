@@ -9,7 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { seed, type DeviceSeed } from "./device-ops.mts";
 import {
-  DEVICE_PROCEDURE_NAMES, INSTALLER_AUTORUNS, PROCEDURES, REPO_ROOT, classOf, cli, execute, realPort, runFunction, validate,
+  DEVICE_PROCEDURE_NAMES, INSTALLER_AUTORUNS, PROCEDURES, REPO_ROOT, STANDARD_APP_PACKAGES, classOf, cli, execute, realPort, runFunction, validate,
   type ProcedurePort, type Step,
 } from "./device-procedures.mts";
 import { FleetError, Journal, act, main as fleetMain, type Writer } from "./fleet-ops.mts";
@@ -23,8 +23,10 @@ const writer = (): Writer & { dir: string } => {
   const dir = mkdtempSync(path.join(tmpdir(), "device-procedures-"));
   return { journal: new Journal(dir), mirror: async () => "local:test", dir };
 };
-const fakePort = (calls: Step[], out: (s: Step) => string = () => "", scripts: Record<string, string> = {}): ProcedurePort => ({
+const fakePort = (calls: Step[], out: (s: Step) => string = () => "", scripts: Record<string, string> = {}, apkPackages: Record<string, string> = {}): ProcedurePort => ({
   run: (s) => (calls.push(s), { ok: true, status: 0, stdout: out(s), stderr: "" }),
+  mkdir: (p) => (calls.push({ cmd: "mkdir", args: [p] }), { ok: true, detail: p }),
+  apkPackage: (p) => apkPackages[p],
   sha256File: (p) => scripts[p] ?? "a".repeat(64),
   readFile: (p) => (p.endsWith(".sh") ? "# Do not edit; change the fleet file and regenerate.\n" : undefined),
   spawnDetached: (st) => (calls.push(st), { ok: true, pid: 4242, detail: "started pid 4242" }),
@@ -284,4 +286,90 @@ test("installer-diagnostics-verify checks an export with agent.py's own event fi
   const r = runFunction(ctx, "installer-diagnostics-verify", undefined, undefined, { file: bad });
   assert.equal(r.ok, false);
   assert.match(r.results[0].stdout, /events-outside-agent-schema/);
+});
+
+test("generic standard-app procedures: allowlisted local-vm install, status, launch, screenshot and screen record", async () => {
+  const w = writer();
+  const calls: Step[] = [];
+  const sha = "b".repeat(64);
+  const apk = ".agent-output/apps/burauza-debug.apk";
+  const scripts: Record<string, string> = { [apk]: sha };
+  const apkPackages: Record<string, string> = { [apk]: "network.awai.burauza" };
+  const out = (s: Step) => s.args.includes("dumpsys") && s.args.includes("activities")
+    ? "mResumedActivity: ActivityRecord{1 u0 network.awai.burauza/.MainActivity t1}"
+    : s.args.includes("pm") ? "package:/data/app/network.awai.burauza/base.apk" : "";
+  const ctx = { writer: w, port: fakePort(calls, out, scripts, apkPackages), now: () => at(0), history: w.dir };
+
+  const v = await validate(ctx, "standard-app-install", "127.0.0.1:16520", undefined, { app: "burauza", apk, sha256: sha }, { runId: "app-install-1" });
+  assert.equal(v.decision, "allow-validate-only", v.reasons.join(","));
+  assert.equal(v.artifacts[apk], sha);
+  assert.equal(calls.length, 0);
+  const row = w.journal.objects().get("DeviceActionRun")!.get("app-install-1")!;
+  assert.equal(row.actionName, "procedure:standard-app-install");
+  assert.equal(row.state, "validated");
+  await assert.rejects(execute(ctx, "app-install-1", "c".repeat(64), "owner:test"), /validate-receipt-missing-or-stale/);
+  const v2 = await validate(ctx, "standard-app-install", "127.0.0.1:16520", undefined, { app: "burauza", apk, sha256: sha }, { runId: "app-install-2" });
+  scripts[apk] = "d".repeat(64);
+  await assert.rejects(execute(ctx, "app-install-2", v2.receipt, "owner:test"), /validate-receipt-missing-or-stale/);
+  assert.equal(calls.length, 0);
+  scripts[apk] = sha;
+  const v3 = await validate(ctx, "standard-app-install", "127.0.0.1:16520", undefined, { app: "burauza", apk, sha256: sha }, { runId: "app-install-3" });
+  const done = await execute(ctx, "app-install-3", v3.receipt, "owner:test");
+  assert.equal(done.state, "done");
+  assert.deepEqual(calls[0].args, ["-s", "127.0.0.1:16520", "install", "-r", apk]);
+  assert.deepEqual(calls[1].args, ["-s", "127.0.0.1:16520", "shell", "pm", "path", "network.awai.burauza"]);
+  assert.equal(w.journal.objects().get("DeviceActionRun")!.get("app-install-3")!.state, "done");
+
+  const badHash = await validate(ctx, "standard-app-install", "127.0.0.1:16520", undefined, { app: "burauza", apk, sha256: "e".repeat(64) }, { runId: "app-install-4" });
+  assert.match(badHash.reasons.join(","), /artifact-sha256-mismatch/);
+  const outside = await validate(ctx, "standard-app-install", "127.0.0.1:16520", undefined, { app: "burauza", apk: "/tmp/burauza.apk", sha256: sha });
+  assert.match(outside.reasons.join(","), /param:apk/);
+  const unknownApp = await validate(ctx, "standard-app-install", "127.0.0.1:16520", undefined, { app: "evil", apk, sha256: sha });
+  assert.match(unknownApp.reasons.join(","), /param-not-allowed:app=evil/);
+  apkPackages[apk] = "network.awai.kensaku";
+  const wrongPackage = await validate(ctx, "standard-app-install", "127.0.0.1:16520", undefined, { app: "burauza", apk, sha256: sha });
+  assert.match(wrongPackage.reasons.join(","), /apk-package-mismatch:.*:network\.awai\.kensaku/);
+  apkPackages[apk] = "network.awai.burauza";
+  const wrongTarget = await validate(ctx, "standard-app-install", "emulator-5554", undefined, { app: "burauza", apk, sha256: sha });
+  assert.match(wrongTarget.reasons.join(","), /target-class-not-allowed:emulator/);
+
+  const st = runFunction({ port: fakePort(calls), now: () => at(1) }, "standard-app-status", "127.0.0.1:16520", undefined, { app: "burauza" });
+  assert.equal(st.ok, true);
+  assert.deepEqual(calls.at(-4)!.args, ["-s", "127.0.0.1:16520", "shell", "pm", "path", "network.awai.burauza"]);
+  assert.throws(() => runFunction({ port: fakePort([]) }, "standard-app-status", "127.0.0.1:16520", undefined, { app: "other" }), /param-not-allowed:app=other/);
+
+  const launch = await validate(ctx, "standard-app-launch", "127.0.0.1:16520", undefined, { app: "burauza" }, { runId: "app-launch-1" });
+  assert.equal(launch.decision, "allow-validate-only", launch.reasons.join(","));
+  await execute(ctx, "app-launch-1", launch.receipt, "owner:test");
+  assert.deepEqual(calls.at(-1)!.args, ["-s", "127.0.0.1:16520", "shell", "monkey", "-p", "network.awai.burauza", "-c", "android.intent.category.LAUNCHER", "1"]);
+  assert.deepEqual(calls.at(-2)!.args, ["-s", "127.0.0.1:16520", "shell", "pm", "path", "network.awai.burauza"]);
+
+  const shot = await validate(ctx, "standard-app-screenshot", "127.0.0.1:16520", undefined, { app: "burauza", file: "burauza/home.png" }, { runId: "app-shot-1" });
+  assert.equal(shot.decision, "allow-validate-only", shot.reasons.join(","));
+  const shotDone = await execute(ctx, "app-shot-1", shot.receipt, "owner:test");
+  assert.equal(shotDone.state, "done");
+  assert.deepEqual(calls.find((s) => s.stdoutTo)?.args, ["-s", "127.0.0.1:16520", "exec-out", "screencap", "-p"]);
+  assert.equal(calls.find((s) => s.stdoutTo)?.stdoutTo, ".agent-output/burauza/home.png");
+
+  const record = await validate(ctx, "standard-app-screen-record", "127.0.0.1:16520", undefined, { app: "burauza", file: "burauza/flow.mp4", seconds: "5" }, { runId: "app-record-1" });
+  assert.equal(record.decision, "allow-validate-only", record.reasons.join(","));
+  await execute(ctx, "app-record-1", record.receipt, "owner:test");
+  assert.ok(calls.some((s) => s.cmd === "adb" && s.args.includes("screenrecord")));
+  assert.ok(calls.some((s) => s.cmd === "adb" && s.args.includes("pull")));
+  const tooLong = await validate(ctx, "standard-app-screen-record", "127.0.0.1:16520", undefined, { app: "burauza", file: "burauza/flow.mp4", seconds: "31" });
+  assert.match(tooLong.reasons.join(","), /seconds-1-to-30/);
+  assert.equal(Object.keys(STANDARD_APP_PACKAGES).length, 13);
+});
+
+test("the generic app allowlist matches the canonical standard-13 inventory", () => {
+  const gate = readFileSync(path.join(REPO_ROOT, "scripts/check-standard13-react.py"), "utf8");
+  const block = /STANDARD_APPS = \[([^\]]*)\]/.exec(gate)![1];
+  const names = [...block.matchAll(/"([a-z0-9-]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(Object.keys(STANDARD_APP_PACKAGES), names);
+  for (const [name, pkg] of Object.entries(STANDARD_APP_PACKAGES)) assert.equal(pkg, `network.awai.${name}`);
+  for (const name of ["standard-app-install", "standard-app-launch", "standard-app-screenshot", "standard-app-screen-record"]) {
+    assert.deepEqual(PROCEDURES[name].targets, ["local-vm"]);
+  }
+  assert.deepEqual(PROCEDURES["standard-app-status"].targets, ["local-vm"]);
+  assert.equal(PROCEDURES["standard-app-status"].effect, "read-only");
 });

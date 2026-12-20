@@ -20,6 +20,19 @@ const DEVICE = "7735hs-609cbf";
 const T0 = "2026-12-19T06:00:00.000Z";
 const at = (min: number) => new Date(Date.parse(T0) + min * 60_000).toISOString();
 
+function compiledAction(apiName: string): { parameters: Set<string> } | undefined {
+  const compiled = JSON.parse(readFileSync(new URL("./device-ops-ontology.json", import.meta.url), "utf8"));
+  let found: { parameters: Set<string> } | undefined;
+  const walk = (n: unknown): void => {
+    if (found || Array.isArray(n) || !n || typeof n !== "object") return;
+    const meta = (n as { actionType?: { metadata?: { apiName?: string; parameters?: object } } }).actionType?.metadata;
+    if (meta?.apiName === apiName && meta.parameters) found = { parameters: new Set(Object.keys(meta.parameters)) };
+    else Object.values(n).forEach(walk);
+  };
+  walk(compiled);
+  return found;
+}
+
 const writer = (): Writer & { sent: Array<[string, Record<string, unknown>]> } => {
   const sent: Array<[string, Record<string, unknown>]> = [];
   return { journal: new Journal(mkdtempSync(path.join(tmpdir(), "device-ops-"))), mirror: async (a, p) => (sent.push([a, p]), "local:test"), sent };
@@ -669,4 +682,16 @@ test("boot-reports: newest reports of the unit from BOOT_REPORTS, read only (AWA
   assert.equal(bootReports(kv, "7735hs-609cbf", 1).reports.length, 1);
   assert.equal(bootReports({ list: () => [], get: () => undefined }, "7735hs-609cbf").latest, null);
   assert.throws(() => bootReports(kv, "../x"));
+});
+
+test("device procedures include the generic standard-app local-vm install, launch, status and capture set", () => {
+  const source = readFileSync(new URL("./device-ops-ontology.mts", import.meta.url), "utf8");
+  const procedures = JSON.parse(/export const DEVICE_PROCEDURE_NAMES = (\[[^\]]*\])/.exec(source)![1].replace(/,(\s*\])/g, "$1"));
+  for (const name of ["standard-app-status", "standard-app-install", "standard-app-launch", "standard-app-screenshot", "standard-app-screen-record"]) {
+    assert.ok(procedures.includes(name), name);
+  }
+  const run = compiledAction("record-device-action-run");
+  assert.ok(run?.parameters.has("actionName"));
+  assert.ok(run?.parameters.has("mode"));
+  assert.ok(run?.parameters.has("validateReceiptDigest"));
 });

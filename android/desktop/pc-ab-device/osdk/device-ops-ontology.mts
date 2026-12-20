@@ -54,6 +54,7 @@ export const DEVICE_PROCEDURE_NAMES = [
   "accessibility-state",
   "record-audio-state",
   "nearby-probe-log",
+  "standard-app-status",
   "installer-autorun",
   "store-scheduler-instrumentation",
   "store-install-permission",
@@ -65,6 +66,10 @@ export const DEVICE_PROCEDURE_NAMES = [
   "nearby-probe-install",
   "nearby-probe-op",
   "nearby-probe-uninstall",
+  "standard-app-install",
+  "standard-app-launch",
+  "standard-app-screenshot",
+  "standard-app-screen-record",
   "qa-device-run",
   "installer-diagnostics-verify",
   "fleet-server-status",
@@ -198,7 +203,7 @@ export const deviceActionRun = defineObject({
     state: string,
     resultSummary: string,
     evidenceSha256: string,
-    /** JSON: procedure, keys, allowlisted text or a credential reference (never a credential value). */
+    /** JSON: procedure, allowlisted app/file parameters, input artifact digests or a credential reference (never a credential value). */
     parametersJson: string,
     policyVersion: string,
     issueKey: string,
