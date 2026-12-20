@@ -140,6 +140,17 @@ export const saved = defineObject({
     savedAt: { type: "timestamp" }, updateState: string, tabCount: { type: "integer" },
   },
 });
+export const savedMatch = defineObject({
+  apiName:"HomeSavedSearchHit",displayName:"Saved conversation match",pluralDisplayName:"Saved conversation matches",
+  primaryKeyPropertyApiName:"hitId",titlePropertyApiName:"kind",
+  description:"Address of a title (0), turn or tab (1-based) in a saved revision. Unlocked Android search only. No query, snippet, content or access grant.",
+  properties:{hitId:string,savedId:string,revision:string,kind:string,ordinal:{type:"integer"}}
+});
+export const savedMatches = defineLink({
+  apiName:"saved-session-matches",
+  one:{object:saved,metadata:{apiName:"matches"}},
+  toMany:{object:savedMatch,metadata:{apiName:"savedSession"}},manyForeignKeyProperty:"savedId"
+});
 export const reopened = defineLink({
   apiName: "saved-session-reopens",
   one: { object: saved, metadata: { apiName: "reopenedSessions" } },

@@ -2601,3 +2601,100 @@ test("a Store review must match external observations, including the full-screen
     assert.equal(assessStoreReview(p,trace),"fail");
   }
 });
+
+import {requestSavedPage,savedResults,type SearchHost,type SavedResults} from "../src/saved-search.ts";
+import {HomeSavedSearchHit} from "../src/ontology.ts";
+const closedRef={savedId:"70012345-1111-4123-a234-123456789000",revision:"11112345-2222-4123-a234-123456789000"};
+function closedData(){
+  const s=create("prior");
+  s.title="企画";
+  s.turns.push({by:"me",text:"連絡先"},{by:"assistant",text:"詳細は資料です"});
+  s.assets.push({kind:"file",source:"awai://apps",title:"資料.md",body:"excluded",resourceId:"old",sessionId:s.sessionId});
+  s.draft="unsaved";
+  proposeLaunch(s,storeApps[0],storeApps);
+  const rows=["assistant","file"].map((kind,i)=>({...closedRef,kind,ordinal:i?1:2,title:s.title,
+    before:i?"":"詳細は",match:"資料",after:i?".md":"です"}));
+  const raw=JSON.stringify({page:0,count:2,rows});
+  return {raw,rows,results:savedResults(raw,"request","資料",0)!,content:snapshot(s)};
+}
+test("saved lookup sends only addresses through OSDK and rebinds one turn or tab without restoring authority",async()=>{
+  const {results,content,rows}=closedData();
+  const live=create("current");
+  live.draft="unfinished";
+  const before=JSON.stringify(live);
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,
+    new HomeEngine({},[],{savedHits:results.hits.map((h,i)=>({...h,...rows[i]}))}).fetch);
+  const hits=(await client(HomeSavedSearchHit).fetchPage()).data as unknown as typeof results.hits;
+  assert.equal(hits.length,2);
+  assert.doesNotMatch(JSON.stringify(hits),/資料|詳細|企画|excluded|unsaved|\.md/);
+  const opened:string[]=[];
+  const vault={open(id:string,r:string){opened.push(id);return r===closedRef.revision?content:null;}};
+  assert.equal(results.preview(hits[0])?.before,"詳細は");
+  assert.equal(opened.length,0);
+  const turn=results.land(vault,[live],hits[0],"returned")!;
+  assert.equal(turn.location.kind,"assistant");
+  assert.equal(turn.session.turns[turn.location.ordinal-1].text.slice(turn.start,turn.end),"資料");
+  assert.deepEqual(turn.session.saved,closedRef);
+  assert.equal(turn.session.draft,"");
+  assert.equal(turn.session.watching,false);
+  assert.deepEqual(turn.session.steps,[]);
+  assert.equal(turn.session.assets.length,1);
+  assert.deepEqual(opened,[closedRef.savedId]);
+  assert.equal(results.land(vault,[live,turn.session],hits[1],"duplicate"),undefined);
+  assert.equal(opened.length,1);
+  const tab=results.land(vault,[live],hits[1],"other")!;
+  assert.equal(tab.resourceId,"other-r0");
+  assert.equal(tab.session.assets[0].title,"資料.md");
+  assert.equal(JSON.stringify(live),before);
+});
+test("saved search results cannot displace a live edit, pending operation or a stale or locked record",()=>{
+  const {content,results,rows}=closedData(),hit=results.hits[0],s=create("active");
+  let opens=0;
+  const vault={open(){opens++;return content;}};
+  for(const mismatch of [{revision:"legacy"},{kind:"title" as const},{ordinal:5},{hitId:"old"},{savedId:"legacy"}]){
+    assert.equal(results.land(vault,[s],{...hit,...mismatch},"new"),undefined);
+  }
+  s.saved={...closedRef,revision:"changed"};
+  assert.equal(results.land(vault,[s],hit,"new"),undefined);
+  delete s.saved;
+  proposeLaunch(s,storeApps[0],storeApps);
+  assert.equal(results.land(vault,[s],hit,"new"),undefined);
+  assert.equal(opens,0);
+  const active=create("next");
+  for(const raw of [null,"invalid",content.replace("資料です","別です"),content.replace("企画","別名")])
+    assert.equal(results.land({open:()=>raw},[active],hit,"new"),undefined);
+  assert.equal(results.land({open(){throw Error("locked");}},[active],hit,"new"),undefined);
+  for(const values of [[rows[0],rows[0]],[{...rows[0],ordinal:0}],[{...rows[0],kind:"app"}],
+      [{...rows[0],after:"x".repeat(35)}],[{...rows[0],match:"別"}]]){
+    assert.equal(savedResults(JSON.stringify({page:0,count:values.length,rows:values}),"test","資料",0),undefined);
+  }
+});
+test("hide, reset, superseded pages and wrong request IDs suppress saved snippets",()=>{
+  const {raw}=closedData(),s=create("live");
+  s.saved=closedRef;
+  const requests:string[]=[];
+  const host:SearchHost={AwaiSavedSearch:{search(id,query,page,exclude){
+    assert.equal(query,"資料");assert.equal(page,0);assert.equal(exclude,JSON.stringify([closedRef.savedId]));
+    requests.push(id);
+  }}};
+  const seen:(SavedResults|undefined)[]=[];
+  const start=()=>requestSavedPage(host," 資料 ",0,[s],result=>seen.push(result));
+  const cancel=start(),old=host.awaiSavedMatches!;
+  const current=start();
+  old(requests[0],raw);
+  cancel();
+  host.awaiSavedMatches!("other",raw);
+  assert.equal(seen.length,0);
+  host.awaiSavedMatches!(requests[1],raw);
+  assert.equal(seen[0]?.count,2);
+  current();
+  const hide=start(),deliver=host.awaiSavedMatches!;
+  hide();
+  deliver(requests[2],raw);
+  assert.equal(seen.length,1);
+  assert.equal(host.awaiSavedMatches,undefined);
+  start();
+  host.awaiSavedMatches!(requests[3],null);
+  assert.equal(seen.length,2);
+  assert.equal(seen[1],undefined);
+});

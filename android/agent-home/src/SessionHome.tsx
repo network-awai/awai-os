@@ -907,6 +907,15 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         </button>
         <ConversationSearch key={s.sessionId+"-"+page+"-"+menu} items={book.items}
           disabled={busy || !!running || !!pending.length}
+          reopen={(matches,hit)=>{
+            if(!window.AwaiHomeVault || book.items[0]!==s || busy || running || pending.length) return false;
+            const target=matches.land(window.AwaiHomeVault,book.items,hit,"home-"+book.next);
+            if(!target) return false;
+            book.next++;
+            book.items.push(target.session);
+            select(target.session.sessionId,target);
+            return true;
+          }}
           open={target=>select(target.session.sessionId,target)}>
           <div className="ms-history">
             <OsdkProvider client={sessions}>

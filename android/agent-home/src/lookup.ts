@@ -6,7 +6,7 @@ type Candidate={location:Hit;session:Session;item:Turn|Asset|Session;text:string
 export type Landing={session:Session;location:Hit;start:number;end:number;resourceId?:string};
 const fold=(value:string)=>value.normalize("NFKC").toLowerCase();
 const size=12;
-function locked(s:Session){
+export function locked(s:Session){
   return s.steps.some(r=>["pending","executing","launching","awaiting"].includes(r.state));
 }
 

@@ -33,7 +33,7 @@ public final class SessionVault {
         app = context.getApplicationContext();
         file = new AtomicFile(new File(app.getNoBackupFilesDir(), KEY));
     }
-    private boolean unlocked() {
+    boolean unlocked() {
         return app.getSystemService(UserManager.class).isUserUnlocked()
             && !app.getSystemService(KeyguardManager.class).isDeviceLocked();
     }
@@ -187,6 +187,17 @@ public final class SessionVault {
         JSONObject current = entries.getJSONObject(id);
         if (!current.getString("revision").equals(revision)) throw new IllegalStateException();
         return current;
+    }
+
+    // No JavaScript entry point. Release the file lock before matching a
+    // private read-only copy. Opening a hit authenticates its revision again.
+    String search(String term, int page, String openIds) {
+        try {
+            JSONObject entries;
+            synchronized (LOCK) { entries = read(); }
+            String result = SavedMatches.search(entries,term,page,openIds);
+            return unlocked() ? result : null;
+        } catch (Exception unavailable) { return null; }
     }
 
     // Only the saved-list UI reads summaries. No prompt, body, step or grant is returned here.

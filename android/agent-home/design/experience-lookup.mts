@@ -39,4 +39,25 @@ export function assessLookup(rows:readonly LookupTrace[]){
     r.focused===(r.case==="turn" || r.case==="tab") && r.draftKept===true && r.tabsKept===true &&
     [r.vaultReads,r.modelCalls,r.deviceActions,r.privateFields].every(n=>n===0)) ? "pass":"fail";
 }
-if(import.meta.main) console.log(JSON.stringify({retrievalProbes,lookupComparison},null,2));
+// A resume selector does not demonstrate body search. Indexed search alone
+// does not demonstrate a visible jump. Keep separate comparison dimensions.
+const savedAnchors:Observation[]=[
+  {product:"Codex",revision:"0.177.3",environment:"codex resume --help",
+    evidence:"Picker, session name or UUID, --last. No body lookup tested by this command."},
+  {product:"Orca",revision:"1.4.311",environment:"orca search --help",
+    evidence:"Conversation scope searches user and assistant turns. Opening the matching turn was not measured."}
+].map((p):Observation=>({...p,product:p.product as "Orca"|"Codex",scenarioId:"saved-lookup",
+  observedAt:"2026-12-20T01:45:40Z",kind:"reference",outcome:"documented",observationId:"saved-lookup-"+p.product}));
+export const savedLookupComparison=evaluate(savedAnchors).find(r=>r.scenarioId==="saved-lookup")!;
+
+// This checks a synthetic worst-case retrieval probe, not the Android UI.
+// One search still decrypts the catalog, so count restores, not entries read.
+export function assessSavedProbe(p:{
+  sameTitle:number;pages:number;uniqueHits:number;titleMatches:number;sequentialRestores:number;
+  bodyOnlyMatches:number;opened:number;turn:number;excludedMatchCount:number;tabBodyMatchCount:number
+}){
+  return p.sameTitle===15 && p.pages===3 && p.uniqueHits===30 && p.titleMatches===0 &&
+    p.sequentialRestores===15 && p.bodyOnlyMatches===1 && p.opened===1 && p.turn===2 &&
+    p.excludedMatchCount===0 && p.tabBodyMatchCount===0 ? "pass" : "fail";
+}
+if(import.meta.main) console.log(JSON.stringify({retrievalProbes,lookupComparison,savedLookupComparison},null,2));

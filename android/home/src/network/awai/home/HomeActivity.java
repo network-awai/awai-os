@@ -6,6 +6,7 @@ public final class HomeActivity extends network.awai.platform.HostActivity {
     private AccountPreferences preferences;
     private SessionBridge session;
     private AppPages pages;
+    private SavedSearch search;
     private volatile java.util.Map<String,String> sessionDocuments=java.util.Collections.emptyMap();
 
     @Override protected boolean isSessionDocument(android.net.Uri url) {
@@ -37,12 +38,20 @@ public final class HomeActivity extends network.awai.platform.HostActivity {
         view.addJavascriptInterface(session, "AwaiSession");
         pages = new AppPages(this, view, ORIGIN + "/awai/index.html");
         view.addJavascriptInterface(pages, "AwaiAppPages");
-        view.addJavascriptInterface(new SessionVault(this), "AwaiHomeVault");
+        SessionVault vault = new SessionVault(this);
+        view.addJavascriptInterface(vault, "AwaiHomeVault");
+        search = new SavedSearch(vault, view, ORIGIN + "/awai/index.html");
+        view.addJavascriptInterface(search, "AwaiSavedSearch");
     }
     @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
         if (session == null || !session.receive(request, result, data)) super.onActivityResult(request, result, data);
     }
+    @Override protected void onPause() {
+        if (search != null) search.hide();
+        super.onPause();
+    }
     @Override protected void onDestroy() {
+        if (search != null) search.close();
         if (session != null) session.close();
         if (pages != null) pages.close();
         super.onDestroy();

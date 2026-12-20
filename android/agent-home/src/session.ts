@@ -112,6 +112,7 @@ const reportsVisibility=(pkg:string)=>pkg==="network.awai.store" || pkg==="netwo
 export function project(sessions: Session[], ports: Providers = {}) {
   return {
     HomeSessionCapability: sessions.flatMap((s) => capabilities(s, ports)),
+    HomeSavedSearchHit:(ports.savedHits??[]).map(({hitId,savedId,revision,kind,ordinal})=>({hitId,savedId,revision,kind,ordinal})),
     HomeSearchHit:(ports.hits??[]).map(({hitId,sessionId,kind,ordinal})=>({hitId,sessionId,kind,ordinal})),
     HomeSession: sessions.map((s) => ({
       sessionId: s.sessionId,
@@ -741,7 +742,7 @@ export function deviceRequest(s: Session, op: DeviceOperation, input: string, in
   return { id, resolve, record };
 }
 
-export type Providers = { hits?:import("./lookup.ts").Hit[]; planner?:import("./planner.ts").PlannerState; appSupport?:AppSupport; documents?: boolean; route?:Route; launcher?: boolean; pages?: boolean; background?: boolean; screen?:boolean; web?:boolean };
+export type Providers = { savedHits?:import("./saved-search.ts").SavedHit[]; hits?:import("./lookup.ts").Hit[]; planner?:import("./planner.ts").PlannerState; appSupport?:AppSupport; documents?: boolean; route?:Route; launcher?: boolean; pages?: boolean; background?: boolean; screen?:boolean; web?:boolean };
 function capabilities(s: Session, ports: Providers) {
   const rows = [
     ["home", "会話・画面の切り替え", "Awai Home", "local", "local", "webview"],

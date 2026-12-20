@@ -242,6 +242,7 @@
 .ms .ms-find button,.ms .ms-find-count button{inline-size:auto;min-block-size:48px;justify-content:center;font-size:14px;padding-inline:12px}
 .ms .ms-find button{border-radius:13px}
 .ms .ms-find small{margin-block-start:6px}
+.ms .ms-find .ms-find-saved{color:var(--blue);width:100%;margin-block-start:5px;background:var(--tint);padding-inline:6px}
 .ms .ms-find-count{display:flex;align-items:center;justify-content:space-between;gap:4px}
 .ms .ms-find-count button{color:var(--blue)}
 .ms .ms-hit{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin-block:4px;padding:10px 12px;background:var(--paper)}

@@ -478,3 +478,14 @@ test("search reference probes and SDK results alone never stand in for Android n
     assert.notEqual(assessLookup([{...trace[0],...patch},...trace.slice(1)]),"pass");
   }
 });
+
+import {savedLookupComparison,assessSavedProbe} from "../design/experience-lookup.mts";
+test("reference commands and synthetic closed-chat retrieval cannot claim a visible Android restore",()=>{
+  assert.deepEqual(savedLookupComparison.evidence.map(r=>r.product),["Codex","Orca"]);
+  assert.equal(savedLookupComparison.product,"unknown");
+  assert.equal(savedLookupComparison.fixture,"unknown");
+  const sample={sameTitle:15,pages:3,uniqueHits:30,titleMatches:0,sequentialRestores:15,bodyOnlyMatches:1,
+    opened:1,turn:2,excludedMatchCount:0,tabBodyMatchCount:0};
+  assert.equal(assessSavedProbe(sample),"pass");
+  for(const [k,n] of Object.entries(sample)) assert.equal(assessSavedProbe({...sample,[k]:n+1}),"fail");
+});

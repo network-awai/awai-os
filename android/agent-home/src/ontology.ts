@@ -25,6 +25,7 @@ export { HOME_ONTOLOGY_RID };
 export const HomeToolProposal = def("HomeToolProposal", "stepId");
 export const HomeAppTool = def("HomeAppTool", "toolId");
 export const HomePage = def("HomePage", "pageId");
+export const HomeSavedSearchHit = def("HomeSavedSearchHit","hitId");
 export const HomeSearchHit = def("HomeSearchHit","hitId");
 export const HomeSession = def("HomeSession", "sessionId");
 export const HomeSessionResource = def("HomeSessionResource", "resourceId");
