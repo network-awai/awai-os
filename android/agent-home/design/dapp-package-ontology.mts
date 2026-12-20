@@ -220,6 +220,8 @@ export const agentProtocolCapability = defineObject({
     descriptorPath: string,
     /** Bridge-side implementation path; empty until implemented. */
     bridgeModule: string,
+    /** Bridge registration path (apps.json) for an app loaded by the shared bridge; empty when unregistered. */
+    bridgeRegistration: string,
     /** Repository evidence path and, when applicable, pinned source revision. */
     evidencePath: string,
     /** elicitation | app-card | host-managed | none */
@@ -290,6 +292,12 @@ export const agUiMapping = defineObject({
     direction: string,
     /** JSON Schema or a named descriptor schema. */
     payloadSchema: string,
+    /** App operations module this mapping is bound to. */
+    operationsModule: string,
+    /** Bridge-side adapter entrypoint that implements this mapping. */
+    bridgeModule: string,
+    /** Pinned upstream AG-UI specification version. */
+    specVersion: string,
     /** implemented | planned: whether the bridge currently implements this mapping. */
     mappingStatus: string,
     evidencePath: string,
@@ -322,6 +330,12 @@ export const a2UiMapping = defineObject({
     sourceApiName: string,
     /** JSON Schema or a named descriptor schema. */
     payloadSchema: string,
+    /** App operations module this mapping is bound to. */
+    operationsModule: string,
+    /** Bridge-side adapter entrypoint that implements this mapping. */
+    bridgeModule: string,
+    /** Pinned upstream A2UI specification version. */
+    specVersion: string,
     /** implemented | planned: whether the bridge currently implements this mapping. */
     mappingStatus: string,
     evidencePath: string,

@@ -151,7 +151,8 @@
         "apps/yotei/operations/screen.mts",
         "packages/itonami-mcp-app/apps.json",
         "packages/itonami-mcp-app/server.mts"
-      ]
+      ],
+      "bridgeRegistration": "packages/itonami-mcp-app/apps.json"
     },
     {
       "app": "chosei",

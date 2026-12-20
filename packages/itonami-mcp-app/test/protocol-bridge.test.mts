@@ -9,6 +9,7 @@ import {
   createStatusReadAdapter,
   deriveProtocolStatus,
   loadCompatibilityEvidence,
+  loadOperationModules,
   renderCompatibilityMatrix,
   summarizeMatrix,
   validateProtocolRegistry,
@@ -17,10 +18,10 @@ import {
 const here = import.meta.dirname;
 const fixturePath = resolve(here, "../protocol-evidence.json");
 
-test("the pinned standard 13 fixture is complete and derives honest statuses", () => {
+test("the pinned standard 13 fixture is complete and derives honest statuses", async () => {
   const fixture = loadCompatibilityEvidence(fixturePath);
   assert.deepEqual(fixture.apps.map((app) => app.app), [...STANDARD_13]);
-  const registry = buildProtocolRegistry(fixture);
+  const registry = buildProtocolRegistry(fixture, await loadOperationModules(fixture, fixturePath));
   assert.deepEqual(validateProtocolRegistry(registry), []);
   assert.equal(registry.compatibility.length, 13);
 
@@ -44,7 +45,9 @@ test("the pinned standard 13 fixture is complete and derives honest statuses", (
   assert.equal(summary.mcpApp["adapter-ready"], 12);
   assert.equal(summary.agentPlugin.connected, 1);
   assert.equal(summary.agentPlugin.missing, 12);
+  assert.equal(summary.agUi.connected, 0);
   assert.equal(summary.agUi["adapter-ready"], 13);
+  assert.equal(summary.a2ui.connected, 0);
   assert.equal(summary.a2ui["adapter-ready"], 13);
   assert.equal(summary.overall.connected, 1);
   assert.equal(summary.overall["adapter-ready"], 12);
@@ -66,6 +69,71 @@ test("no fake connected status without a bridge or plugin manifests", () => {
   assert.ok(validateProtocolRegistry(registry).some((error) => error.includes("connected agent-plugin without bridge registration: shashin")));
 });
 
+test("a fixture app reaches connected only with operations, bridge registration, and both mappings", () => {
+  const fixture = loadCompatibilityEvidence(fixturePath);
+  const yotei = fixture.apps.find((app) => app.app === "yotei")!;
+  const optedIn = structuredClone(fixture);
+  Object.assign(optedIn.apps.find((app) => app.app === "yotei")!, {
+    bridgeRegistration: "packages/itonami-mcp-app/apps.json",
+    agUiMappingImplemented: true,
+    a2uiMappingImplemented: true,
+  });
+  const module = {
+    app: { appId: yotei.packageId, title: "Fixture" },
+    operations: [
+      { name: "read", readOnly: true, destructive: false, openWorld: false },
+      { name: "write", readOnly: false, destructive: false, openWorld: false },
+    ],
+  };
+  const complete = buildProtocolRegistry(optedIn, { yotei: module });
+  assert.equal(complete.compatibility.find((row) => row.appId === "yotei")?.agUi, "connected");
+  assert.equal(complete.compatibility.find((row) => row.appId === "yotei")?.a2ui, "connected");
+
+  const noRegistration = structuredClone(optedIn);
+  noRegistration.apps.find((app) => app.app === "yotei")!.bridgeRegistration = null;
+  assert.equal(deriveProtocolStatus(noRegistration.apps.find((app) => app.app === "yotei")!, "ag-ui"), "adapter-ready");
+  assert.equal(deriveProtocolStatus(noRegistration.apps.find((app) => app.app === "yotei")!, "a2ui"), "adapter-ready");
+
+  const noOperations = structuredClone(optedIn);
+  noOperations.apps.find((app) => app.app === "yotei")!.operationsModule = null;
+  assert.equal(deriveProtocolStatus(noOperations.apps.find((app) => app.app === "yotei")!, "ag-ui"), "adapter-ready");
+  assert.equal(deriveProtocolStatus(noOperations.apps.find((app) => app.app === "yotei")!, "a2ui"), "adapter-ready");
+
+  const noAgUi = structuredClone(optedIn);
+  noAgUi.apps.find((app) => app.app === "yotei")!.agUiMappingImplemented = false;
+  const noAgUiRegistry = buildProtocolRegistry(noAgUi, { yotei: module });
+  assert.equal(noAgUiRegistry.compatibility.find((row) => row.appId === "yotei")?.agUi, "adapter-ready");
+  assert.equal(noAgUiRegistry.compatibility.find((row) => row.appId === "yotei")?.a2ui, "connected");
+
+  const noA2Ui = structuredClone(optedIn);
+  noA2Ui.apps.find((app) => app.app === "yotei")!.a2uiMappingImplemented = false;
+  const noA2UiRegistry = buildProtocolRegistry(noA2Ui, { yotei: module });
+  assert.equal(noA2UiRegistry.compatibility.find((row) => row.appId === "yotei")?.a2ui, "adapter-ready");
+  assert.equal(noA2UiRegistry.compatibility.find((row) => row.appId === "yotei")?.agUi, "connected");
+});
+
+test("validateProtocolRegistry rejects connected mappings when a bridge entry or implementation is missing", () => {
+  const fixture = loadCompatibilityEvidence(fixturePath);
+  const optedIn = structuredClone(fixture);
+  Object.assign(optedIn.apps.find((app) => app.app === "yotei")!, {
+    bridgeRegistration: "packages/itonami-mcp-app/apps.json",
+    agUiMappingImplemented: true,
+    a2uiMappingImplemented: true,
+  });
+  const registry = buildProtocolRegistry(optedIn, { yotei: {
+    app: { appId: "network.itonami.yotei" },
+    operations: [{ name: "read", readOnly: true, destructive: false, openWorld: false }],
+  } });
+  const yoteiAgUi = registry.agUiMappings.filter((mapping) => mapping.packageId === "network.itonami.yotei");
+  for (const mapping of yoteiAgUi) mapping.mappingStatus = "planned";
+  assert.ok(validateProtocolRegistry(registry).some((error) => error.includes("connected ag-ui without implemented mapping and bridge: yotei")));
+  for (const mapping of yoteiAgUi) mapping.mappingStatus = "implemented";
+  yoteiAgUi[0].mappingStatus = "planned";
+  assert.ok(validateProtocolRegistry(registry).some((error) => error.includes("connected ag-ui without implemented mapping and bridge: yotei")));
+  registry.capabilities.find((capability) => capability.packageId === "network.itonami.yotei" && capability.protocol === "a2ui")!.bridgeModule = "";
+  assert.ok(validateProtocolRegistry(registry).some((error) => error.includes("connected a2ui without implemented mapping and bridge: yotei")));
+});
+
 test("the fixture rejects missing, duplicate, and unknown standard apps", () => {
   const fixture = loadCompatibilityEvidence(fixturePath);
   const missing = structuredClone(fixture);
@@ -81,8 +149,9 @@ test("the fixture rejects missing, duplicate, and unknown standard apps", () => 
   assert.throws(() => buildProtocolRegistry(unknown), /unknown standard app: unknown/);
 });
 
-test("mapping records cover MCP tools, AG-UI, A2UI, and plugin targets", () => {
-  const registry = buildProtocolRegistry(loadCompatibilityEvidence(fixturePath));
+test("mapping records cover MCP tools, AG-UI, A2UI, and plugin targets", async () => {
+  const fixture = loadCompatibilityEvidence(fixturePath);
+  const registry = buildProtocolRegistry(fixture, await loadOperationModules(fixture, fixturePath));
   assert.ok(registry.mcpTools.length >= 1);
   assert.ok(registry.agUiMappings.length >= 1);
   assert.ok(registry.a2UiMappings.length >= 1);
@@ -109,7 +178,8 @@ test("mapping records cover MCP tools, AG-UI, A2UI, and plugin targets", () => {
 });
 
 test("the bridge contract and evidence file are valid JSON and refer to the canonical ontology", () => {
-  const registry = buildProtocolRegistry(loadCompatibilityEvidence(fixturePath));
+  const fixture = loadCompatibilityEvidence(fixturePath);
+  const registry = buildProtocolRegistry(fixture);
   assert.equal(registry.ontologySource, "android/agent-home/design/dapp-package-ontology.mts");
   assert.equal(registry.ontologyCompiled, "android/agent-home/design/dapp-package-ontology.json");
   const ontology = JSON.parse(readFileSync(resolve(here, "../../../android/agent-home/design/dapp-package-ontology.json"), "utf8")).ontology;
@@ -118,10 +188,13 @@ test("the bridge contract and evidence file are valid JSON and refer to the cano
   }
   assert.ok(ontology.linkTypes["package-protocol-capabilities"]);
   assert.ok(ontology.actionTypes["record-protocol-capability"]);
+  assert.equal(registry.protocols.find((protocol) => protocol.protocol === "ag-ui")?.specVersion, "1.0");
+  assert.equal(registry.protocols.find((protocol) => protocol.protocol === "a2ui")?.specVersion, "1.0");
 });
 
 test("a status/read adapter is read-only and reports the same matrix row", async () => {
-  const registry = buildProtocolRegistry(loadCompatibilityEvidence(fixturePath));
+  const fixture = loadCompatibilityEvidence(fixturePath);
+  const registry = buildProtocolRegistry(fixture, await loadOperationModules(fixture, fixturePath));
   const adapter = createStatusReadAdapter(registry, "yotei");
   assert.equal(adapter.readOnly, true);
   assert.equal(adapter.packageId, "network.itonami.yotei");
@@ -136,8 +209,9 @@ test("a status/read adapter is read-only and reports the same matrix row", async
   assert.match(result.content[0].text, /yotei: connected/);
 });
 
-test("the checked-in compatibility matrix has no drift", () => {
-  const registry = buildProtocolRegistry(loadCompatibilityEvidence(fixturePath));
+test("the checked-in compatibility matrix has no drift", async () => {
+  const fixture = loadCompatibilityEvidence(fixturePath);
+  const registry = buildProtocolRegistry(fixture, await loadOperationModules(fixture, fixturePath));
   const checkedIn = readFileSync(resolve(here, "../../../docs/otehon/standard13-protocol-compatibility-matrix-20261220.md"), "utf8");
   assert.equal(checkedIn, renderCompatibilityMatrix(registry));
 });
