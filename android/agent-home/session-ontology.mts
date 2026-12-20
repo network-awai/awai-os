@@ -435,9 +435,10 @@ export const sourceRevisions=defineLink({
 
 export const browserTarget=defineObject({
   apiName:"HomeBrowserTarget",displayName:"Browser target",pluralDisplayName:"Browser targets",
-  description:"Selected session browser and optional one-based document page for local follow-up. Does not attach text or grant access.",
+  description:"Selected session browser and optional one-based document page. Web neighbors identify open tabs visited through links in this live session. Back selects the exact parent and updates the forward branch. No fetch, content, grant or restoration of browsing authority.",
   primaryKeyPropertyApiName:"browserId",titlePropertyApiName:"browserId",
-  properties:{sessionId:textField(),browserId:textField(),page:{type:"integer",nullable:true}},
+  properties:{sessionId:textField(),browserId:textField(),page:{type:"integer",nullable:true},
+    previousBrowserId:{type:"string",nullable:true},nextBrowserId:{type:"string",nullable:true}},
 });
 export const browserTargets=defineLink({
   apiName:"session-browser-targets",

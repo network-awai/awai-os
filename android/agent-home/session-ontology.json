@@ -12478,7 +12478,7 @@
       "HomeBrowserTarget": {
         "objectType": {
           "displayMetadata": {
-            "description": "Selected session browser and optional one-based document page for local follow-up. Does not attach text or grant access.",
+            "description": "Selected session browser and optional one-based document page. Web neighbors identify open tabs visited through links in this live session. Back selects the exact parent and updates the forward branch. No fetch, content, grant or restoration of browsing authority.",
             "displayName": "Browser target",
             "icon": {
               "type": "blueprint",
@@ -12579,6 +12579,66 @@
                 "type": "active",
                 "active": {}
               }
+            },
+            "previousBrowserId": {
+              "apiName": "previousBrowserId",
+              "displayMetadata": {
+                "displayName": "PreviousBrowserId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "nextBrowserId": {
+              "apiName": "nextBrowserId",
+              "displayMetadata": {
+                "displayName": "NextBrowserId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
             }
           },
           "titlePropertyTypeRid": "browserId",
@@ -12610,6 +12670,14 @@
                   "page": {
                     "type": "column",
                     "column": "page"
+                  },
+                  "previousBrowserId": {
+                    "type": "column",
+                    "column": "previousBrowserId"
+                  },
+                  "nextBrowserId": {
+                    "type": "column",
+                    "column": "nextBrowserId"
                   }
                 }
               }

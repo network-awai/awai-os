@@ -1,3 +1,4 @@
+import {isCurrentLink,recordVisit,revisit,webNeighbors} from "./web-history.ts";
 import {resourceTitle, memoSource, checkedRead, revision, memoText, type Origin} from "./revisions.ts";
 import {findReview, type Review} from "./agenda.ts";
 import {observedReviews,observeChoice,observeTurn} from "./reviews.ts";
@@ -435,6 +436,14 @@ export function ask(s: Session, prompt: string, apps: App[], agenda: string[], c
     if (!item) return say("該当するアプリはありません。");
     const ref = browse(s, list, item.appId);
     return say(item.label + " の詳細を開きました。", ref);
+  }
+  if (!chosen && s.assets.some(a=>a.resourceId===s.selected && a.web) &&
+      /^(前の?ページ|次の?ページ|ブラウザに戻)/.test(text)) {
+    const back=/^(前の?ページ(へ|に戻って)?|ブラウザに戻って)[。！!]?$/.test(text);
+    const next=/^次の?ページ(へ|に進んで|を開いて)?[。！!]?$/.test(text);
+    if(!back && !next) return say("「前のページへ」か「次のページへ」と頼んでください。");
+    if(!pageBy(s,back?-1:1)) return say("この会話で移動できるリンク先がありません。");
+    return say("開いていた文書を表示しました。",s.selected);
   }
   if (!chosen && /^(前のページ|ブラウザに戻)/.test(text)) {
     const previous = s.assets.findLast((a) => a.kind === "browser" && a.resourceId !== s.selected);
@@ -1246,6 +1255,13 @@ export function openTurnResource(s:Session,active:Session,index:number) {
 }
 export function pageBy(s: Session, offset: 1 | -1) {
   const selected=s.assets.find(a=>a.sessionId===s.sessionId && a.resourceId===s.selected);
+  if(selected?.web){
+    const destination=revisit(s,selected,offset);
+    if(!destination) return false;
+    s.selected=destination.resourceId;
+    step(s,"browse",destination.source);
+    return true;
+  }
   if (selected?.kind==="file") {
     // A memo points to a specific page even if its tab has since moved.
     // Never guess from the latest tab, re-read a provider or follow a web URL.
@@ -1273,22 +1289,27 @@ function showPage(s:Session,resourceId:string,index:number) {
 import {siteFor, type WebPage} from "./web.ts";
 // One-shot completion is bound to the originating object and tab. A failed
 // operation produces a visible result, never an empty or guessed browser tab.
-export function requestDocument(s:Session,url:string) {
+export function requestDocument(s:Session,url:string,from?:Asset) {
   const site=siteFor(url);
   if (!site) throw Error("Unsupported document");
+  if(from && !isCurrentLink(s,from,url)) throw Error("Stale document link");
+  const source=from?.source;
   const selected=s.selected;
   const record=step(s,"web",url,"pending");
   return (active:Session,page:WebPage|null)=>{
     if (record.state!=="pending") return false;
-    if (active!==s || s.selected!==selected || page?.url!==url) {
-      record.state=active!==s || s.selected!==selected?"expired":"failed";
+    const expired=active!==s || s.selected!==selected || (from && (source!==from.source || !isCurrentLink(s,from,url)));
+    if (expired || page?.url!==url) {
+      record.state=expired?"expired":"failed";
       s.turns.push({by:"assistant",text:record.state==="expired"?"会話やタブが変わったため、表示しませんでした。":
         "ページを取得できませんでした。許可、接続、文書形式をご確認ください。"});
       return false;
     }
     record.state="done";
     const ref=add(s,"browser",page.title,url,page.text);
-    s.assets[s.assets.length-1].web={links:page.links,truncated:page.truncated};
+    const opened=s.assets[s.assets.length-1];
+    opened.web={links:page.links,truncated:page.truncated};
+    if(from) recordVisit(s,from,opened);
     s.turns.push(checkedRead(s,{by:"assistant",text:site.label+" の文書を開きました。",ref}));
     return true;
   };
@@ -1306,7 +1327,7 @@ export function browserTarget(s:Session) {
     if (!Number.isInteger(index) || !page || page.title!==a.title || page.body!==a.body) return;
     return {...ids,page:index+1};
   }
-  return {...ids,page:undefined};
+  return {...ids,page:undefined,...webNeighbors(s,a)};
 }
 export function matchesBrowser(s:Session,target:ReturnType<typeof browserTarget>) {
   const now=browserTarget(s);

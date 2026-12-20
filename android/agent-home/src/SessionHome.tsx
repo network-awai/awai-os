@@ -1,3 +1,4 @@
+import {isCurrentLink} from "./web-history.ts";
 import {stopReachable} from "./stop-control.ts";
 import {firstDifference,revision,resourceTitle} from "./revisions.ts";
 import {startReview, finishReview, type Review} from "./agenda.ts";
@@ -642,9 +643,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   }
   const navigation=useRef<AbortController|null>(null);
   useEffect(()=>()=>{navigation.current?.abort();},[]);
-  async function openDocument(url:string) {
-    if (navigation.current || s!==book.items[0]) return;
-    const finish=requestDocument(s,url);
+  async function openDocument(url:string,linked=false) {
+    if (navigation.current || s!==book.items[0] || (linked && (!asset || !isCurrentLink(s,asset,url)))) return;
+    const finish=requestDocument(s,url,linked?asset:undefined);
     const controller=new AbortController();
     navigation.current=controller;
     const timeout=setTimeout(()=>controller.abort(),90000);
@@ -751,7 +752,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           if (url && book.items[0]===s && s.selected===selected) {
             clearTimeout(timeout);
             delete window.awaiSessionResult;
-            void openDocument(url);
+            void openDocument(url,value.trim().startsWith("LINK "));
             return;
           }
           s.turns.push({by:"assistant",text:"指定の文書やリンクを確認できません。Web の一覧から選んでください。"});
@@ -872,6 +873,20 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     if(reply && document.activeElement===node && !document.hidden && acknowledgeReply(book.items,reply)) refresh();
   },[reading]);
   const panelTitle=useRef<HTMLElement>(null);
+  const webHeading=useRef<HTMLHeadingElement>(null);
+  const focusVisit=useRef<string|undefined>(undefined);
+  function changeWebPage(offset:-1|1){
+    if(busy || s!==book.items[0] || !target || !matchesBrowser(s,target) || !pageBy(s,offset)) return;
+    focusVisit.current=s.selected;
+    refresh();
+  }
+  useLayoutEffect(()=>{
+    if(focusVisit.current && focusVisit.current===asset?.resourceId && asset.web) {
+      webHeading.current?.focus();
+      webHeading.current?.scrollIntoView({block:"nearest"});
+    }
+    focusVisit.current=undefined;
+  },[s,asset]);
   function highlight(text:string) {
     if(!match) return text;
     return <>{text.slice(0,match.start)}<mark tabIndex={-1} className="ms-found">
@@ -1115,7 +1130,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     if (request.kind==="changes") { send(input,undefined,"composer"); return; }
     const {local}=request;
     if (local && !turnAvailable) {
-      beginPlan(s,input); setDraft(""); void openDocument(local);
+      beginPlan(s,input); setDraft(""); void openDocument(local,!/https?:\/\//i.test(input));
     } else if (turnAvailable) {
       beginPlan(s, input);
       plan();
@@ -1717,7 +1732,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   : asset && (
                       <>
                         <small className="ms-uri">{asset.kind==="app" ? tab?.appId : asset.source === changeSource ? "Awai Home · 表示中に確認した変更" : asset.source === "awai://home/agenda-draft" ? "Manimani · 予定の下書き" : asset.source}</small>
-                        <h2>{resourceTitle(s,asset)}</h2>
+                        <h2 ref={webHeading} tabIndex={asset.web?-1:undefined}>{resourceTitle(s,asset)}</h2>
                         {topic && asset.kind!=="app" && asset.body.trim() && (
                           <button type="button" className="ms-save" disabled={busy} onClick={()=>{
                             const item=chooseMaterial(book.items[0],topic,asset);
@@ -1747,11 +1762,20 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                             </button>
                             {asset.web ? (
                               <>
+                                {target && ("previousBrowserId" in target || "nextBrowserId" in target) && (
+                                  <div className="ms-paging" role="group" aria-label="この会話で開いた文書">
+                                    <button type="button" disabled={busy || !("previousBrowserId" in target)}
+                                      onClick={()=>changeWebPage(-1)}>前へ</button>
+                                    <small>開いた文書</small>
+                                    <button type="button" disabled={busy || !("nextBrowserId" in target)}
+                                      onClick={()=>changeWebPage(1)}>次へ</button>
+                                  </div>
+                                )}
                                 {asset.web.links.length>0 && <details className="ms-sites" open key={asset.resourceId}>
                                   <summary>リンク · {asset.web.links.length} 件</summary>
                                   <small>「リンク 1 を開いて」のように頼めます。</small>
                                   <div>{asset.web.links.map((link,i)=><button disabled={busy} key={link.url}
-                                    onClick={()=>void openDocument(link.url)}>
+                                    onClick={()=>void openDocument(link.url,true)}>
                                     {i+1}　{link.title}<small>{link.url}</small>
                                   </button>)}</div>
                                 </details>}
