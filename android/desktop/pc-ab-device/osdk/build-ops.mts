@@ -86,6 +86,8 @@ export const RE = {
 
 /** An APK entry of a target-files tree that stage-target-files may replace. */
 export const APK_ENTRY = /^(SYSTEM(?:\/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)\/(app|priv-app)\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.apk$/;
+/** An etc XML entry of a target-files tree that stage-target-files may install or replace. */
+export const ETC_ENTRY = /^(SYSTEM(?:\/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)\/etc\/(permissions|sysconfig|default-permissions)\/[A-Za-z0-9._-]+\.xml$/;
 /** Values that may never be an Action parameter: key material, vault paths, raw block devices. */
 /** A signing argument (release builds with a keystore are signing Actions, not build recipes). */
 const KEY_ARG = /^--?(keystore|ks|ks-key-alias|key|key-alias|storepass|keypass|store-pass(word)?|key-pass(word)?|sign|signing)(=|$)/i;
@@ -184,7 +186,11 @@ export const SOURCE_BUILD_OVERLAY_STEP = PRELUDE_PY + String.raw`
 SHARED_SOURCE = r"/home/gad/awai-desktop-[0-9a-f]{8}/src"
 HOST_DIRS = ("/usr/bin", "/usr/lib/x86_64-linux-gnu", "/usr/lib/python3/dist-packages")
 LUNCH_BUILD = 'set -e; jobs="$4"; source build/envsetup.sh >/dev/null; lunch "$1" $2 "$3"; shift 4; exec build/soong/soong_ui.bash --make-mode "$jobs" "$@"'
-ALLOWED_TARGETS = ("target-files-package otatools", "Updater sysconfig_awai_updater")
+ALLOWED_TARGETS = (
+    "target-files-package otatools",
+    "Updater sysconfig_awai_updater",
+    "AwaiAgentAccess privapp_allowlist_network.awai.agentaccess.xml hiddenapi_allowlist_network.awai.agentaccess.xml default-permissions_network.awai.agentaccess.xml",
+)
 def rel_ok(r):
     return isinstance(r, str) and re.fullmatch(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*", r) and not {".", ".."} & set(r.split("/"))
 def mnt(*args):
@@ -329,6 +335,38 @@ try:
         out["artifacts"] = artifacts
         if missing:
             out.update({"ok": False, "error": "missing built Updater artifacts: " + ", ".join(missing)})
+    elif rc == 0 and targets_str == "AwaiAgentAccess privapp_allowlist_network.awai.agentaccess.xml hiddenapi_allowlist_network.awai.agentaccess.xml default-permissions_network.awai.agentaccess.xml":
+        out_dir = os.path.join(root, "out")
+        os.makedirs(out_dir, exist_ok=True)
+        want = [
+            ("AwaiAgentAccess-unsigned.apk", os.path.join(merged, a["outDirName"], "soong/.intermediates/packages/apps/AwaiAgentAccess/AwaiAgentAccess/android_common/AwaiAgentAccess-unsigned.apk")),
+            ("AwaiAgentAccess.apk", os.path.join(merged, a["outDirName"], "soong/.intermediates/packages/apps/AwaiAgentAccess/AwaiAgentAccess/android_common/AwaiAgentAccess.apk")),
+        ]
+        for name, rel in (
+            ("privapp_allowlist_network.awai.agentaccess.xml", "target/product/*/system/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml"),
+            ("hiddenapi_allowlist_network.awai.agentaccess.xml", "target/product/*/system/system_ext/etc/sysconfig/hiddenapi_allowlist_network.awai.agentaccess.xml"),
+            ("default-permissions_network.awai.agentaccess.xml", "target/product/*/system/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml"),
+        ):
+            matches = sorted(glob.glob(os.path.join(merged, a["outDirName"], rel)))
+            want.append((name, matches[-1] if matches else os.path.join(merged, a["outDirName"], rel)))
+        artifacts = {}
+        missing = []
+        gad = None if allow_any else __import__("pwd").getpwnam("gad")
+        for name, src_path in want:
+            if not os.path.isfile(src_path):
+                missing.append(name)
+                continue
+            dst_path = os.path.join(out_dir, name)
+            shutil.copyfile(src_path, dst_path)
+            os.chmod(dst_path, 0o644)
+            if gad:
+                os.chown(dst_path, gad.pw_uid, gad.pw_gid)
+            artifacts[name] = {"path": dst_path, "sha256": sha256_file(dst_path), "bytes": os.path.getsize(dst_path)}
+        if gad:
+            os.chown(out_dir, gad.pw_uid, gad.pw_gid)
+        out["artifacts"] = artifacts
+        if missing:
+            out.update({"ok": False, "error": "missing built AwaiAgentAccess artifacts: " + ", ".join(missing)})
     else:
         found = sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/obj/PACKAGING/target_files_intermediates/" + product + "-target_files*.zip")), key=os.path.getmtime)
         if rc == 0 and found:
@@ -353,6 +391,7 @@ except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
 export const STAGE_TARGET_FILES_STEP = PRELUDE_PY + String.raw`
 import stat
 ENTRY = r"(SYSTEM(?:/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)/(app|priv-app)/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.apk"
+ETC_ENTRY = r"(SYSTEM(?:/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)/etc/(permissions|sysconfig|default-permissions)/[A-Za-z0-9._-]+\.xml"
 PROP_KEY = r"ro\.([a-z_]+\.)?build\.(version\.incremental|fingerprint|description|display\.id|date\.utc)"
 PRESERVED_IMAGES = ("boot.img", "vendor_boot.img", "super_empty.img", "unsparse_super_empty.img")
 try:
@@ -371,6 +410,12 @@ try:
             raise ValueError("invalid replacement " + str(r.get("entry")))
         if sha256_file(host_path(r["source"], "replacement source")) != r["sha256"]:
             raise ValueError("replacement digest mismatch: " + r["entry"])
+    etc_files = a.get("etcFiles", [])
+    for e in etc_files:
+        if not re.fullmatch(ETC_ENTRY, e["entry"]) or not re.fullmatch(r"[0-9a-f]{64}", e["sha256"]):
+            raise ValueError("invalid etcFile " + str(e.get("entry")))
+        if sha256_file(host_path(e["source"], "etcFile source")) != e["sha256"]:
+            raise ValueError("etcFile digest mismatch: " + e["entry"])
     images_preserved = []
     if has_tree:
         prev_tree = host_path(a["previousTree"], "previousTree")
@@ -444,6 +489,31 @@ try:
         if sha256_file(dst) != r["sha256"]:
             raise ValueError("copy digest mismatch: " + r["entry"])
         replaced.append({"entry": r["entry"], "before": before, "after": r["sha256"]})
+    etc_installed = []
+    fs_config_path = os.path.join(tree, "META/filesystem_config.txt")
+    for e in etc_files:
+        dst = os.path.join(tree, e["entry"])
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        existed = os.path.lexists(dst)
+        before = sha256_file(dst) if os.path.isfile(dst) else None
+        if existed:
+            os.unlink(dst)
+        shutil.copyfile(e["source"], dst)
+        os.chmod(dst, 0o644)
+        if sha256_file(dst) != e["sha256"]:
+            raise ValueError("etcFile copy digest mismatch: " + e["entry"])
+        head, tail = e["entry"].split("/", 1)
+        fs_path = head.lower() + "/" + tail
+        added = False
+        if os.path.isfile(fs_config_path):
+            content = open(fs_config_path, encoding="utf-8").read()
+            if not any(line.startswith(fs_path + " ") for line in content.splitlines()):
+                if content and not content.endswith("\n"):
+                    content += "\n"
+                content += fs_path + " 0 0 644 capabilities=0x0\n"
+                open(fs_config_path, "w", encoding="utf-8").write(content)
+                added = True
+        etc_installed.append({"entry": e["entry"], "existed": existed, "before": before, "after": e["sha256"], "fsConfigAdded": added})
     incremental = None
     if a.get("incremental"):
         new = a["incremental"]
@@ -508,7 +578,7 @@ try:
                 os.lchown(p, gad.pw_uid, gad.pw_gid)
                 if not os.path.islink(p):
                     os.chmod(p, (os.lstat(p).st_mode & 0o7777) | 0o600)
-    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "symlinks": symlinks, "imagesPreserved": images_preserved, "imagesDropped": images_dropped, "replaced": replaced, "incremental": incremental})
+    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "symlinks": symlinks, "imagesPreserved": images_preserved, "imagesDropped": images_dropped, "replaced": replaced, "etcInstalled": etc_installed, "incremental": incremental})
 except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
@@ -1001,7 +1071,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
       targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
-      targets: { re: /^(target-files-package otatools|Updater sysconfig_awai_updater)$/, default: "target-files-package otatools", doc: "allowlisted Soong targets" },
+      targets: { re: /^(target-files-package otatools|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\.awai\.agentaccess\.xml hiddenapi_allowlist_network\.awai\.agentaccess\.xml default-permissions_network\.awai\.agentaccess\.xml)$/, default: "target-files-package otatools", doc: "allowlisted Soong targets" },
       minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
     },
     impl: {
@@ -1023,6 +1093,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       previousBootSha256: digest("previousTree IMAGES/boot.img SHA-256", false),
       tree: host("new staging tree (must not exist)"),
       replacements: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"PRODUCT/app/X/X.apk","source":"/home/gad/...","sha256":"..."}]' },
+      etcFiles: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/system_ext/etc/default-permissions/X.xml","source":"/home/gad/...","sha256":"..."}]' },
       incremental: { re: /^[0-9]{1,12}$/, doc: "new ro.build.version.incremental (larger than the previous)" },
     },
     impl: {
@@ -1030,7 +1101,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       input: (p) => ({
         previousTargetFiles: p.previousTargetFiles, previousSha256: p.previousSha256,
         previousTree: p.previousTree, previousBootSha256: p.previousBootSha256,
-        tree: p.tree, replacements: JSON.parse(p.replacements), incremental: p.incremental,
+        tree: p.tree, replacements: JSON.parse(p.replacements), etcFiles: JSON.parse(p.etcFiles), incremental: p.incremental,
       }),
     },
     replaces: ["stage1NN.py (per-RC scratch scripts on gad, RC 129-140)"],
@@ -1236,6 +1307,17 @@ export function checkParams(specs: Record<string, ParamSpec>, given: Params): { 
         }
       }
     } catch { reasons.push("invalid-param:replacements"); }
+  }
+  if (params.etcFiles) {
+    try {
+      const files = JSON.parse(params.etcFiles) as Array<Record<string, string>>;
+      if (!Array.isArray(files) || files.length > 32) reasons.push("invalid-param:etcFiles");
+      else for (const e of files) {
+        if (!e || !ETC_ENTRY.test(String(e.entry)) || !RE.hostPath.test(String(e.source)) || !RE.sha256.test(String(e.sha256)) || FORBIDDEN_VALUE.test(String(e.source))) {
+          reasons.push("invalid-param:etcFiles"); break;
+        }
+      }
+    } catch { reasons.push("invalid-param:etcFiles"); }
   }
   return { params, reasons };
 }

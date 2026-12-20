@@ -693,3 +693,77 @@ test("updater-checks suite runs all five plain-JVM Updater policy checks (AWAI-4
     assert.ok(joined.includes(cls), `missing ${cls}`);
   }
 });
+
+test("source-build-overlay accepts AwaiAgentAccess targets and stage-target-files installs etcFiles without duplicating filesystem_config", async () => {
+  const aaTargets = "AwaiAgentAccess privapp_allowlist_network.awai.agentaccess.xml hiddenapi_allowlist_network.awai.agentaccess.xml default-permissions_network.awai.agentaccess.xml";
+  const c = ctx();
+  const base = { lowerSource: "/home/gad/awai-desktop-e0b6e768/src", layerRoot: "/home/gad/github/workspaces/x/layer-aa",
+    lowerLayers: "/home/gad/github/workspaces/a/upper", hide: "vendor/motorola", binds: ".awai-qa-inputs=/home/gad/github/workspaces/a/inputs" };
+  const valOv = await validate(c, "source-build-overlay", { ...base, targets: aaTargets }, { runId: "ov-aa" });
+  assert.equal(valOv.decision, "allow-execute", valOv.reasons.join());
+
+  const dir = mkdtempSync(path.join(tmpdir(), "aa-etc-"));
+  const src = path.join(dir, "src");
+  mkdirSync(path.join(src, "build/soong"), { recursive: true });
+  writeFileSync(path.join(src, "build/soong/soong_ui.bash"), `#!/usr/bin/env python3
+import os, sys
+assert sys.argv[3:] == ${JSON.stringify(aaTargets.split(" "))}, sys.argv
+out = os.environ["OUT_DIR"]
+for rel, body in [
+    ("soong/.intermediates/packages/apps/AwaiAgentAccess/AwaiAgentAccess/android_common/AwaiAgentAccess-unsigned.apk", "aa-u"),
+    ("soong/.intermediates/packages/apps/AwaiAgentAccess/AwaiAgentAccess/android_common/AwaiAgentAccess.apk", "aa-s"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml", "aa-p"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/sysconfig/hiddenapi_allowlist_network.awai.agentaccess.xml", "aa-h"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml", "aa-d"),
+]:
+    full = os.path.join(out, rel); os.makedirs(os.path.dirname(full), exist_ok=True); open(full, "w").write(body)
+`);
+  chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
+  const aaRes = runStep(SOURCE_BUILD_OVERLAY_STEP, {
+    lowerSource: src, lowerLayers: [], layerRoot: path.join(dir, "l-aa"), hide: [], binds: [],
+    product: "lineage_Generic_x86_64_awai_ab", variant: "user", jobs: 4, outDirName: "out_awai_ab",
+    targets: aaTargets, minFreeGiB: 0, stopBelowGiB: 0,
+  });
+  assert.equal(aaRes.ok, true, JSON.stringify(aaRes));
+  assert.equal(((aaRes.artifacts as Record<string, { sha256: string }>)["AwaiAgentAccess-unsigned.apk"]).sha256, hex("aa-u"));
+  assert.equal(((aaRes.artifacts as Record<string, { sha256: string }>)["default-permissions_network.awai.agentaccess.xml"]).sha256, hex("aa-d"));
+
+  const donor = path.join(dir, "donor");
+  mkdirSync(path.join(donor, "SYSTEM/system_ext/etc/permissions"), { recursive: true });
+  mkdirSync(path.join(donor, "META"), { recursive: true });
+  mkdirSync(path.join(donor, "IMAGES"), { recursive: true });
+  writeFileSync(path.join(donor, "IMAGES/boot.img"), "boot");
+  writeFileSync(path.join(donor, "META/misc_info.txt"), "x=1\n");
+  writeFileSync(path.join(donor, "SYSTEM/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml"), "old-priv");
+  writeFileSync(path.join(donor, "META/filesystem_config.txt"), "system/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml 0 0 644 capabilities=0x0");
+  const newDef = path.join(dir, "def.xml");
+  const newPriv = path.join(dir, "priv.xml");
+  writeFileSync(newDef, "def-xml");
+  writeFileSync(newPriv, "new-priv");
+  const staged = runStep(STAGE_TARGET_FILES_STEP, {
+    previousTree: donor, previousBootSha256: hex("boot"), tree: path.join(dir, "staged"),
+    etcFiles: [
+      { entry: "SYSTEM/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml", source: newDef, sha256: hex("def-xml") },
+      { entry: "SYSTEM/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml", source: newPriv, sha256: hex("new-priv") },
+    ],
+  });
+  assert.equal(staged.ok, true, String(staged.error));
+  assert.deepEqual(staged.etcInstalled, [
+    { entry: "SYSTEM/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml", existed: false, before: null, after: hex("def-xml"), fsConfigAdded: true },
+    { entry: "SYSTEM/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml", existed: true, before: hex("old-priv"), after: hex("new-priv"), fsConfigAdded: false },
+  ]);
+  assert.equal(readFileSync(path.join(dir, "staged/SYSTEM/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml"), "utf8"), "def-xml");
+  assert.equal(readFileSync(path.join(dir, "staged/SYSTEM/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml"), "utf8"), "new-priv");
+  const fsCfg = readFileSync(path.join(dir, "staged/META/filesystem_config.txt"), "utf8").trim().split("\n");
+  assert.deepEqual(fsCfg, [
+    "system/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml 0 0 644 capabilities=0x0",
+    "system/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml 0 0 644 capabilities=0x0",
+  ]);
+  const badEtc = await validate(c, "stage-target-files", {
+    previousTree: "/home/gad/github/workspaces/x/donor", previousBootSha256: "a".repeat(64),
+    tree: "/home/gad/github/workspaces/x/new-etc",
+    etcFiles: JSON.stringify([{ entry: "SYSTEM/bin/evil.xml", source: "/home/gad/github/workspaces/x/a.xml", sha256: "b".repeat(64) }]),
+  }, { runId: "etc-bad" });
+  assert.equal(badEtc.decision, "fail-closed-block");
+  assert.ok(badEtc.reasons.includes("invalid-param:etcFiles"), badEtc.reasons.join());
+});
