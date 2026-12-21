@@ -240,6 +240,25 @@ export const PROCEDURES: Record<string, Procedure> = {
       adbS(t, "shell", "cmd", "appops", "get", "network.itonami.app", "RECORD_AUDIO"),
     ],
   },
+  "updater-diagnostics": {
+    effect: "read-only", targets: ANY_ADB,
+    purpose: "Read-only diagnostics of org.lineageos.updater (package state, boot_count, process/exit-info, and full-buffer filtered Updater/DirectBoot/crash logcat)",
+    steps: (_p, t) => [
+      adbS(t, "shell", "pm", "path", "org.lineageos.updater"),
+      adbS(t, "shell", "settings", "get", "global", "boot_count"),
+      adbS(t, "shell", "dumpsys", "activity", "exit-info", "org.lineageos.updater"),
+      adbS(t, "shell", "dumpsys", "activity", "processes", "org.lineageos.updater"),
+      adbS(t, "logcat", "-d", "-s", "AndroidRuntime:E", "AwaiDirectBoot:*", "AwaiBootReport:*", "UpdaterReceiver:*", "UpdatesCheckWorker:*", "WM-DiagnosticsWrkr:*", "WM-WorkerWrapper:*", "WM-SystemJobService:*"),
+    ],
+  },
+  "audio-input-state": {
+    effect: "read-only", targets: ANY_ADB,
+    purpose: "Read-only audio hardware/input device state via audio_flinger and audio_policy (AWAI-4477 microphone presence check)",
+    steps: (_p, t) => [
+      adbS(t, "shell", "dumpsys", "media.audio_flinger"),
+      adbS(t, "shell", "dumpsys", "media.audio_policy"),
+    ],
+  },
   "nearby-probe-log": {
     effect: "read-only", targets: ANY_ADB, purpose: "The nearby probe's AwaiProbe log lines (logcat dump, not a stream)",
     steps: (_p, t) => [adbS(t, "logcat", "-d", "-s", "AwaiProbe:I")],

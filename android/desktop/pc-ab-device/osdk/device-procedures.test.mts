@@ -235,6 +235,14 @@ test("AWAI-4477 acceptance helpers: accessibility and RECORD_AUDIO are fixed Act
   assert.deepEqual(calls[4].args, ["-s", "emulator-5554", "shell", "settings", "get", "secure", "enabled_accessibility_services"]);
   const mic = runFunction({ port: fakePort(calls) }, "record-audio-state", "emulator-5554", undefined, {});
   assert.equal(mic.ok, true);
+  const diag = runFunction({ port: fakePort(calls) }, "updater-diagnostics", "emulator-5554", undefined, {});
+  assert.equal(diag.ok, true);
+  const audioIn = runFunction({ port: fakePort(calls) }, "audio-input-state", "emulator-5554", undefined, {});
+  assert.equal(audioIn.ok, true);
+  const badDiag = await validate(ctx, "updater-diagnostics", "emulator-5554", undefined, {});
+  assert.match(badDiag.reasons.join(","), /read-only-procedure-is-a-function/);
+  const badAudio = await validate(ctx, "audio-input-state", "emulator-5554", undefined, {});
+  assert.match(badAudio.reasons.join(","), /read-only-procedure-is-a-function/);
 });
 
 test("installer-console-diagnostics: a HumanStep with the exact console commands, then the signal, then the agent.py check", async () => {
