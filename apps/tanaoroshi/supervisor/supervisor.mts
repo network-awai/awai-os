@@ -143,6 +143,7 @@ async function freeKiB(p: string): Promise<number | null> {
 /** Fail-closed live re-verification for one candidate, run immediately before unlink. Refuses when the path moved,
   sits on a mount, is open, is git-tracked, or its subtree holds key material or an encrypted archive. */
 export async function reverifyEvidence(e: ev.EvidenceEntry): Promise<{ ok: boolean; why: string }> {
+  if (ev.isHardProtected(e.path)) return { ok: false, why: ev.hardProtectedReason(e.path) ?? 'hard-protected live directory' };
   let st: ReturnType<typeof lstatSync>;
   try { st = lstatSync(e.path); } catch { return { ok: false, why: 'gone' }; }
   if (!st.isFile() && !st.isDirectory()) return { ok: false, why: 'not a file or directory' };
@@ -184,6 +185,7 @@ export async function evidenceClean(roots: string[], maxBytes: number): Promise<
   let spent = 0;
   const candidates = audit.entries.filter((e) => e.safe && e.physicalBytes > 0).sort((a, b) => b.physicalBytes - a.physicalBytes);
   for (const e of candidates) {
+    if (ev.isHardProtected(e.path)) { kept.push({ path: e.path, why: ev.hardProtectedReason(e.path) ?? 'hard-protected live directory', physicalBytes: e.physicalBytes }); continue; }
     if (spent + e.physicalBytes > maxBytes) { kept.push({ path: e.path, why: 'over max-gib budget', physicalBytes: e.physicalBytes }); continue; }
     const sha = e.sha256 ?? (await ev.sha256File(e.path).catch(() => null));
     const before = await freeKiB(e.path);

@@ -61,7 +61,7 @@ On the other hosts the probe calls a folder shipped only when every repository i
 
 ## Never
 
-Unpushed commits, uncommitted or untracked work, key material, evidence (`.agent-output/`), VM images and disks (Lima, Cuttlefish, AVD), model weights, Yataverse CAS blocks and archive catalogs, sessions and agent settings, databases, credentials, user documents, the only copy of anything, a worktree or folder with a running process, the worker slots in gad's `/dev/shm`, Murakumo, Splash or DFlash2 inference and their models, port 8788, or `/Volumes/261201` on jacob (TCC). Never force-push, never `git worktree remove --force`, and never drop a stash another session made unless `safe` shows its tree is in a pushed commit.
+Unpushed commits, uncommitted or untracked work, key material, evidence (`.agent-output/`), VM images and disks (Lima, Cuttlefish, AVD), model weights, Yataverse CAS blocks and archive catalogs, sessions and agent settings, databases, credentials, user documents, the only copy of anything, a worktree or folder with a running process, the worker slots in gad's `/dev/shm`, Murakumo, Splash or DFlash2 inference and their models, port 8788, `~/.Trash` (never empty or clean it), the hard-protected live directories `~/github/workspaces/claude/awai-sign-publish-audit`, `~/github/workspaces/claude/awai-signing-ledger`, `~/github/workspaces/claude/awai-fleet-ops` and `~/github/workspaces/claude/awai-comet-kvm-pilot`, or `/Volumes/261201` on jacob (TCC). Never force-push, never `git worktree remove --force`, and never drop a stash another session made unless `safe` shows its tree is in a pushed commit.
 
 ## Batched GitHub GraphQL triage and the simple 2-branch rule (2026-12-21)
 

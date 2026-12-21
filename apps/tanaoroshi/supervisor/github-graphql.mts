@@ -4,11 +4,12 @@
 // with the HEAD commit (detached or renamed branches). Owned orgs only; anything outside them, a
 // GraphQL error, or a partial response is unknown and fail-closed, never safe.
 import { createHash } from 'node:crypto';
-import { isKeyMaterial, isEncryptedArchive } from './evidence-ontology.mts';
+import { isKeyMaterial, isEncryptedArchive, isHardProtected } from './evidence-ontology.mts';
 export type SimpleRule = 'MERGED_DELETE' | 'UNPUSHED_COMMIT_PUSH_THEN_DELETE' | 'PROTECT';
 /** Owner simplification (2026-12-21): merged deletes, unpushed or unsaved commits and pushes first, then deletes.
  * Secret, encrypted, active, oversized-binary and default-branch cases fail closed to PROTECT. */
 export function simpleRuleOf(v: Verdict, local: { dirtyShortStat: string; changedFiles: { path: string; bytes: number }[]; branch: string; defaultBranch: string; active: boolean; locked: boolean }): { rule: SimpleRule; reason: string } {
+  if (local.changedFiles.some((f) => isHardProtected(f.path))) return { rule: 'PROTECT', reason: 'hard-protected live directory or ~/.Trash' };
   if (local.active || local.locked) return { rule: 'PROTECT', reason: 'active worker or locked worktree' };
   if (local.branch && local.branch === local.defaultBranch) return { rule: 'PROTECT', reason: 'checked out on the default branch' };
   for (const f of local.changedFiles) {
@@ -134,6 +135,7 @@ export function mergeStateOf(c: Candidate, batch: RepoBatch | null): { mergeStat
 
 export type LocalFacts = { dirtyUnique: boolean; buildOnlyIgnored: boolean; keyOrEncryptedOrActive: boolean; headOid: string; branch: string };
 export function verdictOf(c: Candidate, batch: RepoBatch | null, local: LocalFacts): { verdict: Verdict; mergeState: MergeState; reason: string } {
+  if (isHardProtected(c.path)) return { verdict: 'KEY_OR_ENCRYPTED_OR_ACTIVE', mergeState: 'unknown', reason: 'hard-protected live directory or ~/.Trash' };
   if (local.keyOrEncryptedOrActive) return { verdict: 'KEY_OR_ENCRYPTED_OR_ACTIVE', mergeState: 'unknown', reason: 'key material, encrypted archive or active process' };
   if (!isOwnedSlug(c.repoSlug) || !batch) return { verdict: 'GRAPHQL_UNKNOWN_OR_EXTERNAL', mergeState: 'unknown', reason: 'external or unqueried repository' };
   const m = mergeStateOf(c, batch);

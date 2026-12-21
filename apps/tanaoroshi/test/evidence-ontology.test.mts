@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { classifyArtifact, classifyEvidence, dedupeEntries, disposalDesignDecision, evaluateDesignDecision, classifyGate, collectVerdict, isKeyMaterial, isEncryptedArchive, sha256File, DESIGN_CRITERIA, type EvidenceEntry } from '../supervisor/evidence-ontology.mts';
+import { classifyArtifact, classifyEvidence, dedupeEntries, disposalDesignDecision, evaluateDesignDecision, classifyGate, collectVerdict, isKeyMaterial, isEncryptedArchive, isHardProtected, hardProtectedReason, sha256File, DESIGN_CRITERIA, type EvidenceEntry } from '../supervisor/evidence-ontology.mts';
+
+test('hard-protected: ~/.Trash and the four live claude ledgers never classify safe', () => {
+  for (const p of ['~/.Trash', '/Users/a/.Trash/claude/awai-fleet-ops/actions.jsonl', '~/github/workspaces/claude/awai-sign-publish-audit/ledger.jsonl', '/Users/a/github/workspaces/claude/awai-signing-ledger/x.rlib', '~/github/workspaces/claude/awai-fleet-ops/actions.jsonl', '~/github/workspaces/claude/awai-comet-kvm-pilot/comet.mts']) {
+    assert.equal(isHardProtected(p), true, p);
+    const c = classifyEvidence(entry(p, { artifactClass: 'build-output' }), now);
+    assert.deepEqual([c.safe, c.disposalAction], [false, 'protect-key-or-active'], p);
+    assert.equal(classifyArtifact(p).artifactClass, 'key-material', p);
+  }
+  assert.equal(isHardProtected('~/github/workspaces/claude/other-task/lib.rlib'), false);
+  assert.equal(isHardProtected('~/github/workspaces/claude/awai-fleet-ops-backup/x'), false);
+  assert.equal(collectVerdict('~/github/workspaces/claude/awai-fleet-ops/lib.rlib', null, new Set()), 'keep');
+});
 import { scanEvidenceRoot, collectKeep, EVIDENCE_ROOTS } from '../supervisor/supervisor.mts';
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

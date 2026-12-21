@@ -8,6 +8,13 @@ const batch = (o: Partial<RepoBatch> = {}): RepoBatch => ({ slug: 'network-awai/
 const clean = { dirtyUnique: false, buildOnlyIgnored: false, keyOrEncryptedOrActive: false, headOid: oid('a'), branch: 'feat/x' };
 
 test('owned orgs only: hikari-baito-ludo, GFTD and mithril never query', () => {
+test('hard-protected: ~/.Trash and live claude ledgers verdict PROTECT and simple PROTECT', () => {
+  for (const p of ['/Users/a/.Trash/x', '/Users/a/github/workspaces/claude/awai-fleet-ops/actions.jsonl', '/Users/a/github/workspaces/claude/awai-signing-ledger/x']) {
+    assert.equal(verdictOf(cand({ path: p }), batch({ objects: { [oid('a')]: true } }), clean).verdict, 'KEY_OR_ENCRYPTED_OR_ACTIVE', p);
+  }
+  assert.equal(simpleRuleOf('MERGED_CLEAN', { dirtyShortStat: '', changedFiles: [{ path: '/Users/a/.Trash/x', bytes: 1 }], branch: 'feat/x', defaultBranch: 'main', active: false, locked: false }).rule, 'PROTECT');
+  assert.equal(neverCommit('/Users/a/github/workspaces/claude/awai-comet-kvm-pilot/comet.mts', 1) || simpleRuleOf('MERGED_CLEAN', { dirtyShortStat: '', changedFiles: [{ path: '/Users/a/github/workspaces/claude/awai-comet-kvm-pilot/comet.mts', bytes: 1 }], branch: 'feat/x', defaultBranch: 'main', active: false, locked: false }).rule, 'PROTECT');
+});
   assert.equal(isOwnedSlug('network-awai/awai-os'), true);
   assert.equal(isOwnedSlug('cloud-itonami/itonami'), true);
   assert.equal(isOwnedSlug('kotoba-lang/hikari-baito-ludo'), false);

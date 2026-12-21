@@ -21,6 +21,20 @@ export function isKeyMaterial(path: string): boolean {
   return false;
 }
 export function isEncryptedArchive(path: string): boolean { return /\.(age|enc|gpg|asc)$/i.test(path); }
+/** Hard-protected live directories (2026-12-21 urgent handoff, chat 4791e3e7). Never delete, move, clean, or commit-push.
+ * ~/.Trash is never emptied or scanned for removal. The four ~/github/workspaces/claude/* roots below hold
+ * live signing ledgers and fleet state; exact-path match only, so sibling folders stay classifiable. */
+export const HARD_PROTECTED_ROOTS = ['~/.Trash', '~/github/workspaces/claude/awai-sign-publish-audit', '~/github/workspaces/claude/awai-signing-ledger', '~/github/workspaces/claude/awai-fleet-ops', '~/github/workspaces/claude/awai-comet-kvm-pilot'] as const;
+const HARD_PROTECTED_RE = /^~\/(\.Trash|github\/workspaces\/claude\/(awai-sign-publish-audit|awai-signing-ledger|awai-fleet-ops|awai-comet-kvm-pilot))(\/|$)/;
+export function isHardProtected(path: string): boolean {
+  const p = path.replace(/\/$/, '');
+  const tilde = p.replace(/^\/Users\/[^/]+/, '~');
+  return HARD_PROTECTED_RE.test(tilde) || HARD_PROTECTED_RE.test(p);
+}
+export function hardProtectedReason(path: string): string | null {
+  if (!isHardProtected(path)) return null;
+  return path.includes('.Trash') ? 'hard-protected: ~/.Trash is never emptied or cleaned' : 'hard-protected live directory (signing ledger / fleet ops)';
+}
 const BUILD_SUFFIX = /\.(rlib|rmeta|o|a|so|dylib|pdb)$/;
 const BUILD_DIRS = /(^|\/)(target|node_modules|__pycache__|\.pytest_cache|\.wrangler|superseded-build-inputs|\.next|build-work|out)(\/|$)/;
 const VM_SUFFIX = /\.(raw|qcow2|img|vmdk|ext4|btrfs|iso|sparseimage|dmg)$/i;
@@ -37,6 +51,7 @@ export function sourceWorktreeOf(path: string): string | null {
 }
 export function classifyArtifact(path: string): { artifactClass: ArtifactClass; reason: string } {
   const base = path.split('/').pop() ?? path;
+  if (isHardProtected(path)) return { artifactClass: 'key-material', reason: hardProtectedReason(path) ?? 'hard-protected live directory' };
   if (isKeyMaterial(path)) return { artifactClass: 'key-material', reason: 'key material by name' };
   if (CERT_SUFFIX.test(base)) return { artifactClass: 'key-material', reason: 'certificate or public-key material' };
   if (isEncryptedArchive(path)) return { artifactClass: 'encrypted-archive', reason: 'encrypted archive, plaintext unknown' };
@@ -54,6 +69,7 @@ export function classifyArtifact(path: string): { artifactClass: ArtifactClass; 
 export function classifyEvidence(e: EvidenceEntry, nowMs: number): EvidenceEntry {
   const ageDays = (nowMs - e.mtimeMs) / 864e5;
   const done = (disposalAction: DisposalAction, reason: string, safe: boolean): EvidenceEntry => ({ ...e, disposalAction, reason: e.reason ? e.reason + '; ' + reason : reason, safe });
+  if (isHardProtected(e.path)) return done('protect-key-or-active', hardProtectedReason(e.path) ?? 'hard-protected live directory', false);
   if (e.artifactClass === 'key-material') return done('protect-key-or-active', 'key material is never removed by evidence-clean', false);
   if (e.artifactClass === 'encrypted-archive') return done('protect-encrypted-unknown', 'encrypted archive without a verified decrypt or owner decision', false);
   if (e.artifactClass === 'audit-evidence') return done('keep-audit-evidence', 'audit evidence is kept', false);
@@ -185,6 +201,7 @@ export function disposalDesignDecision(observedAt: string): DesignDecision {
 }
 export type CollectVerdict = 'keep' | 'skip-regenerable' | 'skip-duplicate';
 export function collectVerdict(path: string, sha256: string | null, heldHashes: ReadonlySet<string>): CollectVerdict {
+  if (isHardProtected(path)) return 'keep';
   if (sha256 && heldHashes.has(sha256)) return 'skip-duplicate';
   if (classifyArtifact(path).artifactClass === 'build-output') return 'skip-regenerable';
   return 'keep';
