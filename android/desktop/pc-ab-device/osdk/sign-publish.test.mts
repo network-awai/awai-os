@@ -694,8 +694,8 @@ test("customer feed: validateCustomerIndex passes on committed index and fails c
 
   const ok = validateCustomerIndex(REPO_ROOT);
   assert.deepEqual(ok.reasons, []);
-  assert.deepEqual(ok.keys, ["Generic_x86_64/1796450143", "Generic_x86_64/1796450145"]);
-  assert.deepEqual(ok.offeredBuilds, ["1796450145"]);
+  assert.deepEqual(ok.keys, ["Generic_x86_64/1796450143", "Generic_x86_64/1796450145", "Generic_x86_64/1796450146"]);
+  assert.deepEqual(ok.offeredBuilds, ["1796450145", "1796450146"]);
 
   const baseIdx = JSON.parse(readFileSync(join(REPO_ROOT, CUSTOMER.files[0]), "utf8")) as Record<string, Record<string, unknown>[]>;
   const validOffer = baseIdx["Generic_x86_64/1796450143"][0];
@@ -793,7 +793,7 @@ test("deploy-feed-worker: customer feed change requires customerChange=true and 
   const withFlag = await validate(repoCtx, "deploy-feed-worker", { build: "1796450145", since: baseRev, workerChange: "true", customerChange: "true" });
   assert.equal(withFlag.decision, "allow-validate-only", withFlag.reasons.join());
   assert.equal(withFlag.requiresOwner, true);
-  assert.deepEqual(withFlag.facts.customerKeys, ["Generic_x86_64/1796450143", "Generic_x86_64/1796450145"]);
+  assert.deepEqual(withFlag.facts.customerKeys, ["Generic_x86_64/1796450143", "Generic_x86_64/1796450145", "Generic_x86_64/1796450146"]);
   await assert.rejects(execute(repoCtx, withFlag.runId, withFlag.receipt), /owner-approval-ref-required/);
 });
 
