@@ -56,6 +56,7 @@ export const DEVICE_ACTION_NAMES = [
   "comet-wake", "comet-key", "comet-type", "adb-key", "adb-type", "unlock-device", "enable-wireless-debugging", "adb-pair-from-comet",
   "updater-install", "updater-reboot", "verify-agent-access-pairing", "verify-agent-access-lease-window",
   "enroll-controller", "forget-enrolled-controller", "install-updater-apk", "uninstall-updater-update",
+  "uninstall-legacy-osdk-app",
 ] as const;
 export type DeviceActionName = (typeof DEVICE_ACTION_NAMES)[number];
 export const DEVICE_FUNCTION_NAMES = [
@@ -213,6 +214,7 @@ export type ActionParams = {
   allowLeaseWindow?: boolean; approvalRef?: string; stopAfterVerify?: boolean;
   triggerKey?: string;
   allowEnrollController?: boolean; controllerId?: string; keyFingerprintSha256?: string; expiresHours?: number;
+  packageName?: string;
 };
 
 type Spec = {
@@ -321,6 +323,8 @@ export const DEVICE_ACTIONS: Record<DeviceActionName, Spec> = {
   // Option A recovery (AWAI-4332): replace org.lineageos.updater in-place with a verified higher-versionCode platform APK, or remove its /data overlay.
   "install-updater-apk": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "idle", otaWindow: "any" },
   "uninstall-updater-update": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "idle", otaWindow: "any" },
+  // Owner-approved (orca:item:1473#e25388) removal of the 4 retired /data/app *.osdk packages only.
+  "uninstall-legacy-osdk-app": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "idle", otaWindow: "any" },
 };
 
 // ------------------------------------------------------------------------------------------------ Functions
@@ -482,7 +486,17 @@ export function validateAction(
   } else if (params.apk !== undefined || params.apkSha256 !== undefined || params.expectedCertSha256 !== undefined || params.ledgerPath !== undefined) {
     reasons.push("updater-apk-params-not-allowed");
   }
-  const requiresOwner = action === "verify-agent-access-lease-window" || action === "enroll-controller";
+  const requiresOwner = action === "verify-agent-access-lease-window" || action === "enroll-controller" || action === "uninstall-legacy-osdk-app";
+  if (action === "uninstall-legacy-osdk-app") {
+    if (!params.packageName || !(LEGACY_OSDK_PACKAGES as readonly string[]).includes(params.packageName)) {
+      reasons.push(`legacy-osdk-package-not-allowed:${params.packageName ?? ""}`);
+    }
+    if (typeof params.approvalRef !== "string" || !params.approvalRef.trim() || !RE.text.test(params.approvalRef.trim())) {
+      reasons.push("owner-approval-ref-required");
+    }
+  } else if (params.packageName !== undefined) {
+    reasons.push("package-name-not-allowed");
+  }
   if (action === "verify-agent-access-lease-window") {
     if (params.allowLeaseWindow !== true) reasons.push("allow-lease-window-required");
     if (typeof params.approvalRef !== "string" || !params.approvalRef.trim() || !RE.text.test(params.approvalRef.trim())) {
@@ -515,7 +529,7 @@ export function validateAction(
   } else if (params.allowEnrollController !== undefined || params.controllerId !== undefined || params.keyFingerprintSha256 !== undefined || params.expiresHours !== undefined) {
     reasons.push("enroll-controller-params-not-allowed");
   }
-  if (action !== "verify-agent-access-lease-window" && action !== "enroll-controller" && params.approvalRef !== undefined) {
+  if (action !== "verify-agent-access-lease-window" && action !== "enroll-controller" && action !== "uninstall-legacy-osdk-app" && params.approvalRef !== undefined) {
     reasons.push("approval-ref-not-allowed");
   }
   if (spec.updateEngine === "idle" && f.updateEngineStatus !== "UPDATE_STATUS_IDLE") reasons.push(`update-engine-not-idle:${f.updateEngineStatus}`);
@@ -524,7 +538,7 @@ export function validateAction(
   }
   if (spec.otaWindow === "open" && f.otaWindowOpen !== true) reasons.push(`ota-window-not-open:${f.otaWindowOpen}`);
   // The Updater's WorkManager schedule lives in credential-encrypted storage: before the first unlock it has no job to run.
-  if ((action === "trigger-ota-check" || action === "updater-install" || action === "updater-reboot" || action === "verify-agent-access-pairing" || action === "verify-agent-access-lease-window" || action === "install-updater-apk" || action === "uninstall-updater-update") && f.userState !== "RUNNING_UNLOCKED") reasons.push(`user-not-unlocked:${f.userState}`);
+  if ((action === "trigger-ota-check" || action === "updater-install" || action === "updater-reboot" || action === "verify-agent-access-pairing" || action === "verify-agent-access-lease-window" || action === "install-updater-apk" || action === "uninstall-updater-update" || action === "uninstall-legacy-osdk-app") && f.userState !== "RUNNING_UNLOCKED") reasons.push(`user-not-unlocked:${f.userState}`);
   if (spec.fleetKind && !RE.id.test(f.unitId)) reasons.push("no-fleet-unit");
   reasons.push(...extraReasons);
 
@@ -625,6 +639,10 @@ export type DevicePort = {
   installUpdaterApk(endpoint: string, apkPath: string): { ok: boolean; detail: string };
   /** Remove /data updates for org.lineageos.updater via `pm uninstall-system-updates org.lineageos.updater`. */
   uninstallUpdaterUpdate(endpoint: string): { ok: boolean; exitCode?: number; detail: string };
+  /** Inspect one allowlisted legacy /data/app *.osdk package via `pm list packages -f <pkg>`. */
+  legacyOsdkPackageInfo(endpoint: string, packageName: LegacyOsdkPackage): LegacyOsdkPackageInfo;
+  /** Uninstall one allowlisted legacy /data/app *.osdk package via `adb uninstall <pkg>`. */
+  uninstallLegacyOsdkApp(endpoint: string, packageName: LegacyOsdkPackage): { ok: boolean; detail: string };
   /** Read-only ADR-0093-safe ScreenNavigationService binding, hierarchy counts/packages, and permission audit (AWAI-4477). */
   screenNavState(endpoint: string): ScreenNavState;
   /** Pair with a device via `adb pair <endpoint>` reading the 6-digit code from stdin only (ADR-0093). */
@@ -648,6 +666,35 @@ export type InstalledUpdaterInfo = {
 
 /** The Awai OS platform APK signer certificate SHA-256 used for org.lineageos.updater (AWAI-4332). */
 export const UPDATER_PLATFORM_CERT_SHA256 = "f4387023c0e9c3bac91e0d74ae8b9ee72f9b84a6173011030bfe2aea634ac819";
+
+/** Owner-approved (orca:item:1473#e25388) legacy /data/app *.osdk packages eligible for removal. */
+export const LEGACY_OSDK_PACKAGES = [
+  "network.awai.gaka.osdk",
+  "network.awai.murakumo.osdk",
+  "network.itonami.app.osdk",
+  "network.itonami.dougaka.osdk",
+] as const;
+export type LegacyOsdkPackage = (typeof LEGACY_OSDK_PACKAGES)[number];
+export type LegacyOsdkPackageInfo = {
+  ok: boolean;
+  packageName: LegacyOsdkPackage;
+  installed: boolean;
+  apkPath?: string;
+  isDataApp: boolean;
+  detail: string;
+};
+
+/** Parses `pm list packages -f <pkg>` using exact package-name equality only. */
+export function parseLegacyOsdkPackageList(output: string, packageName: LegacyOsdkPackage): Omit<LegacyOsdkPackageInfo, "ok" | "detail"> {
+  for (const raw of output.split(/\r?\n/)) {
+    const m = /^package:(.+)=([^=\s]+)$/.exec(raw.trim());
+    if (m && m[2] === packageName) {
+      const apkPath = m[1];
+      return { packageName, installed: true, apkPath, isDataApp: apkPath.startsWith("/data/app/") };
+    }
+  }
+  return { packageName, installed: false, isDataApp: false };
+}
 
 
 export type Readback = {
@@ -1840,6 +1887,35 @@ export const adbPort: DevicePort = {
       };
     }
   },
+  legacyOsdkPackageInfo(endpoint, packageName) {
+    if (!RE.endpoint.test(endpoint) || !(LEGACY_OSDK_PACKAGES as readonly string[]).includes(packageName)) {
+      return { ok: false, packageName, installed: false, isDataApp: false, detail: "endpoint-or-package-not-allowed" };
+    }
+    try {
+      const out = adb(["-s", endpoint, "shell", "pm", "list", "packages", "-f", packageName], 30_000);
+      const parsed = parseLegacyOsdkPackageList(out, packageName);
+      return {
+        ok: true,
+        ...parsed,
+        detail: parsed.installed ? `${packageName} at ${parsed.apkPath} (isDataApp=${parsed.isDataApp})` : `${packageName} absent`,
+      };
+    } catch (e) {
+      return { ok: false, packageName, installed: false, isDataApp: false, detail: `legacy-osdk-inspect-failed:${(e as Error).message.slice(0, 200)}` };
+    }
+  },
+  uninstallLegacyOsdkApp(endpoint, packageName) {
+    if (!RE.endpoint.test(endpoint) || !(LEGACY_OSDK_PACKAGES as readonly string[]).includes(packageName)) {
+      return { ok: false, detail: "endpoint-or-package-not-allowed" };
+    }
+    try {
+      const out = adb(["-s", endpoint, "uninstall", packageName], 60_000).trim();
+      return { ok: /\bSuccess\b/.test(out), detail: out.slice(0, 200) };
+    } catch (e) {
+      const err = e as { stdout?: string; stderr?: string; message?: string };
+      const msg = String(err.stderr || err.stdout || err.message || "").trim().slice(0, 200);
+      return { ok: false, detail: `adb-uninstall-failed:${msg}` };
+    }
+  },
   screenNavState(endpoint) {
     const emptyAudit: PackagePermissionAudit = { installed: false, postNotificationsRequested: false };
     if (!RE.endpoint.test(endpoint)) {
@@ -1996,7 +2072,31 @@ export type DeviceOpsContext = {
   ocrLines?: (filePath: string) => string[];
 };
 
-type UpdaterPreflight = { reasons: string[]; bound?: Record<string, unknown>; local?: LocalApkInfo; installed?: InstalledUpdaterInfo; ledgerLine?: number };
+type UpdaterPreflight = { reasons: string[]; bound?: Record<string, unknown>; local?: LocalApkInfo; installed?: InstalledUpdaterInfo; ledgerLine?: number; legacyInfo?: LegacyOsdkPackageInfo };
+
+function legacyOsdkPreflight(ctx: DeviceOpsContext, facts: DeviceFacts, params: ActionParams): UpdaterPreflight {
+  if (!params.packageName || !(LEGACY_OSDK_PACKAGES as readonly string[]).includes(params.packageName)) {
+    return { reasons: [`legacy-osdk-package-not-allowed:${params.packageName ?? ""}`] };
+  }
+  const pkg = params.packageName as LegacyOsdkPackage;
+  let endpoint: string;
+  try { endpoint = endpointOf(facts, ["wired-adb", "wifi-adb"]); } catch { return { reasons: ["no-confirmed-adb-endpoint"] }; }
+  const info = ctx.port.legacyOsdkPackageInfo(endpoint, pkg);
+  if (!info.ok) return { reasons: [`legacy-osdk-inspect-failed:${info.detail}`], legacyInfo: info };
+  if (info.installed && !info.isDataApp) {
+    return { reasons: [`legacy-osdk-not-data-app:${info.apkPath ?? "unknown"}`], legacyInfo: info };
+  }
+  return {
+    reasons: [],
+    legacyInfo: info,
+    bound: {
+      packageName: info.packageName,
+      installed: info.installed,
+      apkPath: info.apkPath ?? null,
+      isDataApp: info.isDataApp,
+    },
+  };
+}
 
 function updaterActionPreflight(ctx: DeviceOpsContext, action: string, facts: DeviceFacts, params: ActionParams): UpdaterPreflight {
   if (action !== "install-updater-apk" && action !== "uninstall-updater-update") return { reasons: [] };
@@ -2069,7 +2169,9 @@ export async function validate(ctx: DeviceOpsContext, action: string, deviceId: 
   const base = validateAction(action, runId, facts, now, "VALIDATE_ONLY", undefined, params);
   const pf = (action === "install-updater-apk" || action === "uninstall-updater-update") && !base.reasons.length
     ? updaterActionPreflight(ctx, action, facts, params)
-    : undefined;
+    : action === "uninstall-legacy-osdk-app" && !base.reasons.length
+      ? legacyOsdkPreflight(ctx, facts, params)
+      : undefined;
   const v = pf ? validateAction(action, runId, facts, now, "VALIDATE_ONLY", undefined, params, pf.reasons, pf.bound) : base;
   await act(ctx.writer, "record-device-action-run", {
     parametersJson: JSON.stringify(params),
@@ -2098,8 +2200,10 @@ export async function execute(ctx: DeviceOpsContext, runId: string, receipt: str
   const base = validateAction(action, runId, facts, now, "VALIDATE_ONLY", undefined, params);
   const pf = (action === "install-updater-apk" || action === "uninstall-updater-update") && !base.reasons.length
     ? updaterActionPreflight(ctx, action, facts, params)
-    : undefined;
-  const extraReasons = (action === "verify-agent-access-lease-window" || action === "enroll-controller") && params.approvalRef && approvalRef !== params.approvalRef
+    : action === "uninstall-legacy-osdk-app" && !base.reasons.length
+      ? legacyOsdkPreflight(ctx, facts, params)
+      : undefined;
+  const extraReasons = (action === "verify-agent-access-lease-window" || action === "enroll-controller" || action === "uninstall-legacy-osdk-app") && params.approvalRef && approvalRef !== params.approvalRef
     ? ["approval-ref-mismatch"]
     : [];
   const v = pf
@@ -2278,6 +2382,33 @@ async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: Devic
           ? `uninstall-updater-update: ${UPDATER_PACKAGE} vc ${before.versionCode} -> ${after.versionCode} at ${after.apkPath}${toleratedNonZeroExit ? " (tolerated non-zero pm exit; post-state verified)" : ""}`
           : `uninstall-updater-update failed: uninstall=${r.detail} after=${after.detail}${!certConsistent ? " cert-mismatch" : ""}`,
         evidence: { uninstall: r, before, after, toleratedNonZeroExit, certConsistent },
+      };
+    }
+    case "uninstall-legacy-osdk-app": {
+      const endpoint = endpointOf(f, ["wired-adb", "wifi-adb"]);
+      if (!params.packageName || !(LEGACY_OSDK_PACKAGES as readonly string[]).includes(params.packageName)) {
+        return { ok: false, summary: `uninstall-legacy-osdk-app: package not allowed (${params.packageName ?? ""})`, evidence: {} };
+      }
+      const pkg = params.packageName as LegacyOsdkPackage;
+      const before = pf?.legacyInfo ?? ctx.port.legacyOsdkPackageInfo(endpoint, pkg);
+      if (!before.ok) {
+        return { ok: false, summary: `uninstall-legacy-osdk-app: inspect failed (${before.detail})`, evidence: { packageName: pkg, approvalRef, before } };
+      }
+      if (!before.installed) {
+        return { ok: true, summary: `uninstall-legacy-osdk-app: ${pkg} already absent`, evidence: { packageName: pkg, approvalRef, alreadyAbsent: true, before } };
+      }
+      if (!before.isDataApp) {
+        return { ok: false, summary: `uninstall-legacy-osdk-app: refused non-/data/app path (${before.apkPath ?? "unknown"})`, evidence: { packageName: pkg, approvalRef, before } };
+      }
+      const r = ctx.port.uninstallLegacyOsdkApp(endpoint, pkg);
+      const after = ctx.port.legacyOsdkPackageInfo(endpoint, pkg);
+      const ok = r.ok && after.ok && !after.installed;
+      return {
+        ok,
+        summary: ok
+          ? `uninstall-legacy-osdk-app: ${pkg} removed from ${before.apkPath} (approval=${approvalRef})`
+          : `uninstall-legacy-osdk-app failed: ${pkg} uninstall=${r.detail} after=${after.detail}`,
+        evidence: { packageName: pkg, approvalRef, uninstall: r, before, after },
       };
     }
     case "trigger-ota-check": {
@@ -3434,6 +3565,7 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
       if (flags["controller-id"] !== undefined) params.controllerId = flags["controller-id"];
       if (flags["key-fingerprint-sha256"] !== undefined) params.keyFingerprintSha256 = flags["key-fingerprint-sha256"];
       if (flags["expires-hours"] !== undefined) params.expiresHours = /^\d{1,4}$/.test(flags["expires-hours"]) ? Number(flags["expires-hours"]) : -1;
+      if (flags.package !== undefined) params.packageName = flags.package;
       return validate(ctx, id(flags.action, "--action"), id(flags.device, "--device"), { issueKey: flags.issue, runId: flags.run, params });
     }
     case "execute": return execute(ctx, id(flags.run, "--run"), String(flags.receipt ?? ""), String(flags.approval ?? ""));

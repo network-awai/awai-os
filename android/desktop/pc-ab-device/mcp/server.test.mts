@@ -101,6 +101,8 @@ function makeFakeDeps(writer: { journal: Journal; mirror: () => Promise<void> })
     updaterPackageInfo: () => ({ ok: false, installed: false, isUpdatedSystemApp: false, defaultToDeviceProtectedStorage: false, detail: "mock" }),
     installUpdaterApk: () => ({ ok: false, detail: "mock" }),
     uninstallUpdaterUpdate: () => ({ ok: false, detail: "mock" }),
+    legacyOsdkPackageInfo: () => ({ ok: true, packageName: "network.awai.gaka.osdk", installed: false, isDataApp: false, detail: "mock" }),
+    uninstallLegacyOsdkApp: () => ({ ok: false, detail: "mock" }),
   };
 
   const fakeProcPort = {
