@@ -33,6 +33,16 @@ DYNAMIC_MOUNT = "services/generic_init/dynamic_mount_handler.cpp"
 USERDATA_GROW = PC_AB / "userdata-grow"
 USERDATA_GROW_FILES = ["Android.bp", "awai_userdata_grow.c", "awai_userdata_grow.rc", "sepolicy/awai_userdata_grow.te",
                        "sepolicy/file_contexts", "sepolicy/property_contexts"]
+# AWAI-3595: wagara mon launcher icon RRO overlays for RC 146+.
+WAGARA_OVERLAYS = PC_AB / "wagara-icon-overlays"
+
+
+def wagara_overlay_files():
+    files = ["wagara-icon-overlays.mk"]
+    for p in sorted((WAGARA_OVERLAYS / "rro").rglob("*")):
+        if p.is_file():
+            files.append(p.relative_to(WAGARA_OVERLAYS).as_posix())
+    return files
 
 
 def git(repo, *args):
@@ -118,8 +128,9 @@ def changes(source, config, action, ota_layout, standard_apps=False, update_inst
     product_list = original(device, GENERIC, products)
     product_file = device / f"Generic_x86_64/{PRODUCT}.mk"
     grow = f"{DEVICE}/awai-userdata-grow"
+    wagara = f"{DEVICE}/awai-wagara-icon-overlays"
     board_extra = f"BOARD_VENDOR_SEPOLICY_DIRS += {grow}/sepolicy\n"
-    product_extra = "PRODUCT_PACKAGES += awai_userdata_grow\n"
+    product_extra = f"PRODUCT_PACKAGES += awai_userdata_grow\ninclude {wagara}/wagara-icon-overlays.mk\n"
     if ota_layout:
         board_extra += f"include {fragments}/dynamic-super-board.mk\n"
         product_extra += f"include {fragments}/dynamic-super-product.mk\n"
@@ -177,6 +188,9 @@ PRODUCT_DEVICE := Generic_x86_64
 
     for name in USERDATA_GROW_FILES:
         yield device / "awai-userdata-grow" / name, None, (USERDATA_GROW / name).read_bytes()
+
+    for name in wagara_overlay_files():
+        yield device / "awai-wagara-icon-overlays" / name, None, (WAGARA_OVERLAYS / name).read_bytes()
 
     policy = device / "awai-ab" / "sepolicy"
     gpu_identity = (HERE / "sepolicy/awai_gpu_identity.te").read_bytes() if gpu_labels is not None else None

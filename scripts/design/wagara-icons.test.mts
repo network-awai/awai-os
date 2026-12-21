@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import {
@@ -250,4 +250,52 @@ test("standalone contact sheet HTML renders all 29 apps with zero external CDNs"
   assert.ok(html.includes("Circle"));
   assert.ok(html.includes("Squircle"));
   assert.ok(html.includes("Dark + 24"));
+});
+
+test("virtio-common patch, apply.py, fleet-builders.mts, and stage-build-candidate.py wire all 14 RROs with zero collisions or privapp permissions", () => {
+  const index = JSON.parse(readFileSync(RRO_INDEX_PATH, "utf8"));
+  const manifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
+  const appPackages = new Set<string>(manifest.apps.map((a: { packageName: string }) => a.packageName));
+  for (const ov of index.overlays) {
+    assert.ok(!appPackages.has(ov.overlayPackage), `overlayPackage collides with app: ${ov.overlayPackage}`);
+    assert.ok(ov.overlayPackage.startsWith("network.awai.overlay.wagara."), `unexpected prefix: ${ov.overlayPackage}`);
+    const manifestXml = readFileSync(path.join(REPO_ROOT, ov.moduleDir, "AndroidManifest.xml"), "utf8");
+    assert.ok(!/<uses-permission\b/i.test(manifestXml), `${ov.moduleName} must request zero permissions`);
+    assert.ok(manifestXml.includes('android:hasCode="false"'), `${ov.moduleName} must set hasCode=false`);
+  }
+
+  const patchPath = path.join(REPO_ROOT, "android/desktop/pc-ab-device/patches/virtio-common-awai-wagara-icon-overlays.patch");
+  const patchText = readFileSync(patchPath, "utf8");
+  const addedFiles = new Map<string, string>();
+  for (const block of patchText.split(/^diff --git /m).slice(1)) {
+    if (!block.includes("\nnew file mode")) continue;
+    const m = /^\+\+\+ b\/(.+)$/m.exec(block);
+    assert.ok(m, "missing +++ b/ header");
+    const body = block.split("\n@@", 2)[1].split("\n", 2)[1] ?? "";
+    const content = block.slice(block.indexOf("\n@@") + 1).split("\n").slice(1).filter((l) => l.startsWith("+")).map((l) => l.slice(1)).join("\n") + "\n";
+    assert.ok(body !== undefined);
+    addedFiles.set(m[1], content);
+  }
+  const expectedFiles = new Map<string, string>();
+  expectedFiles.set("wagara-icon-overlays/wagara-icon-overlays.mk", readFileSync(RRO_MK_PATH, "utf8"));
+  for (const entry of readdirSync(path.join(OVERLAYS_ROOT, "rro"), { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const full = path.join(entry.parentPath ?? entry.path, entry.name);
+    const rel = path.relative(OVERLAYS_ROOT, full).replaceAll(path.sep, "/");
+    expectedFiles.set(`wagara-icon-overlays/${rel}`, readFileSync(full, "utf8"));
+  }
+  assert.deepEqual([...addedFiles.keys()].sort(), [...expectedFiles.keys()].sort());
+  for (const [k, expected] of expectedFiles) {
+    assert.equal(addedFiles.get(k), expected, `patch content drift for ${k}`);
+  }
+  assert.ok(patchText.includes("diff --git a/device-common.mk b/device-common.mk"));
+  assert.ok(patchText.includes("+include $(COMMON_PATH)/wagara-icon-overlays/wagara-icon-overlays.mk\n"));
+
+  const applyPy = readFileSync(path.join(REPO_ROOT, "android/desktop/pc-ab-device/apply.py"), "utf8");
+  assert.ok(applyPy.includes('"virtio-common-awai-wagara-icon-overlays.patch"'));
+  const builders = readFileSync(path.join(REPO_ROOT, "android/desktop/pc-ab-device/osdk/fleet-builders.mts"), "utf8");
+  assert.ok(builders.includes('"android/desktop/pc-ab-device/patches/virtio-common-awai-wagara-icon-overlays.patch"'));
+  const stagePy = readFileSync(path.join(REPO_ROOT, "android/desktop/mainline-generic/ab/stage-build-candidate.py"), "utf8");
+  assert.ok(stagePy.includes("awai-wagara-icon-overlays"));
+  assert.ok(stagePy.includes("wagara-icon-overlays.mk"));
 });
