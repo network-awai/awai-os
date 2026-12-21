@@ -581,6 +581,8 @@ DIRECT_BOOT_CLUES = re.compile(
     rb"(?:AwaiBootReport|AwaiDirectBoot|"
     rb"org\.lineageos\.updater[^\x00\n]{0,160}(?:LOCKED_BOOT_COMPLETED|BootReport|DirectBoot|UpdatesCheckWorker|PcMaintenance))"
 )
+HANDLED_BOOT = re.compile(rb'handled_boot_count"\s+value="\d+"')
+APP_CRASH = re.compile(rb"FATAL EXCEPTION: [^\x00\n]{1,60}[\x00\n ]+Process: [^\x00\n]{1,100}")
 run_scratch = a["workdir"]
 if a.get("scratch"):
     assert re.fullmatch(r"(/home/gad/github/workspaces|/mnt/awai-[a-z0-9-]+)/[A-Za-z0-9._/-]+", a["scratch"]), "invalid scratch path"
@@ -656,7 +658,7 @@ def scan(qmp, name):
     """Search guest memory for init's boot_completed action, system_server/Updater crashes, health logs, and Direct Boot clues; the dump is deleted."""
     dump = os.path.join(run_scratch, "mem-" + name + ".elf")
     qmp.cmd("dump-guest-memory", paging=False, protocol="file:" + dump)
-    booted, failures, crashes, health, clues, tail = False, set(), set(), set(), set(), b""
+    booted, failures, crashes, health, clues, handled_boot, app_crashes, tail = False, set(), set(), set(), set(), set(), set(), b""
     try:
         with open(dump, "rb") as f:
             for chunk in iter(lambda: f.read(1 << 26), b""):
@@ -674,28 +676,40 @@ def scan(qmp, name):
                         clues.add(clean_match(m.group(0))[:240])
                         if len(clues) >= 20:
                             break
+                if len(handled_boot) < 10:
+                    for m in HANDLED_BOOT.finditer(window):
+                        handled_boot.add(clean_match(m.group(0)))
+                        if len(handled_boot) >= 10:
+                            break
+                if len(app_crashes) < 20:
+                    for m in APP_CRASH.finditer(window):
+                        app_crashes.add(clean_match(m.group(0))[:240])
+                        if len(app_crashes) >= 20:
+                            break
                 tail = window[-4096:]
     finally:
         if os.path.exists(dump):
             os.remove(dump)
-    return booted, sorted(failures), sorted(crashes), sorted(health), sorted(clues)
+    return booted, sorted(failures), sorted(crashes), sorted(health), sorted(clues), sorted(handled_boot), sorted(app_crashes)
 def android_boot(qemu, name):
-    """Boot until init processes sys.boot_completed=1 (memory scanned every 60 s), settle 30 s and rescan once, accumulating all hits."""
+    """Boot until init processes sys.boot_completed=1 (memory scanned every poll s, default 60 s), settle in <=30 s steps up to settle s, accumulating all hits."""
     qmp_path = os.path.join(a["workdir"], "qmp-" + name + ".sock")
     qemu = qemu + ["-qmp", "unix:" + qmp_path + ",server=on,wait=off"]
     start = time.time(); booted = False
-    all_failures, all_crashes, all_health, all_clues = set(), set(), set(), set()
+    poll_s = int(a.get("poll", 60))
+    all_failures, all_crashes, all_health, all_clues, all_handled_boot, all_app_crashes = set(), set(), set(), set(), set(), set()
     with open("qemu-" + name + ".log", "w") as log:
         proc = subprocess.Popen(qemu, env=env, stdout=log, stderr=subprocess.STDOUT)
         time.sleep(3)
         qmp = Qmp(qmp_path)
         try:
             while proc.poll() is None and time.time() - start < int(a["secs"]) and not booted:
-                time.sleep(60)
+                time.sleep(poll_s)
                 if proc.poll() is None:
-                    b, fl, cr, hl, cl = scan(qmp, name)
+                    b, fl, cr, hl, cl, hb, ac = scan(qmp, name)
                     booted = booted or b
                     all_failures.update(fl); all_crashes.update(cr); all_health.update(hl); all_clues.update(cl)
+                    all_handled_boot.update(hb); all_app_crashes.update(ac)
             if booted and proc.poll() is None and time.time() - start < int(a["secs"]):
                 settle_limit = min(int(a.get("settle", 30)), max(1, int(int(a["secs"]) - (time.time() - start))))
                 settled = 0
@@ -705,9 +719,10 @@ def android_boot(qemu, name):
                     settled += step
                     if proc.poll() is None:
                         tag = name + "-settle" if settle_limit <= 30 else name + "-settle" + str(settled)
-                        b, fl, cr, hl, cl = scan(qmp, tag)
+                        b, fl, cr, hl, cl, hb, ac = scan(qmp, tag)
                         booted = booted or b
                         all_failures.update(fl); all_crashes.update(cr); all_health.update(hl); all_clues.update(cl)
+                        all_handled_boot.update(hb); all_app_crashes.update(ac)
         finally:
             if proc.poll() is None: qmp.cmd("quit")
             proc.wait(timeout=60)
@@ -717,6 +732,8 @@ def android_boot(qemu, name):
     out += ["BOOT_FAILURE=" + f for f in sorted(all_failures)]
     out += ["UPDATER_CRASH=" + c for c in sorted(all_crashes)]
     out += ["UPDATER_HEALTH=" + h for h in sorted(all_health)[:20]]
+    out += ["UPDATER_HANDLED_BOOT=" + h for h in sorted(all_handled_boot)[:10]]
+    out += ["APP_CRASH=" + c for c in sorted(all_app_crashes)[:20]]
     out += ["DIRECT_BOOT_CLUE=" + c for c in sorted(all_clues)[:20]]
     return out
 def place(digest):
@@ -1485,8 +1502,10 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
       if (kinds.includes("android") && !compose) throw new FleetError("INVALID_ARGUMENT", "an android boot needs targetFiles, targetSha256, vbmeta and vbmetaSha256");
       const settle = params.settle === undefined ? 30 : Number(need(params.settle, /^\d{1,3}$/, "param settle"));
       if (settle < 1 || settle > 300) throw new FleetError("INVALID_ARGUMENT", "param settle (1..300)");
+      const poll = params.poll === undefined ? 60 : Number(need(params.poll, /^\d{2,3}$/, "param poll"));
+      if (poll < 10 || poll > 120) throw new FleetError("INVALID_ARGUMENT", "param poll (10..120)");
       const result = ctx.runner(HOSTED_PROGRAM, hostedInput(runId, VM_STEP, "root",
-        { raw, cert, scratch, sequence, label, efi, swapEfi, compose, secs: Number(need(params.secs ?? "420", /^\d{2,4}$/, "param secs")), settle }), 6 * 3600_000);
+        { raw, cert, scratch, sequence, label, efi, swapEfi, compose, secs: Number(need(params.secs ?? "420", /^\d{2,4}$/, "param secs")), settle, poll }), 6 * 3600_000);
       const output = String(result.output ?? "");
       const boots = splitVmBoots(output);
       for (const boot of boots.filter((b) => b.bootKind !== "swap")) {
