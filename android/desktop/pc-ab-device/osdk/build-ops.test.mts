@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
-  ADD_IMG_STEP, AVB_RELEASE_PUBLIC_KEY, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -889,7 +889,7 @@ test("provider-host-build requires brokerSignerSha256 and provider-host suite in
   assert.ok(javacStep.includes("android/provider-host/src/network/awai/providerhost/MurakumoBrokerBoundary.java"));
 });
 
-test("source-build-overlay accepts the 14 wagara RRO targets and stage-target-files installs overlayFiles", async () => {
+test("source-build-overlay accepts the 22 wagara RRO targets and stage-target-files installs overlayFiles", async () => {
   const c = ctx();
   const base = { lowerSource: "/home/gad/awai-desktop-e0b6e768/src", layerRoot: "/home/gad/github/workspaces/x/layer-wagara",
     lowerLayers: "/home/gad/github/workspaces/a/upper", hide: "vendor/motorola", binds: ".awai-qa-inputs=/home/gad/github/workspaces/a/inputs" };
@@ -919,8 +919,12 @@ for m in mods:
   });
   assert.equal(ovRes.ok, true, JSON.stringify(ovRes));
   const artifacts = ovRes.artifacts as Record<string, { sha256: string }>;
-  assert.equal(Object.keys(artifacts).length, 14);
+  assert.equal(Object.keys(artifacts).length, 22);
   assert.equal(artifacts["AwaiWagaraIconOverlaySettings.apk"].sha256, hex("apk:AwaiWagaraIconOverlaySettings"));
+  assert.equal(artifacts["AwaiWagaraIconOverlayDougaka.apk"].sha256, hex("apk:AwaiWagaraIconOverlayDougaka"));
+  assert.equal(artifacts["AwaiWagaraIconOverlayGaka.apk"].sha256, hex("apk:AwaiWagaraIconOverlayGaka"));
+  assert.equal(artifacts["AwaiWagaraIconOverlayMurakumo.apk"].sha256, hex("apk:AwaiWagaraIconOverlayMurakumo"));
+  assert.equal(artifacts["AwaiWagaraIconOverlayThemePicker.apk"].sha256, hex("apk:AwaiWagaraIconOverlayThemePicker"));
 
   const donor = path.join(dir, "donor");
   mkdirSync(path.join(donor, "SYSTEM/product/overlay"), { recursive: true });
@@ -958,6 +962,95 @@ for m in mods:
     }, { runId: `ov-bad-${badEntry.length}` });
     assert.equal(badOv.decision, "fail-closed-block", badEntry);
     assert.ok(badOv.reasons.includes("invalid-param:overlayFiles") || badOv.reasons.includes("dotdot:overlayFiles"), badOv.reasons.join());
+  }
+});
+
+test("source-build-overlay accepts DocumentsUI target and stage-target-files removes allowlisted AudioFX entries only", async () => {
+  const c = ctx();
+  const base = { lowerSource: "/home/gad/awai-desktop-e0b6e768/src", layerRoot: "/home/gad/github/workspaces/x/layer-doc",
+    lowerLayers: "/home/gad/github/workspaces/a/upper", hide: "vendor/motorola", binds: ".awai-qa-inputs=/home/gad/github/workspaces/a/inputs" };
+  const valDoc = await validate(c, "source-build-overlay", { ...base, targets: DOCUMENTSUI_TARGETS }, { runId: "ov-doc" });
+  assert.equal(valDoc.decision, "allow-execute", valDoc.reasons.join());
+
+  const dir = mkdtempSync(path.join(tmpdir(), "doc-audiofx-"));
+  const src = path.join(dir, "src");
+  mkdirSync(path.join(src, "build/soong"), { recursive: true });
+  writeFileSync(path.join(src, "build/soong/soong_ui.bash"), `#!/usr/bin/env python3
+import os, sys
+assert sys.argv[3:] == ["DocumentsUI"], sys.argv
+out = os.path.join(os.environ["OUT_DIR"], "target/product/Generic_x86_64/system/priv-app/DocumentsUI")
+os.makedirs(out, exist_ok=True)
+open(os.path.join(out, "DocumentsUI.apk"), "w").write("doc-apk")
+`);
+  chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
+  const ovRes = runStep(SOURCE_BUILD_OVERLAY_STEP, {
+    lowerSource: src, lowerLayers: [], layerRoot: path.join(dir, "l-doc"), hide: [], binds: [],
+    product: "lineage_Generic_x86_64_awai_ab", variant: "user", jobs: 4, outDirName: "out_awai_ab",
+    targets: DOCUMENTSUI_TARGETS, minFreeGiB: 0, stopBelowGiB: 0,
+  });
+  assert.equal(ovRes.ok, true, JSON.stringify(ovRes));
+  const artifacts = ovRes.artifacts as Record<string, { sha256: string }>;
+  assert.equal(artifacts["DocumentsUI.apk"].sha256, hex("doc-apk"));
+
+  const donor = path.join(dir, "donor");
+  for (const rel of AUDIOFX_REMOVE_ENTRIES) {
+    const full = path.join(donor, rel);
+    mkdirSync(path.dirname(full), { recursive: true });
+    writeFileSync(full, "audiofx:" + rel);
+  }
+  mkdirSync(path.join(donor, "META"), { recursive: true });
+  mkdirSync(path.join(donor, "IMAGES"), { recursive: true });
+  writeFileSync(path.join(donor, "IMAGES/boot.img"), "boot");
+  writeFileSync(path.join(donor, "META/misc_info.txt"), "x=1\n");
+  writeFileSync(path.join(donor, "META/filesystem_config.txt"), [
+    "system/system_ext/priv-app/AudioFX 0 0 755 capabilities=0x0",
+    "system/system_ext/priv-app/AudioFX/AudioFX.apk 0 0 644 capabilities=0x0",
+    "system/system_ext/priv-app/AudioFX/oat 0 0 755 capabilities=0x0",
+    "system/system_ext/priv-app/AudioFX/oat/x86_64 0 0 755 capabilities=0x0",
+    "system/system_ext/priv-app/AudioFX/oat/x86_64/AudioFX.odex 0 0 644 capabilities=0x0",
+    "system/system_ext/priv-app/AudioFX/oat/x86_64/AudioFX.vdex 0 0 644 capabilities=0x0",
+    "system/system_ext/etc/permissions/AudioFX.xml 0 0 644 capabilities=0x0",
+    "system/priv-app/DocumentsUI/DocumentsUI.apk 0 0 644 capabilities=0x0",
+  ].join("\n") + "\n");
+  writeFileSync(path.join(donor, "META/apkcerts.txt"), [
+    'name="AudioFX.apk" certificate="a.x509.pem" private_key="a.pk8"',
+    'name="DocumentsUI.apk" certificate="b.x509.pem" private_key="b.pk8"',
+  ].join("\n") + "\n");
+
+  const staged = runStep(STAGE_TARGET_FILES_STEP, {
+    previousTree: donor, previousBootSha256: hex("boot"), tree: path.join(dir, "staged"),
+    removeEntries: [...AUDIOFX_REMOVE_ENTRIES],
+  });
+  assert.equal(staged.ok, true, String(staged.error));
+  assert.equal((staged.removedEntries as Array<{ existed: boolean }>).filter((r) => r.existed).length, 4);
+  for (const rel of AUDIOFX_REMOVE_ENTRIES) {
+    assert.equal(existsSync(path.join(dir, "staged", rel)), false, rel);
+  }
+  assert.equal(existsSync(path.join(dir, "staged/SYSTEM/system_ext/priv-app/AudioFX")), false);
+  const fsCfg = readFileSync(path.join(dir, "staged/META/filesystem_config.txt"), "utf8").trim().split("\n");
+  assert.deepEqual(fsCfg, ["system/priv-app/DocumentsUI/DocumentsUI.apk 0 0 644 capabilities=0x0"]);
+  const apkCerts = readFileSync(path.join(dir, "staged/META/apkcerts.txt"), "utf8").trim().split("\n");
+  assert.deepEqual(apkCerts, ['name="DocumentsUI.apk" certificate="b.x509.pem" private_key="b.pk8"']);
+
+  const valRmOk = await validate(c, "stage-target-files", {
+    previousTree: "/home/gad/github/workspaces/x/donor", previousBootSha256: "a".repeat(64),
+    tree: "/home/gad/github/workspaces/x/new-rm",
+    removeEntries: JSON.stringify(AUDIOFX_REMOVE_ENTRIES),
+  }, { runId: "rm-audiofx-ok" });
+  assert.equal(valRmOk.decision, "allow-execute", valRmOk.reasons.join());
+
+  for (const badEntry of [
+    "SYSTEM/priv-app/DocumentsUI/DocumentsUI.apk",
+    "SYSTEM/framework/services.jar",
+    "SYSTEM/system_ext/priv-app/AudioFX/../evil.apk",
+  ]) {
+    const valRmBad = await validate(c, "stage-target-files", {
+      previousTree: "/home/gad/github/workspaces/x/donor", previousBootSha256: "a".repeat(64),
+      tree: "/home/gad/github/workspaces/x/new-rm-bad",
+      removeEntries: JSON.stringify([badEntry]),
+    }, { runId: `rm-bad-${badEntry.length}` });
+    assert.equal(valRmBad.decision, "fail-closed-block", badEntry);
+    assert.ok(valRmBad.reasons.includes("invalid-param:removeEntries") || valRmBad.reasons.includes("dotdot:removeEntries"), valRmBad.reasons.join());
   }
 });
 

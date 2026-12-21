@@ -111,6 +111,15 @@ class StageBuildCandidateTest(unittest.TestCase):
                        for path, content in files.items() if "/awai-wagara-icon-overlays/" in path}
             self.assertEqual(shipped, expected)
 
+    def test_both_candidates_exclude_audiofx_before_lineage_inherit(self):
+        # AWAI-3595: TARGET_EXCLUDES_AUDIOFX must precede common_mobile_full.mk via lineage_Generic_x86_64.mk.
+        for protected_boot in (False, True):
+            _, files, _ = staged(protected_boot)
+            product = files["device/mainline/generic/Generic_x86_64/lineage_Generic_x86_64_awai_ab.mk"].decode()
+            exclude_pos = product.index("TARGET_EXCLUDES_AUDIOFX := true\n")
+            inherit_pos = product.index("$(call inherit-product, device/mainline/generic/Generic_x86_64/lineage_Generic_x86_64.mk)")
+            self.assertLess(exclude_pos, inherit_pos)
+
 
 class OtaReleaseGateTest(unittest.TestCase):
     """AWAI-4297: an A/B OTA build stops when the release Updater or the no-downgrade patch is missing."""

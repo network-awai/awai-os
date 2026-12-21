@@ -1,0 +1,9 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Reuse mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M49 41C58 36.5 70 39.5 76.5 48.5L78 52M70 50L78 52L79 44" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M80 65C78 75 68.5 82.5 57.5 82.5L53 82M58 76L53 82L59 87" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M42 74C36 65.5 36.5 53.5 43.5 45.5L46 43M38 45L46 43L46 51" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 52L67 61L60 70L53 61Z" fill="#0F172A"/>
+  </g>
+</svg>

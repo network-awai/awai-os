@@ -68,11 +68,17 @@ export interface VectorPath {
   monoFill?: boolean; // Force fill in monochrome when original has fill
 }
 
+export type RroMode = "adaptive-layers" | "mipmap-vector" | "drawable-vector";
+
 export interface RroSpec {
   moduleName: string;
   targetPackage: string;
   overlayPackage: string;
-  hasMonochrome: boolean;
+  mode?: RroMode;
+  hasMonochrome?: boolean;
+  hasRoundIcon?: boolean;
+  drawableName?: string;
+  targetName?: string;
 }
 
 export interface AppIconSpec {
@@ -93,8 +99,13 @@ export interface AppIconSpec {
   consumerKind: "rro-overlay" | "awai-app-asset" | "independent-repo" | "system-priv-app";
   consumerNote: string;
   rroOverlay: RroSpec | null;
+  extraRroOverlays?: RroSpec[];
   dot: { cx: number; cy: number; r: number } | null;
   glyphPaths: VectorPath[];
+}
+
+export function allRrosForSpec(spec: AppIconSpec): RroSpec[] {
+  return [...(spec.rroOverlay ? [spec.rroOverlay] : []), ...(spec.extraRroOverlays ?? [])];
 }
 
 // Exact outer ring path from docs/otehon/itonami-brand-mon-h-20261208.md & itonami.svg:151
@@ -336,9 +347,9 @@ function gearPath(cx: number, cy: number, rOuter: number, rInner: number, teeth 
   return pts.join("") + "Z";
 }
 
-// Complete 29-app canonical Awai OS default / initial / standard app inventory.
+// Complete 33-app canonical Awai OS default / initial / standard app inventory.
 export const APP_INVENTORY: AppIconSpec[] = [
-  // ---------- CORE (5) ----------
+  // ---------- CORE (8) ----------
   {
     appId: "itonami",
     packageName: "network.itonami.app",
@@ -435,7 +446,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     reusedExisting: false,
     shippedInRc145: true,
     consumerKind: "awai-app-asset",
-    consumerNote: "android/store（既存 launcher-icons.py 互換維持のため android/store/res は無変更、次期版で展開）",
+    consumerNote: "android/store（vc=18 は @android:drawable/ic_menu_today を参照するため RRO 非適用、Awai Home タイルは agent-home.css で直接描画）",
     rroOverlay: null,
     dot: { cx: 60, cy: 26, r: 2.9 },
     glyphPaths: [
@@ -452,7 +463,13 @@ export const APP_INVENTORY: AppIconSpec[] = [
         lineJoin: "round",
       },
       {
-        d: "M54 61L68 68L54 75Z",
+        d: "M48 48V56M72 48V56",
+        stroke: PALETTE.sumi,
+        strokeWidth: 3.6,
+        lineCap: "round",
+      },
+      {
+        d: "M60 56L69 65L60 74L51 65Z",
         fill: PALETTE.crimson,
         monoFill: true,
       },
@@ -461,42 +478,195 @@ export const APP_INVENTORY: AppIconSpec[] = [
   {
     appId: "murakumo",
     packageName: "network.awai.murakumo",
-    aliasPackages: ["network.awai.murakumo.net"],
+    aliasPackages: [],
     displayNameJa: "Murakumo",
     displayNameEn: "Murakumo",
     family: "core",
     wagaraPattern: "seigaiha",
     wagaraLabelJa: "青海波",
-    monSymbol: "瑞雲・層雲紋",
+    monSymbol: "瑞雲推論節点紋",
     svgFile: "network.awai.murakumo.svg",
     monoSvgFile: "network.awai.murakumo.mono.svg",
     baseBgHex: PALETTE.washi,
     reusedExisting: false,
     shippedInRc145: true,
-    consumerKind: "awai-app-asset",
-    consumerNote: "apps/murakumo（既存 launcher-icons.py 互換維持のため res 無変更、次期版で VectorDrawable 採用）",
-    rroOverlay: null,
+    consumerKind: "rro-overlay",
+    consumerNote: "RRO AwaiWagaraIconOverlayMurakumo（mipmap-anydpi-v26/ic_launcher.xml 単一 VectorDrawable、apps/murakumo 既存 res は launcher-icons.py 互換で無変更）",
+    rroOverlay: {
+      moduleName: "AwaiWagaraIconOverlayMurakumo",
+      targetPackage: "network.awai.murakumo",
+      overlayPackage: "network.awai.overlay.wagara.murakumo",
+      mode: "mipmap-vector",
+      hasRoundIcon: false,
+    },
     dot: { cx: 60, cy: 28, r: 2.9 },
     glyphPaths: [
       {
-        d: "M34 69H83C87.4 69 91 65.4 91 61C91 56.9 87.9 53.5 83.9 53.1C82.4 45.7 75.8 40 68 40C62.2 40 57.1 43.1 54.2 47.8C52.7 47.1 51 46.7 49.2 46.7C42.9 46.7 37.8 51.4 37.1 57.5C32.5 58.3 29 62.3 29 67C29 68.1 31.2 69 34 69Z",
+        d: "M33 65H84C88.2 65 91.5 61.7 91.5 57.5C91.5 53.6 88.6 50.4 84.8 50C83.3 42.9 76.9 37.5 69.3 37.5C63.6 37.5 58.6 40.5 55.8 45C54.3 44.3 52.6 43.9 50.8 43.9C44.7 43.9 39.7 48.5 39 54.4C34.5 55.2 31 59 31 63.4C31 64.3 32 65 33 65Z",
         stroke: PALETTE.indigo,
         strokeWidth: 4.5,
         lineCap: "round",
         lineJoin: "round",
       },
       {
-        d: "M37 78H78",
-        stroke: PALETTE.accentSky,
-        strokeWidth: 4.2,
+        d: "M60 65V73M44 77H76",
+        stroke: PALETTE.sumi,
+        strokeWidth: 3.6,
         lineCap: "round",
       },
       {
-        d: "M48 60H72",
-        stroke: PALETTE.crimson,
-        strokeWidth: 3.8,
+        d: circlePath(44, 77, 3.8),
+        fill: PALETTE.indigo,
+        monoFill: true,
+      },
+      {
+        d: circlePath(60, 77, 4.4),
+        fill: PALETTE.crimson,
+        monoFill: true,
+      },
+      {
+        d: circlePath(76, 77, 3.8),
+        fill: PALETTE.indigo,
+        monoFill: true,
+      },
+    ],
+  },
+  {
+    appId: "murakumo-net",
+    packageName: "network.awai.murakumo.net",
+    aliasPackages: [],
+    displayNameJa: "Murakumo Net",
+    displayNameEn: "Murakumo Net",
+    family: "core",
+    wagaraPattern: "yagasuri",
+    wagaraLabelJa: "矢絣",
+    monSymbol: "瑞雲配信矢紋",
+    svgFile: "network.awai.murakumo.net.svg",
+    monoSvgFile: "network.awai.murakumo.net.mono.svg",
+    baseBgHex: PALETTE.washi,
+    reusedExisting: false,
+    shippedInRc145: false,
+    consumerKind: "rro-overlay",
+    consumerNote: "RRO AwaiWagaraIconOverlayMurakumoNet（mipmap-anydpi-v26/ic_launcher.xml 単一 VectorDrawable、apps/murakumo-net 向け）",
+    rroOverlay: {
+      moduleName: "AwaiWagaraIconOverlayMurakumoNet",
+      targetPackage: "network.awai.murakumo.net",
+      overlayPackage: "network.awai.overlay.wagara.murakumo_net",
+      mode: "mipmap-vector",
+      hasRoundIcon: false,
+    },
+    dot: { cx: 60, cy: 26, r: 2.9 },
+    glyphPaths: [
+      {
+        d: "M34 57C31.2 57 29 54.8 29 52C29 49.4 31 47.2 33.6 47C34.6 41.2 39.6 37 45.6 37C48.4 37 51 37.9 53.1 39.5C55.9 35.8 60.4 33.5 65.5 33.5C73.8 33.5 80.5 39.8 81.2 47.8C85.6 48.3 89 51.9 89 56.4C89 56.7 88.9 57 88.7 57",
+        stroke: PALETTE.indigo,
+        strokeWidth: 4.4,
         lineCap: "round",
+        lineJoin: "round",
+      },
+      {
+        d: "M60 52V75M50 66L60 76L70 66",
+        stroke: PALETTE.sumi,
+        strokeWidth: 4.6,
+        lineCap: "round",
+        lineJoin: "round",
+      },
+      {
+        d: "M42 84H78",
+        stroke: PALETTE.crimson,
+        strokeWidth: 4.4,
+        lineCap: "round",
+      },
+    ],
+  },
+  {
+    appId: "kaisha",
+    packageName: "network.itonami.kaisha",
+    aliasPackages: [],
+    displayNameJa: "Kaisha",
+    displayNameEn: "Kaisha",
+    family: "core",
+    wagaraPattern: "koushi",
+    wagaraLabelJa: "格子",
+    monSymbol: "四菱組織紋",
+    svgFile: "network.itonami.kaisha.svg",
+    monoSvgFile: "network.itonami.kaisha.mono.svg",
+    baseBgHex: "#F4F4F3",
+    reusedExisting: true,
+    shippedInRc145: false,
+    consumerKind: "rro-overlay",
+    consumerNote: "既存承認済 kaisha SVG を無変更で再利用 + RRO AwaiWagaraIconOverlayKaisha（mipmap-anydpi-v26/ic_launcher.xml）",
+    rroOverlay: {
+      moduleName: "AwaiWagaraIconOverlayKaisha",
+      targetPackage: "network.itonami.kaisha",
+      overlayPackage: "network.awai.overlay.wagara.kaisha",
+      mode: "mipmap-vector",
+      hasRoundIcon: false,
+    },
+    dot: null,
+    glyphPaths: [
+      { d: "M60 27L72 39L60 51L48 39L60 27Z", fill: PALETTE.indigo, monoFill: true },
+      { d: "M81 48L93 60L81 72L69 60L81 48Z", fill: PALETTE.indigo, monoFill: true },
+      { d: "M39 48L51 60L39 72L27 60L39 48Z", fill: PALETTE.indigo, monoFill: true },
+      { d: "M60 69L72 81L60 93L48 81L60 69Z", fill: PALETTE.crimson, monoFill: true },
+      {
+        d: "M60 31L68 39L60 47L52 39L60 31ZM81 52L89 60L81 68L73 60L81 52ZM39 52L47 60L39 68L31 60L39 52ZM60 73L68 81L60 89L52 81L60 73Z",
+        fill: "#F4F4F3",
         mono: false,
+      },
+    ],
+  },
+  {
+    appId: "reuse",
+    packageName: "network.itonami.reuse",
+    aliasPackages: [],
+    displayNameJa: "Reuse",
+    displayNameEn: "Reuse",
+    family: "core",
+    wagaraPattern: "asanoha",
+    wagaraLabelJa: "麻の葉",
+    monSymbol: "三弧循環紋",
+    svgFile: "network.itonami.reuse.svg",
+    monoSvgFile: "network.itonami.reuse.mono.svg",
+    baseBgHex: PALETTE.washi,
+    reusedExisting: false,
+    shippedInRc145: false,
+    consumerKind: "rro-overlay",
+    consumerNote: "RRO AwaiWagaraIconOverlayReuse（mipmap-anydpi-v26/ic_launcher{,_round}.xml 単一 VectorDrawable）",
+    rroOverlay: {
+      moduleName: "AwaiWagaraIconOverlayReuse",
+      targetPackage: "network.itonami.reuse",
+      overlayPackage: "network.awai.overlay.wagara.reuse",
+      mode: "mipmap-vector",
+      hasRoundIcon: true,
+    },
+    dot: { cx: 60, cy: 26, r: 2.9 },
+    glyphPaths: [
+      {
+        d: "M49 41C58 36.5 70 39.5 76.5 48.5L78 52M70 50L78 52L79 44",
+        stroke: PALETTE.indigo,
+        strokeWidth: 4.4,
+        lineCap: "round",
+        lineJoin: "round",
+      },
+      {
+        d: "M80 65C78 75 68.5 82.5 57.5 82.5L53 82M58 76L53 82L59 87",
+        stroke: PALETTE.indigo,
+        strokeWidth: 4.4,
+        lineCap: "round",
+        lineJoin: "round",
+      },
+      {
+        d: "M42 74C36 65.5 36.5 53.5 43.5 45.5L46 43M38 45L46 43L46 51",
+        stroke: PALETTE.sumi,
+        strokeWidth: 4.4,
+        lineCap: "round",
+        lineJoin: "round",
+      },
+      {
+        d: "M60 52L67 61L60 70L53 61Z",
+        fill: PALETTE.crimson,
+        monoFill: true,
       },
     ],
   },
@@ -540,7 +710,58 @@ export const APP_INVENTORY: AppIconSpec[] = [
     ],
   },
 
-  // ---------- SYSTEM (6) ----------
+  // ---------- SYSTEM (7) ----------
+  {
+    appId: "appearance",
+    packageName: "com.android.wallpaper",
+    aliasPackages: ["org.lineageos.customization"],
+    displayNameJa: "外観",
+    displayNameEn: "Appearance",
+    family: "system",
+    wagaraPattern: "hishi",
+    wagaraLabelJa: "菱",
+    monSymbol: "重色見本紋",
+    svgFile: "com.android.wallpaper.svg",
+    monoSvgFile: "com.android.wallpaper.mono.svg",
+    baseBgHex: PALETTE.washi,
+    reusedExisting: false,
+    shippedInRc145: true,
+    consumerKind: "rro-overlay",
+    consumerNote: "RRO AwaiWagaraIconOverlayThemePicker（ThemePicker mipmap-anydpi-v21/ic_launcher.xml bg/fg）+ Awai Home 外観タイル",
+    rroOverlay: {
+      moduleName: "AwaiWagaraIconOverlayThemePicker",
+      targetPackage: "com.android.wallpaper",
+      overlayPackage: "network.awai.overlay.wagara.appearance",
+      mode: "adaptive-layers",
+      hasMonochrome: false,
+    },
+    dot: { cx: 60, cy: 26, r: 2.9 },
+    glyphPaths: [
+      {
+        d: roundRectPath(37, 36, 24, 48, 5),
+        stroke: PALETTE.indigo,
+        strokeWidth: 4.4,
+      },
+      {
+        d: "M61 45L79 49C81.6 49.6 83.2 52.2 82.6 54.8L76.6 80.2C76 82.8 73.4 84.4 70.8 83.8L54 80",
+        stroke: PALETTE.sumi,
+        strokeWidth: 4.2,
+        lineCap: "round",
+        lineJoin: "round",
+      },
+      {
+        d: "M39 50H59M39 62H59",
+        stroke: PALETTE.indigo,
+        strokeWidth: 3.0,
+        mono: false,
+      },
+      {
+        d: circlePath(49, 73, 4.4),
+        fill: PALETTE.crimson,
+        monoFill: true,
+      },
+    ],
+  },
   {
     appId: "settings",
     packageName: "com.android.settings",
@@ -1272,9 +1493,15 @@ export const APP_INVENTORY: AppIconSpec[] = [
     baseBgHex: PALETTE.washi,
     reusedExisting: false,
     shippedInRc145: true,
-    consumerKind: "independent-repo",
-    consumerNote: "network-awai/app-gaka（RC 145 同梱標準アプリ、VectorDrawable 出力済）",
-    rroOverlay: null,
+    consumerKind: "rro-overlay",
+    consumerNote: "RRO AwaiWagaraIconOverlayGaka（res/drawable/gaka_icon.xml 単一 VectorDrawable、AwaiStandardGaka.apk 対応）",
+    rroOverlay: {
+      moduleName: "AwaiWagaraIconOverlayGaka",
+      targetPackage: "network.awai.gaka",
+      overlayPackage: "network.awai.overlay.wagara.gaka",
+      mode: "drawable-vector",
+      drawableName: "gaka_icon",
+    },
     dot: { cx: 60, cy: 27, r: 2.9 },
     glyphPaths: [
       {
@@ -1302,7 +1529,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     appId: "dougaka",
     packageName: "network.itonami.dougaka",
     aliasPackages: ["network.itonami.dougaka.preview"],
-    displayNameJa: "Dougaka",
+    displayNameJa: "Dougaka / dougaka Studio",
     displayNameEn: "Dougaka",
     family: "media",
     wagaraPattern: "ichimatsu",
@@ -1313,9 +1540,24 @@ export const APP_INVENTORY: AppIconSpec[] = [
     baseBgHex: "#F4F4F3",
     reusedExisting: true,
     shippedInRc145: true,
-    consumerKind: "independent-repo",
-    consumerNote: "network-awai/app-dougaka（既存承認済 SVG を無変更で再利用）",
-    rroOverlay: null,
+    consumerKind: "rro-overlay",
+    consumerNote: "既存承認済 SVG を再利用 + RRO AwaiWagaraIconOverlayDougaka / DougakaPreview（mipmap-anydpi-v26/ic_launcher.xml）",
+    rroOverlay: {
+      moduleName: "AwaiWagaraIconOverlayDougaka",
+      targetPackage: "network.itonami.dougaka",
+      overlayPackage: "network.awai.overlay.wagara.dougaka",
+      mode: "mipmap-vector",
+      hasRoundIcon: false,
+    },
+    extraRroOverlays: [
+      {
+        moduleName: "AwaiWagaraIconOverlayDougakaPreview",
+        targetPackage: "network.itonami.dougaka.preview",
+        overlayPackage: "network.awai.overlay.wagara.dougaka_preview",
+        mode: "mipmap-vector",
+        hasRoundIcon: false,
+      },
+    ],
     dot: null,
     glyphPaths: [
       {
@@ -1357,12 +1599,13 @@ export const APP_INVENTORY: AppIconSpec[] = [
     reusedExisting: false,
     shippedInRc145: true,
     consumerKind: "rro-overlay",
-    consumerNote: "RRO AwaiWagaraIconOverlayDocumentsUI（mipmap-anydpi/ic_launcher.xml bg/fg/mono、apps/fairu 共通）",
+    consumerNote: "RRO AwaiWagaraIconOverlayDocumentsUI（targetName=DocumentsUICustomization + overlayable.xml パッチで STATE_NO_IDMAP 解消）",
     rroOverlay: {
       moduleName: "AwaiWagaraIconOverlayDocumentsUI",
       targetPackage: "com.android.documentsui",
       overlayPackage: "network.awai.overlay.wagara.files",
       hasMonochrome: true,
+      targetName: "DocumentsUICustomization",
     },
     dot: { cx: 60, cy: 27, r: 2.9 },
     glyphPaths: [
@@ -1800,6 +2043,46 @@ export function renderVectorMonochrome(spec: AppIconSpec): string {
   );
 }
 
+/** Self-contained 108dp × 108dp Android VectorDrawable (bg + wagara + ring + glyph, zero @drawable refs). */
+export function renderVectorComposite(spec: AppIconSpec): string {
+  const ground = buildWagaraGround(spec.wagaraPattern);
+  const bgColor = spec.reusedExisting ? spec.baseBgHex : PALETTE.washi;
+  const groundXml = ground
+    .map((p) => `        <path\n        ${vdPathAttrs(p)} />`)
+    .join("\n");
+  const dotXml = spec.dot
+    ? `        <path\n            android:fillColor="${PALETTE.crimson}"\n            android:pathData="${circlePath(spec.dot.cx, spec.dot.cy, spec.dot.r)}" />\n`
+    : "";
+  const glyphXml = spec.glyphPaths
+    .map((p) => `        <path\n        ${vdPathAttrs(p)} />`)
+    .join("\n");
+  return (
+    `<?xml version="1.0" encoding="utf-8"?>\n` +
+    `<!-- Generated by scripts/design/generate-wagara-icons.mts (AWAI-3595). Do not hand-edit. -->\n` +
+    `<vector xmlns:android="http://schemas.android.com/apk/res/android"\n` +
+    `    android:width="108dp"\n` +
+    `    android:height="108dp"\n` +
+    `    android:viewportWidth="120"\n` +
+    `    android:viewportHeight="120">\n` +
+    `    <path\n` +
+    `        android:fillColor="${bgColor}"\n` +
+    `        android:pathData="M0,0H120V120H0Z" />\n` +
+    `    <group android:name="wagara_${spec.wagaraPattern}">\n` +
+    `        <clip-path android:pathData="M0,0H120V120H0Z" />\n` +
+    `${groundXml}\n` +
+    `    </group>\n` +
+    `    <group android:name="mon_${spec.appId.replace(/[^a-z0-9]/g, "_")}">\n` +
+    `        <path\n` +
+    `            android:pathData="${OUTER_RING_PATH}"\n` +
+    `            android:strokeColor="${PALETTE.indigo}"\n` +
+    `            android:strokeWidth="3.1" />\n` +
+    dotXml +
+    `${glyphXml}\n` +
+    `    </group>\n` +
+    `</vector>\n`
+  );
+}
+
 export function renderAdaptiveIconXml(): string {
   return (
     `<?xml version="1.0" encoding="utf-8"?>\n` +
@@ -1824,6 +2107,7 @@ function renderRroAndroidBp(rro: RroSpec): string {
 }
 
 function renderRroManifest(rro: RroSpec): string {
+  const targetNameAttr = rro.targetName ? `\n        android:targetName="${rro.targetName}"` : "";
   return (
     `<?xml version="1.0" encoding="utf-8"?>\n` +
     `<!-- Generated by scripts/design/generate-wagara-icons.mts (AWAI-3595). Do not hand-edit. -->\n` +
@@ -1833,13 +2117,63 @@ function renderRroManifest(rro: RroSpec): string {
     `    <overlay\n` +
     `        android:isStatic="true"\n` +
     `        android:priority="500"\n` +
-    `        android:targetPackage="${rro.targetPackage}" />\n` +
+    `        android:targetPackage="${rro.targetPackage}"${targetNameAttr} />\n` +
     `</manifest>\n`
   );
 }
 
+function gitBlobShortSha(content: string): string {
+  const buf = Buffer.from(content, "utf8");
+  return createHash("sha1").update(`blob ${buf.length}\0`).update(buf).digest("hex").slice(0, 7);
+}
+
+function renderNewFilePatchBlock(relPath: string, content: string): string {
+  const lines = content.replace(/\n$/, "").split("\n");
+  return (
+    `diff --git a/${relPath} b/${relPath}\n` +
+    `new file mode 100644\n` +
+    `index 0000000..${gitBlobShortSha(content)}\n` +
+    `--- /dev/null\n` +
+    `+++ b/${relPath}\n` +
+    `@@ -0,0 +1,${lines.length} @@\n` +
+    lines.map((l) => `+${l}`).join("\n") +
+    `\n`
+  );
+}
+
+function renderVirtioCommonPatch(mkContent: string, rroFiles: Map<string, string>): string {
+  const blocks: string[] = [
+    renderNewFilePatchBlock("wagara-icon-overlays/wagara-icon-overlays.mk", mkContent),
+  ];
+  for (const rel of [...rroFiles.keys()].sort()) {
+    blocks.push(renderNewFilePatchBlock(rel, rroFiles.get(rel)!));
+  }
+  blocks.push(
+    `diff --git a/device-common.mk b/device-common.mk\n` +
+    `index f268ca5..0000000 100644\n` +
+    `--- a/device-common.mk\n` +
+    `+++ b/device-common.mk\n` +
+    `@@ -63,5 +63,8 @@ PRODUCT_PACKAGES += \\\n` +
+    `     fstab.virtio.gsi.sda.vendor_ramdisk \\\n` +
+    `     fstab.virtio.gsi.vdc.vendor_ramdisk\n` +
+    ` \n` +
+    `+# AWAI-3595: Awai OS RC 146+ wagara mon launcher icon RRO overlays\n` +
+    `+include $(COMMON_PATH)/wagara-icon-overlays/wagara-icon-overlays.mk\n` +
+    `+\n` +
+    ` # VINTF\n` +
+    ` TARGET_FOLLOWS_LATEST_VINTF_TARGET_LEVEL := true\n`,
+  );
+  return blocks.join("");
+}
+
+export const VIRTIO_OVERLAY_PATCH_PATH = path.join(
+  REPO_ROOT,
+  "android/desktop/pc-ab-device/patches/virtio-common-awai-wagara-icon-overlays.patch",
+);
+
 export function buildOutputs(): { files: Map<string, string>; manifest: Record<string, unknown>; rroIndex: Record<string, unknown> } {
   const files = new Map<string, string>();
+  const rroPatchFiles = new Map<string, string>();
   const rroEntries: Record<string, unknown>[] = [];
   const rroModules: string[] = [];
 
@@ -1871,6 +2205,7 @@ export function buildOutputs(): { files: Map<string, string>; manifest: Record<s
     const bgXml = renderVectorBackground(spec);
     const fgXml = renderVectorForeground(spec);
     const mcXml = renderVectorMonochrome(spec);
+    const compositeXml = renderVectorComposite(spec);
     const aiXml = renderAdaptiveIconXml();
 
     files.set(bgRel, bgXml);
@@ -1880,53 +2215,86 @@ export function buildOutputs(): { files: Map<string, string>; manifest: Record<s
     files.set(airRel, aiXml);
 
     let rroSummary: Record<string, unknown> | null = null;
-    if (spec.rroOverlay) {
-      const rro = spec.rroOverlay;
+    for (const rro of allRrosForSpec(spec)) {
+      const mode: RroMode = rro.mode ?? "adaptive-layers";
       rroModules.push(rro.moduleName);
       const rroBase = `android/desktop/pc-ab-device/wagara-icon-overlays/rro/${rro.moduleName}`;
-      const bpRel = `${rroBase}/Android.bp`;
-      const mRel = `${rroBase}/AndroidManifest.xml`;
-      const rBgRel = `${rroBase}/res/drawable/ic_launcher_background.xml`;
-      const rFgRel = `${rroBase}/res/drawable/ic_launcher_foreground.xml`;
-      files.set(bpRel, renderRroAndroidBp(rro));
-      files.set(mRel, renderRroManifest(rro));
-      files.set(rBgRel, bgXml);
-      files.set(rFgRel, fgXml);
-      const overlaidResources = [
-        "drawable/ic_launcher_background.xml",
-        "drawable/ic_launcher_foreground.xml",
-      ];
-      if (rro.hasMonochrome) {
-        const rMcRel = `${rroBase}/res/drawable/ic_launcher_monochrome.xml`;
-        files.set(rMcRel, mcXml);
-        overlaidResources.push("drawable/ic_launcher_monochrome.xml");
+      const patchPrefix = `wagara-icon-overlays/rro/${rro.moduleName}`;
+      const bpContent = renderRroAndroidBp(rro);
+      const manifestContent = renderRroManifest(rro);
+      files.set(`${rroBase}/Android.bp`, bpContent);
+      files.set(`${rroBase}/AndroidManifest.xml`, manifestContent);
+      rroPatchFiles.set(`${patchPrefix}/Android.bp`, bpContent);
+      rroPatchFiles.set(`${patchPrefix}/AndroidManifest.xml`, manifestContent);
+
+      const overlaidResources: string[] = [];
+      const digests: Record<string, string> = {};
+      if (mode === "adaptive-layers") {
+        const hasMono = Boolean(rro.hasMonochrome);
+        files.set(`${rroBase}/res/drawable/ic_launcher_background.xml`, bgXml);
+        files.set(`${rroBase}/res/drawable/ic_launcher_foreground.xml`, fgXml);
+        rroPatchFiles.set(`${patchPrefix}/res/drawable/ic_launcher_background.xml`, bgXml);
+        rroPatchFiles.set(`${patchPrefix}/res/drawable/ic_launcher_foreground.xml`, fgXml);
+        overlaidResources.push("drawable/ic_launcher_background.xml", "drawable/ic_launcher_foreground.xml");
+        digests.backgroundXml = sha256(bgXml);
+        digests.foregroundXml = sha256(fgXml);
+        if (hasMono) {
+          files.set(`${rroBase}/res/drawable/ic_launcher_monochrome.xml`, mcXml);
+          rroPatchFiles.set(`${patchPrefix}/res/drawable/ic_launcher_monochrome.xml`, mcXml);
+          overlaidResources.push("drawable/ic_launcher_monochrome.xml");
+          digests.monochromeXml = sha256(mcXml);
+        }
+      } else if (mode === "mipmap-vector") {
+        files.set(`${rroBase}/res/mipmap-anydpi-v26/ic_launcher.xml`, compositeXml);
+        rroPatchFiles.set(`${patchPrefix}/res/mipmap-anydpi-v26/ic_launcher.xml`, compositeXml);
+        overlaidResources.push("mipmap-anydpi-v26/ic_launcher.xml");
+        digests.compositeXml = sha256(compositeXml);
+        if (rro.hasRoundIcon) {
+          files.set(`${rroBase}/res/mipmap-anydpi-v26/ic_launcher_round.xml`, compositeXml);
+          rroPatchFiles.set(`${patchPrefix}/res/mipmap-anydpi-v26/ic_launcher_round.xml`, compositeXml);
+          overlaidResources.push("mipmap-anydpi-v26/ic_launcher_round.xml");
+        }
+      } else if (mode === "drawable-vector") {
+        if (!rro.drawableName) throw new Error(`${rro.moduleName}: drawable-vector mode requires drawableName`);
+        const rel = `res/drawable/${rro.drawableName}.xml`;
+        files.set(`${rroBase}/${rel}`, compositeXml);
+        rroPatchFiles.set(`${patchPrefix}/${rel}`, compositeXml);
+        overlaidResources.push(`drawable/${rro.drawableName}.xml`);
+        digests.compositeXml = sha256(compositeXml);
       }
-      const entry = {
+
+      const entry: Record<string, unknown> = {
         appId: spec.appId,
         displayNameJa: spec.displayNameJa,
         moduleName: rro.moduleName,
         overlayPackage: rro.overlayPackage,
         targetPackage: rro.targetPackage,
+        mode,
         priority: 500,
         isStatic: true,
         productSpecific: true,
-        hasMonochrome: rro.hasMonochrome,
+        hasMonochrome: mode === "adaptive-layers" ? Boolean(rro.hasMonochrome) : false,
+        ...(mode === "mipmap-vector" ? { hasRoundIcon: Boolean(rro.hasRoundIcon) } : {}),
+        ...(mode === "drawable-vector" ? { drawableName: rro.drawableName } : {}),
+        ...(rro.targetName ? { targetName: rro.targetName } : {}),
         moduleDir: rroBase,
         overlaidResources,
-        sha256: {
-          backgroundXml: sha256(bgXml),
-          foregroundXml: sha256(fgXml),
-          ...(rro.hasMonochrome ? { monochromeXml: sha256(mcXml) } : {}),
-        },
+        sha256: digests,
       };
       rroEntries.push(entry);
-      rroSummary = {
-        moduleName: rro.moduleName,
-        targetPackage: rro.targetPackage,
-        overlayPackage: rro.overlayPackage,
-        hasMonochrome: rro.hasMonochrome,
-        moduleDir: rroBase,
-      };
+      if (rro === spec.rroOverlay) {
+        rroSummary = {
+          moduleName: rro.moduleName,
+          targetPackage: rro.targetPackage,
+          overlayPackage: rro.overlayPackage,
+          mode,
+          hasMonochrome: mode === "adaptive-layers" ? Boolean(rro.hasMonochrome) : false,
+          ...(mode === "mipmap-vector" ? { hasRoundIcon: Boolean(rro.hasRoundIcon) } : {}),
+          ...(mode === "drawable-vector" ? { drawableName: rro.drawableName } : {}),
+          ...(rro.targetName ? { targetName: rro.targetName } : {}),
+          moduleDir: rroBase,
+        };
+      }
     }
 
     return {
@@ -1995,7 +2363,7 @@ export function buildOutputs(): { files: Map<string, string>; manifest: Record<s
   const rroIndex = {
     schema: "awai.wagara-icon-rro-overlays.v1",
     issueKey: "AWAI-3595",
-    targetBuild: "RC 146+",
+    targetBuild: "RC 147+",
     makefilePath: "android/desktop/pc-ab-device/wagara-icon-overlays/wagara-icon-overlays.mk",
     count: rroEntries.length,
     overlays: rroEntries,
@@ -2004,7 +2372,7 @@ export function buildOutputs(): { files: Map<string, string>; manifest: Record<s
   const sortedModules = [...rroModules].sort();
   const mkContent =
     `# Generated by scripts/design/generate-wagara-icons.mts (AWAI-3595). Do not hand-edit.\n` +
-    `# Include from device-common.mk for Awai OS RC 146+ to apply wagara mon launcher icon RROs.\n\n` +
+    `# Include from device-common.mk for Awai OS RC 147+ to apply wagara mon launcher icon RROs.\n\n` +
     `PRODUCT_PACKAGES += \\\n` +
     sortedModules.map((m, i) => `    ${m}${i < sortedModules.length - 1 ? " \\" : ""}`).join("\n") +
     `\n`;
@@ -2012,6 +2380,10 @@ export function buildOutputs(): { files: Map<string, string>; manifest: Record<s
   files.set("android/client/assets/app-icons/manifest.json", JSON.stringify(manifest, null, 2) + "\n");
   files.set("android/desktop/pc-ab-device/wagara-icon-overlays/wagara-icon-overlays.json", JSON.stringify(rroIndex, null, 2) + "\n");
   files.set("android/desktop/pc-ab-device/wagara-icon-overlays/wagara-icon-overlays.mk", mkContent);
+  files.set(
+    "android/desktop/pc-ab-device/patches/virtio-common-awai-wagara-icon-overlays.patch",
+    renderVirtioCommonPatch(mkContent, rroPatchFiles),
+  );
 
   return { files, manifest, rroIndex };
 }
@@ -2235,6 +2607,209 @@ ${cards}
 `;
 }
 
+export const COMPACT_FEATURED_APP_IDS = [
+  "itonami",
+  "dougaka",
+  "gaka",
+  "murakumo",
+  "murakumo-net",
+  "kaisha",
+  "reuse",
+  "store",
+  "drive",
+  "appearance",
+  "files",
+] as const;
+
+function svgInnerContent(svg: string): string {
+  return svg
+    .replace(/^\s*<\?xml[^?]*\?>\s*/, "")
+    .replace(/^\s*<svg\b[^>]*>/, "")
+    .replace(/<\/svg>\s*$/, "");
+}
+
+/** Compact (< 512 KB) standalone HTML contact sheet using <defs><symbol> + <use href> and Orca theme vars. */
+export function renderCompactContactSheetHtml(): string {
+  const byId = new Map(APP_INVENTORY.map((s) => [s.appId, s]));
+  const featured = COMPACT_FEATURED_APP_IDS.map((id) => {
+    const spec = byId.get(id);
+    if (!spec) throw new Error(`Missing featured appId in APP_INVENTORY: ${id}`);
+    return spec;
+  });
+
+  const symbols: string[] = [];
+  const cards: string[] = [];
+  for (const spec of featured) {
+    const symSafe = spec.appId.replace(/[^a-z0-9-]/g, "_");
+    const svgPath = path.join(APP_ICONS_DIR, spec.svgFile);
+    const rawSvg = spec.reusedExisting ? readFileSync(svgPath, "utf8") : renderFullSvg(spec);
+    const namespacedInner = svgInnerContent(rawSvg)
+      .replaceAll(/id="(clip[^"]+)"/g, `id="$1_${symSafe}"`)
+      .replaceAll(/url\(#(clip[^)]+)\)/g, `url(#$1_${symSafe})`);
+    const monoInner = svgInnerContent(renderMonoSvg(spec, "currentColor"));
+    symbols.push(
+      `    <symbol id="ic-${symSafe}" viewBox="0 0 120 120">${namespacedInner}</symbol>\n` +
+      `    <symbol id="mono-${symSafe}" viewBox="0 0 24 24">${monoInner}</symbol>`,
+    );
+
+    const badges: string[] = [];
+    if (spec.appId === "itonami") {
+      badges.push(`<span class="badge exclusive">Candidate H 専用</span>`);
+    } else if (spec.reusedExisting) {
+      badges.push(`<span class="badge reused">再利用 / Approved</span>`);
+    } else {
+      badges.push(`<span class="badge new">固有新規紋</span>`);
+    }
+    if (spec.rroOverlay) {
+      const extraCount = spec.extraRroOverlays?.length ?? 0;
+      const label = spec.rroOverlay.targetName
+        ? `RRO: overlayable fix`
+        : extraCount > 0
+          ? `RRO ×${1 + extraCount} (studio + preview)`
+          : `RRO: ${spec.rroOverlay.mode ?? "adaptive-layers"}`;
+      badges.push(`<span class="badge rro">${escapeXml(label)}</span>`);
+    } else if (spec.appId === "store") {
+      badges.push(`<span class="badge home">Home tile CSS</span>`);
+    }
+    const rros = allRrosForSpec(spec);
+    const rroText = rros.length
+      ? rros.map((r) => `${r.moduleName} → ${r.targetPackage}${r.targetName ? ` (${r.targetName})` : ""}`).join(" / ")
+      : spec.appId === "store"
+        ? "Awai Home tile (agent-home.css); Store vc=18 は @android:drawable/ic_menu_today"
+        : "所有リポジトリ原画そのまま";
+
+    cards.push(
+      `      <article class="card" data-app="${symSafe}">\n` +
+      `        <header class="card-head">\n` +
+      `          <div>\n` +
+      `            <h2 class="name">${escapeXml(spec.displayNameJa)}</h2>\n` +
+      `            <p class="pkg">${escapeXml(spec.packageName)}</p>\n` +
+      `          </div>\n` +
+      `          <div class="badges">${badges.join("")}</div>\n` +
+      `        </header>\n` +
+      `        <div class="previews">\n` +
+      `          <div class="cell"><div class="frame light lg"><svg width="96" height="96"><use href="#ic-${symSafe}"/></svg></div><span>96px</span></div>\n` +
+      `          <div class="cell"><div class="frame light sm"><svg width="48" height="48"><use href="#ic-${symSafe}"/></svg></div><span>48px</span></div>\n` +
+      `          <div class="cell"><div class="frame circle"><svg width="48" height="48"><use href="#ic-${symSafe}"/></svg></div><span>Circle</span></div>\n` +
+      `          <div class="cell"><div class="frame squircle"><svg width="48" height="48"><use href="#ic-${symSafe}"/></svg></div><span>Squircle</span></div>\n` +
+      `          <div class="cell"><div class="frame dark"><svg width="40" height="40"><use href="#ic-${symSafe}"/></svg><svg class="mono-inv" width="20" height="20"><use href="#mono-${symSafe}"/></svg></div><span>Dark</span></div>\n` +
+      `          <div class="cell"><div class="frame mono-box"><svg class="mono-ink" width="24" height="24"><use href="#mono-${symSafe}"/></svg></div><span>24px</span></div>\n` +
+      `        </div>\n` +
+      `        <dl class="meta">\n` +
+      `          <div><dt>和柄 / 紋</dt><dd>${escapeXml(spec.wagaraLabelJa)} (<code>${spec.wagaraPattern}</code>) ・ ${escapeXml(spec.monSymbol)}</dd></div>\n` +
+      `          <div><dt>適用経路</dt><dd class="mono-text">${escapeXml(rroText)}</dd></div>\n` +
+      `        </dl>\n` +
+      `      </article>`,
+    );
+  }
+
+  return `<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Awai OS RC 147+ アプリ別固有 和柄紋ロゴ 確認シート（AWAI-3595）</title>
+<style>
+  :root {
+    --bg: var(--orca-bg, #F7F7F7);
+    --surface: var(--orca-surface, #FFFFFF);
+    --text: var(--orca-text, #0F172A);
+    --muted: var(--orca-muted, #475569);
+    --border: var(--orca-border, rgba(30, 80, 162, 0.16));
+    --accent: var(--orca-accent, #1E50A2);
+    --crimson: #BC002D;
+    --dark-chip: #0F172A;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: var(--orca-bg, #0B1220);
+      --surface: var(--orca-surface, #131D30);
+      --text: var(--orca-text, #F1F5F9);
+      --muted: var(--orca-muted, #94A3B8);
+      --border: var(--orca-border, rgba(148, 163, 184, 0.24));
+      --accent: var(--orca-accent, #7AA2F7);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 18px 40px;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    line-height: 1.4;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+  .hero {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px;
+    padding-bottom: 14px; margin-bottom: 16px; border-bottom: 2px solid var(--accent);
+  }
+  .hero h1 { margin: 0 0 4px; font-size: 20px; }
+  .hero p { margin: 0; font-size: 12.5px; color: var(--muted); }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill {
+    font-size: 11px; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  }
+  .pill.removed { border-color: rgba(188, 0, 45, 0.4); color: var(--crimson); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .name { margin: 0; font-size: 15px; }
+  .pkg { margin: 2px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: var(--accent); }
+  .badges { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+  .badge { font-size: 9.5px; padding: 2px 6px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; }
+  .badge.exclusive { background: #E0E7FF; color: #312E81; border-color: #6366F1; font-weight: 600; }
+  .badge.reused { background: #E8EEF9; color: #1E50A2; border-color: #1E50A2; font-weight: 600; }
+  .badge.new { background: #FCE8EC; color: var(--crimson); border-color: rgba(188, 0, 45, 0.4); font-weight: 600; }
+  .badge.rro { background: var(--dark-chip); color: #F7F7F7; border-color: var(--dark-chip); }
+  .badge.home { background: #E2E8F0; color: #0F172A; }
+  .previews { display: grid; grid-template-columns: 100px repeat(5, 1fr); gap: 6px; align-items: end; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: var(--muted); }
+  .frame { display: flex; align-items: center; justify-content: center; gap: 4px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #FFFFFF; }
+  .frame.light.lg { width: 100px; height: 100px; padding: 2px; }
+  .frame.light.sm { width: 52px; height: 52px; }
+  .frame.circle { width: 52px; height: 52px; border-radius: 50%; }
+  .frame.squircle { width: 52px; height: 52px; border-radius: 26%; }
+  .frame.dark { width: 70px; height: 52px; background: var(--dark-chip); border-color: var(--dark-chip); }
+  .frame.mono-box { width: 42px; height: 52px; }
+  .mono-ink { color: #0F172A; }
+  .mono-inv { color: #F7F7F7; }
+  .meta { display: grid; gap: 2px; margin: 0; font-size: 10.5px; border-top: 1px dashed var(--border); padding-top: 6px; }
+  .meta div { display: grid; grid-template-columns: 58px 1fr; gap: 6px; }
+  .meta dt { color: var(--muted); font-weight: 600; }
+  .meta dd { margin: 0; word-break: break-word; }
+  .mono-text, code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+  <defs>
+${symbols.join("\n")}
+  </defs>
+</svg>
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <h1>Awai OS RC 147+ アプリ別固有 和柄紋ロゴ 確認シート（AWAI-3595）</h1>
+      <p>Candidate H 二重波（≈）は <code>network.itonami.app</code> 専用・全 ${APP_INVENTORY.length} アプリ一意 SVG / VectorDrawable・RRO ${APP_INVENTORY.reduce((n, s) => n + allRrosForSpec(s).length, 0)} モジュール</p>
+    </div>
+    <div class="pills">
+      <span class="pill removed">AudioFX (org.lineageos.audiofx) 除去済</span>
+      <span class="pill">DocumentsUI STATE_NO_IDMAP 解消</span>
+      <span class="pill">外部CDNゼロ / &lt;defs&gt;&lt;symbol&gt; + &lt;use&gt;</span>
+    </div>
+  </header>
+  <main class="grid">
+${cards.join("\n")}
+  </main>
+</div>
+</body>
+</html>
+`;
+}
+
 function main(argv: string[]): number {
   const mode = argv[0];
   if (mode === "--write") {
@@ -2281,7 +2856,19 @@ function main(argv: string[]): number {
     console.log(JSON.stringify({ mode: "contact-sheet", outPath, bytes: Buffer.byteLength(html), apps: APP_INVENTORY.length }));
     return 0;
   }
-  console.error("usage: generate-wagara-icons.mts --write | --check | --contact-sheet <output-html-path>");
+  if (mode === "--compact-contact-sheet") {
+    const outPath = argv[1];
+    if (!outPath) {
+      console.error("usage: generate-wagara-icons.mts --compact-contact-sheet <output-html-path>");
+      return 2;
+    }
+    const html = renderCompactContactSheetHtml();
+    mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true });
+    writeFileSync(outPath, html, "utf8");
+    console.log(JSON.stringify({ mode: "compact-contact-sheet", outPath, bytes: Buffer.byteLength(html), featured: COMPACT_FEATURED_APP_IDS.length }));
+    return 0;
+  }
+  console.error("usage: generate-wagara-icons.mts --write | --check | --contact-sheet <path> | --compact-contact-sheet <path>");
   return 2;
 }
 

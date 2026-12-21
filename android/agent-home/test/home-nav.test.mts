@@ -31,9 +31,9 @@ test("entry keys the OSDK client by homeSnapshotKey, and leaving Home does not u
 
 test("Store and Settings tiles have icons (D11)", () => {
   const css = fs.readFileSync(new URL("../agent-home.css", import.meta.url), "utf8");
-  for (const [cls, file] of [["ah-icon-store", "android-v2-icon-store.svg"], ["ah-icon-settings", "android-v2-icon-settings.svg"]]) {
-    assert.match(css, new RegExp(`\\.${cls}::after \\{ mask:url\\("assets/${file}"\\)`));
-    assert.ok(fs.existsSync(new URL(`../../client/assets/${file}`, import.meta.url)), file);
+  for (const [cls, file] of [["ah-icon-store", "network.awai.store.svg"], ["ah-icon-settings", "com.android.wallpaper.svg"]]) {
+    assert.match(css, new RegExp(`\\.${cls} \\{ background-image:url\\("assets/app-icons/${file}"\\)`));
+    assert.ok(fs.existsSync(new URL(`../../client/assets/app-icons/${file}`, import.meta.url)), file);
   }
 });
 
