@@ -289,6 +289,32 @@ DIRECT_BOOT_CLUE=AwaiBootReport wrote report
   const badScratchRun = await main(["run", "--operation", badScratch, "--approval", "x"], { writer: w, runner: () => { throw new Error("must not run"); }, gate: gate([]) });
   assert.equal((badScratchRun as { state: string }).state, "failed");
   assert.match((badScratchRun as { summary: string }).summary, /param scratch/);
+
+  // Optional settle param defaults to 30, passes through valid 1..300, and fails closed outside that range.
+  const defaultSettle = String(await main(["plan", "--kind", "vm-boot-test", ...params], { writer: w }));
+  await import("./fleet-ops.mts").then((m) => m.runOperation({
+    writer: w,
+    runner: (_program, input) => {
+      assert.equal((input.input as { settle?: number }).settle, 30);
+      return { ok: true, output: crashOut.replace(/UPDATER_CRASH=.*\n/, ""), log: "/home/gad/github/workspaces/claude/awai-fleet-ops/x.log" };
+    },
+    gate: gate([]),
+  }, defaultSettle, "vm only"));
+  const customSettle = String(await main(["plan", "--kind", "vm-boot-test", ...params, "--param", "settle=180"], { writer: w }));
+  await import("./fleet-ops.mts").then((m) => m.runOperation({
+    writer: w,
+    runner: (_program, input) => {
+      assert.equal((input.input as { settle?: number }).settle, 180);
+      return { ok: true, output: crashOut.replace(/UPDATER_CRASH=.*\n/, ""), log: "/home/gad/github/workspaces/claude/awai-fleet-ops/x.log" };
+    },
+    gate: gate([]),
+  }, customSettle, "vm only"));
+  for (const bad of ["0", "301", "abc"]) {
+    const op = String(await main(["plan", "--kind", "vm-boot-test", ...params, "--param", `settle=${bad}`], { writer: w }));
+    const r = await main(["run", "--operation", op, "--approval", "x"], { writer: w, runner: () => { throw new Error("must not run"); }, gate: gate([]) });
+    assert.equal((r as { state: string }).state, "failed", bad);
+    assert.match((r as { summary: string }).summary, /param settle/, bad);
+  }
 });
 
 test("VM_STEP UPDATER_CRASH catches NUL-delimited logd crashes and ignores raw dex pools (AWAI-4296)", async () => {
