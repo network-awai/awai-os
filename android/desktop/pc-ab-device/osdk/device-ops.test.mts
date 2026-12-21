@@ -3,14 +3,14 @@
 // DeviceActionRun. Fakes only: nothing here reaches adb, ssh, the gate CLI, Comet Q or an OSDK server.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
   CONTROL_PATH_KINDS, DEVICE_ACTION_NAMES, DEVICE_FUNCTION_NAMES, HUMAN_STEP_SIGNALS, RELOCATE_DONE_STEP,
   LEGACY_OSDK_PACKAGES, parseLegacyOsdkPackageList, type LegacyOsdkPackage, type LegacyOsdkPackageInfo,
-  UPDATER_CHECK_WORKER, UPDATER_PLATFORM_CERT_SHA256, computeOtaWindow, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, updaterServiceForeground, deviceState, execute, factsOf, humanNext,
+  UPDATER_CHECK_WORKER, UPDATER_PLATFORM_CERT_SHA256, cometInfo, computeOtaWindow, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, updaterServiceForeground, deviceState, execute, factsOf, humanNext,
   findWifiConsentAllowButton, hasAgentAccessLeaseNotification, isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAapt2Badging, parseAccessibilityBinding, parseAgentAccessPackage, parseAgentAccessUi, parseApksignerCerts, parseDfKib, parseInstalledUpdaterPackage, parseJobDurationMs, parseLeaseOverlayBar, parseLeaseOverlayDump, parsePackagePermissionAudit, parseRedactedHierarchySummary, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, redactSensitiveLogLine, extractPairingCodeFromLines, rowSource, sizeMatches, summarizeUpdaterUi, updaterInstall, updaterReboot, updaterUiStep, verifyAgentAccessLeaseWindow, verifyAgentAccessPairing, verifyUpdaterLedger, workDelayed, cli as deviceOpsCli, enrolledControllers, planControllerRevocation, ENROLLED_CONTROLLER_DANGO_WIRE, dangoControllerScopeDigest, renderControllerDangoCaveats, type AgentAccessState, type EnrolledControllerRecord, type InstalledUpdaterInfo, type LocalApkInfo, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
 } from "./device-ops.mts";
@@ -2093,4 +2093,86 @@ test("uninstall-legacy-osdk-app: allowlist, approval gate, /data/app guard, idem
     assert.equal(res.decision, "allow-validate-only");
     assert.equal(res.requiresOwner, true);
   }
+});
+
+test("Comet multi-target: fail-closed cometTarget, inspect-screen procedure, isolated cometInfo, and seed --file", async () => {
+  const tmpDir = mkdtempSync(path.join(tmpdir(), "comet-multi-"));
+  const seedFile = path.join(tmpDir, "seed.json");
+  const secondSeed: DeviceSeed[] = [{
+    device: {
+      deviceId: "7735hs-609d34",
+      unitId: "7735hs-609d34",
+      model: "7735HS #2",
+      serialSha256: "",
+      abi: "x86_64",
+      build: "unknown",
+      buildType: "unknown",
+      slot: "unknown",
+      wiredMac: "0c:47:a9:60:9d:34",
+      updateEngineStatus: "unknown",
+      otaWindow: JSON.stringify({ open: "unknown" }),
+      notes: "test seed",
+    },
+    controlPaths: [{
+      kind: "comet-hid",
+      availability: "unknown",
+      evidence: "observed",
+      disabledBy: ["comet-unreachable"],
+      restoredBy: "function comet-info",
+      endpoint: "glkvm.local",
+      observedAt: T0,
+    }],
+  }];
+  writeFileSync(seedFile, JSON.stringify({ schema: "awai-device-ops/1", devices: secondSeed }));
+
+  const w = await setup({ "comet-hid": "confirmed" });
+  const histDir = path.dirname(w.journal.file);
+  await deviceOpsCli(["seed", "--history", histDir, "--file", seedFile], { writer: w });
+  assert.ok(w.journal.objects().get("Device")?.has("7735hs-609d34"));
+
+  const beforeFirst = w.journal.objects().get("ControlPath")?.get(`${DEVICE}.comet-hid`)?.observedAt;
+  const infoRes = await cometInfo(
+    { writer: w, runner: pxeRunner([]), port: port([]), comet: fakeComet([]), now: () => at(5) },
+    "7735hs-609d34",
+    true,
+    "7735hs-609d34",
+  );
+  assert.equal(infoRes.target, "7735hs-609d34");
+  assert.equal(w.journal.objects().get("ControlPath")?.get("7735hs-609d34.comet-hid")?.availability, "confirmed");
+  assert.equal(w.journal.objects().get("ControlPath")?.get("7735hs-609d34.comet-hid")?.observedAt, at(5));
+  assert.equal(w.journal.objects().get("ControlPath")?.get(`${DEVICE}.comet-hid`)?.observedAt, beforeFirst);
+
+  const f2 = factsOf(w, "7735hs-609d34");
+  const wakeOk = validateAction("comet-wake", "w1", f2, at(6), "VALIDATE_ONLY", undefined, { procedure: "inspect-screen", cometTarget: "7735hs-609d34" });
+  assert.equal(wakeOk.decision, "allow-validate-only");
+  const keyOk = validateAction("comet-key", "k1", f2, at(6), "VALIDATE_ONLY", undefined, { procedure: "inspect-screen", keys: "Space", cometTarget: "7735hs-609d34" });
+  assert.equal(keyOk.decision, "allow-validate-only");
+
+  // Omitting cometTarget or passing a mismatched target fails closed.
+  assert.ok(validateAction("comet-wake", "w2", f2, at(6), "VALIDATE_ONLY", undefined, { procedure: "inspect-screen" }).reasons.includes("comet-target-mismatch:7735hs-609d34"));
+  assert.ok(validateAction("comet-key", "k2", f2, at(6), "VALIDATE_ONLY", undefined, { procedure: "inspect-screen", keys: "Space", cometTarget: "other-pc" }).reasons.includes("comet-target-mismatch:7735hs-609d34"));
+
+  // Non-Comet actions refuse cometTarget.
+  assert.ok(validateAction("readback-device", "r1", f2, at(6), "VALIDATE_ONLY", undefined, { cometTarget: "7735hs-609d34" }).reasons.includes("comet-target-not-allowed"));
+  assert.ok(validateAction("adb-key", "a1", f2, at(6), "VALIDATE_ONLY", undefined, { procedure: "unlock-device", keys: "KEYCODE_ENTER", cometTarget: "7735hs-609d34" }).reasons.includes("comet-target-not-allowed"));
+
+  // cometTarget is bound into the receipt digest.
+  const f1 = factsOf(w, DEVICE);
+  const rDefault = validateAction("comet-wake", "wd", f1, at(6), "VALIDATE_ONLY", undefined, { procedure: "inspect-screen" });
+  const rExplicit = validateAction("comet-wake", "wd", f1, at(6), "VALIDATE_ONLY", undefined, { procedure: "inspect-screen", cometTarget: DEVICE });
+  assert.equal(rDefault.decision, "allow-validate-only");
+  assert.equal(rExplicit.decision, "allow-validate-only");
+  assert.notEqual(rDefault.receipt, rExplicit.receipt);
+
+  // CLI --comet-target wiring on validate & comet-info.
+  const cliInfo = await deviceOpsCli(
+    ["function", "comet-info", "--device", "7735hs-609d34", "--comet-target", "7735hs-609d34"],
+    { writer: w, runner: pxeRunner([]), port: port([]), comet: fakeComet([]), now: () => at(7) },
+  ) as { target: string };
+  assert.equal(cliInfo.target, "7735hs-609d34");
+  const cliVal = await deviceOpsCli(
+    ["validate", "--action", "comet-wake", "--device", "7735hs-609d34", "--comet-target", "7735hs-609d34", "--procedure", "inspect-screen", "--issue", "AWAI-4315"],
+    { writer: w, runner: pxeRunner([]), port: port([]), comet: fakeComet([]), now: () => at(8) },
+  ) as { decision: string };
+  assert.equal(cliVal.decision, "allow-validate-only");
 });

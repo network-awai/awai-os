@@ -51,6 +51,12 @@ export const COMET_PROCEDURES: Record<string, Procedure> = {
     // Search terms that reach the Settings app and its Wireless debugging page; the lock-screen test PIN.
     texts: ["settings", "Settings", "wireless debugging", "Wireless debugging", "developer options", "Developer options"],
   },
+  "inspect-screen": {
+    id: "inspect-screen",
+    purpose: "wake a sleeping display and navigate read-only UI (Welcome, Lock screen, Settings > About / Network) to identify an attached PC without modifying credentials, network config, or wiping data",
+    keys: NAV_KEYS,
+    texts: ["settings", "Settings", "about", "About", "network", "Network", "wi-fi", "Wi-Fi", "ethernet", "Ethernet", "system", "System"],
+  },
 };
 
 export function keyAllowed(procedure: string, key: string): boolean {
