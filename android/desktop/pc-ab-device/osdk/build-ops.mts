@@ -90,6 +90,21 @@ export const APK_ENTRY = /^(SYSTEM(?:\/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)\/
 export const ETC_ENTRY = /^(SYSTEM(?:\/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)\/etc\/(permissions|sysconfig|default-permissions)\/[A-Za-z0-9._-]+\.xml$/;
 /** An RRO overlay APK entry of a target-files tree that stage-target-files may install or replace. */
 export const OVERLAY_ENTRY = /^(SYSTEM\/product|PRODUCT|VENDOR)\/overlay\/[A-Za-z0-9._-]+\.apk$/;
+/** Framework services.jar, profile, dexpreopt and fs-verity metadata entries that stage-target-files may replace. */
+export const FRAMEWORK_ENTRY = /^SYSTEM\/framework\/(?:services\.jar(?:\.prof)?(?:\.fsv_meta)?|oat\/x86_64\/services\.(?:art|odex|vdex)(?:\.fsv_meta)?)$/;
+export const SERVICES_TARGETS = "services";
+export const SERVICES_ARTIFACTS = [
+  "services.jar",
+  "services.jar.fsv_meta",
+  "services.jar.prof",
+  "services.jar.prof.fsv_meta",
+  "oat/x86_64/services.art",
+  "oat/x86_64/services.art.fsv_meta",
+  "oat/x86_64/services.odex",
+  "oat/x86_64/services.odex.fsv_meta",
+  "oat/x86_64/services.vdex",
+  "oat/x86_64/services.vdex.fsv_meta",
+] as const;
 /** AWAI-3595: the 14 wagara mon launcher icon RRO modules for incremental RC 146+ builds. */
 export const WAGARA_RRO_MODULES = [
   "AwaiWagaraIconOverlayAperture",
@@ -211,6 +226,7 @@ ALLOWED_TARGETS = (
     "Updater sysconfig_awai_updater",
     "AwaiAgentAccess privapp_allowlist_network.awai.agentaccess.xml hiddenapi_allowlist_network.awai.agentaccess.xml default-permissions_network.awai.agentaccess.xml",
     "${WAGARA_RRO_TARGETS}",
+    "${SERVICES_TARGETS}",
 )
 def rel_ok(r):
     return isinstance(r, str) and re.fullmatch(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*", r) and not {".", ".."} & set(r.split("/"))
@@ -251,6 +267,16 @@ try:
     if targets_str not in ALLOWED_TARGETS:
         raise ValueError("targets not allowlisted: " + str(targets_str))
     targets = targets_str.split()
+    if targets_str == "${SERVICES_TARGETS}" and not allow_any:
+        fw = os.path.join(a["outDirName"], "target/product/Generic_x86_64/system/framework")
+        targets = [
+            "services",
+            os.path.join(fw, "services.jar.fsv_meta"),
+            os.path.join(fw, "services.jar.prof.fsv_meta"),
+            os.path.join(fw, "oat/x86_64/services.art.fsv_meta"),
+            os.path.join(fw, "oat/x86_64/services.odex.fsv_meta"),
+            os.path.join(fw, "oat/x86_64/services.vdex.fsv_meta"),
+        ]
     free = shutil.disk_usage(os.path.dirname(root)).free
     if free < int(a["minFreeGiB"]) * 2**30:
         raise ValueError("only %d GiB free on the scratch disk" % (free >> 30))
@@ -416,6 +442,40 @@ try:
         out["artifacts"] = artifacts
         if missing:
             out.update({"ok": False, "error": "missing built wagara RRO artifacts: " + ", ".join(missing)})
+    elif rc == 0 and targets_str == "${SERVICES_TARGETS}":
+        out_dir = os.path.join(root, "out")
+        os.makedirs(out_dir, exist_ok=True)
+        rels = ${JSON.stringify(SERVICES_ARTIFACTS)}
+        artifacts = {}
+        missing = []
+        gad = None if allow_any else __import__("pwd").getpwnam("gad")
+        for rel in rels:
+            matches = sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/system/framework", rel)))
+            if not matches or not os.path.isfile(matches[-1]):
+                if not allow_any or rel == "services.jar":
+                    missing.append(rel)
+                continue
+            dst_path = os.path.join(out_dir, rel)
+            os.makedirs(os.path.dirname(dst_path), exist_ok=True)
+            shutil.copyfile(matches[-1], dst_path)
+            os.chmod(dst_path, 0o644)
+            if gad:
+                os.chown(os.path.dirname(dst_path), gad.pw_uid, gad.pw_gid)
+                os.chown(dst_path, gad.pw_uid, gad.pw_gid)
+            artifacts[rel] = {"path": dst_path, "sha256": sha256_file(dst_path), "bytes": os.path.getsize(dst_path)}
+        if gad:
+            os.chown(out_dir, gad.pw_uid, gad.pw_gid)
+        out["artifacts"] = artifacts
+        jar_out = os.path.join(out_dir, "services.jar")
+        if os.path.isfile(jar_out) and zipfile.is_zipfile(jar_out):
+            with zipfile.ZipFile(jar_out) as jz:
+                dex_bytes = b"".join(jz.read(n) for n in jz.namelist() if n.endswith(".dex"))
+            out["servicesChecks"] = {
+                "awaiEthernet": b"awai-ethernet:" in dex_bytes,
+                "ensureAgentAccessOverlayOp": b"ensureAgentAccessOverlayOp" in dex_bytes,
+            }
+        if missing:
+            out.update({"ok": False, "error": "missing built services artifacts: " + ", ".join(missing)})
     else:
         found = sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/obj/PACKAGING/target_files_intermediates/" + product + "-target_files*.zip")), key=os.path.getmtime)
         if rc == 0 and found:
@@ -442,6 +502,7 @@ import stat
 ENTRY = r"(SYSTEM(?:/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)/(app|priv-app)/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.apk"
 ETC_ENTRY = r"(SYSTEM(?:/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)/etc/(permissions|sysconfig|default-permissions)/[A-Za-z0-9._-]+\.xml"
 OVERLAY_ENTRY = r"(SYSTEM/product|PRODUCT|VENDOR)/overlay/[A-Za-z0-9._-]+\.apk"
+FRAMEWORK_ENTRY = r"SYSTEM/framework/(?:services\.jar(?:\.prof)?(?:\.fsv_meta)?|oat/x86_64/services\.(?:art|odex|vdex)(?:\.fsv_meta)?)"
 PROP_KEY = r"ro\.([a-z_]+\.)?build\.(version\.incremental|fingerprint|description|display\.id|date\.utc)"
 PRESERVED_IMAGES = ("boot.img", "vendor_boot.img", "super_empty.img", "unsparse_super_empty.img")
 try:
@@ -472,6 +533,12 @@ try:
             raise ValueError("invalid overlayFile " + str(o.get("entry")))
         if sha256_file(host_path(o["source"], "overlayFile source")) != o["sha256"]:
             raise ValueError("overlayFile digest mismatch: " + o["entry"])
+    framework_files = a.get("frameworkFiles", [])
+    for fw in framework_files:
+        if not re.fullmatch(FRAMEWORK_ENTRY, fw["entry"]) or not re.fullmatch(r"[0-9a-f]{64}", fw["sha256"]):
+            raise ValueError("invalid frameworkFile " + str(fw.get("entry")))
+        if sha256_file(host_path(fw["source"], "frameworkFile source")) != fw["sha256"]:
+            raise ValueError("frameworkFile digest mismatch: " + fw["entry"])
     images_preserved = []
     if has_tree:
         prev_tree = host_path(a["previousTree"], "previousTree")
@@ -596,6 +663,19 @@ try:
                 open(cfg_path, "w", encoding="utf-8").write(content)
                 added = True
         overlay_installed.append({"entry": o["entry"], "existed": existed, "before": before, "after": o["sha256"], "fsConfigAdded": added})
+    framework_replaced = []
+    for fw in framework_files:
+        dst = os.path.join(tree, fw["entry"])
+        if not os.path.isfile(dst):
+            raise ValueError("frameworkFile entry not in previous target-files: " + fw["entry"])
+        before = sha256_file(dst)
+        if os.path.islink(dst):
+            os.unlink(dst)
+        shutil.copyfile(fw["source"], dst)
+        os.chmod(dst, 0o644)
+        if sha256_file(dst) != fw["sha256"]:
+            raise ValueError("frameworkFile copy digest mismatch: " + fw["entry"])
+        framework_replaced.append({"entry": fw["entry"], "before": before, "after": fw["sha256"]})
     incremental = None
     if a.get("incremental"):
         new = a["incremental"]
@@ -660,7 +740,7 @@ try:
                 os.lchown(p, gad.pw_uid, gad.pw_gid)
                 if not os.path.islink(p):
                     os.chmod(p, (os.lstat(p).st_mode & 0o7777) | 0o600)
-    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "symlinks": symlinks, "imagesPreserved": images_preserved, "imagesDropped": images_dropped, "replaced": replaced, "etcInstalled": etc_installed, "overlayInstalled": overlay_installed, "incremental": incremental})
+    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "symlinks": symlinks, "imagesPreserved": images_preserved, "imagesDropped": images_dropped, "replaced": replaced, "etcInstalled": etc_installed, "overlayInstalled": overlay_installed, "frameworkReplaced": framework_replaced, "incremental": incremental})
 except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
@@ -1153,7 +1233,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
       targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
-      targets: { re: new RegExp(`^(target-files-package otatools|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
+      targets: { re: new RegExp(`^(target-files-package otatools|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${SERVICES_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
       minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
     },
     impl: {
@@ -1176,7 +1256,8 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       tree: host("new staging tree (must not exist)"),
       replacements: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"PRODUCT/app/X/X.apk","source":"/home/gad/...","sha256":"..."}]' },
       etcFiles: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/system_ext/etc/default-permissions/X.xml","source":"/home/gad/...","sha256":"..."}]' },
-      overlayFiles: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/product/overlay/AwaiWagaraIconOverlaySettings.apk","source":"/home/gad/...","sha256":"..."}]' },
+      overlayFiles: { re: /^\[.{0,12000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/product/overlay/AwaiWagaraIconOverlaySettings.apk","source":"/home/gad/...","sha256":"..."}]' },
+      frameworkFiles: { re: /^\[.{0,12000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/framework/services.jar","source":"/home/gad/...","sha256":"..."}]' },
       incremental: { re: /^[0-9]{1,12}$/, doc: "new ro.build.version.incremental (larger than the previous)" },
     },
     impl: {
@@ -1184,7 +1265,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       input: (p) => ({
         previousTargetFiles: p.previousTargetFiles, previousSha256: p.previousSha256,
         previousTree: p.previousTree, previousBootSha256: p.previousBootSha256,
-        tree: p.tree, replacements: JSON.parse(p.replacements), etcFiles: JSON.parse(p.etcFiles), overlayFiles: JSON.parse(p.overlayFiles), incremental: p.incremental,
+        tree: p.tree, replacements: JSON.parse(p.replacements), etcFiles: JSON.parse(p.etcFiles), overlayFiles: JSON.parse(p.overlayFiles), frameworkFiles: JSON.parse(p.frameworkFiles), incremental: p.incremental,
       }),
     },
     replaces: ["stage1NN.py (per-RC scratch scripts on gad, RC 129-140)"],
@@ -1412,6 +1493,17 @@ export function checkParams(specs: Record<string, ParamSpec>, given: Params): { 
         }
       }
     } catch { reasons.push("invalid-param:overlayFiles"); }
+  }
+  if (params.frameworkFiles) {
+    try {
+      const files = JSON.parse(params.frameworkFiles) as Array<Record<string, string>>;
+      if (!Array.isArray(files) || files.length > 32) reasons.push("invalid-param:frameworkFiles");
+      else for (const fw of files) {
+        if (!fw || !FRAMEWORK_ENTRY.test(String(fw.entry)) || !RE.hostPath.test(String(fw.source)) || !RE.sha256.test(String(fw.sha256)) || FORBIDDEN_VALUE.test(String(fw.source))) {
+          reasons.push("invalid-param:frameworkFiles"); break;
+        }
+      }
+    } catch { reasons.push("invalid-param:frameworkFiles"); }
   }
   return { params, reasons };
 }
