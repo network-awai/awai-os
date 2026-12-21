@@ -1131,3 +1131,38 @@ with zipfile.ZipFile(os.path.join(out, "services.jar"), "w") as z:
     assert.ok(badFw.reasons.includes("invalid-param:frameworkFiles") || badFw.reasons.includes("dotdot:frameworkFiles"), badFw.reasons.join());
   }
 });
+
+test("stage-target-files allows replacing SYSTEM/product/app/AwaiHome/AwaiHome.apk and rejects invalid product paths", async () => {
+  const c = ctx();
+  const dir = mkdtempSync(path.join(tmpdir(), "home-rep-"));
+  const donor = path.join(dir, "donor");
+  mkdirSync(path.join(donor, "SYSTEM/product/app/AwaiHome"), { recursive: true });
+  mkdirSync(path.join(donor, "META"), { recursive: true });
+  mkdirSync(path.join(donor, "IMAGES"), { recursive: true });
+  writeFileSync(path.join(donor, "IMAGES/boot.img"), "boot");
+  writeFileSync(path.join(donor, "META/misc_info.txt"), "x=1\n");
+  writeFileSync(path.join(donor, "SYSTEM/product/app/AwaiHome/AwaiHome.apk"), "old-home");
+  const newHome = path.join(dir, "AwaiHome-v25-signed.apk");
+  writeFileSync(newHome, "new-home-v25");
+  const staged = runStep(STAGE_TARGET_FILES_STEP, {
+    previousTree: donor, previousBootSha256: hex("boot"), tree: path.join(dir, "staged"),
+    replacements: [{ entry: "SYSTEM/product/app/AwaiHome/AwaiHome.apk", source: newHome, sha256: hex("new-home-v25") }],
+  });
+  assert.equal(staged.ok, true, String(staged.error));
+  assert.equal(readFileSync(path.join(dir, "staged/SYSTEM/product/app/AwaiHome/AwaiHome.apk"), "utf8"), "new-home-v25");
+
+  const valOk = await validate(c, "stage-target-files", {
+    previousTree: "/home/gad/github/workspaces/x/donor", previousBootSha256: "a".repeat(64),
+    tree: "/home/gad/github/workspaces/x/new-home",
+    replacements: JSON.stringify([{ entry: "SYSTEM/product/app/AwaiHome/AwaiHome.apk", source: "/home/gad/github/workspaces/x/AwaiHome-v25-signed.apk", sha256: "b".repeat(64) }]),
+  }, { runId: "home-prod-ok" });
+  assert.equal(valOk.decision, "allow-execute", valOk.reasons.join());
+
+  const valBad = await validate(c, "stage-target-files", {
+    previousTree: "/home/gad/github/workspaces/x/donor", previousBootSha256: "a".repeat(64),
+    tree: "/home/gad/github/workspaces/x/new-home-bad",
+    replacements: JSON.stringify([{ entry: "SYSTEM/product/etc/AwaiHome.apk", source: "/home/gad/github/workspaces/x/AwaiHome.apk", sha256: "b".repeat(64) }]),
+  }, { runId: "home-prod-bad" });
+  assert.equal(valBad.decision, "fail-closed-block");
+  assert.ok(valBad.reasons.includes("invalid-param:replacements"), valBad.reasons.join());
+});

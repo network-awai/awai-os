@@ -435,3 +435,32 @@ test("AWAI-3595: overlay-list read-only procedure and parseWagaraOverlays", asyn
   assert.deepEqual(calls[0].args, ["-s", ENDPOINT, "shell", "cmd", "overlay", "list"]);
   assert.equal(PROCEDURES["overlay-list"].effect, "read-only");
 });
+
+test("RC 147: package-inventory and package-details read-only Functions fail closed on disallowed packages", async () => {
+  const w = await withDevice();
+  const calls: Step[] = [];
+  const port = fakePort(calls, () => "package:/data/app/example.apk=network.itonami.app\n");
+  const inv = runFunction({ writer: w, port, now: () => at(0) }, "package-inventory", ENDPOINT, DEVICE, {});
+  assert.equal(inv.ok, true);
+  assert.equal(calls.length, 4);
+  assert.deepEqual(calls[0].args, ["-s", ENDPOINT, "shell", "pm", "list", "packages", "-f", "-3"]);
+  assert.deepEqual(calls[1].args, ["-s", ENDPOINT, "shell", "pm", "list", "packages", "-f", "audiofx"]);
+  assert.deepEqual(calls[2].args, ["-s", ENDPOINT, "shell", "pm", "list", "packages", "-f", "network.awai"]);
+  assert.deepEqual(calls[3].args, ["-s", ENDPOINT, "shell", "pm", "list", "packages", "-f", "network.itonami"]);
+
+  for (const pkg of ["network.itonami.app", "network.awai.home", "org.lineageos.audiofx", "com.android.documentsui", "app.itonami.dougaka"]) {
+    const det = runFunction({ writer: w, port, now: () => at(0) }, "package-details", ENDPOINT, DEVICE, { package: pkg });
+    assert.equal(det.ok, true, pkg);
+    assert.deepEqual(calls.at(-1)!.args, ["-s", ENDPOINT, "shell", "dumpsys", "package", pkg]);
+  }
+
+  assert.throws(() => runFunction({ writer: w, port, now: () => at(0) }, "package-details", ENDPOINT, DEVICE, { package: "com.android.settings" }), /param:package/);
+  assert.throws(() => runFunction({ writer: w, port, now: () => at(0) }, "package-details", ENDPOINT, DEVICE, { package: "network.awai.home; reboot" }), /param:package/);
+  assert.throws(() => runFunction({ writer: w, port, now: () => at(0) }, "package-details", ENDPOINT, DEVICE, {}), /missing-param:package/);
+
+  const ctx = { writer: w, port, now: () => at(0) };
+  const badInv = await validate(ctx, "package-inventory", ENDPOINT, DEVICE, {});
+  assert.match(badInv.reasons.join(","), /read-only-procedure-is-a-function/);
+  const badDet = await validate(ctx, "package-details", ENDPOINT, DEVICE, { package: "network.awai.home" });
+  assert.match(badDet.reasons.join(","), /read-only-procedure-is-a-function/);
+});
