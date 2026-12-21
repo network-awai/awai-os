@@ -1677,4 +1677,69 @@ test("verify-agent-access-lease-window: owner-approval gate, extended lease pars
     assert.equal(JSON.stringify(r).includes(code), false);
     assert.equal(JSON.stringify(r).includes(ip), false);
   }
+
+  // Offline/empty post-stop probe ({ ok: false } or { ok: true, installed: false, adbWifiEnabled: "unknown" }) marks revoked & wifi-adb unavailable
+  for (const offlineMode of ["ok-false", "empty-ok-true"] as const) {
+    const code = "718293";
+    const ip = "192.0.2.91";
+    let screen: "home" | "consent" = "home";
+    let leaseActive = false;
+    let wifiOn = true;
+    let pairing = false;
+    let stateCalls = 0;
+    const wOff = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+    const fakePort: DevicePort = {
+      ...port([]),
+      windowState: () => ({ ok: true, keyguardShowing: false, screenOn: true, detail: "ok" }),
+      agentAccessOpen: () => { screen = "consent"; if (leaseActive) pairing = true; return { ok: true, detail: "open" }; },
+      home: () => { screen = "home"; pairing = false; },
+      back: () => { screen = "home"; pairing = false; },
+      sleep: () => {},
+      tap: (_e, x, y) => {
+        if (x === 800 && y === 400) { leaseActive = true; pairing = true; }
+        else if (x === 200 && y === 400) { screen = "home"; pairing = false; }
+        else if (x === 400 && y === 400) { leaseActive = false; pairing = false; wifiOn = false; }
+      },
+      mdnsServices: () => [
+        ...(wifiOn ? [`adb-${SERIAL}-c _adb-tls-connect._tcp. ${ip}:46395`] : []),
+        ...(pairing ? [`adb-${SERIAL}-p _adb-tls-pairing._tcp. ${ip}:42001`] : []),
+      ],
+      agentAccessState: () => {
+        stateCalls += 1;
+        if (!wifiOn && stateCalls >= 4) {
+          return {
+            ok: offlineMode === "empty-ok-true",
+            installed: false, hasAgentAccessActivity: false, hasLeaseOverlayService: false, hasLeaseReceiver: false,
+            settingsTileResolves: false, grantedPermissions: {}, adbWifiEnabled: "unknown", developmentSettingsEnabled: "unknown",
+            leaseServiceRunning: false, leaseActive: false, leaseNotificationPresent: false,
+            mdnsConnectPresent: false, mdnsPairingPresent: false, detail: "adb-shell-unreachable",
+          };
+        }
+        return {
+          ok: true, installed: true, hasAgentAccessActivity: true, hasLeaseOverlayService: true, hasLeaseReceiver: true,
+          settingsTileResolves: true, grantedPermissions: { POST_NOTIFICATIONS: true }, adbWifiEnabled: wifiOn,
+          developmentSettingsEnabled: true, leaseServiceRunning: leaseActive, leaseActive,
+          overlayState: leaseActive ? "unavailable-no-overlay-permission" : "removed",
+          consentVisible: screen === "consent", canDrawOverlays: false,
+          leaseNotificationPresent: leaseActive, mdnsConnectPresent: wifiOn, mdnsPairingPresent: pairing, detail: "ok",
+        };
+      },
+      uiNodes: (): UiNode[] => screen === "home" ? [{ text: "Home", desc: "", x: 100, y: 100 }] : [
+        { text: "Agent access", desc: "", x: 100, y: 50 },
+        { text: leaseActive ? "On. Agents can pair with the code below.\nEnds in 30 min" : "On, with no time limit. Press Turn on to start a 30-minute session and show a pairing code.", desc: "", x: 100, y: 120 },
+        ...(leaseActive ? [{ text: "Pairing code", desc: "", x: 100, y: 180 }, { text: code, desc: "", x: 100, y: 240 }, { text: `Pairing address: ${ip}:42001\nadb pair ${ip}:42001 ${code}`, desc: "", x: 100, y: 320 }] : []),
+        { text: "Close", desc: "", x: 200, y: 400 },
+        { text: "Turn off and forget agents", desc: "", x: 400, y: 400 },
+        { text: "Turn on", desc: "", x: 800, y: 400 },
+      ],
+    };
+    const ctx = { writer: wOff, runner: pxeRunner([]), port: fakePort, now: () => at(1), sleep: () => {} };
+    const v = await validate(ctx, "verify-agent-access-lease-window", DEVICE, { runId: `lw-off-${offlineMode}`, params: { allowLeaseWindow: true, approvalRef: "orca:item:1328#test", stopAfterVerify: true } });
+    assert.equal(v.decision, "allow-validate-only", offlineMode);
+    const ex = await execute(ctx, `lw-off-${offlineMode}`, v.receipt, "orca:item:1328#test");
+    assert.equal(ex.state, "done", `${offlineMode}: ${ex.summary}`);
+    assert.match(ex.summary, /reachableAfter=false/);
+    assert.match(ex.summary, /item1317Stop=true/);
+    assert.equal(deviceState(wOff, DEVICE).controlPaths.find((c) => c.kind === "wifi-adb")?.availability, "unavailable", offlineMode);
+  }
 });
