@@ -1940,12 +1940,19 @@ export const adbPort: DevicePort = {
 };
 
 /** The wifi-adb endpoint adb mDNS advertises for this device (serial compared by sha256 only). */
-export function mdnsEndpoint(lines: string[], serialSha256: string): string | undefined {
+export function mdnsEndpoint(lines: string[], serialSha256: string, fallbackEndpoint?: string): string | undefined {
+  const fallbackHost = fallbackEndpoint && RE.endpoint.test(fallbackEndpoint) && !fallbackEndpoint.startsWith("0.0.0.0:")
+    ? fallbackEndpoint.split(":")[0]
+    : undefined;
+  let portFallback: string | undefined;
   for (const l of lines) {
     const m = /^adb-([A-Za-z0-9]+)-\S*\s+_adb-tls-connect\._tcp\.?\s+(\S+)/.exec(l.trim());
-    if (m && sha256(m[1]) === serialSha256 && RE.endpoint.test(m[2])) return m[2];
+    if (m && sha256(m[1]) === serialSha256 && RE.endpoint.test(m[2])) {
+      if (!m[2].startsWith("0.0.0.0:")) return m[2];
+      if (fallbackHost) portFallback ??= `${fallbackHost}:${m[2].slice("0.0.0.0:".length)}`;
+    }
   }
-  return undefined;
+  return portFallback;
 }
 
 /** The pairing endpoint adb mDNS advertises for this device (serial compared by sha256 only). */
@@ -2305,7 +2312,7 @@ async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: Devic
     case "adb-connect": {
       const path = f.controlPaths.find((c) => c.kind === "wifi-adb");
       // the endpoint adb mDNS advertises for this serial wins over a recorded one (the port changes per session)
-      const endpoint = mdnsEndpoint(ctx.port.mdnsServices(), f.serialSha256) ?? path?.endpoint;
+      const endpoint = mdnsEndpoint(ctx.port.mdnsServices(), f.serialSha256, path?.endpoint) ?? path?.endpoint;
       if (!endpoint) return { ok: false, summary: "no wifi-adb endpoint recorded (network-check or adb mDNS first)", evidence: {} };
       const r = ctx.port.adbConnect(endpoint);
       await act(ctx.writer, "update-control-path", { pathId: `${f.deviceId}.wifi-adb`, availability: r.ok ? "confirmed" : "unavailable", evidence: "observed", endpoint, observedAt: now });
@@ -2387,15 +2394,16 @@ async function child(ctx: DeviceOpsContext, parentRunId: string, n: number, acti
 
 /** Function user-state: `dumpsys user` over wifi-adb (endpoint from adb mDNS for this serial, else the recorded one). */
 export function userState(ctx: DeviceOpsContext, f: DeviceFacts) {
-  const endpoint = mdnsEndpoint(ctx.port.mdnsServices(), f.serialSha256) ?? f.controlPaths.find((c) => c.kind === "wifi-adb")?.endpoint;
+  const recorded = f.controlPaths.find((c) => c.kind === "wifi-adb")?.endpoint;
+  const endpoint = mdnsEndpoint(ctx.port.mdnsServices(), f.serialSha256, recorded) ?? recorded;
   if (!endpoint) return { ok: false, state: "unknown", detail: "no wifi-adb endpoint" };
   return ctx.port.userState(endpoint);
 }
 
 /** The adb endpoint for input and readbacks: adb mDNS for this serial, else the confirmed wifi-adb / wired-adb path. */
 function adbEndpoint(ctx: DeviceOpsContext, f: DeviceFacts): string | undefined {
-  return mdnsEndpoint(ctx.port.mdnsServices(), f.serialSha256)
-    ?? f.controlPaths.find((c) => (c.kind === "wifi-adb" || c.kind === "wired-adb") && c.availability === "confirmed" && c.endpoint)?.endpoint;
+  const recorded = f.controlPaths.find((c) => (c.kind === "wifi-adb" || c.kind === "wired-adb") && c.availability === "confirmed" && c.endpoint)?.endpoint;
+  return mdnsEndpoint(ctx.port.mdnsServices(), f.serialSha256, recorded) ?? recorded;
 }
 
 /** Function window-state: `dumpsys window` keyguard and screen state over adb (read only). */
@@ -3454,7 +3462,9 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
       if (name === "boot-reports") return bootReports(ctx.kv ?? wranglerKv(), deviceId, flags.limit && /^\d{1,2}$/.test(flags.limit) ? Number(flags.limit) : 5);
       if (name === "adb-mdns") {
         const f = factsOf(writer, deviceId);
-        return { seen: mdnsSeesDevice(ctx.port.mdnsServices(), f.serialSha256), endpoint: mdnsEndpoint(ctx.port.mdnsServices(), f.serialSha256) };
+        const recorded = f.controlPaths.find((c) => c.kind === "wifi-adb")?.endpoint;
+        const mdns = ctx.port.mdnsServices();
+        return { seen: mdnsSeesDevice(mdns, f.serialSha256), endpoint: mdnsEndpoint(mdns, f.serialSha256, recorded) };
       }
       if (name === "agent-access-state") {
         const f = factsOf(writer, deviceId);
