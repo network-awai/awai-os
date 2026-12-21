@@ -58,6 +58,7 @@ export const DEVICE_FUNCTION_NAMES = ["device-state", "control-paths-available",
 export const DEVICE_PROCEDURE_NAMES = [
   "nvme-handoff-readback",
   "home-role",
+  "overlay-list",
   "agent-access-lease-overlay",
   "accessibility-state",
   "record-audio-state",

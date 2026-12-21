@@ -73,6 +73,22 @@ export function assessHomeRoleMigration(homeRoleOutput: string): "ok-awai-home" 
   return "unknown";
 }
 
+/** Parses `cmd overlay list` output for AWAI-3595 wagara mon icon overlays. */
+export function parseWagaraOverlays(text: string): {
+  total: number;
+  enabled: number;
+  overlays: Array<{ packageName: string; state: "enabled" | "disabled" | "other" }>;
+} {
+  const overlays: Array<{ packageName: string; state: "enabled" | "disabled" | "other" }> = [];
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^\s*\[([ x-])\]\s+(network\.awai\.overlay\.wagara\.[a-z0-9._-]+)\s*$/i.exec(line);
+    if (!m) continue;
+    const state = m[1] === "x" ? "enabled" : m[1] === " " ? "disabled" : "other";
+    overlays.push({ packageName: m[2], state });
+  }
+  return { total: overlays.length, enabled: overlays.filter((o) => o.state === "enabled").length, overlays };
+}
+
 /** detachedLog: start the process detached (a server), its output to this new file; the step returns its pid. */
 export type Step = { cmd: string; args: string[]; env?: Record<string, string>; timeoutMs?: number; expect?: RegExp; detachedLog?: string; stdoutTo?: string };
 /** A step only a person at the unit can do (device-operations-policy HumanStep): exact instruction, precondition, completion signal. */
@@ -232,6 +248,11 @@ export const PROCEDURES: Record<string, Procedure> = {
       adbS(t, "shell", "cmd", "package", "query-activities", "--brief", "-c", "android.intent.category.HOME", "-a", "android.intent.action.MAIN"),
       adbS(t, "shell", "pm", "path", "network.awai.home"),
     ],
+  },
+  "overlay-list": {
+    effect: "read-only", targets: ANY_ADB,
+    purpose: "List installed Runtime Resource Overlays (cmd overlay list) for AWAI-3595 wagara icon overlay verification",
+    steps: (_p, t) => [adbS(t, "shell", "cmd", "overlay", "list")],
   },
   "agent-access-lease-overlay": {
     effect: "read-only", targets: ANY_ADB, purpose: "Agent access LeaseOverlayService state (no keys, codes or addresses)",
@@ -530,17 +551,18 @@ const defaultWaitForFile = (file: string, timeoutMs: number) => {
 
 export const realPort = (root = REPO_ROOT): ProcedurePort => ({
   run(step) {
+    const cmd = step.cmd === "adb" && process.env.AWAI_ADB ? process.env.AWAI_ADB : step.cmd;
     try {
       if (step.stdoutTo) {
         mkdirSync(path.dirname(path.resolve(root, step.stdoutTo)), { recursive: true });
-        const bytes = execFileSync(step.cmd, step.args, {
+        const bytes = execFileSync(cmd, step.args, {
           cwd: root, timeout: step.timeoutMs ?? 120_000, maxBuffer: 512 * 1024 * 1024,
           env: { ...process.env, ...(step.env ?? {}) }, stdio: ["ignore", "pipe", "pipe"],
         });
         writeFileSync(path.resolve(root, step.stdoutTo), bytes);
         return { ok: true, status: 0, stdout: JSON.stringify({ path: step.stdoutTo, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length }), stderr: "" };
       }
-      const stdout = execFileSync(step.cmd, step.args, {
+      const stdout = execFileSync(cmd, step.args, {
         cwd: root, encoding: "utf8", timeout: step.timeoutMs ?? 120_000, maxBuffer: 64 * 1024 * 1024,
         env: { ...process.env, ...(step.env ?? {}) }, stdio: ["ignore", "pipe", "pipe"],
       });

@@ -181,7 +181,7 @@
       "ontologyCounts": {
         "objects": 9,
         "actions": 27,
-        "functions": 0
+        "functions": 5
       },
       "operationsModule": "../../apps/yotei/operations/yotei.mts",
       "descriptorPath": "apps/yotei/operations/screen.mts",
@@ -604,7 +604,13 @@
         "release-calendar-resource",
         "delete-overlap-check"
       ],
-      "functions": []
+      "functions": [
+        "eventsInRange",
+        "freeBusy",
+        "conflicts",
+        "pendingInvitations",
+        "calendarList"
+      ]
     },
     "chosei": {
       "objects": [

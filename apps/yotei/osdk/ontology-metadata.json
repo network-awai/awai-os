@@ -1,0 +1,5379 @@
+{
+  "actionTypes": {
+    "add-calendar-attendee": {
+      "apiName": "add-calendar-attendee",
+      "description": "yotei.attendee.add → CalendarAttendee. Attach a PII-free attendee handle to an event.",
+      "displayName": "参加者を追加する",
+      "operations": [
+        {
+          "objectTypeApiName": "CalendarAttendee",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "actorKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ActorKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "human",
+                    "value": "human"
+                  },
+                  {
+                    "displayName": "agent",
+                    "value": "agent"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "attendeeId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "AttendeeId",
+          "required": true,
+          "typeClasses": []
+        },
+        "attendeeLabel": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "AttendeeLabel",
+          "required": true,
+          "typeClasses": []
+        },
+        "attendeeRole": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "AttendeeRole",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "organizer",
+                    "value": "organizer"
+                  },
+                  {
+                    "displayName": "required",
+                    "value": "required"
+                  },
+                  {
+                    "displayName": "optional",
+                    "value": "optional"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "audience": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Audience",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "self",
+                    "value": "self"
+                  },
+                  {
+                    "displayName": "owned-org",
+                    "value": "owned-org"
+                  },
+                  {
+                    "displayName": "external-link",
+                    "value": "external-link"
+                  },
+                  {
+                    "displayName": "external-send",
+                    "value": "external-send"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "canonicalTargetId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CanonicalTargetId",
+          "required": false,
+          "typeClasses": []
+        },
+        "consentExpiresAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "ConsentExpiresAt",
+          "required": false,
+          "typeClasses": []
+        },
+        "consentRecordDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ConsentRecordDigest",
+          "required": false,
+          "typeClasses": []
+        },
+        "egressPermitted": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "EgressPermitted",
+          "required": false,
+          "typeClasses": []
+        },
+        "eventId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EventId",
+          "required": true,
+          "typeClasses": []
+        },
+        "executionMode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExecutionMode",
+          "required": false,
+          "typeClasses": []
+        },
+        "governanceStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GovernanceStatus",
+          "required": false,
+          "typeClasses": []
+        },
+        "ontologyVerificationState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OntologyVerificationState",
+          "required": false,
+          "typeClasses": []
+        },
+        "ownerConfirmed": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "OwnerConfirmed",
+          "required": true,
+          "typeClasses": []
+        },
+        "personId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "PersonId",
+          "required": true,
+          "typeClasses": []
+        },
+        "repositoryAnchorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepositoryAnchorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "responseStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ResponseStatus",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "needs-action",
+                    "value": "needs-action"
+                  },
+                  {
+                    "displayName": "accepted",
+                    "value": "accepted"
+                  },
+                  {
+                    "displayName": "tentative",
+                    "value": "tentative"
+                  },
+                  {
+                    "displayName": "declined",
+                    "value": "declined"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "validationDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ValidationDigest",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.add-calendar-attendee",
+      "status": "ACTIVE"
+    },
+    "assign-calendar-resource": {
+      "apiName": "assign-calendar-resource",
+      "description": "yotei.resource.assign → CalendarResource. Assign a room or device to an event.",
+      "displayName": "設備を割り当てる",
+      "operations": [
+        {
+          "objectTypeApiName": "CalendarResource",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "actorKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ActorKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "human",
+                    "value": "human"
+                  },
+                  {
+                    "displayName": "agent",
+                    "value": "agent"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "canonicalTargetId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CanonicalTargetId",
+          "required": false,
+          "typeClasses": []
+        },
+        "capacity": {
+          "dataType": {
+            "type": "integer"
+          },
+          "description": "",
+          "displayName": "Capacity",
+          "required": true,
+          "typeClasses": []
+        },
+        "egressPermitted": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "EgressPermitted",
+          "required": false,
+          "typeClasses": []
+        },
+        "eventId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EventId",
+          "required": true,
+          "typeClasses": []
+        },
+        "executionMode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExecutionMode",
+          "required": false,
+          "typeClasses": []
+        },
+        "governanceStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GovernanceStatus",
+          "required": false,
+          "typeClasses": []
+        },
+        "isAvailable": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "IsAvailable",
+          "required": true,
+          "typeClasses": []
+        },
+        "ontologyVerificationState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OntologyVerificationState",
+          "required": false,
+          "typeClasses": []
+        },
+        "repositoryAnchorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepositoryAnchorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "resourceId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ResourceId",
+          "required": true,
+          "typeClasses": []
+        },
+        "resourceName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ResourceName",
+          "required": true,
+          "typeClasses": []
+        },
+        "resourceType": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ResourceType",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "room",
+                    "value": "room"
+                  },
+                  {
+                    "displayName": "device",
+                    "value": "device"
+                  },
+                  {
+                    "displayName": "other",
+                    "value": "other"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "validationDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ValidationDigest",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.assign-calendar-resource",
+      "status": "ACTIVE"
+    },
+    "check-event-overlap": {
+      "apiName": "check-event-overlap",
+      "description": "yotei.event.overlap → OverlapCheck. Record whether two events share an instant (half-open [start, end) rule from calendar-rules.mts).",
+      "displayName": "予定の重なりを確認する",
+      "operations": [
+        {
+          "objectTypeApiName": "OverlapCheck",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "actorKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ActorKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "human",
+                    "value": "human"
+                  },
+                  {
+                    "displayName": "agent",
+                    "value": "agent"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "canonicalTargetId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CanonicalTargetId",
+          "required": false,
+          "typeClasses": []
+        },
+        "checkId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CheckId",
+          "required": true,
+          "typeClasses": []
+        },
+        "checkedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "CheckedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "egressPermitted": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "EgressPermitted",
+          "required": false,
+          "typeClasses": []
+        },
+        "eventId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EventId",
+          "required": true,
+          "typeClasses": []
+        },
+        "executionMode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExecutionMode",
+          "required": false,
+          "typeClasses": []
+        },
+        "governanceStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GovernanceStatus",
+          "required": false,
+          "typeClasses": []
+        },
+        "ontologyVerificationState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OntologyVerificationState",
+          "required": false,
+          "typeClasses": []
+        },
+        "otherEventId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OtherEventId",
+          "required": true,
+          "typeClasses": []
+        },
+        "overlaps": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "Overlaps",
+          "required": true,
+          "typeClasses": []
+        },
+        "repositoryAnchorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepositoryAnchorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "validationDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ValidationDigest",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.check-event-overlap",
+      "status": "ACTIVE"
+    },
+    "confirm-schedule-proposal": {
+      "apiName": "confirm-schedule-proposal",
+      "description": "yotei.proposal.confirm → ScheduleProposal. Human-only confirmation of a schedule proposal.",
+      "displayName": "予定提案を確定する",
+      "operations": [
+        {
+          "objectTypeApiName": "ScheduleProposal",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "actorKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ActorKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "human",
+                    "value": "human"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "canonicalTargetId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CanonicalTargetId",
+          "required": false,
+          "typeClasses": []
+        },
+        "decision": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Decision",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "confirmed",
+                    "value": "confirmed"
+                  },
+                  {
+                    "displayName": "rejected",
+                    "value": "rejected"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "egressPermitted": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "EgressPermitted",
+          "required": false,
+          "typeClasses": []
+        },
+        "eventId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EventId",
+          "required": true,
+          "typeClasses": []
+        },
+        "executionMode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExecutionMode",
+          "required": false,
+          "typeClasses": []
+        },
+        "governanceStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GovernanceStatus",
+          "required": false,
+          "typeClasses": []
+        },
+        "ontologyVerificationState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OntologyVerificationState",
+          "required": false,
+          "typeClasses": []
+        },
+        "proposalId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ProposalId",
+          "required": true,
+          "typeClasses": []
+        },
+        "proposedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "ProposedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "repositoryAnchorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepositoryAnchorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "summary": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Summary",
+          "required": true,
+          "typeClasses": []
+        },
+        "validationDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ValidationDigest",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.confirm-schedule-proposal",
+      "status": "ACTIVE"
+    },
+    "create-calendar": {
+      "apiName": "create-calendar",
+      "description": "yotei.calendar.create: create a calendar (exactly one primary per owner).",
+      "displayName": "カレンダーを作成する",
+      "operations": [
+        {
+          "objectTypeApiName": "Calendar",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "calendarId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CalendarId",
+          "required": true,
+          "typeClasses": []
+        },
+        "color": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Color",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "tomato",
+                    "value": "tomato"
+                  },
+                  {
+                    "displayName": "flamingo",
+                    "value": "flamingo"
+                  },
+                  {
+                    "displayName": "tangerine",
+                    "value": "tangerine"
+                  },
+                  {
+                    "displayName": "banana",
+                    "value": "banana"
+                  },
+                  {
+                    "displayName": "sage",
+                    "value": "sage"
+                  },
+                  {
+                    "displayName": "basil",
+                    "value": "basil"
+                  },
+                  {
+                    "displayName": "peacock",
+                    "value": "peacock"
+                  },
+                  {
+                    "displayName": "blueberry",
+                    "value": "blueberry"
+                  },
+                  {
+                    "displayName": "lavender",
+                    "value": "lavender"
+                  },
+                  {
+                    "displayName": "grape",
+                    "value": "grape"
+                  },
+                  {
+                    "displayName": "graphite",
+                    "value": "graphite"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "createdAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "CreatedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "description": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Description",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "lte": 1000,
+                "type": "text"
+              }
+            }
+          }
+        },
+        "displayName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "DisplayName",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "gte": 1,
+                "lte": 120,
+                "type": "text"
+              }
+            }
+          }
+        },
+        "egressPermitted": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "EgressPermitted",
+          "required": false,
+          "typeClasses": []
+        },
+        "executionMode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExecutionMode",
+          "required": false,
+          "typeClasses": []
+        },
+        "governanceStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GovernanceStatus",
+          "required": false,
+          "typeClasses": []
+        },
+        "isPrimary": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "IsPrimary",
+          "required": true,
+          "typeClasses": []
+        },
+        "ownerHandle": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OwnerHandle",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "configuredFailureMessage": "Invalid input",
+                "regex": "^[a-z0-9][a-z0-9-]{2,62}[a-z0-9]$",
+                "type": "text"
+              }
+            }
+          }
+        },
+        "timeZone": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "TimeZone",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "gte": 1,
+                "lte": 64,
+                "type": "text"
+              }
+            }
+          }
+        },
+        "validationDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ValidationDigest",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.create-calendar",
+      "status": "ACTIVE"
+    },
+    "delete-calendar": {
+      "apiName": "delete-calendar",
+      "description": "yotei.calendar.delete: delete a secondary calendar with no events or shares left.",
+      "displayName": "カレンダーを削除する",
+      "operations": [
+        {
+          "objectTypeApiName": "Calendar",
+          "type": "deleteObject"
+        }
+      ],
+      "parameters": {
+        "objectToDeleteParameter": {
+          "dataType": {
+            "objectApiName": "Calendar",
+            "objectTypeApiName": "Calendar",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Delete object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.delete-calendar",
+      "status": "ACTIVE"
+    },
+    "delete-calendar-event": {
+      "apiName": "delete-calendar-event",
+      "description": "yotei.event.delete: delete an event with no attendees, reminders, recurrence, proposals or resources left.",
+      "displayName": "予定を削除する",
+      "operations": [
+        {
+          "objectTypeApiName": "CalendarEvent",
+          "type": "deleteObject"
+        }
+      ],
+      "parameters": {
+        "objectToDeleteParameter": {
+          "dataType": {
+            "objectApiName": "CalendarEvent",
+            "objectTypeApiName": "CalendarEvent",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Delete object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.delete-calendar-event",
+      "status": "ACTIVE"
+    },
+    "delete-calendar-share": {
+      "apiName": "delete-calendar-share",
+      "description": "yotei.share.delete: delete a revoked share record.",
+      "displayName": "共有記録を削除する",
+      "operations": [
+        {
+          "objectTypeApiName": "CalendarShare",
+          "type": "deleteObject"
+        }
+      ],
+      "parameters": {
+        "objectToDeleteParameter": {
+          "dataType": {
+            "objectApiName": "CalendarShare",
+            "objectTypeApiName": "CalendarShare",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Delete object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.delete-calendar-share",
+      "status": "ACTIVE"
+    },
+    "delete-overlap-check": {
+      "apiName": "delete-overlap-check",
+      "description": "yotei.overlap.delete: drop a stale overlap check.",
+      "displayName": "重なり確認を削除する",
+      "operations": [
+        {
+          "objectTypeApiName": "OverlapCheck",
+          "type": "deleteObject"
+        }
+      ],
+      "parameters": {
+        "objectToDeleteParameter": {
+          "dataType": {
+            "objectApiName": "OverlapCheck",
+            "objectTypeApiName": "OverlapCheck",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Delete object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.delete-overlap-check",
+      "status": "ACTIVE"
+    },
+    "delete-recurrence-rule": {
+      "apiName": "delete-recurrence-rule",
+      "description": "yotei.recurrence.delete: stop an event repeating.",
+      "displayName": "繰り返しをやめる",
+      "operations": [
+        {
+          "objectTypeApiName": "RecurrenceRule",
+          "type": "deleteObject"
+        }
+      ],
+      "parameters": {
+        "objectToDeleteParameter": {
+          "dataType": {
+            "objectApiName": "RecurrenceRule",
+            "objectTypeApiName": "RecurrenceRule",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Delete object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.delete-recurrence-rule",
+      "status": "ACTIVE"
+    },
+    "delete-reminder-rule": {
+      "apiName": "delete-reminder-rule",
+      "description": "yotei.reminder.delete: remove a reminder.",
+      "displayName": "リマインダーを削除する",
+      "operations": [
+        {
+          "objectTypeApiName": "ReminderRule",
+          "type": "deleteObject"
+        }
+      ],
+      "parameters": {
+        "objectToDeleteParameter": {
+          "dataType": {
+            "objectApiName": "ReminderRule",
+            "objectTypeApiName": "ReminderRule",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Delete object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.delete-reminder-rule",
+      "status": "ACTIVE"
+    },
+    "propose-schedule-change": {
+      "apiName": "propose-schedule-change",
+      "description": "yotei.proposal.create → ScheduleProposal. Propose a schedule slot pending human confirmation.",
+      "displayName": "予定変更を提案する",
+      "operations": [
+        {
+          "objectTypeApiName": "ScheduleProposal",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "actorKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ActorKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "human",
+                    "value": "human"
+                  },
+                  {
+                    "displayName": "agent",
+                    "value": "agent"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "canonicalTargetId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CanonicalTargetId",
+          "required": false,
+          "typeClasses": []
+        },
+        "decision": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Decision",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "pending",
+                    "value": "pending"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "egressPermitted": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "EgressPermitted",
+          "required": false,
+          "typeClasses": []
+        },
+        "eventId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EventId",
+          "required": true,
+          "typeClasses": []
+        },
+        "executionMode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExecutionMode",
+          "required": false,
+          "typeClasses": []
+        },
+        "governanceStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GovernanceStatus",
+          "required": false,
+          "typeClasses": []
+        },
+        "ontologyVerificationState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OntologyVerificationState",
+          "required": false,
+          "typeClasses": []
+        },
+        "proposalId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ProposalId",
+          "required": true,
+          "typeClasses": []
+        },
+        "proposedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "ProposedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "repositoryAnchorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepositoryAnchorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "summary": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Summary",
+          "required": true,
+          "typeClasses": []
+        },
+        "validationDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ValidationDigest",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.propose-schedule-change",
+      "status": "ACTIVE"
+    },
+    "release-calendar-resource": {
+      "apiName": "release-calendar-resource",
+      "description": "yotei.resource.release: release a room or device from an event.",
+      "displayName": "設備を解放する",
+      "operations": [
+        {
+          "objectTypeApiName": "CalendarResource",
+          "type": "deleteObject"
+        }
+      ],
+      "parameters": {
+        "objectToDeleteParameter": {
+          "dataType": {
+            "objectApiName": "CalendarResource",
+            "objectTypeApiName": "CalendarResource",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Delete object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.release-calendar-resource",
+      "status": "ACTIVE"
+    },
+    "remove-calendar-attendee": {
+      "apiName": "remove-calendar-attendee",
+      "description": "yotei.attendee.remove: remove a non-organizer attendee.",
+      "displayName": "参加者を外す",
+      "operations": [
+        {
+          "objectTypeApiName": "CalendarAttendee",
+          "type": "deleteObject"
+        }
+      ],
+      "parameters": {
+        "objectToDeleteParameter": {
+          "dataType": {
+            "objectApiName": "CalendarAttendee",
+            "objectTypeApiName": "CalendarAttendee",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Delete object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.remove-calendar-attendee",
+      "status": "ACTIVE"
+    },
+    "respond-to-invitation": {
+      "apiName": "respond-to-invitation",
+      "description": "yotei.attendee.rsvp: an attendee answers yes / maybe / no (only for themselves, never by an agent).",
+      "displayName": "出欠を回答する",
+      "operations": [
+        {
+          "objectTypeApiName": "CalendarAttendee",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "actorKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ActorKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "human",
+                    "value": "human"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "CalendarAttendee",
+            "objectTypeApiName": "CalendarAttendee",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "respondedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "RespondedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "responseStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ResponseStatus",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "accepted",
+                    "value": "accepted"
+                  },
+                  {
+                    "displayName": "tentative",
+                    "value": "tentative"
+                  },
+                  {
+                    "displayName": "declined",
+                    "value": "declined"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        }
+      },
+      "rid": "ri.action.respond-to-invitation",
+      "status": "ACTIVE"
+    },
+    "revoke-calendar-share": {
+      "apiName": "revoke-calendar-share",
+      "description": "yotei.share.revoke: stop sharing a calendar.",
+      "displayName": "共有をやめる",
+      "operations": [
+        {
+          "objectTypeApiName": "CalendarShare",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "CalendarShare",
+            "objectTypeApiName": "CalendarShare",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "revokedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "RevokedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "state": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "State",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "revoked",
+                    "value": "revoked"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        }
+      },
+      "rid": "ri.action.revoke-calendar-share",
+      "status": "ACTIVE"
+    },
+    "save-calendar-event": {
+      "apiName": "save-calendar-event",
+      "description": "yotei.event.save → CalendarEvent. Save or update a local calendar event.",
+      "displayName": "予定を保存する",
+      "operations": [
+        {
+          "objectTypeApiName": "CalendarEvent",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "actorKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ActorKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "human",
+                    "value": "human"
+                  },
+                  {
+                    "displayName": "agent",
+                    "value": "agent"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "calendarId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CalendarId",
+          "required": false,
+          "typeClasses": []
+        },
+        "canonicalTargetId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CanonicalTargetId",
+          "required": false,
+          "typeClasses": []
+        },
+        "durationMinutes": {
+          "dataType": {
+            "type": "integer"
+          },
+          "description": "",
+          "displayName": "DurationMinutes",
+          "required": true,
+          "typeClasses": []
+        },
+        "egressPermitted": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "EgressPermitted",
+          "required": false,
+          "typeClasses": []
+        },
+        "eventId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EventId",
+          "required": true,
+          "typeClasses": []
+        },
+        "executionMode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExecutionMode",
+          "required": false,
+          "typeClasses": []
+        },
+        "governanceStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GovernanceStatus",
+          "required": false,
+          "typeClasses": []
+        },
+        "isAllDay": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "IsAllDay",
+          "required": false,
+          "typeClasses": []
+        },
+        "location": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Location",
+          "required": false,
+          "typeClasses": []
+        },
+        "ontologyVerificationState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OntologyVerificationState",
+          "required": false,
+          "typeClasses": []
+        },
+        "repositoryAnchorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepositoryAnchorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "scheduledAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "ScheduledAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "status": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Status",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "scheduled",
+                    "value": "scheduled"
+                  },
+                  {
+                    "displayName": "cancelled",
+                    "value": "cancelled"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "timeZone": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "TimeZone",
+          "required": false,
+          "typeClasses": []
+        },
+        "title": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Title",
+          "required": true,
+          "typeClasses": []
+        },
+        "updatedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "UpdatedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "validationDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ValidationDigest",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.save-calendar-event",
+      "status": "ACTIVE"
+    },
+    "set-recurrence-rule": {
+      "apiName": "set-recurrence-rule",
+      "description": "yotei.recurrence.set: make an event repeat (one rule per event).",
+      "displayName": "繰り返しを設定する",
+      "operations": [
+        {
+          "objectTypeApiName": "RecurrenceRule",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "byWeekday": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ByWeekday",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "configuredFailureMessage": "Invalid input",
+                "regex": "^(MO|TU|WE|TH|FR|SA|SU)(,(MO|TU|WE|TH|FR|SA|SU))*$",
+                "type": "text"
+              }
+            }
+          }
+        },
+        "count": {
+          "dataType": {
+            "type": "integer"
+          },
+          "description": "",
+          "displayName": "Count",
+          "required": false,
+          "typeClasses": []
+        },
+        "createdAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "CreatedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "eventId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EventId",
+          "required": true,
+          "typeClasses": []
+        },
+        "frequency": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Frequency",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "daily",
+                    "value": "daily"
+                  },
+                  {
+                    "displayName": "weekly",
+                    "value": "weekly"
+                  },
+                  {
+                    "displayName": "monthly",
+                    "value": "monthly"
+                  },
+                  {
+                    "displayName": "yearly",
+                    "value": "yearly"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "interval": {
+          "dataType": {
+            "type": "integer"
+          },
+          "description": "",
+          "displayName": "Interval",
+          "required": true,
+          "typeClasses": []
+        },
+        "recurrenceId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RecurrenceId",
+          "required": true,
+          "typeClasses": []
+        },
+        "until": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "Until",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.set-recurrence-rule",
+      "status": "ACTIVE"
+    },
+    "set-reminder-rule": {
+      "apiName": "set-reminder-rule",
+      "description": "yotei.reminder.set → ReminderRule. Configure an agenda reminder lead time.",
+      "displayName": "リマインダーを設定する",
+      "operations": [
+        {
+          "objectTypeApiName": "ReminderRule",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "actorKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ActorKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "human",
+                    "value": "human"
+                  },
+                  {
+                    "displayName": "agent",
+                    "value": "agent"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "canonicalTargetId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CanonicalTargetId",
+          "required": false,
+          "typeClasses": []
+        },
+        "egressPermitted": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "EgressPermitted",
+          "required": false,
+          "typeClasses": []
+        },
+        "enabled": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "Enabled",
+          "required": true,
+          "typeClasses": []
+        },
+        "eventId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EventId",
+          "required": true,
+          "typeClasses": []
+        },
+        "executionMode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExecutionMode",
+          "required": false,
+          "typeClasses": []
+        },
+        "governanceStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GovernanceStatus",
+          "required": false,
+          "typeClasses": []
+        },
+        "label": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Label",
+          "required": true,
+          "typeClasses": []
+        },
+        "leadMinutes": {
+          "dataType": {
+            "type": "integer"
+          },
+          "description": "",
+          "displayName": "LeadMinutes",
+          "required": true,
+          "typeClasses": []
+        },
+        "ontologyVerificationState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OntologyVerificationState",
+          "required": false,
+          "typeClasses": []
+        },
+        "repositoryAnchorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepositoryAnchorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "ruleId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RuleId",
+          "required": true,
+          "typeClasses": []
+        },
+        "validationDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ValidationDigest",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.set-reminder-rule",
+      "status": "ACTIVE"
+    },
+    "share-calendar": {
+      "apiName": "share-calendar",
+      "description": "yotei.share.create: share a calendar with a Person. External transmission: admitted only by the KOTOBA-164 consent gate (osdk/consent.mts).",
+      "displayName": "カレンダーを共有する",
+      "operations": [
+        {
+          "objectTypeApiName": "CalendarShare",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "accessRole": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "AccessRole",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "free-busy",
+                    "value": "free-busy"
+                  },
+                  {
+                    "displayName": "reader",
+                    "value": "reader"
+                  },
+                  {
+                    "displayName": "writer",
+                    "value": "writer"
+                  },
+                  {
+                    "displayName": "owner",
+                    "value": "owner"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "actorKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ActorKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "human",
+                    "value": "human"
+                  },
+                  {
+                    "displayName": "agent",
+                    "value": "agent"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "audience": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Audience",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "self",
+                    "value": "self"
+                  },
+                  {
+                    "displayName": "owned-org",
+                    "value": "owned-org"
+                  },
+                  {
+                    "displayName": "external-link",
+                    "value": "external-link"
+                  },
+                  {
+                    "displayName": "external-send",
+                    "value": "external-send"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "calendarId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CalendarId",
+          "required": true,
+          "typeClasses": []
+        },
+        "consentExpiresAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "ConsentExpiresAt",
+          "required": false,
+          "typeClasses": []
+        },
+        "consentRecordDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ConsentRecordDigest",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "configuredFailureMessage": "Invalid input",
+                "regex": "^[0-9a-f]{64}$",
+                "type": "text"
+              }
+            }
+          }
+        },
+        "createdAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "CreatedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "granteePersonId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GranteePersonId",
+          "required": true,
+          "typeClasses": []
+        },
+        "ownerConfirmed": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "OwnerConfirmed",
+          "required": true,
+          "typeClasses": []
+        },
+        "shareId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ShareId",
+          "required": true,
+          "typeClasses": []
+        },
+        "state": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "State",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "active",
+                    "value": "active"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        }
+      },
+      "rid": "ri.action.share-calendar",
+      "status": "ACTIVE"
+    },
+    "update-calendar": {
+      "apiName": "update-calendar",
+      "description": "yotei.calendar.update: rename, recolor, hide or change the time zone of a calendar.",
+      "displayName": "カレンダーを編集する",
+      "operations": [
+        {
+          "objectTypeApiName": "Calendar",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "color": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Color",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "tomato",
+                    "value": "tomato"
+                  },
+                  {
+                    "displayName": "flamingo",
+                    "value": "flamingo"
+                  },
+                  {
+                    "displayName": "tangerine",
+                    "value": "tangerine"
+                  },
+                  {
+                    "displayName": "banana",
+                    "value": "banana"
+                  },
+                  {
+                    "displayName": "sage",
+                    "value": "sage"
+                  },
+                  {
+                    "displayName": "basil",
+                    "value": "basil"
+                  },
+                  {
+                    "displayName": "peacock",
+                    "value": "peacock"
+                  },
+                  {
+                    "displayName": "blueberry",
+                    "value": "blueberry"
+                  },
+                  {
+                    "displayName": "lavender",
+                    "value": "lavender"
+                  },
+                  {
+                    "displayName": "grape",
+                    "value": "grape"
+                  },
+                  {
+                    "displayName": "graphite",
+                    "value": "graphite"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "description": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Description",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "lte": 1000,
+                "type": "text"
+              }
+            }
+          }
+        },
+        "displayName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "DisplayName",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "gte": 1,
+                "lte": 120,
+                "type": "text"
+              }
+            }
+          }
+        },
+        "isVisible": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "IsVisible",
+          "required": false,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Calendar",
+            "objectTypeApiName": "Calendar",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "timeZone": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "TimeZone",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "gte": 1,
+                "lte": 64,
+                "type": "text"
+              }
+            }
+          }
+        },
+        "updatedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "UpdatedAt",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.update-calendar",
+      "status": "ACTIVE"
+    },
+    "update-calendar-attendee": {
+      "apiName": "update-calendar-attendee",
+      "description": "yotei.attendee.update: make an attendee required or optional.",
+      "displayName": "参加者を変更する",
+      "operations": [
+        {
+          "objectTypeApiName": "CalendarAttendee",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "actorKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ActorKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "human",
+                    "value": "human"
+                  },
+                  {
+                    "displayName": "agent",
+                    "value": "agent"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "attendeeRole": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "AttendeeRole",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "required",
+                    "value": "required"
+                  },
+                  {
+                    "displayName": "optional",
+                    "value": "optional"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "CalendarAttendee",
+            "objectTypeApiName": "CalendarAttendee",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.update-calendar-attendee",
+      "status": "ACTIVE"
+    },
+    "update-calendar-event": {
+      "apiName": "update-calendar-event",
+      "description": "yotei.event.update: move, retime, rename or relocate an event, or move it to another calendar.",
+      "displayName": "予定を変更する",
+      "operations": [
+        {
+          "objectTypeApiName": "CalendarEvent",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "calendarId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CalendarId",
+          "required": false,
+          "typeClasses": []
+        },
+        "durationMinutes": {
+          "dataType": {
+            "type": "integer"
+          },
+          "description": "",
+          "displayName": "DurationMinutes",
+          "required": false,
+          "typeClasses": []
+        },
+        "isAllDay": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "IsAllDay",
+          "required": false,
+          "typeClasses": []
+        },
+        "location": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Location",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "lte": 500,
+                "type": "text"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "CalendarEvent",
+            "objectTypeApiName": "CalendarEvent",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "scheduledAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "ScheduledAt",
+          "required": false,
+          "typeClasses": []
+        },
+        "timeZone": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "TimeZone",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "gte": 1,
+                "lte": 64,
+                "type": "text"
+              }
+            }
+          }
+        },
+        "title": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Title",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "gte": 1,
+                "lte": 160,
+                "type": "text"
+              }
+            }
+          }
+        },
+        "updatedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "UpdatedAt",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.update-calendar-event",
+      "status": "ACTIVE"
+    },
+    "update-calendar-resource": {
+      "apiName": "update-calendar-resource",
+      "description": "yotei.resource.update: change a booked resource's capacity or availability.",
+      "displayName": "設備を変更する",
+      "operations": [
+        {
+          "objectTypeApiName": "CalendarResource",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "actorKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ActorKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "human",
+                    "value": "human"
+                  },
+                  {
+                    "displayName": "agent",
+                    "value": "agent"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "capacity": {
+          "dataType": {
+            "type": "integer"
+          },
+          "description": "",
+          "displayName": "Capacity",
+          "required": false,
+          "typeClasses": []
+        },
+        "isAvailable": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "IsAvailable",
+          "required": false,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "CalendarResource",
+            "objectTypeApiName": "CalendarResource",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.update-calendar-resource",
+      "status": "ACTIVE"
+    },
+    "update-calendar-share": {
+      "apiName": "update-calendar-share",
+      "description": "yotei.share.update: change the access level of an active share (raising it re-runs the consent gate).",
+      "displayName": "共有権限を変更する",
+      "operations": [
+        {
+          "objectTypeApiName": "CalendarShare",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "accessRole": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "AccessRole",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "free-busy",
+                    "value": "free-busy"
+                  },
+                  {
+                    "displayName": "reader",
+                    "value": "reader"
+                  },
+                  {
+                    "displayName": "writer",
+                    "value": "writer"
+                  },
+                  {
+                    "displayName": "owner",
+                    "value": "owner"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "actorKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ActorKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "human",
+                    "value": "human"
+                  },
+                  {
+                    "displayName": "agent",
+                    "value": "agent"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "consentExpiresAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "ConsentExpiresAt",
+          "required": false,
+          "typeClasses": []
+        },
+        "consentRecordDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ConsentRecordDigest",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "configuredFailureMessage": "Invalid input",
+                "regex": "^[0-9a-f]{64}$",
+                "type": "text"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "CalendarShare",
+            "objectTypeApiName": "CalendarShare",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "ownerConfirmed": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "OwnerConfirmed",
+          "required": true,
+          "typeClasses": []
+        },
+        "updatedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "UpdatedAt",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.update-calendar-share",
+      "status": "ACTIVE"
+    },
+    "update-recurrence-rule": {
+      "apiName": "update-recurrence-rule",
+      "description": "yotei.recurrence.update: change how an event repeats, or skip single occurrences.",
+      "displayName": "繰り返しを変更する",
+      "operations": [
+        {
+          "objectTypeApiName": "RecurrenceRule",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "byWeekday": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ByWeekday",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "configuredFailureMessage": "Invalid input",
+                "regex": "^(MO|TU|WE|TH|FR|SA|SU)(,(MO|TU|WE|TH|FR|SA|SU))*$",
+                "type": "text"
+              }
+            }
+          }
+        },
+        "count": {
+          "dataType": {
+            "type": "integer"
+          },
+          "description": "",
+          "displayName": "Count",
+          "required": false,
+          "typeClasses": []
+        },
+        "excludedStarts": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExcludedStarts",
+          "required": false,
+          "typeClasses": []
+        },
+        "frequency": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Frequency",
+          "required": false,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "daily",
+                    "value": "daily"
+                  },
+                  {
+                    "displayName": "weekly",
+                    "value": "weekly"
+                  },
+                  {
+                    "displayName": "monthly",
+                    "value": "monthly"
+                  },
+                  {
+                    "displayName": "yearly",
+                    "value": "yearly"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "interval": {
+          "dataType": {
+            "type": "integer"
+          },
+          "description": "",
+          "displayName": "Interval",
+          "required": false,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "RecurrenceRule",
+            "objectTypeApiName": "RecurrenceRule",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "until": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "Until",
+          "required": false,
+          "typeClasses": []
+        },
+        "updatedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "UpdatedAt",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.update-recurrence-rule",
+      "status": "ACTIVE"
+    },
+    "withdraw-schedule-proposal": {
+      "apiName": "withdraw-schedule-proposal",
+      "description": "yotei.proposal.withdraw: withdraw a pending proposal.",
+      "displayName": "予定変更案を取り下げる",
+      "operations": [
+        {
+          "objectTypeApiName": "ScheduleProposal",
+          "type": "deleteObject"
+        }
+      ],
+      "parameters": {
+        "objectToDeleteParameter": {
+          "dataType": {
+            "objectApiName": "ScheduleProposal",
+            "objectTypeApiName": "ScheduleProposal",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Delete object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.withdraw-schedule-proposal",
+      "status": "ACTIVE"
+    }
+  },
+  "actionTypesFullMetadata": {},
+  "interfaceTypes": {
+    "gov.DomainGovernedArtifact": {
+      "allExtendsInterfaces": [],
+      "allLinks": {},
+      "allProperties": {
+        "gov.egressPermitted": {
+          "apiName": "gov.egressPermitted",
+          "dataType": {
+            "type": "boolean"
+          },
+          "displayName": "gov.egressPermitted",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.egressPermitted",
+          "typeClasses": []
+        },
+        "gov.executionMode": {
+          "apiName": "gov.executionMode",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.executionMode",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.executionMode",
+          "typeClasses": []
+        },
+        "gov.governanceStatus": {
+          "apiName": "gov.governanceStatus",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.governanceStatus",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.governanceStatus",
+          "typeClasses": []
+        },
+        "gov.validationDigest": {
+          "apiName": "gov.validationDigest",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.validationDigest",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.validationDigest",
+          "typeClasses": []
+        }
+      },
+      "allPropertiesV2": {},
+      "apiName": "gov.DomainGovernedArtifact",
+      "description": "Canonical governed artifact interface imported from west-manifest governance-core.",
+      "displayName": "DomainGovernedArtifact",
+      "extendsInterfaces": [],
+      "implementedByObjectTypes": [],
+      "links": {},
+      "properties": {
+        "gov.egressPermitted": {
+          "apiName": "gov.egressPermitted",
+          "dataType": {
+            "type": "boolean"
+          },
+          "displayName": "gov.egressPermitted",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.egressPermitted",
+          "typeClasses": []
+        },
+        "gov.executionMode": {
+          "apiName": "gov.executionMode",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.executionMode",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.executionMode",
+          "typeClasses": []
+        },
+        "gov.governanceStatus": {
+          "apiName": "gov.governanceStatus",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.governanceStatus",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.governanceStatus",
+          "typeClasses": []
+        },
+        "gov.validationDigest": {
+          "apiName": "gov.validationDigest",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.validationDigest",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.validationDigest",
+          "typeClasses": []
+        }
+      },
+      "propertiesV2": {},
+      "rid": "ri.interface.gov.DomainGovernedArtifact"
+    }
+  },
+  "objectTypes": {
+    "Calendar": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "events",
+          "cardinality": "MANY",
+          "displayName": "events",
+          "linkTypeRid": "ri.Calendar.yotei-calendar-events.CalendarEvent",
+          "objectTypeApiName": "CalendarEvent",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "shares",
+          "cardinality": "MANY",
+          "displayName": "shares",
+          "linkTypeRid": "ri.Calendar.yotei-calendar-shares.CalendarShare",
+          "objectTypeApiName": "CalendarShare",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "repositoryAnchor",
+          "cardinality": "ONE",
+          "displayName": "repositoryAnchor",
+          "foreignKeyPropertyApiName": "repositoryAnchorId",
+          "linkTypeRid": "ri.gov.RepositoryAnchor.yotei-calendar-ontology-to-repository-anchor.Calendar",
+          "objectTypeApiName": "gov.RepositoryAnchor",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "canonicalDomain",
+          "cardinality": "ONE",
+          "displayName": "canonicalDomain",
+          "foreignKeyPropertyApiName": "canonicalTargetId",
+          "linkTypeRid": "ri.oac.SekaiShushuDomain.yotei-calendar-ontology-to-canonical-parent.Calendar",
+          "objectTypeApiName": "oac.SekaiShushuDomain",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "Calendar",
+        "datasources": [],
+        "description": "One of a user's calendars (a primary one plus any number of secondary ones), with its own time zone and color.",
+        "displayName": "Calendar",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "calendarId",
+        "properties": {
+          "calendarId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CalendarId",
+            "rid": "ri.Calendar.calendarId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "canonicalTargetId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CanonicalTargetId",
+            "rid": "ri.Calendar.canonicalTargetId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "color": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Color",
+            "rid": "ri.Calendar.color",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.Calendar.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "description": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Description",
+            "rid": "ri.Calendar.description",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "displayName": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "DisplayName",
+            "rid": "ri.Calendar.displayName",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.Calendar.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.Calendar.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.Calendar.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "isPrimary": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "IsPrimary",
+            "rid": "ri.Calendar.isPrimary",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "isVisible": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "IsVisible",
+            "rid": "ri.Calendar.isVisible",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ontologyVerificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OntologyVerificationState",
+            "rid": "ri.Calendar.ontologyVerificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ownerHandle": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OwnerHandle",
+            "rid": "ri.Calendar.ownerHandle",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repositoryAnchorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepositoryAnchorId",
+            "rid": "ri.Calendar.repositoryAnchorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "timeZone": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "TimeZone",
+            "rid": "ri.Calendar.timeZone",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.Calendar.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.Calendar.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.Calendar",
+        "status": "ACTIVE",
+        "titleProperty": "displayName"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "CalendarAttendee": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "event",
+          "cardinality": "ONE",
+          "displayName": "Event",
+          "foreignKeyPropertyApiName": "eventId",
+          "linkTypeRid": "ri.CalendarEvent.yotei-event-attendees.CalendarAttendee",
+          "objectTypeApiName": "CalendarEvent",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "person",
+          "cardinality": "ONE",
+          "displayName": "person",
+          "foreignKeyPropertyApiName": "personId",
+          "linkTypeRid": "ri.Person.yotei-attendee-person.CalendarAttendee",
+          "objectTypeApiName": "Person",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "CalendarAttendee",
+        "datasources": [],
+        "displayName": "Calendar Attendee",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "attendeeId",
+        "properties": {
+          "actorKind": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ActorKind",
+            "rid": "ri.CalendarAttendee.actorKind",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "attendeeId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "AttendeeId",
+            "rid": "ri.CalendarAttendee.attendeeId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "attendeeLabel": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "AttendeeLabel",
+            "rid": "ri.CalendarAttendee.attendeeLabel",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "attendeeRole": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "AttendeeRole",
+            "rid": "ri.CalendarAttendee.attendeeRole",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "audience": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Audience",
+            "rid": "ri.CalendarAttendee.audience",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "canonicalTargetId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CanonicalTargetId",
+            "rid": "ri.CalendarAttendee.canonicalTargetId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "consentExpiresAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "ConsentExpiresAt",
+            "rid": "ri.CalendarAttendee.consentExpiresAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "consentRecordDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ConsentRecordDigest",
+            "rid": "ri.CalendarAttendee.consentRecordDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "consentScope": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ConsentScope",
+            "rid": "ri.CalendarAttendee.consentScope",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.CalendarAttendee.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "eventId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "EventId",
+            "rid": "ri.CalendarAttendee.eventId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.CalendarAttendee.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.CalendarAttendee.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ontologyVerificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OntologyVerificationState",
+            "rid": "ri.CalendarAttendee.ontologyVerificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ownerConfirmed": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "OwnerConfirmed",
+            "rid": "ri.CalendarAttendee.ownerConfirmed",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "personId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "PersonId",
+            "rid": "ri.CalendarAttendee.personId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repositoryAnchorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepositoryAnchorId",
+            "rid": "ri.CalendarAttendee.repositoryAnchorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "respondedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "RespondedAt",
+            "rid": "ri.CalendarAttendee.respondedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "responseStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ResponseStatus",
+            "rid": "ri.CalendarAttendee.responseStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.CalendarAttendee.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.CalendarAttendee",
+        "status": "ACTIVE",
+        "titleProperty": "attendeeLabel"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "CalendarEvent": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "proposals",
+          "cardinality": "MANY",
+          "displayName": "Proposals",
+          "linkTypeRid": "ri.CalendarEvent.yotei-event-proposals.ScheduleProposal",
+          "objectTypeApiName": "ScheduleProposal",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "reminders",
+          "cardinality": "MANY",
+          "displayName": "Reminders",
+          "linkTypeRid": "ri.CalendarEvent.yotei-event-reminders.ReminderRule",
+          "objectTypeApiName": "ReminderRule",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "attendees",
+          "cardinality": "MANY",
+          "displayName": "Attendees",
+          "linkTypeRid": "ri.CalendarEvent.yotei-event-attendees.CalendarAttendee",
+          "objectTypeApiName": "CalendarAttendee",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "resources",
+          "cardinality": "MANY",
+          "displayName": "Resources",
+          "linkTypeRid": "ri.CalendarEvent.yotei-event-resources.CalendarResource",
+          "objectTypeApiName": "CalendarResource",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "overlapChecks",
+          "cardinality": "MANY",
+          "displayName": "OverlapChecks",
+          "linkTypeRid": "ri.CalendarEvent.yotei-event-overlap-checks.OverlapCheck",
+          "objectTypeApiName": "OverlapCheck",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "calendar",
+          "cardinality": "ONE",
+          "displayName": "calendar",
+          "foreignKeyPropertyApiName": "calendarId",
+          "linkTypeRid": "ri.Calendar.yotei-calendar-events.CalendarEvent",
+          "objectTypeApiName": "Calendar",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "recurrenceRules",
+          "cardinality": "MANY",
+          "displayName": "recurrenceRules",
+          "linkTypeRid": "ri.CalendarEvent.yotei-event-recurrence.RecurrenceRule",
+          "objectTypeApiName": "RecurrenceRule",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "CalendarEvent",
+        "datasources": [],
+        "displayName": "Calendar Event",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "eventId",
+        "properties": {
+          "actorKind": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ActorKind",
+            "rid": "ri.CalendarEvent.actorKind",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "calendarId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CalendarId",
+            "rid": "ri.CalendarEvent.calendarId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "canonicalTargetId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CanonicalTargetId",
+            "rid": "ri.CalendarEvent.canonicalTargetId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "durationMinutes": {
+            "dataType": {
+              "type": "integer"
+            },
+            "displayName": "DurationMinutes",
+            "rid": "ri.CalendarEvent.durationMinutes",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.CalendarEvent.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "eventId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "EventId",
+            "rid": "ri.CalendarEvent.eventId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.CalendarEvent.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.CalendarEvent.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "isAllDay": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "IsAllDay",
+            "rid": "ri.CalendarEvent.isAllDay",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "location": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Location",
+            "rid": "ri.CalendarEvent.location",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ontologyVerificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OntologyVerificationState",
+            "rid": "ri.CalendarEvent.ontologyVerificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repositoryAnchorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepositoryAnchorId",
+            "rid": "ri.CalendarEvent.repositoryAnchorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "scheduledAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "ScheduledAt",
+            "rid": "ri.CalendarEvent.scheduledAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "status": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Status",
+            "rid": "ri.CalendarEvent.status",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "timeZone": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "TimeZone",
+            "rid": "ri.CalendarEvent.timeZone",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "title": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Title",
+            "rid": "ri.CalendarEvent.title",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.CalendarEvent.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.CalendarEvent.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.CalendarEvent",
+        "status": "ACTIVE",
+        "titleProperty": "title"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "CalendarResource": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "event",
+          "cardinality": "ONE",
+          "displayName": "Event",
+          "foreignKeyPropertyApiName": "eventId",
+          "linkTypeRid": "ri.CalendarEvent.yotei-event-resources.CalendarResource",
+          "objectTypeApiName": "CalendarEvent",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "CalendarResource",
+        "datasources": [],
+        "displayName": "Calendar Resource",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "resourceId",
+        "properties": {
+          "actorKind": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ActorKind",
+            "rid": "ri.CalendarResource.actorKind",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "canonicalTargetId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CanonicalTargetId",
+            "rid": "ri.CalendarResource.canonicalTargetId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "capacity": {
+            "dataType": {
+              "type": "integer"
+            },
+            "displayName": "Capacity",
+            "rid": "ri.CalendarResource.capacity",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.CalendarResource.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "eventId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "EventId",
+            "rid": "ri.CalendarResource.eventId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.CalendarResource.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.CalendarResource.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "isAvailable": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "IsAvailable",
+            "rid": "ri.CalendarResource.isAvailable",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ontologyVerificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OntologyVerificationState",
+            "rid": "ri.CalendarResource.ontologyVerificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repositoryAnchorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepositoryAnchorId",
+            "rid": "ri.CalendarResource.repositoryAnchorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "resourceId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ResourceId",
+            "rid": "ri.CalendarResource.resourceId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "resourceName": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ResourceName",
+            "rid": "ri.CalendarResource.resourceName",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "resourceType": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ResourceType",
+            "rid": "ri.CalendarResource.resourceType",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.CalendarResource.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.CalendarResource",
+        "status": "ACTIVE",
+        "titleProperty": "resourceName"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "CalendarShare": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "calendar",
+          "cardinality": "ONE",
+          "displayName": "calendar",
+          "foreignKeyPropertyApiName": "calendarId",
+          "linkTypeRid": "ri.Calendar.yotei-calendar-shares.CalendarShare",
+          "objectTypeApiName": "Calendar",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "grantee",
+          "cardinality": "ONE",
+          "displayName": "grantee",
+          "foreignKeyPropertyApiName": "granteePersonId",
+          "linkTypeRid": "ri.Person.yotei-share-person.CalendarShare",
+          "objectTypeApiName": "Person",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "CalendarShare",
+        "datasources": [],
+        "description": "Shares a calendar with a Person at one access level. Consent-gated by KOTOBA-164; stores only ids and digests.",
+        "displayName": "Calendar Share",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "shareId",
+        "properties": {
+          "accessRole": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "AccessRole",
+            "rid": "ri.CalendarShare.accessRole",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "actorKind": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ActorKind",
+            "rid": "ri.CalendarShare.actorKind",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "audience": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Audience",
+            "rid": "ri.CalendarShare.audience",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "calendarId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CalendarId",
+            "rid": "ri.CalendarShare.calendarId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "consentExpiresAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "ConsentExpiresAt",
+            "rid": "ri.CalendarShare.consentExpiresAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "consentRecordDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ConsentRecordDigest",
+            "rid": "ri.CalendarShare.consentRecordDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "consentScope": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ConsentScope",
+            "rid": "ri.CalendarShare.consentScope",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.CalendarShare.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.CalendarShare.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.CalendarShare.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.CalendarShare.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "granteePersonId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GranteePersonId",
+            "rid": "ri.CalendarShare.granteePersonId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ownerConfirmed": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "OwnerConfirmed",
+            "rid": "ri.CalendarShare.ownerConfirmed",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "revokedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "RevokedAt",
+            "rid": "ri.CalendarShare.revokedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "shareId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ShareId",
+            "rid": "ri.CalendarShare.shareId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "state": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "State",
+            "rid": "ri.CalendarShare.state",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.CalendarShare.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.CalendarShare.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.CalendarShare",
+        "status": "ACTIVE",
+        "titleProperty": "shareId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "OverlapCheck": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "event",
+          "cardinality": "ONE",
+          "displayName": "Event",
+          "foreignKeyPropertyApiName": "eventId",
+          "linkTypeRid": "ri.CalendarEvent.yotei-event-overlap-checks.OverlapCheck",
+          "objectTypeApiName": "CalendarEvent",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "OverlapCheck",
+        "datasources": [],
+        "displayName": "Overlap Check",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "checkId",
+        "properties": {
+          "actorKind": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ActorKind",
+            "rid": "ri.OverlapCheck.actorKind",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "canonicalTargetId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CanonicalTargetId",
+            "rid": "ri.OverlapCheck.canonicalTargetId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "checkId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CheckId",
+            "rid": "ri.OverlapCheck.checkId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "checkedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CheckedAt",
+            "rid": "ri.OverlapCheck.checkedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.OverlapCheck.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "eventId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "EventId",
+            "rid": "ri.OverlapCheck.eventId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.OverlapCheck.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.OverlapCheck.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ontologyVerificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OntologyVerificationState",
+            "rid": "ri.OverlapCheck.ontologyVerificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "otherEventId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OtherEventId",
+            "rid": "ri.OverlapCheck.otherEventId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "overlaps": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "Overlaps",
+            "rid": "ri.OverlapCheck.overlaps",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repositoryAnchorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepositoryAnchorId",
+            "rid": "ri.OverlapCheck.repositoryAnchorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.OverlapCheck.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.OverlapCheck",
+        "status": "ACTIVE",
+        "titleProperty": "checkId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "Person": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {},
+      "linkTypes": [
+        {
+          "apiName": "yoteiAttendances",
+          "cardinality": "MANY",
+          "displayName": "yoteiAttendances",
+          "linkTypeRid": "ri.Person.yotei-attendee-person.CalendarAttendee",
+          "objectTypeApiName": "CalendarAttendee",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "yoteiCalendarShares",
+          "cardinality": "MANY",
+          "displayName": "yoteiCalendarShares",
+          "linkTypeRid": "ri.Person.yotei-share-person.CalendarShare",
+          "objectTypeApiName": "CalendarShare",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "Person",
+        "datasources": [],
+        "displayName": "Person",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "personId",
+        "properties": {
+          "personId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "personId",
+            "rid": "ri.Person.personId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.Person",
+        "status": "ACTIVE",
+        "titleProperty": "personId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "RecurrenceRule": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "event",
+          "cardinality": "ONE",
+          "displayName": "event",
+          "foreignKeyPropertyApiName": "eventId",
+          "linkTypeRid": "ri.CalendarEvent.yotei-event-recurrence.RecurrenceRule",
+          "objectTypeApiName": "CalendarEvent",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "RecurrenceRule",
+        "datasources": [],
+        "description": "How an event repeats (RFC 5545 RRULE subset: FREQ, INTERVAL, BYDAY, COUNT, UNTIL), expanded in the event's time zone.",
+        "displayName": "Recurrence Rule",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "recurrenceId",
+        "properties": {
+          "byWeekday": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ByWeekday",
+            "rid": "ri.RecurrenceRule.byWeekday",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "count": {
+            "dataType": {
+              "type": "integer"
+            },
+            "displayName": "Count",
+            "rid": "ri.RecurrenceRule.count",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.RecurrenceRule.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.RecurrenceRule.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "eventId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "EventId",
+            "rid": "ri.RecurrenceRule.eventId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "excludedStarts": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExcludedStarts",
+            "rid": "ri.RecurrenceRule.excludedStarts",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.RecurrenceRule.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "frequency": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Frequency",
+            "rid": "ri.RecurrenceRule.frequency",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.RecurrenceRule.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "interval": {
+            "dataType": {
+              "type": "integer"
+            },
+            "displayName": "Interval",
+            "rid": "ri.RecurrenceRule.interval",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "recurrenceId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RecurrenceId",
+            "rid": "ri.RecurrenceRule.recurrenceId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "until": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "Until",
+            "rid": "ri.RecurrenceRule.until",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.RecurrenceRule.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.RecurrenceRule.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.RecurrenceRule",
+        "status": "ACTIVE",
+        "titleProperty": "recurrenceId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "ReminderRule": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "event",
+          "cardinality": "ONE",
+          "displayName": "Event",
+          "foreignKeyPropertyApiName": "eventId",
+          "linkTypeRid": "ri.CalendarEvent.yotei-event-reminders.ReminderRule",
+          "objectTypeApiName": "CalendarEvent",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "ReminderRule",
+        "datasources": [],
+        "displayName": "Reminder Rule",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "ruleId",
+        "properties": {
+          "actorKind": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ActorKind",
+            "rid": "ri.ReminderRule.actorKind",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "canonicalTargetId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CanonicalTargetId",
+            "rid": "ri.ReminderRule.canonicalTargetId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.ReminderRule.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "enabled": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "Enabled",
+            "rid": "ri.ReminderRule.enabled",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "eventId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "EventId",
+            "rid": "ri.ReminderRule.eventId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.ReminderRule.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.ReminderRule.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "label": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Label",
+            "rid": "ri.ReminderRule.label",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "leadMinutes": {
+            "dataType": {
+              "type": "integer"
+            },
+            "displayName": "LeadMinutes",
+            "rid": "ri.ReminderRule.leadMinutes",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ontologyVerificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OntologyVerificationState",
+            "rid": "ri.ReminderRule.ontologyVerificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repositoryAnchorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepositoryAnchorId",
+            "rid": "ri.ReminderRule.repositoryAnchorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ruleId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RuleId",
+            "rid": "ri.ReminderRule.ruleId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.ReminderRule.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.ReminderRule",
+        "status": "ACTIVE",
+        "titleProperty": "label"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "ScheduleProposal": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "event",
+          "cardinality": "ONE",
+          "displayName": "Event",
+          "foreignKeyPropertyApiName": "eventId",
+          "linkTypeRid": "ri.CalendarEvent.yotei-event-proposals.ScheduleProposal",
+          "objectTypeApiName": "CalendarEvent",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "ScheduleProposal",
+        "datasources": [],
+        "displayName": "Schedule Proposal",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "proposalId",
+        "properties": {
+          "actorKind": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ActorKind",
+            "rid": "ri.ScheduleProposal.actorKind",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "canonicalTargetId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CanonicalTargetId",
+            "rid": "ri.ScheduleProposal.canonicalTargetId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "decision": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Decision",
+            "rid": "ri.ScheduleProposal.decision",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.ScheduleProposal.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "eventId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "EventId",
+            "rid": "ri.ScheduleProposal.eventId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.ScheduleProposal.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.ScheduleProposal.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ontologyVerificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OntologyVerificationState",
+            "rid": "ri.ScheduleProposal.ontologyVerificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "proposalId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ProposalId",
+            "rid": "ri.ScheduleProposal.proposalId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "proposedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "ProposedAt",
+            "rid": "ri.ScheduleProposal.proposedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repositoryAnchorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepositoryAnchorId",
+            "rid": "ri.ScheduleProposal.repositoryAnchorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "summary": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Summary",
+            "rid": "ri.ScheduleProposal.summary",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.ScheduleProposal.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.ScheduleProposal",
+        "status": "ACTIVE",
+        "titleProperty": "summary"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "gov.RepositoryAnchor": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {},
+      "linkTypes": [
+        {
+          "apiName": "yoteiCalendarOntologyGovernedRecords",
+          "cardinality": "MANY",
+          "displayName": "yoteiCalendarOntologyGovernedRecords",
+          "linkTypeRid": "ri.gov.RepositoryAnchor.yotei-calendar-ontology-to-repository-anchor.Calendar",
+          "objectTypeApiName": "Calendar",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "gov.RepositoryAnchor",
+        "datasources": [],
+        "displayName": "Repository Anchor",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "repoId",
+        "properties": {
+          "org": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Owned Organization",
+            "rid": "ri.gov.RepositoryAnchor.org",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repoId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Repository ID",
+            "rid": "ri.gov.RepositoryAnchor.repoId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "verificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Verification State",
+            "rid": "ri.gov.RepositoryAnchor.verificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.gov.RepositoryAnchor",
+        "status": "ACTIVE",
+        "titleProperty": "repoId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "oac.SekaiShushuDomain": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {},
+      "linkTypes": [
+        {
+          "apiName": "yoteiCalendarOntologyDomainItems",
+          "cardinality": "MANY",
+          "displayName": "yoteiCalendarOntologyDomainItems",
+          "linkTypeRid": "ri.oac.SekaiShushuDomain.yotei-calendar-ontology-to-canonical-parent.Calendar",
+          "objectTypeApiName": "Calendar",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "oac.SekaiShushuDomain",
+        "datasources": [],
+        "displayName": "Sekai Shushu Domain",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "domainId",
+        "properties": {
+          "canonicalCode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Canonical Code",
+            "rid": "ri.oac.SekaiShushuDomain.canonicalCode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "domainId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Canonical Parent ID",
+            "rid": "ri.oac.SekaiShushuDomain.domainId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.oac.SekaiShushuDomain",
+        "status": "ACTIVE",
+        "titleProperty": "domainId"
+      },
+      "sharedPropertyTypeMapping": {}
+    }
+  },
+  "ontology": {
+    "apiName": "networkAwaiAppYotei",
+    "description": "A domain ontology for the Yotei scheduling application, modelling calendars, events, attendees, resources, recurrence rules, reminder rules, schedule proposals, and overlap checks within a Palantir Fo",
+    "displayName": "Yotei Calendar Ontology",
+    "rid": "ri.ontology.main.ontology.network-awai-app-yotei-v1"
+  },
+  "queryTypes": {},
+  "sharedPropertyTypes": {
+    "gov.egressPermitted": {
+      "apiName": "gov.egressPermitted",
+      "dataType": {
+        "type": "boolean"
+      },
+      "displayName": "gov.egressPermitted",
+      "rid": "ri.spt.gov.egressPermitted",
+      "typeClasses": []
+    },
+    "gov.executionMode": {
+      "apiName": "gov.executionMode",
+      "dataType": {
+        "type": "string"
+      },
+      "displayName": "gov.executionMode",
+      "rid": "ri.spt.gov.executionMode",
+      "typeClasses": []
+    },
+    "gov.governanceStatus": {
+      "apiName": "gov.governanceStatus",
+      "dataType": {
+        "type": "string"
+      },
+      "displayName": "gov.governanceStatus",
+      "rid": "ri.spt.gov.governanceStatus",
+      "typeClasses": []
+    },
+    "gov.validationDigest": {
+      "apiName": "gov.validationDigest",
+      "dataType": {
+        "type": "string"
+      },
+      "displayName": "gov.validationDigest",
+      "rid": "ri.spt.gov.validationDigest",
+      "typeClasses": []
+    }
+  },
+  "valueTypes": {}
+}

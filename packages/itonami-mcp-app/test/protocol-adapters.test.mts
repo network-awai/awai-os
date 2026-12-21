@@ -82,3 +82,26 @@ test("the adapters reject malformed protocol envelopes before they reach a host"
   assert.ok(validateA2UiMessage({ version: "1.0", updateComponents: { surfaceId: "x", components: [{ id: "root", component: "Surface" }] } }).length > 0);
   assert.ok(validateA2UiMessage({ version: "1.0", action: { name: "submit" } }).length > 0);
 });
+
+test("AG-UI TOOL_CALL_START requires toolCallId and toolCallName", () => {
+  assert.deepEqual(validateAgUiEvent({ type: "TOOL_CALL_START", toolCallId: "c1", toolCallName: "yotei_add_event" }), []);
+  assert.ok(validateAgUiEvent({ type: "TOOL_CALL_START", toolCallId: "c1" }).length > 0);
+  assert.ok(validateAgUiEvent({ type: "TOOL_CALL_START", toolCallName: "yotei_add_event" }).length > 0);
+  assert.ok(validateAgUiEvent({ type: "TOOL_CALL_START" }).length > 0);
+});
+
+test("A2UI maps function reads to Text and object reads to List by sourceKind", () => {
+  const mod = {
+    app: { appId: "fixture.app", title: "Fixture" },
+    operations: [
+      { name: "run_events", readOnly: true, destructive: false, openWorld: false, sourceKind: "function" as const, input: { type: "object", properties: {} } },
+      { name: "list_events", readOnly: true, destructive: false, openWorld: false, sourceKind: "object" as const, input: { type: "object", properties: {} } },
+      { name: "legacy_read", readOnly: true, destructive: false, openWorld: false, input: { type: "object", properties: {} } },
+    ],
+  };
+  assert.deepEqual(mapA2UiModule(mod, "operations.mts", "fixture").map((m) => [m.componentType, m.sourceKind]), [
+    ["Text", "function"],
+    ["List", "object"],
+    ["List", "object"],
+  ]);
+});

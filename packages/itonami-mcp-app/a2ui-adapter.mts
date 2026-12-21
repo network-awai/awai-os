@@ -14,6 +14,7 @@ export interface A2UiOperation {
   readOnly: boolean;
   destructive: boolean;
   openWorld: boolean;
+  sourceKind?: "object" | "action" | "function" | "screen";
   input?: Record<string, unknown>;
   screen?: string;
   visibility?: string[];

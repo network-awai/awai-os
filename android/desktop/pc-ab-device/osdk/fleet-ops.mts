@@ -1166,7 +1166,7 @@ try:
     shutil.rmtree("tree", ignore_errors=True)
     tarfile.open(fileobj=io.BytesIO(tree)).extractall("tree", filter="data")
     inst = os.path.join(w, "tree/android/desktop/pc-ab-device/installer"); harness = os.path.join(inst, "tests/vm")
-    iso = a["iso"]; lines.append("INPUT iso %s %s" % (digest(iso), iso))
+    iso = a["iso"]; original_sha = digest(iso); lines.append("INPUT iso %s %s" % (original_sha, iso))
     if a["overlay"]:
         if not shutil.which("xorriso"): raise RuntimeError("overlay needs xorriso on the host")
         pin = lambda name: run(["bsdtar", "-xOf", iso, "awai/" + name])[:64]
@@ -1187,7 +1187,7 @@ try:
     run(["sgdisk", "-n", "1:2048:+1G", "-t", "1:8300", "-c", "1:keepme", "used.raw"])
     used_before = digest("used.raw"); shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.fd", "vars.fd")
     W, H = int(a["width"]), int(a["height"])
-    qemu = subprocess.Popen(["qemu-system-x86_64", "-machine", "q35,accel=kvm", "-cpu", "host", "-smp", "4", "-m", "8192",
+    qemu = subprocess.Popen(["qemu-system-x86_64", "-machine", "q35,accel=kvm", "-cpu", "host", "-smp", "4", "-m", str(a["ramMiB"]),
         "-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd", "-drive", "if=pflash,format=raw,file=vars.fd",
         "-device", "qemu-xhci", "-drive", "id=usb0,if=none,format=raw,readonly=on,file=" + iso, "-device", "usb-storage,drive=usb0,bootindex=0,removable=on",
         "-drive", "id=n0,if=none,format=qcow2,file=blank.qcow2,detect-zeroes=unmap,discard=unmap", "-device", "nvme,drive=n0,serial=AWAIBLANK01",
@@ -1213,6 +1213,7 @@ try:
         os.remove("blank.raw")
         lines.extend(cmp.stdout.strip().split("\n")); last = (cmp.stdout.strip().split("\n") or [""])[-1].split()
         checks["compare"] = cmp.returncode == 0 and len(last) == 4 and last[0] == "OK" and last[1] == last[3] and last[1] != "0"
+    checks["unchangedIso"] = digest(a["iso"]) == original_sha
     out["checks"] = checks; lines.append("CHECKS " + json.dumps(checks))
     ok = all(checks.values())
     if not ok: error = "failed: " + ", ".join(k for k, v in checks.items() if not v)
@@ -1582,6 +1583,7 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
       for (const token of actions) if (!QMP_TOKEN.test(token)) throw new FleetError("INVALID_ARGUMENT", `param actions: ${token} is not a qmp.py token`);
       const tree = (ctx.installerTree ?? gitInstallerTree)(installerRev);
       const result = ctx.runner(HOSTED_PROGRAM, hostedInput(String(op.operationId), VM_INSTALLER_STEP, "root", {
+        ramMiB: Number(need(params.ramMiB ?? "8192", /^(8192|24576)$/, "param ramMiB")),
         tree: tree.toString("base64"), treeSha256: sha256(tree), iso, width, height, vga, actions,
         overlay: need(params.overlay ?? "no", /^(yes|no)$/, "param overlay") === "yes", compare: need(params.compare ?? "no", /^(yes|no)$/, "param compare") === "yes",
         secs: Number(need(params.secs ?? "1800", /^\d{2,5}$/, "param secs")),
@@ -1658,7 +1660,8 @@ export async function runOperation(ctx: RunContext, operationId: string, approva
   const evidenceSha256 = sha256(result.evidence);
   const receipt = ctx.gate.receipt(admission.admissionId, result.ok ? "verified" : "failed", `sha256:${evidenceSha256}`, admission.leaseId);
   await transition(ctx.writer, operationId, result.ok ? "done" : "failed", { resultSummary: result.summary.slice(0, 1000), evidenceSha256, gateReceiptId: receipt });
-  return { operationId, state: result.ok ? "done" : "failed", summary: result.summary };
+  return { operationId, state: result.ok ? "done" : "failed", summary: result.summary,
+    ...(op.kind === "vm-installer-test" ? { installerLog: result.evidence, evidenceSha256 } : {}) };
 }
 
 // ----------------------------------------------------------------------------------------------------- CLI

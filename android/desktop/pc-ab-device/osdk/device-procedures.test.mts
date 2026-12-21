@@ -9,7 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { seed, type DeviceSeed } from "./device-ops.mts";
 import {
-  DEVICE_PROCEDURE_NAMES, INSTALLER_AUTORUNS, PROCEDURES, REPO_ROOT, STANDARD_APP_PACKAGES, assessHomeRoleMigration, classOf, cli, execute, realPort, runFunction, validate,
+  DEVICE_PROCEDURE_NAMES, INSTALLER_AUTORUNS, PROCEDURES, REPO_ROOT, STANDARD_APP_PACKAGES, assessHomeRoleMigration, classOf, cli, execute, parseWagaraOverlays, realPort, runFunction, validate,
   type ProcedurePort, type Step,
 } from "./device-procedures.mts";
 import { FleetError, Journal, act, main as fleetMain, type Writer } from "./fleet-ops.mts";
@@ -410,4 +410,28 @@ test("AWAI-4581: grant-agent-access-overlay, migrate-home-role, and assessHomeRo
   const mEx = await execute(ctx, "home-mig-1", mVal.receipt, "agent:awai-4581");
   assert.equal(mEx.state, "done", mEx.summary);
   assert.ok(calls.some((c) => c.args.join(" ").includes("add-role-holder --user 0 android.app.role.HOME network.awai.home")));
+});
+
+test("AWAI-3595: overlay-list read-only procedure and parseWagaraOverlays", async () => {
+  const parsed = parseWagaraOverlays([
+    "com.android.settings",
+    "[x] network.awai.overlay.wagara.settings",
+    "[ ] network.awai.overlay.wagara.camera",
+    "[x] com.android.theme.icon.round",
+  ].join("\n"));
+  assert.deepEqual(parsed, {
+    total: 2,
+    enabled: 1,
+    overlays: [
+      { packageName: "network.awai.overlay.wagara.settings", state: "enabled" },
+      { packageName: "network.awai.overlay.wagara.camera", state: "disabled" },
+    ],
+  });
+  const w = await withDevice();
+  const calls: Step[] = [];
+  const port = fakePort(calls, () => "[x] network.awai.overlay.wagara.settings\n");
+  const out = runFunction({ writer: w, port, now: () => at(0) }, "overlay-list", ENDPOINT, DEVICE, {});
+  assert.equal(out.ok, true);
+  assert.deepEqual(calls[0].args, ["-s", ENDPOINT, "shell", "cmd", "overlay", "list"]);
+  assert.equal(PROCEDURES["overlay-list"].effect, "read-only");
 });

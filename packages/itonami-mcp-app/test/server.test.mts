@@ -33,7 +33,14 @@ test("lists Yotei's operations as tools with hints and a ui:// screen", async ()
   try {
   const { result } = await s.rpc("tools/list");
   const names = result.tools.map((t: any) => t.name).filter((n: string) => n.startsWith("yotei_")).sort();
-  assert.deepEqual(names, ["yotei_add_event", "yotei_delete_event", "yotei_get_state", "yotei_list_events", "yotei_put_state"]);
+  assert.ok(names.includes("yotei_add_event"));
+  assert.ok(names.includes("yotei_delete_event"));
+  assert.ok(names.includes("yotei_get_state"));
+  assert.ok(names.includes("yotei_list_events"));
+  assert.ok(names.includes("yotei_put_state"));
+  assert.ok(names.includes("yotei_run_events_in_range"));
+  assert.ok(names.includes("yotei_calendar_list"));
+  assert.equal(names.length, 43);
   for (const n of ["yotei_get_state", "yotei_put_state"])
     assert.deepEqual(result.tools.find((t: any) => t.name === n)._meta.ui.visibility, ["app"]);
   const del = result.tools.find((t: any) => t.name === "yotei_delete_event");

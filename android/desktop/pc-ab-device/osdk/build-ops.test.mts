@@ -10,7 +10,7 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   ADD_IMG_STEP, AVB_RELEASE_PUBLIC_KEY, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
-  STAGE_TARGET_FILES_STEP, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
+  STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
 import { cli as guardCli } from "./run-guard.mts";
@@ -475,7 +475,10 @@ test("build-installer-usb ships and records every installer payload file", () =>
   for (const f of INSTALLER_PAYLOAD) assert.ok(existsSync(path.join(REPO_ROOT, f)), f);
   const spec = BUILD_ACTIONS["build-installer-usb"];
   assert.equal(spec.impl.kind, "hosted");
-  if (spec.impl.kind === "hosted") assert.deepEqual(spec.impl.input({ dryRun: "true" }).payload, INSTALLER_PAYLOAD);
+  if (spec.impl.kind === "hosted") {
+    assert.deepEqual(spec.impl.input({ dryRun: "true" }).payload, INSTALLER_PAYLOAD);
+    for (const f of INSTALLER_PAYLOAD) assert.ok(spec.impl.tree?.some(p => f === p || f.startsWith(p + "/")), f);
+  }
   // Every on-device entry point build-overlay.py copies is in the payload list.
   const overlay = readFileSync(path.join(REPO_ROOT, "android/desktop/pc-ab-device/installer/build-overlay.py"), "utf8");
   const files = JSON.parse(overlay.match(/INSTALLER_FILES = (\[[^\]]*\])/)![1].replace(/'/g, '"')) as string[];
@@ -955,5 +958,83 @@ for m in mods:
     }, { runId: `ov-bad-${badEntry.length}` });
     assert.equal(badOv.decision, "fail-closed-block", badEntry);
     assert.ok(badOv.reasons.includes("invalid-param:overlayFiles") || badOv.reasons.includes("dotdot:overlayFiles"), badOv.reasons.join());
+  }
+});
+
+test("source-build-overlay accepts services target and stage-target-files replaces frameworkFiles safely", async () => {
+  const c = ctx();
+  const base = { lowerSource: "/home/gad/awai-desktop-e0b6e768/src", layerRoot: "/home/gad/github/workspaces/x/layer-svc",
+    lowerLayers: "/home/gad/github/workspaces/a/upper", hide: "vendor/motorola", binds: ".awai-qa-inputs=/home/gad/github/workspaces/a/inputs" };
+  const valOk = await validate(c, "source-build-overlay", { ...base, targets: SERVICES_TARGETS }, { runId: "ov-svc" });
+  assert.equal(valOk.decision, "allow-execute", valOk.reasons.join());
+  const valBad = await validate(c, "source-build-overlay", { ...base, targets: "services framework" }, { runId: "ov-svc-bad" });
+  assert.equal(valBad.decision, "fail-closed-block");
+
+  const dir = mkdtempSync(path.join(tmpdir(), "svc-ov-"));
+  const src = path.join(dir, "src");
+  mkdirSync(path.join(src, "build/soong"), { recursive: true });
+  writeFileSync(path.join(src, "build/soong/soong_ui.bash"), `#!/usr/bin/env python3
+import os, sys, zipfile
+assert sys.argv[3:] == ["services"], sys.argv
+out = os.path.join(os.environ["OUT_DIR"], "target/product/Generic_x86_64/system/framework")
+os.makedirs(out, exist_ok=True)
+with zipfile.ZipFile(os.path.join(out, "services.jar"), "w") as z:
+    z.writestr("classes.dex", b"awai-ethernet: ensureAgentAccessOverlayOp")
+`);
+  chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
+  const ovRes = runStep(SOURCE_BUILD_OVERLAY_STEP, {
+    lowerSource: src, lowerLayers: [], layerRoot: path.join(dir, "l-svc"), hide: [], binds: [],
+    product: "lineage_Generic_x86_64_awai_ab", variant: "user", jobs: 4, outDirName: "out_awai_ab",
+    targets: SERVICES_TARGETS, minFreeGiB: 0, stopBelowGiB: 0,
+  });
+  assert.equal(ovRes.ok, true, JSON.stringify(ovRes));
+  assert.deepEqual(ovRes.servicesChecks, { awaiEthernet: true, ensureAgentAccessOverlayOp: true });
+
+  const donor = path.join(dir, "donor");
+  mkdirSync(path.join(donor, "SYSTEM/framework/oat/x86_64"), { recursive: true });
+  mkdirSync(path.join(donor, "META"), { recursive: true });
+  mkdirSync(path.join(donor, "IMAGES"), { recursive: true });
+  writeFileSync(path.join(donor, "IMAGES/boot.img"), "boot");
+  writeFileSync(path.join(donor, "META/misc_info.txt"), "x=1\n");
+  writeFileSync(path.join(donor, "SYSTEM/framework/services.jar"), "old-jar");
+  writeFileSync(path.join(donor, "SYSTEM/framework/oat/x86_64/services.odex"), "old-odex");
+  const newJar = path.join(dir, "services.jar");
+  const newOdex = path.join(dir, "services.odex");
+  writeFileSync(newJar, "new-jar");
+  writeFileSync(newOdex, "new-odex");
+  const staged = runStep(STAGE_TARGET_FILES_STEP, {
+    previousTree: donor, previousBootSha256: hex("boot"), tree: path.join(dir, "staged"),
+    frameworkFiles: [
+      { entry: "SYSTEM/framework/services.jar", source: newJar, sha256: hex("new-jar") },
+      { entry: "SYSTEM/framework/oat/x86_64/services.odex", source: newOdex, sha256: hex("new-odex") },
+    ],
+  });
+  assert.equal(staged.ok, true, String(staged.error));
+  assert.equal(readFileSync(path.join(dir, "staged/SYSTEM/framework/services.jar"), "utf8"), "new-jar");
+  assert.equal(readFileSync(path.join(dir, "staged/SYSTEM/framework/oat/x86_64/services.odex"), "utf8"), "new-odex");
+
+  const fourteenOverlays = WAGARA_RRO_MODULES.map((m) => ({
+    entry: `SYSTEM/product/overlay/${m}.apk`,
+    source: `/home/gad/github/workspaces/x/verified-out/overlays/${m}.apk`,
+    sha256: "b".repeat(64),
+  }));
+  const ov14 = await validate(c, "stage-target-files", {
+    previousTree: "/home/gad/github/workspaces/x/donor", previousBootSha256: "a".repeat(64),
+    tree: "/home/gad/github/workspaces/x/new-14",
+    overlayFiles: JSON.stringify(fourteenOverlays),
+  }, { runId: "ov-14-ok" });
+  assert.equal(ov14.decision, "allow-execute", ov14.reasons.join());
+
+  for (const badEntry of [
+    "SYSTEM/framework/framework.jar",
+    "SYSTEM/framework/oat/x86_64/../services.odex",
+  ]) {
+    const badFw = await validate(c, "stage-target-files", {
+      previousTree: "/home/gad/github/workspaces/x/donor", previousBootSha256: "a".repeat(64),
+      tree: "/home/gad/github/workspaces/x/new-fw",
+      frameworkFiles: JSON.stringify([{ entry: badEntry, source: "/home/gad/github/workspaces/x/a.jar", sha256: "b".repeat(64) }]),
+    }, { runId: `fw-bad-${badEntry.length}` });
+    assert.equal(badFw.decision, "fail-closed-block", badEntry);
+    assert.ok(badFw.reasons.includes("invalid-param:frameworkFiles") || badFw.reasons.includes("dotdot:frameworkFiles"), badFw.reasons.join());
   }
 });
