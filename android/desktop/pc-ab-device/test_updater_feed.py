@@ -295,6 +295,24 @@ class UpdaterFeedTest(unittest.TestCase):
         self.assertIn("android.permission.READ_PRIVILEGED_PHONE_STATE", allowlisted)
         self.assertEqual(requested - not_privileged - allowlisted, set())
 
+    def test_direct_boot_patches_keep_workmanager_on_ce_storage(self):
+        direct_boot_patches = []
+        for name in updater.RELEASE_PATCHES:
+            text = (Path(__file__).with_name("patches") / name).read_text()
+            added = [line[1:] for line in text.splitlines() if line.startswith("+") and not line.startswith("+++")]
+            self.assertFalse(
+                any('android:defaultToDeviceProtectedStorage="true"' in line for line in added),
+                f"{name} must not set defaultToDeviceProtectedStorage=true",
+            )
+            self.assertFalse(
+                any("InitializationProvider" in line or "androidx.work.impl." in line for line in added),
+                f"{name} must not override Startup/WorkManager components",
+            )
+            dba = sum(1 for line in added if 'android:directBootAware="true"' in line)
+            if dba:
+                direct_boot_patches.append((name, dba))
+        self.assertEqual(direct_boot_patches, [("updater-boot-report.patch", 2)])
+
     def test_release_proof_and_markers_cover_every_release_patch(self):
         covered = set(updater.RELEASE_PROOF) | {name for name, _, _ in updater.RELEASE_MARKERS}
         self.assertEqual(set(updater.RELEASE_PATCHES) - covered, set())

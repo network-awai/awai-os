@@ -93,6 +93,31 @@ test("every privileged permission added across RELEASE_PATCHES is explicitly all
   assert.deepEqual(missing, []);
 });
 
+test("RELEASE_PATCHES keep WorkManager on CE storage and directBootAware limited to BootReport (AWAI-4296)", () => {
+  const patches = readReleasePatches();
+  const directBootComponents: string[] = [];
+  for (const name of patches) {
+    const text = readFileSync(path.join(PATCHES_DIR, name), "utf8");
+    const added = text.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1));
+    assert.ok(
+      !added.some((l) => l.includes('android:defaultToDeviceProtectedStorage="true"')),
+      `${name} must not set defaultToDeviceProtectedStorage="true" (breaks WorkManager)`,
+    );
+    assert.ok(
+      !added.some((l) => l.includes("InitializationProvider") || l.includes("androidx.work.impl.")),
+      `${name} must not override Startup/WorkManager manifest components`,
+    );
+    const dbaLines = added.filter((l) => l.includes('android:directBootAware="true"'));
+    if (dbaLines.length > 0) directBootComponents.push(`${name}:${dbaLines.length}`);
+  }
+  assert.deepEqual(directBootComponents, ["updater-boot-report.patch:2"]);
+  const dbPatch = readFileSync(path.join(PATCHES_DIR, "updater-direct-boot-storage.patch"), "utf8");
+  const dbAdded = dbPatch.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
+  assert.ok(!dbAdded.includes("WorkManager.getInstance"), "DirectBootStorage must not initialize WorkManager");
+  assert.ok(dbAdded.includes("Configuration.Provider"), "UpdaterApplication must implement Configuration.Provider");
+  assert.ok(dbAdded.includes('android:versionCode="2"'), "Updater manifest must bump versionCode to 2");
+});
+
 test("all five standalone plain-JVM Updater checks compile and pass directly from committed patches", (t) => {
   assert.ok(hasJavacAndJava(), "javac/java required for standalone Updater JVM checks");
   const work = mkdtempSync(path.join(tmpdir(), "awai-updater-jvm-"));
