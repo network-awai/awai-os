@@ -109,9 +109,9 @@ RELEASE_MARKERS = (
     ("updater-boot-report.patch", "app/src/main/java/org/lineageos/updater/bootreport/BootReport.java", ("createDeviceProtectedStorageContext()",)),
     ("updater-policy-minimum-build.patch", "app/src/main/java/org/lineageos/updater/misc/ReleaseManifestVerifier.java", ("requiresUpdateFor(String installedBuild)", "isRequiredFor(String installedBuild)")),
     ("updater-policy-minimum-build.patch", "app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt", ("isRequiredFor(DeviceInfoUtils.buildVersionIncremental)", "!(offer.isMandatory || prefs.canRunAutomaticPcMaintenance())")),
-    ("updater-direct-boot-storage.patch", "app/src/main/AndroidManifest.xml", ('android:defaultToDeviceProtectedStorage="true"', "androidx.work.impl.background.systemjob.SystemJobService")),
-    ("updater-direct-boot-storage.patch", "app/src/main/java/org/lineageos/updater/misc/DirectBootPolicy.java", ("class DirectBootPolicy", "shouldMigrateCeToDe(")),
-    ("updater-direct-boot-storage.patch", "app/src/main/java/org/lineageos/updater/misc/DirectBootStorage.java", ("migrateFromCredentialEncryptedOnce(",)),
+    ("updater-direct-boot-storage.patch", "app/src/main/java/org/lineageos/updater/UpdaterApplication.kt", ("Configuration.Provider", "workManagerConfiguration")),
+    ("updater-direct-boot-storage.patch", "app/src/main/java/org/lineageos/updater/misc/DirectBootPolicy.java", ("class DirectBootPolicy", "canInitializeWorkManager(")),
+    ("updater-direct-boot-storage.patch", "app/src/main/java/org/lineageos/updater/misc/DirectBootStorage.java", ("shouldHandleUnlockedBoot(", "createDeviceProtectedStorageContext()")),
 )
 
 

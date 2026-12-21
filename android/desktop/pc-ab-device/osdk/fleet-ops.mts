@@ -559,9 +559,19 @@ BOOTED = re.compile(rb"processing action \(sys\.boot_completed=1")
 FAILURES = re.compile(rb"privileged permissions not in privileged permission allowlist: \{[^}\x00\n]{1,300}\}|"
                       rb"\*\*\* FATAL EXCEPTION IN SYSTEM PROCESS: [^\x00\n]{1,80}")
 UPDATER_CRASH = re.compile(
-    rb"(?:FATAL EXCEPTION:[^\x00\n]{0,80}\n[^\x00]{0,200}Process: org\.lineageos\.updater|"
-    rb"Process: org\.lineageos\.updater[^\x00\n]{0,120}(?:FATAL|IllegalStateException|AndroidRuntime)|"
-    rb"IllegalStateException:[^\x00\n]{0,160}credential encrypted storage[^\x00\n]{0,160}org\.lineageos\.updater)"
+    rb"(?:Process: org\.lineageos\.updater,\s*PID:\s*\d+|"
+    rb"Process org\.lineageos\.updater\b[^\x00\n]{0,100}has died[^\x00\n]{0,80}|"
+    rb"Unable to get provider androidx\.startup\.InitializationProvider[^\x00\n]{0,160}|"
+    rb"StartupException:\s*java\.lang\.[^\x00\n]{0,200}|"
+    rb"IllegalStateException:\s*Cannot initialize WorkManager in direct boot mode[^\x00\n]{0,120}|"
+    rb"IllegalStateException:\s*WorkManager is not initialized properly[^\x00\n]{0,160}|"
+    rb"IllegalStateException:[^\x00\n]{0,160}credential encrypted storage[^\x00\n]{0,160}|"
+    rb"FATAL EXCEPTION:[^\x00\n]{0,80}[\x00-\xff]{0,320}Process: org\.lineageos\.updater[^\x00\n]{0,80})"
+)
+UPDATER_HEALTH = re.compile(
+    rb"(?:Scheduled periodic check \(policy=(?:KEEP|UPDATE|CANCEL_AND_REENQUEUE|REPLACE)[^\x00\n]{0,80}|"
+    rb"boot report: HTTP -?\d+|"
+    rb"Start proc \d+:org\.lineageos\.updater/[^\x00\n]{1,100})"
 )
 DIRECT_BOOT_CLUES = re.compile(
     rb"(?:AwaiBootReport|AwaiDirectBoot|"
@@ -636,33 +646,41 @@ class Qmp:
         while True:
             reply = json.loads(self.f.readline())
             if "return" in reply or "error" in reply: return reply
+def clean_match(raw):
+    return " ".join(re.sub(r"[\x00-\x1f\x7f-\x9f]+", " ", raw[:300].decode("latin-1")).split())
 def scan(qmp, name):
-    """Search guest memory for init's boot_completed action, system_server/Updater crashes, and Direct Boot clues; the dump is deleted."""
+    """Search guest memory for init's boot_completed action, system_server/Updater crashes, health logs, and Direct Boot clues; the dump is deleted."""
     dump = os.path.join(run_scratch, "mem-" + name + ".elf")
     qmp.cmd("dump-guest-memory", paging=False, protocol="file:" + dump)
-    booted, failures, crashes, clues, tail = False, set(), set(), set(), b""
+    booted, failures, crashes, health, clues, tail = False, set(), set(), set(), set(), b""
     try:
         with open(dump, "rb") as f:
             for chunk in iter(lambda: f.read(1 << 26), b""):
                 window = tail + chunk
                 booted = booted or bool(BOOTED.search(window))
-                failures.update(m.group(0)[:300].decode("latin-1") for m in FAILURES.finditer(window))
-                crashes.update(" ".join(m.group(0)[:300].decode("latin-1").split()) for m in UPDATER_CRASH.finditer(window))
+                failures.update(clean_match(m.group(0)) for m in FAILURES.finditer(window))
+                crashes.update(clean_match(m.group(0)) for m in UPDATER_CRASH.finditer(window))
+                if len(health) < 20:
+                    for m in UPDATER_HEALTH.finditer(window):
+                        health.add(clean_match(m.group(0)))
+                        if len(health) >= 20:
+                            break
                 if len(clues) < 20:
                     for m in DIRECT_BOOT_CLUES.finditer(window):
-                        clues.add(" ".join(m.group(0)[:240].decode("latin-1").split()))
+                        clues.add(clean_match(m.group(0))[:240])
                         if len(clues) >= 20:
                             break
                 tail = window[-4096:]
     finally:
         if os.path.exists(dump):
             os.remove(dump)
-    return booted, sorted(failures), sorted(crashes), sorted(clues)
+    return booted, sorted(failures), sorted(crashes), sorted(health), sorted(clues)
 def android_boot(qemu, name):
-    """Boot until init processes sys.boot_completed=1 (memory scanned every 60 s) or the time limit."""
+    """Boot until init processes sys.boot_completed=1 (memory scanned every 60 s), settle 30 s and rescan once, accumulating all hits."""
     qmp_path = os.path.join(a["workdir"], "qmp-" + name + ".sock")
     qemu = qemu + ["-qmp", "unix:" + qmp_path + ",server=on,wait=off"]
-    start = time.time(); booted, failures, crashes, clues = False, [], [], []
+    start = time.time(); booted = False
+    all_failures, all_crashes, all_health, all_clues = set(), set(), set(), set()
     with open("qemu-" + name + ".log", "w") as log:
         proc = subprocess.Popen(qemu, env=env, stdout=log, stderr=subprocess.STDOUT)
         time.sleep(3)
@@ -670,14 +688,27 @@ def android_boot(qemu, name):
         try:
             while proc.poll() is None and time.time() - start < int(a["secs"]) and not booted:
                 time.sleep(60)
-                if proc.poll() is None: booted, failures, crashes, clues = scan(qmp, name)
+                if proc.poll() is None:
+                    b, fl, cr, hl, cl = scan(qmp, name)
+                    booted = booted or b
+                    all_failures.update(fl); all_crashes.update(cr); all_health.update(hl); all_clues.update(cl)
+            if booted and proc.poll() is None and time.time() - start < int(a["secs"]):
+                settle = min(30, max(1, int(int(a["secs"]) - (time.time() - start))))
+                time.sleep(settle)
+                if proc.poll() is None:
+                    b, fl, cr, hl, cl = scan(qmp, name + "-settle")
+                    booted = booted or b
+                    all_failures.update(fl); all_crashes.update(cr); all_health.update(hl); all_clues.update(cl)
         finally:
             if proc.poll() is None: qmp.cmd("quit")
             proc.wait(timeout=60)
-    out = ["BOOT_COMPLETED=" + ("yes" if booted else "no"), "BOOT_SECONDS=%d" % int(time.time() - start), "QEMU_RC=" + str(proc.returncode)]
-    out += ["BOOT_FAILURE=" + f for f in failures]
-    out += ["UPDATER_CRASH=" + c for c in crashes]
-    out += ["DIRECT_BOOT_CLUE=" + c for c in clues[:20]]
+    periodic = any("Scheduled periodic check (policy=" in h for h in all_health)
+    out = ["BOOT_COMPLETED=" + ("yes" if booted else "no"), "BOOT_SECONDS=%d" % int(time.time() - start), "QEMU_RC=" + str(proc.returncode),
+           "UPDATER_PERIODIC_SCHEDULED=" + ("yes" if periodic else "no")]
+    out += ["BOOT_FAILURE=" + f for f in sorted(all_failures)]
+    out += ["UPDATER_CRASH=" + c for c in sorted(all_crashes)]
+    out += ["UPDATER_HEALTH=" + h for h in sorted(all_health)[:20]]
+    out += ["DIRECT_BOOT_CLUE=" + c for c in sorted(all_clues)[:20]]
     return out
 def place(digest):
     data = open(os.path.join(a["store"], digest + ".efi"), "rb").read()
@@ -1294,8 +1325,8 @@ export function parseBoot(lines: string[]) {
   const completed = pick(/^BOOT_COMPLETED=(yes|no)$/m);
   const seconds = pick(/^BOOT_SECONDS=(\d+)$/m);
   const failure = pick(/^BOOT_FAILURE=(.+)$/m);
-  const updaterCrash = pick(/^UPDATER_CRASH=(.+)$/m);
-  const bootFailure = [failure, updaterCrash].filter(Boolean).join("; ");
+  const updaterCrashes = [...new Set([...text.matchAll(/^UPDATER_CRASH=(.+)$/gm)].map((m) => m[1]))].slice(0, 4);
+  const bootFailure = [failure, ...updaterCrashes].filter(Boolean).join("; ");
   const base = refusal ? `refused ${refusal}` : kernelHandoff ? `kernel handoff, AVB ${avbColor || "unknown"}` : "no GBL outcome";
   const summary = completed === undefined ? base
     : `${base}; ${completed === "yes" && !bootFailure ? `boot_completed in ≤${seconds}s` : completed === "yes" ? `boot_completed in ≤${seconds}s with failure: ${bootFailure.slice(0, 160)}` : `NO boot_completed in ${seconds}s${bootFailure ? `: ${bootFailure.slice(0, 160)}` : ""}`}`;

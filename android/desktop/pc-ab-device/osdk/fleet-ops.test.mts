@@ -291,6 +291,49 @@ DIRECT_BOOT_CLUE=AwaiBootReport wrote report
   assert.match((badScratchRun as { summary: string }).summary, /param scratch/);
 });
 
+test("VM_STEP UPDATER_CRASH catches NUL-delimited logd crashes and ignores raw dex pools (AWAI-4296)", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const script = `
+import json, re, sys
+src = sys.stdin.read()
+ns = {"re": re}
+for name in ("UPDATER_CRASH", "UPDATER_HEALTH"):
+    m = re.search(rf"{name} = re\\.compile\\(([\\s\\S]*?)\\n\\)", src)
+    assert m, name
+    ns[name] = eval("re.compile(" + m.group(1) + ")", {"re": re})
+def clean(raw):
+    return " ".join(re.sub(r"[\\x00-\\x1f\\x7f-\\x9f]+", " ", raw[:300].decode("latin-1")).split())
+logd_crash = (
+    b"AndroidRuntime\\x00FATAL EXCEPTION: main\\x00"
+    b"Process: org.lineageos.updater, PID: 1644\\x00"
+    b"java.lang.RuntimeException: Unable to get provider androidx.startup.InitializationProvider: "
+    b"androidx.startup.StartupException: java.lang.IllegalStateException: Cannot initialize WorkManager in direct boot mode\\x00"
+)
+am_died = b"ActivityManager\\x00Process org.lineageos.updater (pid 1644) has died: fg  RCVR\\x00"
+dex_pool = (
+    b"\\x001Cannot initialize WorkManager in direct boot mode\\x00"
+    b"\\x1dandroidx.startup.StartupException\\x00"
+    b"\\x1cScheduled periodic check (policy=\\x00"
+    b"\\x12boot report: HTTP \\x00"
+)
+healthy_log = (
+    b"ActivityManager\\x00Start proc 1412:org.lineageos.updater/u0a88 for broadcast\\x00"
+    b"UpdatesCheckWorker\\x00Scheduled periodic check (policy=KEEP, interval=1d)\\x00"
+    b"AwaiBootReport\\x00boot report: HTTP 200\\x00"
+)
+assert ns["UPDATER_CRASH"].search(logd_crash), "missed logd crash"
+assert ns["UPDATER_CRASH"].search(am_died), "missed am died"
+assert not ns["UPDATER_CRASH"].search(dex_pool), "false positive crash on dex pool"
+assert not ns["UPDATER_CRASH"].search(healthy_log), "false positive crash on healthy log"
+assert not ns["UPDATER_HEALTH"].search(dex_pool), "false positive health on dex pool"
+hits = [clean(m.group(0)) for m in ns["UPDATER_HEALTH"].finditer(healthy_log)]
+assert len(hits) == 3, hits
+print("REGEX_OK")
+`;
+  const out = execFileSync("python3", ["-c", script], { input: VM_STEP, encoding: "utf8" });
+  assert.equal(out.trim(), "REGEX_OK");
+});
+
 test("the executor's state machine is the ontology's", () => {
   const source = readFileSync(new URL("./ontology.mts", import.meta.url), "utf8");
   const literal = (name: string) => {

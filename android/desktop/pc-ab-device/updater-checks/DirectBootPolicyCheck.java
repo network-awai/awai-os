@@ -4,7 +4,7 @@
 //     updater-checks/DirectBootPolicyCheck.java && java -cp out org.lineageos.updater.misc.DirectBootPolicyCheck
 package org.lineageos.updater.misc;
 
-/** Plain-JVM check for Direct Boot DE-storage migration and per-boot deduplication rules. */
+/** Plain-JVM check for Direct Boot WorkManager guard and per-boot deduplication rules. */
 public final class DirectBootPolicyCheck {
     private static int failures;
 
@@ -14,47 +14,44 @@ public final class DirectBootPolicyCheck {
     }
 
     public static void main(String[] args) {
-        check("LOCKED_BOOT_COMPLETED is a boot action",
-                DirectBootPolicy.isBootAction(DirectBootPolicy.ACTION_LOCKED_BOOT_COMPLETED));
-        check("BOOT_COMPLETED is a boot action",
-                DirectBootPolicy.isBootAction(DirectBootPolicy.ACTION_BOOT_COMPLETED));
-        check("unrelated action is not a boot action",
-                !DirectBootPolicy.isBootAction("android.intent.action.USER_UNLOCKED"));
-        check("null action is not a boot action",
-                !DirectBootPolicy.isBootAction(null));
+        check("LOCKED_BOOT_COMPLETED is a boot report action",
+                DirectBootPolicy.isBootReportAction(DirectBootPolicy.ACTION_LOCKED_BOOT_COMPLETED));
+        check("BOOT_COMPLETED is a boot report action",
+                DirectBootPolicy.isBootReportAction(DirectBootPolicy.ACTION_BOOT_COMPLETED));
+        check("unrelated action is not a boot report action",
+                !DirectBootPolicy.isBootReportAction("android.intent.action.USER_UNLOCKED"));
+        check("null action is not a boot report action",
+                !DirectBootPolicy.isBootReportAction(null));
 
-        check("migrates once user unlocked, not yet migrated, and DE context",
-                DirectBootPolicy.shouldMigrateCeToDe(true, false, true));
-        check("does not migrate before unlock",
-                !DirectBootPolicy.shouldMigrateCeToDe(false, false, true));
-        check("does not migrate twice",
-                !DirectBootPolicy.shouldMigrateCeToDe(true, true, true));
-        check("does not migrate without DE context",
-                !DirectBootPolicy.shouldMigrateCeToDe(true, false, false));
+        check("WorkManager initializes only when unlocked and not DE context",
+                DirectBootPolicy.canInitializeWorkManager(true, false));
+        check("WorkManager refused while locked on CE context",
+                !DirectBootPolicy.canInitializeWorkManager(false, false));
+        check("WorkManager refused on DE context even when unlocked",
+                !DirectBootPolicy.canInitializeWorkManager(true, true));
+        check("WorkManager refused while locked on DE context",
+                !DirectBootPolicy.canInitializeWorkManager(false, true));
 
-        check("copies DataStore when CE exists and DE does not",
-                DirectBootPolicy.shouldCopyDataStoreFile(true, false));
-        check("does not overwrite existing DE DataStore",
-                !DirectBootPolicy.shouldCopyDataStoreFile(true, true));
-        check("skips missing CE DataStore",
-                !DirectBootPolicy.shouldCopyDataStoreFile(false, false));
-        check("skips when neither exists",
-                !DirectBootPolicy.shouldCopyDataStoreFile(false, true));
-
-        check("runs on first locked boot",
-                DirectBootPolicy.shouldRunBootHandling(
-                        DirectBootPolicy.ACTION_LOCKED_BOOT_COMPLETED, 41, 40, false));
-        check("deduplicates unlocked boot in same boot count when nothing migrated",
-                !DirectBootPolicy.shouldRunBootHandling(
-                        DirectBootPolicy.ACTION_BOOT_COMPLETED, 41, 41, false));
-        check("reruns unlocked boot right after CE->DE migration on upgrade",
-                DirectBootPolicy.shouldRunBootHandling(
-                        DirectBootPolicy.ACTION_BOOT_COMPLETED, 41, 41, true));
+        check("runs unlocked boot handling once per boot count",
+                DirectBootPolicy.shouldHandleUnlockedBoot(
+                        DirectBootPolicy.ACTION_BOOT_COMPLETED, true, false, 41, 40));
+        check("deduplicates repeated BOOT_COMPLETED in same boot count",
+                !DirectBootPolicy.shouldHandleUnlockedBoot(
+                        DirectBootPolicy.ACTION_BOOT_COMPLETED, true, false, 41, 41));
+        check("refuses LOCKED_BOOT_COMPLETED in UpdaterReceiver",
+                !DirectBootPolicy.shouldHandleUnlockedBoot(
+                        DirectBootPolicy.ACTION_LOCKED_BOOT_COMPLETED, true, false, 41, 40));
+        check("refuses BOOT_COMPLETED while locked",
+                !DirectBootPolicy.shouldHandleUnlockedBoot(
+                        DirectBootPolicy.ACTION_BOOT_COMPLETED, false, false, 41, 40));
+        check("refuses BOOT_COMPLETED on DE context",
+                !DirectBootPolicy.shouldHandleUnlockedBoot(
+                        DirectBootPolicy.ACTION_BOOT_COMPLETED, true, true, 41, 40));
         check("runs when boot count unavailable (-1)",
-                DirectBootPolicy.shouldRunBootHandling(
-                        DirectBootPolicy.ACTION_LOCKED_BOOT_COMPLETED, -1, -1, false));
-        check("refuses unrelated action even when migrated",
-                !DirectBootPolicy.shouldRunBootHandling("other", 41, 40, true));
+                DirectBootPolicy.shouldHandleUnlockedBoot(
+                        DirectBootPolicy.ACTION_BOOT_COMPLETED, true, false, -1, -1));
+        check("refuses unrelated action",
+                !DirectBootPolicy.shouldHandleUnlockedBoot("other", true, false, 41, 40));
 
         System.out.println(failures == 0 ? "OK" : failures + " FAILED");
         System.exit(failures == 0 ? 0 : 1);

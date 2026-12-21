@@ -1,162 +1,69 @@
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index 52d96e4..dafb61c 100644
+index 52d96e4..499f008 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
-@@ -4,6 +4,7 @@
-      SPDX-License-Identifier: Apache-2.0
+@@ -5,7 +5,7 @@
  -->
  <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-+    xmlns:tools="http://schemas.android.com/tools"
      package="org.lineageos.updater"
-     android:versionCode="1">
+-    android:versionCode="1">
++    android:versionCode="2">
  
-@@ -25,6 +26,8 @@
-     <application
-         android:name=".UpdaterApplication"
-         android:allowBackup="false"
-+        android:defaultToDeviceProtectedStorage="true"
-+        android:directBootAware="true"
-         android:icon="@mipmap/ic_launcher"
-         android:label="@string/display_name"
-         android:requestLegacyExternalStorage="true"
-@@ -57,6 +60,7 @@
- 
-         <service
-             android:name=".controller.UpdaterService"
-+            android:directBootAware="true"
-             android:foregroundServiceType="specialUse">
-             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                 android:value="updater"/>
-@@ -68,12 +72,70 @@
-                 android:value="updater"/>
-         </service>
- 
--        <receiver android:name=".UpdaterReceiver" android:exported="false">
-+        <receiver
-+            android:name=".UpdaterReceiver"
-+            android:directBootAware="true"
-+            android:exported="false">
-             <intent-filter>
-+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
-                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
-             </intent-filter>
-         </receiver>
- 
-+        <!-- AWAI-4296: run AndroidX Startup and WorkManager before the first unlock (DE storage). -->
-+        <provider
-+            android:name="androidx.startup.InitializationProvider"
-+            android:authorities="${applicationId}.androidx-startup"
-+            android:directBootAware="true"
-+            android:exported="false"
-+            tools:node="merge"
-+            tools:replace="android:directBootAware" />
-+        <service
-+            android:name="androidx.work.impl.background.systemjob.SystemJobService"
-+            android:directBootAware="true"
-+            tools:node="merge"
-+            tools:replace="android:directBootAware" />
-+        <receiver
-+            android:name="androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver"
-+            android:directBootAware="true"
-+            tools:node="merge"
-+            tools:replace="android:directBootAware" />
-+        <receiver
-+            android:name="androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy"
-+            android:directBootAware="true"
-+            tools:node="merge"
-+            tools:replace="android:directBootAware" />
-+        <receiver
-+            android:name="androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy"
-+            android:directBootAware="true"
-+            tools:node="merge"
-+            tools:replace="android:directBootAware" />
-+        <receiver
-+            android:name="androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy"
-+            android:directBootAware="true"
-+            tools:node="merge"
-+            tools:replace="android:directBootAware" />
-+        <receiver
-+            android:name="androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy"
-+            android:directBootAware="true"
-+            tools:node="merge"
-+            tools:replace="android:directBootAware" />
-+        <receiver
-+            android:name="androidx.work.impl.background.systemalarm.RescheduleReceiver"
-+            android:directBootAware="true"
-+            tools:node="merge"
-+            tools:replace="android:directBootAware" />
-+        <receiver
-+            android:name="androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver"
-+            android:directBootAware="true"
-+            tools:node="merge"
-+            tools:replace="android:directBootAware" />
-+        <receiver
-+            android:name="androidx.work.impl.diagnostics.DiagnosticsReceiver"
-+            android:directBootAware="true"
-+            tools:node="merge"
-+            tools:replace="android:directBootAware" />
-+
-         <!-- AWAI-4332: boot report before the first unlock (device-encrypted storage only) -->
-         <receiver
-             android:name=".bootreport.BootReportReceiver"
+     <uses-permission android:name="android.permission.ACCESS_CACHE_FILESYSTEM" />
+     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 diff --git a/app/src/main/java/org/lineageos/updater/UpdaterApplication.kt b/app/src/main/java/org/lineageos/updater/UpdaterApplication.kt
-index f8fd572..16ff68b 100644
+index f8fd572..2f00d69 100644
 --- a/app/src/main/java/org/lineageos/updater/UpdaterApplication.kt
 +++ b/app/src/main/java/org/lineageos/updater/UpdaterApplication.kt
-@@ -16,6 +16,7 @@ import org.lineageos.updater.data.UserPreferencesRepository
- import org.lineageos.updater.data.source.local.UpdatesDatabase
- import org.lineageos.updater.data.source.local.UpdatesLocalDataSource
- import org.lineageos.updater.data.source.network.UpdatesNetworkDataSource
-+import org.lineageos.updater.misc.DirectBootStorage
- import org.lineageos.updater.notifications.NotificationHelper
+@@ -6,6 +6,7 @@
+ package org.lineageos.updater
+ 
+ import android.app.Application
++import androidx.work.Configuration
+ import com.android.settingslib.spa.framework.common.SettingsPageProviderRepository
+ import com.android.settingslib.spa.framework.common.SpaEnvironment
+ import com.android.settingslib.spa.framework.common.SpaEnvironmentFactory
+@@ -20,7 +21,10 @@ import org.lineageos.updater.notifications.NotificationHelper
  import org.lineageos.updater.util.BatteryMonitor
  import org.lineageos.updater.util.NetworkMonitor
-@@ -45,6 +46,7 @@ class UpdaterApplication : Application() {
  
-     override fun onCreate() {
-         super.onCreate()
-+        DirectBootStorage.migrateFromCredentialEncryptedOnce(applicationContext)
-         notificationHelper.setUpNotificationChannels()
-         SpaEnvironmentFactory.reset(object : SpaEnvironment(applicationContext) {
-             override val pageProviderRepository = lazy {
+-class UpdaterApplication : Application() {
++class UpdaterApplication : Application(), Configuration.Provider {
++    override val workManagerConfiguration: Configuration
++        get() = Configuration.Builder().build()
++
+     private val coroutineScope = MainScope()
+     private val database by lazy { UpdatesDatabase.getInstance(applicationContext) }
+     private val networkDataSource by lazy { UpdatesNetworkDataSource(applicationContext) }
 diff --git a/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java b/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java
-index 2b6253b..4291302 100644
+index 2b6253b..58be546 100644
 --- a/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java
 +++ b/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java
-@@ -16,6 +16,8 @@ import org.lineageos.updater.controller.PcMaintenance;
+@@ -16,6 +16,7 @@ import org.lineageos.updater.controller.PcMaintenance;
  import org.lineageos.updater.controller.UpdaterService;
  import org.lineageos.updater.deviceinfo.DeviceInfoUtils;
  import org.lineageos.updater.misc.Constants;
-+import org.lineageos.updater.misc.DirectBootPolicy;
 +import org.lineageos.updater.misc.DirectBootStorage;
  import org.lineageos.updater.misc.Utils;
  import org.lineageos.updater.updatescheck.UpdatesCheckWorker;
  
-@@ -56,9 +58,16 @@ public class UpdaterReceiver extends BroadcastReceiver {
-                     intent.getStringExtra(EXTRA_DOWNLOAD_ID));
+@@ -57,6 +58,10 @@ public class UpdaterReceiver extends BroadcastReceiver {
          } else if (ACTION_AWAI_RESTART_CHECK.equals(intent.getAction())) {
              UpdatesCheckWorker.scheduleRestartCheck(context);
--        } else if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
--            Utils.removeUncryptFiles(Utils.getDownloadPath(context));
-+        } else if (DirectBootPolicy.isBootAction(intent.getAction())) {
-+            String action = intent.getAction();
-+            boolean migrated = Intent.ACTION_BOOT_COMPLETED.equals(action)
-+                    && DirectBootStorage.migrateFromCredentialEncryptedOnce(context);
-             UpdatesCheckWorker.schedulePeriodicCheck(context);
-+            if (!DirectBootStorage.shouldHandleBoot(context, action, migrated)) {
+         } else if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
++            if (!DirectBootStorage.shouldHandleUnlockedBoot(context, intent.getAction())) {
 +                return;
 +            }
 +            DirectBootStorage.markBootHandled(context);
-+            Utils.removeUncryptFiles(Utils.getDownloadPath(context));
+             Utils.removeUncryptFiles(Utils.getDownloadPath(context));
+             UpdatesCheckWorker.schedulePeriodicCheck(context);
  
-             SharedPreferences pref = PreferenceManager.getDefaultSharedPreferences(context);
-             String downloadId = pref.getString(Constants.PREF_NEEDS_REBOOT_ID, null);
 diff --git a/app/src/main/java/org/lineageos/updater/misc/DirectBootPolicy.java b/app/src/main/java/org/lineageos/updater/misc/DirectBootPolicy.java
 new file mode 100644
-index 0000000..c66568b
+index 0000000..302396c
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/updater/misc/DirectBootPolicy.java
-@@ -0,0 +1,50 @@
+@@ -0,0 +1,44 @@
 +/*
 + * SPDX-FileCopyrightText: The Awai Network Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -164,9 +71,11 @@ index 0000000..c66568b
 +package org.lineageos.updater.misc;
 +
 +/**
-+ * AWAI-4296: pure-Java rules for Direct Boot (device-encrypted storage) boot handling and
-+ * one-time migration from credential-encrypted storage. Kept free of Android types so it can be
-+ * checked on a plain JVM.
++ * AWAI-4296: pure-Java rules encoding AndroidX WorkManager's Direct Boot invariant. WorkManager
++ * refuses any device-protected Context with "Cannot initialize WorkManager in direct boot mode",
++ * so only BootReportReceiver/BootReportJobService run directBootAware with explicit DE storage,
++ * and Updater boot handling (including WorkManager) runs strictly post-unlock on CE storage.
++ * Kept free of Android types so it can be checked on a plain JVM.
 + */
 +public final class DirectBootPolicy {
 +    public static final String ACTION_LOCKED_BOOT_COMPLETED =
@@ -177,42 +86,34 @@ index 0000000..c66568b
 +    private DirectBootPolicy() {
 +    }
 +
-+    public static boolean isBootAction(String action) {
++    public static boolean isBootReportAction(String action) {
 +        return ACTION_LOCKED_BOOT_COMPLETED.equals(action)
 +                || ACTION_BOOT_COMPLETED.equals(action);
 +    }
 +
-+    public static boolean shouldMigrateCeToDe(boolean userUnlocked, boolean alreadyMigrated,
++    public static boolean canInitializeWorkManager(boolean userUnlocked,
 +            boolean deviceProtectedContext) {
-+        return userUnlocked && !alreadyMigrated && deviceProtectedContext;
++        return userUnlocked && !deviceProtectedContext;
 +    }
 +
-+    /** Copy a DataStore file only when CE exists and DE does not (never overwrite DE prefs). */
-+    public static boolean shouldCopyDataStoreFile(boolean ceExists, boolean deExists) {
-+        return ceExists && !deExists;
-+    }
-+
-+    /**
-+     * Run boot cleanup/resume once per boot across LOCKED_BOOT_COMPLETED and BOOT_COMPLETED, or
-+     * again immediately after CE->DE migration runs on the first unlock of an upgraded build.
-+     */
-+    public static boolean shouldRunBootHandling(String action, int currentBoot, int handledBoot,
-+            boolean justMigrated) {
-+        if (!isBootAction(action)) {
++    /** Run unlocked boot cleanup, WorkManager scheduling and resume once per boot count. */
++    public static boolean shouldHandleUnlockedBoot(String action, boolean userUnlocked,
++            boolean deviceProtectedContext, int currentBoot, int handledBoot) {
++        if (!ACTION_BOOT_COMPLETED.equals(action)) {
 +            return false;
 +        }
-+        if (justMigrated) {
-+            return true;
++        if (!canInitializeWorkManager(userUnlocked, deviceProtectedContext)) {
++            return false;
 +        }
 +        return currentBoot < 0 || currentBoot != handledBoot;
 +    }
 +}
 diff --git a/app/src/main/java/org/lineageos/updater/misc/DirectBootStorage.java b/app/src/main/java/org/lineageos/updater/misc/DirectBootStorage.java
 new file mode 100644
-index 0000000..8facd13
+index 0000000..bda35c0
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/updater/misc/DirectBootStorage.java
-@@ -0,0 +1,154 @@
+@@ -0,0 +1,62 @@
 +/*
 + * SPDX-FileCopyrightText: The Awai Network Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -223,28 +124,16 @@ index 0000000..8facd13
 +import android.content.SharedPreferences;
 +import android.os.UserManager;
 +import android.provider.Settings;
-+import android.util.Log;
-+
-+import java.io.File;
-+import java.io.FileInputStream;
-+import java.io.FileOutputStream;
-+import java.io.IOException;
 +
 +/**
-+ * AWAI-4296: one-time migration of Updater state from credential-encrypted (CE) storage into
-+ * device-encrypted (DE) storage on first unlock after upgrading from a CE-storage build, plus
-+ * per-boot deduplication between LOCKED_BOOT_COMPLETED and BOOT_COMPLETED.
++ * AWAI-4296: lightweight device-encrypted (DE) state helper for per-boot deduplication and
++ * unlocked WorkManager guards. Uses explicit createDeviceProtectedStorageContext() ONLY for its
++ * own small SharedPreferences file; never initializes WorkManager, Room, or DataStore and never
++ * touches credential-encrypted (CE) storage.
 + */
 +public final class DirectBootStorage {
-+    private static final String TAG = "AwaiDirectBoot";
 +    private static final String PREFS = "awai_direct_boot";
-+    private static final String PREF_CE_MIGRATED = "ce_to_de_migrated_v1";
 +    private static final String PREF_HANDLED_BOOT = "handled_boot_count";
-+    private static final String UPDATES_DB_NAME = "updates.db";
-+    private static final String[] DATASTORE_FILES = {
-+            "user_prefs.preferences_pb",
-+            "app_state.preferences_pb",
-+    };
 +
 +    private DirectBootStorage() {
 +    }
@@ -255,115 +144,35 @@ index 0000000..8facd13
 +                : context.createDeviceProtectedStorageContext();
 +    }
 +
-+    private static SharedPreferences statePrefs(Context de) {
-+        return de.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
++    private static SharedPreferences statePrefs(Context context) {
++        return deviceProtected(context).getSharedPreferences(PREFS, Context.MODE_PRIVATE);
 +    }
 +
 +    private static int bootCount(Context context) {
 +        return Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
 +    }
 +
-+    /**
-+     * Migrates default SharedPreferences, Room updates.db, and DataStore files from CE to DE once
-+     * user 0 is unlocked. Returns true if any CE artifact was migrated in this call.
-+     */
-+    public static synchronized boolean migrateFromCredentialEncryptedOnce(Context context) {
-+        Context de = deviceProtected(context);
-+        UserManager users = de.getSystemService(UserManager.class);
-+        boolean unlocked = users != null && users.isUserUnlocked();
-+        SharedPreferences state = statePrefs(de);
-+        boolean alreadyMigrated = state.getBoolean(PREF_CE_MIGRATED, false);
-+        if (!DirectBootPolicy.shouldMigrateCeToDe(unlocked, alreadyMigrated,
-+                de.isDeviceProtectedStorage())) {
-+            return false;
-+        }
-+
-+        boolean migratedAny = false;
-+        Context ce = de.createCredentialProtectedStorageContext();
-+
-+        try {
-+            String prefsName = de.getPackageName() + "_preferences";
-+            File cePrefs = new File(new File(ce.getDataDir(), "shared_prefs"), prefsName + ".xml");
-+            File dePrefs = new File(new File(de.getDataDir(), "shared_prefs"), prefsName + ".xml");
-+            if (DirectBootPolicy.shouldCopyDataStoreFile(cePrefs.isFile(), dePrefs.isFile())) {
-+                if (de.moveSharedPreferencesFrom(ce, prefsName)) {
-+                    migratedAny = true;
-+                }
-+            }
-+        } catch (RuntimeException e) {
-+            Log.w(TAG, "CE->DE SharedPreferences migration skipped: " + e.getClass().getSimpleName());
-+        }
-+
-+        try {
-+            File ceDb = ce.getDatabasePath(UPDATES_DB_NAME);
-+            File deDb = de.getDatabasePath(UPDATES_DB_NAME);
-+            if (DirectBootPolicy.shouldCopyDataStoreFile(ceDb.isFile(), deDb.isFile())) {
-+                if (de.moveDatabaseFrom(ce, UPDATES_DB_NAME)) {
-+                    migratedAny = true;
-+                }
-+            }
-+        } catch (RuntimeException e) {
-+            Log.w(TAG, "CE->DE Room DB migration skipped: " + e.getClass().getSimpleName());
-+        }
-+
-+        File ceDir = new File(ce.getFilesDir(), "datastore");
-+        File deDir = new File(de.getFilesDir(), "datastore");
-+        for (String name : DATASTORE_FILES) {
-+            try {
-+                File ceFile = new File(ceDir, name);
-+                File deFile = new File(deDir, name);
-+                if (!DirectBootPolicy.shouldCopyDataStoreFile(ceFile.isFile(), deFile.isFile())) {
-+                    continue;
-+                }
-+                copyAtomically(ceFile, deFile);
-+                migratedAny = true;
-+            } catch (IOException | RuntimeException e) {
-+                Log.w(TAG, "CE->DE DataStore migration skipped for " + name + ": "
-+                        + e.getClass().getSimpleName());
-+            }
-+        }
-+
-+        state.edit().putBoolean(PREF_CE_MIGRATED, true).apply();
-+        if (migratedAny) {
-+            Log.i(TAG, "Migrated Updater state from CE to DE storage");
-+        }
-+        return migratedAny;
++    public static boolean isUserUnlocked(Context context) {
++        UserManager users = context.getSystemService(UserManager.class);
++        return users != null && users.isUserUnlocked();
 +    }
 +
-+    private static void copyAtomically(File src, File dst) throws IOException {
-+        File parent = dst.getParentFile();
-+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
-+            throw new IOException("mkdirs failed: " + parent);
-+        }
-+        File tmp = new File(parent, dst.getName() + ".tmp");
-+        try (FileInputStream in = new FileInputStream(src);
-+                FileOutputStream out = new FileOutputStream(tmp)) {
-+            byte[] buf = new byte[8192];
-+            int n;
-+            while ((n = in.read(buf)) >= 0) {
-+                out.write(buf, 0, n);
-+            }
-+            out.getFD().sync();
-+        } catch (IOException e) {
-+            //noinspection ResultOfMethodCallIgnored
-+            tmp.delete();
-+            throw e;
-+        }
-+        if (!tmp.renameTo(dst)) {
-+            //noinspection ResultOfMethodCallIgnored
-+            tmp.delete();
-+            throw new IOException("rename failed: " + dst);
-+        }
++    public static boolean canInitializeWorkManager(Context context) {
++        return DirectBootPolicy.canInitializeWorkManager(
++                isUserUnlocked(context), context.isDeviceProtectedStorage());
 +    }
 +
-+    public static boolean shouldHandleBoot(Context context, String action, boolean justMigrated) {
-+        Context de = deviceProtected(context);
-+        int handled = statePrefs(de).getInt(PREF_HANDLED_BOOT, -1);
-+        return DirectBootPolicy.shouldRunBootHandling(action, bootCount(de), handled, justMigrated);
++    public static boolean shouldHandleUnlockedBoot(Context context, String action) {
++        int handled = statePrefs(context).getInt(PREF_HANDLED_BOOT, -1);
++        return DirectBootPolicy.shouldHandleUnlockedBoot(
++                action,
++                isUserUnlocked(context),
++                context.isDeviceProtectedStorage(),
++                bootCount(context),
++                handled);
 +    }
 +
 +    public static void markBootHandled(Context context) {
-+        Context de = deviceProtected(context);
-+        statePrefs(de).edit().putInt(PREF_HANDLED_BOOT, bootCount(de)).apply();
++        statePrefs(context).edit().putInt(PREF_HANDLED_BOOT, bootCount(context)).apply();
 +    }
 +}
