@@ -105,20 +105,36 @@ export const SERVICES_ARTIFACTS = [
   "oat/x86_64/services.vdex",
   "oat/x86_64/services.vdex.fsv_meta",
 ] as const;
-/** AWAI-3595: the 14 wagara mon launcher icon RRO modules for incremental RC 146+ builds. */
+export const DOCUMENTSUI_TARGETS = "DocumentsUI";
+export const REMOVABLE_ENTRY = /^SYSTEM\/system_ext\/(?:priv-app\/AudioFX\/(?:AudioFX\.apk|oat\/x86_64\/AudioFX\.(?:odex|vdex))|etc\/permissions\/AudioFX\.xml)$/;
+export const AUDIOFX_REMOVE_ENTRIES = [
+  "SYSTEM/system_ext/priv-app/AudioFX/AudioFX.apk",
+  "SYSTEM/system_ext/priv-app/AudioFX/oat/x86_64/AudioFX.odex",
+  "SYSTEM/system_ext/priv-app/AudioFX/oat/x86_64/AudioFX.vdex",
+  "SYSTEM/system_ext/etc/permissions/AudioFX.xml",
+] as const;
+/** AWAI-3595: the 22 wagara mon launcher icon RRO modules for incremental RC 147+ builds. */
 export const WAGARA_RRO_MODULES = [
   "AwaiWagaraIconOverlayAperture",
   "AwaiWagaraIconOverlayContacts",
   "AwaiWagaraIconOverlayDeskClock",
   "AwaiWagaraIconOverlayDialer",
   "AwaiWagaraIconOverlayDocumentsUI",
+  "AwaiWagaraIconOverlayDougaka",
+  "AwaiWagaraIconOverlayDougakaPreview",
   "AwaiWagaraIconOverlayEtar",
   "AwaiWagaraIconOverlayExactCalculator",
+  "AwaiWagaraIconOverlayGaka",
   "AwaiWagaraIconOverlayGlimpse",
   "AwaiWagaraIconOverlayJelly",
+  "AwaiWagaraIconOverlayKaisha",
   "AwaiWagaraIconOverlayMessaging",
+  "AwaiWagaraIconOverlayMurakumo",
+  "AwaiWagaraIconOverlayMurakumoNet",
   "AwaiWagaraIconOverlayRecorder",
+  "AwaiWagaraIconOverlayReuse",
   "AwaiWagaraIconOverlaySettings",
+  "AwaiWagaraIconOverlayThemePicker",
   "AwaiWagaraIconOverlayTwelve",
   "AwaiWagaraIconOverlayUpdater",
 ] as const;
@@ -227,6 +243,7 @@ ALLOWED_TARGETS = (
     "AwaiAgentAccess privapp_allowlist_network.awai.agentaccess.xml hiddenapi_allowlist_network.awai.agentaccess.xml default-permissions_network.awai.agentaccess.xml",
     "${WAGARA_RRO_TARGETS}",
     "${SERVICES_TARGETS}",
+    "${DOCUMENTSUI_TARGETS}",
 )
 def rel_ok(r):
     return isinstance(r, str) and re.fullmatch(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*", r) and not {".", ".."} & set(r.split("/"))
@@ -476,6 +493,30 @@ try:
             }
         if missing:
             out.update({"ok": False, "error": "missing built services artifacts: " + ", ".join(missing)})
+    elif rc == 0 and targets_str == "${DOCUMENTSUI_TARGETS}":
+        out_dir = os.path.join(root, "out")
+        os.makedirs(out_dir, exist_ok=True)
+        artifacts = {}
+        gad = None if allow_any else __import__("pwd").getpwnam("gad")
+        doc_matches = (
+            sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/system/priv-app/DocumentsUI/DocumentsUI.apk")))
+            + sorted(glob.glob(os.path.join(merged, a["outDirName"], "soong/.intermediates/packages/apps/DocumentsUI/DocumentsUI/android_common/DocumentsUI.apk")))
+        )
+        uns_matches = sorted(glob.glob(os.path.join(merged, a["outDirName"], "soong/.intermediates/packages/apps/DocumentsUI/DocumentsUI/android_common/DocumentsUI-unsigned.apk")))
+        for name, matches in (("DocumentsUI.apk", doc_matches), ("DocumentsUI-unsigned.apk", uns_matches)):
+            if not matches or not os.path.isfile(matches[-1]):
+                continue
+            dst_path = os.path.join(out_dir, name)
+            shutil.copyfile(matches[-1], dst_path)
+            os.chmod(dst_path, 0o644)
+            if gad:
+                os.chown(dst_path, gad.pw_uid, gad.pw_gid)
+            artifacts[name] = {"path": dst_path, "sha256": sha256_file(dst_path), "bytes": os.path.getsize(dst_path)}
+        if gad:
+            os.chown(out_dir, gad.pw_uid, gad.pw_gid)
+        out["artifacts"] = artifacts
+        if "DocumentsUI.apk" not in artifacts:
+            out.update({"ok": False, "error": "missing built DocumentsUI.apk"})
     else:
         found = sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/obj/PACKAGING/target_files_intermediates/" + product + "-target_files*.zip")), key=os.path.getmtime)
         if rc == 0 and found:
@@ -503,6 +544,7 @@ ENTRY = r"(SYSTEM(?:/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)/(app|priv-app)/[A-Z
 ETC_ENTRY = r"(SYSTEM(?:/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)/etc/(permissions|sysconfig|default-permissions)/[A-Za-z0-9._-]+\.xml"
 OVERLAY_ENTRY = r"(SYSTEM/product|PRODUCT|VENDOR)/overlay/[A-Za-z0-9._-]+\.apk"
 FRAMEWORK_ENTRY = r"SYSTEM/framework/(?:services\.jar(?:\.prof)?(?:\.fsv_meta)?|oat/x86_64/services\.(?:art|odex|vdex)(?:\.fsv_meta)?)"
+REMOVABLE_ENTRY = r"SYSTEM/system_ext/(?:priv-app/AudioFX/(?:AudioFX\.apk|oat/x86_64/AudioFX\.(?:odex|vdex))|etc/permissions/AudioFX\.xml)"
 PROP_KEY = r"ro\.([a-z_]+\.)?build\.(version\.incremental|fingerprint|description|display\.id|date\.utc)"
 PRESERVED_IMAGES = ("boot.img", "vendor_boot.img", "super_empty.img", "unsparse_super_empty.img")
 try:
@@ -539,6 +581,10 @@ try:
             raise ValueError("invalid frameworkFile " + str(fw.get("entry")))
         if sha256_file(host_path(fw["source"], "frameworkFile source")) != fw["sha256"]:
             raise ValueError("frameworkFile digest mismatch: " + fw["entry"])
+    remove_entries = a.get("removeEntries", [])
+    for rm in remove_entries:
+        if not isinstance(rm, str) or not re.fullmatch(REMOVABLE_ENTRY, rm) or ".." in rm.split("/"):
+            raise ValueError("invalid removeEntry " + str(rm))
     images_preserved = []
     if has_tree:
         prev_tree = host_path(a["previousTree"], "previousTree")
@@ -676,6 +722,37 @@ try:
         if sha256_file(dst) != fw["sha256"]:
             raise ValueError("frameworkFile copy digest mismatch: " + fw["entry"])
         framework_replaced.append({"entry": fw["entry"], "before": before, "after": fw["sha256"]})
+    removed_entries = []
+    removed_fs_paths = set()
+    audiofx_root = os.path.join(tree, "SYSTEM/system_ext/priv-app/AudioFX")
+    for rm in remove_entries:
+        dst = os.path.join(tree, rm)
+        existed = os.path.lexists(dst)
+        before = sha256_file(dst) if os.path.isfile(dst) else None
+        if existed:
+            os.unlink(dst)
+            head, tail = rm.split("/", 1)
+            removed_fs_paths.add(head.lower() + "/" + tail)
+        removed_entries.append({"entry": rm, "existed": existed, "before": before})
+    if os.path.isdir(audiofx_root):
+        for dirpath, _, _ in os.walk(audiofx_root, topdown=False):
+            if not os.listdir(dirpath):
+                os.rmdir(dirpath)
+                rel_dir = os.path.relpath(dirpath, tree).replace(os.sep, "/")
+                head, tail = rel_dir.split("/", 1)
+                removed_fs_paths.add(head.lower() + "/" + tail)
+    if removed_fs_paths and os.path.isfile(fs_config_path):
+        lines = open(fs_config_path, encoding="utf-8").read().splitlines()
+        kept = [l for l in lines if l.split(" ", 1)[0] not in removed_fs_paths]
+        if kept != lines:
+            open(fs_config_path, "w", encoding="utf-8").write("\n".join(kept) + ("\n" if kept else ""))
+    if any(r["entry"].endswith("/AudioFX.apk") for r in removed_entries):
+        apkcerts_path = os.path.join(tree, "META/apkcerts.txt")
+        if os.path.isfile(apkcerts_path):
+            lines = open(apkcerts_path, encoding="utf-8").read().splitlines()
+            kept = [l for l in lines if 'name="AudioFX.apk"' not in l]
+            if kept != lines:
+                open(apkcerts_path, "w", encoding="utf-8").write("\n".join(kept) + ("\n" if kept else ""))
     incremental = None
     if a.get("incremental"):
         new = a["incremental"]
@@ -740,7 +817,7 @@ try:
                 os.lchown(p, gad.pw_uid, gad.pw_gid)
                 if not os.path.islink(p):
                     os.chmod(p, (os.lstat(p).st_mode & 0o7777) | 0o600)
-    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "symlinks": symlinks, "imagesPreserved": images_preserved, "imagesDropped": images_dropped, "replaced": replaced, "etcInstalled": etc_installed, "overlayInstalled": overlay_installed, "frameworkReplaced": framework_replaced, "incremental": incremental})
+    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "symlinks": symlinks, "imagesPreserved": images_preserved, "imagesDropped": images_dropped, "replaced": replaced, "etcInstalled": etc_installed, "overlayInstalled": overlay_installed, "frameworkReplaced": framework_replaced, "removedEntries": removed_entries, "incremental": incremental})
 except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
@@ -1233,7 +1310,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
       targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
-      targets: { re: new RegExp(`^(target-files-package otatools|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${SERVICES_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
+      targets: { re: new RegExp(`^(target-files-package otatools|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
       minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
     },
     impl: {
@@ -1256,8 +1333,9 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       tree: host("new staging tree (must not exist)"),
       replacements: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"PRODUCT/app/X/X.apk","source":"/home/gad/...","sha256":"..."}]' },
       etcFiles: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/system_ext/etc/default-permissions/X.xml","source":"/home/gad/...","sha256":"..."}]' },
-      overlayFiles: { re: /^\[.{0,12000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/product/overlay/AwaiWagaraIconOverlaySettings.apk","source":"/home/gad/...","sha256":"..."}]' },
+      overlayFiles: { re: /^\[.{0,24000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/product/overlay/AwaiWagaraIconOverlaySettings.apk","source":"/home/gad/...","sha256":"..."}]' },
       frameworkFiles: { re: /^\[.{0,12000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/framework/services.jar","source":"/home/gad/...","sha256":"..."}]' },
+      removeEntries: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON ["SYSTEM/system_ext/priv-app/AudioFX/AudioFX.apk", ...] (AudioFX allowlist only)' },
       incremental: { re: /^[0-9]{1,12}$/, doc: "new ro.build.version.incremental (larger than the previous)" },
     },
     impl: {
@@ -1265,7 +1343,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       input: (p) => ({
         previousTargetFiles: p.previousTargetFiles, previousSha256: p.previousSha256,
         previousTree: p.previousTree, previousBootSha256: p.previousBootSha256,
-        tree: p.tree, replacements: JSON.parse(p.replacements), etcFiles: JSON.parse(p.etcFiles), overlayFiles: JSON.parse(p.overlayFiles), frameworkFiles: JSON.parse(p.frameworkFiles), incremental: p.incremental,
+        tree: p.tree, replacements: JSON.parse(p.replacements), etcFiles: JSON.parse(p.etcFiles), overlayFiles: JSON.parse(p.overlayFiles), frameworkFiles: JSON.parse(p.frameworkFiles), removeEntries: JSON.parse(p.removeEntries), incremental: p.incremental,
       }),
     },
     replaces: ["stage1NN.py (per-RC scratch scripts on gad, RC 129-140)"],
@@ -1486,7 +1564,7 @@ export function checkParams(specs: Record<string, ParamSpec>, given: Params): { 
   if (params.overlayFiles) {
     try {
       const files = JSON.parse(params.overlayFiles) as Array<Record<string, string>>;
-      if (!Array.isArray(files) || files.length > 32) reasons.push("invalid-param:overlayFiles");
+      if (!Array.isArray(files) || files.length > 48) reasons.push("invalid-param:overlayFiles");
       else for (const o of files) {
         if (!o || !OVERLAY_ENTRY.test(String(o.entry)) || !RE.hostPath.test(String(o.source)) || !RE.sha256.test(String(o.sha256)) || FORBIDDEN_VALUE.test(String(o.source))) {
           reasons.push("invalid-param:overlayFiles"); break;
@@ -1504,6 +1582,17 @@ export function checkParams(specs: Record<string, ParamSpec>, given: Params): { 
         }
       }
     } catch { reasons.push("invalid-param:frameworkFiles"); }
+  }
+  if (params.removeEntries) {
+    try {
+      const entries = JSON.parse(params.removeEntries) as unknown[];
+      if (!Array.isArray(entries) || entries.length > 16) reasons.push("invalid-param:removeEntries");
+      else for (const entry of entries) {
+        if (typeof entry !== "string" || !REMOVABLE_ENTRY.test(entry) || entry.split("/").includes("..")) {
+          reasons.push("invalid-param:removeEntries"); break;
+        }
+      }
+    } catch { reasons.push("invalid-param:removeEntries"); }
   }
   return { params, reasons };
 }

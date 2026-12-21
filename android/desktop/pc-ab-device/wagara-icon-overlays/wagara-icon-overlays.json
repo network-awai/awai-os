@@ -1,16 +1,119 @@
 {
   "schema": "awai.wagara-icon-rro-overlays.v1",
   "issueKey": "AWAI-3595",
-  "targetBuild": "RC 146+",
+  "targetBuild": "RC 147+",
   "makefilePath": "android/desktop/pc-ab-device/wagara-icon-overlays/wagara-icon-overlays.mk",
-  "count": 14,
+  "count": 22,
   "overlays": [
+    {
+      "appId": "murakumo",
+      "displayNameJa": "Murakumo",
+      "moduleName": "AwaiWagaraIconOverlayMurakumo",
+      "overlayPackage": "network.awai.overlay.wagara.murakumo",
+      "targetPackage": "network.awai.murakumo",
+      "mode": "mipmap-vector",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": false,
+      "hasRoundIcon": false,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumo",
+      "overlaidResources": [
+        "mipmap-anydpi-v26/ic_launcher.xml"
+      ],
+      "sha256": {
+        "compositeXml": "25a8fc1c72da8200f174ba5414d6bec3518225e041f7f16911cd49919e1703f1"
+      }
+    },
+    {
+      "appId": "murakumo-net",
+      "displayNameJa": "Murakumo Net",
+      "moduleName": "AwaiWagaraIconOverlayMurakumoNet",
+      "overlayPackage": "network.awai.overlay.wagara.murakumo_net",
+      "targetPackage": "network.awai.murakumo.net",
+      "mode": "mipmap-vector",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": false,
+      "hasRoundIcon": false,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumoNet",
+      "overlaidResources": [
+        "mipmap-anydpi-v26/ic_launcher.xml"
+      ],
+      "sha256": {
+        "compositeXml": "958d61f895cdb10cd8975b5e63abba40c1a0229907664cfb610cff6a43233d91"
+      }
+    },
+    {
+      "appId": "kaisha",
+      "displayNameJa": "Kaisha",
+      "moduleName": "AwaiWagaraIconOverlayKaisha",
+      "overlayPackage": "network.awai.overlay.wagara.kaisha",
+      "targetPackage": "network.itonami.kaisha",
+      "mode": "mipmap-vector",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": false,
+      "hasRoundIcon": false,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayKaisha",
+      "overlaidResources": [
+        "mipmap-anydpi-v26/ic_launcher.xml"
+      ],
+      "sha256": {
+        "compositeXml": "1060511d8109d2af216e8692004f64b2db2d512dc74c92d25cfabcf44ccc5cdd"
+      }
+    },
+    {
+      "appId": "reuse",
+      "displayNameJa": "Reuse",
+      "moduleName": "AwaiWagaraIconOverlayReuse",
+      "overlayPackage": "network.awai.overlay.wagara.reuse",
+      "targetPackage": "network.itonami.reuse",
+      "mode": "mipmap-vector",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": false,
+      "hasRoundIcon": true,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayReuse",
+      "overlaidResources": [
+        "mipmap-anydpi-v26/ic_launcher.xml",
+        "mipmap-anydpi-v26/ic_launcher_round.xml"
+      ],
+      "sha256": {
+        "compositeXml": "4954a18fff04931290c0b5e43437af39aed8e03cd69e58deb9e400fae9560fd0"
+      }
+    },
+    {
+      "appId": "appearance",
+      "displayNameJa": "外観",
+      "moduleName": "AwaiWagaraIconOverlayThemePicker",
+      "overlayPackage": "network.awai.overlay.wagara.appearance",
+      "targetPackage": "com.android.wallpaper",
+      "mode": "adaptive-layers",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": false,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayThemePicker",
+      "overlaidResources": [
+        "drawable/ic_launcher_background.xml",
+        "drawable/ic_launcher_foreground.xml"
+      ],
+      "sha256": {
+        "backgroundXml": "086430864c4c34e128a55e3197360fc7429888664ef873b1ba8cdaf076f702f4",
+        "foregroundXml": "c241ffc4e6fdbd59000b1ded8c343ca8e52ae94218ac43c895ea951212b96a85"
+      }
+    },
     {
       "appId": "settings",
       "displayNameJa": "設定",
       "moduleName": "AwaiWagaraIconOverlaySettings",
       "overlayPackage": "network.awai.overlay.wagara.settings",
       "targetPackage": "com.android.settings",
+      "mode": "adaptive-layers",
       "priority": 500,
       "isStatic": true,
       "productSpecific": true,
@@ -33,6 +136,7 @@
       "moduleName": "AwaiWagaraIconOverlayUpdater",
       "overlayPackage": "network.awai.overlay.wagara.updater",
       "targetPackage": "org.lineageos.updater",
+      "mode": "adaptive-layers",
       "priority": 500,
       "isStatic": true,
       "productSpecific": true,
@@ -53,6 +157,7 @@
       "moduleName": "AwaiWagaraIconOverlayDeskClock",
       "overlayPackage": "network.awai.overlay.wagara.clock",
       "targetPackage": "com.android.deskclock",
+      "mode": "adaptive-layers",
       "priority": 500,
       "isStatic": true,
       "productSpecific": true,
@@ -75,6 +180,7 @@
       "moduleName": "AwaiWagaraIconOverlayExactCalculator",
       "overlayPackage": "network.awai.overlay.wagara.calculator",
       "targetPackage": "com.android.calculator2",
+      "mode": "adaptive-layers",
       "priority": 500,
       "isStatic": true,
       "productSpecific": true,
@@ -97,6 +203,7 @@
       "moduleName": "AwaiWagaraIconOverlayJelly",
       "overlayPackage": "network.awai.overlay.wagara.browser",
       "targetPackage": "org.lineageos.jelly",
+      "mode": "adaptive-layers",
       "priority": 500,
       "isStatic": true,
       "productSpecific": true,
@@ -119,6 +226,7 @@
       "moduleName": "AwaiWagaraIconOverlayMessaging",
       "overlayPackage": "network.awai.overlay.wagara.chat",
       "targetPackage": "com.android.messaging",
+      "mode": "adaptive-layers",
       "priority": 500,
       "isStatic": true,
       "productSpecific": true,
@@ -141,6 +249,7 @@
       "moduleName": "AwaiWagaraIconOverlayContacts",
       "overlayPackage": "network.awai.overlay.wagara.contacts",
       "targetPackage": "com.android.contacts",
+      "mode": "adaptive-layers",
       "priority": 500,
       "isStatic": true,
       "productSpecific": true,
@@ -163,6 +272,7 @@
       "moduleName": "AwaiWagaraIconOverlayDialer",
       "overlayPackage": "network.awai.overlay.wagara.phone",
       "targetPackage": "com.android.dialer",
+      "mode": "adaptive-layers",
       "priority": 500,
       "isStatic": true,
       "productSpecific": true,
@@ -185,6 +295,7 @@
       "moduleName": "AwaiWagaraIconOverlayTwelve",
       "overlayPackage": "network.awai.overlay.wagara.music",
       "targetPackage": "org.lineageos.twelve",
+      "mode": "adaptive-layers",
       "priority": 500,
       "isStatic": true,
       "productSpecific": true,
@@ -207,6 +318,7 @@
       "moduleName": "AwaiWagaraIconOverlayAperture",
       "overlayPackage": "network.awai.overlay.wagara.camera",
       "targetPackage": "org.lineageos.aperture",
+      "mode": "adaptive-layers",
       "priority": 500,
       "isStatic": true,
       "productSpecific": true,
@@ -229,6 +341,7 @@
       "moduleName": "AwaiWagaraIconOverlayGlimpse",
       "overlayPackage": "network.awai.overlay.wagara.photos",
       "targetPackage": "org.lineageos.glimpse",
+      "mode": "adaptive-layers",
       "priority": 500,
       "isStatic": true,
       "productSpecific": true,
@@ -251,6 +364,7 @@
       "moduleName": "AwaiWagaraIconOverlayRecorder",
       "overlayPackage": "network.awai.overlay.wagara.recorder",
       "targetPackage": "org.lineageos.recorder",
+      "mode": "adaptive-layers",
       "priority": 500,
       "isStatic": true,
       "productSpecific": true,
@@ -268,15 +382,77 @@
       }
     },
     {
+      "appId": "gaka",
+      "displayNameJa": "Gaka",
+      "moduleName": "AwaiWagaraIconOverlayGaka",
+      "overlayPackage": "network.awai.overlay.wagara.gaka",
+      "targetPackage": "network.awai.gaka",
+      "mode": "drawable-vector",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": false,
+      "drawableName": "gaka_icon",
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayGaka",
+      "overlaidResources": [
+        "drawable/gaka_icon.xml"
+      ],
+      "sha256": {
+        "compositeXml": "32b1e3e2a1d68432f63474a58998f7164db39da92584e6c1dd9c8105c9956cd9"
+      }
+    },
+    {
+      "appId": "dougaka",
+      "displayNameJa": "Dougaka / dougaka Studio",
+      "moduleName": "AwaiWagaraIconOverlayDougaka",
+      "overlayPackage": "network.awai.overlay.wagara.dougaka",
+      "targetPackage": "network.itonami.dougaka",
+      "mode": "mipmap-vector",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": false,
+      "hasRoundIcon": false,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDougaka",
+      "overlaidResources": [
+        "mipmap-anydpi-v26/ic_launcher.xml"
+      ],
+      "sha256": {
+        "compositeXml": "1f76f7c2836ff57f8a4b2e4840cd34491d904a1f28b5adb52ae4d3e53133d32d"
+      }
+    },
+    {
+      "appId": "dougaka",
+      "displayNameJa": "Dougaka / dougaka Studio",
+      "moduleName": "AwaiWagaraIconOverlayDougakaPreview",
+      "overlayPackage": "network.awai.overlay.wagara.dougaka_preview",
+      "targetPackage": "network.itonami.dougaka.preview",
+      "mode": "mipmap-vector",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": false,
+      "hasRoundIcon": false,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDougakaPreview",
+      "overlaidResources": [
+        "mipmap-anydpi-v26/ic_launcher.xml"
+      ],
+      "sha256": {
+        "compositeXml": "1f76f7c2836ff57f8a4b2e4840cd34491d904a1f28b5adb52ae4d3e53133d32d"
+      }
+    },
+    {
       "appId": "files",
       "displayNameJa": "ファイル",
       "moduleName": "AwaiWagaraIconOverlayDocumentsUI",
       "overlayPackage": "network.awai.overlay.wagara.files",
       "targetPackage": "com.android.documentsui",
+      "mode": "adaptive-layers",
       "priority": 500,
       "isStatic": true,
       "productSpecific": true,
       "hasMonochrome": true,
+      "targetName": "DocumentsUICustomization",
       "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDocumentsUI",
       "overlaidResources": [
         "drawable/ic_launcher_background.xml",
@@ -295,6 +471,7 @@
       "moduleName": "AwaiWagaraIconOverlayEtar",
       "overlayPackage": "network.awai.overlay.wagara.calendar",
       "targetPackage": "org.lineageos.etar",
+      "mode": "adaptive-layers",
       "priority": 500,
       "isStatic": true,
       "productSpecific": true,

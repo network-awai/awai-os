@@ -51,12 +51,10 @@
   /* AWAI-4358 D77: a paused (suspended) app is shown in grey with a "Paused" line, as launchers do. */
   .ah-paused img, .ah-paused .ah-app-blank { filter:grayscale(1); opacity:.6; }
   .ah-app-paused { font-size:.6875rem; color:var(--muted); }
-  /* AWAI-4358 (D11): Store and Settings tiles had classes without styles and showed empty squares. The shared 24px
-     icons are used as masks so the glyph takes the theme's primary color in light and dark. */
-  .ah-icon-store, .ah-icon-settings { position:relative; }
-  .ah-icon-store::after, .ah-icon-settings::after { content:""; position:absolute; inset:12px; background:var(--primary); }
-  .ah-icon-store::after { mask:url("assets/android-v2-icon-store.svg") center / contain no-repeat; }
-  .ah-icon-settings::after { mask:url("assets/android-v2-icon-settings.svg") center / contain no-repeat; }
+  /* AWAI-3595 / AWAI-4358 (D11): Store and Appearance tiles render canonical wagara mon SVGs (bundled in assets/app-icons). */
+  .ah-icon-store, .ah-icon-settings { position:relative; overflow:hidden; background-color:var(--container); background-position:center; background-size:cover; background-repeat:no-repeat; }
+  .ah-icon-store { background-image:url("assets/app-icons/network.awai.store.svg"); }
+  .ah-icon-settings { background-image:url("assets/app-icons/com.android.wallpaper.svg"); }
   .ah-app-label { font-size:.75rem; text-align:center; overflow:hidden; text-overflow:ellipsis; display:-webkit-box;
     -webkit-line-clamp:2; -webkit-box-orient:vertical; max-inline-size:100%; }
   .ah-actions { display:flex; flex-wrap:wrap; gap:.5rem; }

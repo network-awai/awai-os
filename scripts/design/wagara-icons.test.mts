@@ -7,13 +7,16 @@ import {
   ALLOWED_NEW_SVG_HEX,
   APP_ICONS_DIR,
   APP_INVENTORY,
+  COMPACT_FEATURED_APP_IDS,
   MANIFEST_PATH,
   OVERLAYS_ROOT,
   REPO_ROOT,
   REUSED_GROUND_HEX,
   RRO_INDEX_PATH,
   RRO_MK_PATH,
+  allRrosForSpec,
   buildOutputs,
+  renderCompactContactSheetHtml,
   renderContactSheetHtml,
 } from "./generate-wagara-icons.mts";
 
@@ -34,11 +37,12 @@ const EXISTING_14_SVGS = [
   "network.itonami.yotei.svg",
 ] as const;
 
-const REUSED_4_SVGS = new Set([
+const REUSED_5_SVGS = new Set([
   "itonami.svg",
   "network.itonami.yotei.svg",
   "network.awai.drive.svg",
   "network.itonami.dougaka.preview.svg",
+  "network.itonami.kaisha.svg",
 ]);
 
 function sha256(text: string): string {
@@ -73,16 +77,16 @@ function assertWellFormedXml(xml: string, label: string): void {
   assert.equal(stack.length, 0, `${label}: unclosed tags ${stack.join(", ")}`);
 }
 
-test("manifest covers all 29 inventoried apps with valid counts and digests", () => {
+test("manifest covers all 33 inventoried apps with valid counts and digests", () => {
   const manifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
   assert.equal(manifest.schema, "awai.wagara-app-icons.v1");
   assert.equal(manifest.issueKey, "AWAI-3595");
-  assert.equal(manifest.counts.total, 29);
-  assert.equal(manifest.counts.reusedExisting, 4);
-  assert.equal(manifest.counts.newlyGenerated, 25);
-  assert.equal(manifest.counts.monoGenerated, 29);
-  assert.equal(manifest.counts.vectorDrawableSets, 29);
-  assert.equal(manifest.counts.rroOverlayCount, 14);
+  assert.equal(manifest.counts.total, 33);
+  assert.equal(manifest.counts.reusedExisting, 5);
+  assert.equal(manifest.counts.newlyGenerated, 28);
+  assert.equal(manifest.counts.monoGenerated, 33);
+  assert.equal(manifest.counts.vectorDrawableSets, 33);
+  assert.equal(manifest.counts.rroOverlayCount, 22);
   assert.equal(manifest.apps.length, APP_INVENTORY.length);
 
   const ids = new Set<string>();
@@ -105,15 +109,15 @@ test("manifest covers all 29 inventoried apps with valid counts and digests", ()
   }
 });
 
-test("all 14 pre-existing app icons remain present and reused 4 are preserved", () => {
+test("all 14 pre-existing app icons remain present and reused 5 are preserved", () => {
   for (const file of EXISTING_14_SVGS) {
     const p = path.join(APP_ICONS_DIR, file);
     assert.ok(existsSync(p), `missing pre-existing SVG: ${file}`);
   }
   const reused = APP_INVENTORY.filter((s) => s.reusedExisting).map((s) => s.svgFile);
-  assert.deepEqual(new Set(reused), REUSED_4_SVGS);
+  assert.deepEqual(new Set(reused), REUSED_5_SVGS);
   const { files } = buildOutputs();
-  for (const file of REUSED_4_SVGS) {
+  for (const file of REUSED_5_SVGS) {
     assert.ok(
       !files.has(`android/client/assets/app-icons/${file}`),
       `generator must never overwrite reused approved SVG ${file}`,
@@ -146,7 +150,52 @@ test("all full and mono SVGs are well-formed, raster/script-free, and palette-co
   }
 });
 
-test("all 29 Android Adaptive Icon VectorDrawable XML sets obey VectorDrawable constraints", () => {
+test("no two distinct appIds share SVG, mono SVG, foreground VectorDrawable, or central symbol paths, and Candidate H double-wave is exclusive to itonami", () => {
+  const seenSvg = new Map<string, string>();
+  const seenMono = new Map<string, string>();
+  const seenFg = new Map<string, string>();
+  const seenGlyph = new Map<string, string>();
+  const waveMarkers = ["M31 53C40.5 38", "M31 73C40.5 58"];
+
+  for (const spec of APP_INVENTORY) {
+    const svgText = readFileSync(path.join(APP_ICONS_DIR, spec.svgFile), "utf8");
+    const svgHash = sha256(svgText);
+    assert.ok(!seenSvg.has(svgHash), `duplicate full SVG between ${seenSvg.get(svgHash)} and ${spec.appId}`);
+    seenSvg.set(svgHash, spec.appId);
+
+    const monoText = readFileSync(path.join(APP_ICONS_DIR, spec.monoSvgFile), "utf8");
+    const monoHash = sha256(monoText);
+    assert.ok(!seenMono.has(monoHash), `duplicate mono SVG between ${seenMono.get(monoHash)} and ${spec.appId}`);
+    seenMono.set(monoHash, spec.appId);
+
+    const fgText = readFileSync(
+      path.join(OVERLAYS_ROOT, "vectors", spec.appId, "drawable/ic_launcher_foreground.xml"),
+      "utf8",
+    );
+    const fgHash = sha256(fgText);
+    assert.ok(!seenFg.has(fgHash), `duplicate vectorForeground between ${seenFg.get(fgHash)} and ${spec.appId}`);
+    seenFg.set(fgHash, spec.appId);
+
+    const glyphSig = spec.glyphPaths.map((p) => p.d.replace(/\s+/g, " ").trim()).sort().join("|");
+    assert.ok(glyphSig.length > 0, `${spec.appId}: empty glyph signature`);
+    assert.ok(!seenGlyph.has(glyphSig), `duplicate glyphPaths between ${seenGlyph.get(glyphSig)} and ${spec.appId}`);
+    seenGlyph.set(glyphSig, spec.appId);
+
+    for (const marker of waveMarkers) {
+      if (spec.appId === "itonami") {
+        assert.ok(svgText.includes(marker) && fgText.includes(marker), `itonami must keep Candidate H wave marker ${marker}`);
+      } else {
+        assert.ok(!svgText.includes(marker) && !fgText.includes(marker), `${spec.appId} must not reuse Itonami double-wave marker ${marker}`);
+      }
+    }
+  }
+  assert.equal(seenSvg.size, 33);
+  assert.equal(seenMono.size, 33);
+  assert.equal(seenFg.size, 33);
+  assert.equal(seenGlyph.size, 33);
+});
+
+test("all 33 Android Adaptive Icon VectorDrawable XML sets obey VectorDrawable constraints", () => {
   const disallowedShapes = /<(circle|rect|line|polyline|polygon|ellipse|filter|text|script|image)\b/i;
   for (const spec of APP_INVENTORY) {
     const base = path.join(OVERLAYS_ROOT, "vectors", spec.appId);
@@ -174,12 +223,14 @@ test("all 29 Android Adaptive Icon VectorDrawable XML sets obey VectorDrawable c
   }
 });
 
-test("all 14 Soong RRO overlay modules match wagara-icon-overlays.json and .mk", () => {
+test("all 22 Soong RRO overlay modules match wagara-icon-overlays.json, .mk, and build-ops.mts", () => {
   const index = JSON.parse(readFileSync(RRO_INDEX_PATH, "utf8"));
   const mk = readFileSync(RRO_MK_PATH, "utf8");
-  assert.equal(index.count, 14);
-  assert.equal(index.overlays.length, 14);
+  assert.equal(index.count, 22);
+  assert.equal(index.overlays.length, 22);
+  assert.equal(index.targetBuild, "RC 147+");
 
+  const disallowedShapes = /<(circle|rect|line|polyline|polygon|ellipse|filter|text|script|image)\b/i;
   const seenOverlayPkgs = new Set<string>();
   const seenTargets = new Set<string>();
   for (const ov of index.overlays) {
@@ -200,16 +251,47 @@ test("all 14 Soong RRO overlay modules match wagara-icon-overlays.json and .mk",
     assert.ok(manifest.includes('android:isStatic="true"'));
     assert.ok(manifest.includes('android:priority="500"'));
     assert.ok(manifest.includes('android:hasCode="false"'));
+    if (ov.targetPackage === "com.android.documentsui") {
+      assert.ok(manifest.includes('android:targetName="DocumentsUICustomization"'));
+    }
 
-    assert.ok(existsSync(path.join(dir, "res/drawable/ic_launcher_background.xml")));
-    assert.ok(existsSync(path.join(dir, "res/drawable/ic_launcher_foreground.xml")));
-    assert.equal(
-      existsSync(path.join(dir, "res/drawable/ic_launcher_monochrome.xml")),
-      ov.hasMonochrome,
-      `${ov.moduleName}: monochrome presence mismatch`,
-    );
+    const mode = ov.mode ?? "adaptive-layers";
+    if (mode === "adaptive-layers") {
+      assert.ok(existsSync(path.join(dir, "res/drawable/ic_launcher_background.xml")));
+      assert.ok(existsSync(path.join(dir, "res/drawable/ic_launcher_foreground.xml")));
+      assert.equal(
+        existsSync(path.join(dir, "res/drawable/ic_launcher_monochrome.xml")),
+        ov.hasMonochrome,
+        `${ov.moduleName}: monochrome presence mismatch`,
+      );
+    } else if (mode === "mipmap-vector") {
+      const iconXml = readFileSync(path.join(dir, "res/mipmap-anydpi-v26/ic_launcher.xml"), "utf8");
+      assertWellFormedXml(iconXml, `${ov.moduleName}/res/mipmap-anydpi-v26/ic_launcher.xml`);
+      assert.ok(iconXml.includes("<vector") && !disallowedShapes.test(iconXml));
+      assert.ok(!iconXml.includes("@drawable/"), `${ov.moduleName} composite vector must be self-contained`);
+      assert.equal(
+        existsSync(path.join(dir, "res/mipmap-anydpi-v26/ic_launcher_round.xml")),
+        Boolean(ov.hasRoundIcon),
+        `${ov.moduleName}: roundIcon presence mismatch`,
+      );
+    } else if (mode === "drawable-vector") {
+      const rel = `res/drawable/${ov.drawableName}.xml`;
+      const iconXml = readFileSync(path.join(dir, rel), "utf8");
+      assertWellFormedXml(iconXml, `${ov.moduleName}/${rel}`);
+      assert.ok(iconXml.includes("<vector") && !disallowedShapes.test(iconXml));
+      assert.ok(!iconXml.includes("@drawable/"), `${ov.moduleName} composite vector must be self-contained`);
+    } else {
+      assert.fail(`unexpected RRO mode: ${mode}`);
+    }
     assert.ok(mk.includes(ov.moduleName), `wagara-icon-overlays.mk missing ${ov.moduleName}`);
   }
+
+  const buildOps = readFileSync(path.join(REPO_ROOT, "android/desktop/pc-ab-device/osdk/build-ops.mts"), "utf8");
+  const modBlock = /export const WAGARA_RRO_MODULES = \[([\s\S]*?)\] as const;/.exec(buildOps);
+  assert.ok(modBlock, "WAGARA_RRO_MODULES not found in build-ops.mts");
+  const buildOpsMods = [...modBlock[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort();
+  const expectedMods = index.overlays.map((o: { moduleName: string }) => o.moduleName).sort();
+  assert.deepEqual(buildOpsMods, expectedMods);
 });
 
 test("deterministic rebuild matches all committed outputs byte-for-byte", () => {
@@ -233,7 +315,7 @@ test("client.js appCrests only references existing SVG files", () => {
   }
 });
 
-test("standalone contact sheet HTML renders all 29 apps with zero external CDNs", () => {
+test("standalone contact sheet HTML renders all 33 apps with zero external CDNs", () => {
   const html = renderContactSheetHtml();
   assert.ok(html.includes("Awai OS 初期アプリ 和柄紋ロゴ コンタクトシート"));
   const externalUrls = [...html.matchAll(/https?:\/\/[^\s"'<>]+/g)].map((m) => m[0]);
@@ -252,7 +334,27 @@ test("standalone contact sheet HTML renders all 29 apps with zero external CDNs"
   assert.ok(html.includes("Dark + 24"));
 });
 
-test("virtio-common patch, apply.py, fleet-builders.mts, and stage-build-candidate.py wire all 14 RROs with zero collisions or privapp permissions", () => {
+test("compact contact sheet HTML is < 512 KB, uses <defs><symbol> + <use href>, Orca theme vars, and all 11 featured apps", () => {
+  const html = renderCompactContactSheetHtml();
+  const bytes = Buffer.byteLength(html, "utf8");
+  assert.ok(bytes < 512 * 1024, `compact contact sheet too large: ${bytes} bytes`);
+  assert.ok(html.includes("<defs>"), "missing <defs>");
+  assert.ok(html.includes("<symbol "), "missing <symbol>");
+  assert.ok(html.includes('<use href="#ic-'), "missing <use href=\"#ic-");
+  assert.ok(html.includes("--orca-bg"), "missing Orca theme var --orca-bg");
+  assert.ok(html.includes("--orca-surface"), "missing Orca theme var --orca-surface");
+  assert.ok(html.includes("AudioFX"), "missing AudioFX removal badge");
+  const externalUrls = [...html.matchAll(/https?:\/\/[^\s"'<>]+/g)].map((m) => m[0]);
+  assert.equal(externalUrls.length, 0, `compact sheet must have zero external URLs: ${externalUrls.join(", ")}`);
+  for (const id of COMPACT_FEATURED_APP_IDS) {
+    const spec = APP_INVENTORY.find((s) => s.appId === id);
+    assert.ok(spec, `missing spec for ${id}`);
+    assert.ok(html.includes(spec.packageName), `compact sheet missing ${spec.packageName}`);
+  }
+  assert.equal(APP_INVENTORY.reduce((n, s) => n + allRrosForSpec(s).length, 0), 22);
+});
+
+test("virtio-common patch, apply.py, fleet-builders.mts, and stage-build-candidate.py wire all 22 RROs with zero collisions or privapp permissions", () => {
   const index = JSON.parse(readFileSync(RRO_INDEX_PATH, "utf8"));
   const manifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
   const appPackages = new Set<string>(manifest.apps.map((a: { packageName: string }) => a.packageName));
@@ -293,9 +395,14 @@ test("virtio-common patch, apply.py, fleet-builders.mts, and stage-build-candida
 
   const applyPy = readFileSync(path.join(REPO_ROOT, "android/desktop/pc-ab-device/apply.py"), "utf8");
   assert.ok(applyPy.includes('"virtio-common-awai-wagara-icon-overlays.patch"'));
+  assert.ok(applyPy.includes('"documentsui-overlayable-launcher-icons.patch"'));
+  assert.ok(applyPy.includes('"vendor-lineage-exclude-audiofx.patch"'));
   const builders = readFileSync(path.join(REPO_ROOT, "android/desktop/pc-ab-device/osdk/fleet-builders.mts"), "utf8");
   assert.ok(builders.includes('"android/desktop/pc-ab-device/patches/virtio-common-awai-wagara-icon-overlays.patch"'));
+  assert.ok(builders.includes('"android/desktop/pc-ab-device/patches/documentsui-overlayable-launcher-icons.patch"'));
+  assert.ok(builders.includes('"android/desktop/pc-ab-device/patches/vendor-lineage-exclude-audiofx.patch"'));
   const stagePy = readFileSync(path.join(REPO_ROOT, "android/desktop/mainline-generic/ab/stage-build-candidate.py"), "utf8");
   assert.ok(stagePy.includes("awai-wagara-icon-overlays"));
   assert.ok(stagePy.includes("wagara-icon-overlays.mk"));
+  assert.ok(stagePy.includes("TARGET_EXCLUDES_AUDIOFX := true"));
 });

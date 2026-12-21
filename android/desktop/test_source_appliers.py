@@ -604,6 +604,7 @@ class PcAbDeviceAppliersTest(unittest.TestCase):
             p / "launcher3-taskbar-single-app-without-recents.patch",
         ])
         init_git_repo(root / "packages/apps/Settings", [p / "settings-internet-skip-keyboard.patch"])
+        init_git_repo(root / "packages/apps/DocumentsUI", [p / "documentsui-overlayable-launcher-icons.patch"])
         init_git_repo(root / "device/virt/virt-common", [
             p / "virt-common-awai-pc.patch",
             p / "virt-common-awai-boot-name.patch",
@@ -612,6 +613,7 @@ class PcAbDeviceAppliersTest(unittest.TestCase):
             p / "vendor-lineage-no-ota-downgrade.patch",
             p / "vendor-lineage-kernel-output-prefix.patch",
             p / "vendor-lineage-stats-default-off.patch",
+            p / "vendor-lineage-exclude-audiofx.patch",
         ])
 
     def test_apply_py_both_fstab_variants_and_idempotency(self):
@@ -625,6 +627,7 @@ class PcAbDeviceAppliersTest(unittest.TestCase):
                 chk = subprocess.run([sys.executable, str(script), "--check", str(tree)], capture_output=True, text=True)
                 self.assertEqual(chk.returncode, 0, chk.stderr + chk.stdout)
                 self.assertTrue(git_status_clean(tree / "device/virt/virtio-common"))
+                self.assertTrue(git_status_clean(tree / "packages/apps/DocumentsUI"))
                 self.assertTrue(git_status_clean(tree / "vendor/lineage"))
 
                 # Apply succeeds end-to-end
@@ -636,6 +639,12 @@ class PcAbDeviceAppliersTest(unittest.TestCase):
                 device_common = (tree / "device/virt/virtio-common/device-common.mk").read_text(encoding="utf-8")
                 self.assertIn("include $(COMMON_PATH)/wagara-icon-overlays/wagara-icon-overlays.mk", device_common)
                 self.assertTrue((tree / "device/virt/virtio-common/wagara-icon-overlays/wagara-icon-overlays.mk").is_file())
+                overlayable = (tree / "packages/apps/DocumentsUI/res/values/overlayable.xml").read_text(encoding="utf-8")
+                for icon_name in ("ic_launcher_background", "ic_launcher_foreground", "ic_launcher_monochrome"):
+                    self.assertIn(f'<item type="drawable" name="{icon_name}"/>', overlayable)
+                mobile_full = (tree / "vendor/lineage/config/common_mobile_full.mk").read_text(encoding="utf-8")
+                self.assertNotIn("AudioFX\n", mobile_full)
+                self.assertIn("AWAI-3595: AudioFX excluded", mobile_full)
 
                 # Second run is idempotent
                 again = subprocess.run([sys.executable, str(script), str(tree)], capture_output=True, text=True)

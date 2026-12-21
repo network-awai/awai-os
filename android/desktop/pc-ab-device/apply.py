@@ -30,6 +30,7 @@ LAUNCHER3_PATCHES = (
 )
 
 SETTINGS_PATCH = "settings-internet-skip-keyboard.patch"
+DOCUMENTSUI_PATCH = "documentsui-overlayable-launcher-icons.patch"
 
 VIRT_COMMON_PATCHES = (
     ("device/virt/virt-common", "virt-common-awai-pc.patch", "awai_find_part"),
@@ -40,6 +41,7 @@ VENDOR_LINEAGE_PATCHES = (
     "vendor-lineage-no-ota-downgrade.patch",
     "vendor-lineage-kernel-output-prefix.patch",
     "vendor-lineage-stats-default-off.patch",
+    "vendor-lineage-exclude-audiofx.patch",
 )
 
 
@@ -182,6 +184,21 @@ def main(argv: list[str]) -> int:
     else:
         git_apply(settings, settings_patch)
         print("packages/apps/Settings: Internet setup keyboard link applied")
+
+    # Allow Awai OS wagara mon launcher icon RROs to overlay DocumentsUI icons.
+    documentsui = src / "packages/apps/DocumentsUI"
+    if not documentsui.is_dir():
+        print(f"no {documentsui}", file=sys.stderr)
+        return 1
+    documentsui_patch = patches_dir / DOCUMENTSUI_PATCH
+    if git_apply_check(documentsui, documentsui_patch, reverse=True):
+        print("packages/apps/DocumentsUI: overlayable launcher icons already applied")
+    elif check_only:
+        subprocess.run(["git", "-C", str(documentsui), "apply", "--check", str(documentsui_patch)], check=True)
+        print("packages/apps/DocumentsUI: overlayable launcher icons pending")
+    else:
+        git_apply(documentsui, documentsui_patch)
+        print("packages/apps/DocumentsUI: overlayable launcher icons applied")
 
     for project_rel, patch_name, marker in VIRT_COMMON_PATCHES:
         apply_marked(src, patches_dir, project_rel, patch_name, marker, check_only)

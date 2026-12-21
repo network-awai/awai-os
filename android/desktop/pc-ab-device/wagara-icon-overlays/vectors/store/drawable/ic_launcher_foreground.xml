@@ -29,7 +29,12 @@
         android:strokeWidth="4.6"
         android:strokeLineJoin="round" />
         <path
-        android:pathData="M54 61L68 68L54 75Z"
+        android:pathData="M48 48V56M72 48V56"
+        android:strokeColor="#0F172A"
+        android:strokeWidth="3.6"
+        android:strokeLineCap="round" />
+        <path
+        android:pathData="M60 56L69 65L60 74L51 65Z"
         android:fillColor="#BC002D" />
     </group>
 </vector>
