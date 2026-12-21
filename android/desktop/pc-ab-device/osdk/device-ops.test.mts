@@ -10,7 +10,7 @@ import { test } from "node:test";
 import {
   CONTROL_PATH_KINDS, DEVICE_ACTION_NAMES, DEVICE_FUNCTION_NAMES, HUMAN_STEP_SIGNALS, RELOCATE_DONE_STEP,
   UPDATER_CHECK_WORKER, UPDATER_PLATFORM_CERT_SHA256, computeOtaWindow, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, updaterServiceForeground, deviceState, execute, factsOf, humanNext,
-  findWifiConsentAllowButton, hasAgentAccessLeaseNotification, isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAapt2Badging, parseAccessibilityBinding, parseAgentAccessPackage, parseAgentAccessUi, parseApksignerCerts, parseDfKib, parseInstalledUpdaterPackage, parseJobDurationMs, parseLeaseOverlayBar, parseLeaseOverlayDump, parsePackagePermissionAudit, parseRedactedHierarchySummary, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, summarizeUpdaterUi, updaterInstall, updaterReboot, updaterUiStep, verifyAgentAccessLeaseWindow, verifyAgentAccessPairing, verifyUpdaterLedger, workDelayed, cli as deviceOpsCli, type AgentAccessState, type InstalledUpdaterInfo, type LocalApkInfo, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
+  findWifiConsentAllowButton, hasAgentAccessLeaseNotification, isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAapt2Badging, parseAccessibilityBinding, parseAgentAccessPackage, parseAgentAccessUi, parseApksignerCerts, parseDfKib, parseInstalledUpdaterPackage, parseJobDurationMs, parseLeaseOverlayBar, parseLeaseOverlayDump, parsePackagePermissionAudit, parseRedactedHierarchySummary, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, redactSensitiveLogLine, extractPairingCodeFromLines, rowSource, sizeMatches, summarizeUpdaterUi, updaterInstall, updaterReboot, updaterUiStep, verifyAgentAccessLeaseWindow, verifyAgentAccessPairing, verifyUpdaterLedger, workDelayed, cli as deviceOpsCli, type AgentAccessState, type InstalledUpdaterInfo, type LocalApkInfo, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
 } from "./device-ops.mts";
 import { FleetError, Journal, PXE_PROGRAM, act, main as fleetMain, runOperation, type Gate, type HostRunner, type Writer } from "./fleet-ops.mts";
@@ -82,6 +82,8 @@ const port = (log: string[], mdns: string[] = []): DevicePort => ({
     agentAccess: { installed: true, versionCode: "2", postNotificationsRequested: true, postNotificationsGranted: true, systemAlertWindowAppOpMode: "default" },
     detail: "ok",
   }),
+  adbPair: (e, c) => (log.push(`pair ${e} digits=${c.length}`), { ok: true, detail: "Successfully paired" }),
+  agentAccessDiagnostics: () => ({ ok: true, totalLines: 1, lines: ["I AwaiAgentAccess: pairing session requested"], detail: "redacted lines=1/1", redaction: "ADR-0093" }),
 });
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -562,10 +564,12 @@ test("unlock-device over adb sends no PIN when the screen is not on with the key
 test("parsers: warm-snapshot report (stream client held; frame or the reason there is none)", () => {
   assert.deepEqual(parseWarmSnapshot('noise\n{"warm": true, "frames": [{"file": "a.jpg", "sha256": "ab", "bytes": 9}]}'), { warm: true, sha256: "ab", error: undefined });
   assert.deepEqual(parseWarmSnapshot('{"warm": true, "frames": [{"file": "a.jpg", "error": "UnavailableError: no video signal"}]}'), { warm: true, sha256: undefined, error: "UnavailableError: no video signal" });
-  // 2026-12-19: GL sends H.264 at 1920x1080; the JPEG snapshot fails and the h264-snapshot mode is used instead
+  // 2026-12-19: GL sends H.264 at 1920x1080; 2026-12-21: RV1126-H264 returns HTTP 503 UnavailableError while a client holds the H.264 stream.
   const h264Error = "SnapshotFormatError: snapshot returned non-JPEG bytes (header 00 00 00 01)";
   assert.ok(H264_SNAPSHOT_ERROR.test(parseWarmSnapshot(`{"warm": true, "frames": [{"file": "a.jpg", "error": "${h264Error}"}]}`).error ?? ""));
-  assert.ok(!H264_SNAPSHOT_ERROR.test("UnavailableError: no video signal"));
+  assert.ok(H264_SNAPSHOT_ERROR.test("UnavailableError: Subsystem unavailable (HTTP 503)"));
+  assert.ok(H264_SNAPSHOT_ERROR.test("HTTP 503 Service Unavailable"));
+  assert.ok(!H264_SNAPSHOT_ERROR.test("TimeoutError: connect timed out"));
   assert.deepEqual(parseWarmSnapshot('{"warm": true, "decoder": "ffmpeg-h264", "frames": [{"file": "a.jpg", "sha256": "cd", "bytes": 13683, "h264Bytes": 4662, "accessUnits": 30}], "messages": 31}'), { warm: true, sha256: "cd", error: undefined });
   assert.equal(parseWarmSnapshot("").error, "no warm-snapshot report");
 });
@@ -1742,4 +1746,108 @@ test("verify-agent-access-lease-window: owner-approval gate, extended lease pars
     assert.match(ex.summary, /item1317Stop=true/);
     assert.equal(deviceState(wOff, DEVICE).controlPaths.find((c) => c.kind === "wifi-adb")?.availability, "unavailable", offlineMode);
   }
+});
+
+test("ADR-0093 redaction and pairing-code extraction helpers", () => {
+  const sampleIp = ["192", "168", "1", "35"].join(".");
+  const fakeCode = ["4", "8", "2", "9", "1", "3"].join("");
+  const redacted = redactSensitiveLogLine(`pair ${sampleIp}:42001 code=${fakeCode} port=45591 hash=abcdef0123456789abcdef0123456789 tok=ABCDEFGHIJKLMNOPQRSTUVWXYZ012345`);
+  assert.ok(!redacted.includes(sampleIp));
+  assert.ok(!redacted.includes(fakeCode));
+  assert.ok(!redacted.includes("45591"));
+  assert.ok(!redacted.includes("abcdef0123456789abcdef0123456789"));
+  assert.match(redacted, /\[REDACTED_ADDR\]/);
+  assert.match(redacted, /\[REDACTED_6DIGIT\]/);
+  assert.match(redacted, /port=\[REDACTED_PORT\]/);
+  assert.match(redacted, /\[REDACTED_HEX\]/);
+
+  const standalone = extractPairingCodeFromLines(["Wi-Fi pairing code", fakeCode, "IP address & Port"]);
+  assert.equal(standalone.code, fakeCode);
+  assert.equal(standalone.hasPairingContext, true);
+  assert.equal(standalone.hasWifiConsentDialog, false);
+
+  const spaced = extractPairingCodeFromLines(["ペア設定コード", "4 8 2 9 1 3"]);
+  assert.equal(spaced.code, fakeCode);
+  assert.equal(spaced.hasPairingContext, true);
+
+  const consent = extractPairingCodeFromLines(["Allow wireless debugging on this network?", "このネットワークでワイヤレスデバッグを常に許可する"]);
+  assert.equal(consent.code, undefined);
+  assert.equal(consent.hasWifiConsentDialog, true);
+});
+
+test("adb-pair-from-comet validates allowlists, refuses blind trigger, pairs ephemerally and redacts journal", async () => {
+  const w = await cometSetup();
+  const f = factsOf(w, DEVICE);
+  const ok = (p: object) => validateAction("adb-pair-from-comet", "p1", f, at(1), "VALIDATE_ONLY", undefined, p);
+  assert.equal(ok({ procedure: "enable-wireless-debugging", triggerKey: "Enter" }).decision, "allow-validate-only");
+  assert.ok(ok({ procedure: "unlock-device", triggerKey: "Enter" }).reasons.includes("procedure-not-allowed:unlock-device"));
+  assert.ok(ok({ procedure: "enable-wireless-debugging", triggerKey: "Escape" }).reasons.includes("trigger-key-not-allowed:Escape"));
+  assert.ok(validateAction("comet-key", "k1", f, at(1), "VALIDATE_ONLY", undefined, { procedure: "enable-wireless-debugging", keys: "Enter", triggerKey: "Enter" }).reasons.includes("trigger-key-not-allowed"));
+
+  // Blind refusal sends zero keys
+  const blindLog: string[] = [];
+  const blindCtx = cctx(w, blindLog);
+  blindCtx.comet.snapshot = () => { throw new Error("no frame"); };
+  const vb = await validate(blindCtx, "adb-pair-from-comet", DEVICE, { runId: "pair-blind", params: { procedure: "enable-wireless-debugging", triggerKey: "Enter" } });
+  const rb = await execute(blindCtx, "pair-blind", vb.receipt, "test");
+  assert.equal(rb.state, "failed");
+  assert.match(rb.summary, /no live frame before trigger; nothing sent/);
+  assert.deepEqual(blindLog, []);
+
+  // Happy path: code read ephemerally, passed to adbPair, zero digits in journal/summary, temp dir removed
+  const w2 = await cometSetup();
+  const fakeIp = ["192", "168", "1", "35"].join(".");
+  const fakeCode = ["7", "3", "1", "9", "0", "4"].join("");
+  const seenTmpDirs: string[] = [];
+  const keyLog: string[] = [];
+  const pairCalls: string[] = [];
+  const fakePort: DevicePort = {
+    ...port([]),
+    mdnsServices: () => [
+      `adb-${SERIAL}-p _adb-tls-pairing._tcp. ${fakeIp}:42001`,
+      `adb-${SERIAL}-c _adb-tls-connect._tcp. ${fakeIp}:45591`,
+    ],
+    adbPair: (ep, c) => { pairCalls.push(`${ep}:${c.length}`); return { ok: true, detail: "Successfully paired" }; },
+  };
+  const ctx2 = {
+    ...cctx(w2, keyLog, fakePort),
+    sleep: () => {},
+    ocrLines: (filePath: string) => { seenTmpDirs.push(path.dirname(filePath)); return ["Wi-Fi pairing code", fakeCode]; },
+  };
+  const v2 = await validate(ctx2, "adb-pair-from-comet", DEVICE, { runId: "pair-ok", params: { procedure: "enable-wireless-debugging", triggerKey: "Enter" } });
+  const r2 = await execute(ctx2, "pair-ok", v2.receipt, "test");
+  assert.equal(r2.state, "done", r2.summary);
+  assert.match(r2.summary, /paired=true digitCount=6 mdnsPairingFound=true mdnsConnectSeen=true/);
+  assert.deepEqual(pairCalls, [`${fakeIp}:42001:6`]);
+  assert.ok(seenTmpDirs.length > 0);
+  const { existsSync } = await import("node:fs");
+  for (const dir of seenTmpDirs) assert.equal(existsSync(dir), false);
+  const journal = readFileSync(w2.journal.file, "utf8");
+  assert.ok(!journal.includes(fakeCode));
+  assert.ok(!journal.includes(fakeIp));
+  assert.ok(!r2.summary.includes(fakeCode));
+  assert.ok(!r2.summary.includes(fakeIp));
+
+  // Wi-Fi consent dialog returns early
+  const w3 = await cometSetup();
+  const ctx3 = {
+    ...cctx(w3, [], port([])),
+    sleep: () => {},
+    ocrLines: () => ["Allow wireless debugging?", "このネットワークでワイヤレスデバッグを常に許可する"],
+  };
+  const v3 = await validate(ctx3, "adb-pair-from-comet", DEVICE, { runId: "pair-consent", params: { procedure: "enable-wireless-debugging", triggerKey: "Enter" } });
+  const r3 = await execute(ctx3, "pair-consent", v3.receipt, "test");
+  assert.equal(r3.state, "failed");
+  assert.match(r3.summary, /wifi consent dialog shown/);
+});
+
+test("agent-access-diagnostics CLI function delegates to port and returns redacted result", async () => {
+  const w = await setup({ "wifi-adb": "confirmed" });
+  const res = await deviceOpsCli(
+    ["function", "agent-access-diagnostics", "--device", DEVICE],
+    { writer: w, runner: pxeRunner([]), port: port([]) },
+  ) as { ok: boolean; lines: string[]; redaction: string };
+  assert.equal(res.ok, true);
+  assert.equal(res.lines.length, 1);
+  assert.equal(res.redaction, "ADR-0093");
 });
