@@ -155,12 +155,15 @@ export const DEFAULT_LEDGER_STATE = join(homedir(), "github/workspaces/claude/aw
 export const MANIFEST_KEY = { keyId: "release-2026-12", service: "awai-ota-release-2026-12", account: "manifest-ed25519-pem-b64" } as const;
 export const EFI_KEYS = { v2: "7735hs-db-v2.pem" } as const;
 
+import { factoryAction, factoryKeyStatus } from "./factory-evaluation.mts";
+
 export const SIGN_PUBLISH_ACTIONS = [
+  "sign-factory-evaluation", "publish-factory-evaluation",
   "sign-build", "delegated-sign", "make-ota-manifest", "sign-ota-manifest", "sign-efi",
   "upload-release-asset", "publish-index", "feed-pr", "deploy-feed-worker", "script", "sign-manifest-owner",
 ] as const;
 export type ActionName = (typeof SIGN_PUBLISH_ACTIONS)[number];
-export const SIGN_PUBLISH_FUNCTIONS = ["ledger-status", "manifest-verify", "release-asset-readback", "feed-readback", "customer-feed-readback", "manifest-key-present", "script"] as const;
+export const SIGN_PUBLISH_FUNCTIONS = ["factory-key-status", "ledger-status", "manifest-verify", "release-asset-readback", "feed-readback", "customer-feed-readback", "manifest-key-present", "script"] as const;
 
 /** A pilot index key: <device>/<incr> or iso:<device>, device in PILOT.devices. */
 export const isPilotKey = (k: string) => PILOT.devices.some((d) => k.startsWith(`${d}/`) || k === `iso:${d}`);
@@ -539,7 +542,7 @@ function publishIndexArgs(p: Record<string, string>): string[] {
 
 type Gathered = { bound: Record<string, unknown>; live: Record<string, unknown>; reasons: string[]; humanSteps?: HumanStep[]; build: string };
 type Executed = { ok: boolean; summary: string; result: unknown; artifacts?: Omit<ArtifactRow, "producedByRunId" | "pilotOnly" | "at">[] };
-type Spec = {
+export type Spec = {
   requiresOwner: boolean;
   /** Per-run owner gate (the script Action takes it from the script spec). */
   ownerFor?(p: Record<string, string>): boolean;
@@ -566,6 +569,8 @@ function delegatedArgs(p: Record<string, string>): string[] {
 }
 
 export const SPECS: Record<ActionName, Spec> = {
+  "sign-factory-evaluation": factoryAction(false),
+  "publish-factory-evaluation": factoryAction(true),
   // ---- admission of one build's delegated signatures (vbmeta, payload digests, whole file, APKs)
   "sign-build": {
     requiresOwner: false,
@@ -1597,7 +1602,8 @@ export async function main(argv: string[], sys: Sys = realSys) {
     case "function": {
       const name = rest[0];
       const now = sys.now();
-      const r = name === "ledger-status" ? { ...(({ ledger: _l, ...s }) => s)(ledgerStatus(params.state ? abs(params.state) : DEFAULT_LEDGER_STATE, now)), tokenInKeychain: delegatedTokenPresent(sys) }
+      const r = name === "factory-key-status" ? factoryKeyStatus(ctx)
+        : name === "ledger-status" ? { ...(({ ledger: _l, ...s }) => s)(ledgerStatus(params.state ? abs(params.state) : DEFAULT_LEDGER_STATE, now)), tokenInKeychain: delegatedTokenPresent(sys) }
         : name === "manifest-verify" ? manifestVerify(sys, abs(params.manifest), abs(params.signature || `${params.manifest}.sig`))
         : name === "release-asset-readback" ? releaseAssetReadback(sys, params.tag, params.name)
         : name === "feed-readback" ? await feedReadback(ctx, params.device, params.incr)

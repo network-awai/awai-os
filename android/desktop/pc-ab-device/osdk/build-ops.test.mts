@@ -415,7 +415,10 @@ test("build-installer-usb ships and records every installer payload file", () =>
   for (const f of INSTALLER_PAYLOAD) assert.ok(existsSync(path.join(REPO_ROOT, f)), f);
   const spec = BUILD_ACTIONS["build-installer-usb"];
   assert.equal(spec.impl.kind, "hosted");
-  if (spec.impl.kind === "hosted") assert.deepEqual(spec.impl.input({ dryRun: "true" }).payload, INSTALLER_PAYLOAD);
+  if (spec.impl.kind === "hosted") {
+    assert.deepEqual(spec.impl.input({ dryRun: "true" }).payload, INSTALLER_PAYLOAD);
+    for (const f of INSTALLER_PAYLOAD) assert.ok(spec.impl.tree?.some(p => f === p || f.startsWith(p + "/")), f);
+  }
   // Every on-device entry point build-overlay.py copies is in the payload list.
   const overlay = readFileSync(path.join(REPO_ROOT, "android/desktop/pc-ab-device/installer/build-overlay.py"), "utf8");
   const files = JSON.parse(overlay.match(/INSTALLER_FILES = (\[[^\]]*\])/)![1].replace(/'/g, '"')) as string[];

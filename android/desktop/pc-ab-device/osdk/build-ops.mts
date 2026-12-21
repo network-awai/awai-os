@@ -1106,7 +1106,7 @@ except (OSError, ValueError, KeyError) as exc:
 export const INSTALLER_PAYLOAD = [
   "start.sh", "xsession.sh", "gui.py", "text_installer.py", "controller.py", "core.py", "diagnostics.py", "glyphs.py",
   "keys.py", "strings.py", "agent.py",
-].map((f) => `android/desktop/pc-ab-device/installer/${f}`);
+].map((f) => `android/desktop/pc-ab-device/installer/${f}`).concat("android/desktop/pc-ab-device/awai-pc-install.py");
 
 export const BUILD_HOST_PROGRAMS = {
   SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
@@ -1177,7 +1177,7 @@ export const FLEET_BUILD_ACTIONS: Record<string, BuildActionSpec> = {
   "gbl-build": fleetAction("gbl-build", "image", "state-changing", ["efiRev"], ["profile", "profileSha256"], ["bazel product build of the GBL (typed in a shell on gad)"], "required"),
   "ab-packaging-check": fleetAction("ab-packaging-check", "boot-check", "read-only", ["profile", "check"], ["lineageRoot", "hardwareRoot", "out", "sharedPersistHeader"], ["ab/check-*.sh (retired, AWAI-4377)"]),
   "qemu-boot-check": fleetAction("vm-boot-test", "boot-check", "read-only", ["raw"], ["cert", "sequence", "label", "secs", "swapArtifact", "targetFiles", "targetSha256", "vbmeta", "vbmetaSha256", "scratch"], ["qemu-system-x86_64 boots of a disk copy (typed in a shell on gad)"], "optional"),
-  "installer-vm-check": fleetAction("vm-installer-test", "boot-check", "read-only", ["installerRev"], ["iso", "overlay", "actions", "compare", "secs", "size", "vga"], ["installer/tests/vm/qmp.py and cmp.py (run by hand)"]),
+  "installer-vm-check": fleetAction("vm-installer-test", "boot-check", "read-only", ["installerRev"], ["iso", "overlay", "actions", "compare", "secs", "size", "vga", "ramMiB"], ["installer/tests/vm/qmp.py and cmp.py (run by hand)"]),
   "live-iso-check": fleetAction("vm-live-iso-check", "boot-check", "read-only", ["dir"], ["gpu", "secs"], ["QEMU live ISO boot (typed in a shell on gad)"]),
   "misc-recovery-vm-check": fleetAction("vm-misc-recovery-test", "boot-check", "read-only", [], ["minFreeGb"], ["lab/misc-recovery VM rehearsal (typed in a shell on gad)"]),
   "build-misc-recovery": fleetAction("build-misc-recovery", "installer", "state-changing", ["baseEfi", "espTemplate", "ramBase"], ["out"], ["lab/misc-recovery/build.sh (retired, AWAI-4377)"]),
@@ -1340,7 +1340,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       archiveSha256: digest(""), imageSha256: digest(""), out: host("new ISO (must not exist)"), dryRun: flag("checks only"),
     },
     impl: {
-      kind: "hosted", step: INSTALLER_USB_STEP, user: "gad", timeoutMs: 2 * 3600_000, tree: ["android/desktop/pc-ab-device/installer"],
+      kind: "hosted", step: INSTALLER_USB_STEP, user: "gad", timeoutMs: 2 * 3600_000, tree: ["android/desktop/pc-ab-device/installer", "android/desktop/pc-ab-device/awai-pc-install.py"],
       input: (p) => ({ stockIso: p.stockIso, stockIsoSha256: p.stockIsoSha256, imageZst: p.imageZst, archiveSha256: p.archiveSha256, imageSha256: p.imageSha256, out: p.out, dryRun: truthy(p.dryRun), payload: INSTALLER_PAYLOAD }),
     },
     replaces: ["installer/build-overlay.py (run by hand)"],

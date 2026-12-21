@@ -376,7 +376,7 @@ def make_checked_plan(mod, path, raw, *, overwrite=False):
         else:
             plan = mod.make_plan(path, raw, USERDATA_GIB)
         sparts = mod.table(raw)[0]
-        expected = len(mod.LAYOUT) + len(mod.vbmeta_layout(sparts))
+        expected = len(mod.LAYOUT) + len(mod.vbmeta_layout(sparts)) + len(mod.boot_state_layout(sparts))
     except SystemExit as e:
         msg = str(e.code)
         code = next((c for k, c in _PLAN_MESSAGES if k in msg), "plan-refused")
