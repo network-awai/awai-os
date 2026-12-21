@@ -1,13 +1,13 @@
 // Tests for sign-publish.mts (codex:osdk-sign-publish, item 1336). No key, no 1Password, no network, no gh/wrangler:
 // those calls go to a fake port; the ledger and audit live in temp directories.
 import assert from "node:assert/strict";
-import { createHash, generateKeyPairSync } from "node:crypto";
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, appendFileSync } from "node:fs";
+import { createHash, generateKeyPairSync, sign as edSignSync } from "node:crypto";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, appendFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import {
-  Audit, DELEGATED_KEYS, bootGateReasons, fleetBootObservations, unshippableReasons, validateOtaPolicy, manifestVerify, WORKER_PROBES, workerProbe, isPilotKey, isRehearsalBuild, PATHS, REHEARSAL, REPO_ROOT, SPECS, SIGN_PUBLISH_ACTIONS, diffKeys, execute, ledgerStatus,
+  Audit, CUSTOMER, CUSTOMER_NEGATIVE_PROBES, DELEGATED_KEYS, PILOT, bootGateReasons, customerFeedReadback, fleetBootObservations, unshippableReasons, validateCustomerIndex, validateOtaPolicy, manifestVerify, WORKER_PROBES, workerProbe, isCustomerKey, isPilotKey, isRehearsalBuild, PATHS, REHEARSAL, REPO_ROOT, SPECS, SIGN_PUBLISH_ACTIONS, diffKeys, execute, ledgerStatus,
   parseFlags, parseVbmeta, pilotAssetUrl, readLedger, realSys, validate, wholeFileDigest, type Sys,
 } from "./sign-publish.mts";
 import { flagsFromHelp } from "./script-actions.mts";
@@ -618,4 +618,157 @@ test("updater-feed.check-privapp script spec is a read-only Function taking one 
   const missing = scriptFunction(ctx, { spec: "updater-feed.check-privapp", args: JSON.stringify([join(dir, "missing.zip")]) });
   assert.equal(missing.ok, false);
   assert.ok(missing.reasons?.includes("input-missing:#0"));
+});
+
+function writeCustomerFixture(
+  idx: Record<string, unknown>,
+  opts: { jsObj?: Record<string, unknown>; pubKey?: string } = {},
+): string {
+  const dir = tmp();
+  const put = (rel: string, content: string) => {
+    const abs = join(dir, rel);
+    mkdirSync(dirname(abs), { recursive: true });
+    writeFileSync(abs, content);
+  };
+  put(CUSTOMER.files[0], JSON.stringify(idx, null, 2) + "\n");
+  put(CUSTOMER.files[1], `export const CUSTOMER_INDEXES = ${JSON.stringify(opts.jsObj ?? idx, null, 2)};\n`);
+  put(CUSTOMER.shipProfile, readFileSync(join(REPO_ROOT, CUSTOMER.shipProfile), "utf8"));
+  put(PATHS.releasePub, opts.pubKey ?? readFileSync(join(REPO_ROOT, PATHS.releasePub), "utf8"));
+  return dir;
+}
+
+test("customer feed: validateCustomerIndex passes on committed index and fails closed on unsafe offers", () => {
+  assert.equal(isCustomerKey("Generic_x86_64/1796450143"), true);
+  assert.equal(isCustomerKey("Generic_x86_64/iso"), false);
+  assert.equal(isCustomerKey("virtio_x86_64/1796450143"), false);
+
+  const ok = validateCustomerIndex(REPO_ROOT);
+  assert.deepEqual(ok.reasons, []);
+  assert.deepEqual(ok.keys, ["Generic_x86_64/1796450143", "Generic_x86_64/1796450145"]);
+  assert.deepEqual(ok.offeredBuilds, ["1796450145"]);
+
+  const baseIdx = JSON.parse(readFileSync(join(REPO_ROOT, CUSTOMER.files[0]), "utf8")) as Record<string, Record<string, unknown>[]>;
+  const validOffer = baseIdx["Generic_x86_64/1796450143"][0];
+
+  // UNSHIPPABLE build (1796450144)
+  const unshippable = validateCustomerIndex(writeCustomerFixture({
+    "Generic_x86_64/1796450143": [{ ...validOffer, datetime: 1796450144 }],
+  }));
+  assert.ok(unshippable.reasons.includes("build-unshippable:1796450144"), unshippable.reasons.join());
+  assert.ok(unshippable.reasons.includes("customer-build-not-ship:1796450144:not-ship"), unshippable.reasons.join());
+
+  // Non-ship build (1796450143 is 7/8 unknown)
+  const nonShip = validateCustomerIndex(writeCustomerFixture({
+    "Generic_x86_64/1796450138": [{ ...validOffer, datetime: 1796450143 }],
+  }));
+  assert.ok(nonShip.reasons.includes("customer-build-not-ship:1796450143:unknown"), nonShip.reasons.join());
+
+  // Rehearsal build (1796450906)
+  const rehearsal = validateCustomerIndex(writeCustomerFixture({
+    "Generic_x86_64/1796450143": [{ ...validOffer, datetime: 1796450906 }],
+  }));
+  assert.ok(rehearsal.reasons.includes("rehearsal-build-never-published:1796450906"), rehearsal.reasons.join());
+
+  // Tampered manifest signature
+  const tampered = validateCustomerIndex(writeCustomerFixture({
+    "Generic_x86_64/1796450143": [{ ...validOffer, awai_manifest_signature: Buffer.alloc(64, 1).toString("base64") }],
+  }));
+  assert.ok(tampered.reasons.includes("customer-manifest-signature-invalid:Generic_x86_64/1796450143"), tampered.reasons.join());
+
+  // Rehearsal-marked manifest signed by test key
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const mBytes = Buffer.from(JSON.stringify({
+    schema: "awai.os.release-manifest.v1", kind: "pc-ab-ota", target: "pc-x86_64", keyId: "release-2026-12", rehearsal: true,
+    files: { [(validOffer.files as { filename: string }[])[0].filename]: { bytes: 1318897820, sha256: "c369078cd9f7d64b589daf3aae2c5657cbf26a1ee5291ac81b024e5e77523b5f" } },
+  }));
+  const mSig = edSignSync(null, mBytes, privateKey).toString("base64");
+  const pubB64 = publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("base64");
+  const marked = validateCustomerIndex(writeCustomerFixture({
+    "Generic_x86_64/1796450143": [{ ...validOffer, awai_manifest: mBytes.toString("base64"), awai_manifest_signature: mSig }],
+  }, { pubKey: pubB64 }));
+  assert.ok(marked.reasons.includes("manifest-marked-rehearsal"), marked.reasons.join());
+
+  // Unknown device key and JS/JSON drift
+  const badDev = validateCustomerIndex(writeCustomerFixture({ "other_x86_64/1796450143": [] }));
+  assert.ok(badDev.reasons.includes("customer-key-invalid:other_x86_64/1796450143"), badDev.reasons.join());
+  const drift = validateCustomerIndex(writeCustomerFixture(
+    { "Generic_x86_64/1796450145": [] },
+    { jsObj: { "Generic_x86_64/1796450143": [] } },
+  ));
+  assert.ok(drift.reasons.includes("customer-index-js-drift"), drift.reasons.join());
+});
+
+test("deploy-feed-worker: customer feed change requires customerChange=true and owner approval (AWAI-4332)", async () => {
+  const ctx = { sys: fakeSys(), audit: new Audit(tmp()), repo: REPO_ROOT };
+  const badFlag = await validate(ctx, "deploy-feed-worker", { build: "1796450145", since: "90b9c7980fcd92ada822514672ba50ebb013b9d8", customerChange: "yes" });
+  assert.ok(badFlag.reasons.includes("customer-change-takes-true"), badFlag.reasons.join());
+
+  // Build an isolated temp git repo simulating a merged customer-feed + worker.js change.
+  const repo = tmp();
+  const gitRun = (...args: string[]) => {
+    const r = realSys.run("git", args, { cwd: repo });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  const put = (rel: string, content: string) => {
+    const abs = join(repo, rel);
+    mkdirSync(dirname(abs), { recursive: true });
+    writeFileSync(abs, content);
+  };
+  gitRun("init", "-b", "main");
+  gitRun("config", "user.email", "test@awai.network");
+  gitRun("config", "user.name", "Test");
+  put(PATHS.wrangler, readFileSync(join(REPO_ROOT, PATHS.wrangler), "utf8"));
+  put("deploy/ota-feed/src/worker.js", "export default { fetch() { return new Response('old'); } };\n");
+  put("deploy/ota-feed/test/customer.test.js", "import test from 'node:test'; test('ok', () => {});\n");
+  put(PILOT.files[0], JSON.stringify({ "Generic_x86_64/1796450143": [] }, null, 2) + "\n");
+  put(PILOT.files[1], "export const INDEXES = {};\n");
+  put(CUSTOMER.shipProfile, readFileSync(join(REPO_ROOT, CUSTOMER.shipProfile), "utf8"));
+  put(PATHS.releasePub, readFileSync(join(REPO_ROOT, PATHS.releasePub), "utf8"));
+  gitRun("add", ".");
+  gitRun("commit", "-m", "base");
+  const baseRev = gitRun("rev-parse", "HEAD");
+  put("deploy/ota-feed/src/worker.js", "export default { fetch() { return new Response('new'); } };\n");
+  put(CUSTOMER.files[0], readFileSync(join(REPO_ROOT, CUSTOMER.files[0]), "utf8"));
+  put(CUSTOMER.files[1], readFileSync(join(REPO_ROOT, CUSTOMER.files[1]), "utf8"));
+  gitRun("add", ".");
+  gitRun("commit", "-m", "customer");
+  const headRev = gitRun("rev-parse", "HEAD");
+  gitRun("update-ref", "refs/remotes/origin/main", headRev);
+
+  const repoCtx = { sys: fakeSys(), audit: new Audit(tmp()), repo };
+  const withoutFlag = await validate(repoCtx, "deploy-feed-worker", { build: "1796450145", since: baseRev, workerChange: "true" });
+  assert.ok(withoutFlag.reasons.includes("customer-feed-change-requires-customer-change-and-owner-approval"), withoutFlag.reasons.join());
+
+  const withFlag = await validate(repoCtx, "deploy-feed-worker", { build: "1796450145", since: baseRev, workerChange: "true", customerChange: "true" });
+  assert.equal(withFlag.decision, "allow-validate-only", withFlag.reasons.join());
+  assert.equal(withFlag.requiresOwner, true);
+  assert.deepEqual(withFlag.facts.customerKeys, ["Generic_x86_64/1796450143", "Generic_x86_64/1796450145"]);
+  await assert.rejects(execute(repoCtx, withFlag.runId, withFlag.receipt), /owner-approval-ref-required/);
+});
+
+test("customerFeedReadback checks 200, no-store, nosniff, and exact JSON match; negative probe checks 404", async () => {
+  const expected = JSON.parse(readFileSync(join(REPO_ROOT, CUSTOMER.files[0]), "utf8"))["Generic_x86_64/1796450143"];
+  const okCtx = {
+    repo: REPO_ROOT,
+    sys: { ...fakeSys(), async fetch() { return { status: 200, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" }, body: JSON.stringify(expected) }; } },
+  } as never;
+  const ok = await customerFeedReadback(okCtx, "Generic_x86_64", "1796450143");
+  assert.equal(ok.matches, true);
+  assert.equal(ok.url, "https://ota.awai.network/v1/pc/Generic_x86_64/1796450143/builds.json");
+
+  const noNosniff = {
+    repo: REPO_ROOT,
+    sys: { ...fakeSys(), async fetch() { return { status: 200, headers: { "cache-control": "no-store" }, body: JSON.stringify(expected) }; } },
+  } as never;
+  assert.equal((await customerFeedReadback(noNosniff, "Generic_x86_64", "1796450143")).matches, false);
+  await assert.rejects(customerFeedReadback(okCtx, "other_device", "1796450143"), /NOT_CUSTOMER/);
+  await assert.rejects(customerFeedReadback(okCtx, "Generic_x86_64", "1796450144"), /NOT_CUSTOMER_KEY/);
+
+  const negProbe = CUSTOMER_NEGATIVE_PROBES[0];
+  assert.equal(negProbe.path, "/v1/pc/unknown_device/1796450143/builds.json");
+  const negOk = {
+    sys: { ...fakeSys(), async fetch() { return { status: 404, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" }, body: '{"error":"not-found"}' }; } },
+  } as never;
+  assert.equal((await workerProbe(negOk, negProbe)).matches, true);
 });

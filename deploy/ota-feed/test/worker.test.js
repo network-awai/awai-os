@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { createPublicKey, verify as edVerify } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import worker from "../src/worker.js";
+import { CUSTOMER_INDEXES } from "../src/customer-indexes.js";
 import { INDEXES } from "../src/indexes.js";
 import { VM_ARM64_BUILDS } from "../src/vm-arm64-builds.js";
 
@@ -188,4 +190,134 @@ test("VM ARM64 builds catalog serves multi-version builds in descending datetime
 test("generated VM ARM64 builds module agrees with the audit JSON", async () => {
   const audit = await readFile(new URL("../indexes/vm-arm64-builds.json", import.meta.url), "utf8");
   assert.deepEqual(VM_ARM64_BUILDS, JSON.parse(audit));
+});
+
+const customerBase = "https://ota.awai.network/v1/pc/";
+const UNSHIPPABLE_BUILDS = new Set(["1796450140", "1796450141", "1796450142", "1796450144"]);
+const isRehearsal = (build) => {
+  const n = Number(build);
+  return Number.isInteger(n) && n >= 1796450900 && n <= 1796450999;
+};
+
+test("generated Worker customer index agrees with the audit JSON", async () => {
+  const audit = await readFile(new URL("../indexes/customer-indexes.json", import.meta.url), "utf8");
+  assert.deepEqual(CUSTOMER_INDEXES, JSON.parse(audit));
+});
+
+test("customer feed serves 1796450145 for Generic_x86_64/1796450143, 200 [] for 1796450145, and 404 otherwise", async () => {
+  const promotedUrl = `${customerBase}Generic_x86_64/1796450143/builds.json`;
+  const response = await worker.fetch(new Request(promotedUrl));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "application/json");
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  const offers = await response.json();
+  assert.equal(offers.length, 1);
+  assert.equal(offers[0].datetime, 1796450145);
+  assert.equal(offers[0].files.length, 1);
+  assert.equal(offers[0].files[0].sha256, "c369078cd9f7d64b589daf3aae2c5657cbf26a1ee5291ac81b024e5e77523b5f");
+  assert.equal(offers[0].files[0].size, 1318897820);
+  assert.ok(offers[0].awai_manifest);
+  assert.ok(offers[0].awai_manifest_signature);
+
+  const headResponse = await worker.fetch(new Request(promotedUrl, { method: "HEAD" }));
+  assert.equal(headResponse.status, 200);
+  assert.equal(headResponse.headers.get("content-type"), "application/json");
+  assert.equal(headResponse.headers.get("cache-control"), "no-store");
+  assert.equal(headResponse.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(await headResponse.text(), "");
+
+  const currentResponse = await worker.fetch(new Request(`${customerBase}Generic_x86_64/1796450145/builds.json`));
+  assert.equal(currentResponse.status, 200);
+  assert.equal(currentResponse.headers.get("content-type"), "application/json");
+  assert.equal(currentResponse.headers.get("cache-control"), "no-store");
+  assert.equal(currentResponse.headers.get("x-content-type-options"), "nosniff");
+  assert.deepEqual(await currentResponse.json(), []);
+
+  for (const url of [
+    `${customerBase}unknown_device/1796450143/builds.json`,
+    `${customerBase}Generic_x86_64/1796450144/builds.json`,
+    `${customerBase}Generic_x86_64/9999999999/builds.json`,
+    `${promotedUrl}?x=1`,
+    `${customerBase}Generic_x86_64/iso.json`,
+    `${customerBase}pilot/1796450143/builds.json`,
+    `${customerBase}constructor/toString/builds.json`,
+  ]) {
+    const res = await worker.fetch(new Request(url));
+    assert.equal(res.status, 404, url);
+    assert.equal(res.headers.get("content-type"), "application/json", url);
+    assert.equal(res.headers.get("cache-control"), "no-store", url);
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff", url);
+    assert.deepEqual(await res.json(), { error: "not-found" }, url);
+  }
+
+  const postResponse = await worker.fetch(new Request(promotedUrl, { method: "POST" }));
+  assert.equal(postResponse.status, 405);
+  assert.equal(postResponse.headers.get("allow"), "GET, HEAD");
+});
+
+test("pilot routes remain intact for 1796450143, 1796450144, and 1796450145", async () => {
+  for (const incr of ["1796450143", "1796450144"]) {
+    const res = await worker.fetch(new Request(`${base}Generic_x86_64/${incr}/builds.json`));
+    assert.equal(res.status, 200, incr);
+    assert.equal(res.headers.get("cache-control"), "no-store", incr);
+    const body = await res.json();
+    assert.equal(body.length, 1, incr);
+    assert.equal(body[0].datetime, 1796450145, incr);
+  }
+  const latest = await worker.fetch(new Request(`${base}Generic_x86_64/1796450145/builds.json`));
+  assert.equal(latest.status, 200);
+  assert.equal(latest.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await latest.json(), []);
+});
+
+test("customer feed fail-closed safety guard: only 8/8 ship, non-UNSHIPPABLE, non-rehearsal, release-2026-12 signed offers", async () => {
+  const profile = JSON.parse(
+    await readFile(new URL("../../../android/desktop/pc-ab-device/osdk/ship-os-7735hs.json", import.meta.url), "utf8"),
+  );
+  const required = profile.criteria.filter((c) => c.required).map((c) => c.id);
+  assert.equal(required.length, 8);
+  const byBuild = new Map(profile.candidates.map((c) => [c.build, c]));
+
+  const pubRaw = Buffer.from(
+    (await readFile(new URL("../../../android/release-signing/keys/release-2026-12.pub", import.meta.url), "utf8")).trim(),
+    "base64",
+  );
+  assert.equal(pubRaw.length, 32);
+  const pubKey = createPublicKey({
+    key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), pubRaw]),
+    format: "der",
+    type: "spki",
+  });
+
+  for (const [key, offers] of Object.entries(CUSTOMER_INDEXES)) {
+    assert.match(key, /^Generic_x86_64\/\d{1,12}$/, key);
+    const incr = key.split("/")[1];
+    assert.equal(isRehearsal(incr), false, `rehearsal source key: ${key}`);
+    assert.ok(Array.isArray(offers), key);
+    for (const offer of offers) {
+      const build = String(offer.datetime);
+      assert.equal(UNSHIPPABLE_BUILDS.has(build), false, `UNSHIPPABLE build in customer feed: ${build}`);
+      assert.equal(isRehearsal(build), false, `rehearsal build in customer feed: ${build}`);
+      const candidate = byBuild.get(build);
+      assert.ok(candidate, `build missing from ship-os-7735hs.json: ${build}`);
+      for (const id of required) {
+        assert.equal(candidate.measurements[id]?.value, "pass", `${build} failed required criterion ${id}`);
+      }
+      assert.equal(offer.files.length, 1, `${key} must pin one file`);
+      const file = offer.files[0];
+      const manifestBytes = Buffer.from(offer.awai_manifest, "base64");
+      const signatureBytes = Buffer.from(offer.awai_manifest_signature, "base64");
+      assert.equal(edVerify(null, manifestBytes, pubKey, signatureBytes), true, `${key} manifest signature invalid`);
+      const manifest = JSON.parse(manifestBytes.toString("utf8"));
+      assert.equal(manifest.schema, "awai.os.release-manifest.v1");
+      assert.equal(manifest.kind, "pc-ab-ota");
+      assert.equal(manifest.target, "pc-x86_64");
+      assert.equal(manifest.keyId, "release-2026-12");
+      assert.equal(manifest.rehearsal, undefined);
+      assert.deepEqual(manifest.files, {
+        [file.filename]: { bytes: file.size, sha256: file.sha256 },
+      });
+    }
+  }
 });
