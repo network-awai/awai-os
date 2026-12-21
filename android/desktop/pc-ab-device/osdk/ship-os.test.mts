@@ -51,14 +51,19 @@ test("a measured value needs its source, and criteria must exist", () => {
   assert.throws(() => validate(q), /unknown criterion zz/);
 });
 
-test("the 7735HS profile: RC 146 and RC 145 reach 8/8 ship (pilot only), RC 143 is 7/8, RC 144 is not-ship", () => {
+test("the 7735HS profile: RC 147, RC 146 and RC 145 reach 8/8 ship (pilot only for 147), RC 143 is 7/8, RC 144 is not-ship", () => {
   const p: ShipProfile = JSON.parse(readFileSync(new URL("./ship-os-7735hs.json", import.meta.url), "utf8"));
   const r = rank(p);
-  assert.deepEqual(r.filter(a => a.verdict === "ship").map(a => a.build), ["1796450146", "1796450145"]);
-  assert.equal(r[0].build, "1796450146");
+  assert.deepEqual(r.filter(a => a.verdict === "ship").map(a => a.build), ["1796450147", "1796450146", "1796450145"]);
+  assert.equal(r[0].build, "1796450147");
   assert.equal(r[0].passed, 8);
   assert.deepEqual(r[0].failed, []);
   assert.deepEqual(r[0].unknown, []);
+  const c146 = r.find(a => a.build === "1796450146")!;
+  assert.equal(c146.verdict, "ship");
+  assert.equal(c146.passed, 8);
+  assert.deepEqual(c146.failed, []);
+  assert.deepEqual(c146.unknown, []);
   const c145 = r.find(a => a.build === "1796450145")!;
   assert.equal(c145.verdict, "ship");
   assert.equal(c145.passed, 8);
