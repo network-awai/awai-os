@@ -38,6 +38,7 @@ export const DEVICE_ACTION_NAMES = [
   "unlock-device",
   "enable-wireless-debugging",
   "updater-install",
+  "updater-reboot",
   "verify-agent-access-pairing",
   "install-updater-apk",
   "uninstall-updater-update",

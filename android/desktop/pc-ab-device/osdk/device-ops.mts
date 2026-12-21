@@ -54,7 +54,7 @@ export type HumanStepSignal = (typeof HUMAN_STEP_SIGNALS)[number];
 export const DEVICE_ACTION_NAMES = [
   "arm-pxe-relocate", "disarm-pxe", "reboot-device", "relocate-userdata", "readback-device", "trigger-ota-check", "adb-connect",
   "comet-wake", "comet-key", "comet-type", "adb-key", "adb-type", "unlock-device", "enable-wireless-debugging",
-  "updater-install", "verify-agent-access-pairing", "install-updater-apk", "uninstall-updater-update",
+  "updater-install", "updater-reboot", "verify-agent-access-pairing", "install-updater-apk", "uninstall-updater-update",
 ] as const;
 export type DeviceActionName = (typeof DEVICE_ACTION_NAMES)[number];
 export const DEVICE_FUNCTION_NAMES = [
@@ -186,6 +186,8 @@ export const DEVICE_ACTIONS: Record<DeviceActionName, Spec> = {
   "enable-wireless-debugging": { effect: "state-changing", needs: ["comet-hid"], removes: [], updateEngine: "any", otaWindow: "any", comet: "procedure" },
   // The Updater's own screen: check, Download/Install on the single offer, OK, then its Reboot button (AWAI-4332).
   "updater-install": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: ["wifi-adb"], updateEngine: "idle", otaWindow: "open", plan: wirelessDebuggingPlan },
+  // Taps the Updater's own Reboot button only once the screen explicitly reports pending reboot with enabled Reboot.
+  "updater-reboot": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: ["wifi-adb"], updateEngine: "any", otaWindow: "any", plan: wirelessDebuggingPlan },
   // Agent access screen open/close/reopen verification, ADR-0093 redacted; never taps Turn on or Turn off (AWAI-4349, item 1328).
   "verify-agent-access-pairing": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "idle", otaWindow: "any" },
   // Option A recovery (AWAI-4332): replace org.lineageos.updater in-place with a verified higher-versionCode platform APK, or remove its /data overlay.
@@ -352,7 +354,7 @@ export function validateAction(
   }
   if (spec.otaWindow === "open" && f.otaWindowOpen !== true) reasons.push(`ota-window-not-open:${f.otaWindowOpen}`);
   // The Updater's WorkManager schedule lives in credential-encrypted storage: before the first unlock it has no job to run.
-  if ((action === "trigger-ota-check" || action === "updater-install" || action === "verify-agent-access-pairing" || action === "install-updater-apk" || action === "uninstall-updater-update") && f.userState !== "RUNNING_UNLOCKED") reasons.push(`user-not-unlocked:${f.userState}`);
+  if ((action === "trigger-ota-check" || action === "updater-install" || action === "updater-reboot" || action === "verify-agent-access-pairing" || action === "install-updater-apk" || action === "uninstall-updater-update") && f.userState !== "RUNNING_UNLOCKED") reasons.push(`user-not-unlocked:${f.userState}`);
   if (spec.fleetKind && !RE.id.test(f.unitId)) reasons.push("no-fleet-unit");
   reasons.push(...extraReasons);
 
@@ -1445,6 +1447,10 @@ async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: Devic
       const endpoint = endpointOf(f, ["wired-adb", "wifi-adb"]);
       return updaterInstall(ctx.port, endpoint, Number(params.expectBytes));
     }
+    case "updater-reboot": {
+      const endpoint = endpointOf(f, ["wired-adb", "wifi-adb"]);
+      return updaterReboot(ctx.port, endpoint);
+    }
     case "verify-agent-access-pairing": {
       const endpoint = endpointOf(f, ["wired-adb", "wifi-adb"]);
       return verifyAgentAccessPairing(ctx.port, endpoint, f.serialSha256);
@@ -1875,8 +1881,18 @@ export function updaterInstall(port: DevicePort, endpoint: string, expectBytes: 
     // 3. the Updater's dialog, progress, pending reboot, Reboot
     let consecutiveActionWaits = 0;
     let actionRetries = 0;
+    let consecutiveUiErrors = 0;
     for (let i = 0; i < limits.steps; i += 1) {
-      nodes = port.uiNodes(endpoint);
+      try {
+        nodes = port.uiNodes(endpoint);
+        consecutiveUiErrors = 0;
+      } catch (e) {
+        consecutiveUiErrors += 1;
+        if (consecutiveUiErrors > 12) throw e;
+        if (trail.at(-1) !== "wait uiNodes busy") trail.push("wait uiNodes busy");
+        port.sleep(limits.stepMs);
+        continue;
+      }
       const d = updaterUiStep(nodes, { checked: true, reboot: true });
       if (d.kind === "fail") return fail(d.why, nodes);
       if (d.kind === "tap" && (d.why.startsWith("confirm") || d.why.startsWith("reboot"))) {
@@ -1911,6 +1927,28 @@ export function updaterInstall(port: DevicePort, endpoint: string, expectBytes: 
   } catch (e) {
     return { ok: false, summary: `updater-install: ${(e as Error).message}`, evidence: { trail } };
   }
+}
+
+/**
+ * updater-reboot (AWAI-4332): opens the Updater screen and taps its own Reboot button ONLY when the screen explicitly
+ * shows pending reboot with an enabled Reboot button. Tolerates adb dropping mid-tap as the device restarts.
+ */
+export function updaterReboot(port: DevicePort, endpoint: string, limits = { settleMs: 3000 }) {
+  const opened = port.updaterOpen(endpoint);
+  if (!opened.ok) return { ok: false, summary: `updater-reboot: ${opened.detail}`, evidence: { opened } };
+  port.sleep(limits.settleMs);
+  const nodes = port.uiNodes(endpoint);
+  const d = updaterUiStep(nodes, { checked: true, reboot: true });
+  if (d.kind !== "tap" || !d.why.startsWith("reboot") || d.node.enabled === false) {
+    const reason = d.kind === "tap" && d.node.enabled === false ? `${d.why} (disabled)` : d.why;
+    return { ok: false, summary: `updater-reboot: refused (${reason})`, evidence: { decision: { kind: d.kind, why: d.why }, screen: screenTexts(nodes) } };
+  }
+  try {
+    port.tap(endpoint, d.node.x, d.node.y);
+  } catch {
+    return { ok: true, summary: "updater-reboot: reboot tapped (adb disconnected as device restarted)", evidence: { why: d.why, disconnectedDuringTap: true } };
+  }
+  return { ok: true, summary: "updater-reboot: reboot tapped", evidence: { why: d.why } };
 }
 
 /**

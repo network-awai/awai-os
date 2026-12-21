@@ -10,7 +10,7 @@ import { test } from "node:test";
 import {
   CONTROL_PATH_KINDS, DEVICE_ACTION_NAMES, DEVICE_FUNCTION_NAMES, HUMAN_STEP_SIGNALS, RELOCATE_DONE_STEP,
   UPDATER_CHECK_WORKER, UPDATER_PLATFORM_CERT_SHA256, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, updaterServiceForeground, deviceState, execute, factsOf, humanNext,
-  isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAapt2Badging, parseAgentAccessPackage, parseAgentAccessUi, parseApksignerCerts, parseDfKib, parseInstalledUpdaterPackage, parseLeaseOverlayDump, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, summarizeUpdaterUi, updaterInstall, updaterUiStep, verifyAgentAccessPairing, verifyUpdaterLedger, workDelayed, cli as deviceOpsCli, type AgentAccessState, type InstalledUpdaterInfo, type LocalApkInfo, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
+  isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAapt2Badging, parseAgentAccessPackage, parseAgentAccessUi, parseApksignerCerts, parseDfKib, parseInstalledUpdaterPackage, parseLeaseOverlayDump, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, summarizeUpdaterUi, updaterInstall, updaterReboot, updaterUiStep, verifyAgentAccessPairing, verifyUpdaterLedger, workDelayed, cli as deviceOpsCli, type AgentAccessState, type InstalledUpdaterInfo, type LocalApkInfo, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
 } from "./device-ops.mts";
 import { FleetError, Journal, PXE_PROGRAM, act, main as fleetMain, runOperation, type Gate, type HostRunner, type Writer } from "./fleet-ops.mts";
@@ -1226,4 +1226,91 @@ test("updaterInstall retries a dropped single matching Install tap once and fail
     assert.match(r.summary, /stuck on action インストール after 0 retries/);
     assert.equal(installCount, 1);
   }
+});
+
+test("updater-reboot validates unlocked/fresh readback, taps enabled pending Reboot, tolerates adb disconnect, and fails closed otherwise", async () => {
+  const locked = await setup({ "wifi-adb": "confirmed" }, { updateEngineStatus: "unknown", userState: "RUNNING_LOCKED" });
+  assert.ok(validateAction("updater-reboot", "ur-locked", factsOf(locked, DEVICE), at(1), "VALIDATE_ONLY").reasons.includes("user-not-unlocked:RUNNING_LOCKED"));
+
+  const stale = await setup({ "wifi-adb": "confirmed" }, { updateEngineStatus: "unknown", userState: "RUNNING_UNLOCKED" });
+  assert.ok(validateAction("updater-reboot", "ur-stale", factsOf(stale, DEVICE), at(45), "VALIDATE_ONLY").reasons.includes("stale-or-missing-readback"));
+
+  const okW = await setup({ "wifi-adb": "confirmed" }, { updateEngineStatus: "unknown", userState: "RUNNING_UNLOCKED" });
+  const v = validateAction("updater-reboot", "ur-ok", factsOf(okW, DEVICE), at(1), "VALIDATE_ONLY");
+  assert.equal(v.decision, "allow-validate-only");
+  assert.deepEqual(v.humanSteps.map((h) => h.stepId), ["ur-ok.wireless-debugging-on"]);
+
+  const pendingEnabled: UiNode[] = [{ text: "LineageOS 24.0 • 保留中の再起動を更新", desc: "", x: 200, y: 100 }, { text: "再起動", desc: "", x: 1030, y: 395, enabled: true }];
+  const pendingDisabled: UiNode[] = [{ text: "LineageOS 24.0 • 保留中の再起動を更新", desc: "", x: 200, y: 100 }, { text: "再起動", desc: "", x: 1030, y: 395, enabled: false }];
+  const installing: UiNode[] = [{ text: "Pause", desc: "", x: 100, y: 100 }, { text: "Cancel", desc: "", x: 200, y: 100 }];
+
+  const taps: string[] = [];
+  const base = port([]);
+  const makePort = (nodes: UiNode[], throwOnTap = false): DevicePort => ({
+    ...base,
+    updaterOpen: () => ({ ok: true, detail: "open" }),
+    uiNodes: () => nodes,
+    sleep: () => {},
+    tap: (_e, x, y) => {
+      taps.push(`${x},${y}`);
+      if (throwOnTap) throw new Error("device offline");
+    },
+  });
+
+  const happy = updaterReboot(makePort(pendingEnabled), "10.0.0.1:5555", { settleMs: 0 });
+  assert.equal(happy.ok, true);
+  assert.deepEqual(taps, ["1030,395"]);
+
+  const ctx = { writer: okW, runner: pxeRunner([]), port: makePort(pendingEnabled, true), now: () => at(1) };
+  const vr = await validate(ctx, "updater-reboot", DEVICE, { runId: "ur-exec" });
+  assert.equal(vr.decision, "allow-validate-only");
+  const er = await execute(ctx, "ur-exec", vr.receipt, "test approval");
+  assert.equal(er.state, "done");
+  assert.match(er.summary, /adb disconnected as device restarted/);
+
+  taps.length = 0;
+  const bad1 = updaterReboot(makePort(installing), "10.0.0.1:5555", { settleMs: 0 });
+  const bad2 = updaterReboot(makePort(pendingDisabled), "10.0.0.1:5555", { settleMs: 0 });
+  assert.equal(bad1.ok, false);
+  assert.equal(bad2.ok, false);
+  assert.match(bad2.summary, /disabled/);
+  assert.deepEqual(taps, []);
+});
+
+test("updaterInstall tolerates transient uiNodes throws during animating progress and finishes on pending reboot", () => {
+  const n = (text: string, x = 1, y = 1, desc = ""): UiNode => ({ text, desc, x, y });
+  const row = [n("LineageOS 24.0", 200, 100), n("アップデートのサイズ: 1.3 GB", 200, 160), n("インストール", 200, 220), n("", 500, 220, "その他のオプション")];
+  const remoteMenu = [n("LineageOS ダウンロードで表示", 400, 300)];
+  const dialog = [n("アップデートを適用"), n("OK", 300, 400), n("キャンセル", 100, 400)];
+  const pending = [n("LineageOS 24.0 • 保留中の再起動を更新", 200, 100), n("再起動", 300, 200)];
+
+  let state = "row";
+  let uiErrs = 0;
+  const fake: DevicePort = {
+    updaterOpen: () => ({ ok: true, detail: "open" }),
+    uiNodes: () => {
+      if (state === "menu") return remoteMenu;
+      if (state === "dialog") return dialog;
+      if (state === "installing") {
+        uiErrs += 1;
+        if (uiErrs <= 3) throw new Error("ERROR: could not get idle state.");
+        state = "pending";
+      }
+      if (state === "pending") return pending;
+      return row;
+    },
+    sleep: () => {},
+    back: () => { state = "row"; },
+    tap: (_e, x, y) => {
+      if (x === 500) state = "menu";
+      else if (x === 200 && y === 220) state = "dialog";
+      else if (x === 300 && y === 400) state = "installing";
+      else if (x === 300 && y === 200) state = "rebooting";
+    },
+  } as unknown as DevicePort;
+
+  const r = updaterInstall(fake, "10.0.0.1:5555", 1318897820, { taps: 24, steps: 20, stepMs: 0, settleMs: 0 });
+  assert.equal(r.ok, true, r.summary);
+  assert.equal(uiErrs, 4);
+  assert.match(r.summary, /wait uiNodes busy/);
 });
