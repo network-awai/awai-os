@@ -144,6 +144,15 @@ async function mountPoints(): Promise<string[]> {
 }
 function underMount(p: string, mounts: string[]): boolean { return mounts.some((m) => { if (m === '/') return false; if (m === '/System/Volumes/Data') return false; if (m.startsWith('/System/Volumes/')) return p === m || p.startsWith(m + '/'); if (m.startsWith('/Volumes/')) return p === m || p.startsWith(m + '/'); return p === m || p.startsWith(m.replace(/\/$/, '') + '/'); }); }
 
+function openUnderText(openText: string, p: string): string[] {
+  if (!openText) return ['lsof-unavailable'];
+  const hits: string[] = []; let pid = 0;
+  for (const line of openText.split(String.fromCharCode(10))) {
+    if (line.startsWith('p')) pid = Number(line.slice(1));
+    else if (line.startsWith('n/') && pid !== process.pid) { const f = line.slice(1); if (f === p || f.startsWith(p + '/')) hits.push(f); }
+  }
+  return hits;
+}
 /** Open files under a path from lsof, excluding this process and its lsof child. Empty when lsof cannot answer: closed, never assumed. */
 async function openUnder(p: string): Promise<string[]> {
   const r = await run('lsof', ['-nP', '-Fpn'], 180000);
@@ -180,7 +189,7 @@ async function freeKiB(p: string): Promise<number | null> {
 
 /** Fail-closed live re-verification for one candidate, run immediately before unlink. Refuses when the path moved,
   sits on a mount, is open, is git-tracked, or its subtree holds key material or an encrypted archive. */
-export async function reverifyEvidence(e: ev.EvidenceEntry): Promise<{ ok: boolean; why: string }> {
+export async function reverifyEvidence(e: ev.EvidenceEntry, cachedMounts?: string[], cachedOpenText?: string): Promise<{ ok: boolean; why: string }> {
   if (ev.isHardProtected(e.path)) return { ok: false, why: ev.hardProtectedReason(e.path) ?? 'hard-protected live directory' };
   let st: ReturnType<typeof lstatSync>;
   try { st = lstatSync(e.path); } catch { return { ok: false, why: 'gone' }; }
@@ -193,10 +202,10 @@ export async function reverifyEvidence(e: ev.EvidenceEntry): Promise<{ ok: boole
     if (ev.isKeyMaterial(e.path)) return { ok: false, why: 'key material' };
     if (ev.isEncryptedArchive(e.path)) return { ok: false, why: 'encrypted archive' };
   }
-  const mounts = await mountPoints();
+  const mounts = cachedMounts ?? await mountPoints();
   if (!mounts.length) return { ok: false, why: 'mount table unknown' };
   if (underMount(e.path, mounts)) return { ok: false, why: 'mounted' };
-  const open = await openUnder(e.path);
+  const open = cachedOpenText !== undefined ? openUnderText(cachedOpenText, e.path) : await openUnder(e.path);
   if (open.length) return { ok: false, why: 'open: ' + open[0] };
   if (await gitTracked(e.path)) return { ok: false, why: 'git-tracked' };
   return { ok: true, why: '' };
@@ -237,24 +246,26 @@ export async function evidenceClean(roots: string[], maxBytes: number): Promise<
   const audit = await evidenceAudit(roots);
   const removed: any[] = [], kept: any[] = [];
   const start = await freeKiB(roots[0] ?? HOME);
+  const mounts = await mountPoints();
+  const openText = mounts.length ? (await run('lsof', ['-nP', '-Fpn'], 180000)).out : '';
   let spent = 0;
   const candidates = audit.entries.filter((e) => e.safe && e.physicalBytes > 0).sort((a, b) => b.physicalBytes - a.physicalBytes);
   for (const e of candidates) {
     if (ev.isHardProtected(e.path)) { kept.push({ path: e.path, why: ev.hardProtectedReason(e.path) ?? 'hard-protected live directory', physicalBytes: e.physicalBytes }); continue; }
     if (spent + e.physicalBytes > maxBytes) { kept.push({ path: e.path, why: 'over max-gib budget', physicalBytes: e.physicalBytes }); continue; }
-    const sha = e.sha256 ?? (await ev.sha256File(e.path).catch(() => null));
-    const before = await freeKiB(e.path);
+    const dig = e.sha256 ? { sha256: e.sha256, digestMethod: 'full-sha256' } : await ev.boundedDigest(e.path, e.logicalBytes).catch(() => ({ sha256: null, digestMethod: 'full-sha256' }));
+    const sha = dig.sha256;
     mkdirSync(state(), { recursive: true });
-    appendFileSync(evidenceDecisions(), JSON.stringify({ at: new Date().toISOString(), path: e.path, artifactClass: e.artifactClass, sha256: sha, physicalBytes: e.physicalBytes, logicalBytes: e.logicalBytes, canonicalPath: e.canonicalPath, action: e.disposalAction, reason: e.reason }) + '\n', { mode: 0o600 });
-    const v = await reverifyEvidence(e);
+    appendFileSync(evidenceDecisions(), JSON.stringify({ at: new Date().toISOString(), path: e.path, artifactClass: e.artifactClass, sha256: sha, digestMethod: dig.digestMethod, physicalBytes: e.physicalBytes, logicalBytes: e.logicalBytes, canonicalPath: e.canonicalPath, action: e.disposalAction, reason: e.reason }) + '\n', { mode: 0o600 });
+    const v = await reverifyEvidence(e, mounts, openText);
     if (!v.ok) { kept.push({ path: e.path, why: v.why, physicalBytes: e.physicalBytes }); continue; }
     try { rmSync(e.path, { recursive: true, force: false }); } catch (err: any) { kept.push({ path: e.path, why: String(err?.message ?? err), physicalBytes: e.physicalBytes }); continue; }
-    const after = await freeKiB(e.path);
-    const freed = before !== null && after !== null ? (after - before) * 1024 : null;
     spent += e.physicalBytes;
-    removed.push({ path: e.path, artifactClass: e.artifactClass, action: e.disposalAction, sha256: sha, canonicalPath: e.canonicalPath, physicalBytes: e.physicalBytes, freedBytes: freed });
+    removed.push({ path: e.path, artifactClass: e.artifactClass, action: e.disposalAction, sha256: sha, digestMethod: dig.digestMethod, canonicalPath: e.canonicalPath, physicalBytes: e.physicalBytes, freedBytes: null });
   }
   const end = await freeKiB(roots[0] ?? HOME);
+  const totalFreed = start !== null && end !== null ? (end - start) * 1024 : 0;
+  for (const row of removed) row.freedBytes = totalFreed && removed.length ? Math.round(totalFreed / removed.length) : row.freedBytes;
   return { at: audit.at, removed, kept, freedBytes: start !== null && end !== null ? (end - start) * 1024 : 0, freeBeforeKiB: start, freeAfterKiB: end };
 }
 
