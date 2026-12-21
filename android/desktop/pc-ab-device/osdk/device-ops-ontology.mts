@@ -54,6 +54,8 @@ export const DEVICE_PROCEDURE_NAMES = [
   "agent-access-lease-overlay",
   "accessibility-state",
   "record-audio-state",
+  "updater-diagnostics",
+  "audio-input-state",
   "nearby-probe-log",
   "standard-app-status",
   "installer-autorun",
