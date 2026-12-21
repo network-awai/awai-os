@@ -428,6 +428,52 @@
           "source": "Live 1796450146 readback-device.7735hs-609cbf.20261221072638824050 and boot-reports boot/7735hs-609cbf/2026-12-21T07:22:20.658Z: userdataBlock nvme0n1p13, dataSizeKib 216198876 (full 256 GB disk preserved across 145->146, matching 143/144/145 precedent)"
         }
       }
+    },
+    {
+      "build": "1796450147",
+      "label": "RC 1796450147 (awai-meiji-7735hs-1796450147-os-ota; pilot only, customer feed held on owner gate; Option B unpatched DocumentsUI)",
+      "measurements": {
+        "user-release-keys": {
+          "value": "pass",
+          "at": "2026-12-21T09:57:37Z",
+          "source": "tf-1796450147.zip (3468743768 B, sha256 aabd8081accd4da601633b5c94e34e9b5c3bbc9d3a0a8d4a608683e64598f624): ro.build.type=user, ro.build.tags=release-keys, ro.build.version.incremental=1796450147; AwaiHome v25 (versionName 0.1.24, 5026031 B, sha256 dc4b73076fbb4b55fac9a016cef12d3688787aefcb2d006f5fc8952218bf7201, ledger #122, PR #1298 8b08d61f + PR #1365 78cc4698); Updater.apk vc=3 (f3f6d0238aa8deb1267d25f307f20d1f39f82ad53c7cc920971f7a0cf87050f1); services.jar (7e5369964702a70dfa563516c384ea46f1fb88f3a2cf291eba1bbf8c2b547530); 4 AudioFX entries removed (org.lineageos.audiofx absent live); 22 AwaiWagaraIconOverlay*.apk staged (AWAI-3595, PR #1365); unpatched DocumentsUI retained per coordinator Option B (msg_bb91b09a0d18, STATE_NO_IDMAP deferred to RC 148+ owner gate); confirmed live on 7735hs-609cbf readback-device.7735hs-609cbf.20261221095737684013 (73719a1d8191bfa0afe2ba29466c9380697f1460d57bd64eb476ced903b457f7)"
+        },
+        "avb-ab": {
+          "value": "pass",
+          "at": "2026-12-21T08:34:04Z",
+          "source": "tf-1796450147.zip avb_enable=true, ab_update=true, avb_vbmeta_algorithm=SHA256_RSA4096; delegated ledger #123 vbmeta (digest 25641d4fa1687e3ca3722dd557f66ed0639e587e06513ff72bf7fd20231c3f8e, product-vbmeta-1796450147.img b746cfbbef5d5d22f6f1d03ebcc3dfdfbcf6b31feb7415326f2671866fd8af56, rollback index 5); 7/7 AVB partitions GREEN; check-privapp 0 violations; verify-target-files all true; QEMU gate147prod (op-2026-12-21-e2108476, 243s), gate147prod2 (op-2026-12-21-1b6eb04c, 246s), gate147prod3 (op-2026-12-21-fb5a86e9, settle=180, 782s), gate147prod4 (op-2026-12-21-70d1be36, poll=20 settle=60, 426s) all AVB green BOOT_COMPLETED=yes 0 crashes; forensic QEMU guest-RAM proof (t=104s) verified User unlocked and real home found, awai_direct_boot.xml, androidx.work.workdb, and UpdatesCheckWorker UUID addfbefa-95a7-40ae-8c5c-7edd307ca6df"
+        },
+        "standard-apps": {
+          "value": "pass",
+          "at": "2026-12-21T09:58:15Z",
+          "source": "All six AwaiStandard{Murakumo,Itonami,Gaka,Dougaka,Drive,ItonamiStore} APKs preserved at SYSTEM/product/app/, AwaiHome v25 live at /system/product/app/AwaiHome/AwaiHome.apk (role.HOME=network.awai.home, ADR-0093-clean screenshot rc147-live-home.jpg sha256 42e22f59ce4c0d1e04e13a115f9b76fe7ee24fb31750c8fdf3b382c31eb8aa6d; AWAI-4534 open caveats: Murakumo Broker publisher pin unregistered, signed pairing Home>=25/Store>=19/Itonami>=1005/Murakumo>=1001, both-ABI recordings, forward-only v2 vault backup). AudioFX (org.lineageos.audiofx) completely absent live. Live overlay-list: 22 wagara RROs installed, 16/16 installed targets enabled [x] (dougaka, gaka, recorder, browser, calendar, camera, reuse, music, settings, calculator, updater, murakumo, appearance, photos, clock, kaisha); 6 inactive (---): files (unpatched DocumentsUI STATE_NO_IDMAP, Option B RC 148+ owner gate) + 5 missing targets (chat, contacts, phone, murakumo_net, dougaka_preview). Option A conservative preservation: 4 legacy /data/app *.osdk packages (0.2.0-osdk vc=2000 2026-12-08 sig [ce635969] non-debuggable notLaunched=false: network.awai.gaka.osdk, network.itonami.app.osdk, network.awai.murakumo.osdk, network.itonami.dougaka.osdk) left intact pending owner confirmation to uninstall; network.itonami.kaisha and network.itonami.reuse preserved"
+        },
+        "agent-access": {
+          "value": "pass",
+          "at": "2026-12-21T09:58:15Z",
+          "source": "AwaiAgentAccess.apk v3 (90501 B, sha256 c2c5a498bbc3293e1810979719de31ec6526ec27257ebdf0f6db633fcd2b8284) preserved at /system/system_ext/priv-app/AwaiAgentAccess/AwaiAgentAccess.apk. Live agent-access-state: versionCode=3, all 6 permissions granted (MANAGE_DEBUGGING, WRITE_SECURE_SETTINGS, USE_EXACT_ALARM, HIDE_OVERLAY_WINDOWS, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED), hasLeaseReceiver=true, settingsTileResolves=true, adbWifiEnabled=true, leaseActive=false (item:1328 hold respected; mdnsConnectPresent=false immediately after adb connect). Live screen-nav-state: bound=true, caps=0 (pending separate itonami APK rebuild for 137), hierarchy=true (54 nodes, network.awai.home), itonami vc=1004 firstInstallTime=2026-12-08 03:15:02 RECORD_AUDIO allow, aaOverlay=allow"
+        },
+        "product-signed-ota": {
+          "value": "pass",
+          "at": "2026-12-21T09:38:52Z",
+          "source": "prerelease awai-meiji-7735hs-1796450147-os-ota (isPrerelease=true) asset 3b0845d4283182ce06ce764f151131577d6b284b2aeea292b4dd38e3cc8fa014.zip (1319000479 B, ledger #124/#125 payload, #126 whole-file, 26/100 in 24h, chainOk=true), verify-ota --require-streaming PASS (cert DER sha256 7e0b9ffd7f423b8967ceadd810fdcd85c8ff908e25c23d1c7a6663667f946327), ota-manifest.json 4152e98d3bd97d84 (deferHours 168, sourceRevision fb1c83c068d3cf9845d496997fece45b968d24c3, release-2026-12 Ed25519 verified); pilot feed PR #1371 (10cbbf31, 146->147) & test PR #1372 (45d7f612), Worker cc515d9b-0eee-466a-ad46-4d0eb9e81b6a (rollback 36fcd85c-5a73-4512-b320-9ce4b3a09f70); 6/6 live HTTPS probes: pilot 146->147 (200), pilot 147->[] (200), customer 145->146 (200 unchanged), customer 146->[] (200 unchanged), customer 144/147 (404 unchanged); prep/fix PRs #1367, #1369, #1370, #1373"
+        },
+        "boots-on-fleet-unit": {
+          "value": "pass",
+          "at": "2026-12-21T09:57:37Z",
+          "source": "Live 7735hs-609cbf pre-unlock boot-reports boot/7735hs-609cbf/2026-12-21T09:44:50.974Z (5th report: build 1796450147, slot b, vbstate green, dataKiB 216198876, bootCount 45, userUnlocked false); adb-connect.7735hs-609cbf.20261221095706410529 (da0687fa985a5a22c749b802d717298777dad5fb749d55523dfd428ed3339aed, 192.168.1.35:36835 via PR #1373 mdnsEndpoint 0.0.0.0 fix); unlock-device.7735hs-609cbf.20261221095719580648 (196ce6fb6ea0d32b6d22aaa926df4811262adc87bd4a61be38116990563d3947, RUNNING_LOCKED->RUNNING_UNLOCKED); readback-device.7735hs-609cbf.20261221095737684013 (73719a1d8191bfa0afe2ba29466c9380697f1460d57bd64eb476ced903b457f7): 1796450147:user/release-keys, slot b, vbstate green, RUNNING_UNLOCKED, UPDATE_STATUS_IDLE"
+        },
+        "ota-from-installed": {
+          "value": "pass",
+          "at": "2026-12-21T09:57:47Z",
+          "source": "Pre-update 146 readback-device.7735hs-609cbf.20261221093934512388 (8b10268e1d3f0f7e4691604243d777f9fed104731eabf317ebb7eff2be3ee698) -> updater-install.7735hs-609cbf.20261221094054227104 (20261e23e4455801ae2c11f9dbfacea668c9d6319458484af121e16e17b8296d, adb dropped during reboot tap into 147 slot b, bootCount 44->45). Post-boot updater-diagnostics: /system/system_ext/priv-app/Updater/Updater.apk, boot_count=45, 0 new crashes (#0 is historical 04:06:15 deletePackageX kill; #1-#4 are historical 01:35-01:37 vc=1 crashes); updater-jobs: UpdatesCheckWorker (1bd75a8d) job 44 ENQUEUED update_check_periodic (+3h38m45s439ms). User/app data preserved: /data 216198876 KiB, home-role network.awai.home, network.itonami.app vc=1004 firstInstallTime=2026-12-08 03:15:02 RECORD_AUDIO allow, AwaiAgentAccess v3 all 6 perms true + OP_SYSTEM_ALERT_WINDOW allow, wifi-adb reachable"
+        },
+        "data-full-disk": {
+          "value": "pass",
+          "at": "2026-12-21T09:57:37Z",
+          "source": "Live 1796450147 readback-device.7735hs-609cbf.20261221095737684013 and boot-reports boot/7735hs-609cbf/2026-12-21T09:44:50.974Z: userdataBlock nvme0n1p13, dataSizeKib 216198876 (full 256 GB disk preserved across 146->147, matching 143/144/145/146 precedent)"
+        }
+      }
     }
   ],
   "platformConstraints": [
