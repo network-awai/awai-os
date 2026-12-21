@@ -200,6 +200,27 @@ Ed25519-signed `awai_manifest`. Deploying a customer feed change requires
 `--customer-change true` and an explicit owner approval reference
 (`--approval`).
 
+### Promoted build: `1796450147` (`orca:item:1473#e25388`)
+
+- Approved on `orca:item:1473#e25388` (`2026-12-21T19:26 JST`) for `1796450147`
+  only (`ship-os` `8/8` `ship`, PR `#1374` `ddbd6085`, ZIP SHA-256
+  `3b0845d4283182ce06ce764f151131577d6b284b2aeea292b4dd38e3cc8fa014`, size
+  `1319000479`, `ota-manifest.json` `4152e98d...`, signature `0abd244b...`,
+  `deferHours: 168`, `rehearsal: false`, `release-2026-12`).
+- Source mappings:
+  - `Generic_x86_64/1796450146` -> `1796450147` (live-verified on
+    `7735hs-609cbf` `slot a -> slot b`).
+  - `Generic_x86_64/1796450147` -> `[]` (HTTP 200 up-to-date response).
+  - `Generic_x86_64/1796450143` -> `1796450145` and
+    `Generic_x86_64/1796450145` -> `1796450146` preserved (safe verified
+    chain `143 -> 145 -> 146 -> 147`).
+  - `140`–`142`, `144` (`UNSHIPPABLE`), pre-`143`, rehearsal builds, unknown
+    devices, query strings, and customer `iso.json` are excluded (HTTP 404).
+- The GitHub release `awai-meiji-7735hs-1796450147-os-ota` remains
+  `isPrerelease: true` so existing pilot `upload-release-asset` invariants and
+  asset URLs stay intact; the ZIP asset supports anonymous HTTP 302 -> 206 Range
+  downloads without authentication.
+
 ### Promoted build: `1796450146` (`orca:item:1447#e24992`)
 
 - Approved on `orca:item:1447#e24992` (`2026-12-21T16:41 JST`) for `1796450146`
