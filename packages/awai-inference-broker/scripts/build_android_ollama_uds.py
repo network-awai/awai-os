@@ -97,6 +97,26 @@ def validate_caller_pin_spec(profile: str, raw_spec: str) -> tuple[bool, dict[st
     return True, parsed
 
 
+def validate_provider_host_pin(
+    profile: str, caller_pins: str, provider_host_pin: str
+) -> tuple[bool, dict[str, str] | str]:
+    """Require ProviderHost to be present with its own exact current-certificate pin."""
+    ok, parsed_or_err = validate_caller_pin_spec(profile, caller_pins)
+    if not ok:
+        return False, parsed_or_err
+    assert isinstance(parsed_or_err, dict)
+    pin_ok, pin_or_reason = validate_signer_pin(profile, provider_host_pin)
+    if not pin_ok:
+        return False, pin_or_reason
+    assert isinstance(pin_or_reason, str)
+    expected = parsed_or_err.get("network.awai.providerhost")
+    if expected is None:
+        return False, "providerhost-pin-missing"
+    if expected != pin_or_reason:
+        return False, "providerhost-pin-mismatch"
+    return True, parsed_or_err
+
+
 def sha256_file(path: pathlib.Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:
@@ -323,7 +343,13 @@ def build_unsigned_broker_apk(
     if not ok:
         raise ValueError(f"caller pin spec refused fail-closed ({profile}): {parsed_or_err}")
     assert isinstance(parsed_or_err, dict)
+    ok, provider_detail = validate_provider_host_pin(
+        profile, caller_pin_spec, parsed_or_err.get("network.awai.providerhost", "")
+    )
+    if not ok:
+        raise ValueError(f"ProviderHost pin refused fail-closed ({profile}): {provider_detail}")
     canonical_spec = ",".join(f"{pkg}={pin}" for pkg, pin in sorted(parsed_or_err.items()))
+    provider_host_pin = parsed_or_err.get("network.awai.providerhost", "")
     distinct_upper_pins = sorted({pin.upper() for pin in parsed_or_err.values()})
 
     abi_dir = jni_libs_dir / "arm64-v8a"
@@ -372,6 +398,7 @@ import network.awai.inference.broker.SignerPinConfig;
 public final class BrokerBuildConfig {{
     public static final SignerPinConfig.BuildProfile BUILD_PROFILE = {profile_enum};
     public static final String ALLOWED_CALLER_PIN_SPEC = "{canonical_spec}";
+    public static final String PROVIDER_HOST_SIGNER_SHA256 = "{provider_host_pin}";
     private BrokerBuildConfig() {{}}
     public static InferenceBrokerEngine createCustomEngineOrNull(AwaiInferenceBrokerService service) {{
         return null;
@@ -506,6 +533,7 @@ def main():
     parser.add_argument("--profile", default="release", choices=("dev-qa", "release"))
     parser.add_argument("--signer-sha256", default=None, help="Certificate SHA-256 pin (or AWAI_RELEASE_SIGNER_SHA256 env)")
     parser.add_argument("--caller-pins", default=None, help="Independent-signer allowlist CSV package=sha256[,...] (or AWAI_BROKER_ALLOWED_CALLER_PINS env)")
+    parser.add_argument("--providerhost-pin", default=None, help="Required network.awai.providerhost current-certificate SHA-256 (or AWAI_PROVIDERHOST_SIGNER_SHA256 env)")
     parser.add_argument("--build-unsigned-broker-apk", type=pathlib.Path, default=None,
                         help="Build an UNSIGNED Broker release candidate APK with bundled arm64 Ollama binaries")
     parser.add_argument("--jni-libs-dir", type=pathlib.Path, default=None,
@@ -516,7 +544,14 @@ def main():
 
     if args.validate_pin:
         if args.caller_pins is not None:
-            ok, detail = validate_caller_pin_spec(args.profile, args.caller_pins)
+            provider_host_pin = (
+                args.providerhost_pin
+                if args.providerhost_pin is not None
+                else os.environ.get("AWAI_PROVIDERHOST_SIGNER_SHA256", "")
+            )
+            ok, detail = validate_provider_host_pin(
+                args.profile, args.caller_pins, provider_host_pin
+            )
             if ok:
                 assert isinstance(detail, dict)
                 print(f"PASS: caller pin spec valid for profile={args.profile} packages={sorted(detail.keys())}")
@@ -537,10 +572,17 @@ def main():
             if args.caller_pins is not None
             else os.environ.get("AWAI_BROKER_ALLOWED_CALLER_PINS", "")
         )
-        ok, detail = validate_caller_pin_spec(args.profile, caller_spec)
+        provider_host_pin = (
+            args.providerhost_pin
+            if args.providerhost_pin is not None
+            else os.environ.get("AWAI_PROVIDERHOST_SIGNER_SHA256", "")
+        )
+        ok, detail = validate_provider_host_pin(args.profile, caller_spec, provider_host_pin)
         if not ok:
             print(f"FAIL: unsigned broker APK refused fail-closed for profile={args.profile} reason={detail}", file=sys.stderr)
             return 1
+        assert isinstance(detail, dict)
+        caller_spec = ",".join(f"{pkg}={pin}" for pkg, pin in sorted(detail.items()))
         if not args.jni_libs_dir:
             print("FAIL: --build-unsigned-broker-apk requires --jni-libs-dir", file=sys.stderr)
             return 1

@@ -993,6 +993,37 @@ public final class InferenceBrokerTest {
         check("pin-10: per-package CSV pin spec fails closed if ANY entry uses dev-QA pin in RELEASE",
                 badSpec.isFailClosed() && "release-pin-dev-qa-forbidden".equals(badSpec.getRefusalReason()),
                 badSpec.getRefusalReason());
+
+        SignerPinConfig providerMissing = SignerPinConfig.forProviderHostSpec(
+                SignerPinConfig.BuildProfile.RELEASE,
+                "network.awai.murakumo=" + prodPin, prodPin);
+        SignerPinConfig providerMismatch = SignerPinConfig.forProviderHostSpec(
+                SignerPinConfig.BuildProfile.RELEASE,
+                "network.awai.murakumo=" + prodPin + ",network.awai.providerhost=" + prodPin,
+                drivePin);
+        SignerPinConfig providerInvalid = SignerPinConfig.forProviderHostSpec(
+                SignerPinConfig.BuildProfile.RELEASE,
+                "network.awai.providerhost=" + prodPin, "");
+        SignerPinConfig providerValid = SignerPinConfig.forProviderHostSpec(
+                SignerPinConfig.BuildProfile.RELEASE,
+                "network.awai.murakumo=" + prodPin + ",network.awai.providerhost=" + prodPin,
+                prodPin);
+        InferenceBrokerPolicy providerPolicy = InferenceBrokerPolicy.builder()
+                .allowSigners(providerValid).build();
+        check("pin-11: providerhost pin contract refuses missing/mismatched/empty pins and accepts exact package+cert while retaining existing allowlist",
+                providerMissing.isFailClosed()
+                        && "providerhost-pin-missing".equals(providerMissing.getRefusalReason())
+                        && providerMismatch.isFailClosed()
+                        && "providerhost-pin-mismatch".equals(providerMismatch.getRefusalReason())
+                        && providerInvalid.isFailClosed()
+                        && providerValid != null && !providerValid.isFailClosed()
+                        && providerPolicy.isAuthorizedCaller(new CallerIdentity(
+                                UID_MURAKUMO, "network.awai.providerhost", prodPin))
+                        && providerPolicy.isAuthorizedCaller(new CallerIdentity(
+                                UID_MURAKUMO, "network.awai.murakumo", prodPin))
+                        && !providerPolicy.isAuthorizedCaller(new CallerIdentity(
+                                UID_MURAKUMO, "network.awai.providerhost", drivePin)),
+                "providerhost pin contract did not fail closed or retain allowlist");
     }
 
     private static void testIndependentSignerMutualAuthAndInvalidation() {

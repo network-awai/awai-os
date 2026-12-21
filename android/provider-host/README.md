@@ -8,7 +8,7 @@ package.
 ## Boundary
 
 - `AndroidManifest.xml` declares `INTERNET`, `FOREGROUND_SERVICE`,
-  `FOREGROUND_SERVICE_DATA_SYNC`, and `network.awai.permission.LOCAL_INFERENCE` only.
+  `FOREGROUND_SERVICE_DATA_SYNC`, and `network.awai.permission.INFERENCE_BROKER` only.
 - The host is fixed to `https://mailbox.awai.network`. `network_security_config.xml`
   refuses cleartext and limits the domain to that mailbox host. There is no remote
   inference endpoint or model download in this package.
@@ -39,25 +39,34 @@ package.
   bridge only `post!`, `subscribe!`, `infer`, `sign`, and `did` callbacks; signer and seal
   key material remain explicitly injected.
 
-The local-inference adapter does not directly open Murakumo's Activity or bind its Binder
-broker. `network.awai.providerhost` is not in Murakumo's signature-matched caller allowlist,
-and the checked-in Binder broker policy is fail-closed with an empty caller allowlist. The
-native `Boundary` therefore remains an explicit build/device prerequisite: bind it to the
-existing local `packages/awai-inference` Activity contract or to the independently signed
-broker client, pin `network.awai.providerhost` by package and current signing-certificate
-SHA-256 in that selected provider policy, and qualify that exact device build. No remote
-endpoint is accepted as a substitute.
+The native local-inference boundary is the existing independently signed Binder broker, not
+Murakumo's same-signature Activity allowlist. `AndroidBrokerBoundary` reuses
+`packages/awai-inference-broker`'s `AwaiInferenceBrokerClient` directly. That client verifies
+the broker package and current APK signer SHA-256 before bind and on connect, rejects past and
+multi-signer certificates, and invalidates consent state on disconnect or package change.
+`ProviderHostInferenceActivity` launches the broker-owned person-tap consent Activity directly
+through a broker-verified explicit intent, because the broker binds its single-use grant to
+its OS-attested calling package. `ProviderHostInferenceActivity` is non-exported, keeps prompts in
+memory, refuses before generation without an explicit consent grant, and makes at most one
+broker generation call with fixed error codes. `MurakumoLocalInference` validates prompt,
+token, output, engine, and session bounds around that boundary. There is no remote fallback.
+
+The checked-in `ProviderHostBuildConfig` is fail-closed with an empty broker certificate pin.
+`android/provider-host/build.py` requires a 64-hex current broker certificate SHA-256 and
+generates the build config only inside `.agent-output/provider-host/stage/`; a missing or
+malformed pin stops the build. The broker's `BrokerBuildConfig.PROVIDER_HOST_SIGNER_SHA256`
+and `SignerPinConfig.forProviderHostSpec` require the exact `network.awai.providerhost` package
+pin alongside the existing caller allowlist. Existing Rodo/Karute/Murakumo entries are not
+widened or changed. No private key or keystore identifier is stored in either config.
 
 ## Build and checks
 
 ```bash
-python3 android/provider-host/build.py
+python3 android/provider-host/build.py --broker-signer-sha256 <64-hex-current-broker-cert>
 mkdir -p .agent-output/provider-host/test-classes
 javac --release 8 -encoding UTF-8 -d .agent-output/provider-host/test-classes \
-  android/provider-host/src/network/awai/providerhost/ProviderHostConfig.java \
-  android/provider-host/src/network/awai/providerhost/ProviderHostPorts.java \
-  android/provider-host/src/network/awai/providerhost/ProviderMailboxTransport.java \
-  android/provider-host/src/network/awai/providerhost/MurakumoLocalInference.java \
+  packages/awai-inference-broker/android/src/network/awai/inference/broker/{BrokerJson,BrokerTrustState,CallerIdentity,InferenceError,InferenceErrorCode,InferenceOperation,InferenceRequest,InferenceResponse,SignerPinConfig,SigningCertValidator}.java \
+  android/provider-host/src/network/awai/providerhost/{ProviderHostConfig,ProviderHostPorts,ProviderMailboxTransport,MurakumoBrokerBoundary,MurakumoLocalInference}.java \
   android/provider-host/test/HostAdapterTest.java
 java -cp .agent-output/provider-host/test-classes network.awai.providerhost.HostAdapterTest
 python3 -m unittest -v android/provider-host/test/contract_test.py
@@ -72,12 +81,12 @@ nbb -cp src:host:test/host test/host/adapter_test.cljs
 The build script uses installed SDK build tools and signs a debug APK under
 `.agent-output/provider-host/`; it never installs, connects to a device, or deploys.
 Host/static and pure-JVM tests prove the package boundary, adapter limits, cancellation,
-and injected seams only.
+caller/pin contract, exact-once local generation, fixed refusal codes, and injected seams.
+The Android source also compiles against the broker AIDL and Android 37 SDK without an install.
 
 ## Open real-device gates
 
 No claim is made for Android Keystore hardware backing, a non-exportable P-256 node key,
-the native Murakumo Activity/Binder `Boundary` binding, real HTTPS mailbox connectivity,
-foreground notification acceptance, a visible consent tap by a person, Cuttlefish/device
-installation, or end-to-end receipt delivery. Those require a later device-qualified
-implementation and acceptance run.
+real HTTPS mailbox connectivity, foreground notification acceptance, a visible consent tap by
+a person, Cuttlefish/physical-device installation, negative device controls, or end-to-end
+receipt delivery. Those require a later device-qualified implementation and acceptance run.

@@ -20,6 +20,9 @@ import java.util.Set;
  *   for broker allowlists, while allowing dev-QA debug keystores during local emulator verification.
  */
 public final class SignerPinConfig {
+    /** The only host allowed to use the provider-local inference boundary. */
+    public static final String PROVIDER_HOST_PACKAGE = "network.awai.providerhost";
+
     public enum BuildProfile {
         DEV_QA,
         RELEASE;
@@ -201,6 +204,34 @@ public final class SignerPinConfig {
             frozen.put(e.getKey(), Collections.unmodifiableSet(new HashSet<>(e.getValue())));
         }
         return new SignerPinConfig(effective, frozen, "", false, "");
+    }
+
+    /**
+     * ProviderHost is an independently signed caller of the broker, not a member of the
+     * Murakumo same-signature Activity allowlist. Its package and current-certificate SHA-256
+     * pin are mandatory for a provider-host broker build. A missing, malformed, placeholder,
+     * dev-QA-in-release, or mismatched ProviderHost pin makes the whole policy fail closed.
+     */
+    public static SignerPinConfig forProviderHostSpec(
+            BuildProfile profile, String callerPinSpec, String providerHostSignerSha256) {
+        BuildProfile effective = profile == null ? BuildProfile.RELEASE : profile;
+        SignerPinConfig parsed = fromPackagePinSpec(effective, callerPinSpec);
+        if (parsed.isFailClosed()) {
+            return parsed;
+        }
+        String pinError = validatePinForProfile(effective, providerHostSignerSha256);
+        if (pinError != null) {
+            return failClosed(effective, pinError);
+        }
+        Set<String> providerPins = parsed.getAllowedCallerPins().get(PROVIDER_HOST_PACKAGE);
+        if (providerPins == null || providerPins.isEmpty()) {
+            return failClosed(effective, "providerhost-pin-missing");
+        }
+        String expected = normalizeSha256(providerHostSignerSha256);
+        if (providerPins.size() != 1 || !providerPins.contains(expected)) {
+            return failClosed(effective, "providerhost-pin-mismatch");
+        }
+        return parsed;
     }
 
     private static SignerPinConfig failClosed(BuildProfile profile, String reason) {

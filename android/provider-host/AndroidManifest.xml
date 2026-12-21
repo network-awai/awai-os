@@ -10,9 +10,15 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <uses-permission android:name="network.awai.permission.LOCAL_INFERENCE" />
+    <uses-permission android:name="network.awai.permission.INFERENCE_BROKER" />
     <queries>
-        <package android:name="network.awai.murakumo" />
+        <package android:name="network.awai.inference.broker" />
+        <intent>
+            <action android:name="network.awai.inference.broker.ACTION_BIND" />
+        </intent>
+        <intent>
+            <action android:name="network.awai.inference.broker.ACTION_REQUEST_CONSENT" />
+        </intent>
     </queries>
     <application
         android:allowBackup="false"
@@ -29,6 +35,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".ProviderHostInferenceActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.Dialog.Alert" />
         <service
             android:name=".ProviderForegroundService"
             android:exported="false"
