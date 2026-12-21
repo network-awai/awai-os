@@ -1,4 +1,4 @@
-// AWAI-4094 publisher records. Home is delegated-sign.py's home-apk,
+// AWAI-4094 publisher records. Home uses the delegated signer's home-apk key,
 // Store is the APK publisher (not the repository), and both IPC endpoints share a key.
 const ipc = "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4";
 export const publishers = {
