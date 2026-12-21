@@ -59,6 +59,8 @@ export const DEVICE_PROCEDURE_NAMES = [
   "nvme-handoff-readback",
   "home-role",
   "overlay-list",
+  "package-inventory",
+  "package-details",
   "agent-access-lease-overlay",
   "accessibility-state",
   "record-audio-state",

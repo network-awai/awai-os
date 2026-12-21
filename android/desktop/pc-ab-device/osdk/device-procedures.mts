@@ -254,6 +254,27 @@ export const PROCEDURES: Record<string, Procedure> = {
     purpose: "List installed Runtime Resource Overlays (cmd overlay list) for AWAI-3595 wagara icon overlay verification",
     steps: (_p, t) => [adbS(t, "shell", "cmd", "overlay", "list")],
   },
+  "package-inventory": {
+    effect: "read-only", targets: ANY_ADB,
+    purpose: "List installed third-party, AudioFX, network.awai.*, and network.itonami.* packages with APK paths",
+    steps: (_p, t) => [
+      adbS(t, "shell", "pm", "list", "packages", "-f", "-3"),
+      adbS(t, "shell", "pm", "list", "packages", "-f", "audiofx"),
+      adbS(t, "shell", "pm", "list", "packages", "-f", "network.awai"),
+      adbS(t, "shell", "pm", "list", "packages", "-f", "network.itonami"),
+    ],
+  },
+  "package-details": {
+    effect: "read-only", targets: ANY_ADB,
+    purpose: "Read dumpsys package details for one allowlisted Awai, Itonami, AudioFX, or DocumentsUI package",
+    params: {
+      package: {
+        re: /^(?:(?:network|app|com|jp|io|ai)\.(?:awai|itonami)\.[a-z0-9._-]+|org\.lineageos\.audiofx|com\.android\.documentsui)$/,
+        required: true,
+      },
+    },
+    steps: (p, t) => [adbS(t, "shell", "dumpsys", "package", p.package)],
+  },
   "agent-access-lease-overlay": {
     effect: "read-only", targets: ANY_ADB, purpose: "Agent access LeaseOverlayService state (no keys, codes or addresses)",
     steps: (_p, t) => [adbS(t, "shell", "dumpsys", "activity", "service", "network.awai.agentaccess/.LeaseOverlayService")],

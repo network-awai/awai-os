@@ -86,7 +86,7 @@ export const RE = {
 };
 
 /** An APK entry of a target-files tree that stage-target-files may replace. */
-export const APK_ENTRY = /^(SYSTEM(?:\/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)\/(app|priv-app)\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.apk$/;
+export const APK_ENTRY = /^(SYSTEM(?:\/(?:system_ext|product))?|SYSTEM_EXT|PRODUCT|VENDOR)\/(app|priv-app)\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.apk$/;
 /** An etc XML entry of a target-files tree that stage-target-files may install or replace. */
 export const ETC_ENTRY = /^(SYSTEM(?:\/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)\/etc\/(permissions|sysconfig|default-permissions)\/[A-Za-z0-9._-]+\.xml$/;
 /** An RRO overlay APK entry of a target-files tree that stage-target-files may install or replace. */
@@ -541,7 +541,7 @@ except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
  */
 export const STAGE_TARGET_FILES_STEP = PRELUDE_PY + String.raw`
 import stat
-ENTRY = r"(SYSTEM(?:/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)/(app|priv-app)/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.apk"
+ENTRY = r"(SYSTEM(?:/(?:system_ext|product))?|SYSTEM_EXT|PRODUCT|VENDOR)/(app|priv-app)/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.apk"
 ETC_ENTRY = r"(SYSTEM(?:/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)/etc/(permissions|sysconfig|default-permissions)/[A-Za-z0-9._-]+\.xml"
 OVERLAY_ENTRY = r"(SYSTEM/product|PRODUCT|VENDOR)/overlay/[A-Za-z0-9._-]+\.apk"
 FRAMEWORK_ENTRY = r"SYSTEM/framework/(?:services\.jar(?:\.prof)?(?:\.fsv_meta)?|oat/x86_64/services\.(?:art|odex|vdex)(?:\.fsv_meta)?)"
