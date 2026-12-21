@@ -44,7 +44,7 @@ export const DEVICE_ACTION_NAMES = [
   "uninstall-updater-update",
 ];
 /** The read-only Functions. */
-export const DEVICE_FUNCTION_NAMES = ["device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns", "updater-jobs", "updater-ui", "boot-reports", "agent-access-state"];
+export const DEVICE_FUNCTION_NAMES = ["device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns", "updater-jobs", "updater-ui", "boot-reports", "agent-access-state", "screen-nav-state"];
 
 /**
  * The named device procedures (device-procedures.mts, codex:osdk-device-ops): runbook and README device steps as one

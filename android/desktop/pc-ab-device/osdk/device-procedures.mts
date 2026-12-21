@@ -215,10 +215,12 @@ export const PROCEDURES: Record<string, Procedure> = {
     ],
   },
   "home-role": {
-    effect: "read-only", targets: ANY_ADB, purpose: "Which activity resolves HOME and who holds android.app.role.HOME (must be network.awai.home)",
+    effect: "read-only", targets: ANY_ADB, purpose: "Which activity resolves HOME, all HOME candidates, network.awai.home package path, and who holds android.app.role.HOME (fresh /data gets network.awai.home; upgraded units may retain com.android.launcher3 while MAIN/HOME resolves network.awai.home)",
     steps: (_p, t) => [
       adbS(t, "shell", "cmd", "package", "resolve-activity", "--brief", "-c", "android.intent.category.HOME", "-a", "android.intent.action.MAIN"),
       adbS(t, "shell", "cmd", "role", "get-role-holders", "--user", "0", "android.app.role.HOME"),
+      adbS(t, "shell", "cmd", "package", "query-activities", "--brief", "-c", "android.intent.category.HOME", "-a", "android.intent.action.MAIN"),
+      adbS(t, "shell", "pm", "path", "network.awai.home"),
     ],
   },
   "agent-access-lease-overlay": {
