@@ -215,6 +215,7 @@ export type ActionParams = {
   triggerKey?: string;
   allowEnrollController?: boolean; controllerId?: string; keyFingerprintSha256?: string; expiresHours?: number;
   packageName?: string;
+  cometTarget?: string;
 };
 
 type Spec = {
@@ -414,7 +415,8 @@ export function receiptDigest(action: DeviceActionName, runId: string, f: Device
 /** Comet checks: the device is the one Comet Q is wired to, and every key / text / credential is in the procedure. */
 function cometProblems(action: string, spec: Spec, f: DeviceFacts, p: ActionParams): string[] {
   const out: string[] = [];
-  if (f.deviceId !== COMET_Q.targetDeviceId) out.push(`comet-target-mismatch:${f.deviceId}`);
+  const target = p.cometTarget ?? COMET_Q.targetDeviceId;
+  if (!RE.id.test(target) || f.deviceId !== target) out.push(`comet-target-mismatch:${f.deviceId}`);
   const procedure = spec.comet === "procedure" ? action : p.procedure ?? "";
   if (!COMET_PROCEDURES[procedure]) out.push(`unknown-procedure:${procedure}`);
   if (spec.comet === "key") {
@@ -474,6 +476,7 @@ export function validateAction(
   if (spec.needs.length && !spec.needs.some((k) => paths.available.includes(k))) reasons.push(`no-control-path:${spec.needs.join("|")}`);
   if (spec.effect === "state-changing" && !spec.comet && !spec.adb && action !== "enroll-controller" && action !== "forget-enrolled-controller" && !fresh(f.readbackAt, now)) reasons.push("stale-or-missing-readback");
   if (spec.comet) reasons.push(...cometProblems(action, spec, f, params));
+  else if (params.cometTarget !== undefined) reasons.push("comet-target-not-allowed");
   if (spec.adb) reasons.push(...adbProblems(spec, f, params));
   if (action === "updater-install" && !(Number.isSafeInteger(params.expectBytes) && Number(params.expectBytes) > 0)) reasons.push("expect-bytes-required");
   if (params.expectBytes !== undefined && action !== "updater-install") reasons.push("expect-bytes-not-allowed");
@@ -2459,13 +2462,15 @@ const snapFile = (ctx: DeviceOpsContext, runId: string, tag: string) =>
   `${ctx.evidenceDir ?? "/tmp/awai-device-ops-evidence"}/${runId}.${tag}.jpg`;
 
 /** Function comet-info: Comet reachable, HID online, keyboard online; records the comet-hid observation. */
-export async function cometInfo(ctx: DeviceOpsContext, deviceId: string, record = true) {
+export async function cometInfo(ctx: DeviceOpsContext, deviceId: string, record = true, cometTarget?: string) {
+  if (cometTarget !== undefined && !RE.id.test(cometTarget)) throw new FleetError("INVALID_ARGUMENT", "--comet-target");
+  const target = cometTarget ?? COMET_Q.targetDeviceId;
   const info = cometOf(ctx).info();
   const ok = info.reachable && info.hidOnline && info.keyboardOnline;
-  if (record && deviceId === COMET_Q.targetDeviceId) {
+  if (record && deviceId === target && ctx.writer.journal.objects().get("ControlPath")?.has(`${deviceId}.comet-hid`)) {
     await act(ctx.writer, "update-control-path", { pathId: `${deviceId}.comet-hid`, availability: ok ? "confirmed" : "unavailable", evidence: "observed", endpoint: COMET_Q.host, observedAt: nowOf(ctx) });
   }
-  return { ...info, deviceId, target: COMET_Q.targetDeviceId, keyboard: COMET_Q.keyboard, mouse: COMET_Q.mouse, atx: COMET_Q.atx };
+  return { ...info, deviceId, target, keyboard: COMET_Q.keyboard, mouse: COMET_Q.mouse, atx: COMET_Q.atx };
 }
 
 /** Function comet-snapshot: one frame of the target's screen, saved to a file; returns its path and SHA-256. */
@@ -3566,11 +3571,17 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
       if (flags["key-fingerprint-sha256"] !== undefined) params.keyFingerprintSha256 = flags["key-fingerprint-sha256"];
       if (flags["expires-hours"] !== undefined) params.expiresHours = /^\d{1,4}$/.test(flags["expires-hours"]) ? Number(flags["expires-hours"]) : -1;
       if (flags.package !== undefined) params.packageName = flags.package;
+      if (flags["comet-target"] !== undefined) params.cometTarget = flags["comet-target"];
       return validate(ctx, id(flags.action, "--action"), id(flags.device, "--device"), { issueKey: flags.issue, runId: flags.run, params });
     }
     case "execute": return execute(ctx, id(flags.run, "--run"), String(flags.receipt ?? ""), String(flags.approval ?? ""));
     case "human-next": return humanNext(ctx, id(flags.run, "--run"), liveSignals(ctx));
-    case "seed": return seed(writer, JSON.parse(readFileSync(new URL("./device-ops.json", import.meta.url), "utf8")).devices);
+    case "seed": {
+      const file = flags.file !== undefined
+        ? (() => { if (!RE.absFile.test(flags.file)) throw new FleetError("INVALID_ARGUMENT", "--file"); return flags.file; })()
+        : new URL("./device-ops.json", import.meta.url);
+      return seed(writer, JSON.parse(readFileSync(file, "utf8")).devices);
+    }
     case "function": {
       const name = positional[0];
       if (name === "ship-os-assess") return shipOsAssess(JSON.parse(readFileSync(String(flags.in), "utf8")));
@@ -3578,7 +3589,7 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
       if (name === "device-state") return deviceState(writer, deviceId);
       if (name === "control-paths-available") return controlPathsAvailable(factsOf(writer, deviceId).controlPaths, nowOf(ctx));
       if (name === "fleet-server-events") return fleetServerEvents(ctx.runner, factsOf(writer, deviceId).unitId);
-      if (name === "comet-info") return cometInfo(ctx, deviceId);
+      if (name === "comet-info") return cometInfo(ctx, deviceId, true, flags["comet-target"]);
       if (name === "comet-snapshot") return cometSnapshot(ctx, deviceId);
       if (name === "user-state") return userState(ctx, factsOf(writer, deviceId));
       if (name === "window-state") return windowState(ctx, factsOf(writer, deviceId));
