@@ -1,6 +1,7 @@
 // Customer OTA feed index (audit copy: indexes/customer-indexes.json).
 // Owner approvals: orca:item:1422#e24673 (2026-12-21, build 1796450145),
-//                  orca:item:1447#e24992 (2026-12-21, build 1796450146).
+//                  orca:item:1447#e24992 (2026-12-21, build 1796450146),
+//                  orca:item:1473#e25388 (2026-12-21, build 1796450147).
 export const CUSTOMER_INDEXES = {
   "Generic_x86_64/1796450143": [
     {
@@ -42,5 +43,25 @@ export const CUSTOMER_INDEXES = {
       "version": "24.0"
     }
   ],
-  "Generic_x86_64/1796450146": []
+  "Generic_x86_64/1796450146": [
+    {
+      "awai_manifest": "ewogICJzY2hlbWEiOiAiYXdhaS5vcy5yZWxlYXNlLW1hbmlmZXN0LnYxIiwKICAia2luZCI6ICJwYy1hYi1vdGEiLAogICJ0YXJnZXQiOiAicGMteDg2XzY0IiwKICAia2V5SWQiOiAicmVsZWFzZS0yMDI2LTEyIiwKICAic291cmNlUmV2aXNpb24iOiAiZmIxYzgzYzA2OGQzY2Y5ODQ1ZDQ5Njk5N2ZlY2U0NWI5NjhkMjRjMyIsCiAgImZpbGVzIjogewogICAgIjNiMDg0NWQ0MjgzMTgyY2UwNmNlNzY0ZjE1MTEzMTU3N2Q2YjI4NGIyYWVlYTI5MmI0ZGQzOGUzY2M4ZmEwMTQuemlwIjogewogICAgICAiYnl0ZXMiOiAxMzE5MDAwNDc5LAogICAgICAic2hhMjU2IjogIjNiMDg0NWQ0MjgzMTgyY2UwNmNlNzY0ZjE1MTEzMTU3N2Q2YjI4NGIyYWVlYTI5MmI0ZGQzOGUzY2M4ZmEwMTQiCiAgICB9CiAgfSwKICAicG9saWN5IjogewogICAgImRlZmVySG91cnMiOiAxNjgKICB9Cn0K",
+      "awai_manifest_signature": "IT16kfDYjvWXdh/m1Pq+ByRT+ykghBlBUiqg26U1ByXwgw7vMq29Z45wMYpTwQN7RZ06RlZRxByCM9WqTtJWDQ==",
+      "datetime": 1796450147,
+      "files": [
+        {
+          "filename": "3b0845d4283182ce06ce764f151131577d6b284b2aeea292b4dd38e3cc8fa014.zip",
+          "os_patch_level": "2026-11-01",
+          "os_sdk_level": 37,
+          "ota_property_files": "payload_metadata.bin:4707:60253,payload.bin:4707:1318991499,payload_properties.txt:1318996264:155,apex_info.pb:2086:1894,care_map.pb:4027:633,metadata:69:711,metadata.pb:848:1190                        ",
+          "sha256": "3b0845d4283182ce06ce764f151131577d6b284b2aeea292b4dd38e3cc8fa014",
+          "size": 1319000479,
+          "url": "https://github.com/network-awai/awai-os/releases/download/awai-meiji-7735hs-1796450147-os-ota/3b0845d4283182ce06ce764f151131577d6b284b2aeea292b4dd38e3cc8fa014.zip"
+        }
+      ],
+      "type": "UNOFFICIAL",
+      "version": "24.0"
+    }
+  ],
+  "Generic_x86_64/1796450147": []
 };
