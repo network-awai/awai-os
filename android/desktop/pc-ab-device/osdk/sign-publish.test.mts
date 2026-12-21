@@ -473,10 +473,11 @@ test("boot gate: an OTA offer needs a VM boot of its target-files that reached b
   assert.ok(!withdraw.reasons.some((r) => r.includes("boot")), withdraw.reasons.join());
 });
 
-test("unshippable builds: 1796450140 to 1796450142 get no manifest, asset or offer (AWAI-4332)", () => {
-  for (const b of ["1796450140", "1796450141", "1796450142"]) assert.deepEqual(unshippableReasons(b), [`build-unshippable:${b}`]);
+test("unshippable builds: 1796450140-1796450142 and 1796450144 get no manifest, asset or offer (AWAI-4332)", () => {
+  for (const b of ["1796450140", "1796450141", "1796450142", "1796450144"]) assert.deepEqual(unshippableReasons(b), [`build-unshippable:${b}`]);
   assert.deepEqual(unshippableReasons("1796450138"), []);
   assert.deepEqual(unshippableReasons("1796450143"), []);
+  assert.deepEqual(unshippableReasons("1796450145"), []);
   assert.deepEqual(unshippableReasons(undefined), []);
 });
 
@@ -513,13 +514,13 @@ test("validateOtaPolicy and make-ota-manifest enforce policy schema and minimumB
 
   const okPolicy = join(dir, "ok.json");
   writeFileSync(okPolicy, JSON.stringify({ minimumBuild: "1796450140", deadline: "2027-01-31T00:00:00Z", mandatory: true, deferHours: 48 }));
-  assert.deepEqual(validateOtaPolicy(okPolicy, "1796450144"), {
+  assert.deepEqual(validateOtaPolicy(okPolicy, "1796450145"), {
     reasons: [],
     policy: { minimumBuild: "1796450140", deadline: "2027-01-31T00:00:00Z", mandatory: true, deferHours: 48 },
   });
 
   const out = join(dir, "ota-manifest.json");
-  const v = await validate(ctx, "make-ota-manifest", { asset, revision: rev, out, build: "1796450144", policy: okPolicy });
+  const v = await validate(ctx, "make-ota-manifest", { asset, revision: rev, out, build: "1796450145", policy: okPolicy });
   assert.equal(v.decision, "allow-validate-only", v.reasons.join());
   const r = await execute(ctx, v.runId, v.receipt);
   assert.equal(r.state, "done", r.summary);
@@ -528,16 +529,16 @@ test("validateOtaPolicy and make-ota-manifest enforce policy schema and minimumB
   });
 
   const badCases: Array<[string, string, RegExp]> = [
-    ["{not json", "1796450144", /policy-not-json/],
-    [JSON.stringify([]), "1796450144", /policy-not-object/],
-    [JSON.stringify({}), "1796450144", /policy-empty/],
-    [JSON.stringify({ forceReboot: true }), "1796450144", /policy-unknown-field:forceReboot/],
-    [JSON.stringify({ minimumBuild: 123 }), "1796450144", /policy-minimum-build-invalid/],
-    [JSON.stringify({ minimumBuild: "1796450145" }), "1796450144", /policy-minimum-build-above-target:1796450145>1796450144/],
-    [JSON.stringify({ deadline: "2027-02-30T00:00:00Z" }), "1796450144", /policy-deadline-invalid/],
-    [JSON.stringify({ mandatory: "yes" }), "1796450144", /policy-mandatory-invalid/],
-    [JSON.stringify({ deferHours: 0 }), "1796450144", /policy-defer-hours-invalid/],
-    [JSON.stringify({ deferHours: 721 }), "1796450144", /policy-defer-hours-invalid/],
+    ["{not json", "1796450145", /policy-not-json/],
+    [JSON.stringify([]), "1796450145", /policy-not-object/],
+    [JSON.stringify({}), "1796450145", /policy-empty/],
+    [JSON.stringify({ forceReboot: true }), "1796450145", /policy-unknown-field:forceReboot/],
+    [JSON.stringify({ minimumBuild: 123 }), "1796450145", /policy-minimum-build-invalid/],
+    [JSON.stringify({ minimumBuild: "1796450146" }), "1796450145", /policy-minimum-build-above-target:1796450146>1796450145/],
+    [JSON.stringify({ deadline: "2027-02-30T00:00:00Z" }), "1796450145", /policy-deadline-invalid/],
+    [JSON.stringify({ mandatory: "yes" }), "1796450145", /policy-mandatory-invalid/],
+    [JSON.stringify({ deferHours: 0 }), "1796450145", /policy-defer-hours-invalid/],
+    [JSON.stringify({ deferHours: 721 }), "1796450145", /policy-defer-hours-invalid/],
   ];
   for (const [i, [raw, build, pattern]] of badCases.entries()) {
     const f = join(dir, `bad-${i}.json`);
@@ -556,7 +557,7 @@ test("manifestVerify and publish-index bind policy and reject minimumBuild > bui
   const sig = join(dir, "ota-manifest.json.sig");
   const stub = join(dir, "stub.bin");
   for (const f of [asset, manifest, sig, stub]) writeFileSync(f, "x");
-  const policy = { minimumBuild: "1796450144", mandatory: true, deferHours: 72 };
+  const policy = { minimumBuild: "1796450145", mandatory: true, deferHours: 72 };
   const sysWithPolicy = (p: Record<string, unknown> | null): Sys => ({
     run(cmd, args, o) {
       if (cmd === process.execPath && args.includes("verify-ota")) {
@@ -581,26 +582,26 @@ test("manifestVerify and publish-index bind policy and reject minimumBuild > bui
     targetFiles: stub, targetSha256: "c".repeat(64),
     sourceTargetFiles: stub, sourceSha256: "d".repeat(64),
     releaseType: "RELEASE", version: "24.0", verifyInputs: "false",
-    artifactUrl: `https://github.com/network-awai/awai-os/releases/download/awai-meiji-7735hs-1796450144-os-ota/${zipSha}.zip`,
+    artifactUrl: `https://github.com/network-awai/awai-os/releases/download/awai-meiji-7735hs-1796450145-os-ota/${zipSha}.zip`,
   };
   const ctx = {
     sys: sysWithPolicy(policy), audit: new Audit(tmp()), repo: REPO_ROOT,
     bootObservations: [{ observationId: "op1.boot1", subject: "vm", targetFilesSha256: "c".repeat(64), bootCompleted: true }],
   };
-  const below = await validate(ctx, "publish-index", { ...baseParams, build: "1796450144", incr: "1796450143" });
+  const below = await validate(ctx, "publish-index", { ...baseParams, build: "1796450145", incr: "1796450143" });
   assert.deepEqual(below.facts.policy, policy);
   assert.equal(below.facts.enforcesMinimumBuild, true);
   assert.ok(!below.reasons.some((reason) => reason.startsWith("policy-minimum-build")));
 
-  const atMin = await validate(ctx, "publish-index", { ...baseParams, build: "1796450144", incr: "1796450144" });
+  const atMin = await validate(ctx, "publish-index", { ...baseParams, build: "1796450145", incr: "1796450145" });
   assert.equal(atMin.facts.enforcesMinimumBuild, false);
 
   const badTarget = await validate(
-    { ...ctx, sys: sysWithPolicy({ minimumBuild: "1796450145", deferHours: 168 }) },
+    { ...ctx, sys: sysWithPolicy({ minimumBuild: "1796450146", deferHours: 168 }) },
     "publish-index",
-    { ...baseParams, build: "1796450144", incr: "1796450143" },
+    { ...baseParams, build: "1796450145", incr: "1796450143" },
   );
-  assert.ok(badTarget.reasons.includes("policy-minimum-build-above-target:1796450145>1796450144"), badTarget.reasons.join());
+  assert.ok(badTarget.reasons.includes("policy-minimum-build-above-target:1796450146>1796450145"), badTarget.reasons.join());
 });
 
 test("updater-feed.check-privapp script spec is a read-only Function taking one existing file (AWAI-4332)", async () => {

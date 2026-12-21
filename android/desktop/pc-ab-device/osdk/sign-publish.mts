@@ -493,15 +493,17 @@ export function bootGateReasons(ctx: Ctx, targetSha256: string): { reasons: stri
 }
 /**
  * Builds that must never get a release manifest, a release asset or a feed offer again (AWAI-4332, coordinator
- * decision 2026-12-19): their Updater requests SCHEDULE_EXACT_ALARM without a privapp allowlist entry, so
- * system_server crash-loops and the unit never finishes booting. Their signatures stay in the chained ledger (ledger
- * lines are never edited); this list is the record that they are unshippable. They may still be an OTA source or be
- * withdrawn.
+ * decision 2026-12-19 / 2026-12-21): 1796450140-1796450142 request SCHEDULE_EXACT_ALARM without a privapp allowlist
+ * entry (system_server crash-loop), and 1796450144 sets defaultToDeviceProtectedStorage + directBootAware on
+ * InitializationProvider so Updater crashes on every start with "Cannot initialize WorkManager in direct boot mode".
+ * Their signatures stay in the chained ledger (ledger lines are never edited); this list is the record that they are
+ * unshippable. They may still be an OTA source or be withdrawn.
  */
 export const UNSHIPPABLE: Record<string, string> = {
   "1796450140": "privapp boot loop (AWAI-4332)",
   "1796450141": "privapp boot loop (AWAI-4332)",
   "1796450142": "privapp boot loop (AWAI-4332)",
+  "1796450144": "Updater WorkManager direct-boot crash (AWAI-4332, AWAI-4296)",
 };
 export const unshippableReasons = (build: string | undefined) => (build && UNSHIPPABLE[build] ? [`build-unshippable:${build}`] : []);
 /** The arguments publish-index.py gets after its path; the guard binding and the run use the same list. */
