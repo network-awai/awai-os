@@ -210,7 +210,7 @@ export function diff(prev: Snapshot | null, next: Snapshot) {
 
 /** Where to look on each kind of host: "depth|glob". Depth 0 is the entry itself. Globs are expanded by the host's shell. */
 export const PROBES: Record<string, string[]> = {
-  mac: ["2|~/github/wt", "2|~/github/workspaces", "0|~/github/*", "0|~/.[!.]*", "0|~/*", "1|~/Library", "1|~/Library/Application Support", "1|~/Library/Caches", "0|~/.gitlibs/libs", "0|~/.gitlibs/_repos", "0|/opt/homebrew"],
+  mac: ["2|~/github/wt", "2|~/github/workspaces", "0|~/github/workspaces/worktree-evidence/*", "0|~/github/workspaces/workspace-cleanup/archive/*", "0|~/github/*", "0|~/.[!.]*", "0|~/*", "1|~/Library", "1|~/Library/Application Support", "1|~/Library/Caches", "0|~/.gitlibs/libs", "0|~/.gitlibs/_repos", "0|/opt/homebrew"],
   extreme: ["2|/Volumes/Extreme SSD"],
   /** Images on the Mac and its external SSD, by glob only: quick, unlike a walk of the whole SSD. */
   macImages: ["i|/Volumes/Extreme SSD/*", "i|/Volumes/Extreme SSD/*/*", "i|/Volumes/Extreme SSD/*/*/*", "i|/Volumes/Extreme SSD/*/*/*/*", "i|~/*", "i|~/*/*", "i|~/github/workspaces/*/*/*", "i|~/github/wt/*/*/*"],
