@@ -115,7 +115,7 @@ test("RELEASE_PATCHES keep WorkManager on CE storage and directBootAware limited
   const dbAdded = dbPatch.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
   assert.ok(!dbAdded.includes("WorkManager.getInstance"), "DirectBootStorage must not initialize WorkManager");
   assert.ok(dbAdded.includes("Configuration.Provider"), "UpdaterApplication must implement Configuration.Provider");
-  assert.ok(dbAdded.includes('android:versionCode="2"'), "Updater manifest must bump versionCode to 2");
+  assert.ok(dbAdded.includes('android:versionCode="3"'), "Updater manifest must bump versionCode to 3");
 });
 
 test("all five standalone plain-JVM Updater checks compile and pass directly from committed patches", (t) => {

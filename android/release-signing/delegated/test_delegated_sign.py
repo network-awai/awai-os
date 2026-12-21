@@ -511,6 +511,15 @@ class ApkSignTest(unittest.TestCase):
         self.assertEqual(entry["artifact_sha256"], sha256(self.apk.read_bytes()).hexdigest())
         self.assertEqual(entry["signature_sha256"], sha256((self.root / "signed.apk").read_bytes()).hexdigest())
         self.assertFalse((self.state / "pending.apk").exists())
+        self.assertEqual(list(self.root.glob(".*pending*")), [])
+
+    def test_apk_stage_failure_does_not_append_ledger_or_leave_pending_files(self):
+        missing_dir = self.root / "does-not-exist" / "signed.apk"
+        with self.assertRaises(FileNotFoundError):
+            signer.sign(self.args(out=missing_dir), now=NOW, key_loader=lambda key: self.key)
+        self.assertEqual(signer.read_ledger(self.state), [])
+        self.assertFalse((self.state / "pending.apk").exists())
+        self.assertFalse(missing_dir.exists())
 
     def test_the_same_apk_is_signed_once(self):
         signer.sign(self.args(), now=NOW, key_loader=lambda key: self.key)
