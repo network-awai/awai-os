@@ -88,15 +88,16 @@ export async function localFactsOf(c: gql.Candidate): Promise<{ dirtyUnique: boo
 /** Fast bounded candidate collection for graphql-audit (Phase 2): no git fetch, no orca ps walk.
  * One active-path probe with a short timeout, then per-worktree rev-parse/symbolic-ref/remote/status at <=5s, concurrency 8. */
 export async function fastWorktreeCandidates(activePaths: ReadonlySet<string>): Promise<gql.Candidate[]> {
-  const roots = [join(HOME, 'github/wt'), join(HOME, 'github/workspaces')];
+  const home = homedir();
+  const roots = [join(home, 'github/wt'), join(home, 'github/workspaces')];
   const dirs: string[] = [];
   for (const root of roots) {
-    try { for (const a of readdirSync(root)) for (const b of readdirSync(join(root, a))) { const p = join(root, a, b); try { if (lstatSync(p).isDirectory()) dirs.push(p); } catch { } } } catch { }
+    try { for (const a of readdirSync(root)) { const aPath = join(root, a); let aDir = false; try { aDir = lstatSync(aPath).isDirectory(); } catch { } if (!aDir) continue; for (const b of readdirSync(aPath)) { const p = join(aPath, b); try { if (lstatSync(p).isDirectory()) dirs.push(p); } catch { } } } } catch { }
   }
   const out: gql.Candidate[] = [];
   await pool(dirs, 8, async (p) => {
     if (ev.isHardProtected(p)) return;
-    if (p === join(HOME, 'github/network-awai/awai-os')) return;
+    if (p === join(home, 'github/network-awai/awai-os')) return;
     if (p.startsWith('/Volumes/')) return;
     if (activePaths.has(p)) { out.push({ path: p, repoSlug: null, branch: '', headOid: '', kind: 'remote', host: 'active' }); return; }
     try { if (!existsSync(join(p, '.git'))) return; } catch { return; }
