@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, linkSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -1178,7 +1178,7 @@ case "$cmd" in
     for p in boot.img vendor_boot.img; do if [ "$(shasum -a 256 "$p" | awk '{print $1}')" != "$(cat "$p.sha")" ]; then echo "digest of $p does not match" >&2; exit 1; fi; done ;;
 esac`,
   });
-  const repoRoot = path.resolve(new URL("../../../..", import.meta.url).pathname);
+  const repoRoot = path.resolve(import.meta.dirname, "../../../..");
   const loadReal = (rels: string[]) => {
     const files: Record<string, string> = {}, filesSha256: Record<string, string> = {};
     for (const rel of rels) {
@@ -1343,10 +1343,10 @@ test("AWAI-4378 apply-source-patches: plan, validation, all 14 profiles, and dir
   assert.ok(agentAccess);
   const packaged = Object.keys(agentAccess.files as Record<string, string>).sort();
   const appRoot = path.resolve(import.meta.dirname, "../agent-access");
-  const appFiles = [
-    ...execFileSync("find", [appRoot, "-type", "f"], { encoding: "utf8" }).trim().split("\n")
-      .map((file) => path.relative(repoRoot, file).replaceAll(path.sep, "/")),
-  ].sort();
+  const appFiles = readdirSync(appRoot, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(repoRoot, path.join(entry.parentPath ?? entry.path, entry.name)).replaceAll(path.sep, "/"))
+    .sort();
   const appRootRel = "android/desktop/pc-ab-device/agent-access/";
   assert.deepEqual(packaged.filter((file) => file.startsWith(appRootRel)), appFiles);
 
