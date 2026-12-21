@@ -78,12 +78,12 @@ Run the host-side scripts with Node from the repository root. Each writes a new
 JSON record and refuses to overwrite an existing one.
 
 1. **Encrypted checkpoint of the current RAM-Live data.**
-   `node android/desktop/persistence/capture-device.mjs 10.77.0.2:5555 <keychain-helper> <new-dir>`
+   `node android/desktop/pc-ab-device/osdk/host-ops.mts plan persistence-capture-device -- 10.77.0.2:5555 <keychain-helper> <new-dir>` (then `run` with its receipt)
    stops the framework, tars `/data` and `/metadata` and encrypts the archive with
    `age` on the device. It then pulls it and checks the digest and authenticated
    decryption through the Keychain helper. Keys and archives are never committed.
 2. **Protected-region witness.**
-   `node android/desktop/persistence/disk-witness.mjs <before.json>` records
+   `node android/desktop/pc-ab-device/osdk/host-ops.mts plan persistence-disk-witness -- <before.json>` (then `run` with its receipt) records
    digests of the GPT head and tail, the ESP and the LUKS header.
    Repeat with `<after.json> <before.json>` after any later step to prove they did not change.
 3. **Read-only audit boot** (`audit` profile) to confirm the NVMe layout without writes.
@@ -91,32 +91,33 @@ JSON record and refuses to overwrite an existing one.
 5. **Restore the checkpoint into the new images.** *Not scripted in this
    repository*: the restore used a one-time rewrap with private keys. Check
    the staged result with
-   `node android/desktop/persistence/verify-staged.mjs <state-before.json> <out.json>`
-   (peer markers and encrypted-file digests only). The restore also writes the
+   `node android/desktop/pc-ab-device/osdk/gates.mts plan persistence-verify-staged -- <state-before.json> <out.json>`,
+   then `run` with its receipt (peer markers and encrypted-file digests only). The restore also writes the
    `restore-complete.v1` marker naming the checkpoint; `verify-images.sh`
    refuses to boot unless it matches the pinned text exactly.
 6. **Build and serve the artifacts.**
-   - Patch iPXE: `node android/desktop/persistence/patch-ipxe.mjs <ipxe.efi> persistent <out.efi>`.
-   - Assemble the initrd as described above. `extract-initrd-input.mjs <initrd> <name> <sha256> <out>`
+   - Patch iPXE: `node android/desktop/pc-ab-device/osdk/host-ops.mts plan persistence-patch-ipxe -- <ipxe.efi> persistent <out.efi>`, then `run` with its receipt.
+   - Assemble the initrd as described above. the `persistence-extract-initrd-input` operation (`-- <initrd> <name> <sha256> <out>`)
      copies exactly one digest-pinned file out of an existing initrd.
-   - Serve: `node android/desktop/persistence/serve-artifacts.mjs <dir> <manifest.json>`
+   - Serve: `node android/desktop/pc-ab-device/osdk/host-ops.mts plan persistence-serve-artifacts -- <dir> <manifest.json>`, then `run`
      (the manifest's `files` object gives `bytes` and `sha256` for each file).
-   - Firmware route: `activate-route.mjs <plan.json> <record.json>` moves the
+   - Firmware route: the `persistence-activate-route` operation (`-- <plan.json> <record.json>`) moves the
      operator's boot-directory symlink to the new directory, keeping the old one.
-     `switch-route.mjs <record.json> <new-dir> <pins.json> <out.json>` changes
+     `persistence-switch-route` (`-- <record.json> <new-dir> <pins.json> <out.json>`) changes
      it again later.
    - *Not scripted here:* assembling the initrd overlay.
 7. **Boot `persistent`.** Before powering on, start
-   `node android/desktop/persistence/collect-boot-log.mjs <log>`. Watch
+   `node android/desktop/pc-ab-device/osdk/host-ops.mts plan persistence-collect-boot-log -- <log>`, then `run` with its receipt. Watch
    `http://10.77.0.2:18092/` for the boot stage.
 8. **Accept.**
-   - `state-audit.mjs 10.77.0.2:5555 <first.json>` records the mounts and the
+   - The `persistence-state-audit` gate with `-- 10.77.0.2:5555 <first.json>`
+     (`gates.mts plan`, then `run` with its receipt) records the mounts and the
      preview apps' peer identities and WNFS file digests.
-   - Reboot, then run `state-audit.mjs 10.77.0.2:5555 <second.json> <first.json>`.
+   - Reboot, then run the same gate with `-- 10.77.0.2:5555 <second.json> <first.json>`.
      It requires a new boot ID, persistent ext4 `/data` and `/metadata`, and
      unchanged identities and files.
-   - `verify-native-peers.mjs <first.json> <playwright-module> <out.json>`
-     checks each app's real native peer identity.
+   - The `persistence-verify-native-peers` gate with
+     `-- <first.json> <playwright-module> <out.json>` checks each app's real native peer identity.
    - Repeat the disk witness against the first record.
 
 ## Recovery and rollback
@@ -176,7 +177,8 @@ checks the existing NVMe guard limits and uses the observed 512-byte sector
 count to capture both ends of the disk. With `awai.disk_audit_report=1` it
 serves the audit report from RAM on the isolated direct LAN.
 
-Run `python3 collect-gpt-audit.py http://10.77.0.2:18092 audit.json` from the
+Run `node android/desktop/pc-ab-device/osdk/gates.mts plan persistence-gpt-audit -- http://10.77.0.2:18092 audit.json`,
+then `run` with its receipt, from the
 operator workstation. The collector checks the reported disk size against
 both GPT headers and validates both GPT CRCs, both partition arrays, and the
 pre/post capture hashes. The output includes partition bounds and free LBA

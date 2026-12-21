@@ -1,4 +1,5 @@
-// Awai apps and the Itonami MCP app: how Tauri apps reach agent hosts (AWAI-4388, AWAI-4389). Status: PROPOSAL.
+// Awai apps and the Itonami MCP app: how Tauri apps reach agent hosts (AWAI-4388, AWAI-4389).
+// Status: CANONICAL BRIDGE CONTRACT (2026-12-20); the 2026-12-10 owner premise remains the design baseline.
 // Home's build does not import design/. Design record: docs/otehon/dapp-package-osdk-design-20261210.md.
 //
 // Owner decision 2026-12-10 (AWAI-4389), which replaces the per-app plugin idea of the first version:
@@ -191,6 +192,221 @@ export const mcpAppConnection = defineObject({
   },
 });
 
+/**
+ * One protocol capability exposed by a package through the shared operations module and descriptor.
+ * The four protocol families are deliberately separate: a package can be MCP Apps connected while AG-UI,
+ * A2UI, or an agent plugin target is only adapter-ready. No status is inferred from another protocol.
+ */
+export const agentProtocolCapability = defineObject({
+  apiName: "AgentProtocolCapability",
+  displayName: "Agent Protocol Capability",
+  pluralDisplayName: "Agent Protocol Capabilities",
+  description: "A protocol capability of a package: MCP Apps, AG-UI, A2UI, or agent plugin.",
+  primaryKeyPropertyApiName: "capabilityId",
+  titlePropertyApiName: "capabilityId",
+  properties: {
+    /** packageId + ":" + protocol */
+    capabilityId: string,
+    packageId: string,
+    /** mcp-app | ag-ui | a2ui | agent-plugin */
+    protocol: string,
+    /** Pinned protocol or target spec version; unknown when not pinned. */
+    specVersion: string,
+    /** connected | pilot | adapter-ready | missing | unknown */
+    status: string,
+    /** Shared source of truth: operations-module, descriptor, plugin-manifest, or missing. */
+    sourceModule: string,
+    /** Path of the kotoba.app.client-runtime.v1 descriptor, when present. */
+    descriptorPath: string,
+    /** Bridge-side implementation path; empty until implemented. */
+    bridgeModule: string,
+    /** Bridge registration path (apps.json) for an app loaded by the shared bridge; empty when unregistered. */
+    bridgeRegistration: string,
+    /** Repository evidence path and, when applicable, pinned source revision. */
+    evidencePath: string,
+    /** elicitation | app-card | host-managed | none */
+    consentMode: string,
+    /** Short boundary statement; never used as authority. */
+    notes: string,
+  },
+});
+
+/** One OSDK Object, Action, or Function mapping to an MCP tool and optional ui:// screen. */
+export const mcpToolMapping = defineObject({
+  apiName: "McpToolMapping",
+  displayName: "MCP Tool Mapping",
+  pluralDisplayName: "MCP Tool Mappings",
+  description: "Mapping from an OSDK source object, action, or function to an MCP tool and its ui:// screen.",
+  primaryKeyPropertyApiName: "mappingId",
+  titlePropertyApiName: "toolName",
+  properties: {
+    /** packageId + ":mcp:" + toolName */
+    mappingId: string,
+    packageId: string,
+    operationId: string,
+    toolName: string,
+    /** object | action | function */
+    sourceKind: string,
+    /** OSDK object, action, or function API name. */
+    sourceApiName: string,
+    /** ui://<packageId>/<screen>, or empty when the tool has no screen. */
+    resourceUri: string,
+    screenId: string,
+    /** JSON Schema for the MCP inputSchema. */
+    inputSchema: string,
+    /** implemented | planned: whether the bridge currently implements this mapping. */
+    mappingStatus: string,
+    /** true | false */
+    readOnly: string,
+    destructive: string,
+    openWorld: string,
+    /** true when the host must elicit before calling a write. */
+    consentRequired: string,
+    evidencePath: string,
+  },
+});
+
+/** One mapping from an OSDK source to AG-UI events, state, and actions. */
+export const agUiMapping = defineObject({
+  apiName: "AgUiMapping",
+  displayName: "AG-UI Mapping",
+  pluralDisplayName: "AG-UI Mappings",
+  description: "Mapping from an OSDK Object, Action, or Function to AG-UI event, state, and action messages.",
+  primaryKeyPropertyApiName: "mappingId",
+  titlePropertyApiName: "eventName",
+  properties: {
+    /** packageId + ":ag-ui:" + operationId */
+    mappingId: string,
+    packageId: string,
+    operationId: string,
+    /** AG-UI event name, e.g. STATE_SNAPSHOT, STATE_DELTA, or ACTION_RESULT. */
+    eventName: string,
+    /** State field emitted or consumed; empty for stateless tools. */
+    stateField: string,
+    /** AG-UI action name, or empty for a read-only state projection. */
+    actionName: string,
+    /** object | action | function */
+    sourceKind: string,
+    sourceApiName: string,
+    /** input | output | state | action */
+    direction: string,
+    /** JSON Schema or a named descriptor schema. */
+    payloadSchema: string,
+    /** App operations module this mapping is bound to. */
+    operationsModule: string,
+    /** Bridge-side adapter entrypoint that implements this mapping. */
+    bridgeModule: string,
+    /** Pinned upstream AG-UI specification version. */
+    specVersion: string,
+    /** implemented | planned: whether the bridge currently implements this mapping. */
+    mappingStatus: string,
+    evidencePath: string,
+  },
+});
+
+/** One mapping from an OSDK source or MCP screen to an A2UI surface and component. */
+export const a2UiMapping = defineObject({
+  apiName: "A2UiMapping",
+  displayName: "A2UI Mapping",
+  pluralDisplayName: "A2UI Mappings",
+  description: "Mapping from an OSDK Object, Action, Function, or MCP screen to an A2UI surface and component.",
+  primaryKeyPropertyApiName: "mappingId",
+  titlePropertyApiName: "componentType",
+  properties: {
+    /** packageId + ":a2ui:" + surfaceId + ":" + componentType */
+    mappingId: string,
+    packageId: string,
+    operationId: string,
+    /** Stable A2UI surface identifier. */
+    surfaceId: string,
+    /** Standard A2UI component type, e.g. Text, Card, List, Button, TextField. */
+    componentType: string,
+    /** Data-model field bound to the component. */
+    dataField: string,
+    /** Action name emitted by the component, or empty for a read-only component. */
+    actionName: string,
+    /** object | action | function | screen */
+    sourceKind: string,
+    sourceApiName: string,
+    /** JSON Schema or a named descriptor schema. */
+    payloadSchema: string,
+    /** App operations module this mapping is bound to. */
+    operationsModule: string,
+    /** Bridge-side adapter entrypoint that implements this mapping. */
+    bridgeModule: string,
+    /** Pinned upstream A2UI specification version. */
+    specVersion: string,
+    /** implemented | planned: whether the bridge currently implements this mapping. */
+    mappingStatus: string,
+    evidencePath: string,
+  },
+});
+
+/** One agent plugin install target generated from a package's shared manifest sources. */
+export const agentPluginInstallTarget = defineObject({
+  apiName: "AgentPluginInstallTarget",
+  displayName: "Agent Plugin Install Target",
+  pluralDisplayName: "Agent Plugin Install Targets",
+  description: "An agent plugin install target: plugin.json, mcp.json, Codex copy, or Claude Code copy.",
+  primaryKeyPropertyApiName: "targetId",
+  titlePropertyApiName: "targetId",
+  properties: {
+    /** packageId + ":" + targetId */
+    targetId: string,
+    packageId: string,
+    /** agent-plugin | codex-plugin | claude-plugin | mcp-server | mcp-apps */
+    targetKind: string,
+    /** agent-plugins.org | codex | claude-code | mcp */
+    installer: string,
+    /** Path to plugin.json, .codex-plugin/plugin.json, or .claude-plugin/plugin.json. */
+    manifestPath: string,
+    /** Path to mcp.json, or empty when the target uses the main manifest only. */
+    mcpManifestPath: string,
+    /** Entry point for the stdio server, or empty for manifest-only targets. */
+    serverEntry: string,
+    /** stdio | streamable-http | manifest-only */
+    transport: string,
+    /** Pinned spec version, or unknown when not pinned. */
+    specVersion: string,
+    /** connected | pilot | adapter-ready | missing | unknown */
+    status: string,
+    evidencePath: string,
+  },
+});
+
+/** One row of the standard 13 app compatibility matrix, derived from repository evidence. */
+export const appProtocolCompatibility = defineObject({
+  apiName: "AppProtocolCompatibility",
+  displayName: "App Protocol Compatibility",
+  pluralDisplayName: "App Protocol Compatibility",
+  description: "A standard app's protocol compatibility row, with separate evidence per protocol family.",
+  primaryKeyPropertyApiName: "compatibilityId",
+  titlePropertyApiName: "appId",
+  properties: {
+    /** appId + ":standard13" */
+    compatibilityId: string,
+    appId: string,
+    packageId: string,
+    appName: string,
+    repo: string,
+    /** Pinned source revision, or unknown when the fixture was not pinned. */
+    sourceRevision: string,
+    /** connected | pilot | adapter-ready | missing | unknown */
+    mcpApp: string,
+    /** connected | pilot | adapter-ready | missing | unknown */
+    agUi: string,
+    /** connected | pilot | adapter-ready | missing | unknown */
+    a2ui: string,
+    /** connected | pilot | adapter-ready | missing | unknown */
+    agentPlugin: string,
+    /** connected | pilot | adapter-ready | missing | unknown */
+    overallStatus: string,
+    /** Comma-separated repository evidence paths and pinned revisions. */
+    evidencePaths: string,
+    notes: string,
+  },
+});
+
 // ---------------------------------------------------------------- links
 
 export const packageArtifacts = defineLink({
@@ -222,6 +438,43 @@ export const packageOperations = defineLink({
   apiName: "packageOperations",
   one: { object: dappPackage, metadata: { apiName: "package" } },
   toMany: { object: appOperation, metadata: { apiName: "operations" } },
+  manyForeignKeyProperty: "packageId",
+});
+
+export const packageProtocolCapabilities = defineLink({
+  apiName: "packageProtocolCapabilities",
+  one: { object: dappPackage, metadata: { apiName: "package" } },
+  toMany: { object: agentProtocolCapability, metadata: { apiName: "capabilities" } },
+  manyForeignKeyProperty: "packageId",
+});
+export const packageMcpToolMappings = defineLink({
+  apiName: "packageMcpToolMappings",
+  one: { object: dappPackage, metadata: { apiName: "package" } },
+  toMany: { object: mcpToolMapping, metadata: { apiName: "mcpTools" } },
+  manyForeignKeyProperty: "packageId",
+});
+export const packageAgUiMappings = defineLink({
+  apiName: "packageAgUiMappings",
+  one: { object: dappPackage, metadata: { apiName: "package" } },
+  toMany: { object: agUiMapping, metadata: { apiName: "agUiMappings" } },
+  manyForeignKeyProperty: "packageId",
+});
+export const packageA2UiMappings = defineLink({
+  apiName: "packageA2UiMappings",
+  one: { object: dappPackage, metadata: { apiName: "package" } },
+  toMany: { object: a2UiMapping, metadata: { apiName: "a2UiMappings" } },
+  manyForeignKeyProperty: "packageId",
+});
+export const packageAgentPluginTargets = defineLink({
+  apiName: "packageAgentPluginTargets",
+  one: { object: dappPackage, metadata: { apiName: "package" } },
+  toMany: { object: agentPluginInstallTarget, metadata: { apiName: "agentPluginTargets" } },
+  manyForeignKeyProperty: "packageId",
+});
+export const packageCompatibility = defineLink({
+  apiName: "packageCompatibility",
+  one: { object: dappPackage, metadata: { apiName: "package" } },
+  toMany: { object: appProtocolCompatibility, metadata: { apiName: "compatibility" } },
   manyForeignKeyProperty: "packageId",
 });
 
@@ -262,4 +515,52 @@ export const recordInstallAction = defineModifyObjectAction({
   displayName: "Record Install",
   description: "Record installed or failed, with the sha256 read back from the host.",
   excludedProperties: ["packageId", "targetId", "host", "reach", "requestedAt", "consentId", "decidedAt"],
+});
+
+/** Record a package's protocol capability; status is evidence, not authority. */
+export const recordProtocolCapabilityAction = defineCreateObjectAction({
+  objectType: agentProtocolCapability,
+  apiName: "record-protocol-capability",
+  displayName: "Record Protocol Capability",
+  description: "Record one protocol capability and its evidence path for a package.",
+});
+
+/** Record one OSDK-to-MCP tool/screen mapping. */
+export const recordMcpToolMappingAction = defineCreateObjectAction({
+  objectType: mcpToolMapping,
+  apiName: "record-mcp-tool-mapping",
+  displayName: "Record MCP Tool Mapping",
+  description: "Record an OSDK Object, Action, or Function mapping to an MCP tool and ui:// screen.",
+});
+
+/** Record one OSDK-to-AG-UI mapping. */
+export const recordAgUiMappingAction = defineCreateObjectAction({
+  objectType: agUiMapping,
+  apiName: "record-ag-ui-mapping",
+  displayName: "Record AG-UI Mapping",
+  description: "Record an OSDK source mapping to AG-UI events, state, and actions.",
+});
+
+/** Record one OSDK-to-A2UI mapping. */
+export const recordA2UiMappingAction = defineCreateObjectAction({
+  objectType: a2UiMapping,
+  apiName: "record-a2ui-mapping",
+  displayName: "Record A2UI Mapping",
+  description: "Record an OSDK source or MCP screen mapping to an A2UI surface and component.",
+});
+
+/** Record one agent plugin install target. */
+export const recordAgentPluginTargetAction = defineCreateObjectAction({
+  objectType: agentPluginInstallTarget,
+  apiName: "record-agent-plugin-target",
+  displayName: "Record Agent Plugin Target",
+  description: "Record an agent plugin manifest target and its pinned spec version.",
+});
+
+/** Record one standard-app compatibility row. */
+export const recordAppProtocolCompatibilityAction = defineCreateObjectAction({
+  objectType: appProtocolCompatibility,
+  apiName: "record-app-protocol-compatibility",
+  displayName: "Record App Protocol Compatibility",
+  description: "Record a standard app's per-protocol compatibility evidence.",
 });

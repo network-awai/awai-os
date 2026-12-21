@@ -6,9 +6,10 @@
 // network-awai/network-awai-apex ontology/domains/awai-vm-cuttlefish-verification.kotoba, projected into
 // docs/contracts/awai-vm-cuttlefish-verification-preconditions.json by `--sync-precondition`.
 //
-// Read-only on the device: it runs adb get-state, getprop, dumpsys, am get-started-user-state and
-// run-as ls. It never flashes, wipes, unlocks, enters a credential or deletes files. Its JSON output holds
-// no secrets, screen content or personal data: only states, the focused component name and the CID.
+// Read-only on the device: it runs adb get-state, getprop, dumpsys, am get-started-user-state, run-as ls,
+// pm path, unzip -p (the installed APK's build record) and nc -z (a TCP connect, no data sent). It never
+// flashes, wipes, unlocks, enters a credential or deletes files. Its JSON output holds no secrets, screen
+// content or personal data: only states, the focused component name, the CID and the APK build commit.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -32,6 +33,11 @@ export const DEFAULT_PACKAGE = "network.awai.home";
 export const DEFAULT_FOCUS_COMPONENT = "network.awai.home/network.awai.home.HomeActivity";
 // Guest-visible properties that carry the instance's vsock CID on Cuttlefish (crosvm --vsock=cid=N).
 const VSOCK_CID_PROPS = ["ro.boot.vsock_lights_cid", "ro.boot.vendor.audiocontrol.server.cid"];
+// codex:AWAI-4497 item 1301: android/build.py writes this record into the Home APK (assets/build-identity.json).
+export const BUILD_IDENTITY_ASSET = "assets/build-identity.json";
+export const BUILD_IDENTITY_SCHEMA = "awai.android.build-identity.v1";
+const INSTALLED_APK_PATH = /^\/data\/app\/[A-Za-z0-9~=_+.\/-]+\/base\.apk$/;
+const SAFE_HOSTNAME = /^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 
 export interface CuttlefishVerificationPrecondition {
   readonly preconditionId: string;
@@ -239,7 +245,10 @@ export interface PreflightOptions {
   readonly source: PreconditionProjection["source"];
   readonly packageName?: string;
   readonly focusComponent?: string;
-  /** Commit the installed APK was built from; required to prove "main at or after" the minimum. */
+  /**
+   * Optional cross-check only. The commit is read from the installed APK's build record on the device; when this is
+   * given it must agree with that record, and it never replaces it.
+   */
   readonly apkCommit?: string;
   /** Explicit, recorded waiver for a run that is not a fresh-device bootstrap. */
   readonly notFreshBootstrap?: boolean;
@@ -275,9 +284,57 @@ export function parseCredentialType(dumpsys: string): string | undefined {
   return user0 ? /CredentialType:\s*(\S+)/.exec(user0)?.[1] : undefined;
 }
 
+export interface ApkBuildIdentity {
+  readonly commit?: string;
+  readonly detail: string;
+}
+
+/** Parse assets/build-identity.json from the device. Anything but a clean, 40-hex commit for `pkg` yields no commit. */
+export function parseBuildIdentity(text: string, pkg: string): ApkBuildIdentity {
+  let record: Record<string, unknown>;
+  try {
+    record = JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return { detail: "build record is not JSON (APK built before item 1301 or not by the Android build, build.py)" };
+  }
+  if (record === null || typeof record !== "object") return { detail: "build record is not an object" };
+  if (record.schema !== BUILD_IDENTITY_SCHEMA) return { detail: `build record schema ${String(record.schema)}` };
+  if (record.package !== pkg) return { detail: `build record is for ${String(record.package)}, not ${pkg}` };
+  const commit = record.sourceCommit;
+  if (typeof commit !== "string" || !/^[0-9a-f]{40}$/.test(commit)) return { detail: "build record has no source commit" };
+  if (record.sourceTreeClean !== true) {
+    return { detail: `APK was built from a modified tree at ${commit}; the commit does not describe it` };
+  }
+  return { commit, detail: "from the installed APK's build record" };
+}
+
+/** Read the build record of the installed package: `pm path`, then `unzip -p` of the APK (both read-only). */
+export async function readApkBuildIdentity(device: DeviceProbe, pkg: string): Promise<ApkBuildIdentity> {
+  const pm = await device.shell(`pm path ${pkg}`);
+  const paths = pm.output.split("\n").map((l) => l.trim()).filter((l) => l.startsWith("package:")).map((l) => l.slice(8));
+  const base = paths.find((p) => p.endsWith("/base.apk"));
+  if (pm.code !== 0 || !base) return { detail: `pm path ${pkg}: not installed or unreadable` };
+  if (!INSTALLED_APK_PATH.test(base) || base.includes("..")) return { detail: "pm path returned an unexpected APK path" };
+  const unzip = await device.shell(`unzip -p ${base} ${BUILD_IDENTITY_ASSET}`);
+  if (unzip.code !== 0) return { detail: `the installed APK has no ${BUILD_IDENTITY_ASSET} (built before item 1301?)` };
+  return parseBuildIdentity(unzip.output, pkg);
+}
+
 export function parseFocus(dumpsysWindow: string): string | undefined {
   const line = dumpsysWindow.split("\n").find((l) => l.includes("mCurrentFocus="));
   return line ? /\s(\S+\/\S+?)\}/.exec(line)?.[1] : undefined;
+}
+
+/** Host name of an https:// origin, or undefined when it is not a plain DNS name (no IPs, ports or userinfo). */
+export function httpsHostname(url: string): string | undefined {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return undefined;
+  }
+  if (u.protocol !== "https:" || u.username || u.password || (u.port && u.port !== "443")) return undefined;
+  return SAFE_HOSTNAME.test(u.hostname) && /[A-Za-z]/.test(u.hostname) ? u.hostname : undefined;
 }
 
 export async function runPreflight(
@@ -355,20 +412,34 @@ export async function runPreflight(
     }
   }
 
-  // APK built from main at or after the minimum commit.
+  // APK built from main at or after the minimum commit. The commit comes from the installed APK itself (item 1301);
+  // an operator's --apk-commit is only compared with it.
   const min = p.kikenBootstrapRequiresApkMainAtLeast;
   let apkOk = false;
   let apkDetail: string;
-  if (!opts.apkCommit) {
-    apkDetail = "pass --apk-commit <sha> (the APK does not carry its build commit)";
-  } else if (!/^[0-9a-f]{7,40}$/.test(opts.apkCommit)) {
+  let apkObserved: string = "unknown";
+  if (opts.apkCommit !== undefined && !/^[0-9a-f]{7,40}$/.test(opts.apkCommit)) {
     apkDetail = "--apk-commit is not a hex commit id";
+  } else if (!online) {
+    apkDetail = `adb state ${state || "unreachable"}: the APK build record cannot be read`;
   } else {
-    const anc = await host.isAncestor(min, opts.apkCommit);
-    apkOk = anc === true;
-    apkDetail = anc === undefined ? "git cannot resolve the commits; fetch origin main" : `${min} ${anc ? "is" : "is not"} an ancestor`;
+    const identity = await readApkBuildIdentity(device, pkg);
+    if (!identity.commit) {
+      apkDetail = identity.detail;
+    } else {
+      apkObserved = identity.commit;
+      if (opts.apkCommit && !identity.commit.startsWith(opts.apkCommit)) {
+        apkDetail = `--apk-commit ${opts.apkCommit} disagrees with the APK build record ${identity.commit}`;
+      } else {
+        const anc = await host.isAncestor(min, identity.commit);
+        apkOk = anc === true;
+        apkDetail = `${identity.detail}; ${anc === undefined
+          ? "git cannot resolve the commits; fetch origin main"
+          : `${min} ${anc ? "is" : "is not"} an ancestor`}`;
+      }
+    }
   }
-  checks.push(check("kiken-apk-main-at-least", min, opts.apkCommit ?? "unknown", apkOk, `${apkDetail}; ${p.kikenApkRequirementRef}`));
+  checks.push(check("kiken-apk-main-at-least", min, apkObserved, apkOk, `${apkDetail}; ${p.kikenApkRequirementRef}`));
 
   // (g) Base snapshot / delta origin reachable (HTTPS only; probed from the host that runs the VM).
   const url = p.kikenBootstrapRequiresReachableHost;
@@ -377,6 +448,20 @@ export async function runPreflight(
   } else {
     const r = await host.httpsReachable(url);
     checks.push(check("kiken-reachable-host", url, r.reachable ? "reachable" : "unreachable", r.reachable, `${r.detail}; probed from host`));
+  }
+
+  // (g') The same origin from inside the guest (item 1301): DNS and a TCP connect to port 443 from the device's own
+  // network, since the bootstrap downloads from the device, not the host. `nc -z` sends no data.
+  const hostname = httpsHostname(url);
+  if (!hostname) {
+    checks.push(check("kiken-reachable-host-device", url, "refused", false, "only https:// origins with a DNS name are probed"));
+  } else if (!online) {
+    checks.push(check("kiken-reachable-host-device", `${hostname}:443`, "not-run", false, `adb state ${state || "unreachable"}`));
+  } else {
+    const nc = await device.shell(`nc -z -w 10 ${hostname} 443`);
+    const reachable = nc.code === 0;
+    checks.push(check("kiken-reachable-host-device", `${hostname}:443`, reachable ? "reachable" : "unreachable", reachable,
+      `${reachable ? "DNS and TCP connect" : nc.output.trim().slice(0, 200) || `nc exit ${nc.code}`}; probed from the device`));
   }
 
   const violations = checks.filter((c) => c.status === "fail").map((c) => c.id);

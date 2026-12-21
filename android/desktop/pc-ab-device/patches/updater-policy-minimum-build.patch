@@ -1,0 +1,62 @@
+diff --git a/app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt b/app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt
+index df0b2cf..4bd810f 100644
+--- a/app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt
++++ b/app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt
+@@ -111,7 +111,7 @@ object PcMaintenance {
+     }
+ 
+     private val Update.isMandatory: Boolean
+-        get() = releasePolicy?.mandatory == true
++        get() = releasePolicy?.isRequiredFor(DeviceInfoUtils.buildVersionIncremental) == true
+ 
+     // AWAI-4295: restart schedule of the applied automatic update.
+     private const val RESTART_ID = "awai_restart_id"
+@@ -261,7 +261,7 @@ object PcMaintenance {
+         }
+ 
+         val prefs = application.userPreferencesRepository
+-        if (!prefs.canRunAutomaticPcMaintenance() || !canMaintain(application)) {
++        if (!(offer.isMandatory || prefs.canRunAutomaticPcMaintenance()) || !canMaintain(application)) {
+             return@withContext true
+         }
+         val controller = UpdaterController.getInstance(application)
+@@ -271,7 +271,8 @@ object PcMaintenance {
+         val context = currentCoroutineContext()
+         val stillAllowed = {
+             context.ensureActive()
+-            runBlocking { prefs.canRunAutomaticPcMaintenance() } && canMaintain(application)
++            (offer.isMandatory || runBlocking { prefs.canRunAutomaticPcMaintenance() }) &&
++                    canMaintain(application)
+         }
+         drop()
+         val local = controller.getUpdate(id)
+diff --git a/app/src/main/java/org/lineageos/updater/misc/ReleaseManifestVerifier.java b/app/src/main/java/org/lineageos/updater/misc/ReleaseManifestVerifier.java
+index f9eaa59..617b6ed 100644
+--- a/app/src/main/java/org/lineageos/updater/misc/ReleaseManifestVerifier.java
++++ b/app/src/main/java/org/lineageos/updater/misc/ReleaseManifestVerifier.java
+@@ -52,6 +52,25 @@ public final class ReleaseManifestVerifier {
+         public long deadlineMillis() {
+             return deadline == null ? 0 : java.time.Instant.parse(deadline).toEpochMilli();
+         }
++
++        /**
++         * AWAI-4294: true when minimumBuild is strictly above installedBuild (numeric build
++         * incremental comparison), meaning this device must take the update. Non-numeric or
++         * missing installedBuild returns false without throwing.
++         */
++        public boolean requiresUpdateFor(String installedBuild) {
++            if (minimumBuild == null || installedBuild == null
++                    || !BUILD.matcher(installedBuild).matches()) {
++                return false;
++            }
++            return new java.math.BigInteger(installedBuild)
++                    .compareTo(new java.math.BigInteger(minimumBuild)) < 0;
++        }
++
++        /** AWAI-4294/4295: true when the signed policy marks mandatory or installedBuild < minimumBuild. */
++        public boolean isRequiredFor(String installedBuild) {
++            return mandatory || requiresUpdateFor(installedBuild);
++        }
+     }
+ 
+     public static final class Result {

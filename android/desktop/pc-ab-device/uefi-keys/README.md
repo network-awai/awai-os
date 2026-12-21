@@ -13,7 +13,7 @@ with Secure Boot disabled.
 | `append-autorun.sh`, fleet-ops `build-uefi-keys-uki mode=append` | UKI that appends those in User Mode and checks the certificate is in the variable afterwards ([`../osdk/README.md`](../osdk/README.md); replaces [`build-append-uki.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/pc-ab-device/uefi-keys/build-append-uki.sh), AWAI-4377) |
 | fleet-ops `vm-uefi-keys-test scenario=append` | OVMF check of the append and the revocation (was `vm-append.sh`, AWAI-4375) |
 | `uefi-auth.py` | Builds the signature lists and the bytes to sign, assembles and checks the `.auth` files. Reads no key |
-| `sign-efi.py` | Signs one EFI image with the db key (`--key v2` by default) held in 1Password (owner approval each time), using osslsigncode; checks the input SHA-256 and verifies the result against the pinned certificate |
+| `sign-efi.py` | Signs one EFI image with the db key (`--key v2` by default) held in 1Password (owner approval each time), using osslsigncode; checks the input SHA-256 and verifies the result against the pinned certificate. Run it only through the `sign-efi` Action of [`../osdk/sign-publish.mts`](../osdk/sign-publish.mts): `validate` checks the input hash, the key version and that the output is new, and names the owner's step; `execute --approval REF` runs it, the owner approves the 1Password prompt, and the signed SHA-256 is recorded |
 | `sign-request.py` | Signs requests with the PK or KEK held in 1Password (`op document get`, owner approval in 1Password each time). The key stays in the process |
 | `product-v1/` | The signed `PK.auth`, `KEK.auth` (signed by PK) and `db.auth` (signed by KEK), with their signature lists. Public data |
 | `efivar-write.c` | Static helper that writes one authenticated variable through efivarfs (clears the immutable flag) |
@@ -30,12 +30,16 @@ Checked on 2026-12-11 with fleet-ops `build-uefi-keys-uki` on gad (AWAI-4377, un
 ## Re-creating the `.auth` files
 
 ```sh
-for v in PK KEK db; do python3 uefi-auth.py request $v certs/7735hs-$v-v1.pem OUT; done
-python3 sign-request.py PK OUT/PK.tosign SHA OUT/PK.p7 OUT/KEK.tosign SHA OUT/KEK.p7   # owner approves in 1Password
-python3 sign-request.py KEK OUT/db.tosign SHA OUT/db.p7                                # owner approves in 1Password
-python3 uefi-auth.py assemble PK certs/7735hs-PK-v1.pem OUT/PK.p7 certs/7735hs-PK-v1.pem OUT/PK.auth
-python3 uefi-auth.py assemble KEK certs/7735hs-KEK-v1.pem OUT/KEK.p7 certs/7735hs-PK-v1.pem OUT/KEK.auth
-python3 uefi-auth.py assemble db certs/7735hs-db-v1.pem OUT/db.p7 certs/7735hs-KEK-v1.pem OUT/db.auth
+# from the repository root; each validate prints RUN_ID and RECEIPT; execute that run before the next step
+export K=android/desktop/pc-ab-device/uefi-keys
+for v in PK KEK db; do node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec uefi-auth.request -- $v $K/certs/7735hs-$v-v1.pem OUT; done
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec sign-request -- PK OUT/PK.tosign SHA OUT/PK.p7 OUT/KEK.tosign SHA OUT/KEK.p7
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT" --approval "$OWNER_APPROVAL"   # owner approves in 1Password
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec sign-request -- KEK OUT/db.tosign SHA OUT/db.p7
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT" --approval "$OWNER_APPROVAL"   # owner approves in 1Password
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec uefi-auth.assemble -- PK $K/certs/7735hs-PK-v1.pem OUT/PK.p7 $K/certs/7735hs-PK-v1.pem OUT/PK.auth
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec uefi-auth.assemble -- KEK $K/certs/7735hs-KEK-v1.pem OUT/KEK.p7 $K/certs/7735hs-PK-v1.pem OUT/KEK.auth
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec uefi-auth.assemble -- db $K/certs/7735hs-db-v1.pem OUT/db.p7 $K/certs/7735hs-KEK-v1.pem OUT/db.auth
 ```
 
 ## What was checked
@@ -93,6 +97,7 @@ reached its session log. db v1 is treated as compromised. Never read a key docum
 | 2026-12-07 | fresh-TPM fleet GBL `Awai-7735HS-GBL-V4p-v2key` (V4 TPM profile = `7735hs-shipment-1.factory-v4.c`, v2 AVB key), for the RC factory image | `adf5094b…288a` | `fa58f262…2645` | owner, 1Password prompt |
 | 2026-12-07 | RC fleet installer UKI `installer-fleet-rc.efi` (`7735hs-fleet-1.autorun.sh` for RC 1796450117) | `4ff68bc8…fc8c` | `fc5651ce…f331` | owner, 1Password prompt |
 | 2026-12-07 | RC fleet installer UKI, restarts itself 60 s after any stop (served as `installer-fleet-rc.efi`) | `18b7e3c7…c4c6` | `fcaed594…5d24` | owner, 1Password prompt |
+| 2026-12-19 | userdata relocate installer UKI `installer-relocate-userdata.efi` (AWAI-4332; autorun `cf3f3d6f…`, moves or, on the fleet server's approval, rolls back p13) | `c19908eb…cc89` | `00ff3eaf…120a` | owner, 1Password prompt (item 1329) |
 
 ## Recovery chain for 7735hs-609d34 (#2), VM rehearsal (2026-12-07)
 

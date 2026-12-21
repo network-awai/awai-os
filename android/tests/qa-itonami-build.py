@@ -60,10 +60,10 @@ class QaStoreBuild(unittest.TestCase):
         command = list(map(str, command))
         tool = Path(command[0]).name
         output = ''
-        if tool == 'python3' and command[1].endswith('/key-list.py'):
+        if tool == 'node' and command[1].endswith('/sign-publish.mts') and 'key-list.verify' in command:
             output = json.dumps({'root': self.trust_root, 'sequence': 1, 'expiresAt': 1,
                                  'catalogKeys': [CATALOG_SPKI], 'pointerKeys': []})
-        elif tool == 'node' and command[1].endswith('/build-identity.mjs'):
+        elif tool == 'node' and command[1].endswith('/build-identity.mts'):
             for name in ['identity.js', 'handover.js', 'account-broker.js']:
                 (Path(command[-1]) / name).touch()
         elif tool == 'bb':

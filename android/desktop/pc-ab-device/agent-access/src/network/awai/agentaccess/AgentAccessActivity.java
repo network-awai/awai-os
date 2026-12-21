@@ -6,9 +6,18 @@
  *   1. marks the current network as trusted for wireless debugging (Ethernet needs the
  *      frameworks-base-adb-ethernet.patch; on Wi-Fi the system asks to allow the network),
  *   2. switches developer options and wireless debugging on,
- *   3. starts pairing with a code and shows the code, address and pairing port on screen.
+ *   3. once adbd's TLS server is up, starts pairing with a code and shows the code, the pairing
+ *      address and the connect address on screen (AWAI-4349 item 1328).
+ * While a lease is open, opening this screen (Settings or setup) starts a new pairing session, and
+ * leaving it cancels the session, like Settings' "Pair device with pairing code" dialog.
  * "Turn off and forget agents" unpairs every paired agent, clears the authorized keys and
  * switches wireless debugging off. adb over TCP 5555 is never touched (it stays closed in user builds).
+ *
+ * AWAI-4477 (ADR-0016 Phase 3): "Turn on" opens a 30-minute lease (AgentLease). The lease ends on
+ * its alarm, on Stop in the Layer B overlay/notification (LeaseOverlayService), or on reboot, and
+ * ending it revokes exactly like "Turn off and forget agents". While this consent screen is shown,
+ * the system hides every non-system overlay (setHideOverlayWindows) and the buttons still ignore
+ * obscured touches.
  */
 package network.awai.agentaccess;
 
@@ -17,8 +26,8 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Typeface;
 import android.debug.AdbManager;
-import android.debug.FingerprintAndPairDevice;
 import android.debug.IAdbManager;
 import android.net.ConnectivityManager;
 import android.net.LinkAddress;
@@ -26,10 +35,15 @@ import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.RemoteException;
 import android.os.ServiceManager;
+import android.os.SystemClock;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -49,30 +63,65 @@ public class AgentAccessActivity extends Activity {
     static final String ADB_SERVICE = "adb";
     static final String ADB_WIFI_ENABLED = "adb_wifi_enabled";
     static final String MANAGE_DEBUGGING = "android.permission.MANAGE_DEBUGGING";
+    /** How often, and how long, to wait for the TLS server before starting a pairing session. */
+    static final long READY_POLL_MS = 500;
+    static final long READY_TIMEOUT_MS = 20_000;
 
+    private final Handler mMain = new Handler(Looper.getMainLooper());
+    private final Runnable mRetry = this::tryStartPairing;
     private IAdbManager mAdb;
     private TextView mStatus;
+    private TextView mCodeLabel;
+    private TextView mCode;
     private TextView mPairing;
+    private Button mNewCode;
     private String mPairingCode;
     private int mPairingPort;
+    /** A pairing session was asked for and is waiting for wireless debugging to be ready. */
+    private boolean mPairingWanted;
+    /** A pairing session was started by this screen and has not ended. */
+    private boolean mPairingActive;
+    private long mReadyDeadline;
+    private int mPairingNote;
+    private boolean mVisible;
     private boolean mReceiverRegistered;
 
-    private final BroadcastReceiver mPairingReceiver = new BroadcastReceiver() {
+    /**
+     * AWAI-4349 item 1328: the pairing code, the pairing port and the result arrive here
+     * (AdbManager.WIRELESS_DEBUG_PAIRING_RESULT_ACTION), and the TLS server state arrives with
+     * WIRELESS_DEBUG_STATE_CHANGED_ACTION.
+     */
+    private final BroadcastReceiver mAdbReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
             int status = intent.getIntExtra(AdbManager.WIRELESS_STATUS_EXTRA, -1);
+            if (AdbManager.WIRELESS_DEBUG_STATE_CHANGED_ACTION.equals(intent.getAction())) {
+                if (status == AdbManager.WIRELESS_STATUS_CONNECTED) {
+                    // Also after the 20 s wait ran out, e.g. the person answered the Wi-Fi prompt late.
+                    if (mPairingWanted) tryStartPairing(); else startPairingIfIdle();
+                } else if (status == AdbManager.WIRELESS_STATUS_DISCONNECTED) {
+                    clearPairing();
+                }
+                showPairing();
+                return;
+            }
             if (status == AdbManager.WIRELESS_STATUS_PAIRING_CODE) {
                 mPairingCode = intent.getStringExtra(AdbManager.WIRELESS_PAIRING_CODE_EXTRA);
+                mPairingPort = 0;
+                mPairingActive = true;
+                if (mPairingNote != R.string.status_paired) mPairingNote = 0;
             } else if (status == AdbManager.WIRELESS_STATUS_CONNECTED) {
                 mPairingPort = intent.getIntExtra(AdbManager.WIRELESS_DEBUG_PORT_EXTRA, 0);
             } else if (status == AdbManager.WIRELESS_STATUS_SUCCESS) {
-                mPairingCode = null;
-                mPairingPort = 0;
-                mStatus.setText(R.string.status_paired);
+                clearPairing();
+                mPairingNote = R.string.status_paired;
+                // Keep a fresh code on screen for the next agent while access is on.
+                if (AgentLease.active(AgentAccessActivity.this)) requestPairing();
             } else if (status == AdbManager.WIRELESS_STATUS_FAIL
                     || status == AdbManager.WIRELESS_STATUS_CANCELLED) {
-                mPairingCode = null;
-                mPairingPort = 0;
+                // No automatic restart: a cancelled session also reports a failure on some trees.
+                clearPairing();
+                mPairingNote = R.string.pairing_failed;
             }
             showPairing();
         }
@@ -85,6 +134,8 @@ public class AgentAccessActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Tapjacking defense: no non-system overlay (including our own Layer B bar) over consent.
+        getWindow().setHideOverlayWindows(true);
         mAdb = IAdbManager.Stub.asInterface(ServiceManager.getService(ADB_SERVICE));
 
         int pad = (int) (24 * getResources().getDisplayMetrics().density);
@@ -104,11 +155,25 @@ public class AgentAccessActivity extends Activity {
 
         mStatus = new TextView(this);
         mStatus.setTextAppearance(android.R.style.TextAppearance_DeviceDefault_Medium);
+        mStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         column.addView(mStatus);
+
+        mCodeLabel = new TextView(this);
+        mCodeLabel.setText(R.string.pairing_code_label);
+        mCodeLabel.setPadding(0, pad / 2, 0, 0);
+        column.addView(mCodeLabel);
+
+        mCode = new TextView(this);
+        mCode.setTextIsSelectable(true);
+        mCode.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        mCode.setTextSize(TypedValue.COMPLEX_UNIT_SP, 40);
+        mCode.setLetterSpacing(0.15f);
+        mCode.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        column.addView(mCode);
 
         mPairing = new TextView(this);
         mPairing.setTextIsSelectable(true);
-        mPairing.setTypeface(android.graphics.Typeface.MONOSPACE);
+        mPairing.setTypeface(Typeface.MONOSPACE);
         mPairing.setPadding(0, pad / 2, 0, pad / 2);
         column.addView(mPairing);
 
@@ -116,9 +181,11 @@ public class AgentAccessActivity extends Activity {
         buttons.setGravity(Gravity.END);
         Button skip = button(isSetup() ? R.string.not_now : R.string.close, v -> done());
         Button off = button(R.string.turn_off, v -> turnOff());
+        mNewCode = button(R.string.new_code, v -> requestPairing());
         Button on = button(R.string.turn_on, v -> turnOn());
         buttons.addView(skip);
         buttons.addView(off);
+        buttons.addView(mNewCode);
         buttons.addView(on);
         column.addView(buttons);
 
@@ -141,9 +208,83 @@ public class AgentAccessActivity extends Activity {
         return Settings.Global.getInt(getContentResolver(), ADB_WIFI_ENABLED, 0) == 1;
     }
 
+    /** The adb TLS (connect) port, or 0 while the TLS server is not up. */
+    private int connectPort() {
+        try {
+            return mAdb == null ? 0 : mAdb.getAdbWirelessPort();
+        } catch (RemoteException | SecurityException e) {
+            Log.w(TAG, "port unavailable", e);
+            return 0;
+        }
+    }
+
     private void refresh() {
-        mStatus.setText(wirelessDebuggingOn() ? R.string.status_on : R.string.status_off);
+        boolean on = wirelessDebuggingOn();
+        boolean lease = on && AgentLease.active(this);
+        StringBuilder status = new StringBuilder();
+        if (!on) {
+            status.append(getString(R.string.status_off));
+        } else if (lease) {
+            long minutes = (AgentLease.remainingMs(this) + 59_999) / 60_000;
+            status.append(getString(R.string.status_on)).append('\n')
+                    .append(getString(R.string.lease_remaining, minutes));
+        } else {
+            // On without a lease (e.g. from Developer options): a code needs the consent above.
+            status.append(getString(R.string.status_on_no_lease));
+        }
+        if (mPairingNote != 0 && on) status.append('\n').append(getString(mPairingNote));
+        mStatus.setText(status.toString());
+        mNewCode.setVisibility(lease ? View.VISIBLE : View.GONE);
         showPairing();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        mVisible = true;
+        registerAdbReceiver();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        LeaseOverlayService.consentVisible(this, true);
+        // Like Settings' "Pair device with pairing code" dialog: a session runs while this screen is
+        // shown. Also when coming back from the system's Wi-Fi prompt.
+        startPairingIfIdle();
+        refresh();
+    }
+
+    /** Starts a session when none runs or waits, inside a lease the person agreed to on this screen. */
+    private void startPairingIfIdle() {
+        if (mVisible && !mPairingActive && !mPairingWanted && wirelessDebuggingOn()
+                && AgentLease.active(this)) {
+            requestPairing();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        LeaseOverlayService.consentVisible(this, false);
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        mVisible = false;
+        mPairingWanted = false;
+        mMain.removeCallbacks(mRetry);
+        // The code is valid only while it is on screen.
+        if (mPairingActive) {
+            try {
+                mAdb.disablePairing();
+            } catch (RemoteException | SecurityException e) {
+                Log.w(TAG, "disablePairing failed", e);
+            }
+        }
+        clearPairing();
+        unregisterAdbReceiver();
+        super.onStop();
     }
 
     private void turnOn() {
@@ -159,32 +300,26 @@ public class AgentAccessActivity extends Activity {
             }
             Settings.Global.putInt(getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 1);
             Settings.Global.putInt(getContentResolver(), ADB_WIFI_ENABLED, 1);
-            registerPairingReceiver();
-            mAdb.enablePairingByPairingCode();
-            Log.i(TAG, "wireless debugging on, pairing started on " + net.ssid);
+            AgentLease.open(this);
+            Log.i(TAG, "wireless debugging on");
         } catch (RemoteException | SecurityException e) {
             Log.e(TAG, "turn on failed", e);
             mStatus.setText(R.string.status_failed);
             return;
         }
+        // AWAI-4349 item 1328: the pairing session starts once adbd's TLS server is up. Started
+        // right after adb_wifi_enabled=1, the framework has no persist.adb.wifi.guid yet and the
+        // pairing server never starts (no _adb-tls-pairing service, no port).
+        requestPairing();
         refresh();
     }
 
     private void turnOff() {
-        try {
-            mAdb.disablePairing();
-            FingerprintAndPairDevice[] paired = mAdb.getPairedDevices();
-            if (paired != null) {
-                for (FingerprintAndPairDevice d : paired) mAdb.unpairDevice(d.keyFingerprint);
-            }
-            mAdb.clearDebuggingKeys();
-        } catch (RemoteException | SecurityException e) {
-            Log.e(TAG, "revoke failed", e);
-        }
-        Settings.Global.putInt(getContentResolver(), ADB_WIFI_ENABLED, 0);
-        mPairingCode = null;
-        mPairingPort = 0;
-        Log.i(TAG, "wireless debugging off, agents forgotten");
+        mPairingWanted = false;
+        mMain.removeCallbacks(mRetry);
+        AgentLease.revoke(this, "turned-off");
+        clearPairing();
+        mPairingNote = 0;
         refresh();
     }
 
@@ -193,35 +328,106 @@ public class AgentAccessActivity extends Activity {
         finish();
     }
 
-    private void registerPairingReceiver() {
+    /** Asks for a new pairing session; it starts when wireless debugging is ready. */
+    private void requestPairing() {
+        clearPairing();
+        mPairingWanted = true;
+        mReadyDeadline = SystemClock.elapsedRealtime() + READY_TIMEOUT_MS;
+        tryStartPairing();
+    }
+
+    private void tryStartPairing() {
+        mMain.removeCallbacks(mRetry);
+        if (!mPairingWanted || !mVisible) return;
+        if (!AgentLease.active(this)) {
+            mPairingWanted = false;
+            return;
+        }
+        if (wirelessDebuggingOn() && connectPort() > 0) {
+            mPairingWanted = false;
+            try {
+                mAdb.enablePairingByPairingCode();
+                mPairingActive = true;
+                if (mPairingNote != R.string.status_paired) mPairingNote = 0;
+                Log.i(TAG, "pairing session requested");
+            } catch (RemoteException | SecurityException e) {
+                Log.e(TAG, "pairing start failed", e);
+                mPairingNote = R.string.pairing_unavailable;
+            }
+        } else if (SystemClock.elapsedRealtime() < mReadyDeadline) {
+            // On an untrusted Wi-Fi the system asks first; WIRELESS_DEBUG_STATE_CHANGED or onStart
+            // resumes this after the person answers.
+            mMain.postDelayed(mRetry, READY_POLL_MS);
+        } else {
+            mPairingWanted = false;
+            mPairingNote = R.string.pairing_unavailable;
+        }
+        refresh();
+    }
+
+    private void clearPairing() {
+        mPairingActive = false;
+        mPairingCode = null;
+        mPairingPort = 0;
+    }
+
+    private void registerAdbReceiver() {
         if (mReceiverRegistered) return;
-        // Only a sender holding MANAGE_DEBUGGING (the system) can deliver this.
-        registerReceiver(mPairingReceiver,
-                new IntentFilter(AdbManager.WIRELESS_DEBUG_PAIRING_RESULT_ACTION),
-                MANAGE_DEBUGGING, null, Context.RECEIVER_EXPORTED);
+        IntentFilter filter = new IntentFilter(AdbManager.WIRELESS_DEBUG_PAIRING_RESULT_ACTION);
+        filter.addAction(AdbManager.WIRELESS_DEBUG_STATE_CHANGED_ACTION);
+        // Only a sender holding MANAGE_DEBUGGING (the system) can deliver these.
+        registerReceiver(mAdbReceiver, filter, MANAGE_DEBUGGING, null, Context.RECEIVER_EXPORTED);
         mReceiverRegistered = true;
     }
 
+    private void unregisterAdbReceiver() {
+        if (!mReceiverRegistered) return;
+        unregisterReceiver(mAdbReceiver);
+        mReceiverRegistered = false;
+    }
+
+    /** Shows the code, the pairing address and the connect address. No code is logged. */
     private void showPairing() {
-        if (!wirelessDebuggingOn()) {
-            mPairing.setText("");
-            return;
+        boolean on = wirelessDebuggingOn();
+        NetworkInfo net = on ? currentNetwork() : null;
+        String host = net == null ? "?" : net.ipv4;
+        int connect = on ? connectPort() : 0;
+        boolean waiting = on && (mPairingWanted || (mPairingActive && mPairingCode == null));
+        if (mPairingCode != null) {
+            mCodeLabel.setVisibility(View.VISIBLE);
+            mCode.setVisibility(View.VISIBLE);
+            mCode.setText(mPairingCode);
+            // Read digit by digit.
+            mCode.setContentDescription(TextUtils.join(" ", mPairingCode.split("")));
+        } else if (waiting) {
+            mCodeLabel.setVisibility(View.VISIBLE);
+            mCode.setVisibility(View.VISIBLE);
+            mCode.setText("");
+            mCode.setContentDescription(null);
+        } else {
+            mCodeLabel.setVisibility(View.GONE);
+            mCode.setVisibility(View.GONE);
         }
-        NetworkInfo net = currentNetwork();
-        String address = net == null ? "?" : net.ipv4;
-        StringBuilder sb = new StringBuilder();
-        try {
-            int port = mAdb.getAdbWirelessPort();
-            if (port > 0) sb.append(getString(R.string.connect_line, address + ":" + port)).append('\n');
-        } catch (RemoteException e) {
-            Log.w(TAG, "port unavailable", e);
+        mPairing.setText(pairingLines(this, host, mPairingCode, mPairingPort, connect, waiting));
+    }
+
+    /** The lines under the code: pairing address, connect address, then the two adb commands. */
+    static String pairingLines(Context c, String host, String code, int pairingPort, int connectPort,
+            boolean waiting) {
+        java.util.ArrayList<String> lines = new java.util.ArrayList<>();
+        boolean ready = code != null && pairingPort > 0;
+        if (ready) {
+            lines.add(c.getString(R.string.pairing_address, host + ":" + pairingPort));
+        } else if (code != null || waiting) {
+            lines.add(c.getString(R.string.pairing_starting));
         }
-        if (mPairingCode != null && mPairingPort > 0) {
-            sb.append(getString(R.string.pair_line, address + ":" + mPairingPort, mPairingCode));
-        } else if (mPairingCode != null) {
-            sb.append(getString(R.string.pair_code_only, mPairingCode));
+        if (connectPort > 0) lines.add(c.getString(R.string.connect_address, host + ":" + connectPort));
+        if (ready) {
+            lines.add("");
+            lines.add(c.getString(R.string.pair_line, host + ":" + pairingPort, code));
+            if (connectPort > 0) lines.add(c.getString(R.string.connect_line, host + ":" + connectPort));
         }
-        mPairing.setText(sb.toString());
+        return String.join("\n", lines);
     }
 
     /** The active network: Wi-Fi when connected, otherwise the first Ethernet network with IPv4. */
@@ -250,7 +456,8 @@ public class AgentAccessActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (mReceiverRegistered) unregisterReceiver(mPairingReceiver);
+        mMain.removeCallbacks(mRetry);
+        unregisterAdbReceiver();
         super.onDestroy();
     }
 

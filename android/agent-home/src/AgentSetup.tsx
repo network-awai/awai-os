@@ -551,6 +551,8 @@ export function AgentSetup({
               key: "agent-access",
               title: copy.rowAgentAccess,
               summary: agentAccessSummary,
+              // AWAI-4349 item 1328: opens the Agent access screen (code, addresses, turn off).
+              onClick: () => controller.requestAgentAccess(),
               icon: "agent-access",
             },
           ]}
@@ -660,7 +662,7 @@ export function AgentSetup({
           className="ah-button ah-tonal ah-setup-full"
           onClick={() => controller.requestAgentAccess()}
         >
-          {copy.agentAccessTurnOn}
+          {s.agentAccessEnabled ? copy.agentAccessShowCode : copy.agentAccessTurnOn}
         </button>
       );
     }

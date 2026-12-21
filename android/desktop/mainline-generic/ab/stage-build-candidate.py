@@ -23,7 +23,16 @@ DEVICE = "device/mainline/generic"
 STANDARD_APPS_PRODUCT = f"{DEVICE}/awai-standard-apps/product.mk"
 UPDATE_INSTALLER_PRODUCT = f"{DEVICE}/awai-update-installer/product.mk"
 INIT = "services/generic_init/first_stage_init.cpp"
+# AWAI-4297: an A/B OTA build ships the release Updater and refuses OTA downgrades in every build type.
+PC_AB = HERE.parents[1] / "pc-ab-device"
+UPDATER = "packages/apps/Updater"
+VENDOR_LINEAGE = "vendor/lineage"
+NO_DOWNGRADE = PC_AB / "patches/vendor-lineage-no-ota-downgrade.patch"
 DYNAMIC_MOUNT = "services/generic_init/dynamic_mount_handler.cpp"
+# AWAI-4332: grow /data to the size of its partition after a one-time move of p13 behind p14.
+USERDATA_GROW = PC_AB / "userdata-grow"
+USERDATA_GROW_FILES = ["Android.bp", "awai_userdata_grow.c", "awai_userdata_grow.rc", "sepolicy/awai_userdata_grow.te",
+                       "sepolicy/file_contexts", "sepolicy/property_contexts"]
 
 
 def git(repo, *args):
@@ -108,10 +117,12 @@ def changes(source, config, action, ota_layout, standard_apps=False, update_inst
     board = original(device, GENERIC, boards)
     product_list = original(device, GENERIC, products)
     product_file = device / f"Generic_x86_64/{PRODUCT}.mk"
-    board_extra = product_extra = ""
+    grow = f"{DEVICE}/awai-userdata-grow"
+    board_extra = f"BOARD_VENDOR_SEPOLICY_DIRS += {grow}/sepolicy\n"
+    product_extra = "PRODUCT_PACKAGES += awai_userdata_grow\n"
     if ota_layout:
-        board_extra = f"include {fragments}/dynamic-super-board.mk\n"
-        product_extra = f"include {fragments}/dynamic-super-product.mk\n"
+        board_extra += f"include {fragments}/dynamic-super-board.mk\n"
+        product_extra += f"include {fragments}/dynamic-super-product.mk\n"
     if standard_apps:
         product_extra += f"$(call inherit-product, {STANDARD_APPS_PRODUCT})\n"
     if update_installer:
@@ -164,6 +175,9 @@ PRODUCT_DEVICE := Generic_x86_64
                  "sepolicy/service_contexts"]:
         yield device / "awai-ab" / name, None, candidate_file(name, protected_boot).read_bytes()
 
+    for name in USERDATA_GROW_FILES:
+        yield device / "awai-userdata-grow" / name, None, (USERDATA_GROW / name).read_bytes()
+
     policy = device / "awai-ab" / "sepolicy"
     gpu_identity = (HERE / "sepolicy/awai_gpu_identity.te").read_bytes() if gpu_labels is not None else None
     yield policy / "genfs_contexts", None, gpu_labels
@@ -202,6 +216,39 @@ PRODUCT_DEVICE := Generic_x86_64
             yield repo / path, before, staged
 
 
+def patch_present(repo, patch):
+    return subprocess.run(["git", "-C", str(repo), "apply", "--reverse", "--check", str(patch)],
+                          capture_output=True).returncode == 0
+
+
+def updater_tool():
+    return runpy.run_path(str(PC_AB / "updater-feed.py"))
+
+
+def ota_release(source, action, feed):
+    """Stage or check the OTA inputs of an A/B build. A build without them stops here.
+
+    stage runs updater-feed.py configure-release (all Updater patches and the release feed URL) and
+    applies the vendor no-OTA-downgrade patch; check only reads. unstage leaves both in place.
+    """
+    updater, vendor = source / UPDATER, source / VENDOR_LINEAGE
+    for repo in (updater, vendor):
+        if repo.resolve() != repo or not repo.is_dir():
+            raise ValueError(f"expected a private real directory: {repo}")
+    tool = updater_tool()
+    if action == "stage":
+        if feed is None:
+            raise ValueError("an OTA layout build needs --updater-feed with the release feed URL")
+        tool["configure_release"](updater, tool["feed_url"](feed))
+        if not patch_present(vendor, NO_DOWNGRADE):
+            subprocess.run(["git", "-C", str(vendor), "apply", str(NO_DOWNGRADE)], check=True)
+    missing = tool["release_missing"](updater)
+    if not patch_present(vendor, NO_DOWNGRADE):
+        missing.append("vendor/lineage no-OTA-downgrade patch")
+    if missing:
+        raise ValueError("OTA release inputs missing: " + ", ".join(missing))
+
+
 def select_changes(source, config, action, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None, protected_boot=False):
     selected = []
     for path, original_bytes, staged_bytes in changes(source, config, action, ota_layout, standard_apps,
@@ -218,13 +265,18 @@ def select_changes(source, config, action, ota_layout, standard_apps=False, upda
     return selected
 
 
-def apply(action, source, config, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None, protected_boot=False):
+def apply(action, source, config, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None, protected_boot=False,
+          updater_feed=None):
     selected = select_changes(source, config, action, ota_layout, standard_apps, update_installer, gpu_labels, pc_firmware,
                               protected_boot)
     if action == "check":
         if selected:
             raise ValueError("candidate staging is incomplete")
+        if ota_layout:
+            ota_release(source, action, None)
         return
+    if action == "stage" and ota_layout and updater_feed is None:
+        raise ValueError("an OTA layout build needs --updater-feed with the release feed URL")
     for path, content in selected:
         if content is None:
             path.unlink()
@@ -236,6 +288,8 @@ def apply(action, source, config, ota_layout, standard_apps=False, update_instal
             replacement.write_bytes(content)
             replacement.chmod(mode)
             replacement.replace(path)
+    if action == "stage" and ota_layout:
+        ota_release(source, action, updater_feed)
 
 
 def main():
@@ -256,13 +310,15 @@ def main():
                         help="linux-firmware checkout containing the pinned Radeon and Realtek inputs")
     parser.add_argument("--protected-boot", action="store_true",
                         help="stage the v3 EFI handoff; the product EFI and awai_boot_state are then required")
+    parser.add_argument("--updater-feed",
+                        help="release feed URL; required with --ota-layout on stage (updater-feed.py configure-release)")
     args = parser.parse_args()
     if args.gpu_drm_node and not args.gpu_pci_path:
         parser.error("--gpu-drm-node requires --gpu-pci-path")
     try:
         gpu_labels = gpu_genfs_contexts(args.gpu_pci_path, args.gpu_drm_node) if args.gpu_pci_path else None
         apply(args.action, args.source.resolve(), args.config.resolve(), args.ota_layout, args.standard_apps,
-              args.update_installer, gpu_labels, args.pc_firmware, args.protected_boot)
+              args.update_installer, gpu_labels, args.pc_firmware, args.protected_boot, args.updater_feed)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
 

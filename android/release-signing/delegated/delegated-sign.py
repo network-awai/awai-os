@@ -14,6 +14,10 @@ below and written to a hash-chained ledger before the signature file appears.
   delegated-sign.py sign --state DIR --key avb-release --kind vbmeta --digest FILE \\
       --build N --issue AWAI-123 --cert avb-release-v2-public.pem --out SIG
 
+  delegated-sign.py sign --state DIR --stream rehearsal --key avb-release --kind vbmeta-image \\
+      --artifact vbmeta.img --reference PRODUCTION_vbmeta.img --build 17964509NN --issue AWAI-123 \\
+      --cert avb-release-v2-public.pem --out signed-vbmeta.img
+
   delegated-sign.py sign --state DIR --key agent-access-apk --kind apk --artifact unsigned.apk \\
       --build VERSION_CODE --issue AWAI-123 --cert agent-access-apk.x509.pem --out signed.apk
 
@@ -28,21 +32,25 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
 import argparse
+import contextlib
+import fcntl
 import json
 import os
 import re
 import resource
+import struct
 import subprocess
 import sys
 
 KEYCHAIN_SERVICE = "awai-release-signing"
 KEYCHAIN_ACCOUNT = "op-service-account"
 DEFAULT_VAULT = "Awai Release Signing (delegated)"
-DAILY_LIMIT = 12  # one new build needs four: the vbmeta, two payload digests and the whole file
+# Owner decision 2026-12-19 (AWAI-4296, item 1329): "じゃあ上限を上げて. 100". Was 12, ceiling 24.
+DAILY_LIMIT = 100  # one new build needs four: the vbmeta, two payload digests and the whole file
 # The OSDK signer-limit policy (osdk/delegation.json, owner decision 2026-12-09) may raise the rolling
 # 24 h limit by writing limit.json into the state directory. It is clamped to this ceiling, which only
 # the owner changes, and falls back to DAILY_LIMIT when missing, expired or malformed.
-HARD_CEILING = 24
+HARD_CEILING = 100
 
 KEYS = {
     "ota-release": {
@@ -81,7 +89,9 @@ KEYS["platform-apk"] = {
     "kinds": ("apk",),
     "certificate_sha256": "f4387023c0e9c3bac91e0d74ae8b9ee72f9b84a6173011030bfe2aea634ac819",
     **_production_keystore("platform (2026-11-28)", "awai-os-platform-release.p12"),
-    "packages": ("org.lineageos.setupwizard",),
+    # AWAI-4296: owner decision 2026-12-19: the platform key may also sign the Updater (org.lineageos.updater),
+    # which installs A/B updates as the system user.
+    "packages": ("org.lineageos.setupwizard", "org.lineageos.updater"),
 }
 KEYS["releasekey-apk"] = {
     "kinds": ("apk",),
@@ -95,6 +105,16 @@ KEYS["home-apk"] = {
     **_production_keystore("Home APK Release (2026-11-27)", "awai-home-apk-release.p12"),
     "packages": ("network.awai.home",),
 }
+# Owner decision 2026-12-19 (codex:rehearsal-signing, item 1341): rehearsal builds are signed with the production AVB
+# key, but as their own ledger stream with build numbers in this reserved range. A rehearsal signature never moves the
+# production counter, and the production stream never signs a build in this range.
+REHEARSAL_BUILDS = range(1796450900, 1796451000)
+# The only rehearsal use: a whole vbmeta image (the signer reads its rollback index, so it can hold it at the
+# production value). No OTA, APK or other key signs in the rehearsal stream.
+REHEARSAL = {"avb-release": ("vbmeta-image",)}
+STREAMS = ("production", "rehearsal")
+AVB_SHA256_RSA4096 = 2
+
 APKSIGNER = os.environ.get("AWAI_APKSIGNER") or str(Path.home() / "Library/Android/sdk/build-tools/36.1.0/apksigner")
 AAPT2 = os.environ.get("AWAI_AAPT2") or str(Path(APKSIGNER).with_name("aapt2"))
 NOT_DELEGATED = ("uefi-pk", "uefi-kek", "release-manifest")
@@ -125,11 +145,26 @@ def read_ledger(state):
     return entries
 
 
+@contextlib.contextmanager
+def ledger_lock(state):
+    """An exclusive lock on state/ledger.lock, held from reading the ledger to appending the new line, so two
+    signers (production and rehearsal streams, or two sessions) never decide on the same ledger and interleave."""
+    with open(Path(state) / "ledger.lock", "a") as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+
+
 def append_ledger(state, entries, fields):
     path = state / "ledger.jsonl"
+    lines = path.read_bytes().splitlines() if path.exists() else []
+    if len(lines) != len(entries):
+        raise Refused("The ledger changed after it was read. Nothing was appended; run the request again.")
     previous = "0" * 64
     if entries:
-        previous = sha256(path.read_bytes().splitlines()[-1]).hexdigest()
+        previous = sha256(lines[-1]).hexdigest()
     entry = {"n": len(entries) + 1, "previous": previous, **fields}
     line = json.dumps(entry, sort_keys=True, ensure_ascii=False).encode() + b"\n"
     with path.open("ab") as ledger:
@@ -153,6 +188,11 @@ def effective_limit(state, now):
     return max(DAILY_LIMIT, min(limit, HARD_CEILING))
 
 
+def stream_of(entry):
+    """Ledger lines written before item 1341 have no stream: they are production."""
+    return entry.get("stream", "production")
+
+
 def decide(request, entries, now, stopped, limit=DAILY_LIMIT):
     """Raises Refused when the request is outside what the owner delegated."""
     if stopped:
@@ -160,8 +200,21 @@ def decide(request, entries, now, stopped, limit=DAILY_LIMIT):
     key = request["key"]
     if key in NOT_DELEGATED or key not in KEYS:
         raise Refused(f"The key '{key}' is not delegated. It needs the owner's own approval.")
-    if request["kind"] not in KEYS[key]["kinds"]:
+    stream = request.get("stream", "production")
+    if stream not in STREAMS:
+        raise Refused(f"Unknown stream '{stream}'.")
+    if stream == "rehearsal":
+        if request["kind"] not in REHEARSAL.get(key, ()):
+            raise Refused(f"'{request['kind']}' with {key} is not a rehearsal use. Only avb-release vbmeta-image is.")
+        if request["build"] not in REHEARSAL_BUILDS:
+            raise Refused(f"A rehearsal build number must be in {REHEARSAL_BUILDS.start}-{REHEARSAL_BUILDS.stop - 1}.")
+        check_rehearsal_rollback(request, entries)
+        if any(entry["key"] == key and entry["digest"] == request["digest"] for entry in entries):
+            raise Refused("This vbmeta digest was already signed (in either stream).")
+    elif request["kind"] not in KEYS[key]["kinds"]:
         raise Refused(f"'{request['kind']}' is not a use the owner delegated for {key}.")
+    elif request["build"] in REHEARSAL_BUILDS and request["kind"] != "apk":
+        raise Refused(f"Build {request['build']} is in the rehearsal range; the production stream does not sign it.")
     if not re.fullmatch(r"[A-Z]+-\d+", request["issue"]):
         raise Refused("Name the Linear issue this signature belongs to, for example AWAI-123.")
     build = request["build"]
@@ -172,7 +225,8 @@ def decide(request, entries, now, stopped, limit=DAILY_LIMIT):
     if allowed is not None and package not in allowed:
         raise Refused(f"{key} may sign only {', '.join(allowed)}, not {package}.")
     # A key that signs several packages keeps one versionCode counter per package.
-    same_key = [entry for entry in entries if entry["key"] == key and entry.get("package") == package]
+    same_key = [entry for entry in entries if entry["key"] == key and entry.get("package") == package
+                and stream_of(entry) == stream]
     newest = max((entry["build"] for entry in same_key), default=0)
     if build < newest:
         raise Refused(f"Build {build} is older than build {newest}, which was already signed.")
@@ -183,6 +237,43 @@ def decide(request, entries, now, stopped, limit=DAILY_LIMIT):
     if any(entry["key"] == key and entry["kind"] == request["kind"] and entry["digest"] == request["digest"]
            for entry in entries):
         raise Refused("This digest was already signed. Reuse the earlier signature.")
+
+
+def check_rehearsal_rollback(request, entries):
+    """The rehearsal vbmeta keeps the rollback index at the production value: never above the index of a vbmeta the
+    production stream signed (production indexes only rise), at the same location, with the same public key."""
+    reference = request.get("reference_digest")
+    production = [entry for entry in entries if stream_of(entry) == "production" and entry["key"] == "avb-release"
+                  and entry["kind"] == "vbmeta"]
+    if not reference or not any(entry["digest"] == reference for entry in production):
+        raise Refused("The reference vbmeta is not one the production stream signed (its digest is not in the ledger).")
+    if request.get("rollback_location") != 0 or request.get("reference_rollback_location") != 0:
+        raise Refused("The rehearsal and reference vbmeta must both use rollback index location 0.")
+    if request.get("rollback_index") is None or request["rollback_index"] > request.get("reference_rollback_index", -1):
+        raise Refused(f"The rehearsal rollback index {request.get('rollback_index')} is above the production index "
+                      f"{request.get('reference_rollback_index')}; it could raise a device's rollback floor.")
+    if not request.get("public_key_matches"):
+        raise Refused("The rehearsal vbmeta does not carry the production AVB public key of the reference.")
+
+
+def parse_vbmeta(data):
+    """The AVB header fields this signer needs, the signed digest SHA-256(header || auxiliary block) and the embedded
+    public key. Refuses anything that is not a complete SHA256_RSA4096 vbmeta image."""
+    if len(data) < 256 or data[:4] != b"AVB0":
+        raise Refused("Expected a vbmeta image (AVB0 header).")
+    auth_size, aux_size, algorithm = struct.unpack_from(">QQI", data, 12)
+    hash_offset, hash_size, sig_offset, sig_size, key_offset, key_size = struct.unpack_from(">QQQQQQ", data, 32)
+    rollback_index, flags, location = struct.unpack_from(">QII", data, 112)
+    if algorithm != AVB_SHA256_RSA4096 or hash_size != 32 or sig_size != 512:
+        raise Refused("Only SHA256_RSA4096 vbmeta images are signed here.")
+    if 256 + auth_size + aux_size > len(data) or hash_offset + hash_size > auth_size or sig_offset + sig_size > auth_size:
+        raise Refused("The vbmeta blocks do not fit in the image.")
+    aux = data[256 + auth_size:256 + auth_size + aux_size]
+    if key_size == 0 or key_offset + key_size > aux_size:
+        raise Refused("The vbmeta carries no public key.")
+    return {"digest": sha256(data[:256] + aux).digest(), "rollback_index": rollback_index, "flags": flags,
+            "rollback_location": location, "public_key": aux[key_offset:key_offset + key_size],
+            "hash_at": 256 + hash_offset, "signature_at": 256 + sig_offset}
 
 
 def whole_file_digest(path):
@@ -316,6 +407,11 @@ def sign_apk(key, apk, certificate, private_key, out):
 def sign(args, now=None, key_loader=load_private_key):
     state = Path(args.state)
     state.mkdir(parents=True, exist_ok=True)
+    with ledger_lock(state):
+        return sign_locked(args, state, now, key_loader)
+
+
+def sign_locked(args, state, now, key_loader):
     out = Path(args.out)
     if out.exists():
         raise Refused("The output path already exists.")
@@ -324,6 +420,10 @@ def sign(args, now=None, key_loader=load_private_key):
         if not args.artifact or args.digest:
             raise Refused("An APK signature takes --artifact (the unsigned APK).")
         return sign_apk_command(args, state, out, now, key_loader)
+    if args.kind == "vbmeta-image":
+        return sign_vbmeta_image(args, state, out, now, key_loader)
+    if getattr(args, "stream", "production") != "production":
+        raise Refused("Only a vbmeta image is signed in the rehearsal stream.")
     if args.kind == "ota-whole-file":
         if not args.artifact or args.digest:
             raise Refused("A whole-file signature takes --artifact: the digest is computed here, not supplied.")
@@ -354,7 +454,51 @@ def sign(args, now=None, key_loader=load_private_key):
     print(f"signed #{entry['n']} {args.key} {args.kind} build {args.build} {args.issue} digest {digest.hex()[:16]}")
 
 
+def sign_vbmeta_image(args, state, out, now, key_loader):
+    """Rehearsal stream: the signer reads the whole vbmeta image, so it sees the rollback index and the public key,
+    computes the digest itself, signs it, and writes the image with the hash and signature in place."""
+    if getattr(args, "stream", "production") != "rehearsal":
+        raise Refused("A whole vbmeta image is signed only in the rehearsal stream.")
+    if not args.artifact or args.digest or not getattr(args, "reference", None):
+        raise Refused("A rehearsal vbmeta takes --artifact (the vbmeta image) and --reference (a production vbmeta).")
+    image = bytearray(Path(args.artifact).read_bytes())
+    found, reference = parse_vbmeta(bytes(image)), parse_vbmeta(Path(args.reference).read_bytes())
+    now = now or datetime.now(timezone.utc)
+    entries = read_ledger(state)
+    request = {"key": args.key, "kind": args.kind, "build": args.build, "issue": args.issue,
+               "digest": found["digest"].hex(), "stream": "rehearsal"}
+    facts = {"rollback_index": found["rollback_index"], "rollback_location": found["rollback_location"],
+             "reference_digest": reference["digest"].hex(), "reference_rollback_index": reference["rollback_index"],
+             "reference_rollback_location": reference["rollback_location"],
+             "public_key_matches": found["public_key"] == reference["public_key"]}
+    decide({**request, **facts}, entries, now, (state / "STOP").exists(), effective_limit(state, now))
+    digest_path = state / "pending.digest"
+    digest_path.write_bytes(found["digest"])
+    try:
+        private_key = key_loader(args.key)
+        signature = sign_digest(args.key, digest_path, args.cert, private_key)
+        del private_key
+    finally:
+        digest_path.unlink()
+    image[found["hash_at"]:found["hash_at"] + 32] = found["digest"]
+    image[found["signature_at"]:found["signature_at"] + 512] = signature
+    signed = bytes(image)
+    if parse_vbmeta(signed)["digest"] != found["digest"]:
+        raise Refused("The signed image no longer has the digest that was signed.")
+    # The ledger line is written first: a signed image never exists without its record.
+    entry = append_ledger(state, entries, {
+        **request, "time": now.isoformat(timespec="seconds"), "session": args.session or "unknown",
+        "artifact_sha256": sha256(Path(args.artifact).read_bytes()).hexdigest(),
+        "rollback_index": found["rollback_index"], "reference_digest": facts["reference_digest"],
+        "signature_sha256": sha256(signature).hexdigest(), "output_sha256": sha256(signed).hexdigest()})
+    out.write_bytes(signed)
+    print(f"signed #{entry['n']} rehearsal {args.key} vbmeta-image build {args.build} {args.issue} "
+          f"rollback {found['rollback_index']} digest {found['digest'].hex()[:16]}")
+
+
 def sign_apk_command(args, state, out, now, key_loader):
+    if getattr(args, "stream", "production") != "production":
+        raise Refused("Only a vbmeta image is signed in the rehearsal stream.")
     apk = Path(args.artifact)
     apk_sha256 = sha256(apk.read_bytes()).hexdigest()
     now = now or datetime.now(timezone.utc)
@@ -367,19 +511,25 @@ def sign_apk_command(args, state, out, now, key_loader):
         request["package"] = package
     decide(request, entries, now, (state / "STOP").exists(), effective_limit(state, now))
     pending = state / "pending.apk"
+    staged = out.parent / f".{out.name}.pending.{os.getpid()}"
     pending.unlink(missing_ok=True)
+    staged.unlink(missing_ok=True)
     try:
         private_key = key_loader(args.key)
         sign_apk(args.key, apk, args.cert, private_key, pending)
         del private_key
-        signed_sha256 = sha256(pending.read_bytes()).hexdigest()
-        # The ledger line is written first: a signed APK never appears without its record.
+        signed_bytes = pending.read_bytes()
+        signed_sha256 = sha256(signed_bytes).hexdigest()
+        # Stage in out.parent before appending to the ledger so EXDEV/ENOSPC/permission errors
+        # cannot burn a ledger entry and discard the signed APK.
+        staged.write_bytes(signed_bytes)
         entry = append_ledger(state, entries, {
             **request, "time": now.isoformat(timespec="seconds"), "session": args.session or "unknown",
             "artifact_sha256": apk_sha256, "signature_sha256": signed_sha256})
-        pending.replace(out)
+        staged.replace(out)
     finally:
         pending.unlink(missing_ok=True)
+        staged.unlink(missing_ok=True)
     print(f"signed #{entry['n']} {args.key} apk versionCode {args.build} {args.issue} {signed_sha256[:16]}")
 
 
@@ -403,7 +553,12 @@ def check(args):
         "stopped": (state / "STOP").exists(), "tokenInKeychain": token_present(),
         "delegatedKeys": {name: list(spec["kinds"]) for name, spec in KEYS.items()},
         "notDelegated": list(NOT_DELEGATED),
-        "newestBuild": {name: max((e["build"] for e in entries if e["key"] == name), default=None) for name in KEYS},
+        "newestBuild": {name: max((e["build"] for e in entries if e["key"] == name and stream_of(e) == "production"),
+                                  default=None) for name in KEYS},
+        "rehearsal": {"builds": [REHEARSAL_BUILDS.start, REHEARSAL_BUILDS.stop - 1],
+                      "uses": {name: list(kinds) for name, kinds in REHEARSAL.items()},
+                      "newestBuild": {name: max((e["build"] for e in entries if e["key"] == name
+                                                 and stream_of(e) == "rehearsal"), default=None) for name in REHEARSAL}},
     }, indent=2))
 
 
@@ -424,6 +579,8 @@ def main(argv):
     signer.add_argument("--artifact")
     signer.add_argument("--out", required=True)
     signer.add_argument("--session")
+    signer.add_argument("--stream", choices=STREAMS, default="production")
+    signer.add_argument("--reference", help="rehearsal: a production vbmeta image whose digest is in the ledger")
     args = parser.parse_args(argv)
     try:
         (sign if args.command == "sign" else check)(args)

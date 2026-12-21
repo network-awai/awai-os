@@ -123,6 +123,11 @@ public final class AutoUpdater {
                     continue;
                 }
                 if (!p.apks.containsKey(id)) { log(c, "refused", id, "not-in-pointer"); refused++; continue; }
+                if (AccountGate.store(c, catalog, id, AccountGate.Action.AUTO_UPDATE) != AccountGate.Decision.ALLOW) {
+                    log(c, "refused", id, "account-eligibility");
+                    refused++;
+                    continue;
+                }
                 LatestPointer.Pin pin = p.apks.get(id);
                 if (bytesToday(prefs, now) + pin.maxBytes > AutoInstall.DAILY_BYTE_BUDGET) { log(c, "refused", id, "daily-budget"); refused++; continue; }
                 AutoInstall.Result r;

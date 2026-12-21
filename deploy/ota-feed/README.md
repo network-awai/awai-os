@@ -37,72 +37,116 @@ for range requests.
 
 ## Publish an offer
 
+Every step runs as an Ontology SDK Action of
+[`sign-publish.mts`](../../android/desktop/pc-ab-device/osdk/sign-publish.mts)
+(codex:osdk-sign-publish): `validate` (VALIDATE_ONLY) prints a receipt, and
+`execute --run RUN_ID --receipt DIGEST` (VALIDATE_AND_EXECUTE) runs the step only
+with that receipt, within 30 minutes and on unchanged facts. Each run is
+recorded in the hash-chained audit (`~/github/workspaces/claude/awai-sign-publish-audit/runs.jsonl`).
+`publish-index.py`, `manifest.mts make-ota`, `gh release` and `wrangler deploy`
+are the implementation of these Actions; do not run them directly. The Actions
+publish to the pilot feed only: a device other than `Generic_x86_64`, a URL
+outside a `network-awai/awai-os` prerelease asset, or a change to any file other
+than `indexes/indexes.json` and `src/indexes.js` is refused.
+
 For current 7735HS releases, use `Generic_x86_64` and the incremental ID of the
 installed A/B build. The feed key must match the device and build ID read from
 that installation.
 
 1. In the [PC OTA release workflow](../../android/desktop/pc-ab-device/README.md#updater-feed-in-the-release-build-awai-3064),
    verify the signed ZIP and take its SHA-256 from the verification record.
-   Stage the exact bytes under the digest-qualified name for the release asset.
+   Stage the exact bytes as `$STAGING_DIR/$SIGNED_OTA_SHA256.zip`, then make and
+   sign the release manifest. `make-ota-manifest` requires the digest-qualified
+   name and a source revision on `origin/main`; `sign-ota-manifest` signs with
+   `release-2026-12` from the 21mbp Keychain (owner decision 2026-12-19) and
+   refuses a key that does not match `keys/release-2026-12.pub`.
 
    ```sh
-   ASSET="$STAGING_DIR/$SIGNED_OTA_SHA256.zip"
-   cp "$VERIFIED_OTA_ZIP" "$ASSET"
-   node android/release-signing/manifest.mts make-ota \
-     "$ASSET" "$SOURCE_REVISION" "$STAGING_DIR/ota-manifest.json"
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action make-ota-manifest --build "$BUILD" --asset "$ASSET" \
+     --revision "$SOURCE_REVISION" --out "$STAGING_DIR/ota-manifest.json" [--policy policy.json]
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action sign-ota-manifest --build "$BUILD" --manifest "$STAGING_DIR/ota-manifest.json"
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts function manifest-verify --manifest "$STAGING_DIR/ota-manifest.json"
    ```
 
-   Have the release operator sign the manifest using the existing Awai Ed25519
-   release-signing workflow. Keep the manifest and detached signature with the
-   release record.
+   To set an update policy (AWAI-4294), pass a JSON file as `--policy`. All
+   fields are optional, but the file may not be empty:
+   `minimumBuild` (installed builds below this incremental must update),
+   `deadline` (UTC time like `2027-01-31T00:00:00Z` after which the restart is not
+   deferred), `mandatory` (`true` or `false`) and `deferHours` (AWAI-4295: how many
+   hours, 1 to 720, the restart may wait once the update is ready). Every OTA
+   manifest signs `deferHours`: when the policy file leaves it out, `make-ota` takes
+   it from `android/release-signing/ota-restart-window.json` (168 hours for a normal
+   update, 72 for a `mandatory` one; decided 2026-12-19, AWAI-4295). The policy is
+   signed with the manifest. The publisher copies the exact signed manifest and its
+   signature into the offer as `awai_manifest` and `awai_manifest_signature` (base64).
+   A device reads the policy only from a manifest whose signature it verified with
+   the pinned release key, never from other offer fields. `minimumBuild` and
+   `deadline` remain owner decisions per release; leave them out until they are made.
 
-2. Attach the staged ZIP to a public Awai OS release. For a new release, upload
-   to a draft before it is published. Keep published payload names and bytes
-   stable and publish a new asset for any new digest.
+2. Attach the staged ZIP to a public Awai OS prerelease. A new release needs a
+   target commit on `origin/main`, a title and a notes file. Keep published
+   payload names and bytes stable and publish a new asset for any new digest:
+   an existing name with other bytes is refused, and the Action reads the asset
+   back (size, digest, prerelease) after the upload.
 
    ```sh
-   gh release upload "$RELEASE_TAG" "$ASSET" --repo network-awai/awai-os
-   OTA_URL="https://github.com/network-awai/awai-os/releases/download/$RELEASE_TAG/$(basename "$ASSET")"
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action upload-release-asset --build "$BUILD" --tag "$RELEASE_TAG" --asset "$ASSET" \
+     [--target "$COMMIT" --title "$TITLE" --notes-file notes.md]
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+   export OTA_URL="https://github.com/network-awai/awai-os/releases/download/$RELEASE_TAG/$(basename "$ASSET")"
    ```
-
-   For the optional raw route, commit the verified ZIP with a normal Git blob
-   on a branch, land the artifact PR, and retrieve the **landed** commit SHA.
-   Use `https://raw.githubusercontent.com/network-awai/awai-os/<40-hex>/<path-to-zip>`
-   as `OTA_URL`. The local filename must match the URL.
 
 3. Generate the index with Python 3.11+, Node.js and the pinned AOSP release
-   tools. The publisher checks the Awai manifest signature and requires
-   Android package and payload signatures over the same OTA, using the
-   Android OTA certificate and both signed target-files from the release record.
-   The installed archive must match the feed's build. The target must be newer
-   and its root AVB rollback index must meet or exceed the installed archive's.
-   It verifies the public byte ranges at the OTA payload metadata, payload
-   tail, and properties offsets, as well as the full download, before
-   writing the index.
+   tools (`--tools-dir` puts their `bin` and `lib64` on the path). The publisher
+   checks the Awai manifest signature and requires Android package and payload
+   signatures over the same OTA, using the Android OTA certificate and both
+   signed target-files from the release record. The installed archive must match
+   the feed's build. The target must be newer and its root AVB rollback index
+   must meet or exceed the installed archive's. It verifies the public byte
+   ranges at the OTA payload metadata, payload tail, and properties offsets, as
+   well as the full download, before writing the index. The Action runs it in a
+   clean checkout and keeps the result only if the two pilot index files alone
+   changed, and only the requested `Generic_x86_64` key.
 
    ```sh
-   python3.11 deploy/ota-feed/scripts/publish-index.py "$ASSET" \
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action publish-index --build "$BUILD" --asset "$ASSET" \
      --artifact-url "$OTA_URL" --sha256 "$SIGNED_OTA_SHA256" \
-     --manifest "$STAGING_DIR/ota-manifest.json" --manifest-signature "$OTA_MANIFEST_SIGNATURE" \
+     --manifest "$STAGING_DIR/ota-manifest.json" --manifest-signature "$STAGING_DIR/ota-manifest.json.sig" \
      --ota-certificate "$ANDROID_OTA_CERT" --ota-certificate-sha256 "$ANDROID_OTA_CERT_SHA256" \
      --target-files "$SIGNED_TARGET_FILES" --target-sha256 "$SIGNED_TARGET_FILES_SHA256" \
      --source-target-files "$INSTALLED_TARGET_FILES" --source-sha256 "$INSTALLED_TARGET_FILES_SHA256" \
-     --checker "$AOSP_OTA_CHECKER" \
+     --checker "$AOSP_OTA_CHECKER" --tools-dir "$AOSP_TOOLS" \
      --device Generic_x86_64 --incr "$INSTALLED_BUILD" \
      --release-type "$RELEASE_TYPE" --version "$RELEASE_VERSION"
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
    ```
 
-   For a delta, add `--source-build "$INSTALLED_BUILD"`. Review and commit the
-   generated JSON audit and Worker index together. To withdraw the offer,
-   rerun with `--withdraw --device Generic_x86_64 --incr "$INSTALLED_BUILD"` in
+   For a delta, add `--source-build "$INSTALLED_BUILD"`. To withdraw the offer,
+   validate with `--withdraw --device Generic_x86_64 --incr "$INSTALLED_BUILD"` in
    place of the publication arguments.
 
-4. Deploy the index Worker and verify the exact device/build path.
+4. Land the index through a squash-merged PR, then deploy the Worker from the
+   merged `main` and read the offer back. `feed-pr` requires a checkout at
+   `origin/main` whose only changes are the pilot index files. `deploy-feed-worker`
+   requires a clean checkout at `origin/main`, passing Worker checks, the owned
+   account, and that every change to `deploy/ota-feed` since the last deploy is a
+   pilot index change; it records the version to roll back to, deploys, and
+   compares each changed key live with the merged index (HTTP 200, `no-store`).
 
    ```sh
-   wrangler deploy -c deploy/ota-feed/wrangler.jsonc
-   curl -fsS -D- "https://ota.awai.network/v1/pc/pilot/Generic_x86_64/$INSTALLED_BUILD/builds.json"
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action feed-pr --build "$BUILD" --incr "$INSTALLED_BUILD" \
+     --branch "awai-4296-offer-$BUILD" --title "ota-feed: offer $BUILD to $INSTALLED_BUILD" --issue AWAI-4296
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+   # after the PR merged, in a clean checkout of origin/main:
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action deploy-feed-worker --build "$BUILD" [--since "$LAST_DEPLOYED_COMMIT"]
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts function feed-readback --device Generic_x86_64 --incr "$INSTALLED_BUILD"
    ```
+
+   `--since` is needed only before the first recorded deploy; later runs take
+   the commit of the last `deploy-feed-worker` run from the audit.
 
 ## Publish a PC installer ISO
 
@@ -114,24 +158,64 @@ detached Ed25519 signature. Installed PCs still use `builds.json` for A/B update
 1. After release acceptance, stage the verified ISO as `<sha256>.iso` and use
    `node android/release-signing/manifest.mts make-iso "$ISO" "$DEVICE" "$SOURCE_REVISION" "$MANIFEST"`.
    Sign the manifest with the existing Awai release key and attach the ISO to
-   the Awai OS release as a GitHub release asset under 2 GiB.
-2. Generate the index. The publisher checks the signed device, local ISO bytes,
-   public download digest and public byte ranges before writing the same audit and
-   Worker index files used for OS OTA publication.
+   the Awai OS prerelease with the `upload-release-asset` Action (under 2 GiB).
+2. Generate the index through the `publish-index` Action with `--iso`. The
+   publisher checks the signed device, local ISO bytes, public download digest
+   and public byte ranges before writing the same audit and Worker index files
+   used for OS OTA publication (key `iso:<device>`).
 
    ```sh
-   python3.11 deploy/ota-feed/scripts/publish-index.py "$ISO" --iso \
-     --device "$DEVICE" --artifact-url "$ISO_URL" --sha256 "$ISO_SHA256" \
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action publish-index --iso --build "$BUILD" --device "$DEVICE" \
+     --asset "$ISO" --artifact-url "$ISO_URL" --sha256 "$ISO_SHA256" \
      --manifest "$MANIFEST" --manifest-signature "$SIGNATURE"
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
    ```
 
-3. Deploy and read back the device's `iso.json`. Before using or mounting an
-   ISO, decode `manifest` to the original JSON bytes and save `signature` in
-   base64. Run `node android/release-signing/manifest.mts verify-iso "$MANIFEST" "$SIGNATURE" "$RELEASE_PUBLIC_KEY" "$ISO_DIRECTORY"`
+3. Land and deploy with `feed-pr` and `deploy-feed-worker` as above, and read
+   back the device's `iso.json` (`node android/desktop/pc-ab-device/osdk/sign-publish.mts function feed-readback --device "$DEVICE" --incr iso`).
+   Before using or mounting an ISO, decode `manifest` to the original JSON bytes
+   and save `signature` in base64. Run `node android/release-signing/manifest.mts verify-iso "$MANIFEST" "$SIGNATURE" "$RELEASE_PUBLIC_KEY" "$ISO_DIRECTORY"`
    and compare the returned `device` with the intended PC target.
 
-To withdraw the ISO without changing available OS updates, pass
-`--iso --withdraw --device "$DEVICE"` to the publisher and redeploy the index.
+To withdraw the ISO without changing available OS updates, validate
+`publish-index` with `--iso --withdraw --device "$DEVICE"` and redeploy the index.
+
+## Customer OTA feed
+
+`https://ota.awai.network/v1/pc/{device}/{incr}/builds.json` serves the
+isolated customer OTA index (`deploy/ota-feed/indexes/customer-indexes.json` and
+`deploy/ota-feed/src/customer-indexes.js`) as `application/json` with
+`Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. It supports
+`GET` and `HEAD` (other methods return HTTP 405 with `Allow: GET, HEAD`). Unlike
+the pilot feed, unknown devices, unpromoted `<incr>` values, query strings, and
+`/v1/pc/{device}/iso.json` fail closed with HTTP 404 (`{"error":"not-found"}`).
+
+Every customer offer is strictly separate from `indexes.json` / `src/indexes.js`
+so unpromoted pilot builds never leak to customers. Both the Worker test suite
+and `sign-publish.mts` `deploy-feed-worker --customer-change true` verify that
+every promoted target build is `8/8` `ship` in `ship-os-7735hs.json`, not in
+`UNSHIPPABLE` (`1796450140`–`1796450142`, `1796450144`), not in the rehearsal
+range (`1796450900`–`1796450999`), and carries a valid `release-2026-12`
+Ed25519-signed `awai_manifest`. Deploying a customer feed change requires
+`--customer-change true` and an explicit owner approval reference
+(`--approval`).
+
+### Promoted build: `1796450145` (`orca:item:1422#e24673`)
+
+- Approved on `orca:item:1422#e24673` (`2026-12-21T13:16 JST`) for `1796450145`
+  only (`ship-os` `8/8` `ship`, PR `#1342` `85aa32c7`, ZIP SHA-256
+  `c369078cd9f7d64b589daf3aae2c5657cbf26a1ee5291ac81b024e5e77523b5f`, size
+  `1318897820`, `ota-manifest.json` `3741393d...`, signature `9bc5eb83...`).
+- Source mappings:
+  - `Generic_x86_64/1796450143` -> `1796450145` (both root AVB rollback index
+    `5`, location `0`; verified via `updater-feed.py verify_ota` in PR `#1336`).
+  - `Generic_x86_64/1796450145` -> `[]` (HTTP 200 up-to-date response).
+  - `1796450144` (`UNSHIPPABLE`), `132`/`134`/`137`/`138` (unverified direct
+    jumps), and customer `iso.json` are excluded (HTTP 404).
+- The GitHub release `awai-meiji-7735hs-1796450145-os-ota` remains
+  `isPrerelease: true` so existing pilot `upload-release-asset` invariants and
+  asset URLs stay intact; the ZIP asset supports anonymous HTTP 302 -> 206 Range
+  downloads without authentication.
 
 ## ARM64 VM builds catalog
 
@@ -212,12 +296,27 @@ Use `deploy/ota-feed/scripts/publish-vm-builds.py` to update both
    ```
 
 4. Deploy to production (`wrangler deploy -c deploy/ota-feed/wrangler.jsonc`)
-   **only after explicit owner approval**:
+   **only after explicit owner approval**. This is not the pilot OTA path: the
+   `deploy-feed-worker` Action refuses a deploy that changes anything but the
+   pilot index files, so a VM catalog change is deployed under its own approval:
 
    ```sh
    wrangler deploy -c deploy/ota-feed/wrangler.jsonc
    curl -fsS -D- "https://ota.awai.network/v1/vm/arm64/builds.json"
    ```
+
+## Boot reports
+
+`POST /v1/report` (AWAI-4332) stores the boot report that the Awai PC Updater
+sends once per boot (`updater-boot-report.patch`). Only units listed in
+`src/report.js` (SHA-256 of `ro.serialno` mapped to the unit id) are stored, in
+the `BOOT_REPORTS` KV namespace as `boot/<unit>/<receivedAt>`. Each report
+expires after 90 days. The Worker keeps no IP address and no headers, and it
+does not store the serial hash. An unknown unit gets 404, and a malformed or
+larger-than-512-byte body is refused. Reports are not authenticated: treat one
+as the unit's unverified claim. Cross-check it with a readback before it counts
+as acceptance evidence. There is no public read path; the owner reads reports
+with `wrangler kv key list --binding BOOT_REPORTS --remote --prefix boot/<unit>/`.
 
 ## Deploy record and rollback
 
@@ -252,7 +351,9 @@ issued by Google Trust Services WE1. `INDEXES = {}` at this revision, so
 every index answers `[]`; payload bytes come from GitHub release
 assets.
 
-Rollback. For any later deploy (a previous version exists):
+Rollback. A `deploy-feed-worker` run records the version it replaced
+(`rollbackVersion` in its result; `node android/desktop/pc-ab-device/osdk/sign-publish.mts show --run RUN_ID`).
+For any later deploy (a previous version exists):
 
 ```sh
 wrangler rollback --name awai-ota-feed

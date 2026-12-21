@@ -17,9 +17,10 @@ From the root of the new Android checkout, run the following, with
 `awai_repo` set to the absolute path of this Awai OS worktree.
 
 ```sh
-repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --no-clone-bundle
-cp "$awai_repo/android/desktop/manifest/pinned-manifest.xml" .repo/manifests/default.xml
-repo sync -m default.xml --no-manifest-update -c --no-clone-bundle --optimized-fetch
+# repo init (lineage-24.0), the pinned manifest as default.xml, then repo sync
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action lineage-source-sync \
+  --param source=/abs/new-android-checkout
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 Supply signed Awai Home and Store APKs for the matching Awai revision. Set
@@ -31,7 +32,10 @@ can use the development signer. Verify the reported package names are
 `network.awai.home` and `network.awai.store` before supplying them.
 
 ```sh
-"$awai_repo/android/avd/build.sh" "$PWD" /absolute/path/to/new-build-output
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action avd-build \
+  --param source=/abs/new-android-checkout \
+  --param out=/absolute/path/to/new-build-output
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 The script compares the source revisions, stages the target and patches in the
@@ -50,7 +54,8 @@ Android API level. Verify the archive digest against the Linux build receipt
 before extracting it. Pass the extracted `arm64-v8a` directory to the verifier.
 
 ```sh
-python3 android/avd/verify-on-mac.py /absolute/path/to/arm64-v8a .agent-output/mac-avd
+node android/desktop/pc-ab-device/osdk/gates.mts plan verify-on-mac -- /absolute/path/to/arm64-v8a .agent-output/mac-avd
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run verify-on-mac --receipt <receiptDigest from plan> -- <the same arguments>
 ```
 
 The verifier starts a fresh AVD with snapshots disabled and 3072 MiB of guest RAM
@@ -73,7 +78,8 @@ result in a private task folder:
 
 ```sh
 umask 077
-python3 android/avd/export-orca-catalog.py --host jacob > jacob-orca-catalog.json
+node android/desktop/pc-ab-device/osdk/sign-publish.mts function script --spec avd.export-orca-catalog --stdout jacob-orca-catalog.json -- \
+  --host jacob
 ```
 
 In an Itonami build from this source, open Soshiki and choose the file under

@@ -130,33 +130,39 @@ List available ARM64 VM builds from an `awai-vm-arm64-builds/v1` catalog
 (defaults to `https://ota.awai.network/v1/vm/arm64/builds.json`):
 
 ```sh
-"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --list-catalog \
-  "https://ota.awai.network/v1/vm/arm64/builds.json"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts function script --spec awai-vm.list-catalog --binary "/path/to/Awai VM.app/Contents/MacOS/AwaiVM" -- \
+  --list-catalog "https://ota.awai.network/v1/vm/arm64/builds.json"
 ```
 
 Prepare and verify a specific version (or the newest build when `--version-id`
 is omitted) from a catalog without launching the GUI:
 
 ```sh
-"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --prepare-catalog \
-  "https://ota.awai.network/v1/vm/arm64/builds.json" \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec awai-vm.prepare-catalog --binary "/path/to/Awai VM.app/Contents/MacOS/AwaiVM" -- \
+  --prepare-catalog "https://ota.awai.network/v1/vm/arm64/builds.json" \
   --version-id "awai-meiji-arm64-avd-1796540000" \
   --storage "/path/to/storage"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
 Prepare and verify an image from a direct URL, manifest, or catalog:
 
 ```sh
-"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --prepare-url \
-  "https://example.invalid/awai-arm64-avd.zip" \
-  --storage "/path/to/storage" \
-  --sha256 "<64-hex-sha256>"
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action awai-vm-prepare \
+  --param 'app=/path/to/Awai VM.app/Contents/MacOS/AwaiVM' \
+  --param url=https://example.invalid/awai-arm64-avd.zip \
+  --param storage=/path/to/storage \
+  --param sha256=SHA256_64_HEX
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 Validate an existing local extracted ARM64 image directory:
 
 ```sh
-"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --validate-image "/path/to/arm64-v8a"
+node android/desktop/pc-ab-device/osdk/build-ops.mts function awai-vm-check \
+  --param 'app=/path/to/Awai VM.app/Contents/MacOS/AwaiVM' \
+  --param mode=validate-image \
+  --param 'args=["/path/to/arm64-v8a"]'
 ```
 
 Probe host Metal GPU capability, Android Emulator Vulkan ICD availability,
@@ -164,15 +170,24 @@ effective launch flags (`-gpu host -feature Vulkan`), and optional read-only
 guest Vulkan readiness:
 
 ```sh
-"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --probe-gpu --vulkan-icd moltenvk
-"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --probe-gpu --serial emulator-5554
+node android/desktop/pc-ab-device/osdk/build-ops.mts function awai-vm-check \
+  --param 'app=/path/to/Awai VM.app/Contents/MacOS/AwaiVM' \
+  --param mode=probe-gpu \
+  --param 'args=["--vulkan-icd","moltenvk"]'
+node android/desktop/pc-ab-device/osdk/build-ops.mts function awai-vm-check \
+  --param 'app=/path/to/Awai VM.app/Contents/MacOS/AwaiVM' \
+  --param mode=probe-gpu \
+  --param 'args=["--serial","emulator-5554"]'
 ```
 
 Validate an APFS Awai Drive storage directory and write/verify
 `Awai OS.vm/drive-storage.json`:
 
 ```sh
-"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --validate-drive-storage "/path/to/storage"
+node android/desktop/pc-ab-device/osdk/build-ops.mts function awai-vm-check \
+  --param 'app=/path/to/Awai VM.app/Contents/MacOS/AwaiVM' \
+  --param mode=validate-drive-storage \
+  --param 'args=["/path/to/storage"]'
 ```
 
 Run the automated mock-HTTP catalog, download, SHA-256, Zip Slip, symlink,
@@ -180,17 +195,21 @@ cache-reuse, HTTPS-enforcement and local-directory test suite, plus the host
 GPU / Metal inference bridge / Awai Drive storage verification suite:
 
 ```sh
-app="$(android/avd/mac-launcher/build.sh | tail -n 1)"
-python3 android/avd/mac-launcher/test-image-download.py "$app"
-python3 android/avd/mac-launcher/test-inference-drive.py "$app"
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action awai-vm-launcher-build
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF   # its summary ends with the built app path
+node android/desktop/pc-ab-device/osdk/build-ops.mts function run-tests \
+  --param suite=awai-vm-launcher \
+  --param 'app=/path/to/Awai VM.app'
 ```
 
 Use the executable inside the app bundle to run an Awai image over SSH with
 the same persistent storage configuration as the graphical launcher:
 
 ```sh
-"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --headless \
-  "/path/to/arm64-v8a" "/path/to/storage" 6 4 4096 auto 5578
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action awai-vm-headless \
+  --param 'app=/path/to/Awai VM.app/Contents/MacOS/AwaiVM' \
+  --param 'args=["/path/to/arm64-v8a","/path/to/storage","6","4","4096","auto","5578"]'
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 The foreground command exits when the guest stops.

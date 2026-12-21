@@ -1,0 +1,6 @@
+:root { color-scheme: light dark; }
+html, body { margin: 0; background: var(--awai-background); color: var(--awai-text); font-family: AwaiNotoJP, "Noto Sans JP", system-ui, sans-serif; }
+.template-shell { min-block-size: 100dvh; padding: 24px 20px 104px; box-sizing: border-box; }
+.template-header, .template-main { max-inline-size: 960px; margin-inline: auto; }
+.template-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 20px; }
+.template-main { display: flex; flex-direction: column; gap: 16px; }

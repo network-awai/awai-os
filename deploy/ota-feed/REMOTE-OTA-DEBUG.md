@@ -62,7 +62,7 @@ publish の細かいコマンドは [README.md](README.md) の「Publish an offe
 - 適用後、約 20 分後に自動で再起動する（失敗時は間隔を倍にして再試行）。
 
 オフのままでは、offer は Updater の一覧に出るだけで、人が Install を押すまで進まない。
-ダウンロードが済んだ後に止まった場合も、人が Install を押し直す必要がある（`auto-resume` は未実装、AWAI-4295）。
+適用の途中で電源が切れたり再起動したりした場合は、起動後に Updater が同じ適用をもう一度出し、UpdateEngine が続きから進める（`auto-resume`、`updater-ab-auto-resume.patch`、AWAI-4295）。feed の offer は新しい feed にまだ載っているときだけ、上の条件がそろってから再開する。同じ更新の自動の再開は 3 回まで。Kotlin と Java のコンパイルと判断の試験は済んだが、Android の build（soong）と実機、Cuttlefish では未確認。
 
 ## 人が要る箇所と、無くす方法
 

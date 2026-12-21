@@ -3,7 +3,9 @@ from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
 import io
 import json
+import re
 from pathlib import Path
+import re
 import struct
 import subprocess
 from tempfile import TemporaryDirectory
@@ -233,6 +235,214 @@ class UpdaterFeedTest(unittest.TestCase):
             root = ElementTree.fromstring(first)
             self.assertEqual(root.find("./string[@name='updater_server_url']").text, FEED)
             self.assertEqual(root.find("./string[@name='app_name']").text, "Updater")
+
+    def test_configure_release_applies_the_144_patches_last(self):
+        revision = "1445c6104ffb33123d4e449a60e3c054ed5a9ee0"
+        chain = [
+            "updater-empty-feed-withdrawal.patch",
+            "updater-serialize-ab-preparation.patch",
+            "updater-pc-maintenance.patch",
+            "updater-generic-auto-maintenance.patch",
+            "updater-pc-default-on.patch",
+            "updater-current-local-build.patch",
+            "updater-ab-auto-resume.patch",
+            "updater-signed-release-manifest.patch",
+            "updater-restart-deadline.patch",
+            "updater-unattended.patch",
+            "updater-boot-report.patch",
+            "updater-policy-minimum-build.patch",
+            "updater-direct-boot-storage.patch",
+        ]
+        self.assertEqual(list(updater.RELEASE_PATCHES), chain)
+        for present, expected in ((set(), chain), (set(chain[:-1]), chain[-1:]),
+                                  (set(chain[:-2]), chain[-2:]), (set(chain[:-3]), chain[-3:]),
+                                  (set(chain[:-4]), chain[-4:]), (set(chain[:-5]), chain[-5:]),
+                                  (set(chain), [])):
+            applied = []
+
+            def run(cmd, **_):
+                name = Path(cmd[-1]).name
+                if "--reverse" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0 if name in present | set(applied) else 1)
+                applied.append(name)
+                return subprocess.CompletedProcess(cmd, 0)
+
+            with self.subTest(present=len(present)), \
+                    patch.object(updater.subprocess, "check_output", return_value=revision + "\n"), \
+                    patch.object(updater.subprocess, "run", side_effect=run), \
+                    patch.object(updater, "configure") as configure:
+                updater.configure_release(Path("Updater"), FEED)
+                self.assertEqual(applied, expected)
+                configure.assert_called_once()
+        for name in chain:
+            self.assertTrue((Path(__file__).with_name("patches") / name).is_file(), name)
+
+    def test_every_permission_a_release_patch_adds_is_allowlisted_or_not_privileged(self):
+        # Permissions the Updater patches may add without a privapp entry: none of them is privileged.
+        not_privileged = {"android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.INTERNET",
+                          "android.permission.ACCESS_NETWORK_STATE", "android.permission.WAKE_LOCK",
+                          "android.permission.POST_NOTIFICATIONS", "android.permission.FOREGROUND_SERVICE"}
+        requested, allowlisted = set(), set()
+        for name in updater.RELEASE_PATCHES:
+            text = (Path(__file__).with_name("patches") / name).read_text()
+            for line in text.splitlines():
+                if line.startswith("+") and not line.startswith("+++"):
+                    requested.update(re.findall(r'<uses-permission android:name="([^"]+)"', line))
+                    allowlisted.update(re.findall(r'<permission name="([^"]+)"', line))
+        self.assertIn("android.permission.SCHEDULE_EXACT_ALARM", requested)
+        self.assertIn("android.permission.SCHEDULE_EXACT_ALARM", allowlisted)
+        self.assertIn("android.permission.READ_PRIVILEGED_PHONE_STATE", requested)
+        self.assertIn("android.permission.READ_PRIVILEGED_PHONE_STATE", allowlisted)
+        self.assertEqual(requested - not_privileged - allowlisted, set())
+
+    def test_direct_boot_patches_keep_workmanager_on_ce_storage(self):
+        direct_boot_patches = []
+        for name in updater.RELEASE_PATCHES:
+            text = (Path(__file__).with_name("patches") / name).read_text()
+            added = [line[1:] for line in text.splitlines() if line.startswith("+") and not line.startswith("+++")]
+            self.assertFalse(
+                any('android:defaultToDeviceProtectedStorage="true"' in line for line in added),
+                f"{name} must not set defaultToDeviceProtectedStorage=true",
+            )
+            self.assertFalse(
+                any("InitializationProvider" in line or "androidx.work.impl." in line for line in added),
+                f"{name} must not override Startup/WorkManager components",
+            )
+            dba = sum(1 for line in added if 'android:directBootAware="true"' in line)
+            if dba:
+                direct_boot_patches.append((name, dba))
+        self.assertEqual(direct_boot_patches, [("updater-boot-report.patch", 2)])
+
+    def test_release_proof_and_markers_cover_every_release_patch(self):
+        covered = set(updater.RELEASE_PROOF) | {name for name, _, _ in updater.RELEASE_MARKERS}
+        self.assertEqual(set(updater.RELEASE_PATCHES) - covered, set())
+
+    def test_release_missing_detects_missing_non_leaf_patch_markers(self):
+        with TemporaryDirectory() as directory:
+            checkout = Path(directory)
+            strings = checkout / updater.STRINGS
+            strings.parent.mkdir(parents=True)
+            strings.write_text(
+                f'<resources><string name="updater_server_url" translatable="false">{FEED}</string></resources>',
+                encoding="utf-8",
+            )
+            for _, rel_path, markers in updater.RELEASE_MARKERS:
+                target = checkout / rel_path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                existing = target.read_text(encoding="utf-8") if target.exists() else ""
+                target.write_text(existing + "\n" + "\n".join(markers) + "\n", encoding="utf-8")
+
+            def git_ok(cmd, **_):
+                if "rev-parse" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=updater.UPDATER_REVISION + "\n")
+                return subprocess.CompletedProcess(cmd, 0)
+
+            with patch.object(updater.subprocess, "run", side_effect=git_ok):
+                self.assertEqual(updater.release_missing(checkout), [])
+                for patch_name, rel_path, markers in (
+                    ("updater-signed-release-manifest.patch", "app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt", "filter { it.isSignedRelease() }"),
+                    ("updater-restart-deadline.patch", "app/src/main/java/org/lineageos/updater/controller/RebootSchedule.java", "class RebootSchedule"),
+                    ("updater-empty-feed-withdrawal.patch", "app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt", "localDataSource.removeUpdate(it.downloadId)"),
+                    ("updater-serialize-ab-preparation.patch", "app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java", "reservePreparation(String downloadId)"),
+                ):
+                    with self.subTest(missing_patch=patch_name):
+                        target = checkout / rel_path
+                        saved = target.read_text(encoding="utf-8")
+                        target.write_text(saved.replace(markers, ""), encoding="utf-8")
+                        try:
+                            self.assertIn(patch_name, updater.release_missing(checkout))
+                        finally:
+                            target.write_text(saved, encoding="utf-8")
+
+    def test_privapp_check_finds_privileged_permissions_missing_from_the_allowlist(self):
+        framework = """N: android=http://schemas.android.com/apk/res/android
+  E: manifest (line=2)
+    E: permission (line=10)
+      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.SCHEDULE_EXACT_ALARM" (Raw: "android.permission.SCHEDULE_EXACT_ALARM")
+      A: http://schemas.android.com/apk/res/android:protectionLevel(0x01010009)=0x00000052
+    E: permission (line=20)
+      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.INTERNET" (Raw: "android.permission.INTERNET")
+      A: http://schemas.android.com/apk/res/android:protectionLevel(0x01010009)=0x00000000
+    E: permission (line=30)
+      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.REBOOT" (Raw: "android.permission.REBOOT")
+      A: http://schemas.android.com/apk/res/android:protectionLevel(0x01010009)=0x00000012
+"""
+        listing = ("package: org.lineageos.updater\nuses-permission: name='android.permission.INTERNET'\n"
+                   "uses-permission: name='android.permission.REBOOT'\n"
+                   "uses-permission: name='android.permission.SCHEDULE_EXACT_ALARM'\n")
+        allow = ('<permissions><privapp-permissions package="org.lineageos.updater">'
+                 '<permission name="android.permission.REBOOT"/>{extra}</privapp-permissions></permissions>')
+
+        def aapt2(cmd, **_):
+            out = framework if cmd[2] == "xmltree" else listing
+            return subprocess.CompletedProcess(cmd, 0, stdout=out)
+
+        for extra, enforce, expected in (
+            ("", "enforce", "org.lineageos.updater: android.permission.SCHEDULE_EXACT_ALARM"),
+            ('<permission name="android.permission.SCHEDULE_EXACT_ALARM"/>', "enforce", None),
+            ('<deny-permission name="android.permission.SCHEDULE_EXACT_ALARM"/>', "enforce", None),
+            ("", "log", None),
+        ):
+            files = {
+                "SYSTEM/framework/framework-res.apk": b"framework",
+                "SYSTEM/framework/org.lineageos.platform-res.apk": b"lineage",
+                "SYSTEM/system_ext/priv-app/Updater/Updater.apk": b"updater",
+                "SYSTEM/system_ext/etc/permissions/Updater.xml": allow.format(extra=extra).encode(),
+            }
+            props = [{"ro.control_privapp_permissions": enforce}, {}]
+            with self.subTest(extra=extra, enforce=enforce), patch.object(updater.subprocess, "run", side_effect=aapt2):
+                if expected:
+                    with self.assertRaisesRegex(ValueError, expected):
+                        updater.check_privapp(list(files), files.__getitem__, props, "aapt2")
+                else:
+                    self.assertEqual(updater.check_privapp(list(files), files.__getitem__, props, "aapt2"),
+                                     enforce == "enforce")
+        with patch.object(updater.subprocess, "run", side_effect=aapt2), \
+                self.assertRaisesRegex(ValueError, "framework-res"):
+            updater.check_privapp(["SYSTEM/system_ext/priv-app/Updater/Updater.apk"], files.__getitem__,
+                                  [{"ro.control_privapp_permissions": "enforce"}], "aapt2")
+
+    def test_boot_report_patch_runs_before_unlock_and_sends_no_identity(self):
+        text = (Path(__file__).with_name("patches") / "updater-boot-report.patch").read_text()
+        self.assertNotIn("\n-", text.replace("\n--- ", "\n"), "the patch only adds lines")
+        added = "\n".join(line[1:] for line in text.splitlines()
+                          if line.startswith("+") and not line.startswith("+++"))
+        self.assertIn('"https://ota.awai.network/v1/report"', added)
+        self.assertEqual(added.count('android:directBootAware="true"'), 2)
+        self.assertIn("android.intent.action.LOCKED_BOOT_COMPLETED", added)
+        self.assertIn("createDeviceProtectedStorageContext()", added)
+        self.assertNotIn("getDefaultSharedPreferences", added)
+        self.assertNotIn("WorkManager", added)
+        # The serial number leaves the device only as its SHA-256.
+        self.assertIn('.put("serialSha256", sha256(Build.getSerial()))', added)
+        keys = re.findall(r'\.put\("([A-Za-z0-9]+)"', added)
+        self.assertEqual(keys, ["schema", "serialSha256", "build", "slot", "vbstate", "dataKiB", "bootCount",
+                                "userUnlocked"])
+        self.assertIn('<permission name="android.permission.READ_PRIVILEGED_PHONE_STATE"/>', added)
+        self.assertIn('android:permission="android.permission.BIND_JOB_SERVICE"', added)
+
+    def test_unattended_patch_allowlists_the_updater_and_keeps_its_fixes(self):
+        text = (Path(__file__).with_name("patches") / "updater-unattended.patch").read_text()
+        added = "\n".join(line[1:] for line in text.splitlines()
+                          if line.startswith("+") and not line.startswith("+++"))
+        # Power-save allowlist, installed with the Updater.
+        self.assertIn('<allow-in-power-save package="org.lineageos.updater" />', added)
+        self.assertIn('sub_dir: "sysconfig"', added)
+        self.assertIn('"sysconfig_awai_updater",', added)
+        # Exact restart timer, expedited resume and restart check.
+        self.assertIn("setExactAndAllowWhileIdle", added)
+        self.assertIn('<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />', added)
+        # A privileged permission needs its privapp allowlist entry, or system_server fails at boot (AWAI-4332).
+        self.assertIn('<permission name="android.permission.SCHEDULE_EXACT_ALARM"/>', added)
+        self.assertEqual(added.count("setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)"), 2)
+        # No failure notice for an interrupted apply; a resumed or applied update clears it.
+        self.assertIn("!UpdaterService.hasInterruptedAbInstall(context)", added)
+        self.assertEqual(added.count("cancelUpdateFailedNotification()"), 3)
+        # Maintenance does not depend on the streaming switch.
+        removed = "\n".join(line[1:] for line in text.splitlines()
+                            if line.startswith("-") and not line.startswith("---"))
+        self.assertIn("it[UserPreferencesKeys.STREAM_UPDATES] != false", removed)
+        self.assertNotIn("STREAM_UPDATES", added)
 
     def test_rejects_unsafe_or_upstream_feed_values(self):
         for url in (UPSTREAM, "https://lineageos.org./feed", "http://release.example/feed",

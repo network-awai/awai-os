@@ -19,6 +19,7 @@ android_app {
     required: [
         "privapp_allowlist_network.awai.agentaccess.xml",
         "hiddenapi_allowlist_network.awai.agentaccess.xml",
+        "default-permissions_network.awai.agentaccess.xml",
     ],
 }
 
@@ -35,5 +36,13 @@ prebuilt_etc {
     name: "hiddenapi_allowlist_network.awai.agentaccess.xml",
     src: "hiddenapi_allowlist_network.awai.agentaccess.xml",
     sub_dir: "sysconfig",
+    system_ext_specific: true,
+}
+
+// AWAI-4477: pre-grants POST_NOTIFICATIONS for the lease indicator (Layer B).
+prebuilt_etc {
+    name: "default-permissions_network.awai.agentaccess.xml",
+    src: "default-permissions_network.awai.agentaccess.xml",
+    sub_dir: "default-permissions",
     system_ext_specific: true,
 }

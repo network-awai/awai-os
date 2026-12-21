@@ -6,3 +6,4 @@ hardware-configuration.nix
 # Python bytecode written by android/build.py and other scripts (AWAI-3403)
 __pycache__/
 *.pyc
+storybook-static/

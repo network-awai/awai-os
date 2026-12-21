@@ -6,23 +6,29 @@
 //
 // A consumer is a directory (worktree, cache, build output, VM disk, model, evidence, session, database, ...), a stash or a
 // local branch. Its score is 0 whenever anything protects it: a rule below, a running process inside it, or work that is
-// only here. Otherwise size, age, merged state and regenerability add up to at most 100. `safe` is the removal rule itself.
+// only here. Otherwise size, age, shipped state and regenerability add up to at most 100. `safe` is the removal rule itself.
+//
+// Shipped (owner 2026-12-18, Bot item 1324): the code is on GitHub. Merged work is shipped, and so is a branch whose every
+// commit is on origin; a PR need not be merged first. Pushed commits alone do not make a folder releasable: anything not
+// committed (untracked files count), a stash, a file outside a repository or a detached HEAD outside the default branch is
+// unique work and keeps it. No second copy elsewhere (B2) is needed or made.
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { classifyPlacement, isTaskFolder } from "./placement.mts";
 
 export type Kind = "worktree" | "stash" | "branch" | "cache" | "build" | "vm" | "model" | "cas" | "evidence" | "session" | "database" | "user" | "system" | "other";
 export type Volume = { id: string; host: string; mount: string; sizeGiB: number; freeGiB: number };
 export type Consumer = {
   id: string; host: string; volume: string; path: string; kind: Kind; bytes: number; ageHours: number;
-  /** null: not known (no Git state was read). */
-  merged: boolean | null; liveAgent: boolean; uniqueWip: boolean | null;
+  /** Merged, or every commit is on origin (pushed). null: not known (no Git state was read). */
+  shipped: boolean | null; liveAgent: boolean; uniqueWip: boolean | null;
   regenerable: boolean; protectedBy: string | null; basis: string; score: number; safe: boolean;
   /** The decision rule's verdict on this consumer (decide below), recorded with its evidence. */
   decision?: Decision;
   zone?: string;
 };
-/** ship: unpushed or unmerged work; push it to a branch or draft PR first, then it can be released (shipped = done). */
+/** ship: work that is not on GitHub yet; push it to a branch first, then it can be released (shipped = done). */
 export type Decision = { action: "remove" | "keep" | "ship"; rule: string; reason: string; rebuild: "low" | "medium" | "high" | "none"; via: "rm" | "collect" | null };
 export type Snapshot = { at: string; hosts: { host: string; reachable: boolean; error?: string }[]; volumes: Volume[]; consumers: Consumer[]; reserves?: (Reserve & { host: string })[]; volumeDecisions?: VolumeDecision[];
   images?: (Image & { host: string; volume: string })[]; uses?: { host: string; use: string }[]; imageDecisions?: ImageDecision[] };
@@ -30,7 +36,7 @@ export type Snapshot = { at: string; hosts: { host: string; reachable: boolean; 
 const GiB = 1024 ** 3;
 
 /** The path rules, first match wins. A protected kind always scores 0 and is never safe. */
-export const RULES: { re: RegExp; kind: Kind; regenerable: boolean; protectedBy?: string; basis: string }[] = [
+export const RULES: { re: { test(path: string): boolean }; kind: Kind; regenerable: boolean; protectedBy?: string; basis: string }[] = [
   { re: /\/\.agent-output(\/|$)/, kind: "evidence", regenerable: false, protectedBy: "AGENTS.md: preserve evidence in .agent-output", basis: "evidence" },
   { re: /(\/\.lima|\/\.orbstack|\/\.android\/avd|\/Library\/Android|\/cuttlefish|\/vm[-._]|\/vm-qa|\/awai-pxe|\/\.awaivol|\/run\/qemu|\.(qcow2|img|raw|vmdk|iso)$)/i, kind: "vm", regenerable: false, protectedBy: "owner: VM images and disks stay", basis: "VM image or disk" },
   { re: /(MurakumoInference|\/\.ollama|\/huggingface|\/models?(\/|$)|\.(gguf|safetensors)$|\/ComfyUI|\/cpt-clj|lora)/i, kind: "model", regenerable: false, protectedBy: "owner: model weights stay", basis: "model weights" },
@@ -41,7 +47,8 @@ export const RULES: { re: RegExp; kind: Kind; regenerable: boolean; protectedBy?
   { re: /\/\.gitlibs\/libs(\/|$)/, kind: "cache", regenerable: true, basis: "tools.deps checkouts; regenerable when each commit is in ~/.gitlibs/_repos (check before removal)" },
   { re: /(\/Library\/pnpm\/store|\/\.local\/share\/pnpm|\/\.npm(\/|$)|\/\.cargo\/registry|\/Library\/Caches(\/|$)|\/\.cache(\/|$)|\/DerivedData|\/nix\/store|\/\.gradle\/caches|\/\.cpcache)/, kind: "cache", regenerable: true, basis: "package-manager or application cache" },
   { re: /\/(target|node_modules|\.next|\.wrangler|out|build-work)$/, kind: "build", regenerable: true, basis: "build output" },
-  { re: /\/github\/(wt|workspaces)\/[^/]+\/[^/]+$/, kind: "worktree", regenerable: false, basis: "task worktree or workspace" },
+  // The task-folder level of a canonical worktree or workspace zone (placement.mts FOLDER_ZONES).
+  { re: { test: isTaskFolder }, kind: "worktree", regenerable: false, basis: "task worktree or workspace" },
   { re: /^\/(opt|usr|Applications|System|private\/var|var\/log|root\/\.(rustup|nvm))/, kind: "system", regenerable: false, protectedBy: "installed software", basis: "system or toolchain" },
 ];
 
@@ -50,25 +57,26 @@ export function classify(path: string): { kind: Kind; regenerable: boolean; prot
   return r ? { kind: r.kind, regenerable: r.regenerable, protectedBy: r.protectedBy ?? null, basis: r.basis } : { kind: "other", regenerable: false, protectedBy: null, basis: "no rule" };
 }
 
-/** 0 to 100. Size gives up to 40 (1 point a GiB), age up to 30 (2 a day), merged 20, regenerable 10. Protected, live or unique: 0.
+/** 0 to 100. Size gives up to 40 (1 point a GiB), age up to 30 (2 a day), shipped 20, regenerable 10. Protected, live or unique: 0.
  *  What is neither regenerable nor known to hold no unique work stays at 30 or less: it needs a look, not a removal. */
-export function score(c: Pick<Consumer, "bytes" | "ageHours" | "merged" | "liveAgent" | "uniqueWip" | "regenerable" | "protectedBy">): number {
+export function score(c: Pick<Consumer, "bytes" | "ageHours" | "shipped" | "liveAgent" | "uniqueWip" | "regenerable" | "protectedBy">): number {
   if (c.protectedBy || c.liveAgent || c.uniqueWip) return 0;
   const size = Math.min(40, Math.floor(c.bytes / GiB)), age = Math.min(30, Math.floor(c.ageHours / 12));
-  const total = size + age + (c.merged ? 20 : 0) + (c.regenerable ? 10 : 0);
+  const total = size + age + (c.shipped ? 20 : 0) + (c.regenerable ? 10 : 0);
   return !c.regenerable && c.uniqueWip !== false ? Math.min(30, total) : total;
 }
 
-/** The removal rule. A worktree, stash or branch must be merged (or in a pushed commit) with no unique work, idle 48 hours. */
+/** The removal rule. A worktree, stash or branch must be shipped (merged or pushed) with no unique work, idle 48 hours. */
 export function safe(c: Omit<Consumer, "safe" | "score" | "id">): boolean {
   if (c.protectedBy || c.liveAgent || c.uniqueWip !== false && !c.regenerable) return false;
   if (c.kind === "cache" || c.kind === "build") return c.regenerable && c.ageHours >= 1;
-  if (c.kind === "worktree" || c.kind === "stash" || c.kind === "branch") return c.merged === true && c.uniqueWip === false && c.ageHours >= 48;
+  if (c.kind === "worktree" || c.kind === "stash" || c.kind === "branch") return c.shipped === true && c.uniqueWip === false && c.ageHours >= 48;
   return false;
 }
 
-/** Free space each volume should keep: the owner's ideal (AWAI-4393). Below it, old regenerable output may go. */
-export const TARGET_FREE_GIB = 100;
+/** Free space each volume should keep: the owner's ideal, 300 GiB since 2026-12-18 (AWAI-4393, Bot item 1324; control.cljc
+ *  limits). Below it, old regenerable output may go. The 30 GiB floor is control.cljc's urgent level. */
+export const TARGET_FREE_GIB = 300;
 /** Build output a removal may take, by its own folder name. Anything else of kind build stays. */
 const BUILD_LEAF = /\/(out|target|node_modules|\.next|\.wrangler)$/;
 /** Caches a removal may take: one application's folder in ~/Library/Caches, or Xcode DerivedData. Mixed folders such as ~/.cache
@@ -84,16 +92,16 @@ export function decide(c: Omit<Consumer, "decision" | "id">, volumeFreeGiB: numb
   const keep = (rule: string, reason: string, rebuild: Decision["rebuild"] = "none"): Decision => ({ action: "keep", rule, reason, rebuild, via: null });
   if (c.protectedBy) return keep("protected", c.protectedBy);
   if (c.liveAgent) return keep("live", "a process runs inside it");
-  if (c.uniqueWip === true && (c.kind === "worktree" || c.kind === "branch" || c.kind === "stash") && c.merged === false)
-    return { action: "ship", rule: "wip-unshipped", reason: "unpushed or unmerged work: ship it first", rebuild: "none", via: null };
+  if (c.uniqueWip === true && (c.kind === "worktree" || c.kind === "branch" || c.kind === "stash") && c.shipped === false)
+    return { action: "ship", rule: "wip-unshipped", reason: "work not on GitHub: push it first", rebuild: "none", via: null };
   if (c.uniqueWip === true) return keep("unique-wip", "holds work that exists only here");
   if (!Number.isFinite(c.ageHours) || !Number.isFinite(c.bytes) || c.bytes <= 0) return keep("missing-data", "size or age unknown");
   if (c.kind === "worktree" || c.kind === "stash" || c.kind === "branch") {
-    // Shipped = done: pushed and merged work is released; anything else is WIP inventory to ship first.
-    if (c.safe) return { action: "remove", rule: "shipped", reason: `merged, clean, idle ${c.ageHours} h`, rebuild: "none", via: "collect" };
-    if (c.merged === null) return keep("missing-data", "Git state unknown");
-    if (c.merged === false) return { action: "ship", rule: "wip-unshipped", reason: "not merged: push to a branch or draft PR first", rebuild: "none", via: null };
-    return keep("shipped-recent", `merged, idle ${c.ageHours} h, under 48`);
+    // Shipped = done: work whose code is on GitHub (merged, or pushed) is released; anything else is WIP inventory to ship first.
+    if (c.safe) return { action: "remove", rule: "shipped", reason: `on GitHub, clean, idle ${c.ageHours} h`, rebuild: "none", via: "collect" };
+    if (c.shipped === null) return keep("missing-data", "Git state unknown");
+    if (c.shipped === false) return { action: "ship", rule: "wip-unshipped", reason: "not on GitHub: push to a branch first", rebuild: "none", via: null };
+    return keep("shipped-recent", `on GitHub, idle ${c.ageHours} h, under 48`);
   }
   const leaf = c.kind === "build" ? BUILD_LEAF.test(c.path) : c.kind === "cache" ? CACHE_LEAF.test(c.path) : false;
   if (!c.regenerable || !leaf || c.path.endsWith("/(files)")) return keep("no-rule", c.kind === "cache" || c.kind === "build" ? "not a folder the rule may take" : `kind ${c.kind}`);
@@ -152,13 +160,11 @@ export function decideImage(host: string, volume: string, img: Image, now: numbe
 
 /** Canonical zone ids and inventory decisions: network-awai/network-awai-apex#458 (ontology/domains/handan-work.kotoba). */
 export type Zone = "canonical-checkout" | "task-worktree" | "workspace" | "evidence" | "cache" | "build-output" | "vm-build-image" | "archive" | "model" | "personal" | "agent-state" | "app-data" | "system" | "container" | "misplaced";
-export function zoneOf(c: { kind: Kind; path: string }): Zone {
+export function zoneOf(c: { kind: Kind; path: string; host?: string }): Zone {
   const byKind: Partial<Record<Kind, Zone>> = { evidence: "evidence", cache: "cache", build: "build-output", vm: "vm-build-image", model: "model", cas: "archive", session: "agent-state", database: "app-data", user: "personal", system: "system" };
   if (byKind[c.kind]) return byKind[c.kind]!;
-  if (/\/github\/wt\/[^/]+\/[^/]+/.test(c.path)) return "task-worktree";
-  if (/\/github\/workspaces\//.test(c.path)) return "workspace";
-  if (/\/github\/[^/]+\/[^/]+(#|$)/.test(c.path)) return "canonical-checkout";
-  return "misplaced";
+  // Where it lies: the placement zones (placement.mts), one source for every caller. Stash and branch ids end in #...
+  return classifyPlacement(c.host ?? "", c.path.replace(/#.*$/, "")).zone;
 }
 /** remove is the apex Inventory decision release. */
 export const inventoryDecision = (a: Decision["action"] | "remove" | "keep") => (a === "remove" ? "release" : a);
@@ -247,7 +253,7 @@ for spec in "$@"; do
   case "$g" in "~"*) g="$HOME$(printf %s "$g" | cut -c2-)";; esac
   for w in $g; do
     [ -d "$w" ] && [ ! -L "$w" ] || continue
-    repos=0; other=0; dirty=0; unpushed=0; stashes=0
+    repos=0; other=0; dirty=0; unpushed=0; stashes=0; loose=0
     for e in "$w"/* "$w"/.[!.]*; do
       [ -e "$e" ] || [ -L "$e" ] || continue
       if [ -e "$e/.git" ]; then tops="$e"; else
@@ -261,10 +267,12 @@ for spec in "$@"; do
         n=$(git -C "$r" status --porcelain 2>/dev/null | wc -l) && git -C "$r" rev-parse -q --verify HEAD >/dev/null 2>&1 || n=1
         u=$(git -C "$r" rev-list --count HEAD --not --remotes 2>/dev/null) || u=1
         st=$(git -C "$r" stash list 2>/dev/null | wc -l) || st=1
+        # a detached HEAD is shipped only inside the default branch; a commit that happens to be on origin is not enough
+        git -C "$r" symbolic-ref -q HEAD >/dev/null 2>&1 || git -C "$r" merge-base --is-ancestor HEAD refs/remotes/origin/HEAD >/dev/null 2>&1 || loose=$((loose+1))
         [ -n "$u" ] || u=1; dirty=$((dirty+n)); unpushed=$((unpushed+u)); stashes=$((stashes+st))
       done
     done
-    printf '#git\t%s\t%s\t%s\t%s\t%s\t%s\n' "$w" "$repos" "$other" "$dirty" "$unpushed" "$stashes"
+    printf '#git\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$w" "$repos" "$other" "$dirty" "$unpushed" "$stashes" "$loose"
   done
 done
 # Disk images ("i|glob"): files of 1 GiB or more with an image suffix, and the names of the files next to each (receipts, sums).
@@ -296,7 +304,8 @@ if [ -d /proc/1 ]; then for c in /proc/[0-9]*/cwd; do l=$(readlink "$c" 2>/dev/n
 else lsof -a -d cwd -Fn 2>/dev/null | sed -n 's/^n/#cwd	/p' | sort -u; fi
 `;
 
-export type GitState = { path: string; repos: number; other: number; dirty: number; unpushed: number; stashes: number };
+/** loose: repositories on a detached HEAD outside origin's default branch. */
+export type GitState = { path: string; repos: number; other: number; dirty: number; unpushed: number; stashes: number; loose: number };
 export type Reserve = { mount: string; device: string; blocks: number; reserved: number; blockSize: number };
 export type Image = { path: string; bytes: number; apparent: number; mtime: number; siblings: string[] };
 export type Probe = { volumes: Volume[]; entries: { path: string; bytes: number; mtime: number }[]; cwds: string[]; git?: GitState[]; reserve?: Reserve[]; images?: Image[]; uses?: string[] };
@@ -306,7 +315,7 @@ export function parseProbe(host: string, out: string): Probe {
     const f = line.split("\t");
     if (f[0] === "#vol" && f.length >= 4) vs.push({ id: f[3], host, mount: f[3], sizeGiB: Math.round((Number(f[1]) / 1048576) * 10) / 10, freeGiB: Math.round((Number(f[2]) / 1048576) * 10) / 10 });
     else if (f[0] === "#cwd" && f[1]) cwds.push(f[1]);
-    else if (f[0] === "#git" && f.length >= 7) { const [repos, other, dirty, unpushed, stashes] = f.slice(2, 7).map(Number); if ([repos, other, dirty, unpushed, stashes].every(Number.isFinite)) git.push({ path: f[1], repos, other, dirty, unpushed, stashes }); }
+    else if (f[0] === "#git" && f.length >= 8) { const [repos, other, dirty, unpushed, stashes, loose] = f.slice(2, 8).map(Number); if ([repos, other, dirty, unpushed, stashes, loose].every(Number.isFinite)) git.push({ path: f[1], repos, other, dirty, unpushed, stashes, loose }); }
     else if (f[0] === "#img" && f.length >= 5 && /^\d+$/.test(f[1])) images.push({ bytes: Number(f[1]) * 1024, apparent: Number(f[2]) || 0, mtime: Number(f[3]) || 0, path: f[4], siblings: (f[5] ?? "").split(" ").filter(Boolean) });
     else if (f[0] === "#use" && f[1]) uses.push(f[1]);
     else if (f[0] === "#reserve" && f.length >= 6) reserve.push({ mount: f[1], device: f[2], blocks: Number(f[3]), reserved: Number(f[4]), blockSize: Number(f[5]) });
@@ -316,13 +325,16 @@ export function parseProbe(host: string, out: string): Probe {
 }
 
 /** Make one host's consumers from a probe. `git` adds what is known of worktrees on that host (only the Mac for now). */
-/** What a folder's Git state says: pushed means no commit outside the remotes; unique work is any change, unpushed commit,
- *  stash, file outside a repository, or a folder with no repository at all. */
-export function gitKnown(gs: GitState[]): Map<string, { merged: boolean; uniqueWip: boolean; busy: boolean; idleHours?: number }> {
-  return new Map(gs.map((g) => [g.path, { merged: g.repos > 0 && g.unpushed === 0, uniqueWip: g.repos === 0 || g.other > 0 || g.dirty > 0 || g.unpushed > 0 || g.stashes > 0, busy: false }]));
+/** What a folder's Git state says: shipped means no commit outside the remotes and no detached HEAD outside the default
+ *  branch; unique work is any change (untracked files count), unpushed commit, stash, detached HEAD outside the default
+ *  branch, file outside a repository, or a folder with no repository at all. */
+export type GitFacts = { shipped: boolean; uniqueWip: boolean; busy: boolean; idleHours?: number };
+export function gitKnown(gs: GitState[]): Map<string, GitFacts> {
+  return new Map(gs.map((g) => [g.path, { shipped: g.repos > 0 && g.unpushed === 0 && g.loose === 0,
+    uniqueWip: g.repos === 0 || g.other > 0 || g.dirty > 0 || g.unpushed > 0 || g.stashes > 0 || g.loose > 0, busy: false }]));
 }
 
-export function consumersOf(host: string, p: Probe, now: number, git: Map<string, { merged: boolean; uniqueWip: boolean; busy: boolean; idleHours?: number }> = gitKnown(p.git ?? [])): Consumer[] {
+export function consumersOf(host: string, p: Probe, now: number, git: Map<string, GitFacts> = gitKnown(p.git ?? [])): Consumer[] {
   const seen = new Set<string>();
   const all = p.entries.filter((e) => !seen.has(e.path) && (seen.add(e.path), true)), at = new Map(all.map((e) => [e.path, e]));
   // A listed directory with listed children keeps, as "(files)", what lies in it outside them, when that is 64 MiB or more.
@@ -337,7 +349,7 @@ export function consumersOf(host: string, p: Probe, now: number, git: Map<string
     const idle = inside.map((v) => v.idleHours).filter((h): h is number => Number.isFinite(h));
     const ageHours = Math.max(0, Math.round(idle.length ? Math.min(...idle) : (now - e.mtime * 1000) / 3.6e6));
     const base = { host, volume: volumeOf(p.volumes, host, e.path), path: e.path, kind: r.kind, bytes: e.bytes, ageHours,
-      merged: known ? inside.every((v) => v.merged) : null, liveAgent: live || inside.some((v) => v.busy), uniqueWip: known ? inside.some((v) => v.uniqueWip) : null,
+      shipped: known ? inside.every((v) => v.shipped) : null, liveAgent: live || inside.some((v) => v.busy), uniqueWip: known ? inside.some((v) => v.uniqueWip) : null,
       regenerable: r.regenerable, protectedBy: r.protectedBy, basis: r.basis };
     return { id: `${host}:${e.path}`, ...base, score: score(base), safe: safe(base) };
   });
@@ -347,12 +359,14 @@ export type Stash = { repo: string; sha: string; at: number; subject: string; in
 export type Branch = { repo: string; name: string; at: number; merged: boolean; unpushed: boolean };
 /** Stashes and local branches: no bytes of their own, but they keep objects alive and are part of the cleanup order. */
 export function refConsumers(host: string, volume: string, now: number, stashes: Stash[], branches: Branch[]): Consumer[] {
-  const make = (path: string, kind: Kind, at: number, merged: boolean, uniqueWip: boolean, basis: string): Consumer => {
-    const base = { host, volume, path, kind, bytes: 0, ageHours: Math.max(0, Math.round((now - at * 1000) / 3.6e6)), merged, liveAgent: false, uniqueWip, regenerable: false, protectedBy: null, basis };
+  const make = (path: string, kind: Kind, at: number, shipped: boolean, uniqueWip: boolean, basis: string): Consumer => {
+    const base = { host, volume, path, kind, bytes: 0, ageHours: Math.max(0, Math.round((now - at * 1000) / 3.6e6)), shipped, liveAgent: false, uniqueWip, regenerable: false, protectedBy: null, basis };
     return { id: `${host}:${path}`, ...base, score: score(base), safe: safe(base) };
   };
   return [...stashes.map((s) => make(`${s.repo}#stash:${s.sha}`, "stash", s.at, s.inPushed, !s.inPushed, s.inPushed ? "stash tree equals a pushed commit" : `stash: ${s.subject.slice(0, 80)}`)),
-    ...branches.map((b) => make(`${b.repo}#branch:${b.name}`, "branch", b.at, b.merged, b.unpushed && !b.merged, b.merged ? "branch merged into origin's default" : "branch not merged"))];
+    // A branch is shipped when merged or when every commit is on origin; deleting the local name loses nothing then.
+    ...branches.map((b) => make(`${b.repo}#branch:${b.name}`, "branch", b.at, b.merged || !b.unpushed, b.unpushed && !b.merged,
+      b.merged ? "branch merged into origin's default" : b.unpushed ? "branch has commits only here" : "branch pushed to origin, not merged"))];
 }
 
 /** What the score command looks at: this Mac, its external SSD (a probe of its own, being slow), gad and the Lab LAN Mac minis. */

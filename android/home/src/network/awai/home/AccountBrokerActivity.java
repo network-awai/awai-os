@@ -25,16 +25,25 @@ public final class AccountBrokerActivity extends Activity {
     private String request;
     private boolean approved;
 
+    // Only show a trusted name for a recognized package. Never use an intent label.
+    static String callerLabel(String caller) {
+        if ("network.awai.hozon".equals(caller)) return "Hozon";
+        if ("network.awai.drive".equals(caller)) return "Drive";
+        if ("network.awai.yataverse".equals(caller)) return "Yataverse";
+        return null;
+    }
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         setResult(RESULT_CANCELED);
         final String caller = getCallingPackage();
+        final String label = callerLabel(caller);
         // codex:awai-app-android-pkg-wamei: Hozon's Android package is network.awai.hozon; the
         // WNFS account-proof protocol keeps network.awai.drive as its app identity, so proofs
         // issued before and after the package handover verify the same way.
         final String app = "network.awai.hozon".equals(caller) ? "network.awai.drive" : caller;
         if (state != null || !ACTION.equals(getIntent().getAction()) ||
-                !("network.awai.hozon".equals(caller) || "network.awai.drive".equals(caller) || "network.awai.yataverse".equals(caller)) ||
+                label == null ||
                 getPackageManager().checkSignatures(caller, getPackageName()) != PackageManager.SIGNATURE_MATCH ||
                 !deviceAvailable()) {
             finish();
@@ -59,7 +68,6 @@ public final class AccountBrokerActivity extends Activity {
             finish();
             return;
         }
-        final String label = "network.awai.hozon".equals(caller) ? "Hozon" : "network.awai.drive".equals(app) ? "Drive" : "Itonami";
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle(Strings.get(this, "home_account_title"))
                 // AWAI-4358 D101: this asks for a signature, so it has to be in a language the user reads.
                 .setMessage(binding ? Strings.get(this, "home_account_bind", label, value)

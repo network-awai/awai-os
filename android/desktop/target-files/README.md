@@ -3,7 +3,7 @@
 `m target-files-package` is the input for release signing (`sign_target_files_apks`) and for OTA packages.
 On `lineage_Generic_x86_64` it failed while packing `vendor_boot`:
 
-```
+```text
 mkbootimg: ValueError: --vendor_boot not compatible with given header version
 ```
 
@@ -27,10 +27,13 @@ BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
 Apply it to a synced source tree:
 
 ```sh
-python3 android/desktop/target-files/apply.py <source tree root>
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action apply-source-patches --param profile=target-files --param srcRoot=<source tree root>
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
-The script does nothing when the line is already there.
+`apply.py` (the profile's implementation) does nothing when the line is already there.
+After the build, an RC is derived from the previous RC's target-files with the `stage-target-files` and
+`add-img-to-target-files` Actions (see [`build-ops.mts`](../pc-ab-device/osdk/build-ops.mts)), not with scratch scripts.
 
 ## Result on 2026-11-19
 

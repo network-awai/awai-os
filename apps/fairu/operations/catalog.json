@@ -1,0 +1,1869 @@
+{
+  "schema": "awai.app.operations-catalog.v1",
+  "appId": "network.awai.fairu",
+  "ontology": {
+    "rid": "ri.ontology.main.ontology.network-awai-app-fairu-v1",
+    "apiName": "networkAwaiAppFairu",
+    "source": "osdk/ontology.json",
+    "metadataSource": "osdk/ontology-metadata.json"
+  },
+  "objects": [
+    {
+      "apiName": "Entry",
+      "displayName": "Entry",
+      "primaryKey": "entryId",
+      "titleProperty": "entryName",
+      "properties": [
+        "entryId",
+        "entryName",
+        "volumeId",
+        "folderId",
+        "mimeType",
+        "category",
+        "sizeBytes",
+        "contentSha256",
+        "isHidden",
+        "modifiedAt",
+        "lifecycleState",
+        "trashedAt",
+        "copiedFromEntryId",
+        "hozonFileId",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ],
+      "description": "A file the user sees in the browser, with its size, type, content hash and trash state. Links to the Awai Drive File when the bytes live in hozon."
+    },
+    {
+      "apiName": "Folder",
+      "displayName": "Folder",
+      "primaryKey": "folderId",
+      "titleProperty": "folderName",
+      "properties": [
+        "folderId",
+        "folderName",
+        "volumeId",
+        "parentFolderId",
+        "lifecycleState",
+        "trashedAt",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ],
+      "description": "A directory on a volume. The root folder of a volume has no parent folder."
+    },
+    {
+      "apiName": "Grant",
+      "displayName": "Grant",
+      "primaryKey": "grantId",
+      "titleProperty": "grantId",
+      "properties": [
+        "grantId",
+        "folderId",
+        "granteeAppId",
+        "accessLevel",
+        "grantState",
+        "issuedAt",
+        "expiresAt",
+        "revokedAt",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ],
+      "description": "Access the user gave another app to one folder, read-only or read-write, until it expires or is revoked."
+    },
+    {
+      "apiName": "SourceProvider",
+      "displayName": "Source Provider",
+      "primaryKey": "providerId",
+      "titleProperty": "providerName",
+      "properties": [
+        "providerId",
+        "providerName",
+        "providerKind",
+        "providerActive",
+        "registeredAt",
+        "lastHeartbeatAt",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ],
+      "description": "A storage provider that supplies volumes to the file browser: the local file system, an Android document provider, or Awai Drive (hozon). Capability-scoped, with no fallback file system access."
+    },
+    {
+      "apiName": "Volume",
+      "displayName": "Volume",
+      "primaryKey": "volumeId",
+      "titleProperty": "volumeName",
+      "properties": [
+        "volumeId",
+        "volumeName",
+        "volumeKind",
+        "providerId",
+        "totalBytes",
+        "freeBytes",
+        "mountState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ],
+      "description": "A storage volume the user browses: internal storage, an SD card, a USB drive, or an Awai Drive mount."
+    }
+  ],
+  "actions": [
+    {
+      "apiName": "copy-entry",
+      "displayName": "Copy Entry",
+      "description": "Copies an active entry into an active folder. The copy keeps size, type and content hash and records its source.",
+      "objectType": "Entry",
+      "parameters": {
+        "copiedFromEntryId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CopiedFromEntryId",
+          "required": true,
+          "typeClasses": []
+        },
+        "entryId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EntryId",
+          "required": true,
+          "typeClasses": []
+        },
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "volumeId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "VolumeId",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "copiedFromEntryId",
+        "entryId",
+        "folderId",
+        "volumeId"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "copiedFromEntryId": {
+            "type": "string",
+            "description": "CopiedFromEntryId"
+          },
+          "entryId": {
+            "type": "string",
+            "description": "EntryId"
+          },
+          "folderId": {
+            "type": "string",
+            "description": "FolderId"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "VolumeId"
+          }
+        },
+        "required": [
+          "copiedFromEntryId",
+          "entryId",
+          "folderId",
+          "volumeId"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": false
+    },
+    {
+      "apiName": "create-folder",
+      "displayName": "Create Folder",
+      "description": "Creates a folder on a mounted volume, under an active parent folder or at the volume root.",
+      "objectType": "Folder",
+      "parameters": {
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "folderName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderName",
+          "required": true,
+          "typeClasses": []
+        },
+        "parentFolderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ParentFolderId",
+          "required": false,
+          "typeClasses": []
+        },
+        "volumeId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "VolumeId",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "folderId",
+        "folderName",
+        "volumeId"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "description": "FolderId"
+          },
+          "folderName": {
+            "type": "string",
+            "description": "FolderName"
+          },
+          "parentFolderId": {
+            "type": "string",
+            "description": "ParentFolderId"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "VolumeId"
+          }
+        },
+        "required": [
+          "folderId",
+          "folderName",
+          "volumeId"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": false
+    },
+    {
+      "apiName": "deactivate-source-provider",
+      "displayName": "Deactivate Source Provider",
+      "description": "Stops a provider from supplying volumes. Its volumes must be unmounted first.",
+      "objectType": "SourceProvider",
+      "parameters": {
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "SourceProvider",
+            "objectTypeApiName": "SourceProvider",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "providerActive": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "ProviderActive",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "objectToModifyParameter",
+        "providerActive"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          },
+          "providerActive": {
+            "type": "boolean",
+            "description": "ProviderActive"
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "providerActive"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": false
+    },
+    {
+      "apiName": "delete-entry",
+      "displayName": "Delete Entry Forever",
+      "description": "Permanently deletes an entry that is already in the trash.",
+      "objectType": "Entry",
+      "parameters": {
+        "objectToDeleteParameter": {
+          "dataType": {
+            "objectApiName": "Entry",
+            "objectTypeApiName": "Entry",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Delete object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "objectToDeleteParameter"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {
+            "type": "object",
+            "description": "Delete object"
+          }
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": true
+    },
+    {
+      "apiName": "delete-folder",
+      "displayName": "Delete Folder Forever",
+      "description": "Deletes a trashed folder that holds no entries and no subfolders.",
+      "objectType": "Folder",
+      "parameters": {
+        "objectToDeleteParameter": {
+          "dataType": {
+            "objectApiName": "Folder",
+            "objectTypeApiName": "Folder",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Delete object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "objectToDeleteParameter"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {
+            "type": "object",
+            "description": "Delete object"
+          }
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": true
+    },
+    {
+      "apiName": "eject-volume",
+      "displayName": "Eject Volume",
+      "description": "Marks a mounted volume as ejected.",
+      "objectType": "Volume",
+      "parameters": {
+        "mountState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "MountState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "ejected",
+                    "value": "ejected"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Volume",
+            "objectTypeApiName": "Volume",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "mountState",
+        "objectToModifyParameter"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "mountState": {
+            "type": "string",
+            "description": "MountState",
+            "enum": [
+              "ejected"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "mountState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": false
+    },
+    {
+      "apiName": "grant-folder-access",
+      "displayName": "Grant Folder Access",
+      "description": "Lets another app on this device read, or read and write, one active folder until the grant expires.",
+      "objectType": "Grant",
+      "parameters": {
+        "accessLevel": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "AccessLevel",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "read",
+                    "value": "read"
+                  },
+                  {
+                    "displayName": "read-write",
+                    "value": "read-write"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "expiresAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "ExpiresAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "grantId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GrantId",
+          "required": true,
+          "typeClasses": []
+        },
+        "granteeAppId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GranteeAppId",
+          "required": true,
+          "typeClasses": []
+        },
+        "issuedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "IssuedAt",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "accessLevel",
+        "expiresAt",
+        "folderId",
+        "grantId",
+        "granteeAppId",
+        "issuedAt"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "accessLevel": {
+            "type": "string",
+            "description": "AccessLevel",
+            "enum": [
+              "read",
+              "read-write"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ExpiresAt"
+          },
+          "folderId": {
+            "type": "string",
+            "description": "FolderId"
+          },
+          "grantId": {
+            "type": "string",
+            "description": "GrantId"
+          },
+          "granteeAppId": {
+            "type": "string",
+            "description": "GranteeAppId"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "IssuedAt"
+          }
+        },
+        "required": [
+          "accessLevel",
+          "expiresAt",
+          "folderId",
+          "grantId",
+          "granteeAppId",
+          "issuedAt"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": false
+    },
+    {
+      "apiName": "index-entry",
+      "displayName": "Index Entry",
+      "description": "Records a file found in an active folder of a mounted volume.",
+      "objectType": "Entry",
+      "parameters": {
+        "category": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Category",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "image",
+                    "value": "image"
+                  },
+                  {
+                    "displayName": "video",
+                    "value": "video"
+                  },
+                  {
+                    "displayName": "audio",
+                    "value": "audio"
+                  },
+                  {
+                    "displayName": "document",
+                    "value": "document"
+                  },
+                  {
+                    "displayName": "apk",
+                    "value": "apk"
+                  },
+                  {
+                    "displayName": "archive",
+                    "value": "archive"
+                  },
+                  {
+                    "displayName": "other",
+                    "value": "other"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "contentSha256": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ContentSha256",
+          "required": true,
+          "typeClasses": []
+        },
+        "entryId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EntryId",
+          "required": true,
+          "typeClasses": []
+        },
+        "entryName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EntryName",
+          "required": true,
+          "typeClasses": []
+        },
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "hozonFileId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "HozonFileId",
+          "required": false,
+          "typeClasses": []
+        },
+        "isHidden": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "IsHidden",
+          "required": true,
+          "typeClasses": []
+        },
+        "mimeType": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "MimeType",
+          "required": true,
+          "typeClasses": []
+        },
+        "modifiedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "ModifiedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "sizeBytes": {
+          "dataType": {
+            "type": "long"
+          },
+          "description": "",
+          "displayName": "SizeBytes",
+          "required": true,
+          "typeClasses": []
+        },
+        "volumeId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "VolumeId",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "category",
+        "contentSha256",
+        "entryId",
+        "entryName",
+        "folderId",
+        "isHidden",
+        "mimeType",
+        "modifiedAt",
+        "sizeBytes",
+        "volumeId"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "Category",
+            "enum": [
+              "image",
+              "video",
+              "audio",
+              "document",
+              "apk",
+              "archive",
+              "other"
+            ]
+          },
+          "contentSha256": {
+            "type": "string",
+            "description": "ContentSha256"
+          },
+          "entryId": {
+            "type": "string",
+            "description": "EntryId"
+          },
+          "entryName": {
+            "type": "string",
+            "description": "EntryName"
+          },
+          "folderId": {
+            "type": "string",
+            "description": "FolderId"
+          },
+          "hozonFileId": {
+            "type": "string",
+            "description": "HozonFileId"
+          },
+          "isHidden": {
+            "type": "boolean",
+            "description": "IsHidden"
+          },
+          "mimeType": {
+            "type": "string",
+            "description": "MimeType"
+          },
+          "modifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ModifiedAt"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "description": "SizeBytes"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "VolumeId"
+          }
+        },
+        "required": [
+          "category",
+          "contentSha256",
+          "entryId",
+          "entryName",
+          "folderId",
+          "isHidden",
+          "mimeType",
+          "modifiedAt",
+          "sizeBytes",
+          "volumeId"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": false
+    },
+    {
+      "apiName": "link-entry-to-hozon-file",
+      "displayName": "Link Entry to Awai Drive File",
+      "description": "Records that the entry's bytes live in an Awai Drive (hozon) File.",
+      "objectType": "Entry",
+      "parameters": {
+        "hozonFileId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "HozonFileId",
+          "required": true,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Entry",
+            "objectTypeApiName": "Entry",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "hozonFileId",
+        "objectToModifyParameter"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "hozonFileId": {
+            "type": "string",
+            "description": "HozonFileId"
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "hozonFileId",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": false
+    },
+    {
+      "apiName": "mount-volume",
+      "displayName": "Mount Volume",
+      "description": "Adds a volume from an active provider and marks it mounted.",
+      "objectType": "Volume",
+      "parameters": {
+        "freeBytes": {
+          "dataType": {
+            "type": "long"
+          },
+          "description": "",
+          "displayName": "FreeBytes",
+          "required": true,
+          "typeClasses": []
+        },
+        "providerId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ProviderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "totalBytes": {
+          "dataType": {
+            "type": "long"
+          },
+          "description": "",
+          "displayName": "TotalBytes",
+          "required": true,
+          "typeClasses": []
+        },
+        "volumeId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "VolumeId",
+          "required": true,
+          "typeClasses": []
+        },
+        "volumeKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "VolumeKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "internal",
+                    "value": "internal"
+                  },
+                  {
+                    "displayName": "sd-card",
+                    "value": "sd-card"
+                  },
+                  {
+                    "displayName": "usb",
+                    "value": "usb"
+                  },
+                  {
+                    "displayName": "hozon",
+                    "value": "hozon"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "volumeName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "VolumeName",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "freeBytes",
+        "providerId",
+        "totalBytes",
+        "volumeId",
+        "volumeKind",
+        "volumeName"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "freeBytes": {
+            "type": "integer",
+            "description": "FreeBytes"
+          },
+          "providerId": {
+            "type": "string",
+            "description": "ProviderId"
+          },
+          "totalBytes": {
+            "type": "integer",
+            "description": "TotalBytes"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "VolumeId"
+          },
+          "volumeKind": {
+            "type": "string",
+            "description": "VolumeKind",
+            "enum": [
+              "internal",
+              "sd-card",
+              "usb",
+              "hozon"
+            ]
+          },
+          "volumeName": {
+            "type": "string",
+            "description": "VolumeName"
+          }
+        },
+        "required": [
+          "freeBytes",
+          "providerId",
+          "totalBytes",
+          "volumeId",
+          "volumeKind",
+          "volumeName"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": false
+    },
+    {
+      "apiName": "move-entry",
+      "displayName": "Move Entry",
+      "description": "Moves an active entry into another active folder on a mounted volume.",
+      "objectType": "Entry",
+      "parameters": {
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Entry",
+            "objectTypeApiName": "Entry",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "volumeId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "VolumeId",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "folderId",
+        "objectToModifyParameter",
+        "volumeId"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "description": "FolderId"
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "VolumeId"
+          }
+        },
+        "required": [
+          "folderId",
+          "objectToModifyParameter",
+          "volumeId"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": false
+    },
+    {
+      "apiName": "register-source-provider",
+      "displayName": "Register Source Provider",
+      "description": "Registers a storage provider and marks it active.",
+      "objectType": "SourceProvider",
+      "parameters": {
+        "providerId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ProviderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "providerKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ProviderKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "local-fs",
+                    "value": "local-fs"
+                  },
+                  {
+                    "displayName": "document-provider",
+                    "value": "document-provider"
+                  },
+                  {
+                    "displayName": "hozon",
+                    "value": "hozon"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "providerName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ProviderName",
+          "required": true,
+          "typeClasses": []
+        },
+        "registeredAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "RegisteredAt",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "providerId",
+        "providerKind",
+        "providerName",
+        "registeredAt"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "description": "ProviderId"
+          },
+          "providerKind": {
+            "type": "string",
+            "description": "ProviderKind",
+            "enum": [
+              "local-fs",
+              "document-provider",
+              "hozon"
+            ]
+          },
+          "providerName": {
+            "type": "string",
+            "description": "ProviderName"
+          },
+          "registeredAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RegisteredAt"
+          }
+        },
+        "required": [
+          "providerId",
+          "providerKind",
+          "providerName",
+          "registeredAt"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": false
+    },
+    {
+      "apiName": "rename-entry",
+      "displayName": "Rename Entry",
+      "description": "Renames an active entry. The new name must not be taken in its folder.",
+      "objectType": "Entry",
+      "parameters": {
+        "entryName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EntryName",
+          "required": true,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Entry",
+            "objectTypeApiName": "Entry",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "entryName",
+        "objectToModifyParameter"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "entryName": {
+            "type": "string",
+            "description": "EntryName"
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "entryName",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": false
+    },
+    {
+      "apiName": "rename-folder",
+      "displayName": "Rename Folder",
+      "description": "Renames an active folder.",
+      "objectType": "Folder",
+      "parameters": {
+        "folderName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderName",
+          "required": true,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Folder",
+            "objectTypeApiName": "Folder",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "folderName",
+        "objectToModifyParameter"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "folderName": {
+            "type": "string",
+            "description": "FolderName"
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "folderName",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": false
+    },
+    {
+      "apiName": "restore-entry",
+      "displayName": "Restore Entry",
+      "description": "Restores a trashed entry into its folder, which must be active.",
+      "objectType": "Entry",
+      "parameters": {
+        "lifecycleState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "LifecycleState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "active",
+                    "value": "active"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Entry",
+            "objectTypeApiName": "Entry",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "lifecycleState",
+        "objectToModifyParameter"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "lifecycleState": {
+            "type": "string",
+            "description": "LifecycleState",
+            "enum": [
+              "active"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "lifecycleState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": false
+    },
+    {
+      "apiName": "restore-folder",
+      "displayName": "Restore Folder",
+      "description": "Restores a trashed folder.",
+      "objectType": "Folder",
+      "parameters": {
+        "lifecycleState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "LifecycleState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "active",
+                    "value": "active"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Folder",
+            "objectTypeApiName": "Folder",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "lifecycleState",
+        "objectToModifyParameter"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "lifecycleState": {
+            "type": "string",
+            "description": "LifecycleState",
+            "enum": [
+              "active"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          }
+        },
+        "required": [
+          "lifecycleState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": false
+    },
+    {
+      "apiName": "revoke-grant",
+      "displayName": "Revoke Grant",
+      "description": "Revokes an active grant immediately.",
+      "objectType": "Grant",
+      "parameters": {
+        "grantState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GrantState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "revoked",
+                    "value": "revoked"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Grant",
+            "objectTypeApiName": "Grant",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "revokedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "RevokedAt",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "grantState",
+        "objectToModifyParameter"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "grantState": {
+            "type": "string",
+            "description": "GrantState",
+            "enum": [
+              "revoked"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RevokedAt"
+          }
+        },
+        "required": [
+          "grantState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": true
+    },
+    {
+      "apiName": "trash-entry",
+      "displayName": "Move Entry to Trash",
+      "description": "Moves an active entry to the trash.",
+      "objectType": "Entry",
+      "parameters": {
+        "lifecycleState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "LifecycleState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "trashed",
+                    "value": "trashed"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Entry",
+            "objectTypeApiName": "Entry",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "trashedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "TrashedAt",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "lifecycleState",
+        "objectToModifyParameter"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "lifecycleState": {
+            "type": "string",
+            "description": "LifecycleState",
+            "enum": [
+              "trashed"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          },
+          "trashedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "TrashedAt"
+          }
+        },
+        "required": [
+          "lifecycleState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": false
+    },
+    {
+      "apiName": "trash-folder",
+      "displayName": "Move Folder to Trash",
+      "description": "Moves an active folder to the trash.",
+      "objectType": "Folder",
+      "parameters": {
+        "lifecycleState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "LifecycleState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "trashed",
+                    "value": "trashed"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Folder",
+            "objectTypeApiName": "Folder",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "trashedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "TrashedAt",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "required": [
+        "lifecycleState",
+        "objectToModifyParameter"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "lifecycleState": {
+            "type": "string",
+            "description": "LifecycleState",
+            "enum": [
+              "trashed"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object",
+            "description": "Modify object"
+          },
+          "trashedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "TrashedAt"
+          }
+        },
+        "required": [
+          "lifecycleState",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      },
+      "destructive": false
+    }
+  ],
+  "functions": [
+    {
+      "apiName": "duplicateFiles",
+      "displayName": "Duplicate Files",
+      "description": "Active entries whose content hash and size match at least one other active entry, grouped by hash.",
+      "output": {
+        "objectApiName": "Entry",
+        "objectTypeApiName": "Entry",
+        "type": "objectSet"
+      },
+      "parameters": {},
+      "required": [],
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "apiName": "largeFiles",
+      "displayName": "Large Files",
+      "description": "Active entries at or above a size, largest first, optionally limited to one volume and a count.",
+      "output": {
+        "objectApiName": "Entry",
+        "objectTypeApiName": "Entry",
+        "type": "objectSet"
+      },
+      "parameters": {
+        "limit": {
+          "dataType": {
+            "type": "integer"
+          },
+          "description": "Maximum number of entries",
+          "required": false
+        },
+        "minSizeBytes": {
+          "dataType": {
+            "type": "long"
+          },
+          "description": "Smallest size to include, in bytes",
+          "required": true
+        },
+        "volumeId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "Only this volume",
+          "required": false
+        }
+      },
+      "required": [
+        "minSizeBytes"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "Maximum number of entries"
+          },
+          "minSizeBytes": {
+            "type": "integer",
+            "description": "Smallest size to include, in bytes"
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "Only this volume"
+          }
+        },
+        "required": [
+          "minSizeBytes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "apiName": "listFolder",
+      "displayName": "List Folder",
+      "description": "Active entries in a folder, sorted by name. Hidden entries are left out unless includeHidden is true.",
+      "output": {
+        "objectApiName": "Entry",
+        "objectTypeApiName": "Entry",
+        "type": "objectSet"
+      },
+      "parameters": {
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "Folder to list",
+          "required": true
+        },
+        "includeHidden": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "Include hidden entries",
+          "required": false
+        }
+      },
+      "required": [
+        "folderId"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "description": "Folder to list"
+          },
+          "includeHidden": {
+            "type": "boolean",
+            "description": "Include hidden entries"
+          }
+        },
+        "required": [
+          "folderId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "apiName": "listSubfolders",
+      "displayName": "List Subfolders",
+      "description": "Active folders directly inside a folder, sorted by name.",
+      "output": {
+        "objectApiName": "Folder",
+        "objectTypeApiName": "Folder",
+        "type": "objectSet"
+      },
+      "parameters": {
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "Parent folder",
+          "required": true
+        }
+      },
+      "required": [
+        "folderId"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "description": "Parent folder"
+          }
+        },
+        "required": [
+          "folderId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "apiName": "trashedEntries",
+      "displayName": "Trash",
+      "description": "Entries in the trash, most recently trashed first.",
+      "output": {
+        "objectApiName": "Entry",
+        "objectTypeApiName": "Entry",
+        "type": "objectSet"
+      },
+      "parameters": {},
+      "required": [],
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "toolCount": 29,
+  "screenToolCount": 2
+}

@@ -1,0 +1,769 @@
+// Tests for build-ops.mts (codex:osdk-build, Orca item 1336). Fakes only: no build host, no device, no key.
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:net";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import {
+  ADD_IMG_STEP, AVB_RELEASE_PUBLIC_KEY, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  STAGE_TARGET_FILES_STEP, cli, coverage, execute, loadCatalog, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
+} from "./build-ops.mts";
+import { HOSTED_PROGRAM } from "./fleet-ops.mts";
+import { cli as guardCli } from "./run-guard.mts";
+import { TARGET_FILES_ENTRY_PY } from "./build-recipes.mts";
+
+const hex = (b: string | Buffer) => createHash("sha256").update(b).digest("hex");
+const REV = "0".repeat(40);
+const T0 = "2026-12-19T09:00:00.000Z";
+
+function ctx(overrides: Partial<BuildOpsContext> = {}): BuildOpsContext & { calls: unknown[] } {
+  const dir = mkdtempSync(path.join(tmpdir(), "build-ops-"));
+  const calls: unknown[] = [];
+  let clock = Date.parse(T0);
+  return {
+    calls,
+    writer: { journal: new BuildJournal(dir), mirror: async () => "local:test" },
+    runner: (program, input, timeoutMs) => { calls.push({ program, input, timeoutMs }); return { ok: true, outSha256: "a".repeat(64) }; },
+    now: () => new Date((clock += 1000)).toISOString(),
+    loadTree: (rev, paths) => Buffer.from(`tree ${rev} ${paths.join(",")}`),
+    runLocal: (script, argv) => { calls.push({ script, argv }); return "generated\n"; },
+    writeFile: (file, data) => calls.push({ file, data }),
+    fleet: async (argv) => { calls.push({ fleet: argv }); return argv[0] === "plan" ? "op-2026-12-19-0123abcd" : { state: "done", summary: "fleet ok" }; },
+    ...overrides,
+  };
+}
+
+test("every .py / .sh under pc-ab-device is classified, and every operation script is reached through OSDK", () => {
+  const rows = loadCatalog();
+  const tracked = trackedScripts();
+  const listed = new Set(rows.map((r) => r.path));
+  assert.deepEqual(tracked.filter((p) => !listed.has(p)), [], "build-scripts.json must list every tracked script (add a new script there)");
+  // A listed path that is gone from git must be a retired (removed) script.
+  assert.deepEqual(rows.filter((r) => !tracked.includes(r.path) && r.disposition !== "retired").map((r) => r.path), []);
+  const cov = coverage(rows);
+  assert.deepEqual(cov.direct, []);
+  assert.ok(cov.afterPct >= 95, `coverage ${cov.afterPct}%`);
+  for (const r of rows.filter((x) => x.disposition === "action" || x.disposition === "function")) {
+    for (const name of [...String(r.reachedBy).matchAll(/(action|function):([a-z0-9-]+)/g)].map((m) => m[2])) {
+      assert.ok(BUILD_ACTIONS[name] || BUILD_FUNCTIONS[name], `${r.path}: ${name} is not an Action or Function`);
+    }
+  }
+  for (const r of rows.filter((x) => x.disposition === "other-scope")) assert.ok(r.ownerScope, `${r.path} needs its owner`);
+  for (const r of rows.filter((x) => x.disposition === "retired")) assert.ok(r.reason.length > 40, `${r.path} needs a reason`);
+});
+
+test("docs switched: no direct invocation of a wrapped build script", () => {
+  const docs = execFileSync("git", ["-C", REPO_ROOT, "ls-files", "--", "android/desktop/*.md", "android/desktop/**/*.md"], { encoding: "utf8" })
+    .split("\n").filter((f) => f && !f.includes("/evidence/") && !/-20\d{6}\.md$/.test(f));
+  const wrapped = /^\s*(python3? +\S*|\.\/)(gen-device-json|gen-installer-autorun|gen-efi-profile|build-overlay|rebuild-uki|check-ota-source|boot-default|pc-firmware|make-tf-disk|axml_home_priority|apply[a-z-]*|stage-build-candidate)\.py\b/;
+  const hits: string[] = [];
+  for (const f of docs) readFileSync(path.join(REPO_ROOT, f), "utf8").split("\n").forEach((l, i) => { if (wrapped.test(l)) hits.push(`${f}:${i + 1}: ${l.trim()}`); });
+  assert.deepEqual(hits, []);
+});
+
+test("hosted step programs are valid Python", () => {
+  for (const [name, program] of Object.entries(BUILD_HOST_PROGRAMS)) {
+    execFileSync("python3", ["-I", "-c", "import ast, sys; ast.parse(sys.stdin.read())"], { input: program });
+    assert.ok(program.includes("finish("), name);
+  }
+});
+
+test("validate then execute a local Action: receipt binds parameters and script digest", async () => {
+  const c = ctx();
+  const params = { mode: "fleet", input: "android/desktop/pc-ab-device/devices/fleets/7735hs-fleet-1.json", out: "android/desktop/pc-ab-device/devices/fleets/golden/x.autorun.sh" };
+  const v = await validate(c, "gen-installer-autorun", params, { runId: "gia-1", issueKey: "AWAI-4316" });
+  assert.equal(v.decision, "allow-execute");
+  assert.match(v.receipt, /^[0-9a-f]{64}$/);
+  assert.ok(v.implementationSha256["android/desktop/pc-ab-device/gen-installer-autorun.py"]);
+  await assert.rejects(execute(c, "gia-1", "f".repeat(64), "orca:1336"), /validate-receipt-missing-or-stale/);
+  // A refused execute ends the run; validate again for a new receipt.
+  const v2 = await validate(c, "gen-installer-autorun", params, { runId: "gia-2" });
+  const r = await execute(c, "gia-2", v2.receipt, "orca:1336");
+  assert.equal(r.state, "done");
+  assert.deepEqual((c.calls[0] as { argv: string[] }).argv, ["--fleet", path.join(REPO_ROOT, params.input)]);
+  assert.equal((c.calls[1] as { file: string }).file, path.join(REPO_ROOT, params.out));
+  const run = c.writer.journal.runs().get("gia-2")!;
+  assert.equal(run.state, "done");
+  assert.match(String(run.evidenceSha256), /^[0-9a-f]{64}$/);
+  assert.equal(c.writer.journal.runs().get("gia-1")!.state, "refused");
+});
+
+test("a receipt older than 30 minutes is refused", async () => {
+  let t = Date.parse(T0);
+  const c = ctx({ now: () => new Date(t).toISOString() });
+  const v = await validate(c, "boot-default-missing", {}, { runId: "x-1" }).catch((e) => e);
+  assert.equal((v as { decision: string }).decision, "fail-closed-block");
+  const ok = await validate(c, "axml-home-priority", { input: "/tmp/in/AndroidManifest.xml", out: "/tmp/out/AndroidManifest.xml" }, { runId: "ax-1" });
+  t += MAX_RECEIPT_AGE_MS + 1000;
+  await assert.rejects(execute(c, "ax-1", ok.receipt, "orca:1336"), /validate-receipt-expired/);
+});
+
+test("fail closed: key material, block devices, non-pilot feeds, unknown parameters", async () => {
+  const c = ctx();
+  const cases: Array<[string, Record<string, string>, RegExp]> = [
+    ["axml-home-priority", { input: "/tmp/release.pk8", out: "/tmp/o" }, /forbidden-value:input/],
+    ["make-tf-disk", { targetFiles: "/home/gad/github/workspaces/x/tf.zip", stockDisk: "/dev/nvme0n1" }, /forbidden-value:stockDisk/],
+    ["stage-build-candidate", { repoRev: REV, source: "/home/gad/github/workspaces/x/src", config: "/home/gad/github/workspaces/x/c.mk", mode: "stage", updaterFeed: "https://ota.awai.network/v1/pc/stable/Generic_x86_64/" }, /invalid-param:updaterFeed/],
+    ["source-build", { source: "/home/gad/github/workspaces/x/src", sign: "true" }, /unknown-param:sign/],
+    ["source-build", { source: "/srv/elsewhere/src" }, /invalid-param:source/],
+    ["stage-target-files", { previousTargetFiles: "/home/gad/github/workspaces/x/a.zip", previousSha256: "a".repeat(64), tree: "/home/gad/github/workspaces/x/t", replacements: JSON.stringify([{ entry: "META/misc_info.txt", source: "/home/gad/github/workspaces/x/m", sha256: "b".repeat(64) }]) }, /invalid-param:replacements/],
+    ["rebuild-uki", { repoRev: REV, base: "/home/gad/github/workspaces/x/../../etc/b.efi", baseSha256: "a".repeat(64), initrd: "/home/gad/github/workspaces/x/i", initrdSha256: "a".repeat(64), out: "/home/gad/github/workspaces/x/o.efi" }, /dotdot:base/],
+  ];
+  let n = 0;
+  for (const [action, params, re] of cases) {
+    const v = await validate(c, action, params, { runId: `bad-${(n += 1)}` });
+    assert.equal(v.decision, "fail-closed-block", action);
+    assert.match(v.reasons.join(","), re, action);
+    await assert.rejects(execute(c, `bad-${n}`, "a".repeat(64), "orca:1336"), /NOT_VALIDATED|is refused/);
+  }
+  await assert.rejects(execute(c, "bad-1", "a".repeat(64), "op://vault/item"), /NOT_VALIDATED|is refused|approval/);
+});
+
+test("hosted Action: runs HOSTED_PROGRAM with the pinned tree; a different tree makes the receipt stale", async () => {
+  let treeText = "tree-v1";
+  const c = ctx({ loadTree: () => Buffer.from(treeText) });
+  const params = { repoRev: REV, base: "/home/gad/github/workspaces/claude/u/base.efi", baseSha256: "a".repeat(64), initrd: "/home/gad/github/workspaces/claude/u/initrd", initrdSha256: "b".repeat(64), out: "/home/gad/github/workspaces/claude/u/out.efi" };
+  const v = await validate(c, "rebuild-uki", params, { runId: "uki-1" });
+  const r = await execute(c, "uki-1", v.receipt, "orca:1336");
+  assert.equal(r.state, "done");
+  const call = c.calls[0] as { program: string; input: { workdir: string; user: string; input: Record<string, unknown> } };
+  assert.equal(call.program, HOSTED_PROGRAM);
+  assert.match(call.input.workdir, /\/awai-fleet-ops\/op-[0-9-]+-[0-9a-f]{8}$/);
+  assert.equal(call.input.user, "gad");
+  assert.equal(call.input.input.treeSha256, hex("tree-v1"));
+  assert.equal(call.input.input.testMode, undefined);
+  const v2 = await validate(c, "rebuild-uki", params, { runId: "uki-2" });
+  treeText = "tree-v2";
+  await assert.rejects(execute(c, "uki-2", v2.receipt, "orca:1336"), /validate-receipt-missing-or-stale/);
+});
+
+test("fleet Action: plans and runs the fleet-ops kind, artifact as a flag", async () => {
+  const c = ctx();
+  const v = await validate(c, "qemu-boot-check", { raw: "/home/gad/github/workspaces/claude/r/disk.raw", sequence: "disk", artifact: "gbl-140" }, { runId: "qemu-1" });
+  const r = await execute(c, "qemu-1", v.receipt, "orca:1336");
+  assert.equal(r.state, "done");
+  assert.equal(r.fleetOperationId, "op-2026-12-19-0123abcd");
+  const [plan, run] = c.calls as Array<{ fleet: string[] }>;
+  assert.deepEqual(plan.fleet.slice(0, 5), ["plan", "--kind", "vm-boot-test", "--artifact", "gbl-140"]);
+  assert.ok(plan.fleet.includes("raw=/home/gad/github/workspaces/claude/r/disk.raw"));
+  assert.deepEqual(run.fleet.slice(0, 3), ["run", "--operation", "op-2026-12-19-0123abcd"]);
+});
+
+test("Functions: coverage and the action list need no history; unknown Function refused", async () => {
+  const cov = (await cli(["function", "coverage"], { writer: ctx().writer })) as ReturnType<typeof coverage>;
+  assert.ok(cov.afterPct >= 95 && cov.beforePct < cov.afterPct);
+  const list = (await cli(["actions"])) as Record<string, { replaces: string[] }>;
+  assert.ok(list["stage-target-files"].replaces[0].includes("stage1NN.py"));
+  await assert.rejects(cli(["function", "nope"], { writer: ctx().writer }), /nope/);
+});
+
+// ------------------------------------------------------------------------------- hosted steps, run locally
+
+function runStep(program: string, input: Record<string, unknown>) {
+  const dir = mkdtempSync(path.join(tmpdir(), "build-step-"));
+  const step = path.join(dir, "step.py"), given = path.join(dir, "input.json"), out = path.join(dir, "result.json");
+  writeFileSync(step, program);
+  writeFileSync(given, JSON.stringify({ workdir: dir, testMode: true, ...input }));
+  execFileSync("python3", ["-I", step, given, out], { timeout: 60_000 });
+  return JSON.parse(readFileSync(out, "utf8")) as Record<string, unknown>;
+}
+
+function zipOf(file: string, entries: Record<string, string>) {
+  execFileSync("python3", ["-I", "-c", `
+import json, sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    for k, v in json.loads(sys.argv[2]).items(): z.writestr(k, v)
+`, file, JSON.stringify(entries)]);
+}
+
+test("stage-target-files and add-img-to-target-files: derive an RC tree, rebuild images, pack", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "rc-"));
+  const prev = path.join(dir, "prev.zip");
+  zipOf(prev, {
+    "SYSTEM/build.prop": "ro.build.version.incremental=1796450139\nro.build.fingerprint=a/b/c:16/X/1796450139:user/release-keys\nro.other=1796450139\n",
+    "VENDOR/build.prop": "ro.vendor.build.fingerprint=a/b/c:16/X/1796450139:user/release-keys\n",
+    "PRODUCT/app/Home/Home.apk": "old-apk",
+    "META/misc_info.txt": "x=1\n",
+    "IMAGES/system.img": "stale",
+  });
+  const apk = path.join(dir, "Home.apk");
+  writeFileSync(apk, "new-apk");
+  const tree = path.join(dir, "tree");
+  const staged = runStep(STAGE_TARGET_FILES_STEP, {
+    previousTargetFiles: prev, previousSha256: hex(readFileSync(prev)), tree, incremental: "1796450140",
+    replacements: [{ entry: "PRODUCT/app/Home/Home.apk", source: apk, sha256: hex("new-apk") }],
+  });
+  assert.equal(staged.ok, true, String(staged.error));
+  assert.equal(staged.imagesDropped, 1, "the previous RC's images are left out; add-img rebuilds them");
+  assert.equal(existsSync(path.join(tree, "IMAGES")), false);
+  assert.equal(readFileSync(path.join(tree, "PRODUCT/app/Home/Home.apk"), "utf8"), "new-apk");
+  const sys = readFileSync(path.join(tree, "SYSTEM/build.prop"), "utf8");
+  assert.match(sys, /incremental=1796450140/);
+  assert.match(sys, /:16\/X\/1796450140:user/);
+  assert.match(sys, /ro\.other=1796450139/, "only build identity keys change");
+  assert.match(readFileSync(path.join(tree, "VENDOR/build.prop"), "utf8"), /1796450140/);
+
+  const again = runStep(STAGE_TARGET_FILES_STEP, { previousTargetFiles: prev, previousSha256: hex(readFileSync(prev)), tree, replacements: [] });
+  assert.equal(again.ok, false);
+  const lower = runStep(STAGE_TARGET_FILES_STEP, { previousTargetFiles: prev, previousSha256: hex(readFileSync(prev)), tree: path.join(dir, "t2"), incremental: "1", replacements: [] });
+  assert.match(String(lower.error), /larger number/);
+
+  const otatools = path.join(dir, "otatools");
+  mkdirSync(path.join(otatools, "bin"), { recursive: true });
+  const tool = path.join(otatools, "bin/add_img_to_target_files");
+  writeFileSync(tool, `#!/usr/bin/env python3
+import os, shutil, sys
+t = sys.argv[-1]
+if os.path.isdir(os.path.join(t, "IMAGES")):
+    sys.exit("target_files appears to already contain images.")  # as the real tool does
+os.makedirs(os.path.join(t, "IMAGES"))
+open(os.path.join(t, "IMAGES/system.img"), "w").write(open(os.path.join(t, "PRODUCT/app/Home/Home.apk")).read())
+`);
+  chmodSync(tool, 0o755);
+  const outZip = path.join(dir, "rc140-target_files.zip");
+  const packed = runStep(ADD_IMG_STEP, { tree, otatools, outZip });
+  assert.equal(packed.ok, true, String(packed.error ?? packed.logTail));
+  assert.equal((packed.images as Record<string, string>)["system.img"], hex("new-apk"));
+  assert.equal(packed.outZipSha256, hex(readFileSync(outZip)));
+  const repack = runStep(ADD_IMG_STEP, { tree, otatools, outZip });
+  assert.match(String(repack.error), /already exists/);
+});
+
+test("stage-target-files previousTree preserves symlinks, empty dirs, boot images, and pack-target-files preserves symlinks", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "rctree-"));
+  const donor = path.join(dir, "donor");
+  mkdirSync(path.join(donor, "SYSTEM/bin"), { recursive: true });
+  mkdirSync(path.join(donor, "SYSTEM/system_ext/priv-app/Updater"), { recursive: true });
+  mkdirSync(path.join(donor, "BOOT/RAMDISK/dev"), { recursive: true });
+  mkdirSync(path.join(donor, "META"), { recursive: true });
+  mkdirSync(path.join(donor, "IMAGES"), { recursive: true });
+  writeFileSync(path.join(donor, "SYSTEM/bin/toybox"), "tb");
+  execFileSync("ln", ["-s", "toybox", path.join(donor, "SYSTEM/bin/sh")]);
+  writeFileSync(path.join(donor, "SYSTEM/system_ext/priv-app/Updater/Updater.apk"), "old-upd");
+  writeFileSync(path.join(donor, "SYSTEM/build.prop"), "ro.build.version.incremental=1796450143\nro.build.fingerprint=a/b/c:17/X/1796450143:user/release-keys\n");
+  writeFileSync(path.join(donor, "META/misc_info.txt"), "avb_system_add_hashtree_footer_args=--prop f:a/b/c:17/X/1796450143:user/release-keys\n");
+  writeFileSync(path.join(donor, "IMAGES/boot.img"), "boot-bytes");
+  writeFileSync(path.join(donor, "IMAGES/vendor_boot.img"), "vboot-bytes");
+  writeFileSync(path.join(donor, "IMAGES/system.img"), "stale-sys");
+  const newApk = path.join(dir, "Updater-new.apk");
+  writeFileSync(newApk, "new-upd");
+  const tree = path.join(dir, "staged");
+  const staged = runStep(STAGE_TARGET_FILES_STEP, {
+    previousTree: donor, previousBootSha256: hex("boot-bytes"), tree, incremental: "1796450904",
+    replacements: [{ entry: "SYSTEM/system_ext/priv-app/Updater/Updater.apk", source: newApk, sha256: hex("new-upd") }],
+  });
+  assert.equal(staged.ok, true, String(staged.error));
+  assert.equal(staged.symlinks, 1);
+  assert.deepEqual(staged.imagesPreserved, ["boot.img", "vendor_boot.img"]);
+  assert.equal(staged.imagesDropped, 1);
+  assert.equal(existsSync(path.join(tree, "BOOT/RAMDISK/dev")), true);
+  assert.equal(existsSync(path.join(tree, "IMAGES/system.img")), false);
+  assert.equal(readFileSync(path.join(tree, "IMAGES/boot.img"), "utf8"), "boot-bytes");
+  assert.match(readFileSync(path.join(tree, "META/misc_info.txt"), "utf8"), /1796450904:user\/release-keys/);
+
+  const otatools = path.join(dir, "otatools");
+  mkdirSync(path.join(otatools, "bin"), { recursive: true });
+  const tool = path.join(otatools, "bin/add_img_to_target_files");
+  writeFileSync(tool, `#!/usr/bin/env python3
+import os, sys
+assert sys.argv[1] == "--add_missing", sys.argv
+t = sys.argv[2]
+open(os.path.join(t, "IMAGES/system.img"), "w").write("new-sys")
+`);
+  chmodSync(tool, 0o755);
+  const outZip = path.join(dir, "out.zip");
+  const packed = runStep(ADD_IMG_STEP, { tree, otatools, outZip });
+  assert.equal(packed.ok, true, String(packed.error ?? packed.logTail));
+  const check = execFileSync("python3", ["-I", "-c", `
+import stat, zipfile, sys
+with zipfile.ZipFile(sys.argv[1]) as z:
+    info = z.getinfo("SYSTEM/bin/sh")
+    assert stat.S_ISLNK(info.external_attr >> 16), oct(info.external_attr >> 16)
+    assert z.read("SYSTEM/bin/sh") == b"toybox"
+    assert "BOOT/RAMDISK/dev/" in z.namelist()
+print("ok")
+`, outZip], { encoding: "utf8" }).trim();
+  assert.equal(check, "ok");
+  const c = ctx();
+  assert.equal((await validate(c, "stage-target-files", {
+    previousTree: "/home/gad/github/workspaces/x/donor", previousBootSha256: "a".repeat(64),
+    tree: "/home/gad/github/workspaces/x/new",
+  }, { runId: "st-tree" })).decision, "allow-execute");
+  assert.equal((await validate(c, "stage-target-files", {
+    previousTargetFiles: "/home/gad/github/workspaces/x/a.zip", previousSha256: "a".repeat(64),
+    previousTree: "/home/gad/github/workspaces/x/donor", previousBootSha256: "a".repeat(64),
+    tree: "/home/gad/github/workspaces/x/new",
+  }, { runId: "st-both" })).decision, "fail-closed-block");
+});
+
+test("cuttlefish-boot-check: boots, stops and removes its runtime directory", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cvd-"));
+  const host = path.join(dir, "host");
+  mkdirSync(path.join(host, "bin"), { recursive: true });
+  writeFileSync(path.join(host, "bin/launch_cvd"), `#!/usr/bin/env python3
+import os, sys
+n = [x.split("=")[1] for x in sys.argv if x.startswith("--base_instance_num=")][0]
+d = os.path.join(os.environ["HOME"], "cuttlefish/instances/cvd-" + n + "/logs"); os.makedirs(d)
+open(os.path.join(d, "launcher.log"), "w").write("VIRTUAL_DEVICE_BOOT_COMPLETED\\n")
+`);
+  writeFileSync(path.join(host, "bin/stop_cvd"), "#!/usr/bin/env python3\n");
+  chmodSync(path.join(host, "bin/launch_cvd"), 0o755);
+  chmodSync(path.join(host, "bin/stop_cvd"), 0o755);
+  const shm = path.join(dir, "shm");
+  mkdirSync(shm);
+  const r = runStep(CUTTLEFISH_BOOT_STEP, { hostPackage: host, images: dir, runTag: "t1", timeoutSec: 30, shmRoot: shm, baseInstanceNum: "7", flags: ["--daemon"] });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.runtimeRemoved, true);
+  assert.equal(existsSync(path.join(shm, "awai-build-t1")), false);
+});
+
+test("cuttlefish-boot-check refuses an instance whose adb port already listens (another session's Cuttlefish)", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cvd-"));
+  const shm = path.join(dir, "shm");
+  mkdirSync(shm);
+  const srv = createServer().listen(6519 + 9, "127.0.0.1");
+  await once(srv, "listening");
+  try {
+    const r = runStep(CUTTLEFISH_BOOT_STEP, { hostPackage: dir, images: dir, runTag: "t2", timeoutSec: 30, shmRoot: shm, baseInstanceNum: "9", flags: [] });
+    assert.equal(r.ok, false);
+    assert.match(String(r.error), /instance 9 is in use/);
+    assert.equal(existsSync(path.join(shm, "awai-build-t2")), false);
+  } finally { srv.close(); }
+});
+
+test("recipe Actions: fixed argv steps, no shell; the receipt binds the steps and the scripts they name", async () => {
+  const steps: unknown[] = [];
+  const c = ctx({ runStep: (s) => { steps.push(s); return "built\n"; } });
+  const v = await validate(c, "build-tcg2-probe", { gblCheckout: "/w/gbl", out: "/w/out" });
+  assert.equal(v.decision, "allow-execute");
+  assert.ok(v.implementationSha256.steps && v.implementationSha256["android/desktop/mainline-generic/efi/tcg2-probe.c"]);
+  const r = await execute(c, v.runId, v.receipt, "AWAI-1336");
+  assert.equal(r.state, "done");
+  assert.equal(steps.length, 5);
+  const link = steps[4] as { argv: string[] };
+  assert.equal(link.argv[0], "lld-link");
+  assert.ok(link.argv.includes("/out:/w/out/BOOTX64.EFI"));
+  // Optional groups and {...args}: args are plain strings only, never a signing argument.
+  const a = await validate(ctx(), "shirohan-build", { args: JSON.stringify(["--out", ".agent-output/shirohan-build"]) });
+  assert.equal(a.decision, "allow-execute");
+  for (const bad of [["--keystore", "/x"], ["--storepass=x"], ["$(id)"], ["../../etc"], ["a;b"], ["/dev/sda"]]) {
+    const b = await validate(ctx(), "shirohan-build", { args: JSON.stringify(bad) });
+    assert.equal(b.decision, "fail-closed-block", JSON.stringify(bad));
+  }
+});
+
+test("a guarded recipe step gets the run receipt, and run-guard accepts only that run's program and argv", async () => {
+  const steps: RecipeStepRun[] = [];
+  const c = ctx({ runStep: (s) => { steps.push(s); return "ok\n"; } });
+  const v = await validate(c, "stage-standard-apps", { source: "/w/src", buildTools: "/w/bt", lock: "/w/lock.json" });
+  assert.equal(v.decision, "allow-execute");
+  const r = await execute(c, v.runId, v.receipt, "AWAI-1336");
+  assert.equal(r.state, "done");
+  assert.equal(steps.length, 3);
+  assert.equal(steps[0].env?.AWAI_OSDK_RUN_RECEIPT, undefined, "only the guarded step gets the receipt");
+  const g = steps[1];
+  const program = "android/desktop/mainline-standard-apps/stage-standard-apps.py";
+  assert.deepEqual(g.argv.slice(0, 2), ["python3", program]);
+  assert.equal(g.env?.AWAI_OSDK_RUN_RECEIPT, v.receipt);
+  const file = path.join(REPO_ROOT, program);
+  const now = Date.parse(T0) + 60_000;
+  // The run is done now; while it was executing the same binding was valid. Rebuild that moment from the journal.
+  const text = readFileSync(String(g.env?.AWAI_OSDK_RUN_JOURNAL), "utf8").split("\n").filter((l) => !l.includes('"state":"done"')).join("\n");
+  const tmp = path.join(mkdtempSync(path.join(tmpdir(), "guard-")), "actions.jsonl");
+  writeFileSync(tmp, text);
+  const env = { ...g.env, AWAI_OSDK_RUN_JOURNAL: tmp };
+  assert.deepEqual(guardCli(["check", "--program", program, "--file", file, "--", ...g.argv.slice(2)], env, now), { code: 0, reasons: [] });
+  assert.equal(guardCli(["check", "--program", program, "--file", file, "--", "--lock", "/other"], env, now).code, 64);
+  assert.equal(guardCli(["check", "--program", program, "--file", file, "--", ...g.argv.slice(2)], {}, now).code, 64);
+});
+
+test("a failing recipe step stops the run and records failed", async () => {
+  let n = 0;
+  const c = ctx({ runStep: () => { n += 1; if (n === 2) throw new Error("exit 1"); return "ok"; } });
+  const v = await validate(c, "lineage-source-sync", { source: "/w/src" });
+  const r = await execute(c, v.runId, v.receipt, "AWAI-1336");
+  assert.equal(r.state, "failed");
+  assert.equal(n, 2);
+});
+
+test("run-tests and recipe Functions run read-only steps and record nothing", async () => {
+  const seen: string[][] = [];
+  const c = ctx({ runStep: (s) => { seen.push(s.argv); return s.argv.includes("-c") ? '{"sha256":"x"}' : "ok\n"; } });
+  const deps = { writer: c.writer, runStep: c.runStep, runner: c.runner };
+  assert.deepEqual(await cli(["function", "run-tests", "--param", "suite=bootanimation"], deps), { ok: true, steps: 1, stdoutTail: "ok\n" });
+  assert.equal(seen[0][0], "python3");
+  await assert.rejects(cli(["function", "run-tests", "--param", "suite=nope"], deps), /INVALID_ARGUMENT|suite/);
+  await assert.rejects(cli(["function", "run-tests", "--param", "suite=installer-shots"], deps), /missing-param:out/);
+  assert.deepEqual(await cli(["function", "target-files-entry", "--param", "targetFiles=/w/tf.zip", "--param", "entry=SYSTEM/build.prop"], deps), { sha256: "x" });
+  assert.equal(c.writer.journal.lines().length, 0);
+});
+
+test("target-files-entry program reads one entry", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "tf-entry-"));
+  const zip = path.join(dir, "tf.zip");
+  execFileSync("python3", ["-I", "-c", "import sys,zipfile\nwith zipfile.ZipFile(sys.argv[1],'w') as z: z.writestr('SYSTEM/build.prop','ro.a=1\\nro.b=2\\n')", zip]);
+  const out = JSON.parse(execFileSync("python3", ["-I", "-c", TARGET_FILES_ENTRY_PY, zip, "SYSTEM/build.prop", "ro.b"], { encoding: "utf8" }));
+  assert.deepEqual(out.lines, ["ro.b=2"]);
+  assert.equal(out.sha256, hex("ro.a=1\nro.b=2\n"));
+});
+
+test("build-installer-usb ships and records every installer payload file", () => {
+  for (const f of INSTALLER_PAYLOAD) assert.ok(existsSync(path.join(REPO_ROOT, f)), f);
+  const spec = BUILD_ACTIONS["build-installer-usb"];
+  assert.equal(spec.impl.kind, "hosted");
+  if (spec.impl.kind === "hosted") assert.deepEqual(spec.impl.input({ dryRun: "true" }).payload, INSTALLER_PAYLOAD);
+  // Every on-device entry point build-overlay.py copies is in the payload list.
+  const overlay = readFileSync(path.join(REPO_ROOT, "android/desktop/pc-ab-device/installer/build-overlay.py"), "utf8");
+  const files = JSON.parse(overlay.match(/INSTALLER_FILES = (\[[^\]]*\])/)![1].replace(/'/g, '"')) as string[];
+  for (const f of files) assert.ok(INSTALLER_PAYLOAD.includes(`android/desktop/pc-ab-device/installer/${f}`), f);
+});
+
+test("source-build-overlay: validated layers and binds; the build runs in the merged tree and reports the target-files", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "ovl-"));
+  const src = path.join(dir, "src");
+  mkdirSync(path.join(src, "build/soong"), { recursive: true });
+  writeFileSync(path.join(src, "build/soong/soong_ui.bash"), `#!/usr/bin/env python3
+import os
+d = os.path.join(os.environ["OUT_DIR"], "target/product/Generic_x86_64/obj/PACKAGING/target_files_intermediates"); os.makedirs(d)
+open(os.path.join(d, os.environ["TARGET_PRODUCT"] + "-target_files.zip"), "w").write("tf")
+`);
+  chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
+  const input = { lowerSource: src, lowerLayers: [], layerRoot: path.join(dir, "layer"), hide: ["vendor/motorola"], binds: [{ target: ".awai-qa-inputs", source: dir }],
+    product: "lineage_Generic_x86_64_awai_ab", variant: "user", jobs: 4, outDirName: "out_awai_ab", minFreeGiB: 0, stopBelowGiB: 0 };
+  const r = runStep(SOURCE_BUILD_OVERLAY_STEP, input);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.targetFilesSha256, hex("tf"));
+  assert.equal(runStep(SOURCE_BUILD_OVERLAY_STEP, input).error, "layerRoot already exists");
+  assert.match(String(runStep(SOURCE_BUILD_OVERLAY_STEP, { ...input, layerRoot: path.join(dir, "l2"), hide: ["../etc"] }).error), /invalid hide or bind target/);
+  const busy = path.join(dir, "busy"); mkdirSync(busy); writeFileSync(path.join(busy, "f"), "");
+  assert.match(String(runStep(SOURCE_BUILD_OVERLAY_STEP, { ...input, layerRoot: path.join(dir, "l4"), mergedAt: busy }).error), /mergedAt must be an existing, empty directory/);
+  // A floor above the disk's free space stops the build.
+  writeFileSync(path.join(src, "build/soong/soong_ui.bash"), "#!/usr/bin/env python3\nimport time\ntime.sleep(30)\n");
+  const full = runStep(SOURCE_BUILD_OVERLAY_STEP, { ...input, layerRoot: path.join(dir, "l3"), stopBelowGiB: 999999 });
+  assert.deepEqual([full.ok, full.stoppedForSpace], [false, true]);
+  // The Action: the shared source only, lists of paths and targets checked before any receipt.
+  const c = ctx();
+  const base = { lowerSource: "/home/gad/awai-desktop-e0b6e768/src", layerRoot: "/home/gad/github/workspaces/x/layer",
+    lowerLayers: "/home/gad/github/workspaces/a/upper", hide: "vendor/motorola", binds: ".awai-qa-inputs=/home/gad/github/workspaces/a/inputs" };
+  assert.equal((await validate(c, "source-build-overlay", base)).decision, "allow-execute");
+  for (const bad of [{ lowerSource: "/home/gad/github/workspaces/x/src" }, { hide: "vendor/../etc" }, { binds: ".awai-qa-inputs=/etc" }, { lowerLayers: "/srv/x" }, { targets: "m shell" }]) {
+    assert.equal((await validate(c, "source-build-overlay", { ...base, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
+  }
+  assert.equal((await validate(c, "source-build-overlay", { ...base, targets: "Updater sysconfig_awai_updater" })).decision, "allow-execute");
+  // Updater target copies built APK/XML artifacts into layerRoot/out and sets TMPDIR inside layerRoot.
+  writeFileSync(path.join(src, "build/soong/soong_ui.bash"), `#!/usr/bin/env python3
+import os, sys
+assert sys.argv[3:] == ["Updater", "sysconfig_awai_updater"], sys.argv
+assert os.environ["TMPDIR"].endswith("/tmp"), os.environ["TMPDIR"]
+out = os.environ["OUT_DIR"]
+for rel, body in [
+    ("soong/.intermediates/packages/apps/Updater/app/Updater/android_common/Updater-unsigned.apk", "u"),
+    ("soong/.intermediates/packages/apps/Updater/app/Updater/android_common/Updater.apk", "s"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/permissions/Updater.xml", "p"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/sysconfig/sysconfig_awai_updater.xml", "c"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/default-permissions/default-permissions_org.lineageos.updater.xml", "d"),
+]:
+    full = os.path.join(out, rel); os.makedirs(os.path.dirname(full), exist_ok=True); open(full, "w").write(body)
+`);
+  chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
+  const upd = runStep(SOURCE_BUILD_OVERLAY_STEP, { ...input, layerRoot: path.join(dir, "l-upd"), targets: "Updater sysconfig_awai_updater" });
+  assert.equal(upd.ok, true, JSON.stringify(upd));
+  assert.equal(upd.tmpDir, path.join(dir, "l-upd", "tmp"));
+  assert.equal(((upd.artifacts as Record<string, { sha256: string }>)["Updater-unsigned.apk"]).sha256, hex("u"));
+  assert.equal(((upd.artifacts as Record<string, { sha256: string }>)["Updater.xml"]).sha256, hex("p"));
+  // stage-target-files accepts SYSTEM/system_ext/priv-app/Updater/Updater.apk, and qemu-boot-check accepts compose+scratch.
+  const stageOk = await validate(c, "stage-target-files", {
+    previousTargetFiles: "/home/gad/github/workspaces/x/prev.zip",
+    previousSha256: "a".repeat(64),
+    tree: "/home/gad/github/workspaces/x/tree",
+    replacements: JSON.stringify([{ entry: "SYSTEM/system_ext/priv-app/Updater/Updater.apk", source: "/home/gad/github/workspaces/x/Updater.apk", sha256: "b".repeat(64) }]),
+    incremental: "1796450903",
+  }, { runId: "stage-sys-ext" });
+  assert.equal(stageOk.decision, "allow-execute", stageOk.reasons.join());
+  const qbc = await validate(c, "qemu-boot-check", {
+    raw: "/home/gad/github/workspaces/x/rc117.raw",
+    sequence: "android",
+    targetFiles: "/home/gad/github/workspaces/x/tf.zip",
+    targetSha256: "a".repeat(64),
+    vbmeta: "/home/gad/github/workspaces/x/vb.img",
+    vbmetaSha256: "b".repeat(64),
+    scratch: "/home/gad/github/workspaces/x/vmboot",
+  }, { runId: "qbc-scratch" });
+  assert.equal(qbc.decision, "allow-execute", qbc.reasons.join());
+});
+
+// ---------------------------------------------------------------- codex:rehearsal-signing (item 1341)
+
+/** A stand-in add_img_to_target_files: builds IMAGES/vbmeta.img the way avbtool lays it out, signing through the helper. */
+const FAKE_AVB_ADD_IMG = `#!/usr/bin/env python3
+import hashlib, os, re, struct, subprocess, sys, tempfile
+t = sys.argv[-1]
+info = dict(l.split("=", 1) for l in open(os.path.join(t, "META/misc_info.txt")).read().split("\\n") if "=" in l)
+key = info["avb_vbmeta_key_path"]
+if not os.path.isfile(key):
+    sys.exit("Failed to read key " + key)
+args = info["avb_vbmeta_args"].split()
+rollback = int(args[args.index("--rollback_index") + 1])
+helper = args[args.index("--signing_helper_with_files") + 1] if "--signing_helper_with_files" in args else None
+if not helper:
+    sys.exit("would need the private key")
+pub = open(key, "rb").read()
+aux = pub[:1032].ljust(1032, b"K") + b"D" * 64
+header = bytearray(256); header[:4] = b"AVB0"
+struct.pack_into(">QQI", header, 12, 576, len(aux), 2)
+struct.pack_into(">QQQQQQ", header, 32, 0, 32, 32, 512, 0, 1032)
+struct.pack_into(">QII", header, 112, rollback, 0, 0)
+with tempfile.NamedTemporaryFile() as f:
+    f.write(b"padding+hash"); f.flush()
+    subprocess.run([helper, "SHA256_RSA4096", key, f.name], check=True)
+    sig = open(f.name, "rb").read()
+auth = bytearray(576); auth[0:32] = hashlib.sha256(bytes(header) + aux).digest(); auth[32:544] = sig
+os.makedirs(os.path.join(t, "IMAGES"))
+open(os.path.join(t, "IMAGES/vbmeta.img"), "wb").write(bytes(header) + bytes(auth) + aux)
+open(os.path.join(t, "IMAGES/system.img"), "w").write("system")
+`;
+
+function rehearsalTree() {
+  const dir = mkdtempSync(path.join(tmpdir(), "rehearsal-"));
+  const tree = path.join(dir, "tree");
+  mkdirSync(path.join(tree, "META"), { recursive: true });
+  const misc = "avb_enable=true\navb_vbmeta_key_path=/gone/awai-3612-rc-seinfo.ExafMG/qa-only-avb.pem\navb_vbmeta_algorithm=SHA256_RSA4096\navb_vbmeta_args=--padding_size 4096 --rollback_index 5\n";
+  writeFileSync(path.join(tree, "META/misc_info.txt"), misc);
+  const otatools = path.join(dir, "otatools");
+  mkdirSync(path.join(otatools, "bin"), { recursive: true });
+  writeFileSync(path.join(otatools, "bin/add_img_to_target_files"), FAKE_AVB_ADD_IMG);
+  chmodSync(path.join(otatools, "bin/add_img_to_target_files"), 0o755);
+  return { dir, tree, otatools, misc };
+}
+
+test("rehearsal: the committed AVB public key is the pinned production key (public part only)", () => {
+  const pem = productionAvbPublicKey();
+  assert.match(pem, /^-----BEGIN PUBLIC KEY-----/);
+  assert.doesNotMatch(pem, /PRIVATE/);
+  const py = execFileSync("python3", ["-I", "-c", "import sys,importlib.util as u; s=u.spec_from_file_location('d', sys.argv[1]); m=u.module_from_spec(s); s.loader.exec_module(m); print(m.KEYS['avb-release']['public_key_sha256'])",
+    path.join(REPO_ROOT, "android/release-signing/delegated/delegated-sign.py")], { encoding: "utf8" }).trim();
+  assert.equal(py, AVB_RELEASE_PUBLIC_KEY.derSha256);
+});
+
+test("rehearsal: add-img zero-signs vbmeta with the production public key at the given rollback index, restores misc_info and does not pack", () => {
+  const t = rehearsalTree();
+  const res = runStep(ADD_IMG_STEP, { tree: t.tree, otatools: t.otatools, outZip: path.join(t.dir, "tf.zip"), vbmeta: "rehearsal-placeholder", rollbackIndex: "5", avbPublicKeyPem: productionAvbPublicKey() });
+  assert.equal(res.ok, true, String(res.error ?? res.logTail));
+  assert.equal(res.packed, false);
+  assert.equal(existsSync(path.join(t.dir, "tf.zip")), false);
+  assert.equal(res.rollbackIndex, 5);
+  const img = Buffer.from(String(res.vbmetaImage), "base64");
+  assert.equal(hex(img), res.vbmetaSha256);
+  assert.ok(img.subarray(256 + 32, 256 + 544).equals(Buffer.alloc(512)), "the placeholder signature is zeros");
+  assert.equal(readFileSync(path.join(t.tree, "META/misc_info.txt"), "utf8"), t.misc, "misc_info.txt is restored");
+  // the build-key mode still stops at the missing build-time key, as osdk-1336-add-img-2 did
+  const t2 = rehearsalTree();
+  const plain = runStep(ADD_IMG_STEP, { tree: t2.tree, otatools: t2.otatools, outZip: path.join(t2.dir, "tf.zip") });
+  assert.equal(plain.ok, false);
+  assert.ok((plain.avbMiscInfo as string[]).some((l) => l.includes("qa-only-avb.pem")));
+  // a private key is never accepted as the public key
+  const t3 = rehearsalTree();
+  const priv = runStep(ADD_IMG_STEP, { tree: t3.tree, otatools: t3.otatools, outZip: path.join(t3.dir, "tf.zip"), vbmeta: "rehearsal-placeholder", rollbackIndex: "5", avbPublicKeyPem: `${["-----BEGIN", "PRIVATE", "KEY-----"].join(" ")}\n` }); // a header only, no key (the repo secret scan flags the literal)
+  assert.match(String(priv.error), /public key/);
+});
+
+test("rehearsal: pack-target-files takes only the signed form of the tree's placeholder", () => {
+  const t = rehearsalTree();
+  const res = runStep(ADD_IMG_STEP, { tree: t.tree, otatools: t.otatools, outZip: path.join(t.dir, "tf.zip"), vbmeta: "rehearsal-placeholder", rollbackIndex: "5", avbPublicKeyPem: productionAvbPublicKey() });
+  const img = Buffer.from(String(res.vbmetaImage), "base64");
+  const signed = Buffer.from(img); signed.fill(7, 256 + 32, 256 + 544);
+  const other = Buffer.from(signed); other[200] ^= 1;
+  const bad = runStep(PACK_TARGET_FILES_STEP, { tree: t.tree, outZip: path.join(t.dir, "tf.zip"), signedVbmeta: other.toString("base64"), signedVbmetaSha256: hex(other) });
+  assert.match(String(bad.error), /not the placeholder/);
+  const unsigned = runStep(PACK_TARGET_FILES_STEP, { tree: t.tree, outZip: path.join(t.dir, "tf.zip"), signedVbmeta: img.toString("base64"), signedVbmetaSha256: hex(img) });
+  assert.match(String(unsigned.error), /no hash or signature/);
+  const ok = runStep(PACK_TARGET_FILES_STEP, { tree: t.tree, outZip: path.join(t.dir, "tf.zip"), signedVbmeta: signed.toString("base64"), signedVbmetaSha256: hex(signed) });
+  assert.equal(ok.ok, true, String(ok.error));
+  assert.equal(ok.outZipSha256, hex(readFileSync(path.join(t.dir, "tf.zip"))));
+  assert.equal((ok.images as Record<string, string>)["vbmeta.img"], hex(signed));
+});
+
+test("rehearsal: add-img validation needs rollbackIndex and a new vbmetaOut, and execute writes the returned image there", async () => {
+  const host = "/home/gad/github/workspaces/claude/r";
+  const base = { tree: `${host}/tree`, otatools: `${host}/tools`, outZip: `${host}/tf.zip` };
+  const c0 = ctx();
+  const missing = await validate(c0, "add-img-to-target-files", { ...base, vbmeta: "rehearsal-placeholder" }, { runId: "img-r0" });
+  assert.ok(missing.reasons.includes("rehearsal-placeholder-needs-rollbackIndex-and-vbmetaOut"));
+  const stray = await validate(c0, "add-img-to-target-files", { ...base, rollbackIndex: "5" }, { runId: "img-r1" });
+  assert.ok(stray.reasons.includes("rollbackIndex-and-vbmetaOut-only-with-rehearsal-placeholder"));
+  const img = Buffer.from("AVB0 placeholder");
+  const out = path.join(mkdtempSync(path.join(tmpdir(), "vb-")), "vbmeta.img");
+  const c = ctx({ runner: (program, input, timeoutMs) => { c.calls.push({ program, input, timeoutMs }); return { ok: true, vbmetaImage: img.toString("base64"), vbmetaSha256: hex(img), packed: false }; } });
+  const v = await validate(c, "add-img-to-target-files", { ...base, vbmeta: "rehearsal-placeholder", rollbackIndex: "5", vbmetaOut: out }, { runId: "img-r2" });
+  assert.equal(v.decision, "allow-execute", v.reasons.join());
+  const r = await execute(c, "img-r2", v.receipt, "orca:1341");
+  assert.equal(r.state, "done", r.summary);
+  assert.ok(readFileSync(out).equals(img));
+  assert.equal((r.evidence as Record<string, unknown>).vbmetaImage, undefined, "the image bytes stay out of the journal evidence");
+  const sent = JSON.stringify((c.calls[0] as { input: { input: Record<string, unknown> } }).input.input);
+  assert.match(sent, /BEGIN PUBLIC KEY/);
+  assert.doesNotMatch(sent, /PRIVATE KEY-----/);
+});
+
+// ---------------------------------------------------------------- remove-build-output (item 1341)
+
+test("remove-build-output: deletes a test tree or zip only when a done run produced it and the zip digest matches", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "rm-"));
+  const tree = path.join(dir, "tree"); mkdirSync(path.join(tree, "META"), { recursive: true });
+  writeFileSync(path.join(tree, "META/misc_info.txt"), "x=1\n");
+  const zip = path.join(dir, "tf.zip"); writeFileSync(zip, "zip bytes");
+  assert.match(String(runStep(REMOVE_BUILD_OUTPUT_STEP, { path: zip, sha256: "0".repeat(64) }).error), /SHA-256 differs/);
+  assert.equal(existsSync(zip), true);
+  const z = runStep(REMOVE_BUILD_OUTPUT_STEP, { path: zip, sha256: hex("zip bytes") });
+  assert.equal(z.ok, true, String(z.error));
+  assert.equal(existsSync(zip), false);
+  const other = path.join(dir, "other"); mkdirSync(other);
+  assert.match(String(runStep(REMOVE_BUILD_OUTPUT_STEP, { path: other }).error), /not a target-files tree/);
+  const t = runStep(REMOVE_BUILD_OUTPUT_STEP, { path: tree });
+  assert.equal(t.ok, true, String(t.error));
+  assert.equal(existsSync(tree), false);
+
+  const host = "/home/gad/github/workspaces/claude/r";
+  const c = ctx();
+  await validate(c, "pack-target-files", { tree: `${host}/tree`, outZip: `${host}/tf.zip`, signedVbmeta: zip.replace("tf.zip", "missing"), signedVbmetaSha256: "a".repeat(64) }, { runId: "pack-x" });
+  const notDone = await validate(c, "remove-build-output", { path: `${host}/tf.zip`, sourceRun: "pack-x", sha256: "a".repeat(64) }, { runId: "rm-0" });
+  assert.ok(notDone.reasons.includes("source-run-not-done"));
+  const v = await validate(c, "stage-target-files", { previousTargetFiles: `${host}/p.zip`, previousSha256: "b".repeat(64), tree: `${host}/tree` }, { runId: "stage-x" });
+  await execute(c, "stage-x", v.receipt, "orca:1341");
+  const wrong = await validate(c, "remove-build-output", { path: `${host}/elsewhere`, sourceRun: "stage-x" }, { runId: "rm-1" });
+  assert.ok(wrong.reasons.includes("path-not-an-output-of-source-run"));
+  const ok = await validate(c, "remove-build-output", { path: `${host}/tree`, sourceRun: "stage-x" }, { runId: "rm-2" });
+  assert.equal(ok.decision, "allow-execute", ok.reasons.join());
+});
+
+test("stage-build-candidate accepts pilot feed template placeholders and requires updaterFeed for otaLayout stage (AWAI-4297)", async () => {
+  const c = ctx();
+  const base = {
+    repoRev: REV,
+    source: "/home/gad/github/workspaces/x/src",
+    config: "/home/gad/github/workspaces/x/c.mk",
+  };
+  const ok = await validate(c, "stage-build-candidate", {
+    ...base,
+    mode: "stage",
+    otaLayout: "true",
+    updaterFeed: "https://ota.awai.network/v1/pc/pilot/{device}/{incr}/builds.json",
+  }, { runId: "sbc-ok" });
+  assert.equal(ok.decision, "allow-execute", ok.reasons.join());
+
+  const badPlaceholder = await validate(c, "stage-build-candidate", {
+    ...base,
+    mode: "stage",
+    otaLayout: "true",
+    updaterFeed: "https://ota.awai.network/v1/pc/pilot/{unknown}/builds.json",
+  }, { runId: "sbc-bad-ph" });
+  assert.equal(badPlaceholder.decision, "fail-closed-block");
+  assert.ok(badPlaceholder.reasons.includes("invalid-param:updaterFeed"), badPlaceholder.reasons.join());
+
+  const missingFeed = await validate(c, "stage-build-candidate", {
+    ...base,
+    mode: "stage",
+    otaLayout: "true",
+  }, { runId: "sbc-no-feed" });
+  assert.equal(missingFeed.decision, "fail-closed-block");
+  assert.ok(missingFeed.reasons.includes("ota-layout-stage-needs-updaterFeed"), missingFeed.reasons.join());
+
+  const checkOk = await validate(c, "stage-build-candidate", {
+    ...base,
+    mode: "check",
+    otaLayout: "true",
+  }, { runId: "sbc-check" });
+  assert.equal(checkOk.decision, "allow-execute", checkOk.reasons.join());
+});
+
+test("updater-checks suite runs all five plain-JVM Updater policy checks (AWAI-4294/4295/4296/4297)", async () => {
+  const { TEST_SUITES } = await import("./build-recipes.mts");
+  const joined = TEST_SUITES["updater-checks"].steps.map((s) => s.argv.join(" ")).join("\n");
+  for (const cls of [
+    "org.lineageos.updater.controller.AbResumePolicyCheck",
+    "org.lineageos.updater.misc.ReleaseManifestVerifierCheck",
+    "org.lineageos.updater.controller.RebootScheduleCheck",
+    "org.lineageos.updater.controller.PcPackagePolicyTest",
+    "org.lineageos.updater.misc.DirectBootPolicyCheck",
+  ]) {
+    assert.ok(joined.includes(cls), `missing ${cls}`);
+  }
+});
+
+test("source-build-overlay accepts AwaiAgentAccess targets and stage-target-files installs etcFiles without duplicating filesystem_config", async () => {
+  const aaTargets = "AwaiAgentAccess privapp_allowlist_network.awai.agentaccess.xml hiddenapi_allowlist_network.awai.agentaccess.xml default-permissions_network.awai.agentaccess.xml";
+  const c = ctx();
+  const base = { lowerSource: "/home/gad/awai-desktop-e0b6e768/src", layerRoot: "/home/gad/github/workspaces/x/layer-aa",
+    lowerLayers: "/home/gad/github/workspaces/a/upper", hide: "vendor/motorola", binds: ".awai-qa-inputs=/home/gad/github/workspaces/a/inputs" };
+  const valOv = await validate(c, "source-build-overlay", { ...base, targets: aaTargets }, { runId: "ov-aa" });
+  assert.equal(valOv.decision, "allow-execute", valOv.reasons.join());
+
+  const dir = mkdtempSync(path.join(tmpdir(), "aa-etc-"));
+  const src = path.join(dir, "src");
+  mkdirSync(path.join(src, "build/soong"), { recursive: true });
+  writeFileSync(path.join(src, "build/soong/soong_ui.bash"), `#!/usr/bin/env python3
+import os, sys
+assert sys.argv[3:] == ${JSON.stringify(aaTargets.split(" "))}, sys.argv
+out = os.environ["OUT_DIR"]
+for rel, body in [
+    ("soong/.intermediates/packages/apps/AwaiAgentAccess/AwaiAgentAccess/android_common/AwaiAgentAccess-unsigned.apk", "aa-u"),
+    ("soong/.intermediates/packages/apps/AwaiAgentAccess/AwaiAgentAccess/android_common/AwaiAgentAccess.apk", "aa-s"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml", "aa-p"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/sysconfig/hiddenapi_allowlist_network.awai.agentaccess.xml", "aa-h"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml", "aa-d"),
+]:
+    full = os.path.join(out, rel); os.makedirs(os.path.dirname(full), exist_ok=True); open(full, "w").write(body)
+`);
+  chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
+  const aaRes = runStep(SOURCE_BUILD_OVERLAY_STEP, {
+    lowerSource: src, lowerLayers: [], layerRoot: path.join(dir, "l-aa"), hide: [], binds: [],
+    product: "lineage_Generic_x86_64_awai_ab", variant: "user", jobs: 4, outDirName: "out_awai_ab",
+    targets: aaTargets, minFreeGiB: 0, stopBelowGiB: 0,
+  });
+  assert.equal(aaRes.ok, true, JSON.stringify(aaRes));
+  assert.equal(((aaRes.artifacts as Record<string, { sha256: string }>)["AwaiAgentAccess-unsigned.apk"]).sha256, hex("aa-u"));
+  assert.equal(((aaRes.artifacts as Record<string, { sha256: string }>)["default-permissions_network.awai.agentaccess.xml"]).sha256, hex("aa-d"));
+
+  const donor = path.join(dir, "donor");
+  mkdirSync(path.join(donor, "SYSTEM/system_ext/etc/permissions"), { recursive: true });
+  mkdirSync(path.join(donor, "META"), { recursive: true });
+  mkdirSync(path.join(donor, "IMAGES"), { recursive: true });
+  writeFileSync(path.join(donor, "IMAGES/boot.img"), "boot");
+  writeFileSync(path.join(donor, "META/misc_info.txt"), "x=1\n");
+  writeFileSync(path.join(donor, "SYSTEM/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml"), "old-priv");
+  writeFileSync(path.join(donor, "META/filesystem_config.txt"), "system/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml 0 0 644 capabilities=0x0");
+  const newDef = path.join(dir, "def.xml");
+  const newPriv = path.join(dir, "priv.xml");
+  writeFileSync(newDef, "def-xml");
+  writeFileSync(newPriv, "new-priv");
+  const staged = runStep(STAGE_TARGET_FILES_STEP, {
+    previousTree: donor, previousBootSha256: hex("boot"), tree: path.join(dir, "staged"),
+    etcFiles: [
+      { entry: "SYSTEM/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml", source: newDef, sha256: hex("def-xml") },
+      { entry: "SYSTEM/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml", source: newPriv, sha256: hex("new-priv") },
+    ],
+  });
+  assert.equal(staged.ok, true, String(staged.error));
+  assert.deepEqual(staged.etcInstalled, [
+    { entry: "SYSTEM/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml", existed: false, before: null, after: hex("def-xml"), fsConfigAdded: true },
+    { entry: "SYSTEM/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml", existed: true, before: hex("old-priv"), after: hex("new-priv"), fsConfigAdded: false },
+  ]);
+  assert.equal(readFileSync(path.join(dir, "staged/SYSTEM/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml"), "utf8"), "def-xml");
+  assert.equal(readFileSync(path.join(dir, "staged/SYSTEM/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml"), "utf8"), "new-priv");
+  const fsCfg = readFileSync(path.join(dir, "staged/META/filesystem_config.txt"), "utf8").trim().split("\n");
+  assert.deepEqual(fsCfg, [
+    "system/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml 0 0 644 capabilities=0x0",
+    "system/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml 0 0 644 capabilities=0x0",
+  ]);
+  const badEtc = await validate(c, "stage-target-files", {
+    previousTree: "/home/gad/github/workspaces/x/donor", previousBootSha256: "a".repeat(64),
+    tree: "/home/gad/github/workspaces/x/new-etc",
+    etcFiles: JSON.stringify([{ entry: "SYSTEM/bin/evil.xml", source: "/home/gad/github/workspaces/x/a.xml", sha256: "b".repeat(64) }]),
+  }, { runId: "etc-bad" });
+  assert.equal(badEtc.decision, "fail-closed-block");
+  assert.ok(badEtc.reasons.includes("invalid-param:etcFiles"), badEtc.reasons.join());
+});

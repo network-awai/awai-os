@@ -10,8 +10,8 @@ different boot stack and refuses the already-present partition labels.
 Read the target and a staged A/B disk image using the Linux host's GPT tools:
 
 ```sh
-python3 android/desktop/mainline-generic/plan-ab-migration.py \
-    "$GENERIC_DISK_OR_CLONE" "$GENERIC_AB_CANDIDATE" > ab-tail-plan.json
+node android/desktop/pc-ab-device/osdk/build-ops.mts function plan-ab-migration \
+  --param 'args=["/abs/generic-disk-or-clone.img","/abs/generic-ab-candidate.img"]' > ab-tail-plan.json
 ```
 
 The planner reads the GPT only. It records the existing sector ranges and
@@ -30,8 +30,8 @@ record. Android's APEX and snapshot services use the conventional
 the old partition receives the `awai_legacy_userdata` label.
 
 ```sh
-python3 android/desktop/mainline-generic/plan-ab-migration.py \
-    "$STAGED_CLONE" --userdata-label-transition "$LEGACY_USERDATA_GUID" "$AB_USERDATA_GUID"
+node android/desktop/pc-ab-device/osdk/build-ops.mts function plan-ab-migration \
+  --param 'args=["/abs/staged-clone.img","--userdata-label-transition","LEGACY_USERDATA_GUID","AB_USERDATA_GUID"]'
 ```
 
 The read-only command reports the two label edits with existing GUIDs and

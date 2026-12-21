@@ -1,0 +1,860 @@
+{
+  "schema": "awai.app.operations.v1",
+  "appId": "network.awai.bunsho",
+  "packageId": "network.awai.bunsho",
+  "app": {
+    "appId": "network.awai.bunsho",
+    "title": "Bunsho",
+    "version": "0.1.0",
+    "description": "Bunsho is a local document workspace. Its operations stay on this device and writes ask for operation-specific consent."
+  },
+  "screen": {
+    "id": "app",
+    "title": "Bunsho",
+    "displayModes": [
+      "inline",
+      "fullscreen"
+    ],
+    "connectDomains": []
+  },
+  "operationsModule": "operations/bunsho.mts",
+  "bridgeRegistration": {
+    "registry": "packages/itonami-mcp-app/apps.json",
+    "appId": "network.awai.bunsho",
+    "prefix": "bunsho",
+    "operations": "../../apps/bunsho/operations/bunsho.mts"
+  },
+  "operations": [
+    {
+      "name": "list_bunsho_document",
+      "title": "BunshoDocument を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_document_gateway",
+      "title": "DocumentGateway を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_transactional_storage",
+      "title": "TransactionalStorage を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_kotoba_sform",
+      "title": "KotobaSform を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_cross_host_session",
+      "title": "CrossHostSession を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_validation_evidence",
+      "title": "ValidationEvidence を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_bunsho_document",
+      "title": "Create Bunsho Document",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "contentCid": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "documentTitle": {
+            "type": "string"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "entityId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "headingCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "isDraft": {
+            "type": "boolean"
+          },
+          "lastModifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "promote_document_to_draft",
+      "title": "Promote Document to Draft",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "contentCid": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "documentTitle": {
+            "type": "string"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "entityId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "headingCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "isDraft": {
+            "type": "boolean"
+          },
+          "lastModifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "initiate_cross_host_transfer",
+      "title": "Initiate Cross-Host Transfer",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "entityId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "isPrivate": {
+            "type": "boolean"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "originHost": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "targetHost": {
+            "type": "string"
+          },
+          "transferProgress": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_form_validation",
+      "title": "Run Form Validation",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "entityId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "fieldCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "formName": {
+            "type": "string"
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "isImmutable": {
+            "type": "boolean"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "archive_storage_backup",
+      "title": "Archive Storage Backup",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "backupCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "entityId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "isRestartSafe": {
+            "type": "boolean"
+          },
+          "lastBackupAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "storageBackend": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "screenTools": [
+    {
+      "name": "get_state",
+      "title": "Bunsho の画面が状態を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "screen": "app"
+    },
+    {
+      "name": "put_state",
+      "title": "Bunsho の画面が状態を保存する",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "screen": "app"
+    }
+  ],
+  "mcpTools": [
+    {
+      "toolName": "bunsho_list_bunsho_document",
+      "operationId": "list_bunsho_document",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.bunsho/app"
+    },
+    {
+      "toolName": "bunsho_list_document_gateway",
+      "operationId": "list_document_gateway",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.bunsho/app"
+    },
+    {
+      "toolName": "bunsho_list_transactional_storage",
+      "operationId": "list_transactional_storage",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.bunsho/app"
+    },
+    {
+      "toolName": "bunsho_list_kotoba_sform",
+      "operationId": "list_kotoba_sform",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.bunsho/app"
+    },
+    {
+      "toolName": "bunsho_list_cross_host_session",
+      "operationId": "list_cross_host_session",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.bunsho/app"
+    },
+    {
+      "toolName": "bunsho_list_validation_evidence",
+      "operationId": "list_validation_evidence",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.bunsho/app"
+    },
+    {
+      "toolName": "bunsho_create_bunsho_document",
+      "operationId": "create_bunsho_document",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.bunsho/app"
+    },
+    {
+      "toolName": "bunsho_promote_document_to_draft",
+      "operationId": "promote_document_to_draft",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.bunsho/app"
+    },
+    {
+      "toolName": "bunsho_initiate_cross_host_transfer",
+      "operationId": "initiate_cross_host_transfer",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.bunsho/app"
+    },
+    {
+      "toolName": "bunsho_run_form_validation",
+      "operationId": "run_form_validation",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.bunsho/app"
+    },
+    {
+      "toolName": "bunsho_archive_storage_backup",
+      "operationId": "archive_storage_backup",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.bunsho/app"
+    }
+  ],
+  "agUiMappings": [
+    {
+      "operationId": "list_bunsho_document",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "BunshoDocument",
+      "sourceKind": "object",
+      "sourceApiName": "BunshoDocument",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_document_gateway",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "DocumentGateway",
+      "sourceKind": "object",
+      "sourceApiName": "DocumentGateway",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_transactional_storage",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "TransactionalStorage",
+      "sourceKind": "object",
+      "sourceApiName": "TransactionalStorage",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_kotoba_sform",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "KotobaSform",
+      "sourceKind": "object",
+      "sourceApiName": "KotobaSform",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_cross_host_session",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "CrossHostSession",
+      "sourceKind": "object",
+      "sourceApiName": "CrossHostSession",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_validation_evidence",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "ValidationEvidence",
+      "sourceKind": "object",
+      "sourceApiName": "ValidationEvidence",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_bunsho_document",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "create-bunsho-document",
+      "sourceKind": "action",
+      "sourceApiName": "create-bunsho-document",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "promote_document_to_draft",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "promote-document-to-draft",
+      "sourceKind": "action",
+      "sourceApiName": "promote-document-to-draft",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "initiate_cross_host_transfer",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "initiate-cross-host-transfer",
+      "sourceKind": "action",
+      "sourceApiName": "initiate-cross-host-transfer",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "run_form_validation",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "run-form-validation",
+      "sourceKind": "action",
+      "sourceApiName": "run-form-validation",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "archive_storage_backup",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "archive-storage-backup",
+      "sourceKind": "action",
+      "sourceApiName": "archive-storage-backup",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    }
+  ],
+  "a2UiMappings": [
+    {
+      "operationId": "list_bunsho_document",
+      "surfaceId": "bunsho-bunshodocument",
+      "componentType": "List",
+      "dataField": "BunshoDocument",
+      "sourceKind": "object",
+      "sourceApiName": "BunshoDocument",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_document_gateway",
+      "surfaceId": "bunsho-documentgateway",
+      "componentType": "List",
+      "dataField": "DocumentGateway",
+      "sourceKind": "object",
+      "sourceApiName": "DocumentGateway",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_transactional_storage",
+      "surfaceId": "bunsho-transactionalstorage",
+      "componentType": "List",
+      "dataField": "TransactionalStorage",
+      "sourceKind": "object",
+      "sourceApiName": "TransactionalStorage",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_kotoba_sform",
+      "surfaceId": "bunsho-kotobasform",
+      "componentType": "List",
+      "dataField": "KotobaSform",
+      "sourceKind": "object",
+      "sourceApiName": "KotobaSform",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_cross_host_session",
+      "surfaceId": "bunsho-crosshostsession",
+      "componentType": "List",
+      "dataField": "CrossHostSession",
+      "sourceKind": "object",
+      "sourceApiName": "CrossHostSession",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_validation_evidence",
+      "surfaceId": "bunsho-validationevidence",
+      "componentType": "List",
+      "dataField": "ValidationEvidence",
+      "sourceKind": "object",
+      "sourceApiName": "ValidationEvidence",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_bunsho_document",
+      "surfaceId": "bunsho-actions",
+      "componentType": "Button",
+      "dataField": "create_bunsho_document",
+      "actionName": "create-bunsho-document",
+      "sourceKind": "action",
+      "sourceApiName": "create-bunsho-document",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "promote_document_to_draft",
+      "surfaceId": "bunsho-actions",
+      "componentType": "Button",
+      "dataField": "promote_document_to_draft",
+      "actionName": "promote-document-to-draft",
+      "sourceKind": "action",
+      "sourceApiName": "promote-document-to-draft",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "initiate_cross_host_transfer",
+      "surfaceId": "bunsho-actions",
+      "componentType": "Button",
+      "dataField": "initiate_cross_host_transfer",
+      "actionName": "initiate-cross-host-transfer",
+      "sourceKind": "action",
+      "sourceApiName": "initiate-cross-host-transfer",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "run_form_validation",
+      "surfaceId": "bunsho-actions",
+      "componentType": "Button",
+      "dataField": "run_form_validation",
+      "actionName": "run-form-validation",
+      "sourceKind": "action",
+      "sourceApiName": "run-form-validation",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "archive_storage_backup",
+      "surfaceId": "bunsho-actions",
+      "componentType": "Button",
+      "dataField": "archive_storage_backup",
+      "actionName": "archive-storage-backup",
+      "sourceKind": "action",
+      "sourceApiName": "archive-storage-backup",
+      "mappingStatus": "implemented"
+    }
+  ],
+  "catalog": {
+    "source": "osdk/ontology.json",
+    "objects": [
+      "BunshoDocument",
+      "DocumentGateway",
+      "TransactionalStorage",
+      "KotobaSform",
+      "CrossHostSession",
+      "ValidationEvidence"
+    ],
+    "actions": [
+      "create-bunsho-document",
+      "promote-document-to-draft",
+      "initiate-cross-host-transfer",
+      "run-form-validation",
+      "archive-storage-backup"
+    ],
+    "functions": [],
+    "toolCount": 11
+  }
+}

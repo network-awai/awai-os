@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AWAI-4477: the Layer B lease indicator is an ongoing notification with a Stop action.
+     Pre-grant the notification runtime permission so the indicator is visible from the first lease. -->
+<exceptions>
+    <exception package="network.awai.agentaccess">
+        <permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/>
+    </exception>
+</exceptions>

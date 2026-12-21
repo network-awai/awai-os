@@ -78,8 +78,14 @@ def verify_manifest(manifest, signature, filename, sha256, size):
     )
     if result.returncode:
         raise ValueError("OTA release manifest signature or format verification failed")
-    if json.loads(result.stdout) != {filename: {"bytes": size, "sha256": sha256}}:
+    verified = json.loads(result.stdout)
+    # codex:rehearsal-signing (item 1341): a rehearsal build never goes on a feed, pilot or customer.
+    if verified.get("rehearsal") is not False:
+        raise ValueError("the release manifest is marked as a rehearsal build; rehearsal builds are never published")
+    if verified.get("files") != {filename: {"bytes": size, "sha256": sha256}}:
         raise ValueError("signed OTA manifest differs from the ZIP name, size or signing-record digest")
+    # AWAI-4294: the offer carries the exact signed manifest and its signature for the device to verify.
+    return {"awai_manifest": verified["manifest"], "awai_manifest_signature": verified["signature"]}
 
 
 def verify_generic_ota(args):
@@ -218,13 +224,14 @@ def main():
                 validate_artifact(url, args.artifact.name, args.sha256, size)
                 if args.source_build is not None and args.source_build != args.incr:
                     parser.error("the delta must be offered at its source incremental feed path")
-                verify_manifest(args.manifest, args.manifest_signature, args.artifact.name, args.sha256, size)
+                signed = verify_manifest(args.manifest, args.manifest_signature, args.artifact.name, args.sha256, size)
                 if args.device == updater.MAINLINE_GENERIC_DEVICE:
                     verify_generic_ota(args)
                 offers = updater.make_index(
                     args.artifact, url, args.sha256, args.device, args.release_type,
                     args.version, args.source_build, require_streaming=True,
                 )
+                offers[0].update(signed)
                 published = offers[0]["files"][0]
                 probes = ota_range_probes(args.artifact, published["ota_property_files"], published["size"])
                 verify_asset(url, args.sha256, published["size"], probes)
@@ -247,5 +254,20 @@ def main():
     print(DEPLOY)
 
 
+def run_guard():
+    """Run only inside the sign-publish publish-index Action (item 1336): run-guard.mts checks the executing
+    run's receipt, this file's SHA-256 and these arguments, and the program exits 64 otherwise."""
+    import os
+    import sys
+    guard = Path(__file__).resolve().parents[3] / "android/desktop/pc-ab-device/osdk/run-guard.mts"
+    try:
+        code = subprocess.run([os.environ.get("AWAI_OSDK_NODE", "node"), str(guard), "check", "--program", "deploy/ota-feed/scripts/publish-index.py", "--file", __file__, "--", *sys.argv[1:]]).returncode
+    except OSError:
+        code = 64
+    if code != 0:
+        sys.exit(64)
+
+
 if __name__ == "__main__":
+    run_guard()
     main()

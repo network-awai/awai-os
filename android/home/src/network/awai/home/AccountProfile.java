@@ -1,0 +1,120 @@
+package network.awai.home;
+
+import android.content.Context;
+import android.util.AtomicFile;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+import network.awai.platform.Integrity;
+import org.json.JSONObject;
+
+/** Home's private account state. The Android user selects the CE sandbox. */
+final class AccountProfile {
+    private static final int SCHEMA = 1;
+    private static final String DECLARATION_SCHEME = "awai.self-declared-age.3.v1";
+    static final String EARTH = "earth";
+    static final Set<String> COUNTRIES = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList(Locale.getISOCountries())));
+    private static final AccountProfile UNSET = new AccountProfile(null, null);
+
+    enum Age {
+        UNDER_13("under-13", 0), TEEN("13-17", 13), ADULT("18-plus", 18);
+
+        final String code;
+        final int minimumAge;
+        Age(String code, int minimumAge) {
+            this.code = code;
+            this.minimumAge = minimumAge;
+        }
+
+        static Age fromCode(String code) throws IOException {
+            for (Age age : values()) if (age.code.equals(code)) return age;
+            throw new IOException("profile-unavailable");
+        }
+    }
+
+    final Age age;
+    final String country;
+
+    private AccountProfile(Age age, String country) {
+        this.age = age;
+        this.country = country;
+    }
+
+    boolean complete() {
+        return age != null && country != null;
+    }
+
+    static boolean selectedCountry(String value) {
+        return EARTH.equals(value) || COUNTRIES.contains(value);
+    }
+
+    private static AtomicFile record(Context context, String key) throws IOException {
+        if (context.isDeviceProtectedStorage() || !HostAccountProvider.unlocked(context) ||
+                !key.matches("[a-f0-9]{64}"))
+            throw new IOException("profile-unavailable");
+        File root = new File(context.getNoBackupFilesDir(), "account-preferences-v1");
+        if (!root.isDirectory() && !root.mkdir() && !root.isDirectory())
+            throw new IOException("profile-unavailable");
+        return new AtomicFile(new File(root, key));
+    }
+
+    private static AccountProfile read(AtomicFile file) throws Exception {
+        // Let AtomicFile recover its legacy journal even when the base is absent.
+        File base = file.getBaseFile();
+        if (!base.exists() && !new File(base.getPath() + ".bak").exists() &&
+                !new File(base.getPath() + ".new").exists()) return UNSET;
+        try (FileInputStream bytes = file.openRead()) {
+            String encoded = new String(Integrity.read(bytes, 1024), StandardCharsets.UTF_8);
+            JSONObject json = new JSONObject(encoded);
+            if (!Integer.valueOf(SCHEMA).equals(json.get("schema")) ||
+                    !DECLARATION_SCHEME.equals(json.get("ageScheme")) || !(json.get("age") instanceof String) ||
+                    json.length() != 4 || !json.has("country") || !encoded.equals(json.toString()))
+                throw new IOException("profile-unavailable");
+            // An invalid stored age is ambiguous, so it cannot be recreated.
+            Age age = Age.fromCode(json.getString("age"));
+            Object rawCountry = json.opt("country");
+            String country = rawCountry instanceof String ? (String) rawCountry : null;
+            return new AccountProfile(age, selectedCountry(country) ? country : null);
+        }
+    }
+
+    static synchronized AccountProfile load(Context context, String key) throws Exception {
+        return read(record(context, key));
+    }
+
+    /**
+     * The first writer must supply both choices. Later writers can change the
+     * country only. A losing first writer cannot change either choice.
+     * All native consumers run in the Home process.
+     */
+    static synchronized boolean save(Context context, String key, Age selfDeclaration, String country) throws Exception {
+        if (!selectedCountry(country)) return false;
+        AtomicFile file = record(context, key);
+        AccountProfile current = read(file);
+        if ((current.age == null) != (selfDeclaration != null)) return false;
+        Age age = current.age == null ? selfDeclaration : current.age;
+        byte[] bytes = new JSONObject().put("schema", SCHEMA).put("ageScheme", DECLARATION_SCHEME).put("age", age.code)
+                .put("country", country).toString().getBytes(StandardCharsets.UTF_8);
+        if (!HostAccountProvider.unlocked(context)) return false;
+        FileOutputStream output = file.startWrite();
+        try {
+            output.write(bytes);
+            output.getFD().sync();
+            file.finishWrite(output);
+        } catch (Exception writeFailed) {
+            file.failWrite(output);
+            throw writeFailed;
+        }
+        // AtomicFile may report a rename failure through Android's logging only.
+        AccountProfile committed = read(file);
+        return committed.age == age && country.equals(committed.country);
+    }
+}

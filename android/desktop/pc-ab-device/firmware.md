@@ -10,8 +10,12 @@ Gerrit — a host-local commit, like the old `4cc0f606…` build-input
 SHA). Run this before building the `lineage_virtio_x86_64` product.
 
 ```sh
-python3 android/desktop/pc-ab-device/pc-firmware.py prepare "$ANDROID_ROOT" "$FIRMWARE_GIT"
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action pc-firmware-prepare --param source="$ANDROID_ROOT" --param firmware="$FIRMWARE_GIT"
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
+
+`pc-firmware.py` is the implementation of the `pc-firmware-prepare` Action and the `pc-firmware-verify`
+Function; it is not run directly.
 
 This adds pinned Yellow Carp firmware to the vendor image and selects the Android
 `linux_firmware_r8168` module to install the RTL8168 firmware. Preparation checks
@@ -27,7 +31,7 @@ paths. Run the normal Android build and signing procedure, then verify the
 vendor files in the final signed archive.
 
 ```sh
-python3 android/desktop/pc-ab-device/pc-firmware.py verify "$SIGNED_TARGET_FILES" "$FIRMWARE_GIT"
+node android/desktop/pc-ab-device/osdk/build-ops.mts function pc-firmware-verify --param targetFiles="$SIGNED_TARGET_FILES" --param firmware="$FIRMWARE_GIT"
 ```
 
 Save the emitted SHA-256 list with the signing record. Verify Radeon display

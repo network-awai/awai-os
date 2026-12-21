@@ -88,10 +88,14 @@ pins and the derivation inputs. Android's platform, OTA and AVB keys are a separ
 set that the source build will generate.
 
 ```sh
-xcrun swiftc -O android/release-signing/AwaiReleaseSigner.swift -o <signer>
-node android/release-signing/manifest.mts make <image-dir> <build-report.json> <full-source-revision> <manifest.json>
-op read "$AWAI_RELEASE_KEY_REF" | <signer> sign <manifest.json> > <manifest.json>.sig
-node android/release-signing/manifest.mts verify <manifest.json> <manifest.json>.sig android/release-signing/keys/release-2026-11.pub [image-dir]
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec release-signer.build -- android/release-signing/AwaiReleaseSigner.swift -o <signer>
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec manifest.make -- <image-dir> <build-report.json> <full-source-revision> <manifest.json>
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action sign-manifest-owner --build <build> --manifest <manifest.json> --signer <signer> \
+  --key-ref-env AWAI_RELEASE_KEY_REF --public-key android/release-signing/keys/release-2026-12.pub
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT" --approval "$OWNER_APPROVAL"   # owner approves in 1Password
+node android/desktop/pc-ab-device/osdk/sign-publish.mts function script --spec manifest.verify -- <manifest.json> <manifest.json>.sig android/release-signing/keys/release-2026-11.pub [image-dir]
 ```
 
 `AWAI_RELEASE_KEY_REF` is the 1Password secret reference of the private key field; it is not

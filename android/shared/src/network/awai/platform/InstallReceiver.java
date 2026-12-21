@@ -31,7 +31,21 @@ public final class InstallReceiver extends BroadcastReceiver {
         if(session<0||session!=context.getSharedPreferences("host",0).getInt("install-session",-2))return;
         if(result==PackageInstaller.STATUS_PENDING_USER_ACTION){
             Intent confirm=intent.getParcelableExtra(Intent.EXTRA_INTENT,Intent.class);
-            if(confirm!=null)context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            PendingResult pending = goAsync();
+            new Thread(() -> {
+                try {
+                    if (confirm != null && canConfirm(context, session, id))
+                        context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    else {
+                        context.getPackageManager().getPackageInstaller().abandonSession(session);
+                        clearManualSession(context, session, false, id);
+                        context.getSharedPreferences("host",0).edit().putString("message",
+                                "このアプリの利用条件を確認できません。追加を停止しました。").apply();
+                    }
+                } finally {
+                    pending.finish();
+                }
+            }, "awai-installer-eligibility").start();
         }else{
             AutoInstall.finished(context,session,result==PackageInstaller.STATUS_SUCCESS,id);
             context.getSharedPreferences("host",0).edit().remove("install-session").putString("message", Strings.get(context, result==PackageInstaller.STATUS_SUCCESS ? "store_msg_install_complete" : "store_msg_install_incomplete")).apply();

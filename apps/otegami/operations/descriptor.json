@@ -1,0 +1,1359 @@
+{
+  "schema": "awai.app.operations.v1",
+  "appId": "network.awai.otegami",
+  "packageId": "network.awai.otegami",
+  "prefix": "otegami",
+  "app": {
+    "appId": "network.awai.otegami",
+    "title": "Otegami",
+    "version": "0.1.0",
+    "description": "Otegami mail. Threads, drafts, labels and mail bindings stay on this device; writes require operation-specific consent."
+  },
+  "screen": {
+    "id": "app",
+    "title": "Otegami",
+    "resourceUri": "ui://network.awai.otegami/app",
+    "mimeType": "text/html;profile=mcp-app",
+    "displayModes": [
+      "inline",
+      "fullscreen"
+    ],
+    "connectDomains": [],
+    "source": "src/App.tsx",
+    "screenSource": "src/OtegamiScreen.tsx",
+    "sameAsAppBody": true
+  },
+  "operationsModule": "operations/otegami.mts",
+  "catalogPath": "operations/catalog.json",
+  "bridgeRegistration": {
+    "file": "packages/itonami-mcp-app/apps.json",
+    "registry": "packages/itonami-mcp-app/apps.json",
+    "schema": "itonami.mcp-app.apps.v1",
+    "entry": {
+      "appId": "network.awai.otegami",
+      "prefix": "otegami",
+      "operations": "../../apps/otegami/operations/otegami.mts"
+    }
+  },
+  "protocols": {
+    "mcp": {
+      "transport": "stdio",
+      "server": "packages/itonami-mcp-app/server.mts",
+      "consent": "elicitation-required-for-writes",
+      "hostWithoutElicitation": "writes-refused"
+    },
+    "agUi": {
+      "readEvent": "STATE_SNAPSHOT",
+      "actionEvent": "ACTION_REQUEST"
+    },
+    "a2ui": {
+      "objects": "List",
+      "actions": "Button",
+      "functions": "Text"
+    }
+  },
+  "operations": [
+    {
+      "name": "list_mail_binding",
+      "operationId": "list_mail_binding",
+      "title": "Mail Binding を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.otegami/app",
+      "sourceKind": "object",
+      "sourceApiName": "MailBinding",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      }
+    },
+    {
+      "name": "list_mail_draft",
+      "operationId": "list_mail_draft",
+      "title": "Mail Draft を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.otegami/app",
+      "sourceKind": "object",
+      "sourceApiName": "MailDraft",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      }
+    },
+    {
+      "name": "list_mail_label",
+      "operationId": "list_mail_label",
+      "title": "Mail Label を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.otegami/app",
+      "sourceKind": "object",
+      "sourceApiName": "MailLabel",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      }
+    },
+    {
+      "name": "list_mail_route_rule",
+      "operationId": "list_mail_route_rule",
+      "title": "Mail Route Rule を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.otegami/app",
+      "sourceKind": "object",
+      "sourceApiName": "MailRouteRule",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      }
+    },
+    {
+      "name": "list_mail_thread",
+      "operationId": "list_mail_thread",
+      "title": "Mail Thread を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.otegami/app",
+      "sourceKind": "object",
+      "sourceApiName": "MailThread",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      }
+    },
+    {
+      "name": "list_otehon_verification_run",
+      "operationId": "list_otehon_verification_run",
+      "title": "Otehon Verification Run を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.otegami/app",
+      "sourceKind": "object",
+      "sourceApiName": "OtehonVerificationRun",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      }
+    },
+    {
+      "name": "archive_mail_thread",
+      "operationId": "archive_mail_thread",
+      "title": "Archive Mail Thread",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.otegami/app",
+      "sourceKind": "action",
+      "sourceApiName": "archive-mail-thread",
+      "consentRequired": true,
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "messageCount",
+          "status",
+          "subject",
+          "threadId"
+        ],
+        "properties": {
+          "lastActivityAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "LastActivityAt"
+          },
+          "messageCount": {
+            "type": "integer",
+            "description": "MessageCount"
+          },
+          "status": {
+            "type": "string",
+            "description": "Status"
+          },
+          "subject": {
+            "type": "string",
+            "description": "Subject"
+          },
+          "threadId": {
+            "type": "string",
+            "description": "ThreadId"
+          }
+        }
+      }
+    },
+    {
+      "name": "bind_route_rule_to_component",
+      "operationId": "bind_route_rule_to_component",
+      "title": "Bind Route Rule to Component",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.otegami/app",
+      "sourceKind": "action",
+      "sourceApiName": "bind-route-rule-to-component",
+      "consentRequired": true,
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bindingId",
+          "componentName",
+          "isActive",
+          "wasmModulePath"
+        ],
+        "properties": {
+          "bindingId": {
+            "type": "string",
+            "description": "BindingId"
+          },
+          "boundAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "BoundAt"
+          },
+          "componentName": {
+            "type": "string",
+            "description": "ComponentName"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "IsActive"
+          },
+          "ruleId": {
+            "type": "string",
+            "description": "RuleId"
+          },
+          "wasmModulePath": {
+            "type": "string",
+            "description": "WasmModulePath"
+          }
+        }
+      }
+    },
+    {
+      "name": "create_mail_draft",
+      "operationId": "create_mail_draft",
+      "title": "Create Mail Draft",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.otegami/app",
+      "sourceKind": "action",
+      "sourceApiName": "create-mail-draft",
+      "consentRequired": true,
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bodyPreview",
+          "draftId",
+          "hasAttachment",
+          "recipientAddress"
+        ],
+        "properties": {
+          "bodyPreview": {
+            "type": "string",
+            "description": "BodyPreview"
+          },
+          "draftId": {
+            "type": "string",
+            "description": "DraftId"
+          },
+          "hasAttachment": {
+            "type": "boolean",
+            "description": "HasAttachment"
+          },
+          "recipientAddress": {
+            "type": "string",
+            "description": "RecipientAddress"
+          },
+          "threadId": {
+            "type": "string",
+            "description": "ThreadId"
+          }
+        }
+      }
+    },
+    {
+      "name": "create_mail_label",
+      "operationId": "create_mail_label",
+      "title": "Create Mail Label",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.otegami/app",
+      "sourceKind": "action",
+      "sourceApiName": "create-mail-label",
+      "consentRequired": true,
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "colorHex",
+          "isSystemLabel",
+          "labelId",
+          "labelName"
+        ],
+        "properties": {
+          "colorHex": {
+            "type": "string",
+            "description": "ColorHex"
+          },
+          "isSystemLabel": {
+            "type": "boolean",
+            "description": "IsSystemLabel"
+          },
+          "labelId": {
+            "type": "string",
+            "description": "LabelId"
+          },
+          "labelName": {
+            "type": "string",
+            "description": "LabelName"
+          },
+          "threadId": {
+            "type": "string",
+            "description": "ThreadId"
+          }
+        }
+      }
+    },
+    {
+      "name": "create_mail_route_rule",
+      "operationId": "create_mail_route_rule",
+      "title": "Create Mail Route Rule",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.otegami/app",
+      "sourceKind": "action",
+      "sourceApiName": "create-mail-route-rule",
+      "consentRequired": true,
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "failClosed",
+          "nsidPrefix",
+          "routeDecision",
+          "ruleId"
+        ],
+        "properties": {
+          "draftId": {
+            "type": "string",
+            "description": "DraftId"
+          },
+          "failClosed": {
+            "type": "boolean",
+            "description": "FailClosed"
+          },
+          "nsidPrefix": {
+            "type": "string",
+            "description": "NsidPrefix"
+          },
+          "routeDecision": {
+            "type": "string",
+            "description": "RouteDecision"
+          },
+          "ruleId": {
+            "type": "string",
+            "description": "RuleId"
+          }
+        }
+      }
+    },
+    {
+      "name": "record_otehon_verification_run",
+      "operationId": "record_otehon_verification_run",
+      "title": "Record Otehon Verification Run",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "resourceUri": "ui://network.awai.otegami/app",
+      "sourceKind": "action",
+      "sourceApiName": "record-otehon-verification-run",
+      "consentRequired": true,
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "checksExecuted",
+          "durationSeconds",
+          "operationStatus",
+          "runId"
+        ],
+        "properties": {
+          "bindingId": {
+            "type": "string",
+            "description": "BindingId"
+          },
+          "checksExecuted": {
+            "type": "integer",
+            "description": "ChecksExecuted"
+          },
+          "durationSeconds": {
+            "type": "number",
+            "description": "DurationSeconds"
+          },
+          "operationStatus": {
+            "type": "string",
+            "description": "OperationStatus"
+          },
+          "runId": {
+            "type": "string",
+            "description": "RunId"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "StartedAt"
+          }
+        }
+      }
+    }
+  ],
+  "screenTools": [
+    {
+      "name": "get_state",
+      "title": "Otegami の画面が状態を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "put_state",
+      "title": "Otegami の画面が状態を保存する",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "data": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "mcpTools": [
+    {
+      "toolName": "otegami_list_mail_binding",
+      "operationId": "list_mail_binding",
+      "sourceKind": "object",
+      "sourceApiName": "MailBinding",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.otegami/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "toolName": "otegami_list_mail_draft",
+      "operationId": "list_mail_draft",
+      "sourceKind": "object",
+      "sourceApiName": "MailDraft",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.otegami/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "toolName": "otegami_list_mail_label",
+      "operationId": "list_mail_label",
+      "sourceKind": "object",
+      "sourceApiName": "MailLabel",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.otegami/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "toolName": "otegami_list_mail_route_rule",
+      "operationId": "list_mail_route_rule",
+      "sourceKind": "object",
+      "sourceApiName": "MailRouteRule",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.otegami/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "toolName": "otegami_list_mail_thread",
+      "operationId": "list_mail_thread",
+      "sourceKind": "object",
+      "sourceApiName": "MailThread",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.otegami/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "toolName": "otegami_list_otehon_verification_run",
+      "operationId": "list_otehon_verification_run",
+      "sourceKind": "object",
+      "sourceApiName": "OtehonVerificationRun",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.otegami/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "toolName": "otegami_archive_mail_thread",
+      "operationId": "archive_mail_thread",
+      "sourceKind": "action",
+      "sourceApiName": "archive-mail-thread",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.otegami/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "messageCount",
+          "status",
+          "subject",
+          "threadId"
+        ],
+        "properties": {
+          "lastActivityAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "LastActivityAt"
+          },
+          "messageCount": {
+            "type": "integer",
+            "description": "MessageCount"
+          },
+          "status": {
+            "type": "string",
+            "description": "Status"
+          },
+          "subject": {
+            "type": "string",
+            "description": "Subject"
+          },
+          "threadId": {
+            "type": "string",
+            "description": "ThreadId"
+          }
+        }
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "toolName": "otegami_bind_route_rule_to_component",
+      "operationId": "bind_route_rule_to_component",
+      "sourceKind": "action",
+      "sourceApiName": "bind-route-rule-to-component",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.otegami/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bindingId",
+          "componentName",
+          "isActive",
+          "wasmModulePath"
+        ],
+        "properties": {
+          "bindingId": {
+            "type": "string",
+            "description": "BindingId"
+          },
+          "boundAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "BoundAt"
+          },
+          "componentName": {
+            "type": "string",
+            "description": "ComponentName"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "IsActive"
+          },
+          "ruleId": {
+            "type": "string",
+            "description": "RuleId"
+          },
+          "wasmModulePath": {
+            "type": "string",
+            "description": "WasmModulePath"
+          }
+        }
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "toolName": "otegami_create_mail_draft",
+      "operationId": "create_mail_draft",
+      "sourceKind": "action",
+      "sourceApiName": "create-mail-draft",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.otegami/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bodyPreview",
+          "draftId",
+          "hasAttachment",
+          "recipientAddress"
+        ],
+        "properties": {
+          "bodyPreview": {
+            "type": "string",
+            "description": "BodyPreview"
+          },
+          "draftId": {
+            "type": "string",
+            "description": "DraftId"
+          },
+          "hasAttachment": {
+            "type": "boolean",
+            "description": "HasAttachment"
+          },
+          "recipientAddress": {
+            "type": "string",
+            "description": "RecipientAddress"
+          },
+          "threadId": {
+            "type": "string",
+            "description": "ThreadId"
+          }
+        }
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "toolName": "otegami_create_mail_label",
+      "operationId": "create_mail_label",
+      "sourceKind": "action",
+      "sourceApiName": "create-mail-label",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.otegami/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "colorHex",
+          "isSystemLabel",
+          "labelId",
+          "labelName"
+        ],
+        "properties": {
+          "colorHex": {
+            "type": "string",
+            "description": "ColorHex"
+          },
+          "isSystemLabel": {
+            "type": "boolean",
+            "description": "IsSystemLabel"
+          },
+          "labelId": {
+            "type": "string",
+            "description": "LabelId"
+          },
+          "labelName": {
+            "type": "string",
+            "description": "LabelName"
+          },
+          "threadId": {
+            "type": "string",
+            "description": "ThreadId"
+          }
+        }
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "toolName": "otegami_create_mail_route_rule",
+      "operationId": "create_mail_route_rule",
+      "sourceKind": "action",
+      "sourceApiName": "create-mail-route-rule",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.otegami/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "failClosed",
+          "nsidPrefix",
+          "routeDecision",
+          "ruleId"
+        ],
+        "properties": {
+          "draftId": {
+            "type": "string",
+            "description": "DraftId"
+          },
+          "failClosed": {
+            "type": "boolean",
+            "description": "FailClosed"
+          },
+          "nsidPrefix": {
+            "type": "string",
+            "description": "NsidPrefix"
+          },
+          "routeDecision": {
+            "type": "string",
+            "description": "RouteDecision"
+          },
+          "ruleId": {
+            "type": "string",
+            "description": "RuleId"
+          }
+        }
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "toolName": "otegami_record_otehon_verification_run",
+      "operationId": "record_otehon_verification_run",
+      "sourceKind": "action",
+      "sourceApiName": "record-otehon-verification-run",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.otegami/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "checksExecuted",
+          "durationSeconds",
+          "operationStatus",
+          "runId"
+        ],
+        "properties": {
+          "bindingId": {
+            "type": "string",
+            "description": "BindingId"
+          },
+          "checksExecuted": {
+            "type": "integer",
+            "description": "ChecksExecuted"
+          },
+          "durationSeconds": {
+            "type": "number",
+            "description": "DurationSeconds"
+          },
+          "operationStatus": {
+            "type": "string",
+            "description": "OperationStatus"
+          },
+          "runId": {
+            "type": "string",
+            "description": "RunId"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "StartedAt"
+          }
+        }
+      },
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    }
+  ],
+  "agUiMappings": [
+    {
+      "mappingId": "network.awai.otegami:ag-ui:list_mail_binding:state",
+      "packageId": "network.awai.otegami",
+      "operationId": "list_mail_binding",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "otegami.list_mail_binding",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "MailBinding",
+      "direction": "state",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"},\"description\":\"MailBinding collection\"}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:ag-ui:list_mail_draft:state",
+      "packageId": "network.awai.otegami",
+      "operationId": "list_mail_draft",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "otegami.list_mail_draft",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "MailDraft",
+      "direction": "state",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"},\"description\":\"MailDraft collection\"}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:ag-ui:list_mail_label:state",
+      "packageId": "network.awai.otegami",
+      "operationId": "list_mail_label",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "otegami.list_mail_label",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "MailLabel",
+      "direction": "state",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"},\"description\":\"MailLabel collection\"}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:ag-ui:list_mail_route_rule:state",
+      "packageId": "network.awai.otegami",
+      "operationId": "list_mail_route_rule",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "otegami.list_mail_route_rule",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "MailRouteRule",
+      "direction": "state",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"},\"description\":\"MailRouteRule collection\"}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:ag-ui:list_mail_thread:state",
+      "packageId": "network.awai.otegami",
+      "operationId": "list_mail_thread",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "otegami.list_mail_thread",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "MailThread",
+      "direction": "state",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"},\"description\":\"MailThread collection\"}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:ag-ui:list_otehon_verification_run:state",
+      "packageId": "network.awai.otegami",
+      "operationId": "list_otehon_verification_run",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "otegami.list_otehon_verification_run",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "OtehonVerificationRun",
+      "direction": "state",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"},\"description\":\"OtehonVerificationRun collection\"}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:ag-ui:archive_mail_thread:action",
+      "packageId": "network.awai.otegami",
+      "operationId": "archive_mail_thread",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "otegami_archive_mail_thread",
+      "sourceKind": "action",
+      "sourceApiName": "archive-mail-thread",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"messageCount\",\"status\",\"subject\",\"threadId\"],\"properties\":{\"lastActivityAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"LastActivityAt\"},\"messageCount\":{\"type\":\"integer\",\"description\":\"MessageCount\"},\"status\":{\"type\":\"string\",\"description\":\"Status\"},\"subject\":{\"type\":\"string\",\"description\":\"Subject\"},\"threadId\":{\"type\":\"string\",\"description\":\"ThreadId\"}}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:ag-ui:bind_route_rule_to_component:action",
+      "packageId": "network.awai.otegami",
+      "operationId": "bind_route_rule_to_component",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "otegami_bind_route_rule_to_component",
+      "sourceKind": "action",
+      "sourceApiName": "bind-route-rule-to-component",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"bindingId\",\"componentName\",\"isActive\",\"wasmModulePath\"],\"properties\":{\"bindingId\":{\"type\":\"string\",\"description\":\"BindingId\"},\"boundAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"BoundAt\"},\"componentName\":{\"type\":\"string\",\"description\":\"ComponentName\"},\"isActive\":{\"type\":\"boolean\",\"description\":\"IsActive\"},\"ruleId\":{\"type\":\"string\",\"description\":\"RuleId\"},\"wasmModulePath\":{\"type\":\"string\",\"description\":\"WasmModulePath\"}}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:ag-ui:create_mail_draft:action",
+      "packageId": "network.awai.otegami",
+      "operationId": "create_mail_draft",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "otegami_create_mail_draft",
+      "sourceKind": "action",
+      "sourceApiName": "create-mail-draft",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"bodyPreview\",\"draftId\",\"hasAttachment\",\"recipientAddress\"],\"properties\":{\"bodyPreview\":{\"type\":\"string\",\"description\":\"BodyPreview\"},\"draftId\":{\"type\":\"string\",\"description\":\"DraftId\"},\"hasAttachment\":{\"type\":\"boolean\",\"description\":\"HasAttachment\"},\"recipientAddress\":{\"type\":\"string\",\"description\":\"RecipientAddress\"},\"threadId\":{\"type\":\"string\",\"description\":\"ThreadId\"}}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:ag-ui:create_mail_label:action",
+      "packageId": "network.awai.otegami",
+      "operationId": "create_mail_label",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "otegami_create_mail_label",
+      "sourceKind": "action",
+      "sourceApiName": "create-mail-label",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"colorHex\",\"isSystemLabel\",\"labelId\",\"labelName\"],\"properties\":{\"colorHex\":{\"type\":\"string\",\"description\":\"ColorHex\"},\"isSystemLabel\":{\"type\":\"boolean\",\"description\":\"IsSystemLabel\"},\"labelId\":{\"type\":\"string\",\"description\":\"LabelId\"},\"labelName\":{\"type\":\"string\",\"description\":\"LabelName\"},\"threadId\":{\"type\":\"string\",\"description\":\"ThreadId\"}}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:ag-ui:create_mail_route_rule:action",
+      "packageId": "network.awai.otegami",
+      "operationId": "create_mail_route_rule",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "otegami_create_mail_route_rule",
+      "sourceKind": "action",
+      "sourceApiName": "create-mail-route-rule",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"failClosed\",\"nsidPrefix\",\"routeDecision\",\"ruleId\"],\"properties\":{\"draftId\":{\"type\":\"string\",\"description\":\"DraftId\"},\"failClosed\":{\"type\":\"boolean\",\"description\":\"FailClosed\"},\"nsidPrefix\":{\"type\":\"string\",\"description\":\"NsidPrefix\"},\"routeDecision\":{\"type\":\"string\",\"description\":\"RouteDecision\"},\"ruleId\":{\"type\":\"string\",\"description\":\"RuleId\"}}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:ag-ui:record_otehon_verification_run:action",
+      "packageId": "network.awai.otegami",
+      "operationId": "record_otehon_verification_run",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "otegami_record_otehon_verification_run",
+      "sourceKind": "action",
+      "sourceApiName": "record-otehon-verification-run",
+      "direction": "action",
+      "payloadSchema": "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"checksExecuted\",\"durationSeconds\",\"operationStatus\",\"runId\"],\"properties\":{\"bindingId\":{\"type\":\"string\",\"description\":\"BindingId\"},\"checksExecuted\":{\"type\":\"integer\",\"description\":\"ChecksExecuted\"},\"durationSeconds\":{\"type\":\"number\",\"description\":\"DurationSeconds\"},\"operationStatus\":{\"type\":\"string\",\"description\":\"OperationStatus\"},\"runId\":{\"type\":\"string\",\"description\":\"RunId\"},\"startedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"StartedAt\"}}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    }
+  ],
+  "a2UiMappings": [
+    {
+      "mappingId": "network.awai.otegami:a2ui:list_mail_binding:List",
+      "packageId": "network.awai.otegami",
+      "operationId": "list_mail_binding",
+      "surfaceId": "otegami-mail-binding",
+      "componentType": "List",
+      "dataField": "otegami.list_mail_binding",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "MailBinding",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:a2ui:list_mail_draft:List",
+      "packageId": "network.awai.otegami",
+      "operationId": "list_mail_draft",
+      "surfaceId": "otegami-mail-draft",
+      "componentType": "List",
+      "dataField": "otegami.list_mail_draft",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "MailDraft",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:a2ui:list_mail_label:List",
+      "packageId": "network.awai.otegami",
+      "operationId": "list_mail_label",
+      "surfaceId": "otegami-mail-label",
+      "componentType": "List",
+      "dataField": "otegami.list_mail_label",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "MailLabel",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:a2ui:list_mail_route_rule:List",
+      "packageId": "network.awai.otegami",
+      "operationId": "list_mail_route_rule",
+      "surfaceId": "otegami-mail-route-rule",
+      "componentType": "List",
+      "dataField": "otegami.list_mail_route_rule",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "MailRouteRule",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:a2ui:list_mail_thread:List",
+      "packageId": "network.awai.otegami",
+      "operationId": "list_mail_thread",
+      "surfaceId": "otegami-mail-thread",
+      "componentType": "List",
+      "dataField": "otegami.list_mail_thread",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "MailThread",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:a2ui:list_otehon_verification_run:List",
+      "packageId": "network.awai.otegami",
+      "operationId": "list_otehon_verification_run",
+      "surfaceId": "otegami-otehon-verification-run",
+      "componentType": "List",
+      "dataField": "otegami.list_otehon_verification_run",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "OtehonVerificationRun",
+      "payloadSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\"}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:a2ui:archive_mail_thread:Button",
+      "packageId": "network.awai.otegami",
+      "operationId": "archive_mail_thread",
+      "surfaceId": "otegami-actions",
+      "componentType": "Button",
+      "dataField": "otegami.archive_mail_thread",
+      "actionName": "otegami_archive_mail_thread",
+      "sourceKind": "action",
+      "sourceApiName": "archive-mail-thread",
+      "payloadSchema": "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"messageCount\",\"status\",\"subject\",\"threadId\"],\"properties\":{\"lastActivityAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"LastActivityAt\"},\"messageCount\":{\"type\":\"integer\",\"description\":\"MessageCount\"},\"status\":{\"type\":\"string\",\"description\":\"Status\"},\"subject\":{\"type\":\"string\",\"description\":\"Subject\"},\"threadId\":{\"type\":\"string\",\"description\":\"ThreadId\"}}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:a2ui:bind_route_rule_to_component:Button",
+      "packageId": "network.awai.otegami",
+      "operationId": "bind_route_rule_to_component",
+      "surfaceId": "otegami-actions",
+      "componentType": "Button",
+      "dataField": "otegami.bind_route_rule_to_component",
+      "actionName": "otegami_bind_route_rule_to_component",
+      "sourceKind": "action",
+      "sourceApiName": "bind-route-rule-to-component",
+      "payloadSchema": "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"bindingId\",\"componentName\",\"isActive\",\"wasmModulePath\"],\"properties\":{\"bindingId\":{\"type\":\"string\",\"description\":\"BindingId\"},\"boundAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"BoundAt\"},\"componentName\":{\"type\":\"string\",\"description\":\"ComponentName\"},\"isActive\":{\"type\":\"boolean\",\"description\":\"IsActive\"},\"ruleId\":{\"type\":\"string\",\"description\":\"RuleId\"},\"wasmModulePath\":{\"type\":\"string\",\"description\":\"WasmModulePath\"}}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:a2ui:create_mail_draft:Button",
+      "packageId": "network.awai.otegami",
+      "operationId": "create_mail_draft",
+      "surfaceId": "otegami-actions",
+      "componentType": "Button",
+      "dataField": "otegami.create_mail_draft",
+      "actionName": "otegami_create_mail_draft",
+      "sourceKind": "action",
+      "sourceApiName": "create-mail-draft",
+      "payloadSchema": "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"bodyPreview\",\"draftId\",\"hasAttachment\",\"recipientAddress\"],\"properties\":{\"bodyPreview\":{\"type\":\"string\",\"description\":\"BodyPreview\"},\"draftId\":{\"type\":\"string\",\"description\":\"DraftId\"},\"hasAttachment\":{\"type\":\"boolean\",\"description\":\"HasAttachment\"},\"recipientAddress\":{\"type\":\"string\",\"description\":\"RecipientAddress\"},\"threadId\":{\"type\":\"string\",\"description\":\"ThreadId\"}}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:a2ui:create_mail_label:Button",
+      "packageId": "network.awai.otegami",
+      "operationId": "create_mail_label",
+      "surfaceId": "otegami-actions",
+      "componentType": "Button",
+      "dataField": "otegami.create_mail_label",
+      "actionName": "otegami_create_mail_label",
+      "sourceKind": "action",
+      "sourceApiName": "create-mail-label",
+      "payloadSchema": "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"colorHex\",\"isSystemLabel\",\"labelId\",\"labelName\"],\"properties\":{\"colorHex\":{\"type\":\"string\",\"description\":\"ColorHex\"},\"isSystemLabel\":{\"type\":\"boolean\",\"description\":\"IsSystemLabel\"},\"labelId\":{\"type\":\"string\",\"description\":\"LabelId\"},\"labelName\":{\"type\":\"string\",\"description\":\"LabelName\"},\"threadId\":{\"type\":\"string\",\"description\":\"ThreadId\"}}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:a2ui:create_mail_route_rule:Button",
+      "packageId": "network.awai.otegami",
+      "operationId": "create_mail_route_rule",
+      "surfaceId": "otegami-actions",
+      "componentType": "Button",
+      "dataField": "otegami.create_mail_route_rule",
+      "actionName": "otegami_create_mail_route_rule",
+      "sourceKind": "action",
+      "sourceApiName": "create-mail-route-rule",
+      "payloadSchema": "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"failClosed\",\"nsidPrefix\",\"routeDecision\",\"ruleId\"],\"properties\":{\"draftId\":{\"type\":\"string\",\"description\":\"DraftId\"},\"failClosed\":{\"type\":\"boolean\",\"description\":\"FailClosed\"},\"nsidPrefix\":{\"type\":\"string\",\"description\":\"NsidPrefix\"},\"routeDecision\":{\"type\":\"string\",\"description\":\"RouteDecision\"},\"ruleId\":{\"type\":\"string\",\"description\":\"RuleId\"}}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    },
+    {
+      "mappingId": "network.awai.otegami:a2ui:record_otehon_verification_run:Button",
+      "packageId": "network.awai.otegami",
+      "operationId": "record_otehon_verification_run",
+      "surfaceId": "otegami-actions",
+      "componentType": "Button",
+      "dataField": "otegami.record_otehon_verification_run",
+      "actionName": "otegami_record_otehon_verification_run",
+      "sourceKind": "action",
+      "sourceApiName": "record-otehon-verification-run",
+      "payloadSchema": "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"checksExecuted\",\"durationSeconds\",\"operationStatus\",\"runId\"],\"properties\":{\"bindingId\":{\"type\":\"string\",\"description\":\"BindingId\"},\"checksExecuted\":{\"type\":\"integer\",\"description\":\"ChecksExecuted\"},\"durationSeconds\":{\"type\":\"number\",\"description\":\"DurationSeconds\"},\"operationStatus\":{\"type\":\"string\",\"description\":\"OperationStatus\"},\"runId\":{\"type\":\"string\",\"description\":\"RunId\"},\"startedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"StartedAt\"}}}",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/otegami.mts"
+    }
+  ],
+  "catalog": {
+    "source": "osdk/ontology.json",
+    "metadataSource": "osdk/ontology-metadata.json",
+    "objects": [
+      "MailBinding",
+      "MailDraft",
+      "MailLabel",
+      "MailRouteRule",
+      "MailThread",
+      "OtehonVerificationRun"
+    ],
+    "actions": [
+      "archive-mail-thread",
+      "bind-route-rule-to-component",
+      "create-mail-draft",
+      "create-mail-label",
+      "create-mail-route-rule",
+      "record-otehon-verification-run"
+    ],
+    "functions": [],
+    "toolCount": 12
+  }
+}

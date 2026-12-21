@@ -69,3 +69,14 @@ test("the local page needs its token and the loopback host", async (t) => {
   assert.equal((await post({})).status, 403);
   assert.equal((await post({ "x-tanaoroshi": token })).status, 200);
 });
+test("placement operations answer from the ontology rules and create-worktree fails closed without a fresh reading", () => {
+  const p = call("placement", { host: "gad", path: "/home/gad/workspaces/awai-os" }).structured;
+  assert.deepEqual([p.zoneId, p.verdict], ["gad/legacy-workspaces", "migrate"]);
+  assert.ok(call("zones", {}).structured.zones.some((z: any) => z.zoneId === "mac/task-worktree" && z.createWorktree));
+  const c = call("create-worktree", { org: "network-awai", repo: "awai-os", branch: "codex/x", agent: "codex", task: "x" }).structured;
+  assert.equal(c.mode, "VALIDATE_ONLY");
+  assert.deepEqual(c.failures, ["worktree-count-unknown", "free-space-unknown"]);
+  assert.equal(call("classify-consumer", { path: "/Users/a/github/wt/codex/x" }).structured.zone, "task-worktree");
+  assert.equal(call("placement-report", {}).structured.report, null);
+  assert.equal(call("decide-consumer", { id: "mac:/nope" }).structured.consumer, null);
+});

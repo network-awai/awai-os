@@ -3,6 +3,7 @@
 //
 //   node supervisor/supervisor.mts measure            measure, decide, write latest.json and one history line
 //   node supervisor/supervisor.mts collect [--apply]  list, or remove, the worktrees that may go; every check runs again first
+//   node supervisor/supervisor.mts finish <path> [--execute]  finishWorktree for one worktree: refusals, or removal with --execute
 //   node supervisor/supervisor.mts tick               what the launch agent runs: both, from one look at the worktrees
 //   node supervisor/supervisor.mts activity           what the Mac's CPU, memory, disk, network and energy go to, then keep its CPU free (every 2 minutes)
 //   node supervisor/supervisor.mts cpu [--release]    the second half alone: CPU-drawn headless Chrome goes to the low-power cores
@@ -13,62 +14,100 @@
 // It never commits, pushes, merges or deletes anything else. Those are the worker's steps (skill worktree-finish).
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, createReadStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, createReadStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { cpus, homedir, platform } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import * as control from "../src/control.js";
 import * as dc from "./consumers.mts";
+import { SECRET_NAME } from "./offload.mts";
+import * as placement from "./placement.mts";
 
 const HOME = homedir(), FOREST = join(HOME, "github");
-export const ORGS = ["network-awai", "kotoba-lang", "cloud-itonami", "com-junkawasaki"];
+export const ORGS = placement.ORGS;
 /** Regenerable content a removal may take with it. Everything else keeps the worktree. */
 export const JUNK = /(^|\/)(__pycache__|\.wrangler|node_modules|\.DS_Store|\.pytest_cache)(\/|$)|\.pyc$/;
+/** The regenerable junk paths in one `git status --porcelain -z` result; never a path escaping the worktree. */
+export function junkPaths(status: string): string[] {
+  return status.split("\0").filter(Boolean).map((l) => l.slice(3)).filter((p) => JUNK.test(p) && !p.startsWith("/") && !p.split("/").includes(".."));
+}
 const IDLE_HOURS = 6;
 const state = () => join(process.env.TANAOROSHI_HOME ?? join(HOME, "Library/Application Support/network.itonami.tanaoroshi"), "supervisor");
 
 type Run = { ok: boolean; out: string };
+export type RunFn = (cmd: string, args: string[], ms?: number) => Promise<Run>;
 const run = (cmd: string, args: string[], ms = 60000): Promise<Run> => new Promise((done) =>
-  execFile(cmd, args, { timeout: ms, maxBuffer: 64 << 20, encoding: "utf8" }, (e, out) => done({ ok: !e, out: String(out ?? "").trimEnd() })));
+  execFile(cmd, args, { timeout: ms, maxBuffer: 64 << 20, encoding: "utf8" }, (e, out, err) => done({ ok: !e, out: (String(out ?? "") + (e ? String(err ?? "") : "")).trimEnd() })));
 const git = (dir: string, ...a: string[]) => run("git", ["--no-optional-locks", "-C", dir, ...a]);
+/** The command runner used by the ship executors and tests. */
+export const runCommand = run;
 async function pool<T, R>(xs: T[], n: number, f: (x: T) => Promise<R>): Promise<R[]> {
   const out: R[] = []; let i = 0;
   await Promise.all(Array.from({ length: n }, async () => { while (i < xs.length) { const k = i++; out[k] = await f(xs[k]); } }));
   return out;
 }
 
-export type Pr = { number: number; state: string; isDraft: boolean; headRefOid: string; mergeable: string };
-export type Worktree = { repo: string; path: string; head: string; branch: string; locked: boolean; broken: boolean; dirty: number | null; left: string[]; ignored: string[]; ancestor: boolean;
-  unpushed: number | null; idleHours: number; busy: boolean; prs: Pr[] | null; hold?: string; pr?: string | null; merged?: boolean; stage?: string };
+export type Pr = { number: number; state: string; isDraft: boolean; headRefOid: string; mergeable: string; url?: string; mergedAt?: string | null };
+export type Worktree = { repo: string; repoSlug?: string | null; path: string; head: string; branch: string; locked: boolean; broken: boolean; dirty: number | null; left: string[]; ignored: string[]; ancestor: boolean;
+  unpushed: number | null; idleHours: number; busy: boolean; prs: Pr[] | null; hold?: string; pr?: string | null; merged?: boolean; shipped?: boolean; stage?: string };
 
 /** Why this worktree must stay whatever its Git state, or undefined. */
 export function holdReason(w: Worktree, keep: string[]): string | undefined {
   const [org, name] = w.repo.replace(FOREST + "/", "").split("/");
   if (!ORGS.includes(org)) return "所有していない組織のリポジトリ";
   if (name === "hikari-baito-ludo") return "一括処理の対象外のリポジトリ";
-  if (w.path.startsWith("/Volumes/")) return "外付けディスク（Decision #511 で読み取りのみ）";
-  if (w.path.startsWith(join(HOME, "orca"))) return "Orca が管理している";
+  const zone = placement.classifyPlacement("mac", w.path, "worktree").zoneId;
+  if (zone === "mac/orca-legacy" || w.path.startsWith(join(HOME, "orca") + "/")) return "Orca が管理している";
   if (w.broken) return "Git の情報が壊れている";
   if (w.locked) return "ロック中";
   if (keep.some((k) => w.path === k || w.path.startsWith(k + "/"))) return "残す一覧に入っている";
   if (w.busy) return "使用中のプロセスがある";
   if (w.idleHours < IDLE_HOURS) return `${IDLE_HOURS} 時間以内に使われた`;
   if (w.prs === null && w.branch) return "PR の状態を確認できない";
+  // Decision #511 updated 2026-12-20: completed (clean, no ignored files, no keys) + shipped (merged or pushed)
+  // worktrees on external disks are eligible for automatic cleanup; incomplete ones stay held so they never
+  // trigger cross-volume evidence moves or external-zone ship actions.
+  if (zone === "mac/external" && !(shipped(w) && w.dirty === 0 && w.ignored.length === 0)) return "外付けディスク（完了・push 済み以外は保持）";
 }
 /** The rule: clean, and HEAD is a merged PR's head or already in the default branch. */
 export const merged = (w: Worktree) => w.ancestor || (w.prs ?? []).some((p) => p.state === "MERGED" && p.headRefOid === w.head) && !(w.prs ?? []).some((p) => p.state === "OPEN");
-/** Removal also deletes ignored files without a word, so they must be regenerable. */
-export const removable = (w: Worktree) => !w.hold && w.dirty === 0 && merged(w) && w.ignored.length === 0;
+/** Closed without merging is terminal only for the exact pushed head with no open PR (prune on merge or close). */
+export const closedTerminal = (w: Worktree) => w.unpushed === 0 && (w.prs ?? []).some((p) => p.state === "CLOSED" && p.headRefOid === w.head) && !(w.prs ?? []).some((p) => p.state === "OPEN");
+export const terminal = (w: Worktree) => merged(w) || closedTerminal(w);
+/** Pushed (owner 2026-12-18, Bot item 1324): on a branch, and every commit of HEAD is on origin, so the code is on GitHub and
+ *  the local copy may go before its PR merges. Only measured facts count: unknown (null) unpushed is not pushed, and a detached
+ *  HEAD is shipped only when it is in the default branch (merged above), never because its commit happens to be on origin. */
+export const pushed = (w: Worktree) => !!w.branch && w.unpushed === 0;
+/** Shipped = done: merged, or pushed. Neither says anything about what is not committed; removable checks that. */
+export const shipped = (w: Worktree) => merged(w) || pushed(w);
+/** Removal also deletes ignored files without a word, so they must be regenerable. Untracked files count as dirty. */
+export const removable = (w: Worktree) => finishVerdict(w).ok;
+
+/** finishWorktree's checks, each with its own refusal code: shipped (merged or pushed), clean, nothing ignored, no running
+ *  process, no key material, and no other hold (lock, idle window, owned org, unreadable Git state, ...). */
+export function finishVerdict(w: Worktree): { ok: boolean; refusals: string[] } {
+  const refusals: string[] = [];
+  if (w.busy) refusals.push("running-process");
+  if (w.left.some((f) => SECRET_NAME.test(f.replace(/\/$/, "")))) refusals.push("secret-left");
+  if (w.dirty === null) refusals.push("state-unknown"); else if (w.dirty > 0) refusals.push("dirty");
+  if (!shipped(w)) refusals.push(w.unpushed === null ? "push-state-unknown" : "unpushed");
+  if (w.ignored.length) refusals.push("ignored-files");
+  // holds that one of the codes above already names
+  if (w.hold && !["使用中のプロセスがある", "鍵の素材が残っている", "Git が無視するファイルが残っている"].includes(w.hold)) refusals.push(`held: ${w.hold}`);
+  return { ok: refusals.length === 0, refusals };
+}
 
 /** The bot-evidence rule: nothing is left but evidence, so it moves out and the worktree goes. Untracked source is not evidence. */
-export const evidenceOnly = (w: Worktree, tracked: number) => !w.hold?.match(/^(?!Git が無視)/) && merged(w) && w.idleHours >= 24 && tracked === 0 && w.left.length > 0 &&
+export const evidenceOnly = (w: Worktree, tracked: number) => !w.hold?.match(/^(?!Git が無視)/) && shipped(w) && w.idleHours >= 24 && tracked === 0 && w.left.length > 0 &&
   w.left.every((f) => /(^|\/)\.agent-output\//.test(f) || /(^|\/)pnpm-lock\.yaml$/.test(f) || w.ignored.includes(f));
 
 export function classify(w: Worktree, keep: string[]): Worktree {
   const open = (w.prs ?? []).find((p) => p.state === "OPEN");
-  w.hold = holdReason(w, keep); w.merged = merged(w);
+  w.hold = holdReason(w, keep); w.merged = terminal(w); w.shipped = shipped(w) || closedTerminal(w);
   w.pr = open ? (!open.isDraft && open.mergeable === "MERGEABLE" ? "ready" : "open") : null;
-  if (!w.hold && w.merged && w.dirty === 0 && w.ignored.length) w.hold = "Git が無視するファイルが残っている";
+  // Key material is never removed with a worktree, whatever Git says about it.
+  if (!w.hold && w.left.some((f) => SECRET_NAME.test(f.replace(/\/$/, "")))) w.hold = "鍵の素材が残っている";
+  if (!w.hold && w.shipped && w.dirty === 0 && w.ignored.length) w.hold = "Git が無視するファイルが残っている";
   w.stage = control.stage(w);
   return w;
 }
@@ -89,17 +128,53 @@ async function inspect(w: Worktree, cwds: string[], commands: string): Promise<W
   const times = [w.path, join(gitdir, "index"), join(gitdir, "logs/HEAD")].map((p) => { try { return statSync(p).mtimeMs; } catch { return 0; } });
   w.idleHours = Math.max(0, (Date.now() - Math.max(...times)) / 3.6e6);
   let real = w.path; try { real = realpathSync(w.path); } catch {}
-  w.busy = cwds.some((c) => [w.path, real].some((p) => c === p || c.startsWith(p + "/"))) || [w.path, real].some((p) => commands.split(p).slice(1).some((rest) => !/^[\w.-]/.test(rest)));
+  w.busy = cwds.some((c) => [w.path, real].some((p) => c === p || c.startsWith(p + "/"))) || [w.path, real].some((p) => {
+    const needle = new RegExp(`(^|[\\s'"=])${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=$|[\\s'"\\/])`);
+    return commands.split("\n").some((line) => needle.test(line));
+  });
   if (w.branch && ORGS.includes(w.repo.replace(FOREST + "/", "").split("/")[0])) {
     const slug = (await git(w.repo, "remote", "get-url", "origin")).out.match(/github\.com[:/]+([^/]+\/[^/]+?)(\.git)?$/)?.[1];
-    const r = slug ? await run("gh", ["pr", "list", "-R", slug, "--head", w.branch, "--state", "all", "--json", "number,state,isDraft,headRefOid,mergeable"]) : { ok: false, out: "" };
-    w.prs = r.ok ? JSON.parse(r.out) : null;
+    w.repoSlug = slug ?? null;
+    w.prs = slug ? await listPrs(slug, w.branch) : null;
   }
   return w;
 }
 
+/** Read PRs for one exact head branch. An error is unknown (null), never an empty list. */
+export async function listPrs(slug: string, branch: string, runner: RunFn = run): Promise<Pr[] | null> {
+  const r = await runner("gh", ["pr", "list", "-R", slug, "--head", branch, "--state", "all", "--json", "number,state,isDraft,headRefOid,mergeable,url,mergedAt"]);
+  if (!r.ok || !r.out.trim()) return null;
+  try { const rows = JSON.parse(r.out); return Array.isArray(rows) ? rows : null; } catch { return null; }
+}
+
+/** The exact remote branch state. An ls-remote failure is unknown, never absent. */
+export async function remoteBranchState(repo: string, branch: string, runner: RunFn = run): Promise<{ known: boolean; exists: boolean; head: string | null }> {
+  const r = await runner("git", ["--no-optional-locks", "-C", repo, "ls-remote", "--heads", "origin", `refs/heads/${branch}`]);
+  if (!r.ok) return { known: false, exists: false, head: null };
+  const sha = r.out.trim().split(/\s+/)[0] ?? "";
+  return /^[0-9a-f]{40}$/.test(sha) ? { known: true, exists: true, head: sha } : { known: true, exists: false, head: null };
+}
+
+/** The exact remote branch head, or null when absent or unknown. Never guesses from a local ref. */
+export async function remoteHead(repo: string, branch: string, runner: RunFn = run): Promise<string | null> {
+  return (await remoteBranchState(repo, branch, runner)).head;
+}
+
+/** Repository slug from origin (owner/repo), or null when it is not an owned GitHub repository. */
+export async function repoSlugOf(repo: string, runner: RunFn = run): Promise<string | null> {
+  const r = await runner("git", ["--no-optional-locks", "-C", repo, "remote", "get-url", "origin"]);
+  const slug = r.ok ? r.out.trim().match(/github\.com[:/]+([^/]+\/[^/]+?)(?:\.git)?$/)?.[1] ?? null : null;
+  return slug && ORGS.includes(slug.split("/")[0]) ? slug : null;
+}
+
+/** A fresh inspection of one linked worktree, with the same facts and hold rules as measure/finish. */
+export async function inspectWorktree(path: string): Promise<Worktree | null> {
+  const [w] = (await worktrees(path)).list;
+  return w ?? null;
+}
+
 async function worktrees(only?: string): Promise<{ list: Worktree[]; stashes: number }> {
-  const repos = readdirSync(FOREST).filter((o) => !["wt", "workspaces"].includes(o)).flatMap((o) => { try { return readdirSync(join(FOREST, o)).map((r) => join(FOREST, o, r)); } catch { return []; } })
+  const repos = readdirSync(FOREST).filter((o) => !placement.NON_ORG_DIRS.includes(o)).flatMap((o) => { try { return readdirSync(join(FOREST, o)).map((r) => join(FOREST, o, r)); } catch { return []; } })
     .filter((r) => { try { return statSync(join(r, ".git")).isDirectory(); } catch { return false; } });
   let list: Worktree[] = [], stashes = 0;
   await pool(repos, 6, async (repo) => {
@@ -112,9 +187,42 @@ async function worktrees(only?: string): Promise<{ list: Worktree[]; stashes: nu
     }
   });
   await pool([...new Set(list.map((w) => w.repo))].filter((r) => ORGS.includes(r.replace(FOREST + "/", "").split("/")[0])), 6, (r) => run("git", ["-C", r, "fetch", "-q", "origin"], 120000));
-  const cwds = (await run("lsof", ["-Fn"])).out.split("\n").filter((l) => l.startsWith("n/")).map((l) => l.slice(1));
+  // The probe itself and the shells/agents that launched it are not worktree users. Excluding this ancestry prevents a
+  // ship/finish action invoked from inside a worktree from marking that worktree busy merely because its path is in argv.
+  const psRows = (await run("ps", ["-axww", "-o", "pid=,ppid=,command="])).out.split("\n").flatMap((line) => {
+    const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line); return m ? [{ pid: Number(m[1]), ppid: Number(m[2]), command: m[3] }] : [];
+  });
+  const parent = new Map(psRows.map((x) => [x.pid, x.ppid])), own = new Set<number>();
+  for (let p = process.pid; p && !own.has(p); p = parent.get(p) ?? 0) own.add(p);
+  // This Codex host's REPL and command helper are part of the caller, not another worktree user. Exclude only those
+  // helpers; arbitrary children of the session (builds, editors, servers) remain visible to the running-process check.
+  let actor = 0;
+  for (let p = parent.get(process.pid) ?? 0; p; p = parent.get(p) ?? 0) {
+    const row = psRows.find((x) => x.pid === p);
+    const exe = row?.command.trim().split(/\s+/)[0] ?? "";
+    if (!actor && /(?:codex|mcodex)/.test(exe)) actor = p;
+  }
+  const children = new Map<number, number[]>();
+  for (const x of psRows) children.set(x.ppid, [...(children.get(x.ppid) ?? []), x.pid]);
+  if (actor) {
+    const stack = [actor];
+    while (stack.length) {
+      const p = stack.pop()!;
+      for (const c of children.get(p) ?? []) {
+        const row = psRows.find((x) => x.pid === c), exe = row?.command.trim().split(/\s+/)[0] ?? "";
+        if (/(?:node_repl|codex-code-mode-host)/.test(exe)) { own.add(c); stack.push(c); }
+      }
+    }
+  }
+  // `ps` and `lsof` are children of this probe; their own command lines and open files do not count as users.
+  const ps = psRows.filter((x) => !own.has(x.pid) && !own.has(x.ppid)).map((x) => x.command).join("\n");
+  const cwds: string[] = []; let openPid = 0;
+  for (const line of (await run("lsof", ["-nP", "-Fpn"])).out.split("\n")) {
+    if (line.startsWith("p")) openPid = Number(line.slice(1));
+    else if (line.startsWith("n/") && parent.has(openPid) && !own.has(openPid) && !own.has(parent.get(openPid) ?? 0)) cwds.push(line.slice(1));
+  }
   // A path in a running command, its environment or a launch agent is in use too. Only matched here, never stored.
-  const ps = (await run("ps", ["-Eaxww", "-o", "command="])).out, agents = (await run("sh", ["-c", "cat ~/Library/LaunchAgents/*.plist 2>/dev/null"])).out;
+  const agents = (await run("sh", ["-c", "cat ~/Library/LaunchAgents/*.plist 2>/dev/null"])).out;
   // With no list of running processes nothing can be called idle.
   const keepFile = join(state(), "keep.txt"), keep = existsSync(keepFile) ? readFileSync(keepFile, "utf8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")) : [];
   list = (await pool(list, 6, (w) => inspect(w, cwds, ps + "\n" + agents))).map((w) => classify(w, cwds.length && ps ? keep : [w.path]));
@@ -222,7 +330,7 @@ function files(p: string): string[] {
 }
 /** Move what is left to workspaces, with checksums taken before and checked after. Same disk, so it is a rename. */
 async function moveEvidence(w: Worktree): Promise<string> {
-  const dest = join(FOREST, "workspaces/worktree-evidence", w.path.replace(FOREST + "/wt/", "").replace(/^\//, ""));
+  const dest = placement.evidencePath(HOME, w.path, w.repo);
   if (existsSync(dest)) throw new Error(`already there: ${dest}`);
   const sums: string[] = [];
   for (const rel of w.left) for (const f of files(join(w.path, rel))) sums.push(`${await sha256(f)}  ${f.slice(w.path.length + 1)}`);
@@ -252,13 +360,51 @@ async function collect(apply: boolean, seen?: Worktree[]) {
     const [again] = (await worktrees(w.path)).list; // the state may have changed since the list was made
     if (again && moved && again.hold?.startsWith(`${IDLE_HOURS} 時間`)) again.hold = undefined; // the move itself touched it
     if (!again || !removable(again) || again.head !== w.head) { out.push({ path: w.path, removed: false, why: again?.hold ?? "状態が変わった", evidence: moved }); continue; }
+    // Known regenerable junk is not evidence or a tracked change, but plain `git worktree remove` still refuses it.
+    // Delete only the named junk entries after the fresh recheck; anything else remains and makes Git refuse.
+    const junkStatus = await git(w.path, "status", "--porcelain", "-z", "--no-renames", "--ignored=traditional", "-uall");
+    if (junkStatus.ok) for (const rel of junkPaths(junkStatus.out)) { try { rmSync(join(w.path, rel), { recursive: true, force: true }); } catch { /* Git will report the refusal */ } }
     const r = await run("git", ["-C", w.repo, "worktree", "remove", w.path], 300000);
-    const b = r.ok && w.branch ? await run("git", ["-C", w.repo, "branch", "-D", w.branch]) : null; // allowed: HEAD equals the merged head (JUN-1596)
-    out.push({ path: w.path, branch: w.branch, head: w.head, removed: r.ok, branchRemoved: b?.ok ?? null, evidence: moved });
+    const b = r.ok && w.branch ? await run("git", ["-C", w.repo, "branch", "-D", w.branch]) : null; // allowed: every commit of HEAD is on origin (JUN-1596, owner 2026-12-18)
+    out.push({ path: w.path, repository: w.repo.replace(FOREST + "/", ""), branch: w.branch, head: w.head, removed: r.ok, branchRemoved: b?.ok ?? null, evidence: moved, evidenceSums: moved ? join(moved, "SHA256SUMS") : undefined,
+      ...(r.ok ? {} : { why: r.out.split("\n").slice(-2).join(" ").slice(0, 500) }) });
     mkdirSync(state(), { recursive: true });
     appendFileSync(join(state(), "removed.jsonl"), JSON.stringify({ at: new Date().toISOString(), ...out.at(-1) }) + "\n", { mode: 0o600 });
   }
   return out;
+}
+
+/** finishWorktree (ontology action finish-worktree). VALIDATE_ONLY: inspect the one worktree and say whether it may go and
+ *  why not. VALIDATE_AND_EXECUTE: the same, then collect it, which checks everything again just before removal, moves evidence
+ *  with checksums and records the WorktreeRemoval in removed.jsonl. */
+export async function finish(path: string, mode: placement.Mode) {
+  const at = new Date().toISOString(), [w] = (await worktrees(path)).list;
+  if (!w) {
+    const refused = { at, path, mode, ok: false, refusals: ["not-a-linked-worktree"], removed: false };
+    if (mode === "VALIDATE_AND_EXECUTE") {
+      mkdirSync(state(), { recursive: true });
+      appendFileSync(join(state(), "removed.jsonl"), JSON.stringify({ ...refused, host: "mac", repository: "", branch: "", head: "", zoneId: "", evidenceSums: "" }) + "\n", { mode: 0o600 });
+    }
+    return refused;
+  }
+  const v = finishVerdict(w), tracked = await git(w.path, "status", "--porcelain", "-uno");
+  const evidence = !v.ok && !w.broken && w.left.length > 0 && evidenceOnly(w, tracked.ok ? tracked.out.split("\n").filter(Boolean).length : -1);
+  const base = { at, path, mode, zone: placement.classifyPlacement("mac", path, "worktree").zoneId, stage: w.stage, ok: v.ok || evidence, refusals: evidence ? [] : v.refusals, evidenceOnly: evidence };
+  if (mode !== "VALIDATE_AND_EXECUTE" || !base.ok) {
+    const refused = { ...base, removed: false };
+    if (mode === "VALIDATE_AND_EXECUTE") {
+      mkdirSync(state(), { recursive: true });
+      appendFileSync(join(state(), "removed.jsonl"), JSON.stringify({ ...refused, host: "mac", repository: w.repo.replace(FOREST + "/", ""), branch: w.branch, head: w.head, zoneId: base.zone, evidenceSums: "" }) + "\n", { mode: 0o600 });
+    }
+    return refused;
+  }
+  const [r] = await collect(true, [w]);
+  const result = { ...base, ...(r ?? { removed: false, why: "collect skipped it" }) };
+  if (!r) {
+    mkdirSync(state(), { recursive: true });
+    appendFileSync(join(state(), "removed.jsonl"), JSON.stringify({ ...result, host: "mac", repository: w.repo.replace(FOREST + "/", ""), branch: w.branch, head: w.head, zoneId: base.zone, evidenceSums: "" }) + "\n", { mode: 0o600 });
+  }
+  return result;
 }
 
 /** Run the probe on a host: locally with sh, or over SSH with the script on standard input. */
@@ -289,7 +435,7 @@ async function refs(now: number) {
       const [name, at] = l.split("\t");
       if (out.has(name) || name === def.replace(/^origin\//, "")) continue; // a checked-out branch belongs to its worktree
       const un = await git(repo, "rev-list", "--count", name, "--not", "--remotes=origin");
-      branches.push({ repo: repo.replace(FOREST + "/", ""), name, at: Number(at), merged: merged.has(name), unpushed: !un.ok || Number(un.out) > 0 });
+      branches.push({ repo: repo.replace(FOREST + "/", ""), name, at: Number(at), merged: merged.has(name), unpushed: !un.ok || un.out === "" || Number(un.out) > 0 });
     }
   });
   return { stashes, branches, now };
@@ -299,8 +445,9 @@ async function scoreAll(only?: string[]): Promise<{ snapshot: dc.Snapshot; diff:
   mkdirSync(state(), { recursive: true });
   const now = Date.now(), at = new Date(now).toISOString(), hs = dc.hosts().filter((h) => !only || only.includes(h.id));
   const wt = hs.some((h) => h.id === "mac") ? await worktrees() : { list: [] as Worktree[] };
-  const known = new Map(wt.list.map((w) => [w.path, { merged: !!w.merged, busy: w.busy, idleHours: w.idleHours,
-    uniqueWip: w.dirty !== 0 || (w.unpushed ?? 1) > 0 && !w.merged }]));
+  // Unique work: anything not committed (untracked counts), ignored files, or commits that are neither merged nor on origin.
+  const known = new Map(wt.list.map((w) => [w.path, { shipped: !!w.shipped, busy: w.busy, idleHours: w.idleHours,
+    uniqueWip: w.dirty !== 0 || w.ignored.length > 0 || (w.unpushed ?? 1) > 0 && !w.merged }]));
   const snapshot: dc.Snapshot = { at, hosts: [], volumes: [], consumers: [] };
   await pool(hs, 5, async (h) => {
     const r = await probe(h.ssh, h.probes, h.minutes * 60000);
@@ -342,10 +489,9 @@ function diffAgain() {
   const next = JSON.parse(readFileSync(file, "utf8")) as dc.Snapshot, prev = existsSync(prevFile) ? JSON.parse(readFileSync(prevFile, "utf8")) as dc.Snapshot : null;
   return dc.diff(prev, next);
 }
-/** Act on the rule's verdicts in the last snapshot. Each removal is checked again first on its host: the folder still exists,
- *  is still idle for its rebuild cost, holds no file of 1 MiB or more with another hard link (removing it would free little),
- *  and no process has it as working directory or holds a file in it. Worktrees, stashes
- *  and branches are left to collect. Every verdict and outcome goes to decisions.jsonl. */
+/** Act on the rule's verdicts in the last snapshot. Each removal is checked again first on its host (REMOVE_CHECK). Worktrees,
+ *  stashes and branches are left to collect. Every verdict and outcome goes to decisions.jsonl, with the bytes the volume
+ *  really gained (freedBytes, from df) next to du's count (bytes): a hard-linked file frees nothing while another name stays. */
 async function decideCmd(apply: boolean, only?: string[]) {
   const file = join(state(), "consumers.json");
   if (!existsSync(file)) throw new Error("no score yet: run score first");
@@ -355,16 +501,9 @@ async function decideCmd(apply: boolean, only?: string[]) {
     const row: any = { at: new Date().toISOString(), id: c.id, bytes: c.bytes, ...c.decision, removed: false };
     if (apply) {
       const min = dc.MIN_IDLE_HOURS[c.decision!.rebuild as "low" | "medium" | "high"];
-      // POSIX sh on the host: exists, a real folder, not touched within the idle window, nothing open in it, then remove.
-      const check = `p="$1"; [ -d "$p" ] && [ ! -L "$p" ] || { echo gone; exit 3; }
-if [ -n "$(find "$p" -maxdepth 2 -mmin -${min * 60} -print -quit 2>/dev/null)" ]; then echo recent; exit 4; fi
-# files with other hard links free nothing here: their bytes stay with the other names (gad AOSP out/, 2026-12-16)
-if [ -n "$(find "$p" -xdev -type f -links +1 -size +1M -print -quit 2>/dev/null)" ]; then echo shared; exit 6; fi
-if command -v lsof >/dev/null && lsof -nP 2>/dev/null | awk -v p="$p" 'index($0, p) {f=1} END {exit !f}'; then echo open; exit 5; fi
-rm -rf -- "$p" && echo removed`;
-      const h = ssh.get(c.host) ?? null, q = (a: string) => `'${a.replace(/'/g, "'\\''")}'`;
+      const h = ssh.get(c.host) ?? null, q = (a: string) => `'${a.replace(/'/g, "'\\''")}'`, check = REMOVE_CHECK(min);
       const r = h ? await run("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", h, `sh -c ${q(check)} sh ${q(c.path)}`], 1800000) : await run("sh", ["-c", check, "sh", c.path], 1800000);
-      row.removed = r.out.trim().endsWith("removed"); row.check = r.out.trim().split("\n").at(-1);
+      Object.assign(row, removeOutcome(r.out));
     }
     out.push(row);
     if (apply) { mkdirSync(state(), { recursive: true }); appendFileSync(join(state(), "decisions.jsonl"), JSON.stringify(row) + "\n", { mode: 0o600 }); }
@@ -410,6 +549,31 @@ rm -f -- "$f" && echo removed`;
 }
 const gib = (b: number) => Math.round((b / 1024 ** 3) * 10) / 10;
 
+/** POSIX sh run on the host before one removal, closed on anything it cannot see: the folder exists and is a real folder,
+ *  nothing in it was touched within the idle window, no filesystem is mounted on or under it (rm would reach into it), no file
+ *  of 1 MiB or more has another hard link (its bytes stay with the other name; gad AOSP out/, 2026-12-16), and no process has
+ *  a file or working directory in it. Without a readable mount table or lsof nothing is called unused. It prints the volume's
+ *  free KiB before and after, and the KiB in smaller hard-linked files that the removal does not free. */
+export const REMOVE_CHECK = (idleHours: number) => `p="$1"; [ -d "$p" ] && [ ! -L "$p" ] || { echo gone; exit 3; }
+if [ -n "$(find "$p" -maxdepth 2 -mmin -${idleHours * 60} -print -quit 2>/dev/null)" ]; then echo recent; exit 4; fi
+mounts=$(mount 2>/dev/null); [ -n "$mounts" ] || { echo "mounts unknown"; exit 7; }
+case "$mounts" in *" on $p "*|*" on $p/"*) echo mounted; exit 7;; esac
+if [ -n "$(find "$p" -xdev -type f -links +1 -size +1M -print -quit 2>/dev/null)" ]; then echo shared; exit 6; fi
+command -v lsof >/dev/null || { echo "open files unknown"; exit 5; }
+open=$(lsof -nP 2>/dev/null); [ -n "$open" ] || { echo "open files unknown"; exit 5; }
+if printf '%s\\n' "$open" | awk -v p="$p" 'index($0, p) {f=1} END {exit !f}'; then echo open; exit 5; fi
+linked=$(find "$p" -xdev -type f -links +1 -exec du -k {} + 2>/dev/null | awk '{s+=$1} END {print s+0}')
+avail() { df -Pk "$1" 2>/dev/null | awk 'NR==2 {print $4}'; }
+up=$(dirname "$p"); before=$(avail "$up")
+rm -rf -- "$p" || { echo "remove failed"; exit 8; }
+echo "removed $before $(avail "$up") $linked"`;
+/** What one REMOVE_CHECK printed: removed or the reason it kept the folder, and on removal the bytes df saw the volume gain. */
+export function removeOutcome(out: string): { removed: boolean; check: string; freedBytes: number | null; linkedBytes: number | null } {
+  const last = out.trim().split("\n").at(-1) ?? "", m = /^removed(?: (\d+) (\d+) (\d+))?$/.exec(last);
+  if (!m) return { removed: false, check: last, freedBytes: null, linkedBytes: null };
+  return { removed: true, check: "removed", freedBytes: m[1] && m[2] ? (Number(m[2]) - Number(m[1])) * 1024 : null, linkedBytes: m[3] ? Number(m[3]) * 1024 : null };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   if (platform() !== "darwin") { console.error("runs on the Mac"); process.exit(3); }
   const cmd = process.argv[2];
@@ -422,6 +586,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     console.log(JSON.stringify({ at: r.at, worktrees: r.levels.worktrees.count, disks: r.disks.map((d) => `${d.id} ${d.freeGiB}`), constraint: r.constraint, removed: [...gone] }));
   } else if (cmd === "activity") { const r = await activity(); console.log(JSON.stringify({ at: r.at, constraint: r.plan.constraint ?? null, free: r.cpu.free, cpu: r.plan.users.cpu.slice(0, 2).map((g: any) => `${g.name} ${g.cores}`), background: r.backgrounded, osdk: !r.osdkError })); }
   else if (cmd === "cpu") console.log(JSON.stringify(await cpu(process.argv.includes("--release"))));
+  else if (cmd === "finish") { const p = process.argv[3]; if (!p || p.startsWith("--")) { console.error("usage: supervisor.mts finish <worktree path> [--execute]"); process.exit(2); }
+    const r = await finish(resolve(p), process.argv.includes("--execute") ? "VALIDATE_AND_EXECUTE" : "VALIDATE_ONLY"); console.log(JSON.stringify(r, null, 1)); if (!r.ok) process.exitCode = 1; }
   else if (cmd === "collect") for (const r of await collect(process.argv.includes("--apply"))) console.log(JSON.stringify(r));
   else if (cmd === "score") {
     const i = process.argv.indexOf("--host"), only = i > 0 ? process.argv[i + 1].split(",") : undefined;
@@ -435,5 +601,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       growth: d.growth.slice(0, 15).map((g) => ({ deltaGiB: gib(g.deltaBytes), GiB: gib(g.bytes), id: g.id })), gone: d.gone.length }, null, 1));
   }
   else if (cmd === "decide") { const i = process.argv.indexOf("--host"), r = await decideCmd(process.argv.includes("--apply"), i > 0 ? process.argv[i + 1].split(",") : undefined); console.log(JSON.stringify({ ...r, removals: r.removals.map((x) => ({ ...x, GiB: gib(x.bytes) })) }, null, 1)); }
-  else { console.error("usage: supervisor.mts tick | activity | cpu [--release] | measure | collect [--apply] | score [--host a,b] | diff | decide [--apply]"); process.exit(2); }
+  else { console.error("usage: supervisor.mts tick | activity | cpu [--release] | measure | collect [--apply] | finish <path> [--execute] | score [--host a,b] | diff | decide [--apply]"); process.exit(2); }
 }

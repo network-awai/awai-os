@@ -62,6 +62,12 @@ widened or changed. No private key or keystore identifier is stored in either co
 ## Build and checks
 
 ```bash
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action provider-host-build
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
+# javac + java HostAdapterTest, the two contract unittests, then the four nbb host tests in dapps/sanka
+node android/desktop/pc-ab-device/osdk/build-ops.mts function run-tests \
+  --param suite=provider-host
+# Direct local equivalents used for the boundary-pin evidence run:
 python3 android/provider-host/build.py --broker-signer-sha256 <64-hex-current-broker-cert>
 mkdir -p .agent-output/provider-host/test-classes
 javac --release 8 -encoding UTF-8 -d .agent-output/provider-host/test-classes \

@@ -20,6 +20,7 @@ VIRTIO_COMMON_PATCHES = (
     ("device/virt/virtio-common", "virtio-common-aw-mesa-drm-labels.patch", "AWAI-3600: label current Mesa DRM dependencies"),
     ("device/virt/virtio-common", "virtio-common-awai-pc-gpu-sysfs.patch", "AWAI-4090 Awai PC, Ryzen 5 6600H iGPU"),
     ("device/virt/virtio-common", "virtio-common-awai-apps.patch", "AWAI-4094: preinstall Awai Home and Awai Store"),
+    ("device/virt/virtio-common", "virtio-common-awai-userdata-grow.patch", "AWAI-4332: grow /data"),
 )
 
 LAUNCHER3_PATCHES = (

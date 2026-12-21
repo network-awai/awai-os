@@ -35,27 +35,35 @@ directory says nothing about its contents, unless it made a task directory.
 
 ## Supervisor (AWAI-4393)
 
-Keeps worktrees (Mac and gad together) at 20 on average and 30 at most, and each internal disk above 30 GB free, 50 on average and 100 ideally.
+Keeps worktrees (Mac and gad together) at 20 on average and 30 at most, and each internal disk above 30 GiB free, 50 on average and 300 ideally (owner 2026-12-18).
 
 | Part | What it does |
 | --- | --- |
 | `src/tanaoroshi/control.cljc` | The rule: reads measurements, names one constraint, orders the work |
-| `supervisor/supervisor.mts` | `measure`, and `collect --apply`, which removes what the worktree collection rule allows |
+| `supervisor/supervisor.mts` | `measure`, `collect --apply`, which removes what the worktree collection rule allows, and `finish <path> [--execute]` (finishWorktree for one worktree) |
 | `supervisor/consumers.mts` | `score` and `diff`: every disk consumer on every host (the Mac and its external SSD, gad, the Lab LAN Mac minis), a cleanup score, and the growth since the last score |
-| `supervisor/ontology.mts` | The OSDK types and actions for what they record |
+| `supervisor/placement.mts` | Where folders belong (`FOLDER_ZONES`), `classify`, `report` (counts per host and zone, migrate candidates; moves nothing) and `create` (createWorktree: VALIDATE_ONLY, `--execute` for VALIDATE_AND_EXECUTE) |
+| `supervisor/ontology.mts` | The OSDK types and actions for what they record, and the create-worktree and finish-worktree actions; `node scripts/ontology.mts [--check]` compiles it |
 | `skills/worktree-finish/` | The worker: commit, push, PR, merge |
 | `bot/` | The supervising bot's profile, and the launch agent that measures and collects every 30 minutes, and waits while the Mac is busy; a second agent, every 2 minutes, reads what the CPU, memory, disk, network and energy go to (`collector/activity.py`, the counters behind Activity Monitor) and moves headless Chrome that draws on the CPU to the low-power cores (undo: `supervisor.mts cpu --release`, after unloading it) |
 
-`collect` removes a worktree only if it is clean, its HEAD is a merged PR's head or is in the default branch, no PR is open, nothing has used it
-for 6 hours, no process names it, and no ignored file would be lost. If only evidence is left (`.agent-output/`), that moves to
+Placement (Bot item 1334): new task worktrees go only to `~/github/wt/<agent>/<task>` on a Mac (and a Lab LAN Mac mini) and to
+`/home/gad/github/workspaces/<agent>/<task>` on gad, through `placement.mts create`. Evidence goes to
+`~/github/workspaces/worktree-evidence/<repo>/<task>`. `~/orca/workspaces` and `/home/gad/workspaces` are legacy zones: reported as
+migrate candidates, never a target. gad's source trees such as `/home/gad/awai-desktop-e0b6e768` are protected and stay.
+
+`collect` removes a worktree only if it is clean (untracked files count), its code is shipped, nothing has used it for 6 hours, no
+process names it, no ignored file would be lost and no key material is left. Shipped means its HEAD is a merged PR's head, is the exact pushed head of a closed PR with no PR open, or is in
+the default branch, or, since the owner's decision of 2026-12-18, it is on a branch whose every commit is on origin: a PR need not be
+merged, and no second copy (B2) is made. If only evidence is left (`.agent-output/`), that moves to
 `~/github/workspaces/worktree-evidence/` with checksums first. Paths in `supervisor/keep.txt` under `TANAOROSHI_HOME` are never removed.
 
 `score` looks at each host over SSH (gad, and the nodes in `~/.config/yataverse/fleet-nodes.json`) with one read-only probe: `df`, `du -x`
 to a fixed depth under fixed roots, and the working directory of every process. A consumer is a directory, a stash or a local branch.
 Its score (0 to 100) is 0 when a rule protects it (evidence, VM disks, models, CAS blocks, sessions, databases, user files, system),
-when a process runs inside it, or when it holds work that is only here; otherwise size, age, merged state and regenerability add up.
+when a process runs inside it, or when it holds work that is only here; otherwise size, age, shipped state and regenerability add up.
 Anything neither regenerable nor known to be clean stays at 30 or less. `safe` is the removal rule: regenerable cache or build output,
-or a worktree, stash or branch that is merged, clean and idle 48 hours. `diff` names writers: 1 GiB an hour or more, or new and 1 GiB.
+or a worktree, stash or branch that is shipped (merged or pushed), clean and idle 48 hours. `diff` names writers: 1 GiB an hour or more, or new and 1 GiB.
 The full snapshot is `consumers.json` (the one before, `consumers.prev.json`) and a summary goes into `latest.json` as `consumers`.
 `score` removes nothing.
 

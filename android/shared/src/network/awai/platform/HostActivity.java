@@ -74,6 +74,8 @@ public abstract class HostActivity extends Activity {
     private android.os.LocaleList shownLocales;
     protected volatile boolean installing;
     protected abstract String mode();
+    protected boolean requiresAccountPreferences(String action, int stage, boolean pc) { return false; }
+    protected void showAccountPreferences(Runnable afterSave) {}
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         if("yotei".equals(mode())||"torihiki".equals(mode()))getSplashScreen().setOnExitAnimationListener(v->{splashView=v;if(pageDrawn)dropSplash();else v.postDelayed(this::dropSplash,SPLASH_HOLD_MAX_MS);});
@@ -201,7 +203,8 @@ public abstract class HostActivity extends Activity {
                     }
                 }
                 if("GET".equals(req.getMethod()) && onlineUrls.contains(u.toString()))return null;
-                if("torihiki".equals(mode())&&(("GET".equals(req.getMethod())&&torihikiRead(u))||("POST".equals(req.getMethod())&&torihikiTx(u))))return null;
+                if("torihiki".equals(mode())&&(("GET".equals(req.getMethod())&&torihikiRead(u))||("POST".equals(req.getMethod())&&torihikiTx(u))))
+                    return AccountGate.useTorihiki(HostActivity.this) ? null : denied();
                 if("home".equals(mode())&&"GET".equals(req.getMethod())&&"https".equals(u.getScheme())
                     &&"relay.awai.network".equals(u.getHost())&&(u.getPort()==-1||u.getPort()==443)
                     &&u.getUserInfo()==null&&u.getEncodedQuery()==null&&u.getEncodedFragment()==null
@@ -374,13 +377,38 @@ public abstract class HostActivity extends Activity {
         }catch(Exception unavailable){return null;}
     }
     private void launchPackage(String id) {
-        try { boolean allowed=false;JSONArray list=launchable();for(int i=0;i<list.length();i++)if(id.equals(list.getJSONObject(i).getString("id")))allowed=true;
+        try { if(!AccountGate.canLaunch(this,id))throw new SecurityException();
+            boolean allowed=false;JSONArray list=launchable();for(int i=0;i<list.length();i++)if(id.equals(list.getJSONObject(i).getString("id")))allowed=true;
             if(!allowed)throw new SecurityException();Intent target=getPackageManager().getLaunchIntentForPackage(id);if(target==null)throw new SecurityException();startActivity(target);
         }catch(Exception e){message(Strings.get(this, "awai_app_launch_failed"));}
     }
     private void recordInstalled(JSONObject installed, String id) throws JSONException {
         try { installed.put(id, getPackageManager().getPackageInfo(id, 0).getLongVersionCode()); }
         catch (PackageManager.NameNotFoundException absent) { /* fresh install */ }
+    }
+    private boolean transitionSetup(String action, int expected, boolean pc) {
+        if (!"home".equals(mode())) return false;
+        String method = pc ? "pcTransition" : "transition";
+        if (requiresAccountPreferences(action, expected, pc)) {
+            runOnUiThread(() -> showAccountPreferences(() -> {
+                if (invokeSetupTransition(method, action, expected) && ready)
+                    web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()", null);
+            }));
+            return true;
+        }
+        boolean moved = invokeSetupTransition(method, action, expected);
+        if (moved && "link-after-setup".equals(action))
+            runOnUiThread(() -> showAccountPreferences(null));
+        return moved;
+    }
+
+    private boolean invokeSetupTransition(String method, String action, int expected) {
+        try {
+            return (Boolean) Class.forName("network.awai.home.SetupPlatform")
+                    .getMethod(method, Context.class, String.class, int.class).invoke(null, this, action, expected);
+        } catch (Exception unavailable) {
+            return false;
+        }
     }
     public final class Bridge {
         @JavascriptInterface public String setupSnapshot(){
@@ -394,14 +422,10 @@ public abstract class HostActivity extends Activity {
             catch(Exception unavailable){return "null";}
         }
         @JavascriptInterface public boolean setupTransition(String action,int expected){
-            if(!"home".equals(mode()))return false;
-            try{return (Boolean)Class.forName("network.awai.home.SetupPlatform").getMethod("transition",android.content.Context.class,String.class,int.class).invoke(null,HostActivity.this,action,expected);}
-            catch(Exception unavailable){return false;}
+            return transitionSetup(action, expected, false);
         }
         @JavascriptInterface public boolean pcSetupTransition(String action,int expected){
-            if(!"home".equals(mode()))return false;
-            try{return (Boolean)Class.forName("network.awai.home.SetupPlatform").getMethod("pcTransition",android.content.Context.class,String.class,int.class).invoke(null,HostActivity.this,action,expected);}
-            catch(Exception unavailable){return false;}
+            return transitionSetup(action, expected, true);
         }
         @JavascriptInterface public String evaluateKikenSaitoUrl(String rawUrl) {
             if (kikenSaitoGuard == null || rawUrl == null || rawUrl.length() > 4096) return "{\"ready\":false}";
@@ -534,6 +558,15 @@ public abstract class HostActivity extends Activity {
             if(!"home".equals(mode()))return;
             runOnUiThread(()->{ try{ startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS)); }catch(Exception e){ message(Strings.get(HostActivity.this, "awai_screensaver_open_failed")); } });
         }
+        /** AWAI-4349 item 1328: open the Agent access consent screen (network.awai.agentaccess), which shows the pairing
+         *  code and addresses. Opening it changes nothing; the person turns access on there. False when it is not installed. */
+        @JavascriptInterface public boolean openAgentAccess(){
+            if(!"home".equals(mode()))return false;
+            Intent i=new Intent().setComponent(new ComponentName("network.awai.agentaccess","network.awai.agentaccess.AgentAccessActivity"));
+            if(getPackageManager().resolveActivity(i,0)==null)return false;
+            runOnUiThread(()->{ try{ startActivity(i); }catch(ActivityNotFoundException e){ message(Strings.get(HostActivity.this, "awai_settings_not_found")); } });
+            return true;
+        }
         @JavascriptInterface public void keepView(String route,String query){keptRoute=route;keptQuery=query;}
         @JavascriptInterface public void keepState(String state){keptState=state!=null&&state.length()<=4096?state:null;}
         @JavascriptInterface public String takeRestoredView(){String v=restoredView;restoredView=null;return v;}
@@ -555,8 +588,16 @@ public abstract class HostActivity extends Activity {
             JSONObject installed=new JSONObject();
             if ("store".equals(mode())) {
                 try {
-                    JSONArray known = new JSONObject(trustedCatalog().json()).getJSONArray("apps");
-                    for (int i = 0; i < known.length(); i++) recordInstalled(installed, known.getJSONObject(i).getString("id"));
+                    Catalog catalog = trustedCatalog();
+                    JSONArray known = new JSONObject(catalog.json()).getJSONArray("apps");
+                    JSONArray eligible = new JSONArray();
+                    for (int i = 0; i < known.length(); i++) {
+                        String id = known.getJSONObject(i).getString("id");
+                        if (AccountGate.store(HostActivity.this, catalog, id, AccountGate.Action.DISPLAY) != AccountGate.Decision.ALLOW) continue;
+                        eligible.put(id);
+                        recordInstalled(installed, id);
+                    }
+                    o.put("eligibleApps", eligible);
                 } catch (Exception invalidCatalog) { /* catalog() reports refusal independently */ }
             } else {
                 recordInstalled(installed, "network.itonami.yotei");
@@ -618,12 +659,12 @@ public abstract class HostActivity extends Activity {
                 return Catalog.saveOnline(HostActivity.this,raw,signature,revision)?"ok":refusedCatalog("catalog-store");
             }catch(Exception invalid){return refusedCatalog(invalid instanceof SecurityException&&invalid.getMessage()!=null&&invalid.getMessage().matches("[a-z0-9-]{1,40}")?invalid.getMessage():invalid.getClass().getSimpleName());}
         }
-        @JavascriptInterface public boolean hasOnlineApk(String id){if(!"store".equals(mode()))return false;try{Catalog c=trustedCatalog();if(!c.isOnlineDelivery(id))return false;verifyStaged(c,id);return true;}catch(Exception absent){return false;}}
+        @JavascriptInterface public boolean hasOnlineApk(String id){if(!"store".equals(mode()))return false;try{Catalog c=trustedCatalog();requireInstallEligibility(c,id);if(!c.isOnlineDelivery(id))return false;verifyStaged(c,id);return true;}catch(Exception absent){return false;}}
         /** Permission difference between the installed app and its verified catalog APK. known=false when either side is unavailable. */
         @JavascriptInterface public String permissionChanges(String id){
             if(!"store".equals(mode()))return "{\"known\":false}";
             File file=null;
-            try{Catalog c=trustedCatalog();PackageInfo installed=getPackageManager().getPackageInfo(id,PackageManager.GET_PERMISSIONS);
+            try{Catalog c=trustedCatalog();requireInstallEligibility(c,id);PackageInfo installed=getPackageManager().getPackageInfo(id,PackageManager.GET_PERMISSIONS);
                 file=c.verifiedApkFile(HostActivity.this,id);
                 PackageInfo candidate=getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(),PackageManager.GET_PERMISSIONS);
                 if(candidate==null)return "{\"known\":false}";
@@ -636,7 +677,7 @@ public abstract class HostActivity extends Activity {
             int budget;try{budget=Catalog.maxApkBytes(id);}catch(SecurityException unadmitted){return "refused";}
             if(!"store".equals(mode())||encoded==null||encoded.length()>(long)budget*4/3+64)return "refused";
             File temporary=null;
-            try{Catalog c=trustedCatalog();if(!c.isOnlineDelivery(id))throw new SecurityException();JSONObject a=c.artifact(id);
+            try{Catalog c=trustedCatalog();requireInstallEligibility(c,id);if(!c.isOnlineDelivery(id))throw new SecurityException();JSONObject a=c.artifact(id);
                 byte[] bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);
                 if(bytes.length>budget||bytes.length!=a.getLong("bytes")||!Integrity.sha256(bytes).equals(a.getString("sha256")))throw new SecurityException();
                 temporary=File.createTempFile("online-", ".apk",getFilesDir());try(FileOutputStream output=new FileOutputStream(temporary)){output.write(bytes);output.getFD().sync();}
@@ -745,6 +786,7 @@ public abstract class HostActivity extends Activity {
     private void confirmInstall(String id){
         if(installing)return;
         try{Catalog catalog=trustedCatalog();JSONObject app=catalog.app(id),a=catalog.artifact(id);
+            requireInstallEligibility(catalog, id);
             boolean onlineDelivery=catalog.isOnlineDelivery(id);
             if(!getPackageManager().canRequestPackageInstalls()){
                 new AlertDialog.Builder(this).setTitle(Strings.get(this, "store_install_permission_title"))

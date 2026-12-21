@@ -9,9 +9,11 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, existsSync, unlinkSync, writeFileSync } from "node:fs";
+import { executeGate, validateGate, type Gate } from "../../../android/desktop/pc-ab-device/osdk/gates.mts";
+import { HOST_OPS } from "../../../android/desktop/pc-ab-device/osdk/host-ops.mts";
+import { constants, copyFileSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, existsSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, dirname } from "node:path";
+import { join, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
@@ -81,7 +83,61 @@ const jobScript = join(here, "virtio-job.sh");
 const comparePy = join(here, "check-manifest-revisions.py");
 const repoRoot = join(here, "../../..");
 
+// The runner provides Node and the same guard to the temporary kit. The
+// archive still supplies every tested payload, including build-inside.sh.
+function provisionRunner(root: string) {
+  assert.match(relative(tmpdir(),root), /^g2[\w-]+\/kit$/);
+  const guard = "android/desktop/pc-ab-device/osdk/run-guard.mts";
+  const file = join(root, guard);
+  mkdirSync(dirname(file), { recursive: true });
+  if (!existsSync(file)) copyFileSync(join(repoRoot, guard), file, constants.COPYFILE_EXCL);
+  assert.deepEqual(readFileSync(file), readFileSync(join(repoRoot, guard)));
+}
+
+function runOperator(args: string[], env: EnvMap, timeout: number): RunResult {
+  const job = args[0] === "-euo";
+  const extracted = !job && args[0] !== buildInside && args[0].endsWith("/scripts/operator/virtio-dryrun/build-inside.sh");
+  const name = job || extracted || args[0] === buildInside ? "build-inside"
+    : args[0] === makeKit ? "make-kit" : args[0] === jobScript ? "job" : "";
+  const spec = HOST_OPS.find(g => g.id === "virtio-dryrun-" + name);
+  assert.ok(spec?.guarded && spec.steps.length === 1);
+  const program = spec.programs[0];
+  const step = spec.steps[0];
+  assert.ok("argv" in step);
+  const variables = Object.fromEntries(Object.entries(env).filter((v): v is [string,string] => typeof v[1] === "string"));
+  let cwd = ".";
+  if (extracted) {
+    const kitRoot = dirname(dirname(dirname(dirname(args[0]))));
+    cwd = relative(repoRoot,kitRoot);
+    assert.equal(join(kitRoot,program),args[0]);
+    assert.deepEqual(readFileSync(args[0]),readFileSync(join(repoRoot,program)));
+    provisionRunner(kitRoot);
+  }
+  if (job) {
+    assert.deepEqual(args.slice(0,3), ["-euo","pipefail","-c"]);
+    assert.equal(args.length,4);
+    assert.ok(args[3].endsWith('bash "$BUILD_WORK_DIR/kit/' + program + '"'));
+    if (env.DRY_RUN !== "1") {
+      assert.ok(env.BUILD_WORK_DIR && env.KIT === join(env.BUILD_WORK_DIR,"kit"));
+      provisionRunner(env.KIT);
+    }
+  }
+  const gate: Gate = {
+    ...spec, runsOn:"awai-ci", id:"fixture-" + spec.id,
+    steps:[job ? {argv:["bash", ...args], env:variables, guardedChild:program}
+               : {argv:step.argv, cwd, env:variables}],
+  };
+  const req = {gateId:gate.id, args:job ? [] : args.slice(1)};
+  const plan = validateGate(req,repoRoot,[gate]);
+  assert.ok(plan.ok, plan.reasons.join(", "));
+  if (job) assert.deepEqual(plan.steps[0].argv, ["bash", ...args]);
+  const output = {stdout:"",stderr:"",timeout};
+  const result = executeGate(req,plan.receiptDigest,repoRoot,[gate],undefined,output);
+  return {code:result.exitCode ?? 1,stdout:output.stdout,stderr:output.stderr || result.reasons.join(", ")};
+}
+
 function run(cmd: string, args: string[], env: EnvMap = {}, timeout = 60000): Promise<RunResult> {
+  if (cmd === "bash") return Promise.resolve(runOperator(args,env,timeout));
   return new Promise((resolve) => {
     execFile(cmd, args, { env: { ...process.env, ...env }, encoding: "utf8", timeout },
       (error, stdout, stderr) => resolve({ code: error ? error.code : 0, stdout, stderr }));

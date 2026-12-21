@@ -4,7 +4,11 @@ import importlib.util
 import json
 from pathlib import Path
 import shutil
+import fcntl
+import struct
 import subprocess
+import threading
+import time
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -56,9 +60,10 @@ class RulesTest(unittest.TestCase):
         self.refused("older than build 1796450119", request(build=1796450118), [entry()], NOW, False)
 
     def test_apk_keys_sign_only_their_packages(self):
-        # AWAI-4357: the platform key may sign the setup wizard and nothing else.
+        # AWAI-4357, AWAI-4296: the platform key may sign the setup wizard and the Updater, and nothing else.
         apk = dict(kind="apk", build=7)
         signer.decide(request(key="platform-apk", package="org.lineageos.setupwizard", **apk), [], NOW, False)
+        signer.decide(request(key="platform-apk", package="org.lineageos.updater", **apk), [], NOW, False)
         self.refused("may sign only", request(key="platform-apk", package="com.android.settings", **apk), [], NOW, False)
         self.refused("may sign only", request(key="platform-apk", **apk), [], NOW, False)
         self.refused("may sign only", request(key="releasekey-apk", package="network.awai.home", **apk), [], NOW, False)
@@ -86,7 +91,15 @@ class RulesTest(unittest.TestCase):
         recent = [entry(digest=f"{n:064x}") for n in range(signer.DAILY_LIMIT)]
         self.refused("last 24 hours", request(), recent, NOW, False)
 
+    def test_the_owner_set_limit_and_ceiling_to_100(self):
+        # Owner decision 2026-12-19 (AWAI-4296): 100 signatures per rolling 24 h, ceiling 100.
+        self.assertEqual((signer.DAILY_LIMIT, signer.HARD_CEILING), (100, 100))
+
     def test_an_osdk_limit_raises_the_window_up_to_the_ceiling_only_while_valid(self):
+        # The mechanism, checked with a default below the ceiling (the 2026-12-09 values).
+        for name, value in (("DAILY_LIMIT", 12), ("HARD_CEILING", 24)):
+            self.addCleanup(setattr, signer, name, getattr(signer, name))
+            setattr(signer, name, value)
         with TemporaryDirectory() as d:
             state = Path(d)
             self.assertEqual(signer.effective_limit(state, NOW), signer.DAILY_LIMIT)
@@ -113,6 +126,104 @@ class RulesTest(unittest.TestCase):
 
     def test_a_digest_is_signed_once(self):
         self.refused("already signed", request(digest="22" * 32, build=1796450119), [entry()], NOW, False)
+
+
+def make_vbmeta(rollback_index=5, public_key=b"K" * 1032, location=0, descriptors=b"D" * 64, algorithm=2):
+    """A SHA256_RSA4096 vbmeta image as avbtool lays it out: header, 576-byte authentication block, auxiliary block."""
+    aux = public_key + descriptors
+    aux += b"\0" * (-len(aux) % 64)
+    header = bytearray(256)
+    header[:4] = b"AVB0"
+    struct.pack_into(">QQI", header, 12, 576, len(aux), algorithm)
+    struct.pack_into(">QQQQQQ", header, 32, 0, 32, 32, 512, 0, len(public_key))
+    struct.pack_into(">QQ", header, 96, len(public_key), len(descriptors))
+    struct.pack_into(">QII", header, 112, rollback_index, 0, location)
+    return bytes(header) + b"\0" * 576 + aux
+
+
+def vbmeta_digest(image):
+    return sha256(image[:256] + image[256 + 576:]).hexdigest()
+
+
+REFERENCE = make_vbmeta()
+PRODUCTION_VBMETA = dict(key="avb-release", kind="vbmeta", build=1796450141, digest=vbmeta_digest(REFERENCE))
+
+
+def rehearsal(**changes):
+    return {"key": "avb-release", "kind": "vbmeta-image", "build": 1796450901, "issue": "AWAI-1336",
+            "digest": "33" * 32, "stream": "rehearsal", "rollback_index": 5, "rollback_location": 0,
+            "reference_digest": vbmeta_digest(REFERENCE), "reference_rollback_index": 5,
+            "reference_rollback_location": 0, "public_key_matches": True, **changes}
+
+
+class RehearsalRulesTest(unittest.TestCase):
+    """Owner decision 2026-12-19 (item 1341): the rehearsal stream of the production AVB key."""
+
+    def refused(self, text, *args):
+        with self.assertRaisesRegex(signer.Refused, text):
+            signer.decide(*args)
+
+    def test_a_rehearsal_build_needs_the_reserved_range(self):
+        signer.decide(rehearsal(), [entry(**PRODUCTION_VBMETA)], NOW, False)
+        for build in (1796450142, 1796450899, 1796451000):
+            self.refused("rehearsal build number", rehearsal(build=build), [entry(**PRODUCTION_VBMETA)], NOW, False)
+
+    def test_the_production_stream_refuses_the_rehearsal_range(self):
+        self.refused("rehearsal range", request(key="avb-release", kind="vbmeta", build=1796450901), [], NOW, False)
+        self.refused("rehearsal range", request(build=1796450950), [], NOW, False)
+
+    def test_a_rehearsal_signature_never_makes_a_real_rc_older(self):
+        signed = [entry(**PRODUCTION_VBMETA), entry(key="avb-release", kind="vbmeta-image", build=1796450901,
+                                                     digest="44" * 32, stream="rehearsal")]
+        # The real RC 1796450142 is still newer than everything in the production stream.
+        signer.decide(request(key="avb-release", kind="vbmeta", build=1796450142), signed, NOW, False)
+        signer.decide(request(build=1796450142), signed, NOW, False)
+        # The rehearsal counter is its own.
+        self.refused("older than build 1796450901", rehearsal(build=1796450900), signed, NOW, False)
+        signer.decide(rehearsal(build=1796450901), signed, NOW, False)
+
+    def test_production_signatures_do_not_move_the_rehearsal_counter(self):
+        signed = [entry(**PRODUCTION_VBMETA), entry(key="avb-release", kind="vbmeta", build=1796450142, digest="55" * 32)]
+        signer.decide(rehearsal(build=1796450900), signed, NOW, False)
+
+    def test_only_a_whole_avb_vbmeta_image_is_a_rehearsal_use(self):
+        signed = [entry(**PRODUCTION_VBMETA)]
+        self.refused("not a rehearsal use", rehearsal(kind="vbmeta"), signed, NOW, False)
+        self.refused("not a rehearsal use", rehearsal(key="ota-release", kind="ota-payload"), signed, NOW, False)
+        self.refused("not a rehearsal use", rehearsal(key="platform-apk", kind="apk"), signed, NOW, False)
+        # and a whole image is not a production use
+        self.refused("not a use", request(key="avb-release", kind="vbmeta-image"), [], NOW, False)
+
+    def test_the_rollback_index_never_rises_above_the_production_value(self):
+        signed = [entry(**PRODUCTION_VBMETA)]
+        signer.decide(rehearsal(rollback_index=4), signed, NOW, False)
+        self.refused("above the production index", rehearsal(rollback_index=6), signed, NOW, False)
+        self.refused("location 0", rehearsal(rollback_location=1), signed, NOW, False)
+        self.refused("public key", rehearsal(public_key_matches=False), signed, NOW, False)
+
+    def test_the_reference_must_be_a_production_vbmeta_in_the_ledger(self):
+        self.refused("not one the production stream signed", rehearsal(), [], NOW, False)
+        other = [entry(key="avb-release", kind="vbmeta-image", build=1796450900, digest=vbmeta_digest(REFERENCE),
+                       stream="rehearsal")]
+        self.refused("not one the production stream signed", rehearsal(), other, NOW, False)
+
+    def test_the_stop_file_and_the_shared_daily_limit_still_apply(self):
+        self.refused("stopped", rehearsal(), [entry(**PRODUCTION_VBMETA)], NOW, True)
+        recent = [entry(digest=f"{n:064x}") for n in range(signer.DAILY_LIMIT - 1)] + [entry(**PRODUCTION_VBMETA)]
+        self.refused("last 24 hours", rehearsal(), recent, NOW, False)
+
+    def test_a_vbmeta_digest_is_signed_once_across_streams(self):
+        signed = [entry(**PRODUCTION_VBMETA)]
+        self.refused("already signed", rehearsal(digest=PRODUCTION_VBMETA["digest"]), signed, NOW, False)
+
+    def test_parse_vbmeta_reads_the_rollback_index_and_digest(self):
+        found = signer.parse_vbmeta(make_vbmeta(rollback_index=7))
+        self.assertEqual((found["rollback_index"], found["rollback_location"]), (7, 0))
+        self.assertEqual(found["digest"].hex(), vbmeta_digest(make_vbmeta(rollback_index=7)))
+        with self.assertRaisesRegex(signer.Refused, "SHA256_RSA4096"):
+            signer.parse_vbmeta(make_vbmeta(algorithm=5))
+        with self.assertRaisesRegex(signer.Refused, "AVB0"):
+            signer.parse_vbmeta(b"\0" * 300)
 
 
 class LedgerTest(unittest.TestCase):
@@ -173,7 +284,8 @@ class SignTest(unittest.TestCase):
     def args(self, **changes):
         return SimpleNamespace(**{"state": self.state, "key": "ota-release", "kind": "ota-payload", "build": 1796450120,
                                   "issue": "AWAI-4298", "cert": self.cert, "digest": None, "artifact": None,
-                                  "out": self.root / "out.sig", "session": "test", **changes})
+                                  "out": self.root / "out.sig", "session": "test", "stream": "production",
+                                  "reference": None, **changes})
 
     def test_a_payload_digest_is_signed_and_recorded(self):
         digest = self.root / "payload.digest"
@@ -235,6 +347,92 @@ class SignTest(unittest.TestCase):
         (recorded,) = signer.read_ledger(self.state)
         self.assertEqual((recorded["key"], recorded["kind"]), ("avb-release", "vbmeta"))
 
+    def rehearsal_files(self, rollback_index=5):
+        avb_public = subprocess.run(["openssl", "pkey", "-pubout"], input=self.key, capture_output=True, check=True).stdout
+        public = self.root / "avb-public.pem"
+        public.write_bytes(avb_public)
+        der = subprocess.run(["openssl", "pkey", "-pubin", "-in", public, "-outform", "DER"], capture_output=True,
+                             check=True).stdout
+        pinned = signer.KEYS["avb-release"]["public_key_sha256"]
+        signer.KEYS["avb-release"]["public_key_sha256"] = sha256(der).hexdigest()
+        self.addCleanup(signer.KEYS["avb-release"].__setitem__, "public_key_sha256", pinned)
+        reference, image = self.root / "production-vbmeta.img", self.root / "rehearsal-vbmeta.img"
+        reference.write_bytes(make_vbmeta(rollback_index=5, descriptors=b"P" * 64))
+        image.write_bytes(make_vbmeta(rollback_index=rollback_index, descriptors=b"R" * 64))
+        # The production stream signed the reference earlier (build 1796450141).
+        self.state.mkdir()
+        signer.append_ledger(self.state, [], {**PRODUCTION_VBMETA, "digest": vbmeta_digest(reference.read_bytes()),
+                                              "issue": "AWAI-4296", "time": (NOW - timedelta(hours=30)).isoformat()})
+        return public, reference, image
+
+    def test_a_rehearsal_vbmeta_image_is_signed_in_place_and_recorded_in_its_stream(self):
+        public, reference, image = self.rehearsal_files()
+        out = self.root / "signed-vbmeta.img"
+        signer.sign(self.args(key="avb-release", kind="vbmeta-image", artifact=image, reference=reference, cert=public,
+                              build=1796450901, issue="AWAI-1336", stream="rehearsal", out=out),
+                    now=NOW, key_loader=lambda key: self.key)
+        signed = out.read_bytes()
+        self.assertEqual(signed[256:288].hex(), vbmeta_digest(image.read_bytes()))
+        (digest := self.root / "d").write_bytes(signed[256:288])
+        (sig := self.root / "s").write_bytes(signed[288:800])
+        verified = subprocess.run(["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", public, "-pkeyopt",
+                                   "digest:sha256", "-in", digest, "-sigfile", sig], capture_output=True)
+        self.assertEqual(verified.returncode, 0)
+        production, recorded = signer.read_ledger(self.state)
+        self.assertEqual((recorded["stream"], recorded["build"], recorded["rollback_index"]), ("rehearsal", 1796450901, 5))
+        self.assertEqual(recorded["output_sha256"], sha256(signed).hexdigest())
+        self.assertNotIn("stream", production)
+
+    def test_a_rehearsal_vbmeta_above_the_production_index_is_refused_without_output(self):
+        public, reference, image = self.rehearsal_files(rollback_index=6)
+        loaded = []
+        with self.assertRaisesRegex(signer.Refused, "above the production index"):
+            signer.sign(self.args(key="avb-release", kind="vbmeta-image", artifact=image, reference=reference,
+                                  cert=public, build=1796450901, stream="rehearsal", out=self.root / "x.img"),
+                        now=NOW, key_loader=lambda key: loaded.append(key))
+        self.assertEqual(loaded, [])
+        self.assertFalse((self.root / "x.img").exists())
+        self.assertEqual(len(signer.read_ledger(self.state)), 1)
+
+    def test_the_rehearsal_stream_signs_nothing_but_a_vbmeta_image(self):
+        digest = self.root / "payload.digest"
+        digest.write_bytes(sha256(b"payload").digest())
+        with self.assertRaisesRegex(signer.Refused, "rehearsal stream"):
+            signer.sign(self.args(digest=digest, stream="rehearsal", build=1796450901), now=NOW,
+                        key_loader=lambda key: self.key)
+        with self.assertRaisesRegex(signer.Refused, "only in the rehearsal stream"):
+            signer.sign(self.args(key="avb-release", kind="vbmeta-image", artifact=digest), now=NOW,
+                        key_loader=lambda key: self.key)
+
+    def test_a_second_signer_waits_for_the_ledger_lock(self):
+        # Item 1341: the production and rehearsal streams share one ledger; a signer holds the lock from read to append.
+        digest = self.root / "payload.digest"
+        digest.write_bytes(sha256(b"payload").digest())
+        self.state.mkdir()
+        holder = open(self.state / "ledger.lock", "a")
+        fcntl.flock(holder.fileno(), fcntl.LOCK_EX)
+        done = []
+        worker = threading.Thread(target=lambda: done.append(
+            signer.sign(self.args(digest=digest), now=NOW, key_loader=lambda key: self.key)))
+        worker.start()
+        time.sleep(0.5)
+        self.assertEqual((done, signer.read_ledger(self.state)), ([], []))  # blocked before reading the ledger
+        fcntl.flock(holder.fileno(), fcntl.LOCK_UN)
+        holder.close()
+        worker.join(30)
+        self.assertEqual(len(done), 1)
+        self.assertEqual(len(signer.read_ledger(self.state)), 1)
+
+    def test_an_append_on_a_ledger_that_changed_after_reading_is_refused(self):
+        self.state.mkdir()
+        stale = signer.read_ledger(self.state)
+        signer.append_ledger(self.state, stale, {"key": "ota-release", "kind": "ota-payload", "build": 1, "issue": "AWAI-1",
+                                                 "digest": "aa", "time": NOW.isoformat()})
+        with self.assertRaisesRegex(signer.Refused, "changed after it was read"):
+            signer.append_ledger(self.state, stale, {"key": "ota-release", "kind": "ota-payload", "build": 2,
+                                                     "issue": "AWAI-1", "digest": "bb", "time": NOW.isoformat()})
+        self.assertEqual(len(signer.read_ledger(self.state)), 1)
+
     def test_a_key_that_does_not_match_the_certificate_is_refused(self):
         other = subprocess.run(["openssl", "genrsa", "2048"], capture_output=True, check=True).stdout
         digest = self.root / "payload.digest"
@@ -261,6 +459,8 @@ class CheckTest(unittest.TestCase):
                                                     "agent-access-apk": ["apk"], "platform-apk": ["apk"],
                                                     "releasekey-apk": ["apk"], "home-apk": ["apk"]})
         self.assertIn("uefi-pk", report["notDelegated"])
+        self.assertEqual(report["rehearsal"], {"builds": [1796450900, 1796450999], "uses": {"avb-release": ["vbmeta-image"]},
+                                               "newestBuild": {"avb-release": None}})
         self.assertEqual((report["ledgerEntries"], report["stopped"]), (0, False))
 
 
@@ -311,6 +511,15 @@ class ApkSignTest(unittest.TestCase):
         self.assertEqual(entry["artifact_sha256"], sha256(self.apk.read_bytes()).hexdigest())
         self.assertEqual(entry["signature_sha256"], sha256((self.root / "signed.apk").read_bytes()).hexdigest())
         self.assertFalse((self.state / "pending.apk").exists())
+        self.assertEqual(list(self.root.glob(".*pending*")), [])
+
+    def test_apk_stage_failure_does_not_append_ledger_or_leave_pending_files(self):
+        missing_dir = self.root / "does-not-exist" / "signed.apk"
+        with self.assertRaises(FileNotFoundError):
+            signer.sign(self.args(out=missing_dir), now=NOW, key_loader=lambda key: self.key)
+        self.assertEqual(signer.read_ledger(self.state), [])
+        self.assertFalse((self.state / "pending.apk").exists())
+        self.assertFalse(missing_dir.exists())
 
     def test_the_same_apk_is_signed_once(self):
         signer.sign(self.args(), now=NOW, key_loader=lambda key: self.key)

@@ -425,6 +425,35 @@ test("Ready step reports Agent access from the host snapshot (AWAI-4358 D41)", (
   }
 });
 
+test("Agent access: setup shows where the pairing code is and the Ready row opens it (AWAI-4349 item 1328)", () => {
+  // 7735HS 2026-12-18: step 8 said "On. Agents can pair with the code below." with no code below it, and the Ready row
+  // was display-only. The code is shown by network.awai.agentaccess; both places now open that screen.
+  for (const locale of ["ja-JP", "en-US"] as const) {
+    const { host, calls } = createMockHost({ isPC: true, locale, secure: true, agentAccessEnabled: true });
+    const controller = createSetupController({ host, identity: createMockIdentity(), notify: () => {}, requestRender: () => {} });
+    const copy = getSetupCopy(locale.startsWith("en") ? "en" : "ja", true);
+    assert.ok(!/code below|下のコード/.test(copy.agentAccessStatusOn), "no promise of a code on this page");
+    let ready = "";
+    for (let i = 0; i < 20 && controller.evaluateView().show; i++) {
+      const v = controller.evaluateView();
+      const html = renderToStaticMarkup(createElement(AgentSetup, { controller }));
+      if (v.show && v.kind === "wizard" && v.step === PC_STEP_ORDER[PC_STEP_ORDER.length - 1]) { ready = html; break; }
+      if (v.show && v.kind === "wizard" && v.step === "agent-access") {
+        assert.ok(html.includes(copy.agentAccessShowCode), `step 8 offers the code (${locale})`);
+        controller.next();
+      } else controller.next();
+    }
+    assert.ok(ready, `reached the Ready step (${locale})`);
+    const row = ready.match(/<button[^>]*class="ah-setup-row"[^>]*>(?:(?!<\/button>).)*?<\/button>/gs)
+      ?.find((b) => b.includes(copy.rowAgentAccess));
+    assert.ok(row, `Ready has an Agent access row (${locale})`);
+    assert.ok(!/\sdisabled=""/.test(row.split(">")[0]), `Agent access row is focusable and clickable (${locale})`);
+    assert.equal(calls.filter((c) => c.method === "openAgentAccess").length, 0, "rendering opens nothing");
+    controller.requestAgentAccess();
+    assert.equal(calls.filter((c) => c.method === "openAgentAccess").length, 1);
+  }
+});
+
 test("Awai setup never writes user_setup_complete or device_provisioned (runtime + source check)", () => {
   // 1. Runtime check: no recorded bridge call mentions provisioning flags.
   const { host, calls } = createMockHost({ isPC: true, secure: true });

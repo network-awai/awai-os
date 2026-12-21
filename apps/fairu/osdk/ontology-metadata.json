@@ -1,0 +1,2692 @@
+{
+  "actionTypes": {
+    "copy-entry": {
+      "apiName": "copy-entry",
+      "description": "Copies an active entry into an active folder. The copy keeps size, type and content hash and records its source.",
+      "displayName": "Copy Entry",
+      "operations": [
+        {
+          "objectTypeApiName": "Entry",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "copiedFromEntryId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CopiedFromEntryId",
+          "required": true,
+          "typeClasses": []
+        },
+        "entryId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EntryId",
+          "required": true,
+          "typeClasses": []
+        },
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "volumeId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "VolumeId",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.copy-entry",
+      "status": "ACTIVE"
+    },
+    "create-folder": {
+      "apiName": "create-folder",
+      "description": "Creates a folder on a mounted volume, under an active parent folder or at the volume root.",
+      "displayName": "Create Folder",
+      "operations": [
+        {
+          "objectTypeApiName": "Folder",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "folderName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderName",
+          "required": true,
+          "typeClasses": []
+        },
+        "parentFolderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ParentFolderId",
+          "required": false,
+          "typeClasses": []
+        },
+        "volumeId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "VolumeId",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.create-folder",
+      "status": "ACTIVE"
+    },
+    "deactivate-source-provider": {
+      "apiName": "deactivate-source-provider",
+      "description": "Stops a provider from supplying volumes. Its volumes must be unmounted first.",
+      "displayName": "Deactivate Source Provider",
+      "operations": [
+        {
+          "objectTypeApiName": "SourceProvider",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "SourceProvider",
+            "objectTypeApiName": "SourceProvider",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "providerActive": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "ProviderActive",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.deactivate-source-provider",
+      "status": "ACTIVE"
+    },
+    "delete-entry": {
+      "apiName": "delete-entry",
+      "description": "Permanently deletes an entry that is already in the trash.",
+      "displayName": "Delete Entry Forever",
+      "operations": [
+        {
+          "objectTypeApiName": "Entry",
+          "type": "deleteObject"
+        }
+      ],
+      "parameters": {
+        "objectToDeleteParameter": {
+          "dataType": {
+            "objectApiName": "Entry",
+            "objectTypeApiName": "Entry",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Delete object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.delete-entry",
+      "status": "ACTIVE"
+    },
+    "delete-folder": {
+      "apiName": "delete-folder",
+      "description": "Deletes a trashed folder that holds no entries and no subfolders.",
+      "displayName": "Delete Folder Forever",
+      "operations": [
+        {
+          "objectTypeApiName": "Folder",
+          "type": "deleteObject"
+        }
+      ],
+      "parameters": {
+        "objectToDeleteParameter": {
+          "dataType": {
+            "objectApiName": "Folder",
+            "objectTypeApiName": "Folder",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Delete object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.delete-folder",
+      "status": "ACTIVE"
+    },
+    "eject-volume": {
+      "apiName": "eject-volume",
+      "description": "Marks a mounted volume as ejected.",
+      "displayName": "Eject Volume",
+      "operations": [
+        {
+          "objectTypeApiName": "Volume",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "mountState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "MountState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "ejected",
+                    "value": "ejected"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Volume",
+            "objectTypeApiName": "Volume",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.eject-volume",
+      "status": "ACTIVE"
+    },
+    "grant-folder-access": {
+      "apiName": "grant-folder-access",
+      "description": "Lets another app on this device read, or read and write, one active folder until the grant expires.",
+      "displayName": "Grant Folder Access",
+      "operations": [
+        {
+          "objectTypeApiName": "Grant",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "accessLevel": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "AccessLevel",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "read",
+                    "value": "read"
+                  },
+                  {
+                    "displayName": "read-write",
+                    "value": "read-write"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "expiresAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "ExpiresAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "grantId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GrantId",
+          "required": true,
+          "typeClasses": []
+        },
+        "granteeAppId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GranteeAppId",
+          "required": true,
+          "typeClasses": []
+        },
+        "issuedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "IssuedAt",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.grant-folder-access",
+      "status": "ACTIVE"
+    },
+    "index-entry": {
+      "apiName": "index-entry",
+      "description": "Records a file found in an active folder of a mounted volume.",
+      "displayName": "Index Entry",
+      "operations": [
+        {
+          "objectTypeApiName": "Entry",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "category": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Category",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "image",
+                    "value": "image"
+                  },
+                  {
+                    "displayName": "video",
+                    "value": "video"
+                  },
+                  {
+                    "displayName": "audio",
+                    "value": "audio"
+                  },
+                  {
+                    "displayName": "document",
+                    "value": "document"
+                  },
+                  {
+                    "displayName": "apk",
+                    "value": "apk"
+                  },
+                  {
+                    "displayName": "archive",
+                    "value": "archive"
+                  },
+                  {
+                    "displayName": "other",
+                    "value": "other"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "contentSha256": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ContentSha256",
+          "required": true,
+          "typeClasses": []
+        },
+        "entryId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EntryId",
+          "required": true,
+          "typeClasses": []
+        },
+        "entryName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EntryName",
+          "required": true,
+          "typeClasses": []
+        },
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "hozonFileId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "HozonFileId",
+          "required": false,
+          "typeClasses": []
+        },
+        "isHidden": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "IsHidden",
+          "required": true,
+          "typeClasses": []
+        },
+        "mimeType": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "MimeType",
+          "required": true,
+          "typeClasses": []
+        },
+        "modifiedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "ModifiedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "sizeBytes": {
+          "dataType": {
+            "type": "long"
+          },
+          "description": "",
+          "displayName": "SizeBytes",
+          "required": true,
+          "typeClasses": []
+        },
+        "volumeId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "VolumeId",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.index-entry",
+      "status": "ACTIVE"
+    },
+    "link-entry-to-hozon-file": {
+      "apiName": "link-entry-to-hozon-file",
+      "description": "Records that the entry's bytes live in an Awai Drive (hozon) File.",
+      "displayName": "Link Entry to Awai Drive File",
+      "operations": [
+        {
+          "objectTypeApiName": "Entry",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "hozonFileId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "HozonFileId",
+          "required": true,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Entry",
+            "objectTypeApiName": "Entry",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.link-entry-to-hozon-file",
+      "status": "ACTIVE"
+    },
+    "mount-volume": {
+      "apiName": "mount-volume",
+      "description": "Adds a volume from an active provider and marks it mounted.",
+      "displayName": "Mount Volume",
+      "operations": [
+        {
+          "objectTypeApiName": "Volume",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "freeBytes": {
+          "dataType": {
+            "type": "long"
+          },
+          "description": "",
+          "displayName": "FreeBytes",
+          "required": true,
+          "typeClasses": []
+        },
+        "providerId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ProviderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "totalBytes": {
+          "dataType": {
+            "type": "long"
+          },
+          "description": "",
+          "displayName": "TotalBytes",
+          "required": true,
+          "typeClasses": []
+        },
+        "volumeId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "VolumeId",
+          "required": true,
+          "typeClasses": []
+        },
+        "volumeKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "VolumeKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "internal",
+                    "value": "internal"
+                  },
+                  {
+                    "displayName": "sd-card",
+                    "value": "sd-card"
+                  },
+                  {
+                    "displayName": "usb",
+                    "value": "usb"
+                  },
+                  {
+                    "displayName": "hozon",
+                    "value": "hozon"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "volumeName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "VolumeName",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.mount-volume",
+      "status": "ACTIVE"
+    },
+    "move-entry": {
+      "apiName": "move-entry",
+      "description": "Moves an active entry into another active folder on a mounted volume.",
+      "displayName": "Move Entry",
+      "operations": [
+        {
+          "objectTypeApiName": "Entry",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Entry",
+            "objectTypeApiName": "Entry",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "volumeId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "VolumeId",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.move-entry",
+      "status": "ACTIVE"
+    },
+    "register-source-provider": {
+      "apiName": "register-source-provider",
+      "description": "Registers a storage provider and marks it active.",
+      "displayName": "Register Source Provider",
+      "operations": [
+        {
+          "objectTypeApiName": "SourceProvider",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "providerId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ProviderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "providerKind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ProviderKind",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "local-fs",
+                    "value": "local-fs"
+                  },
+                  {
+                    "displayName": "document-provider",
+                    "value": "document-provider"
+                  },
+                  {
+                    "displayName": "hozon",
+                    "value": "hozon"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "providerName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ProviderName",
+          "required": true,
+          "typeClasses": []
+        },
+        "registeredAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "RegisteredAt",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.register-source-provider",
+      "status": "ACTIVE"
+    },
+    "rename-entry": {
+      "apiName": "rename-entry",
+      "description": "Renames an active entry. The new name must not be taken in its folder.",
+      "displayName": "Rename Entry",
+      "operations": [
+        {
+          "objectTypeApiName": "Entry",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "entryName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "EntryName",
+          "required": true,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Entry",
+            "objectTypeApiName": "Entry",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.rename-entry",
+      "status": "ACTIVE"
+    },
+    "rename-folder": {
+      "apiName": "rename-folder",
+      "description": "Renames an active folder.",
+      "displayName": "Rename Folder",
+      "operations": [
+        {
+          "objectTypeApiName": "Folder",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "folderName": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "FolderName",
+          "required": true,
+          "typeClasses": []
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Folder",
+            "objectTypeApiName": "Folder",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.rename-folder",
+      "status": "ACTIVE"
+    },
+    "restore-entry": {
+      "apiName": "restore-entry",
+      "description": "Restores a trashed entry into its folder, which must be active.",
+      "displayName": "Restore Entry",
+      "operations": [
+        {
+          "objectTypeApiName": "Entry",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "lifecycleState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "LifecycleState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "active",
+                    "value": "active"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Entry",
+            "objectTypeApiName": "Entry",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.restore-entry",
+      "status": "ACTIVE"
+    },
+    "restore-folder": {
+      "apiName": "restore-folder",
+      "description": "Restores a trashed folder.",
+      "displayName": "Restore Folder",
+      "operations": [
+        {
+          "objectTypeApiName": "Folder",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "lifecycleState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "LifecycleState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "active",
+                    "value": "active"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Folder",
+            "objectTypeApiName": "Folder",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.restore-folder",
+      "status": "ACTIVE"
+    },
+    "revoke-grant": {
+      "apiName": "revoke-grant",
+      "description": "Revokes an active grant immediately.",
+      "displayName": "Revoke Grant",
+      "operations": [
+        {
+          "objectTypeApiName": "Grant",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "grantState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GrantState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "revoked",
+                    "value": "revoked"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Grant",
+            "objectTypeApiName": "Grant",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "revokedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "RevokedAt",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.revoke-grant",
+      "status": "ACTIVE"
+    },
+    "trash-entry": {
+      "apiName": "trash-entry",
+      "description": "Moves an active entry to the trash.",
+      "displayName": "Move Entry to Trash",
+      "operations": [
+        {
+          "objectTypeApiName": "Entry",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "lifecycleState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "LifecycleState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "trashed",
+                    "value": "trashed"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Entry",
+            "objectTypeApiName": "Entry",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "trashedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "TrashedAt",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.trash-entry",
+      "status": "ACTIVE"
+    },
+    "trash-folder": {
+      "apiName": "trash-folder",
+      "description": "Moves an active folder to the trash.",
+      "displayName": "Move Folder to Trash",
+      "operations": [
+        {
+          "objectTypeApiName": "Folder",
+          "type": "modifyObject"
+        }
+      ],
+      "parameters": {
+        "lifecycleState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "LifecycleState",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "trashed",
+                    "value": "trashed"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "objectToModifyParameter": {
+          "dataType": {
+            "objectApiName": "Folder",
+            "objectTypeApiName": "Folder",
+            "type": "object"
+          },
+          "description": "",
+          "displayName": "Modify object",
+          "required": true,
+          "typeClasses": []
+        },
+        "trashedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "TrashedAt",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.trash-folder",
+      "status": "ACTIVE"
+    }
+  },
+  "actionTypesFullMetadata": {},
+  "interfaceTypes": {
+    "gov.DomainGovernedArtifact": {
+      "allExtendsInterfaces": [],
+      "allLinks": {},
+      "allProperties": {
+        "gov.egressPermitted": {
+          "apiName": "gov.egressPermitted",
+          "dataType": {
+            "type": "boolean"
+          },
+          "displayName": "gov.egressPermitted",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.egressPermitted",
+          "typeClasses": []
+        },
+        "gov.executionMode": {
+          "apiName": "gov.executionMode",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.executionMode",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.executionMode",
+          "typeClasses": []
+        },
+        "gov.governanceStatus": {
+          "apiName": "gov.governanceStatus",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.governanceStatus",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.governanceStatus",
+          "typeClasses": []
+        },
+        "gov.validationDigest": {
+          "apiName": "gov.validationDigest",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.validationDigest",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.validationDigest",
+          "typeClasses": []
+        }
+      },
+      "allPropertiesV2": {},
+      "apiName": "gov.DomainGovernedArtifact",
+      "description": "Canonical governed artifact interface imported from west-manifest governance-core.",
+      "displayName": "DomainGovernedArtifact",
+      "extendsInterfaces": [],
+      "implementedByObjectTypes": [],
+      "links": {},
+      "properties": {
+        "gov.egressPermitted": {
+          "apiName": "gov.egressPermitted",
+          "dataType": {
+            "type": "boolean"
+          },
+          "displayName": "gov.egressPermitted",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.egressPermitted",
+          "typeClasses": []
+        },
+        "gov.executionMode": {
+          "apiName": "gov.executionMode",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.executionMode",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.executionMode",
+          "typeClasses": []
+        },
+        "gov.governanceStatus": {
+          "apiName": "gov.governanceStatus",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.governanceStatus",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.governanceStatus",
+          "typeClasses": []
+        },
+        "gov.validationDigest": {
+          "apiName": "gov.validationDigest",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.validationDigest",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.validationDigest",
+          "typeClasses": []
+        }
+      },
+      "propertiesV2": {},
+      "rid": "ri.interface.gov.DomainGovernedArtifact"
+    }
+  },
+  "objectTypes": {
+    "Entry": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "folder",
+          "cardinality": "ONE",
+          "displayName": "folder",
+          "foreignKeyPropertyApiName": "folderId",
+          "linkTypeRid": "ri.Folder.entry-in-folder.Entry",
+          "objectTypeApiName": "Folder",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "volume",
+          "cardinality": "ONE",
+          "displayName": "volume",
+          "foreignKeyPropertyApiName": "volumeId",
+          "linkTypeRid": "ri.Volume.entry-on-volume.Entry",
+          "objectTypeApiName": "Volume",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "copies",
+          "cardinality": "MANY",
+          "displayName": "copies",
+          "linkTypeRid": "ri.Entry.entry-copied-from.Entry",
+          "objectTypeApiName": "Entry",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "copiedFrom",
+          "cardinality": "ONE",
+          "displayName": "copiedFrom",
+          "foreignKeyPropertyApiName": "copiedFromEntryId",
+          "linkTypeRid": "ri.Entry.entry-copied-from.Entry",
+          "objectTypeApiName": "Entry",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "hozonFile",
+          "cardinality": "ONE",
+          "displayName": "hozonFile",
+          "foreignKeyPropertyApiName": "hozonFileId",
+          "linkTypeRid": "ri.hozon.File.entry-stored-in-hozon-file.Entry",
+          "objectTypeApiName": "hozon.File",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "repositoryAnchor",
+          "cardinality": "ONE",
+          "displayName": "repositoryAnchor",
+          "foreignKeyPropertyApiName": "repositoryAnchorId",
+          "linkTypeRid": "ri.gov.RepositoryAnchor.app-files-confinement-to-repository-anchor.Entry",
+          "objectTypeApiName": "gov.RepositoryAnchor",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "canonicalDomain",
+          "cardinality": "ONE",
+          "displayName": "canonicalDomain",
+          "foreignKeyPropertyApiName": "canonicalTargetId",
+          "linkTypeRid": "ri.oac.SekaiShushuDomain.app-files-confinement-to-canonical-parent.Entry",
+          "objectTypeApiName": "oac.SekaiShushuDomain",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "Entry",
+        "datasources": [],
+        "description": "A file the user sees in the browser, with its size, type, content hash and trash state. Links to the Awai Drive File when the bytes live in hozon.",
+        "displayName": "Entry",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "entryId",
+        "properties": {
+          "canonicalTargetId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CanonicalTargetId",
+            "rid": "ri.Entry.canonicalTargetId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "category": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Category",
+            "rid": "ri.Entry.category",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "contentSha256": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ContentSha256",
+            "rid": "ri.Entry.contentSha256",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "copiedFromEntryId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CopiedFromEntryId",
+            "rid": "ri.Entry.copiedFromEntryId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.Entry.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.Entry.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "entryId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "EntryId",
+            "rid": "ri.Entry.entryId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "entryName": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "EntryName",
+            "rid": "ri.Entry.entryName",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.Entry.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "folderId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "FolderId",
+            "rid": "ri.Entry.folderId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.Entry.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "hozonFileId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "HozonFileId",
+            "rid": "ri.Entry.hozonFileId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "isHidden": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "IsHidden",
+            "rid": "ri.Entry.isHidden",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "lifecycleState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "LifecycleState",
+            "rid": "ri.Entry.lifecycleState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "mimeType": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "MimeType",
+            "rid": "ri.Entry.mimeType",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "modifiedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "ModifiedAt",
+            "rid": "ri.Entry.modifiedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repositoryAnchorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepositoryAnchorId",
+            "rid": "ri.Entry.repositoryAnchorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "sizeBytes": {
+            "dataType": {
+              "type": "long"
+            },
+            "displayName": "SizeBytes",
+            "rid": "ri.Entry.sizeBytes",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "trashedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "TrashedAt",
+            "rid": "ri.Entry.trashedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.Entry.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.Entry.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "volumeId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "VolumeId",
+            "rid": "ri.Entry.volumeId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.Entry",
+        "status": "ACTIVE",
+        "titleProperty": "entryName"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "Folder": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "volume",
+          "cardinality": "ONE",
+          "displayName": "volume",
+          "foreignKeyPropertyApiName": "volumeId",
+          "linkTypeRid": "ri.Volume.folder-on-volume.Folder",
+          "objectTypeApiName": "Volume",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "subfolders",
+          "cardinality": "MANY",
+          "displayName": "subfolders",
+          "linkTypeRid": "ri.Folder.folder-in-parent.Folder",
+          "objectTypeApiName": "Folder",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "parentFolder",
+          "cardinality": "ONE",
+          "displayName": "parentFolder",
+          "foreignKeyPropertyApiName": "parentFolderId",
+          "linkTypeRid": "ri.Folder.folder-in-parent.Folder",
+          "objectTypeApiName": "Folder",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "entries",
+          "cardinality": "MANY",
+          "displayName": "entries",
+          "linkTypeRid": "ri.Folder.entry-in-folder.Entry",
+          "objectTypeApiName": "Entry",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "grants",
+          "cardinality": "MANY",
+          "displayName": "grants",
+          "linkTypeRid": "ri.Folder.grant-on-folder.Grant",
+          "objectTypeApiName": "Grant",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "Folder",
+        "datasources": [],
+        "description": "A directory on a volume. The root folder of a volume has no parent folder.",
+        "displayName": "Folder",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "folderId",
+        "properties": {
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.Folder.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.Folder.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.Folder.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "folderId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "FolderId",
+            "rid": "ri.Folder.folderId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "folderName": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "FolderName",
+            "rid": "ri.Folder.folderName",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.Folder.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "lifecycleState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "LifecycleState",
+            "rid": "ri.Folder.lifecycleState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "parentFolderId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ParentFolderId",
+            "rid": "ri.Folder.parentFolderId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "trashedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "TrashedAt",
+            "rid": "ri.Folder.trashedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.Folder.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.Folder.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "volumeId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "VolumeId",
+            "rid": "ri.Folder.volumeId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.Folder",
+        "status": "ACTIVE",
+        "titleProperty": "folderName"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "Grant": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "folder",
+          "cardinality": "ONE",
+          "displayName": "folder",
+          "foreignKeyPropertyApiName": "folderId",
+          "linkTypeRid": "ri.Folder.grant-on-folder.Grant",
+          "objectTypeApiName": "Folder",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "Grant",
+        "datasources": [],
+        "description": "Access the user gave another app to one folder, read-only or read-write, until it expires or is revoked.",
+        "displayName": "Grant",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "grantId",
+        "properties": {
+          "accessLevel": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "AccessLevel",
+            "rid": "ri.Grant.accessLevel",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.Grant.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.Grant.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.Grant.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "expiresAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "ExpiresAt",
+            "rid": "ri.Grant.expiresAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "folderId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "FolderId",
+            "rid": "ri.Grant.folderId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.Grant.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "grantId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GrantId",
+            "rid": "ri.Grant.grantId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "grantState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GrantState",
+            "rid": "ri.Grant.grantState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "granteeAppId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GranteeAppId",
+            "rid": "ri.Grant.granteeAppId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "issuedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "IssuedAt",
+            "rid": "ri.Grant.issuedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "revokedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "RevokedAt",
+            "rid": "ri.Grant.revokedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.Grant.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.Grant.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.Grant",
+        "status": "ACTIVE",
+        "titleProperty": "grantId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "SourceProvider": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "volumes",
+          "cardinality": "MANY",
+          "displayName": "volumes",
+          "linkTypeRid": "ri.SourceProvider.volume-provided-by.Volume",
+          "objectTypeApiName": "Volume",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "SourceProvider",
+        "datasources": [],
+        "description": "A storage provider that supplies volumes to the file browser: the local file system, an Android document provider, or Awai Drive (hozon). Capability-scoped, with no fallback file system access.",
+        "displayName": "Source Provider",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "providerId",
+        "properties": {
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.SourceProvider.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.SourceProvider.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.SourceProvider.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.SourceProvider.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "lastHeartbeatAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "LastHeartbeatAt",
+            "rid": "ri.SourceProvider.lastHeartbeatAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "providerActive": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "ProviderActive",
+            "rid": "ri.SourceProvider.providerActive",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "providerId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ProviderId",
+            "rid": "ri.SourceProvider.providerId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "providerKind": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ProviderKind",
+            "rid": "ri.SourceProvider.providerKind",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "providerName": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ProviderName",
+            "rid": "ri.SourceProvider.providerName",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "registeredAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "RegisteredAt",
+            "rid": "ri.SourceProvider.registeredAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.SourceProvider.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.SourceProvider.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.SourceProvider",
+        "status": "ACTIVE",
+        "titleProperty": "providerName"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "Volume": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "sourceProvider",
+          "cardinality": "ONE",
+          "displayName": "sourceProvider",
+          "foreignKeyPropertyApiName": "providerId",
+          "linkTypeRid": "ri.SourceProvider.volume-provided-by.Volume",
+          "objectTypeApiName": "SourceProvider",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "folders",
+          "cardinality": "MANY",
+          "displayName": "folders",
+          "linkTypeRid": "ri.Volume.folder-on-volume.Folder",
+          "objectTypeApiName": "Folder",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "volumeEntries",
+          "cardinality": "MANY",
+          "displayName": "volumeEntries",
+          "linkTypeRid": "ri.Volume.entry-on-volume.Entry",
+          "objectTypeApiName": "Entry",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "Volume",
+        "datasources": [],
+        "description": "A storage volume the user browses: internal storage, an SD card, a USB drive, or an Awai Drive mount.",
+        "displayName": "Volume",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "volumeId",
+        "properties": {
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.Volume.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.Volume.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.Volume.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "freeBytes": {
+            "dataType": {
+              "type": "long"
+            },
+            "displayName": "FreeBytes",
+            "rid": "ri.Volume.freeBytes",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.Volume.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "mountState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "MountState",
+            "rid": "ri.Volume.mountState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "providerId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ProviderId",
+            "rid": "ri.Volume.providerId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "totalBytes": {
+            "dataType": {
+              "type": "long"
+            },
+            "displayName": "TotalBytes",
+            "rid": "ri.Volume.totalBytes",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.Volume.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.Volume.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "volumeId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "VolumeId",
+            "rid": "ri.Volume.volumeId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "volumeKind": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "VolumeKind",
+            "rid": "ri.Volume.volumeKind",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "volumeName": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "VolumeName",
+            "rid": "ri.Volume.volumeName",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.Volume",
+        "status": "ACTIVE",
+        "titleProperty": "volumeName"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "gov.RepositoryAnchor": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {},
+      "linkTypes": [
+        {
+          "apiName": "appFilesConfinementGovernedRecords",
+          "cardinality": "MANY",
+          "displayName": "appFilesConfinementGovernedRecords",
+          "linkTypeRid": "ri.gov.RepositoryAnchor.app-files-confinement-to-repository-anchor.Entry",
+          "objectTypeApiName": "Entry",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "gov.RepositoryAnchor",
+        "datasources": [],
+        "displayName": "Repository Anchor",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "repoId",
+        "properties": {
+          "org": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Owned Organization",
+            "rid": "ri.gov.RepositoryAnchor.org",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repoId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Repository ID",
+            "rid": "ri.gov.RepositoryAnchor.repoId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "verificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Verification State",
+            "rid": "ri.gov.RepositoryAnchor.verificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.gov.RepositoryAnchor",
+        "status": "ACTIVE",
+        "titleProperty": "repoId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "hozon.File": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {},
+      "linkTypes": [
+        {
+          "apiName": "fairuEntries",
+          "cardinality": "MANY",
+          "displayName": "fairuEntries",
+          "linkTypeRid": "ri.hozon.File.entry-stored-in-hozon-file.Entry",
+          "objectTypeApiName": "Entry",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "hozon.File",
+        "datasources": [],
+        "displayName": "Hozon File",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "fileId",
+        "properties": {
+          "fileId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "fileId",
+            "rid": "ri.hozon.File.fileId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.hozon.File",
+        "status": "ACTIVE",
+        "titleProperty": "fileId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "oac.SekaiShushuDomain": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {},
+      "linkTypes": [
+        {
+          "apiName": "appFilesConfinementDomainItems",
+          "cardinality": "MANY",
+          "displayName": "appFilesConfinementDomainItems",
+          "linkTypeRid": "ri.oac.SekaiShushuDomain.app-files-confinement-to-canonical-parent.Entry",
+          "objectTypeApiName": "Entry",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "oac.SekaiShushuDomain",
+        "datasources": [],
+        "displayName": "Sekai Shushu Domain",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "domainId",
+        "properties": {
+          "canonicalCode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Canonical Code",
+            "rid": "ri.oac.SekaiShushuDomain.canonicalCode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "domainId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Canonical Parent ID",
+            "rid": "ri.oac.SekaiShushuDomain.domainId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.oac.SekaiShushuDomain",
+        "status": "ACTIVE",
+        "titleProperty": "domainId"
+      },
+      "sharedPropertyTypeMapping": {}
+    }
+  },
+  "ontology": {
+    "apiName": "networkAwaiAppFairu",
+    "description": "User ontology for the Awai Files app (Files by Google counterpart): source providers, volumes, folders, file entries, folder access grants and trash, with move, copy and delete actions and list-folder, large-file and duplicate Functions.",
+    "displayName": "Awai Files Ontology",
+    "rid": "ri.ontology.main.ontology.network-awai-app-fairu-v1"
+  },
+  "queryTypes": {
+    "duplicateFiles": {
+      "apiName": "duplicateFiles",
+      "description": "Active entries whose content hash and size match at least one other active entry, grouped by hash.",
+      "displayName": "Duplicate Files",
+      "output": {
+        "objectApiName": "Entry",
+        "objectTypeApiName": "Entry",
+        "type": "objectSet"
+      },
+      "parameters": {},
+      "rid": "ri.function-registry.main.function.networkAwaiAppFairu.duplicateFiles",
+      "typeReferences": {},
+      "version": "1.0.0"
+    },
+    "largeFiles": {
+      "apiName": "largeFiles",
+      "description": "Active entries at or above a size, largest first, optionally limited to one volume and a count.",
+      "displayName": "Large Files",
+      "output": {
+        "objectApiName": "Entry",
+        "objectTypeApiName": "Entry",
+        "type": "objectSet"
+      },
+      "parameters": {
+        "limit": {
+          "dataType": {
+            "type": "integer"
+          },
+          "description": "Maximum number of entries",
+          "required": false
+        },
+        "minSizeBytes": {
+          "dataType": {
+            "type": "long"
+          },
+          "description": "Smallest size to include, in bytes",
+          "required": true
+        },
+        "volumeId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "Only this volume",
+          "required": false
+        }
+      },
+      "rid": "ri.function-registry.main.function.networkAwaiAppFairu.largeFiles",
+      "typeReferences": {},
+      "version": "1.0.0"
+    },
+    "listFolder": {
+      "apiName": "listFolder",
+      "description": "Active entries in a folder, sorted by name. Hidden entries are left out unless includeHidden is true.",
+      "displayName": "List Folder",
+      "output": {
+        "objectApiName": "Entry",
+        "objectTypeApiName": "Entry",
+        "type": "objectSet"
+      },
+      "parameters": {
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "Folder to list",
+          "required": true
+        },
+        "includeHidden": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "Include hidden entries",
+          "required": false
+        }
+      },
+      "rid": "ri.function-registry.main.function.networkAwaiAppFairu.listFolder",
+      "typeReferences": {},
+      "version": "1.0.0"
+    },
+    "listSubfolders": {
+      "apiName": "listSubfolders",
+      "description": "Active folders directly inside a folder, sorted by name.",
+      "displayName": "List Subfolders",
+      "output": {
+        "objectApiName": "Folder",
+        "objectTypeApiName": "Folder",
+        "type": "objectSet"
+      },
+      "parameters": {
+        "folderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "Parent folder",
+          "required": true
+        }
+      },
+      "rid": "ri.function-registry.main.function.networkAwaiAppFairu.listSubfolders",
+      "typeReferences": {},
+      "version": "1.0.0"
+    },
+    "trashedEntries": {
+      "apiName": "trashedEntries",
+      "description": "Entries in the trash, most recently trashed first.",
+      "displayName": "Trash",
+      "output": {
+        "objectApiName": "Entry",
+        "objectTypeApiName": "Entry",
+        "type": "objectSet"
+      },
+      "parameters": {},
+      "rid": "ri.function-registry.main.function.networkAwaiAppFairu.trashedEntries",
+      "typeReferences": {},
+      "version": "1.0.0"
+    }
+  },
+  "sharedPropertyTypes": {
+    "gov.egressPermitted": {
+      "apiName": "gov.egressPermitted",
+      "dataType": {
+        "type": "boolean"
+      },
+      "displayName": "gov.egressPermitted",
+      "rid": "ri.spt.gov.egressPermitted",
+      "typeClasses": []
+    },
+    "gov.executionMode": {
+      "apiName": "gov.executionMode",
+      "dataType": {
+        "type": "string"
+      },
+      "displayName": "gov.executionMode",
+      "rid": "ri.spt.gov.executionMode",
+      "typeClasses": []
+    },
+    "gov.governanceStatus": {
+      "apiName": "gov.governanceStatus",
+      "dataType": {
+        "type": "string"
+      },
+      "displayName": "gov.governanceStatus",
+      "rid": "ri.spt.gov.governanceStatus",
+      "typeClasses": []
+    },
+    "gov.validationDigest": {
+      "apiName": "gov.validationDigest",
+      "dataType": {
+        "type": "string"
+      },
+      "displayName": "gov.validationDigest",
+      "rid": "ri.spt.gov.validationDigest",
+      "typeClasses": []
+    }
+  },
+  "valueTypes": {}
+}

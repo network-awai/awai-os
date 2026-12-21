@@ -8,7 +8,7 @@ come from a trusted copy of this repository, independently of the download.
 Install Node.js and place the downloaded image in the specified directory.
 
 ```sh
-node android/release-signing/manifest.mts verify-pc \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts function script --spec manifest.verify-pc -- \
   ./download/manifest.json ./download/manifest.sig \
   android/release-signing/keys/release-2026-11.pub ./download
 ```
@@ -20,8 +20,9 @@ bundle before installing it.
 For release preparation, record the qualified image and full source revision:
 
 ```sh
-node android/release-signing/manifest.mts make-pc \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec manifest.make-pc -- \
   ./candidate/awai-os-pc.iso "$source_revision" ./candidate/manifest.json
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
 Sign the manifest bytes using the existing Ed25519 release-signing workflow.
@@ -36,10 +37,11 @@ working directory. Releasetools uses those files to rewrite the certificates in
 the SELinux app policies. Check the replacement before assembling media:
 
 ```sh
-python3 android/release-signing/verify-selinux-policy.py \
+node android/desktop/pc-ab-device/osdk/gates.mts plan verify-selinux-policy -- \
   "$prepared_target_files" "$signed_target_files" \
   --source-certs "$releasetools_workdir" --release-certs "$release_public_cert_dir" \
   --key-plan "$apk_key_plan" --key-plan "$nested_apk_key_plan"
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run verify-selinux-policy --receipt <receiptDigest from plan> -- <the same arguments>
 ```
 
 Each key plan maps AOSP certificate paths without the `.x509.pem` suffix to
@@ -52,11 +54,12 @@ Extract the signed target-files and compare the policies with the certificates
 that sign its APKs:
 
 ```sh
-python3 android/release-signing/check-seinfo-certs.py "$signed_target_files_dir" \
+node android/desktop/pc-ab-device/osdk/gates.mts plan check-seinfo-certs -- "$signed_target_files_dir" \
   --apk bluetooth="$bt_apex/app/Bluetooth@BUILD/Bluetooth.apk" \
   --apk nfc="$nfc_apex/priv-app/NfcNciApex@BUILD/NfcNciApex.apk" \
   --apk sdk_sandbox="$adservices_apex/app/SdkSandbox@BUILD/SdkSandbox.apk" \
   --require bluetooth --require nfc --require sdk_sandbox
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run check-seinfo-certs --receipt <receiptDigest from plan> -- <the same arguments>
 ```
 
 The three `--apk` paths come from `deapexer extract` of `com.android.bt`,
@@ -77,9 +80,10 @@ Run the keyless preparation on the build host and use the unsigned SHA-256 from
 the build record. The host needs Python 3 and Info-ZIP `zip`.
 
 ```sh
-python3 android/release-signing/prepare-target-files.py \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec prepare-target-files -- \
     "$UNSIGNED_TARGET_FILES" "$PREPARED_TARGET_FILES" \
     --source-sha256 "$UNSIGNED_TARGET_FILES_SHA256"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
 The script adds the `avbtool` selector if it is absent so that releasetools can
@@ -165,11 +169,12 @@ the adjacent-file rule of the
 Qualify the pinned releasetools revision against that rule.
 
 ```sh
-python3 android/release-signing/verify-wired-payload.py select \
+node android/desktop/pc-ab-device/osdk/gates.mts plan verify-wired-payload -- select \
   --runner "$WIRED_TOOL_DIR/ota_from_target_files" \
   --runner-sha256 "$OTA_FROM_TARGET_FILES_SHA256" \
   --wrapper "$WIRED_TOOL_DIR/delta_generator" \
   --wrapper-sha256 "$WIRED_WRAPPER_SHA256"
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run verify-wired-payload --receipt <receiptDigest from plan> -- <the same arguments>
 ```
 
 `selection-verified` confirms the pinned adjacent executable. For a separate
@@ -181,10 +186,11 @@ Derive the expected partition count from the approved input manifest. Verify
 the received bytes locally.
 
 ```sh
-python3 android/release-signing/verify-wired-payload.py verify-dispatch \
+node android/desktop/pc-ab-device/osdk/gates.mts plan verify-wired-payload -- verify-dispatch \
   --request "$RAW_DISPATCH_REQUEST" --request-sha256 "$DISPATCH_REQUEST_SHA256" \
   --receipt "$WORKER_RECEIPT" --receipt-sha256 "$WORKER_RECEIPT_SHA256" \
   --payload "$RETURNED_PAYLOAD" --partitions "$EXPECTED_PARTITION_COUNT"
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run verify-wired-payload --receipt <receiptDigest from plan> -- <the same arguments>
 ```
 
 `dispatch-receipt-verified` confirms that the receipt binds the raw request to

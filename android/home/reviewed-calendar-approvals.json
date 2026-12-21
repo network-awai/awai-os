@@ -1,0 +1,16 @@
+{
+  "schema": "awai.android.calendar-approvals.v1",
+  "provenance": {
+    "record": "Organizer #244/e10635",
+    "storeApkSha256": "22001b6c1b30cff5f6504647411f1d9dab244068ae6ac500ead6f3ce71c94c9e",
+    "catalogSha256": "45369dc76e128e29344b1291cd5260391894fb625a0ef0b148e5cf875a951da6"
+  },
+  "apks": [
+    {
+      "versionCode": 16,
+      "signerSha256": "424f814de7f56a3302f38dcb5a72ed14c2eb7692816a435145dfbc4493f849d5",
+      "sha256": "a07a76635a4096dfe46701427de2af5c7b88c75b6347e5886121b5b779145167",
+      "bytes": 4396624
+    }
+  ]
+}

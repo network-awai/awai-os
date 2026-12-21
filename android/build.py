@@ -227,6 +227,35 @@ def store_update_assets(base, expected_sha, expected_signer, version, tools):
     return assets, online
 
 
+BUILD_IDENTITY_SCHEMA = 'awai.android.build-identity.v1'
+BUILD_IDENTITY_ASSET = 'build-identity.json'
+def source_identity(root=ROOT, outputs=()):
+    """codex:AWAI-4497 item 1301: the commit this build was made from, read from git, never from an operator.
+    sourceTreeClean is false when tracked or untracked files differ from that commit (ignored files excepted), so the
+    commit alone would not describe the APK; a device preflight refuses such an APK. Outside git both are unknown.
+    `outputs` are this build's own output directories; when they lie inside the checkout they are not source. Neither
+    is .agent-output, the checkout's scratch directory, where the ClojureScript step writes even with another --out."""
+    root = pathlib.Path(root).resolve()
+    excludes = [':(exclude).agent-output']
+    for output in outputs:
+        try:
+            rel = pathlib.Path(output).resolve().relative_to(root)
+        except ValueError:
+            continue
+        if str(rel) not in ('', '.'):
+            excludes.append(f':(exclude){rel.as_posix()}')
+    try:
+        commit = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'], check=True, text=True, capture_output=True).stdout.strip()
+        status = subprocess.run(['git', '-C', str(root), 'status', '--porcelain', '--', '.', *excludes], check=True, text=True, capture_output=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return {'sourceCommit': None, 'sourceTreeClean': False}
+    if not re.fullmatch(r'[0-9a-f]{40}', commit):
+        return {'sourceCommit': None, 'sourceTreeClean': False}
+    return {'sourceCommit': commit, 'sourceTreeClean': status.strip() == ''}
+def build_identity(pkg, version, identity):
+    """The assets/build-identity.json record. A device reads it with `pm path` and `unzip -p` (both read-only)."""
+    return {'schema': BUILD_IDENTITY_SCHEMA, 'package': pkg, 'versionCode': version,
+            'sourceCommit': identity['sourceCommit'], 'sourceTreeClean': identity['sourceTreeClean']}
 def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_packages=(), fdroid=False):
     perms = ''
     extra = ''
@@ -234,6 +263,7 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
     if kind == 'home':
         perms = '<uses-permission android:name="network.awai.permission.READ_AGENDA"/><uses-permission android:name="android.permission.SET_WALLPAPER"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.INTERNET"/>'
         perms += ('<uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS"/>'
+                  '<permission android:name="network.awai.permission.ACCOUNT_ELIGIBILITY" android:protectionLevel="signature"/>'
                   '<permission android:name="network.awai.permission.HOST_ACCOUNT" android:protectionLevel="signature"/>')
         extra = ('<activity android:name="network.awai.home.AppearanceActivity" android:exported="false" android:label="@string/home_appearance_title"/>'
                  '<activity android:name="network.awai.home.AccountBrokerActivity" android:exported="true" android:excludeFromRecents="true" android:label="@string/home_account_title"/>'
@@ -260,6 +290,10 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
         extra = '<provider android:name="network.itonami.yotei.AgendaProvider" android:authorities="network.itonami.yotei.agenda" android:exported="true" android:readPermission="network.awai.permission.READ_AGENDA" android:writePermission="network.awai.permission.READ_AGENDA"/>'
     if kind == 'torihiki':
         perms = '<uses-permission android:name="android.permission.INTERNET"/>'
+    eligibility_query = ''
+    if kind in ('store', 'torihiki'):
+        perms += '<uses-permission android:name="network.awai.permission.ACCOUNT_ELIGIBILITY"/>'
+        eligibility_query = '<provider android:authorities="network.awai.home.eligibility"/>'
     theme='AwaiHomeTheme' if kind=='home' else 'AwaiTheme'
     appicon = {
         'home': '@drawable/awai_mark',
@@ -275,6 +309,9 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
     known={'network.awai.drive','network.awai.hozon','network.awai.yataverse','network.itonami.yotei','network.awai.yotei','network.itonami.torihiki','network.awai.store'}
     if kind == 'store':
         query_packages = (*query_packages, 'network.awai.installer')
+    if kind == 'home':
+        # AWAI-4349 item 1328: setup's Agent access step and its summary row open the consent screen.
+        query_packages = (*query_packages, 'network.awai.agentaccess')
     listed=''.join(f'<package android:name="{p}"/>' for p in query_packages if p not in known)
     application = ' android:name="network.awai.platform.StoreOnlineApplication"' if kind == 'store' and online else ''
     if pkg == CLOSED_QA_PACKAGE:
@@ -355,6 +392,8 @@ def main():
     ap.add_argument('--agent-trace-online', action='store_true', help='Admit the feed-enabled agent trace APK with INTERNET')
     ap.add_argument('--agent-trace-sha256', help='Expected SHA-256 from the source app build receipt')
     ap.add_argument('--bundle-registry-assoc', action='store_true', help='Bundle the pinned release-signed Registry Assoc APK')
+    ap.add_argument('--approved-yotei', action='append', default=[], metavar='SHA256=APK',
+                    help='Pin an already approved offline Yotei APK without changing its signer')
     ap.add_argument('--unsigned-home', action='store_true', help='Build a non-debuggable Home APK for a separate APK signing service')
     ap.add_argument('--setup-engine', choices=['react', 'legacy'], default='react',
                     help='Explicit Home setup implementation: react (agent-home bundle, default) or legacy (setup.js)')
@@ -376,7 +415,7 @@ def main():
     ap.add_argument('--release', action='store_true', help='non-debuggable APKs signed by --keystore; refuses the Android debug identity')
     # AWAI-3775: the Store trusts a root and a root-signed key list; the catalog is signed by a listed catalog key,
     # not by the APK key. Without --key-list the Store pins the APK key for both, as before.
-    ap.add_argument('--key-list', type=pathlib.Path, help='directory with store-root.der, keys.txt and keys.sig (android/key-list.py sign)')
+    ap.add_argument('--key-list', type=pathlib.Path, help='directory with store-root.der, keys.txt and keys.sig (the key-list.sign script spec of android/desktop/pc-ab-device/osdk/sign-publish.mts)')
     ap.add_argument('--catalog-keychain', help='label of a catalog key in the host keychain listed in --key-list '
                     '(default without --catalog-keystore: the published catalog key, android/store_keychain.py)')
     ap.add_argument('--catalog-keystore', type=pathlib.Path, help='keystore of a catalog key listed in --key-list (test lists)')
@@ -503,7 +542,8 @@ def main():
                 ap.error('--catalog-pass-env takes the name of a set environment variable')
             if args.catalog_keystore.resolve()==key.resolve() and args.catalog_key_alias==args.key_alias:
                 ap.error('the catalog key must not be the APK signing key')
-        key_list=json.loads(run(['python3',ROOT/'android/key-list.py','verify','--dir',args.key_list],capture_output=True).stdout)
+        # The key list is verified through the OSDK Function key-list.verify (item 1336), which returns the verifier stdout.
+        key_list=json.loads(run(['node',ROOT/'android/desktop/pc-ab-device/osdk/sign-publish.mts','function','script','--spec','key-list.verify','--','--dir',args.key_list],capture_output=True).stdout)
         if closed_qa:
             development_root = digest(ROOT/'store/keys/store-root.der')
             if key_list['root'] != args.closed_qa_root_sha256 or key_list['root'] in (development_root, PRODUCTION_STORE_ROOT):
@@ -546,7 +586,7 @@ def main():
     if not args.skip_cljs:run(['clojure','-M:build'],cwd=ROOT/'android/client')
     if not (ROOT/'otehon/shell/node_modules/esbuild').is_dir():raise SystemExit('missing build prerequisite: run `npm ci` in otehon/shell (esbuild for the identity bundle)')
     generated=out/'generated';generated.mkdir(exist_ok=True)
-    run(['node',ROOT/'android/build-identity.mjs',generated],cwd=ROOT)
+    run(['node',ROOT/'android/build-identity.mts',generated],cwd=ROOT)
     # Agent home v1 (AWAI-4357): React + @osdk/react bundle, Home APK only. Needs `pnpm install` in android/agent-home.
     if not (ROOT/'android/agent-home/node_modules/@osdk/react').is_dir():raise SystemExit('missing build prerequisite: run `pnpm install` in android/agent-home')
     run(['node',ROOT/'android/agent-home/build.mts',generated],cwd=ROOT)
@@ -571,7 +611,7 @@ def main():
     )
     (assets/'online-data.js').write_text('window.ItonamiOnlinePins='+pins_serialized+';\n', encoding='utf-8')
     if pins_online:
-        connect=run(['node',ROOT/'android/online-csp.mjs'],input=json.dumps({'assets':str(assets),'pins':pins_online,'pinsJson':pins_serialized,'descriptor':common['descriptor']}),capture_output=True).stdout.strip()
+        connect=run(['node',ROOT/'android/online-csp.mts'],input=json.dumps({'assets':str(assets),'pins':pins_online,'pinsJson':pins_serialized,'descriptor':common['descriptor']}),capture_output=True).stdout.strip()
         html=(assets/'index.html').read_text().replace("connect-src 'none'",connect)
         (assets/'index.html').write_text(html)
     (assets/'catalog-data.js').write_text('window.ItonamiCatalog={apps:[]};\n')
@@ -611,6 +651,7 @@ def main():
             probe=out/'probe';probe.write_bytes(b'fingerprint')
             fp=apk_key_sign(probe,out/'apk-key.der',out/'probe.sig',capture_output=True).stdout.strip()
         if not re.fullmatch(r'[a-f0-9]{64}',fp):raise SystemExit('signing key could not be read')
+    build_source=source_identity(ROOT,(out,))
     def build(kind,pkg,activity):
         online_store = kind == 'store' and (bool(pins_online) or closed_qa)
         stage = out / f'{kind}-v{args.version}'
@@ -670,6 +711,8 @@ def main():
             if 'agent-home.js' not in html:raise SystemExit('Home index.html: agent home script was not injected')
             if f'data-setup-engine="{args.setup_engine}"' not in html:raise SystemExit('Home index.html: setup engine flag was not injected')
             (staged_assets/'index.html').write_text(html)
+            # codex:AWAI-4497 item 1301: record the build commit inside the APK so the device preflight reads it.
+            (staged_assets/BUILD_IDENTITY_ASSET).write_text(json.dumps(build_identity(pkg,args.version,build_source),sort_keys=True)+'\n')
         files=sorted(str(p.relative_to(staged_assets)).replace(os.sep,'/')for p in staged_assets.rglob('*')if p.is_file()and p.name not in ['assets.list','catalog.json','catalog.sig','catalog-key.der','store-root.der','keys.txt','keys.sig']and not str(p.relative_to(staged_assets)).startswith('packages/'))
         (staged_assets/'assets.list').write_text('\n'.join(files)+'\n')
         stage_res = stage/'res'
@@ -727,7 +770,7 @@ def main():
         return apk
     if args.home_only:
         home=build('home','network.awai.home','network.awai.home.HomeActivity')
-        report={'schema':'awai.android.home-build.v1','version':args.version,'publicSignerSha256':fp,'runtime':pins,'artifacts':{home.name:{'sha256':digest(home),'bytes':home.stat().st_size}},'identitySourceSha256':digest(ROOT/'android/client/identity-entry.js'),'identityVerifierSha256':digest(ROOT/'otehon/shell/src/identity/link.js'),'deviceSourceSha256':digest(ROOT/'otehon/shell/src/identity/device.js')}
+        report={'schema':'awai.android.home-build.v1','version':args.version,'publicSignerSha256':fp,'runtime':pins,'artifacts':{home.name:{'sha256':digest(home),'bytes':home.stat().st_size}},'identitySourceSha256':digest(ROOT/'android/client/identity-entry.js'),'identityVerifierSha256':digest(ROOT/'otehon/shell/src/identity/link.js'),'deviceSourceSha256':digest(ROOT/'otehon/shell/src/identity/device.js'),'buildIdentity':build_identity('network.awai.home',args.version,build_source)}
         (out/f'home-build-v{args.version}.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2));return
     if args.unsigned_store_update:
         for name, content in inherited_store_assets.items():
@@ -995,4 +1038,19 @@ def main():
         report['closedQa'] = {'origin': 'https://' + CLOSED_QA_HOST, 'httpsCaSha256': digest(args.closed_qa_tls_ca)}
     if args.qa_itonami_only:report['profile']='qa-itonami-only'
     (out/f'build-v{args.version}.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
-if __name__=='__main__':main()
+def run_guard():
+    """Run only inside the sign-publish store.build Action (item 1336): run-guard.mts checks the executing run's
+    receipt, this file's SHA-256 and these arguments, and the program exits 64 otherwise."""
+    import sys
+    guard = ROOT / "android/desktop/pc-ab-device/osdk/run-guard.mts"
+    try:
+        code = subprocess.run([os.environ.get("AWAI_OSDK_NODE", "node"), str(guard), "check", "--program", "android/build.py", "--file", __file__, "--", *sys.argv[1:]]).returncode
+    except OSError:
+        code = 64
+    if code != 0:
+        sys.exit(64)
+
+
+if __name__=='__main__':
+    run_guard()
+    main()

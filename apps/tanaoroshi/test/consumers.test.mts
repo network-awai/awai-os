@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { classify, consumersOf, decide, decideImage, inventoryDecision, zoneOf, decideReserve, lineage, diff, gitKnown, leaves, parseProbe, PROBE_SCRIPT, refConsumers, safe, score, volumes, type Consumer, type Snapshot } from "../supervisor/consumers.mts";
 
 const G = 1024 ** 3;
-const base = { bytes: 10 * G, ageHours: 100, merged: null, liveAgent: false, uniqueWip: null, regenerable: false, protectedBy: null } as const;
+const base = { bytes: 10 * G, ageHours: 100, shipped: null, liveAgent: false, uniqueWip: null, regenerable: false, protectedBy: null } as const;
 
 test("the path rules: protected kinds come before caches, evidence before everything", () => {
   assert.equal(classify("/Users/a/github/wt/codex/x/.agent-output/local-signing").kind, "evidence");
@@ -20,25 +20,27 @@ test("the path rules: protected kinds come before caches, evidence before everyt
   assert.equal(classify("/home/gad/awai-desktop-e0b6e768/src/out").kind, "build");
   assert.equal(classify("/Users/a/github/wt/codex/task").kind, "worktree");
   assert.equal(classify("/Users/a/somewhere").kind, "other");
+  assert.equal(classify("/Volumes/Extreme SSD").kind, "other");
+  assert.equal(zoneOf({ kind: "worktree", path: "/Volumes/Extreme SSD/261201-development/worktrees/t", host: "mac" }), "workspace");
 });
 
-test("score: protected, live or unique work is 0; unknown work needs a look (30 at most); merged and regenerable count", () => {
+test("score: protected, live or unique work is 0; unknown work needs a look (30 at most); shipped and regenerable count", () => {
   assert.equal(score({ ...base, protectedBy: "x" }), 0);
   assert.equal(score({ ...base, liveAgent: true, regenerable: true }), 0);
-  assert.equal(score({ ...base, uniqueWip: true, merged: true }), 0);
+  assert.equal(score({ ...base, uniqueWip: true, shipped: true }), 0);
   assert.equal(score({ ...base, bytes: 100 * G, ageHours: 1000 }), 30);
   assert.equal(score({ ...base, regenerable: true }), 10 + 8 + 10);
-  assert.equal(score({ ...base, bytes: 100 * G, ageHours: 1000, merged: true, uniqueWip: false, regenerable: true }), 100);
+  assert.equal(score({ ...base, bytes: 100 * G, ageHours: 1000, shipped: true, uniqueWip: false, regenerable: true }), 100);
 });
 
-test("safe: caches and build output when regenerable; worktrees, stashes and branches only merged, without unique work, 48 hours idle", () => {
+test("safe: caches and build output when regenerable; worktrees, stashes and branches only shipped, without unique work, 48 hours idle", () => {
   const c = (o: Partial<Consumer>) => ({ host: "mac", volume: "mac", path: "/p", kind: "cache", basis: "", ...base, ...o }) as Omit<Consumer, "id" | "score" | "safe">;
   assert.equal(safe(c({ regenerable: true })), true);
   assert.equal(safe(c({ regenerable: true, liveAgent: true })), false);
-  assert.equal(safe(c({ kind: "worktree", merged: true, uniqueWip: false })), true);
-  assert.equal(safe(c({ kind: "worktree", merged: true, uniqueWip: false, ageHours: 47 })), false);
-  assert.equal(safe(c({ kind: "worktree", merged: true, uniqueWip: null })), false);
-  assert.equal(safe(c({ kind: "worktree", merged: false, uniqueWip: false })), false);
+  assert.equal(safe(c({ kind: "worktree", shipped: true, uniqueWip: false })), true);
+  assert.equal(safe(c({ kind: "worktree", shipped: true, uniqueWip: false, ageHours: 47 })), false);
+  assert.equal(safe(c({ kind: "worktree", shipped: true, uniqueWip: null })), false);
+  assert.equal(safe(c({ kind: "worktree", shipped: false, uniqueWip: false })), false);
   assert.equal(safe(c({ kind: "vm", regenerable: false, protectedBy: "owner" })), false);
   assert.equal(safe(c({ kind: "other", uniqueWip: false })), false);
 });
@@ -71,20 +73,22 @@ test("a probe becomes consumers, with a running process inside marking it live",
   assert.deepEqual([task.liveAgent, task.score, task.safe], [true, 0, false]);
 });
 
-test("Git state on the Mac makes a worktree safe only when merged, clean and idle", () => {
+test("Git state on the Mac makes a worktree safe only when shipped, clean and idle", () => {
   const out = ["#vol\t943000000\t60000000\t/System/Volumes/Data", "3145728\t0\t/Users/a/github/wt/codex/t"].join("\n");
-  const git = new Map([["/Users/a/github/wt/codex/t/repo", { merged: true, uniqueWip: false, busy: false, idleHours: 60 }]]);
+  const git = new Map([["/Users/a/github/wt/codex/t/repo", { shipped: true, uniqueWip: false, busy: false, idleHours: 60 }]]);
   const [w] = consumersOf("mac", parseProbe("mac", out), Date.now(), git);
-  assert.deepEqual([w.kind, w.merged, w.uniqueWip, w.ageHours, w.safe, w.volume], ["worktree", true, false, 60, true, "mac"]);
-  const [u] = consumersOf("mac", parseProbe("mac", out), Date.now(), new Map([["/Users/a/github/wt/codex/t/repo", { merged: true, uniqueWip: true, busy: false, idleHours: 60 }]]));
+  assert.deepEqual([w.kind, w.shipped, w.uniqueWip, w.ageHours, w.safe, w.volume], ["worktree", true, false, 60, true, "mac"]);
+  const [u] = consumersOf("mac", parseProbe("mac", out), Date.now(), new Map([["/Users/a/github/wt/codex/t/repo", { shipped: true, uniqueWip: true, busy: false, idleHours: 60 }]]));
   assert.deepEqual([u.safe, u.score], [false, 0]);
 });
 
-test("stashes are kept unless their tree is in a pushed commit; branches are safe once merged", () => {
+test("stashes are kept unless their tree is in a pushed commit; branches are safe once merged or pushed", () => {
   const now = Date.now(), old = Math.floor(now / 1000) - 5 * 86400;
   const cs = refConsumers("mac", "mac", now, [{ repo: "o/r", sha: "s1", at: old, subject: "WIP", inPushed: false }, { repo: "o/r", sha: "s2", at: old, subject: "x", inPushed: true }],
-    [{ repo: "o/r", name: "done", at: old, merged: true, unpushed: false }, { repo: "o/r", name: "wip", at: old, merged: false, unpushed: true }]);
-  assert.deepEqual(cs.map((c) => [c.kind, c.safe]), [["stash", false], ["stash", true], ["branch", true], ["branch", false]]);
+    [{ repo: "o/r", name: "done", at: old, merged: true, unpushed: false }, { repo: "o/r", name: "wip", at: old, merged: false, unpushed: true },
+      { repo: "o/r", name: "pushed", at: old, merged: false, unpushed: false }]);
+  assert.deepEqual(cs.map((c) => [c.kind, c.safe]), [["stash", false], ["stash", true], ["branch", true], ["branch", false], ["branch", true]]);
+  assert.equal(cs[4].basis, "branch pushed to origin, not merged");
 });
 
 test("diff: growth per consumer, new writers, and free space per volume", () => {
@@ -118,7 +122,8 @@ test("the probe script walks each root once, keeps spaces in names, and skips wh
 test("decide: closed on missing data, protected and live stay, costly output goes only when old and the volume is under target", () => {
   const c = (o: Partial<Consumer>) => ({ host: "gad", volume: "gad", path: "/home/gad/aosp/src/out", kind: "build", basis: "", score: 0, safe: true, ...base, regenerable: true, bytes: 40 * G, ageHours: 20 * 24, ...o }) as Consumer;
   assert.deepEqual([decide(c({}), 56).action, decide(c({}), 56).rule, decide(c({}), 56).via], ["remove", "regenerable-high", "rm"]);
-  assert.equal(decide(c({}), 120).rule, "target-met");
+  assert.equal(decide(c({}), 300).rule, "target-met", "the owner's ideal is 300 GiB free");
+  assert.equal(decide(c({}), 120).rule, "regenerable-high", "120 GiB free is under the 300 GiB ideal");
   assert.equal(decide(c({}), null).rule, "missing-data");
   assert.equal(decide(c({ ageHours: 13 * 24 }), 56).rule, "recent");
   assert.equal(decide(c({ ageHours: NaN }), 56).rule, "missing-data");
@@ -129,27 +134,31 @@ test("decide: closed on missing data, protected and live stay, costly output goe
   assert.equal(decide(c({ bytes: 2 * G, ageHours: 80 }), 200).rule, "regenerable-medium");
   assert.equal(decide(c({ kind: "cache", path: "/root/.cache", bytes: 3 * G }), 10).rule, "no-rule");
   assert.equal(decide(c({ kind: "cache", path: "/Users/a/Library/Caches/Google", bytes: 3 * G, ageHours: 30 }), 200).rule, "regenerable-low");
-  assert.deepEqual([decide(c({ kind: "worktree", regenerable: false, merged: null, uniqueWip: null, safe: false }), 10).rule], ["missing-data"]);
-  assert.deepEqual([decide(c({ kind: "worktree", regenerable: false, merged: true, uniqueWip: false, safe: true }), 10).via], ["collect"]);
-  assert.equal(decide(c({ kind: "worktree", regenerable: false, merged: true, uniqueWip: true, safe: false }), 10).rule, "unique-wip");
+  assert.deepEqual([decide(c({ kind: "worktree", regenerable: false, shipped: null, uniqueWip: null, safe: false }), 10).rule], ["missing-data"]);
+  assert.deepEqual([decide(c({ kind: "worktree", regenerable: false, shipped: true, uniqueWip: false, safe: true }), 10).via], ["collect"]);
+  assert.equal(decide(c({ kind: "worktree", regenerable: false, shipped: true, uniqueWip: true, safe: false }), 10).rule, "unique-wip");
 });
 
-test("the Git probe: a pushed, clean repository alone is merged without unique work; extra files or local commits keep it", () => {
+test("the Git probe: a pushed, clean repository alone is shipped without unique work; extra files, local commits or a detached HEAD keep it", () => {
   const t = mkdtempSync(join(tmpdir(), "consumers-git-"));
   const sh = (cwd: string, ...a: string[]) => execFileSync("git", ["-C", cwd, ...a], { encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
   try {
     execFileSync("git", ["init", "-q", "--bare", join(t, "remote.git")]);
-    for (const w of ["ws/clean", "ws/extra", "ws/local"]) {
+    for (const w of ["ws/clean", "ws/extra", "ws/local", "ws/untracked", "ws/detached"]) {
       const r = join(t, w, "repo"); mkdirSync(r, { recursive: true });
       sh(r, "init", "-q"); writeFileSync(join(r, "f"), "x"); sh(r, "add", "f"); sh(r, "commit", "-q", "-m", "c");
       if (w !== "ws/local") { sh(r, "remote", "add", "origin", join(t, "remote.git")); sh(r, "push", "-q", "origin", `HEAD:refs/heads/${w.replace("/", "-")}`); sh(r, "fetch", "-q", "origin"); }
     }
     writeFileSync(join(t, "ws/extra/key.pem"), "secret");
+    writeFileSync(join(t, "ws/untracked/repo/new.ts"), "export {};\n");
+    sh(join(t, "ws/detached/repo"), "checkout", "-q", "--detach");
     const out = execFileSync("sh", ["-s", "--", `g|${t}/ws/*`], { input: PROBE_SCRIPT, encoding: "utf8" });
     const k = gitKnown(parseProbe("gad", out).git!), at = (w: string) => k.get(join(t, w))!;
-    assert.deepEqual([at("ws/clean").merged, at("ws/clean").uniqueWip], [true, false]);
-    assert.deepEqual([at("ws/extra").merged, at("ws/extra").uniqueWip], [true, true]);
-    assert.deepEqual([at("ws/local").merged, at("ws/local").uniqueWip], [false, true]);
+    assert.deepEqual([at("ws/clean").shipped, at("ws/clean").uniqueWip], [true, false]);
+    assert.deepEqual([at("ws/extra").shipped, at("ws/extra").uniqueWip], [true, true]);
+    assert.deepEqual([at("ws/local").shipped, at("ws/local").uniqueWip], [false, true]);
+    assert.deepEqual([at("ws/untracked").shipped, at("ws/untracked").uniqueWip], [true, true], "an untracked file is not pushed code");
+    assert.deepEqual([at("ws/detached").shipped, at("ws/detached").uniqueWip], [false, true], "a detached HEAD outside the default branch is not shipped");
   } finally { rmSync(t, { recursive: true, force: true }); }
 });
 
@@ -158,7 +167,8 @@ test("the root reserve: lowered to 2 percent under the target, with its rollback
   const d = decideReserve("gad", v, r);
   assert.deepEqual([d.action, d.fromPercent, d.toPercent, d.command, d.rollback], ["set-reserve", 5, 2, "tune2fs -m 2 /dev/mapper/ubuntu--vg-ubuntu--lv", "tune2fs -r 12167372 /dev/mapper/ubuntu--vg-ubuntu--lv"]);
   assert.ok(d.freesGiB > 27 && d.freesGiB < 28);
-  assert.equal(decideReserve("gad", { ...v, freeGiB: 150 }, r).rule, "target-met");
+  assert.equal(decideReserve("gad", { ...v, freeGiB: 300 }, r).rule, "target-met");
+  assert.equal(decideReserve("gad", { ...v, freeGiB: 150 }, r).action, "set-reserve", "150 GiB is under the 300 GiB ideal");
   assert.equal(decideReserve("gad", v, { ...r, reserved: r.blocks / 50 }).rule, "already-low");
   assert.equal(decideReserve("gad", v, undefined).rule, "missing-data");
   assert.equal(decideReserve("gad", v, { ...r, device: "/dev/x; rm -rf /" }).rule, "missing-data");
@@ -186,12 +196,12 @@ test("DiskImage: scratch and superseded images go when idle and unattached; sign
   const v = img("/w/vm-chain.Ih/build-a.raw"); assert.equal(d(v).rule, "protected");
 });
 
-test("shipped = done: merged and clean goes by collect, unmerged work is shipped first, unknown stays", () => {
+test("shipped = done: pushed or merged and clean goes by collect, work not on GitHub is shipped first, unknown stays", () => {
   const c = (o: Partial<Consumer>) => ({ host: "mac", volume: "mac", path: "/Users/a/github/wt/codex/t", kind: "worktree", basis: "", score: 0, ...base, bytes: G, ageHours: 100, ...o }) as Consumer;
-  assert.deepEqual([decide(c({ merged: true, uniqueWip: false, safe: true }), 10).action, decide(c({ merged: true, uniqueWip: false, safe: true }), 10).rule], ["remove", "shipped"]);
-  assert.deepEqual([decide(c({ merged: false, uniqueWip: true, safe: false }), 10).action], ["ship"]);
-  assert.deepEqual([decide(c({ merged: null, uniqueWip: null, safe: false }), 10).rule], ["missing-data"]);
-  assert.deepEqual([decide(c({ merged: true, uniqueWip: true, safe: false }), 10).rule], ["unique-wip"]);
+  assert.deepEqual([decide(c({ shipped: true, uniqueWip: false, safe: true }), 10).action, decide(c({ shipped: true, uniqueWip: false, safe: true }), 10).rule], ["remove", "shipped"]);
+  assert.deepEqual([decide(c({ shipped: false, uniqueWip: true, safe: false }), 10).action], ["ship"]);
+  assert.deepEqual([decide(c({ shipped: null, uniqueWip: null, safe: false }), 10).rule], ["missing-data"]);
+  assert.deepEqual([decide(c({ shipped: true, uniqueWip: true, safe: false }), 10).rule], ["unique-wip"]);
 });
 
 test("the image probe lists images of 1 GiB or more with their siblings", () => {
