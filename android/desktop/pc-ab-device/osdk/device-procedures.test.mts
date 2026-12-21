@@ -9,7 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { seed, type DeviceSeed } from "./device-ops.mts";
 import {
-  DEVICE_PROCEDURE_NAMES, INSTALLER_AUTORUNS, PROCEDURES, REPO_ROOT, STANDARD_APP_PACKAGES, classOf, cli, execute, realPort, runFunction, validate,
+  DEVICE_PROCEDURE_NAMES, INSTALLER_AUTORUNS, PROCEDURES, REPO_ROOT, STANDARD_APP_PACKAGES, assessHomeRoleMigration, classOf, cli, execute, realPort, runFunction, validate,
   type ProcedurePort, type Step,
 } from "./device-procedures.mts";
 import { FleetError, Journal, act, main as fleetMain, type Writer } from "./fleet-ops.mts";
@@ -380,4 +380,34 @@ test("the generic app allowlist matches the canonical standard-13 inventory", ()
   }
   assert.deepEqual(PROCEDURES["standard-app-status"].targets, ["local-vm"]);
   assert.equal(PROCEDURES["standard-app-status"].effect, "read-only");
+});
+
+test("AWAI-4581: grant-agent-access-overlay, migrate-home-role, and assessHomeRoleMigration", async () => {
+  assert.equal(assessHomeRoleMigration("network.awai.home\npackage:/product/app/AwaiHome/AwaiHome.apk"), "ok-awai-home");
+  assert.equal(assessHomeRoleMigration("com.android.launcher3\npackage:/product/app/AwaiHome/AwaiHome.apk"), "needs-migration-launcher3");
+  assert.equal(assessHomeRoleMigration("pm path: nothing"), "awai-home-missing");
+  assert.equal(assessHomeRoleMigration(""), "unknown");
+
+  const w = await withDevice();
+  const calls: Step[] = [];
+  const port = fakePort(calls, (s) => {
+    const a = s.args.join(" ");
+    if (a.includes("appops get network.awai.agentaccess SYSTEM_ALERT_WINDOW")) return "SYSTEM_ALERT_WINDOW: allow\n";
+    if (a.includes("pm path network.awai.home")) return "package:/product/app/AwaiHome/AwaiHome.apk\n";
+    if (a.includes("role get-role-holders")) return "network.awai.home\n";
+    return "ok\n";
+  });
+  const ctx = { writer: w, port, now: () => at(0) };
+
+  const gVal = await validate(ctx, "grant-agent-access-overlay", ENDPOINT, DEVICE, {}, { runId: "overlay-1" });
+  assert.equal(gVal.decision, "allow-validate-only", gVal.reasons.join(","));
+  const gEx = await execute(ctx, "overlay-1", gVal.receipt, "agent:awai-4581");
+  assert.equal(gEx.state, "done", gEx.summary);
+  assert.ok(calls.some((c) => c.args.join(" ").includes("appops set network.awai.agentaccess SYSTEM_ALERT_WINDOW allow")));
+
+  const mVal = await validate(ctx, "migrate-home-role", ENDPOINT, DEVICE, {}, { runId: "home-mig-1" });
+  assert.equal(mVal.decision, "allow-validate-only", mVal.reasons.join(","));
+  const mEx = await execute(ctx, "home-mig-1", mVal.receipt, "agent:awai-4581");
+  assert.equal(mEx.state, "done", mEx.summary);
+  assert.ok(calls.some((c) => c.args.join(" ").includes("add-role-holder --user 0 android.app.role.HOME network.awai.home")));
 });

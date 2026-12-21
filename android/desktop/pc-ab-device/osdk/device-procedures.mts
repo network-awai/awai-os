@@ -63,6 +63,16 @@ export function classOf(serial: string): TargetClass {
   return "device";
 }
 
+/** Classifies `home-role` output to determine whether android.app.role.HOME needs migration. */
+export function assessHomeRoleMigration(homeRoleOutput: string): "ok-awai-home" | "needs-migration-launcher3" | "awai-home-missing" | "unknown" {
+  const hasAwaiHome = /network\.awai\.home|AwaiHome\.apk/i.test(homeRoleOutput);
+  const roleLine = /^\s*(?:com\.android\.launcher3|network\.awai\.home)\s*$/m.exec(homeRoleOutput)?.[0]?.trim();
+  if (!hasAwaiHome && /pm path|package:/i.test(homeRoleOutput)) return "awai-home-missing";
+  if (roleLine === "network.awai.home") return "ok-awai-home";
+  if (roleLine === "com.android.launcher3") return "needs-migration-launcher3";
+  return "unknown";
+}
+
 /** detachedLog: start the process detached (a server), its output to this new file; the step returns its pid. */
 export type Step = { cmd: string; args: string[]; env?: Record<string, string>; timeoutMs?: number; expect?: RegExp; detachedLog?: string; stdoutTo?: string };
 /** A step only a person at the unit can do (device-operations-policy HumanStep): exact instruction, precondition, completion signal. */
@@ -294,6 +304,21 @@ export const PROCEDURES: Record<string, Procedure> = {
   "store-install-permission": {
     effect: "state-changing", targets: ANY_ADB, purpose: "Allow REQUEST_INSTALL_PACKAGES for network.awai.store (runbook §7 step 1)",
     steps: (_p, t) => [adbS(t, "shell", "appops", "set", "network.awai.store", "REQUEST_INSTALL_PACKAGES", "allow")],
+  },
+  "grant-agent-access-overlay": {
+    effect: "state-changing", targets: ANY_ADB, purpose: "Allow SYSTEM_ALERT_WINDOW app-op for network.awai.agentaccess and verify readback (AWAI-4477 / AWAI-4581 Layer B stop bar)",
+    steps: (_p, t) => [
+      adbS(t, "shell", "cmd", "appops", "set", "network.awai.agentaccess", "SYSTEM_ALERT_WINDOW", "allow"),
+      { ...adbS(t, "shell", "cmd", "appops", "get", "network.awai.agentaccess", "SYSTEM_ALERT_WINDOW"), expect: /\ballow\b/i },
+    ],
+  },
+  "migrate-home-role": {
+    effect: "state-changing", targets: ANY_ADB, purpose: "Migrate android.app.role.HOME to network.awai.home on upgraded devices while keeping com.android.launcher3 installed as fallback (AWAI-4581)",
+    steps: (_p, t) => [
+      { ...adbS(t, "shell", "pm", "path", "network.awai.home"), expect: /^package:\S+/m },
+      adbS(t, "shell", "cmd", "role", "add-role-holder", "--user", "0", "android.app.role.HOME", "network.awai.home"),
+      { ...adbS(t, "shell", "cmd", "role", "get-role-holders", "--user", "0", "android.app.role.HOME"), expect: /\bnetwork\.awai\.home\b/ },
+    ],
   },
   "enable-accessibility-service": {
     effect: "state-changing", targets: ANY_ADB, purpose: "Enable exactly this accessibility service (AWAI-4477: network.itonami.app/.ScreenNavigationService on the 7735HS)",

@@ -1,0 +1,15 @@
+{
+  "name": "awai-device-ops",
+  "version": "0.1.0",
+  "description": "Awai OS shipping-image device operations plugin: exposes OSDK-backed read-only diagnostics and two-phase (VALIDATE_ONLY -> VALIDATE_AND_EXECUTE) actions.",
+  "author": { "name": "network-awai", "url": "https://github.com/network-awai" },
+  "repository": "https://github.com/network-awai/awai-os",
+  "license": "Apache-2.0",
+  "keywords": ["awai", "awai-os", "device-ops", "osdk", "mcp", "dango"],
+  "mcpServers": {
+    "awai-device-ops": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server.mts"]
+    }
+  }
+}
