@@ -607,17 +607,25 @@ export function parseSchedulerJobIds(text: string, pkg = UPDATER_PACKAGE): numbe
 
 const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-export type UiNode = { text: string; desc: string; x: number; y: number };
+export type UiNode = { text: string; desc: string; x: number; y: number; enabled?: boolean; clickable?: boolean };
 
-/** uiautomator XML: the nodes with a text or description and their centre. Screen text stays in memory. */
+/** uiautomator XML: the nodes with a text or description and their centre. Propagates ancestor enabled="false" (Compose buttons). */
 export function parseUiNodes(xml: string): UiNode[] {
   const out: UiNode[] = [];
+  const enabledStack: boolean[] = [];
   const unescape = (v: string) => v.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'");
-  for (const tag of xml.match(/<node [^>]*>/g) ?? []) {
-    const attr = Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], unescape(m[2])]));
+  for (const m of xml.matchAll(/<(\/)?node\b([^>]*?)(\/)?>/g)) {
+    if (m[1]) { enabledStack.pop(); continue; }
+    const attr = Object.fromEntries([...m[2].matchAll(/([\w-]+)="([^"]*)"/g)].map((a) => [a[1], unescape(a[2])]));
+    const selfEnabled = attr.enabled === "false" ? false : attr.enabled === "true" ? true : undefined;
+    const effectiveEnabled = enabledStack.includes(false) ? false : selfEnabled;
+    if (!m[3]) enabledStack.push(effectiveEnabled ?? true);
     const b = /^\[(\d+),(\d+)\]\[(\d+),(\d+)\]$/.exec(attr.bounds ?? "");
     if (!b || (!attr.text && !attr["content-desc"])) continue;
-    out.push({ text: attr.text ?? "", desc: attr["content-desc"] ?? "", x: (Number(b[1]) + Number(b[3])) >> 1, y: (Number(b[2]) + Number(b[4])) >> 1 });
+    const node: UiNode = { text: attr.text ?? "", desc: attr["content-desc"] ?? "", x: (Number(b[1]) + Number(b[3])) >> 1, y: (Number(b[2]) + Number(b[4])) >> 1 };
+    if (effectiveEnabled !== undefined) node.enabled = effectiveEnabled;
+    if (attr.clickable === "true" || attr.clickable === "false") node.clickable = attr.clickable === "true";
+    out.push(node);
   }
   return out;
 }
@@ -1765,10 +1773,22 @@ export function summarizeUpdaterUi(nodes: UiNode[], window: WindowState) {
     install: redactUpdaterUiText(r.install.text || r.install.desc),
     ...(r.size ? { size: redactUpdaterUiText(r.size) } : {}),
     hasMore: Boolean(r.more),
+    ...(r.install.enabled !== undefined ? { installEnabled: r.install.enabled } : {}),
+    ...(r.install.clickable !== undefined ? { installClickable: r.install.clickable } : {}),
+    x: r.install.x,
+    y: r.install.y,
   }));
   const texts = screenTexts(nodes).map(redactUpdaterUiText);
   const decision = d.kind === "tap"
-    ? { kind: d.kind, why: redactUpdaterUiText(d.why), label: redactUpdaterUiText(d.node.text || d.node.desc) }
+    ? {
+        kind: d.kind,
+        why: redactUpdaterUiText(d.why),
+        label: redactUpdaterUiText(d.node.text || d.node.desc),
+        ...(d.node.enabled !== undefined ? { enabled: d.node.enabled } : {}),
+        ...(d.node.clickable !== undefined ? { clickable: d.node.clickable } : {}),
+        x: d.node.x,
+        y: d.node.y,
+      }
     : { kind: d.kind, why: redactUpdaterUiText(d.why) };
   return {
     ok: true,
@@ -1800,7 +1820,11 @@ export function updaterInstall(port: DevicePort, endpoint: string, expectBytes: 
     port.tap(endpoint, n.x, n.y);
     port.sleep(limits.settleMs);
   };
-  const fail = (why: string, nodes: UiNode[]) => ({ ok: false, summary: `updater-install: ${why}`, evidence: { trail, screen: screenTexts(nodes) } });
+  const fail = (why: string, nodes: UiNode[]) => ({
+    ok: false,
+    summary: `updater-install: ${why}${trail.length ? ` (${trail.slice(-6).join(" > ")})` : ""}`,
+    evidence: { trail, screen: screenTexts(nodes) },
+  });
   const errorOn = (nodes: UiNode[]) => nodes.find((n) => (UPDATER_UI.error as readonly string[]).includes(n.text));
   try {
     // 0. an update already applied and waiting for the restart: only the Updater's Reboot is left
@@ -1818,11 +1842,13 @@ export function updaterInstall(port: DevicePort, endpoint: string, expectBytes: 
     const seeMore = nodes.find((n) => UPDATER_UI.seeMore.test(n.text));
     if (seeMore) { tap(seeMore, seeMore.text); nodes = port.uiNodes(endpoint); }
     const rowCount = nodes.filter((n) => UPDATER_UI.summary.test(n.text)).length;
-    for (let k = 0; k < rowCount; k += 1) {
-      const rows = nodes.filter((n) => UPDATER_UI.summary.test(n.text)).sort((a, b) => a.y - b.y);
-      if (rows.length !== rowCount) return fail(`row count changed while opening rows (${rowCount} -> ${rows.length})`, nodes);
-      tap(rows[k], `open row ${k + 1}/${rowCount}`);
-      nodes = port.uiNodes(endpoint);
+    if (!(updaterRows(nodes).length >= rowCount && rowCount > 0)) {
+      for (let k = 0; k < rowCount; k += 1) {
+        const rows = nodes.filter((n) => UPDATER_UI.summary.test(n.text)).sort((a, b) => a.y - b.y);
+        if (rows.length !== rowCount) return fail(`row count changed while opening rows (${rowCount} -> ${rows.length})`, nodes);
+        tap(rows[k], `open row ${k + 1}/${rowCount}`);
+        nodes = port.uiNodes(endpoint);
+      }
     }
     // 2. size and source of each row
     const found = updaterRows(nodes);
@@ -1842,6 +1868,7 @@ export function updaterInstall(port: DevicePort, endpoint: string, expectBytes: 
     if (pick.length !== 1) return fail(`${pick.length} rows are a feed offer of ${expectBytes} B (rows: ${JSON.stringify(judged)})`, nodes);
     const chosen = updaterRows(nodes)[pick[0].k];
     if (!chosen || updaterRows(nodes).length !== found.length) return fail("rows moved after reading their sources", nodes);
+    if (chosen.install.enabled === false) return fail("install button is disabled (enabled=false)", nodes);
     tap(chosen.install, `install row ${pick[0].k + 1}`);
     // 3. the Updater's dialog, progress, pending reboot, Reboot
     let consecutiveActionWaits = 0;
