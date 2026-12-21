@@ -7,7 +7,8 @@
 //
 // Keys never enter this ontology: a run records key roles, pinned certificate / public-key SHA-256, ledger line
 // numbers and artifact SHA-256 only. The delegated signing ledger, its STOP file and its limits are unchanged and
-// remain the authority on what may be signed. Pilot feed only: nothing here can address a customer feed.
+// remain the authority on what may be signed. Pilot publish Actions address only the pilot feed; deploying a
+// customer feed index change via deploy-feed-worker requires customerChange=true and owner approval.
 // Self-contained: only @osdk/maker is imported.
 import { defineCreateObjectAction, defineModifyObjectAction, defineObject } from "@osdk/maker";
 
@@ -29,7 +30,7 @@ export const SIGN_PUBLISH_ACTION_NAMES = [
   "deploy-feed-worker",
 ];
 /** The read-only Functions. */
-export const SIGN_PUBLISH_FUNCTION_NAMES = ["ledger-status", "manifest-verify", "release-asset-readback", "feed-readback", "manifest-key-present"];
+export const SIGN_PUBLISH_FUNCTION_NAMES = ["ledger-status", "manifest-verify", "release-asset-readback", "feed-readback", "customer-feed-readback", "manifest-key-present"];
 
 export const signPublishRun = defineObject({
   apiName: "SignPublishRun",

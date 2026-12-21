@@ -180,6 +180,43 @@ detached Ed25519 signature. Installed PCs still use `builds.json` for A/B update
 To withdraw the ISO without changing available OS updates, validate
 `publish-index` with `--iso --withdraw --device "$DEVICE"` and redeploy the index.
 
+## Customer OTA feed
+
+`https://ota.awai.network/v1/pc/{device}/{incr}/builds.json` serves the
+isolated customer OTA index (`deploy/ota-feed/indexes/customer-indexes.json` and
+`deploy/ota-feed/src/customer-indexes.js`) as `application/json` with
+`Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. It supports
+`GET` and `HEAD` (other methods return HTTP 405 with `Allow: GET, HEAD`). Unlike
+the pilot feed, unknown devices, unpromoted `<incr>` values, query strings, and
+`/v1/pc/{device}/iso.json` fail closed with HTTP 404 (`{"error":"not-found"}`).
+
+Every customer offer is strictly separate from `indexes.json` / `src/indexes.js`
+so unpromoted pilot builds never leak to customers. Both the Worker test suite
+and `sign-publish.mts` `deploy-feed-worker --customer-change true` verify that
+every promoted target build is `8/8` `ship` in `ship-os-7735hs.json`, not in
+`UNSHIPPABLE` (`1796450140`–`1796450142`, `1796450144`), not in the rehearsal
+range (`1796450900`–`1796450999`), and carries a valid `release-2026-12`
+Ed25519-signed `awai_manifest`. Deploying a customer feed change requires
+`--customer-change true` and an explicit owner approval reference
+(`--approval`).
+
+### Promoted build: `1796450145` (`orca:item:1422#e24673`)
+
+- Approved on `orca:item:1422#e24673` (`2026-12-21T13:16 JST`) for `1796450145`
+  only (`ship-os` `8/8` `ship`, PR `#1342` `85aa32c7`, ZIP SHA-256
+  `c369078cd9f7d64b589daf3aae2c5657cbf26a1ee5291ac81b024e5e77523b5f`, size
+  `1318897820`, `ota-manifest.json` `3741393d...`, signature `9bc5eb83...`).
+- Source mappings:
+  - `Generic_x86_64/1796450143` -> `1796450145` (both root AVB rollback index
+    `5`, location `0`; verified via `updater-feed.py verify_ota` in PR `#1336`).
+  - `Generic_x86_64/1796450145` -> `[]` (HTTP 200 up-to-date response).
+  - `1796450144` (`UNSHIPPABLE`), `132`/`134`/`137`/`138` (unverified direct
+    jumps), and customer `iso.json` are excluded (HTTP 404).
+- The GitHub release `awai-meiji-7735hs-1796450145-os-ota` remains
+  `isPrerelease: true` so existing pilot `upload-release-asset` invariants and
+  asset URLs stay intact; the ZIP asset supports anonymous HTTP 302 -> 206 Range
+  downloads without authentication.
+
 ## ARM64 VM builds catalog
 
 `https://ota.awai.network/v1/vm/arm64/builds.json` serves the version-selectable
