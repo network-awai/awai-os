@@ -65,29 +65,35 @@ def main(argv: list[str]) -> int:
     app_src = here / "agent-access"
     app_dst = src / "packages/apps/AwaiAgentAccess"
     fw = src / "frameworks/base"
-    patch = here / "patches/frameworks-base-adb-ethernet.patch"
+    patches = [
+        here / "patches/frameworks-base-adb-ethernet.patch",
+        here / "patches/frameworks-base-agent-access-overlay.patch",
+    ]
 
     if not fw.is_dir():
         print("frameworks/base: no such project", file=sys.stderr)
         return 1
 
-    rev = subprocess.run(
-        ["git", "-C", str(fw), "apply", "--reverse", "--check", str(patch)],
-        capture_output=True,
-    )
-    if rev.returncode == 0:
-        fw_state = "applied"
-    else:
-        chk = subprocess.run(
-            ["git", "-C", str(fw), "apply", "--check", str(patch)],
+    patch_states: list[tuple[Path, str]] = []
+    for patch in patches:
+        rev = subprocess.run(
+            ["git", "-C", str(fw), "apply", "--reverse", "--check", str(patch)],
             capture_output=True,
         )
-        if chk.returncode == 0:
-            fw_state = "pending"
+        if rev.returncode == 0:
+            fw_state = "applied"
         else:
-            print(f"frameworks/base: {patch} does not apply; nothing changed", file=sys.stderr)
-            return 1
-    print(f"frameworks/base: frameworks-base-adb-ethernet.patch: {fw_state}")
+            chk = subprocess.run(
+                ["git", "-C", str(fw), "apply", "--check", str(patch)],
+                capture_output=True,
+            )
+            if chk.returncode == 0:
+                fw_state = "pending"
+            else:
+                print(f"frameworks/base: {patch} does not apply; nothing changed", file=sys.stderr)
+                return 1
+        print(f"frameworks/base: {patch.name}: {fw_state}")
+        patch_states.append((patch, fw_state))
 
     if app_dst.is_symlink():
         print(
@@ -111,11 +117,12 @@ def main(argv: list[str]) -> int:
     if check_only:
         return 0
 
-    if fw_state == "pending":
-        proc = subprocess.run(["git", "-C", str(fw), "apply", str(patch)])
-        if proc.returncode != 0:
-            return proc.returncode
-        print("frameworks/base: applied")
+    for patch, fw_state in patch_states:
+        if fw_state == "pending":
+            proc = subprocess.run(["git", "-C", str(fw), "apply", str(patch)])
+            if proc.returncode != 0:
+                return proc.returncode
+            print(f"frameworks/base: applied {patch.name}")
 
     if app_state == "pending":
         app_dst.parent.mkdir(parents=True, exist_ok=True)
