@@ -315,6 +315,32 @@ DIRECT_BOOT_CLUE=AwaiBootReport wrote report
     assert.equal((r as { state: string }).state, "failed", bad);
     assert.match((r as { summary: string }).summary, /param settle/, bad);
   }
+
+  // Optional poll param defaults to 60, passes through valid 10..120, and fails closed outside that range.
+  const defaultPoll = String(await main(["plan", "--kind", "vm-boot-test", ...params], { writer: w }));
+  await import("./fleet-ops.mts").then((m) => m.runOperation({
+    writer: w,
+    runner: (_program, input) => {
+      assert.equal((input.input as { poll?: number }).poll, 60);
+      return { ok: true, output: crashOut.replace(/UPDATER_CRASH=.*\n/, ""), log: "/home/gad/github/workspaces/claude/awai-fleet-ops/x.log" };
+    },
+    gate: gate([]),
+  }, defaultPoll, "vm only"));
+  const customPoll = String(await main(["plan", "--kind", "vm-boot-test", ...params, "--param", "poll=20"], { writer: w }));
+  await import("./fleet-ops.mts").then((m) => m.runOperation({
+    writer: w,
+    runner: (_program, input) => {
+      assert.equal((input.input as { poll?: number }).poll, 20);
+      return { ok: true, output: crashOut.replace(/UPDATER_CRASH=.*\n/, ""), log: "/home/gad/github/workspaces/claude/awai-fleet-ops/x.log" };
+    },
+    gate: gate([]),
+  }, customPoll, "vm only"));
+  for (const bad of ["5", "121", "abc"]) {
+    const op = String(await main(["plan", "--kind", "vm-boot-test", ...params, "--param", `poll=${bad}`], { writer: w }));
+    const r = await main(["run", "--operation", op, "--approval", "x"], { writer: w, runner: () => { throw new Error("must not run"); }, gate: gate([]) });
+    assert.equal((r as { state: string }).state, "failed", bad);
+    assert.match((r as { summary: string }).summary, /param poll/, bad);
+  }
 });
 
 test("VM_STEP UPDATER_CRASH catches NUL-delimited logd crashes and ignores raw dex pools (AWAI-4296)", async () => {
