@@ -10,7 +10,7 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   ADD_IMG_STEP, AVB_RELEASE_PUBLIC_KEY, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
-  STAGE_TARGET_FILES_STEP, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
+  STAGE_TARGET_FILES_STEP, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
 import { cli as guardCli } from "./run-guard.mts";
@@ -884,4 +884,76 @@ test("provider-host-build requires brokerSignerSha256 and provider-host suite in
   const javacStep = TEST_SUITES["provider-host"].steps[1].argv.join(" ");
   assert.ok(javacStep.includes("packages/awai-inference-broker/android/src/network/awai/inference/broker/SignerPinConfig.java"));
   assert.ok(javacStep.includes("android/provider-host/src/network/awai/providerhost/MurakumoBrokerBoundary.java"));
+});
+
+test("source-build-overlay accepts the 14 wagara RRO targets and stage-target-files installs overlayFiles", async () => {
+  const c = ctx();
+  const base = { lowerSource: "/home/gad/awai-desktop-e0b6e768/src", layerRoot: "/home/gad/github/workspaces/x/layer-wagara",
+    lowerLayers: "/home/gad/github/workspaces/a/upper", hide: "vendor/motorola", binds: ".awai-qa-inputs=/home/gad/github/workspaces/a/inputs" };
+  const valOk = await validate(c, "source-build-overlay", { ...base, targets: WAGARA_RRO_TARGETS }, { runId: "ov-wagara" });
+  assert.equal(valOk.decision, "allow-execute", valOk.reasons.join());
+  const valBad = await validate(c, "source-build-overlay", { ...base, targets: "AwaiWagaraIconOverlayEvil" }, { runId: "ov-wagara-bad" });
+  assert.equal(valBad.decision, "fail-closed-block");
+
+  const dir = mkdtempSync(path.join(tmpdir(), "wagara-ov-"));
+  const src = path.join(dir, "src");
+  mkdirSync(path.join(src, "build/soong"), { recursive: true });
+  writeFileSync(path.join(src, "build/soong/soong_ui.bash"), `#!/usr/bin/env python3
+import os, sys
+mods = ${JSON.stringify(WAGARA_RRO_MODULES)}
+assert sys.argv[3:] == mods, sys.argv
+out = os.environ["OUT_DIR"]
+for m in mods:
+    full = os.path.join(out, "target/product/Generic_x86_64/system/product/overlay", m + ".apk")
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    open(full, "w").write("apk:" + m)
+`);
+  chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
+  const ovRes = runStep(SOURCE_BUILD_OVERLAY_STEP, {
+    lowerSource: src, lowerLayers: [], layerRoot: path.join(dir, "l-wagara"), hide: [], binds: [],
+    product: "lineage_Generic_x86_64_awai_ab", variant: "user", jobs: 4, outDirName: "out_awai_ab",
+    targets: WAGARA_RRO_TARGETS, minFreeGiB: 0, stopBelowGiB: 0,
+  });
+  assert.equal(ovRes.ok, true, JSON.stringify(ovRes));
+  const artifacts = ovRes.artifacts as Record<string, { sha256: string }>;
+  assert.equal(Object.keys(artifacts).length, 14);
+  assert.equal(artifacts["AwaiWagaraIconOverlaySettings.apk"].sha256, hex("apk:AwaiWagaraIconOverlaySettings"));
+
+  const donor = path.join(dir, "donor");
+  mkdirSync(path.join(donor, "SYSTEM/product/overlay"), { recursive: true });
+  mkdirSync(path.join(donor, "META"), { recursive: true });
+  mkdirSync(path.join(donor, "IMAGES"), { recursive: true });
+  writeFileSync(path.join(donor, "IMAGES/boot.img"), "boot");
+  writeFileSync(path.join(donor, "META/misc_info.txt"), "x=1\n");
+  writeFileSync(path.join(donor, "META/filesystem_config.txt"), "system/product/overlay/Launcher3Overlay.apk 0 0 644 capabilities=0x0\n");
+  const ovApk = path.join(dir, "AwaiWagaraIconOverlaySettings.apk");
+  writeFileSync(ovApk, "ov-apk-bytes");
+  const staged = runStep(STAGE_TARGET_FILES_STEP, {
+    previousTree: donor, previousBootSha256: hex("boot"), tree: path.join(dir, "staged"),
+    overlayFiles: [
+      { entry: "SYSTEM/product/overlay/AwaiWagaraIconOverlaySettings.apk", source: ovApk, sha256: hex("ov-apk-bytes") },
+    ],
+  });
+  assert.equal(staged.ok, true, String(staged.error));
+  assert.deepEqual(staged.overlayInstalled, [
+    { entry: "SYSTEM/product/overlay/AwaiWagaraIconOverlaySettings.apk", existed: false, before: null, after: hex("ov-apk-bytes"), fsConfigAdded: true },
+  ]);
+  assert.equal(readFileSync(path.join(dir, "staged/SYSTEM/product/overlay/AwaiWagaraIconOverlaySettings.apk"), "utf8"), "ov-apk-bytes");
+  const fsCfg = readFileSync(path.join(dir, "staged/META/filesystem_config.txt"), "utf8").trim().split("\n");
+  assert.deepEqual(fsCfg, [
+    "system/product/overlay/Launcher3Overlay.apk 0 0 644 capabilities=0x0",
+    "system/product/overlay/AwaiWagaraIconOverlaySettings.apk 0 0 644 capabilities=0x0",
+  ]);
+  for (const badEntry of [
+    "SYSTEM/priv-app/AwaiWagaraIconOverlaySettings/AwaiWagaraIconOverlaySettings.apk",
+    "SYSTEM/product/overlay/../evil.apk",
+  ]) {
+    const badOv = await validate(c, "stage-target-files", {
+      previousTree: "/home/gad/github/workspaces/x/donor", previousBootSha256: "a".repeat(64),
+      tree: "/home/gad/github/workspaces/x/new-ov",
+      overlayFiles: JSON.stringify([{ entry: badEntry, source: "/home/gad/github/workspaces/x/a.apk", sha256: "b".repeat(64) }]),
+    }, { runId: `ov-bad-${badEntry.length}` });
+    assert.equal(badOv.decision, "fail-closed-block", badEntry);
+    assert.ok(badOv.reasons.includes("invalid-param:overlayFiles") || badOv.reasons.includes("dotdot:overlayFiles"), badOv.reasons.join());
+  }
 });
