@@ -860,3 +860,28 @@ for rel, body in [
   assert.equal(badEtc.decision, "fail-closed-block");
   assert.ok(badEtc.reasons.includes("invalid-param:etcFiles"), badEtc.reasons.join());
 });
+
+test("provider-host-build requires brokerSignerSha256 and provider-host suite includes broker pin sources", async () => {
+  const { TEST_SUITES } = await import("./build-recipes.mts");
+  const steps: RecipeStepRun[] = [];
+  const c = ctx({ runStep: (s) => { steps.push(s); return "built\n"; } });
+
+  const missing = await validate(c, "provider-host-build", {}, { runId: "ph-missing" });
+  assert.equal(missing.decision, "fail-closed-block");
+  assert.ok(missing.reasons.includes("missing-param:brokerSignerSha256"), missing.reasons.join());
+
+  const invalid = await validate(c, "provider-host-build", { brokerSignerSha256: "not-hex" }, { runId: "ph-bad" });
+  assert.equal(invalid.decision, "fail-closed-block");
+  assert.ok(invalid.reasons.includes("invalid-param:brokerSignerSha256"), invalid.reasons.join());
+
+  const pin = "a".repeat(64);
+  const ok = await validate(c, "provider-host-build", { brokerSignerSha256: pin }, { runId: "ph-ok" });
+  assert.equal(ok.decision, "allow-execute", ok.reasons.join());
+  const run = await execute(c, ok.runId, ok.receipt, "AWAI-4591");
+  assert.equal(run.state, "done");
+  assert.deepEqual(steps[0].argv, ["python3", "android/provider-host/build.py", "--broker-signer-sha256", pin]);
+
+  const javacStep = TEST_SUITES["provider-host"].steps[1].argv.join(" ");
+  assert.ok(javacStep.includes("packages/awai-inference-broker/android/src/network/awai/inference/broker/SignerPinConfig.java"));
+  assert.ok(javacStep.includes("android/provider-host/src/network/awai/providerhost/MurakumoBrokerBoundary.java"));
+});

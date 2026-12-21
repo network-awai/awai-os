@@ -62,26 +62,15 @@ widened or changed. No private key or keystore identifier is stored in either co
 ## Build and checks
 
 ```bash
-node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action provider-host-build
-node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
-# javac + java HostAdapterTest, the two contract unittests, then the four nbb host tests in dapps/sanka
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate \
+  --action provider-host-build \
+  --param brokerSignerSha256=<64-hex-current-broker-cert>
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute \
+  --run RUN_ID --receipt RECEIPT --approval REF
+# Compiles broker + provider-host Java sources and runs HostAdapterTest, both contract unittests,
+# and the four nbb host tests (host, bridge, provider, adapter) in dapps/sanka:
 node android/desktop/pc-ab-device/osdk/build-ops.mts function run-tests \
   --param suite=provider-host
-# Direct local equivalents used for the boundary-pin evidence run:
-python3 android/provider-host/build.py --broker-signer-sha256 <64-hex-current-broker-cert>
-mkdir -p .agent-output/provider-host/test-classes
-javac --release 8 -encoding UTF-8 -d .agent-output/provider-host/test-classes \
-  packages/awai-inference-broker/android/src/network/awai/inference/broker/{BrokerJson,BrokerTrustState,CallerIdentity,InferenceError,InferenceErrorCode,InferenceOperation,InferenceRequest,InferenceResponse,SignerPinConfig,SigningCertValidator}.java \
-  android/provider-host/src/network/awai/providerhost/{ProviderHostConfig,ProviderHostPorts,ProviderMailboxTransport,MurakumoBrokerBoundary,MurakumoLocalInference}.java \
-  android/provider-host/test/HostAdapterTest.java
-java -cp .agent-output/provider-host/test-classes network.awai.providerhost.HostAdapterTest
-python3 -m unittest -v android/provider-host/test/contract_test.py
-python3 -m unittest -v dapps/sanka/test/android_bridge_contract_test.py
-cd dapps/sanka
-nbb -cp src:host:test/host test/host/host_test.cljs
-nbb -cp src:host:test/host test/host/bridge_test.cljs
-nbb -cp src:host:test/host test/host/provider_test.cljs
-nbb -cp src:host:test/host test/host/adapter_test.cljs
 ```
 
 The build script uses installed SDK build tools and signs a debug APK under

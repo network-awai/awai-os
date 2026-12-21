@@ -58,9 +58,10 @@ export const RECIPES: Record<string, Recipe> = {
     replaces: ["cd android/client && clojure -M:build"],
   },
   "provider-host-build": {
-    kind: "action", stage: "app", params: {},
-    steps: [{ argv: ["python3", "android/provider-host/build.py"] }],
-    replaces: ["python3 android/provider-host/build.py"],
+    kind: "action", stage: "app",
+    params: { brokerSignerSha256: sha("current network.awai.inference.broker certificate SHA-256") },
+    steps: [{ argv: ["python3", "android/provider-host/build.py", "--broker-signer-sha256", "{brokerSignerSha256}"] }],
+    replaces: ["python3 android/provider-host/build.py --broker-signer-sha256 <64-hex-current-broker-cert>"],
   },
   "sanka-build": {
     kind: "action", stage: "app", params: {},
@@ -279,7 +280,8 @@ export const TEST_SUITES: Record<string, { params?: Record<string, RecipeParam>;
   "provider-host": { steps: [
     { argv: ["mkdir", "-p", ".agent-output/provider-host/test-classes"] },
     { argv: ["javac", "--release", "8", "-encoding", "UTF-8", "-d", ".agent-output/provider-host/test-classes",
-      ...["ProviderHostConfig", "ProviderHostPorts", "ProviderMailboxTransport", "MurakumoLocalInference"].map((c) => `android/provider-host/src/network/awai/providerhost/${c}.java`),
+      ...["BrokerJson", "BrokerTrustState", "CallerIdentity", "InferenceError", "InferenceErrorCode", "InferenceOperation", "InferenceRequest", "InferenceResponse", "SignerPinConfig", "SigningCertValidator"].map((c) => `packages/awai-inference-broker/android/src/network/awai/inference/broker/${c}.java`),
+      ...["ProviderHostConfig", "ProviderHostPorts", "ProviderMailboxTransport", "MurakumoBrokerBoundary", "MurakumoLocalInference"].map((c) => `android/provider-host/src/network/awai/providerhost/${c}.java`),
       "android/provider-host/test/HostAdapterTest.java"] },
     { argv: ["java", "-cp", ".agent-output/provider-host/test-classes", "network.awai.providerhost.HostAdapterTest"] },
     { argv: ["python3", "-m", "unittest", "-v", "android/provider-host/test/contract_test.py"] },
