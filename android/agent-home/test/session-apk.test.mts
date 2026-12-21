@@ -117,7 +117,7 @@ test("a declared ABI with only a wrapper cannot provide local inference",()=>{
       mkdirSync(join(dir,folder),{recursive:true});
       const wrapper=folder+"/libmurakumo_app_lib.so";
       writeFileSync(join(dir,wrapper),"wrapper");
-      execFileSync("zip",["-q",abi+".apk",wrapper],{cwd:dir});
+      execFileSync("python3",["-m","zipfile","-c",abi+".apk",wrapper],{cwd:dir});
       assert.deepEqual(modelEngineIssues(join(dir,abi+".apk")),["model-engine-mismatch"]);
     }
   } finally { rmSync(dir,{recursive:true,force:true}); }
