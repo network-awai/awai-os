@@ -1429,8 +1429,15 @@ export const adbPort: DevicePort = {
         leaseServiceRunning: false, leaseActive: false, mdnsConnectPresent: false, mdnsPairingPresent: false, detail: "endpoint",
       };
     }
+    let shellOk = false;
     const sh = (...args: string[]) => {
-      try { return adb(["-s", endpoint, "shell", ...args]); } catch { return ""; }
+      try {
+        const out = adb(["-s", endpoint, "shell", ...args]);
+        shellOk = true;
+        return out;
+      } catch {
+        return "";
+      }
     };
     const pmPath = sh("pm", "path", AGENT_ACCESS_PACKAGE);
     const pkgDump = sh("dumpsys", "package", AGENT_ACCESS_PACKAGE);
@@ -1443,6 +1450,14 @@ export const adbPort: DevicePort = {
     const mdns = adbPort.mdnsServices();
     const mdnsConnectPresent = mdnsSeesDevice(mdns, serialSha256);
     const mdnsPairingPresent = Boolean(mdnsPairingEndpoint(mdns, serialSha256));
+    if (!shellOk) {
+      return {
+        ok: false, installed: false, hasAgentAccessActivity: false, hasLeaseOverlayService: false, hasLeaseReceiver: false,
+        settingsTileResolves: false, grantedPermissions: {}, adbWifiEnabled: "unknown", developmentSettingsEnabled: "unknown",
+        leaseServiceRunning: false, leaseActive: false, leaseNotificationPresent: false,
+        mdnsConnectPresent, mdnsPairingPresent, detail: "adb-shell-unreachable",
+      };
+    }
     return {
       ok: true,
       ...pkg,
@@ -2752,13 +2767,16 @@ export function verifyAgentAccessLeaseWindow(
       if (afterMdnsConnect || !disconnectedDuringStop) {
         try {
           const probe = port.agentAccessState(endpoint, serialSha256);
-          if (probe.ok) {
+          const probeReachable = probe.ok && (probe.installed || probe.adbWifiEnabled !== "unknown");
+          if (probeReachable) {
             afterStopReachable = true;
             afterStop = probe;
             afterMdnsConnect = probe.mdnsConnectPresent;
             afterMdnsPairing = probe.mdnsPairingPresent;
           } else {
             afterStopReachable = false;
+            afterMdnsConnect = probe.mdnsConnectPresent;
+            afterMdnsPairing = probe.mdnsPairingPresent;
           }
         } catch {
           afterStopReachable = false;
