@@ -10,7 +10,7 @@ import { test } from "node:test";
 import {
   CONTROL_PATH_KINDS, DEVICE_ACTION_NAMES, DEVICE_FUNCTION_NAMES, HUMAN_STEP_SIGNALS, RELOCATE_DONE_STEP,
   UPDATER_CHECK_WORKER, UPDATER_PLATFORM_CERT_SHA256, computeOtaWindow, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, updaterServiceForeground, deviceState, execute, factsOf, humanNext,
-  isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAapt2Badging, parseAccessibilityBinding, parseAgentAccessPackage, parseAgentAccessUi, parseApksignerCerts, parseDfKib, parseInstalledUpdaterPackage, parseJobDurationMs, parseLeaseOverlayDump, parsePackagePermissionAudit, parseRedactedHierarchySummary, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, summarizeUpdaterUi, updaterInstall, updaterReboot, updaterUiStep, verifyAgentAccessPairing, verifyUpdaterLedger, workDelayed, cli as deviceOpsCli, type AgentAccessState, type InstalledUpdaterInfo, type LocalApkInfo, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
+  findWifiConsentAllowButton, hasAgentAccessLeaseNotification, isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAapt2Badging, parseAccessibilityBinding, parseAgentAccessPackage, parseAgentAccessUi, parseApksignerCerts, parseDfKib, parseInstalledUpdaterPackage, parseJobDurationMs, parseLeaseOverlayBar, parseLeaseOverlayDump, parsePackagePermissionAudit, parseRedactedHierarchySummary, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, summarizeUpdaterUi, updaterInstall, updaterReboot, updaterUiStep, verifyAgentAccessLeaseWindow, verifyAgentAccessPairing, verifyUpdaterLedger, workDelayed, cli as deviceOpsCli, type AgentAccessState, type InstalledUpdaterInfo, type LocalApkInfo, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
 } from "./device-ops.mts";
 import { FleetError, Journal, PXE_PROGRAM, act, main as fleetMain, runOperation, type Gate, type HostRunner, type Writer } from "./fleet-ops.mts";
@@ -1501,4 +1501,180 @@ test("screen-nav-state parsers enforce ADR-0093 redaction and capture binding an
   const w = await setup({ "wifi-adb": "confirmed" });
   const out = await deviceOpsCli(["function", "screen-nav-state", "--device", DEVICE], { writer: w, runner: pxeRunner([]), port: port([]), now: () => at(1) });
   assert.equal((out as { ok: boolean }).ok, true);
+});
+
+test("verify-agent-access-lease-window: owner-approval gate, extended lease parsers, and redaction (ADR-0093)", async () => {
+  // Extended lease dump fields
+  assert.deepEqual(
+    parseLeaseOverlayDump("ServiceRecord{1 u0 network.awai.agentaccess/.LeaseOverlayService}\nschema=awai.agent-lease-readback.v1\nleaseActive=true\nremainingMs=1790000\nlastEndReason=none\noverlay=shown\nconsentVisible=false\ncanDrawOverlays=true\nwirelessDebugging=1\n"),
+    { serviceRunning: true, leaseActive: true, overlayState: "shown", wirelessDebugging: true, remainingMs: 1790000, lastEndReason: "none", consentVisible: false, canDrawOverlays: true },
+  );
+  assert.equal(hasAgentAccessLeaseNotification("NotificationRecord(0x1: pkg=network.awai.agentaccess user=0 id=4477 channel=agent_lease)"), true);
+  assert.equal(hasAgentAccessLeaseNotification("NotificationRecord(0x2: pkg=org.lineageos.updater id=4477 channel=agent_lease)"), false);
+  assert.deepEqual(
+    parseLeaseOverlayBar([
+      { text: "Agent access is on · Ends in 30 min", desc: "", x: 500, y: 20 },
+      { text: "Stop", desc: "", x: 1800, y: 20 },
+      { text: "PrivateHomeIcon", desc: "", x: 200, y: 500 },
+    ]),
+    { barPresent: true, stopButton: { x: 1800, y: 20 } },
+  );
+  assert.equal(JSON.stringify(parseLeaseOverlayBar([{ text: "エージェントのアクセス オン", desc: "", x: 100, y: 20 }, { text: "停止", desc: "", x: 900, y: 20 }, { text: "Secret", desc: "", x: 1, y: 1 }])).includes("Secret"), false);
+  assert.deepEqual(
+    findWifiConsentAllowButton([{ text: "Allow wireless debugging on this network?", desc: "", x: 500, y: 300 }, { text: "Allow", desc: "", x: 700, y: 500 }]),
+    { x: 700, y: 500 },
+  );
+  assert.equal(
+    findWifiConsentAllowButton([{ text: "Agent access", desc: "", x: 100, y: 50 }, { text: "wireless debugging", desc: "", x: 100, y: 100 }, { text: "Allow", desc: "", x: 700, y: 500 }]),
+    undefined,
+  );
+
+  // Fail-closed validation checks
+  const w = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+  const f = factsOf(w, DEVICE);
+  assert.ok(validateAction("verify-agent-access-lease-window", "lw-noflag", f, at(1), "VALIDATE_ONLY").reasons.includes("allow-lease-window-required"));
+  assert.ok(validateAction("verify-agent-access-lease-window", "lw-false", f, at(1), "VALIDATE_ONLY", undefined, { allowLeaseWindow: false, approvalRef: "ref" }).reasons.includes("allow-lease-window-required"));
+  assert.ok(validateAction("verify-agent-access-lease-window", "lw-noappr", f, at(1), "VALIDATE_ONLY", undefined, { allowLeaseWindow: true }).reasons.includes("owner-approval-ref-required"));
+  assert.ok(validateAction("verify-agent-access-pairing", "aa-badp", f, at(1), "VALIDATE_ONLY", undefined, { allowLeaseWindow: true }).reasons.includes("lease-window-params-not-allowed"));
+  const locked = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_LOCKED" });
+  assert.ok(validateAction("verify-agent-access-lease-window", "lw-lock", factsOf(locked, DEVICE), at(1), "VALIDATE_ONLY", undefined, { allowLeaseWindow: true, approvalRef: "ref" }).reasons.includes("user-not-unlocked:RUNNING_LOCKED"));
+  const okV = validateAction("verify-agent-access-lease-window", "lw-ok", f, at(1), "VALIDATE_ONLY", undefined, { allowLeaseWindow: true, approvalRef: "orca:item:1328#test" });
+  assert.equal(okV.decision, "allow-validate-only");
+  assert.equal(okV.requiresOwner, true);
+  assert.deepEqual(okV.humanSteps.map((s) => s.stepId), ["lw-ok.restore-wifi-adb-after-revoke"]);
+
+  // Approval mismatch at execute is refused
+  const ctxMismatch = { writer: w, runner: pxeRunner([]), port: port([]), now: () => at(1), sleep: () => {} };
+  const vM = await validate(ctxMismatch, "verify-agent-access-lease-window", DEVICE, { runId: "lw-mismatch", params: { allowLeaseWindow: true, approvalRef: "appr-A" } });
+  await assert.rejects(execute(ctxMismatch, "lw-mismatch", vM.receipt, "appr-B"), /approval-ref-mismatch/);
+
+  // Happy path EN & JA with overlay bar Stop + wifi-adb revoke disconnect, strict ADR-0093 redaction
+  for (const locale of ["en", "ja"] as const) {
+    const code = "847291";
+    const ip = "192.0.2.77";
+    let screen: "home" | "consent" | "dialog" = "home";
+    let leaseActive = false;
+    let wifiOn = true;
+    let pairing = false;
+    const taps: string[] = [];
+    const wRun = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+    const fakePort: DevicePort = {
+      ...port([]),
+      windowState: () => ({ ok: true, keyguardShowing: false, screenOn: true, detail: "keyguard false screen true" }),
+      agentAccessOpen: () => { screen = "consent"; if (leaseActive) pairing = true; return { ok: true, detail: "open" }; },
+      home: () => { screen = "home"; pairing = false; },
+      back: () => { screen = "home"; pairing = false; },
+      sleep: () => {},
+      tap: (_e, x, y) => {
+        taps.push(`${x},${y}`);
+        if (x === 800 && y === 400) {
+          if (locale === "ja") { screen = "dialog"; } else { leaseActive = true; pairing = true; }
+        } else if (x === 700 && y === 500) {
+          screen = "consent"; leaseActive = true; pairing = true;
+        } else if (x === 200 && y === 400) {
+          screen = "home"; pairing = false;
+        } else if (x === 1800 && y === 20) {
+          leaseActive = false; pairing = false; wifiOn = false;
+          throw new Error("device offline after revoke");
+        }
+      },
+      mdnsServices: () => [
+        ...(wifiOn ? [`adb-${SERIAL}-c _adb-tls-connect._tcp. ${ip}:46395`] : []),
+        ...(pairing ? [`adb-${SERIAL}-p _adb-tls-pairing._tcp. ${ip}:41234`] : []),
+      ],
+      agentAccessState: () => {
+        if (!wifiOn) throw new Error("device offline");
+        return {
+          ok: true, installed: true, hasAgentAccessActivity: true, hasLeaseOverlayService: true, hasLeaseReceiver: true,
+          settingsTileResolves: true, grantedPermissions: { POST_NOTIFICATIONS: true }, adbWifiEnabled: wifiOn,
+          developmentSettingsEnabled: true, leaseServiceRunning: leaseActive, leaseActive,
+          overlayState: leaseActive ? (screen === "consent" ? "hidden-consent-visible" : "shown") : "removed",
+          remainingMs: leaseActive ? 1795000 : 0, consentVisible: screen === "consent", canDrawOverlays: true,
+          leaseNotificationPresent: leaseActive, mdnsConnectPresent: wifiOn, mdnsPairingPresent: pairing, detail: "ok",
+        };
+      },
+      uiNodes: (): UiNode[] => {
+        if (screen === "dialog") return [{ text: "ワイヤレスデバッグを許可しますか？", desc: "", x: 500, y: 300 }, { text: "許可", desc: "", x: 700, y: 500 }];
+        if (screen === "home") {
+          return leaseActive
+            ? [{ text: locale === "en" ? "Agent access is on · Ends in 30 min" : "エージェントのアクセス オン · あと 30 分で終了", desc: "", x: 500, y: 20 }, { text: locale === "en" ? "Stop" : "停止", desc: "", x: 1800, y: 20 }]
+            : [{ text: "Home", desc: "", x: 100, y: 100 }];
+        }
+        return locale === "en" ? [
+          { text: "Agent access", desc: "", x: 100, y: 50 },
+          { text: leaseActive ? "On. Agents can pair with the code below.\nEnds in 30 min" : "On, with no time limit. Press Turn on to start a 30-minute session and show a pairing code.", desc: "", x: 100, y: 120 },
+          ...(leaseActive ? [{ text: "Pairing code", desc: "", x: 100, y: 180 }, { text: code, desc: "", x: 100, y: 240 }, { text: `Pairing address: ${ip}:41234\nConnect address: ${ip}:46395\n\nadb pair ${ip}:41234 ${code}\nadb connect ${ip}:46395`, desc: "", x: 100, y: 320 }] : []),
+          { text: "Close", desc: "", x: 200, y: 400 },
+          { text: "Turn off and forget agents", desc: "", x: 400, y: 400 },
+          { text: "Turn on", desc: "", x: 800, y: 400 },
+        ] : [
+          { text: "エージェントのアクセス", desc: "", x: 100, y: 50 },
+          { text: leaseActive ? "オン。下のコードでエージェントをペア設定できます。\nあと 30 分で終了" : "オン (時間制限なし)。オンにする を押すと 30 分のアクセスを始めて、ペア設定コードを表示します。", desc: "", x: 100, y: 120 },
+          ...(leaseActive ? [{ text: "ペア設定コード", desc: "", x: 100, y: 180 }, { text: code, desc: "", x: 100, y: 240 }, { text: `ペア設定のアドレス: ${ip}:41234\n接続のアドレス: ${ip}:46395\n\nadb pair ${ip}:41234 ${code}\nadb connect ${ip}:46395`, desc: "", x: 100, y: 320 }] : []),
+          { text: "閉じる", desc: "", x: 200, y: 400 },
+          { text: "オフにしてエージェントを削除", desc: "", x: 400, y: 400 },
+          { text: "オンにする", desc: "", x: 800, y: 400 },
+        ];
+      },
+    };
+    const ctx = { writer: wRun, runner: pxeRunner([]), port: fakePort, now: () => at(1), sleep: () => {} };
+    const v = await validate(ctx, "verify-agent-access-lease-window", DEVICE, { runId: `lw-${locale}`, params: { allowLeaseWindow: true, approvalRef: "orca:item:1328#test", stopAfterVerify: true } });
+    assert.equal(v.decision, "allow-validate-only", locale);
+    const ex = await execute(ctx, `lw-${locale}`, v.receipt, "orca:item:1328#test");
+    assert.equal(ex.state, "done", `${locale}: ${ex.summary}`);
+    assert.equal(deviceState(wRun, DEVICE).controlPaths.find((c) => c.kind === "wifi-adb")?.availability, "unavailable", locale);
+    assert.ok(taps.includes("1800,20"), locale);
+    const journalText = readFileSync(wRun.journal.file, "utf8");
+    for (const secret of [code, ip, "41234", SERIAL]) {
+      assert.equal(JSON.stringify(ex).includes(secret), false, `${locale} result leaked ${secret}`);
+      assert.equal(journalText.includes(secret), false, `${locale} journal leaked ${secret}`);
+    }
+  }
+
+  // canDrawOverlays=false falls back to ongoing notification + Turn off and forget agents with reachable post-stop readback
+  {
+    const code = "593827";
+    const ip = "192.0.2.88";
+    let screen: "home" | "consent" = "home";
+    let leaseActive = false;
+    let adbWifi = true;
+    let pairing = false;
+    let lastEndReason = "none";
+    const fakePort: DevicePort = {
+      ...port([]),
+      windowState: () => ({ ok: true, keyguardShowing: false, screenOn: true, detail: "ok" }),
+      agentAccessOpen: () => { screen = "consent"; if (leaseActive) pairing = true; return { ok: true, detail: "open" }; },
+      home: () => { screen = "home"; pairing = false; },
+      back: () => { screen = "home"; pairing = false; },
+      sleep: () => {},
+      tap: (_e, x, y) => {
+        if (x === 800 && y === 400) { leaseActive = true; pairing = true; lastEndReason = "none"; }
+        else if (x === 200 && y === 400) { screen = "home"; pairing = false; }
+        else if (x === 400 && y === 400) { leaseActive = false; pairing = false; adbWifi = false; lastEndReason = "turned-off"; }
+      },
+      mdnsServices: () => [...(pairing ? [`adb-${SERIAL}-p _adb-tls-pairing._tcp. ${ip}:42000`] : [])],
+      agentAccessState: () => ({
+        ok: true, installed: true, hasAgentAccessActivity: true, hasLeaseOverlayService: true, hasLeaseReceiver: true,
+        settingsTileResolves: true, grantedPermissions: { POST_NOTIFICATIONS: true }, adbWifiEnabled: adbWifi,
+        developmentSettingsEnabled: true, leaseServiceRunning: leaseActive, leaseActive,
+        overlayState: leaseActive ? "unavailable-no-overlay-permission" : "removed",
+        lastEndReason, consentVisible: screen === "consent", canDrawOverlays: false,
+        leaseNotificationPresent: leaseActive, mdnsConnectPresent: false, mdnsPairingPresent: pairing, detail: "ok",
+      }),
+      uiNodes: (): UiNode[] => screen === "home" ? [{ text: "Home", desc: "", x: 100, y: 100 }] : [
+        { text: "Agent access", desc: "", x: 100, y: 50 },
+        { text: leaseActive ? "On. Agents can pair with the code below.\nEnds in 30 min" : "On, with no time limit. Press Turn on to start a 30-minute session and show a pairing code.", desc: "", x: 100, y: 120 },
+        ...(leaseActive ? [{ text: "Pairing code", desc: "", x: 100, y: 180 }, { text: code, desc: "", x: 100, y: 240 }, { text: `Pairing address: ${ip}:42000\nadb pair ${ip}:42000 ${code}`, desc: "", x: 100, y: 320 }] : []),
+        { text: "Close", desc: "", x: 200, y: 400 },
+        { text: "Turn off and forget agents", desc: "", x: 400, y: 400 },
+        { text: "Turn on", desc: "", x: 800, y: 400 },
+      ],
+    };
+    const r = verifyAgentAccessLeaseWindow(fakePort, `${ip}:46395`, f, "lw-nonoverlay", { stopAfterVerify: true, settleMs: 0, pollMs: 0, polls: 3, stopPolls: 1 });
+    assert.equal(r.ok, true, r.summary);
+    assert.match(r.summary, /method=agent-access-turn-off/);
+    assert.match(r.summary, /lastEnd=turned-off/);
+    assert.equal(JSON.stringify(r).includes(code), false);
+    assert.equal(JSON.stringify(r).includes(ip), false);
+  }
 });

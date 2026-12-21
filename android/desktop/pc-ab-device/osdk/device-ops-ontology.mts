@@ -40,6 +40,7 @@ export const DEVICE_ACTION_NAMES = [
   "updater-install",
   "updater-reboot",
   "verify-agent-access-pairing",
+  "verify-agent-access-lease-window",
   "install-updater-apk",
   "uninstall-updater-update",
 ];
