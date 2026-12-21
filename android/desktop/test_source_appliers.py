@@ -594,6 +594,7 @@ class PcAbDeviceAppliersTest(unittest.TestCase):
             p / "virtio-common-awai-pc-gpu-sysfs.patch",
             p / "virtio-common-awai-apps.patch",
             p / "virtio-common-awai-userdata-grow.patch",
+            p / "virtio-common-awai-wagara-icon-overlays.patch",
             p / fstab_patch_name,
         ]
         init_git_repo(root / "device/virt/virtio-common", virtio_base_patches)
@@ -632,6 +633,9 @@ class PcAbDeviceAppliersTest(unittest.TestCase):
                 fstab = (tree / "device/virt/virtio-common/configs/fstab/fstab.virtio-common").read_text(encoding="utf-8")
                 self.assertIn("wait,latemount", fstab)
                 self.assertIn("checkpoint=block", fstab)
+                device_common = (tree / "device/virt/virtio-common/device-common.mk").read_text(encoding="utf-8")
+                self.assertIn("include $(COMMON_PATH)/wagara-icon-overlays/wagara-icon-overlays.mk", device_common)
+                self.assertTrue((tree / "device/virt/virtio-common/wagara-icon-overlays/wagara-icon-overlays.mk").is_file())
 
                 # Second run is idempotent
                 again = subprocess.run([sys.executable, str(script), str(tree)], capture_output=True, text=True)

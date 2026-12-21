@@ -88,6 +88,26 @@ export const RE = {
 export const APK_ENTRY = /^(SYSTEM(?:\/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)\/(app|priv-app)\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.apk$/;
 /** An etc XML entry of a target-files tree that stage-target-files may install or replace. */
 export const ETC_ENTRY = /^(SYSTEM(?:\/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)\/etc\/(permissions|sysconfig|default-permissions)\/[A-Za-z0-9._-]+\.xml$/;
+/** An RRO overlay APK entry of a target-files tree that stage-target-files may install or replace. */
+export const OVERLAY_ENTRY = /^(SYSTEM\/product|PRODUCT|VENDOR)\/overlay\/[A-Za-z0-9._-]+\.apk$/;
+/** AWAI-3595: the 14 wagara mon launcher icon RRO modules for incremental RC 146+ builds. */
+export const WAGARA_RRO_MODULES = [
+  "AwaiWagaraIconOverlayAperture",
+  "AwaiWagaraIconOverlayContacts",
+  "AwaiWagaraIconOverlayDeskClock",
+  "AwaiWagaraIconOverlayDialer",
+  "AwaiWagaraIconOverlayDocumentsUI",
+  "AwaiWagaraIconOverlayEtar",
+  "AwaiWagaraIconOverlayExactCalculator",
+  "AwaiWagaraIconOverlayGlimpse",
+  "AwaiWagaraIconOverlayJelly",
+  "AwaiWagaraIconOverlayMessaging",
+  "AwaiWagaraIconOverlayRecorder",
+  "AwaiWagaraIconOverlaySettings",
+  "AwaiWagaraIconOverlayTwelve",
+  "AwaiWagaraIconOverlayUpdater",
+] as const;
+export const WAGARA_RRO_TARGETS = WAGARA_RRO_MODULES.join(" ");
 /** Values that may never be an Action parameter: key material, vault paths, raw block devices. */
 /** A signing argument (release builds with a keystore are signing Actions, not build recipes). */
 const KEY_ARG = /^--?(keystore|ks|ks-key-alias|key|key-alias|storepass|keypass|store-pass(word)?|key-pass(word)?|sign|signing)(=|$)/i;
@@ -190,6 +210,7 @@ ALLOWED_TARGETS = (
     "target-files-package otatools",
     "Updater sysconfig_awai_updater",
     "AwaiAgentAccess privapp_allowlist_network.awai.agentaccess.xml hiddenapi_allowlist_network.awai.agentaccess.xml default-permissions_network.awai.agentaccess.xml",
+    "${WAGARA_RRO_TARGETS}",
 )
 def rel_ok(r):
     return isinstance(r, str) and re.fullmatch(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*", r) and not {".", ".."} & set(r.split("/"))
@@ -367,6 +388,34 @@ try:
         out["artifacts"] = artifacts
         if missing:
             out.update({"ok": False, "error": "missing built AwaiAgentAccess artifacts: " + ", ".join(missing)})
+    elif rc == 0 and targets_str == "${WAGARA_RRO_TARGETS}":
+        out_dir = os.path.join(root, "out")
+        os.makedirs(out_dir, exist_ok=True)
+        artifacts = {}
+        missing = []
+        gad = None if allow_any else __import__("pwd").getpwnam("gad")
+        for mod in targets:
+            name = mod + ".apk"
+            candidates = (
+                sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/system/product/overlay/" + name)))
+                + sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/product/overlay/" + name)))
+                + sorted(glob.glob(os.path.join(merged, a["outDirName"], "soong/.intermediates/**/AwaiWagaraIconOverlay*/android_common/" + name), recursive=True))
+            )
+            matches = [p for p in candidates if os.path.basename(p) == name and os.path.isfile(p)]
+            if not matches:
+                missing.append(name)
+                continue
+            dst_path = os.path.join(out_dir, name)
+            shutil.copyfile(matches[0], dst_path)
+            os.chmod(dst_path, 0o644)
+            if gad:
+                os.chown(dst_path, gad.pw_uid, gad.pw_gid)
+            artifacts[name] = {"path": dst_path, "sha256": sha256_file(dst_path), "bytes": os.path.getsize(dst_path)}
+        if gad:
+            os.chown(out_dir, gad.pw_uid, gad.pw_gid)
+        out["artifacts"] = artifacts
+        if missing:
+            out.update({"ok": False, "error": "missing built wagara RRO artifacts: " + ", ".join(missing)})
     else:
         found = sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/obj/PACKAGING/target_files_intermediates/" + product + "-target_files*.zip")), key=os.path.getmtime)
         if rc == 0 and found:
@@ -392,6 +441,7 @@ export const STAGE_TARGET_FILES_STEP = PRELUDE_PY + String.raw`
 import stat
 ENTRY = r"(SYSTEM(?:/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)/(app|priv-app)/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.apk"
 ETC_ENTRY = r"(SYSTEM(?:/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)/etc/(permissions|sysconfig|default-permissions)/[A-Za-z0-9._-]+\.xml"
+OVERLAY_ENTRY = r"(SYSTEM/product|PRODUCT|VENDOR)/overlay/[A-Za-z0-9._-]+\.apk"
 PROP_KEY = r"ro\.([a-z_]+\.)?build\.(version\.incremental|fingerprint|description|display\.id|date\.utc)"
 PRESERVED_IMAGES = ("boot.img", "vendor_boot.img", "super_empty.img", "unsparse_super_empty.img")
 try:
@@ -416,6 +466,12 @@ try:
             raise ValueError("invalid etcFile " + str(e.get("entry")))
         if sha256_file(host_path(e["source"], "etcFile source")) != e["sha256"]:
             raise ValueError("etcFile digest mismatch: " + e["entry"])
+    overlay_files = a.get("overlayFiles", [])
+    for o in overlay_files:
+        if not re.fullmatch(OVERLAY_ENTRY, o["entry"]) or not re.fullmatch(r"[0-9a-f]{64}", o["sha256"]):
+            raise ValueError("invalid overlayFile " + str(o.get("entry")))
+        if sha256_file(host_path(o["source"], "overlayFile source")) != o["sha256"]:
+            raise ValueError("overlayFile digest mismatch: " + o["entry"])
     images_preserved = []
     if has_tree:
         prev_tree = host_path(a["previousTree"], "previousTree")
@@ -514,6 +570,32 @@ try:
                 open(fs_config_path, "w", encoding="utf-8").write(content)
                 added = True
         etc_installed.append({"entry": e["entry"], "existed": existed, "before": before, "after": e["sha256"], "fsConfigAdded": added})
+    overlay_installed = []
+    for o in overlay_files:
+        dst = os.path.join(tree, o["entry"])
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        existed = os.path.lexists(dst)
+        before = sha256_file(dst) if os.path.isfile(dst) else None
+        if existed:
+            os.unlink(dst)
+        shutil.copyfile(o["source"], dst)
+        os.chmod(dst, 0o644)
+        if sha256_file(dst) != o["sha256"]:
+            raise ValueError("overlayFile copy digest mismatch: " + o["entry"])
+        head, tail = o["entry"].split("/", 1)
+        fs_path = head.lower() + "/" + tail
+        cfg_rel = "META/vendor_filesystem_config.txt" if head == "VENDOR" else "META/filesystem_config.txt"
+        cfg_path = os.path.join(tree, cfg_rel)
+        added = False
+        if os.path.isfile(cfg_path):
+            content = open(cfg_path, encoding="utf-8").read()
+            if not any(line.startswith(fs_path + " ") for line in content.splitlines()):
+                if content and not content.endswith("\n"):
+                    content += "\n"
+                content += fs_path + " 0 0 644 capabilities=0x0\n"
+                open(cfg_path, "w", encoding="utf-8").write(content)
+                added = True
+        overlay_installed.append({"entry": o["entry"], "existed": existed, "before": before, "after": o["sha256"], "fsConfigAdded": added})
     incremental = None
     if a.get("incremental"):
         new = a["incremental"]
@@ -578,7 +660,7 @@ try:
                 os.lchown(p, gad.pw_uid, gad.pw_gid)
                 if not os.path.islink(p):
                     os.chmod(p, (os.lstat(p).st_mode & 0o7777) | 0o600)
-    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "symlinks": symlinks, "imagesPreserved": images_preserved, "imagesDropped": images_dropped, "replaced": replaced, "etcInstalled": etc_installed, "incremental": incremental})
+    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "symlinks": symlinks, "imagesPreserved": images_preserved, "imagesDropped": images_dropped, "replaced": replaced, "etcInstalled": etc_installed, "overlayInstalled": overlay_installed, "incremental": incremental})
 except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
@@ -1071,7 +1153,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
       targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
-      targets: { re: /^(target-files-package otatools|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\.awai\.agentaccess\.xml hiddenapi_allowlist_network\.awai\.agentaccess\.xml default-permissions_network\.awai\.agentaccess\.xml)$/, default: "target-files-package otatools", doc: "allowlisted Soong targets" },
+      targets: { re: new RegExp(`^(target-files-package otatools|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
       minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
     },
     impl: {
@@ -1094,6 +1176,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       tree: host("new staging tree (must not exist)"),
       replacements: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"PRODUCT/app/X/X.apk","source":"/home/gad/...","sha256":"..."}]' },
       etcFiles: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/system_ext/etc/default-permissions/X.xml","source":"/home/gad/...","sha256":"..."}]' },
+      overlayFiles: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/product/overlay/AwaiWagaraIconOverlaySettings.apk","source":"/home/gad/...","sha256":"..."}]' },
       incremental: { re: /^[0-9]{1,12}$/, doc: "new ro.build.version.incremental (larger than the previous)" },
     },
     impl: {
@@ -1101,7 +1184,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       input: (p) => ({
         previousTargetFiles: p.previousTargetFiles, previousSha256: p.previousSha256,
         previousTree: p.previousTree, previousBootSha256: p.previousBootSha256,
-        tree: p.tree, replacements: JSON.parse(p.replacements), etcFiles: JSON.parse(p.etcFiles), incremental: p.incremental,
+        tree: p.tree, replacements: JSON.parse(p.replacements), etcFiles: JSON.parse(p.etcFiles), overlayFiles: JSON.parse(p.overlayFiles), incremental: p.incremental,
       }),
     },
     replaces: ["stage1NN.py (per-RC scratch scripts on gad, RC 129-140)"],
@@ -1318,6 +1401,17 @@ export function checkParams(specs: Record<string, ParamSpec>, given: Params): { 
         }
       }
     } catch { reasons.push("invalid-param:etcFiles"); }
+  }
+  if (params.overlayFiles) {
+    try {
+      const files = JSON.parse(params.overlayFiles) as Array<Record<string, string>>;
+      if (!Array.isArray(files) || files.length > 32) reasons.push("invalid-param:overlayFiles");
+      else for (const o of files) {
+        if (!o || !OVERLAY_ENTRY.test(String(o.entry)) || !RE.hostPath.test(String(o.source)) || !RE.sha256.test(String(o.sha256)) || FORBIDDEN_VALUE.test(String(o.source))) {
+          reasons.push("invalid-param:overlayFiles"); break;
+        }
+      }
+    } catch { reasons.push("invalid-param:overlayFiles"); }
   }
   return { params, reasons };
 }

@@ -1633,6 +1633,7 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
       "android/desktop/pc-ab-device/patches/virtio-common-awai-pc-gpu-sysfs.patch",
       "android/desktop/pc-ab-device/patches/virtio-common-awai-apps.patch",
       "android/desktop/pc-ab-device/patches/virtio-common-awai-userdata-grow.patch",
+      "android/desktop/pc-ab-device/patches/virtio-common-awai-wagara-icon-overlays.patch",
       "android/desktop/pc-ab-device/patches/launcher3-home-priority-fallback.patch",
       "android/desktop/pc-ab-device/patches/launcher3-taskbar-single-app-without-recents.patch",
       "android/desktop/pc-ab-device/patches/settings-internet-skip-keyboard.patch",

@@ -96,6 +96,21 @@ class StageBuildCandidateTest(unittest.TestCase):
             expected = {str(f.relative_to(grow)): f.read_bytes() for f in grow.rglob("*") if f.is_file()}
             self.assertEqual(shipped, expected)
 
+    def test_both_candidates_ship_the_wagara_icon_overlays(self):
+        # AWAI-3595: RC 146+ wagara mon launcher icon RROs are wired into both A/B candidates.
+        wagara = HERE.parent / "pc-ab-device/wagara-icon-overlays"
+        expected = {"wagara-icon-overlays.mk": (wagara / "wagara-icon-overlays.mk").read_bytes()}
+        for f in sorted((wagara / "rro").rglob("*")):
+            if f.is_file():
+                expected[f.relative_to(wagara).as_posix()] = f.read_bytes()
+        for protected_boot in (False, True):
+            _, files, _ = staged(protected_boot)
+            product = files["device/mainline/generic/Generic_x86_64/lineage_Generic_x86_64_awai_ab.mk"].decode()
+            self.assertIn("include device/mainline/generic/awai-wagara-icon-overlays/wagara-icon-overlays.mk\n", product)
+            shipped = {path.removeprefix("device/mainline/generic/awai-wagara-icon-overlays/"): content
+                       for path, content in files.items() if "/awai-wagara-icon-overlays/" in path}
+            self.assertEqual(shipped, expected)
+
 
 class OtaReleaseGateTest(unittest.TestCase):
     """AWAI-4297: an A/B OTA build stops when the release Updater or the no-downgrade patch is missing."""
