@@ -14,6 +14,13 @@ final class ProviderHostConfig {
     static final int MAX_POLL_MILLIS = 30000;
     static final String NOTIFICATION_CHANNEL = "provider-host";
     static final int NOTIFICATION_ID = 4101;
+    static final String BROKER_PACKAGE = "network.awai.inference.broker";
+    static final String BROKER_SERVICE =
+            "network.awai.inference.broker.android.AwaiInferenceBrokerService";
+    static final String BROKER_CONSENT_ACTIVITY =
+            "network.awai.inference.broker.android.AwaiInferenceConsentActivity";
+    static final String LOCAL_ENGINE = "llama.cpp";
+    static final String PROVIDER_HOST_PACKAGE = "network.awai.providerhost";
 
     private ProviderHostConfig() {}
 

@@ -1,0 +1,55 @@
+{
+  "date": "2026-12-21",
+  "scope": "C1b-3 residual gate: native local-inference Boundary binding and provider-host certificate pin",
+  "package": "network.awai.providerhost",
+  "implementation": {
+    "boundary": "AndroidBrokerBoundary reuses AwaiInferenceBrokerClient with independent-signer current-certificate SHA-256 verification before bind and on connect",
+    "consent": "ProviderHostInferenceActivity launches broker-owned AwaiInferenceConsentActivity directly through a broker-verified explicit intent (broker binds grant to OS-attested calling package, so no relay Activity); ProviderHostInferenceActivity is non-exported and keeps prompt in memory",
+    "local_adapter": "MurakumoLocalInference refuses before bind/generation without an explicit broker consent grant and performs exactly one generation request",
+    "caller_pin": "SignerPinConfig.forProviderHostSpec and broker build script require network.awai.providerhost with an exact 64-hex current-certificate pin",
+    "murakumo_boundary": "network.awai.murakumo and network.awai.sanka remain zero-INTERNET; ProviderHost is not added to Murakumo's same-signature Activity allowlist"
+  },
+  "tests": {
+    "host_adapter_jvm": {"checks": 38, "failures": 0},
+    "provider_host_contract": {"tests": 11, "failures": 0},
+    "android_bridge_contract": {"tests": 6, "failures": 0},
+    "host_lifecycle": {"checks": 26, "failures": 0},
+    "bridge": {"checks": 36, "failures": 0},
+    "provider": {"checks": 41, "failures": 0},
+    "adapter_integration": {"checks": 4, "failures": 0},
+    "inference_broker": {"checks": 101, "failures": 0},
+    "runtime_supervisor": {"checks": 20, "failures": 0}
+  },
+  "local_build": {
+    "command": "python3 android/provider-host/build.py --broker-signer-sha256 <64-hex-current-broker-cert>",
+    "artifact": ".agent-output/provider-host/provider-host-debug.apk",
+    "bytes": 90596,
+    "sha256": "2dec3807776c7dbce0c593bd7b4265dae64ebf13de2702399268c84b99aea49e",
+    "acceptance": "local debug build only; synthetic pin was used to test build gating; no install or device acceptance"
+  },
+  "commands": [
+    "python3 packages/awai-inference-broker/test/run_tests.py",
+    "python3 android/provider-host/build.py --broker-signer-sha256 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "python3 -m unittest -v android/provider-host/test/contract_test.py",
+    "python3 -m unittest -v dapps/sanka/test/android_bridge_contract_test.py",
+    "python3 -m unittest -v apps/murakumo/test/binder_broker_contract_test.py",
+    "nbb -cp src:host:test/host test/host/host_test.cljs",
+    "nbb -cp src:host:test/host test/host/bridge_test.cljs",
+    "nbb -cp src:host:test/host test/host/provider_test.cljs",
+    "nbb -cp src:host:test/host test/host/adapter_test.cljs"
+  ],
+  "remaining_device_gates": [
+    "real non-exportable Android Keystore P-256 node signer",
+    "person-tap broker consent on Cuttlefish or physical device",
+    "foreground notification and lifecycle negative controls",
+    "real broker package current-certificate pin from the release keystore",
+    "end-to-end sealed order and receipt delivery"
+  ],
+  "non_claims": [
+    "no Android device installation or acceptance",
+    "no Android Keystore hardware-backed signing claim",
+    "no real mailbox connectivity or production routing claim",
+    "no change to zero-INTERNET Murakumo or Sanka manifests",
+    "no deployment, DNS, route, credential, or production cutover"
+  ]
+}

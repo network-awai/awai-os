@@ -31,7 +31,7 @@ class ProviderHostContractTest(unittest.TestCase):
             "android.permission.INTERNET",
             "android.permission.FOREGROUND_SERVICE",
             "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
-            "network.awai.permission.LOCAL_INFERENCE",
+            "network.awai.permission.INFERENCE_BROKER",
         ])
         app = root.find("application")
         self.assertEqual(app.attrib[ANDROID + "allowBackup"], "false")
@@ -121,7 +121,41 @@ class ProviderHostContractTest(unittest.TestCase):
         self.assertNotRegex(local, r'\bLog\.|println\(|System\.(?:out|err)')
         self.assertNotRegex(transport, r'https?://(?!mailbox\.awai\.network)')
         self.assertNotRegex(local, r'https?://|Socket|HttpURLConnection|fetch|proxy|fallback')
-        self.assertIn('!"llama.cpp".equals(engine)', local)
+        self.assertIn('!ProviderHostConfig.LOCAL_ENGINE.equals(engine)', local)
+
+    def test_providerhost_pin_is_independent_and_fail_closed(self):
+        broker = (ROOT / "packages/awai-inference-broker/android/src/network/awai/inference/broker/SignerPinConfig.java").read_text()
+        service = (ROOT / "packages/awai-inference-broker/android/src/network/awai/inference/broker/android/AwaiInferenceBrokerService.java").read_text()
+        host = (HOST / "src/network/awai/providerhost/MurakumoBrokerBoundary.java").read_text()
+        build = (HOST / "build.py").read_text()
+        self.assertIn('PROVIDER_HOST_PACKAGE = "network.awai.providerhost"', broker)
+        self.assertIn("forProviderHostSpec", broker)
+        self.assertIn("providerhost-pin-missing", broker)
+        self.assertIn("providerhost-pin-mismatch", broker)
+        self.assertIn("forProviderHostSpec", service)
+        self.assertIn("isBrokerTrustedAndInstalled", host)
+        self.assertIn("AwaiInferenceBrokerClient", (ROOT / "android/provider-host/src/network/awai/providerhost/AndroidBrokerBoundary.java").read_text())
+        self.assertIn("broker signer SHA-256 is required", build)
+        self.assertNotIn("checkSignatures", host)
+
+    def test_providerhost_has_no_remote_or_murakumo_allowlist_widening(self):
+        manifest = (ROOT / "apps/murakumo/src-tauri/gen/android/app/src/main/AndroidManifest.xml").read_text()
+        models = (ROOT / "apps/murakumo/src-tauri/gen/android/app/src/main/java/network/awai/murakumo/Models.kt").read_text()
+        host = (HOST / "src/network/awai/providerhost/ProviderHostInferenceActivity.java").read_text()
+        self.assertNotIn("android.permission.INTERNET", manifest)
+        self.assertNotIn('"network.awai.providerhost"', models.split("val allowed=setOf(")[1].split(")")[0])
+        # Consent must be broker-owned and launched directly: the broker binds its
+        # single-use grant to its OS-attested calling package, so a relay Activity in
+        # this package cannot complete the person-tap grant for the generate caller.
+        self.assertIn("createVerifiedConsentIntent", host)
+        self.assertIn("InferenceOperation.GENERATE.getWireName()", host)
+        self.assertFalse((HOST / "src/network/awai/providerhost/ProviderHostBrokerConsentActivity.java").exists())
+        self.assertNotIn("ProviderHostBrokerConsentActivity", (HOST / "AndroidManifest.xml").read_text())
+        self.assertIn("ProviderHostInferenceActivity", (HOST / "AndroidManifest.xml").read_text())
+        self.assertIn('android:name=".ProviderHostInferenceActivity"', (HOST / "AndroidManifest.xml").read_text())
+        self.assertIn('android:exported="false"', (HOST / "AndroidManifest.xml").read_text())
+        self.assertNotRegex(host, r'Log\.|println\(|System\.(?:out|err)')
+        self.assertNotIn("remote", host.lower())
 
 
 if __name__ == "__main__":

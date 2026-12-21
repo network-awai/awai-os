@@ -181,7 +181,7 @@ The separate Android host is `android/provider-host/` (`network.awai.providerhos
 keeps the outbound mailbox boundary in its own package, outside `network.awai.murakumo` and
 `network.awai.sanka`; the inference app and confirmation-card app remain without `INTERNET`.
 Its manifest declares only `INTERNET`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` and
-`network.awai.permission.LOCAL_INFERENCE`, fixes the mailbox to
+`network.awai.permission.INFERENCE_BROKER`, fixes the mailbox to
 `https://mailbox.awai.network`, and uses a visible native consent Activity plus a non-exported
 foreground service. `ProviderMailboxTransport` is the fixed-origin HTTPS pull/post adapter with
 no redirects, proxies, alternate origins, logging, or persisted prompt/output. It enforces the
@@ -193,12 +193,13 @@ non-exportable signer, seal-key accessor, and foreground controller into the rev
 through `bridge-adapters`. The host has no real Keystore signer, device acceptance, Tor,
 anonymous delivery, IP hiding, or production qualification claim.
 
-The native local-inference `Boundary` is not bound yet. `network.awai.providerhost` is absent
-from Murakumo's signature-matched caller allowlist, and the checked-in Binder broker allowlist
-is empty. The later device build must bind the boundary to the existing local Activity contract
-or the independently signed broker, pin the provider-host package and current certificate
-SHA-256 in that selected policy, and qualify the exact device build. No remote inference path is
-permitted.
+The native local-inference `Boundary` now uses the independently signed Binder broker client
+and its exact current-certificate pinning. `network.awai.providerhost` remains absent from
+Murakumo's signature-matched Activity allowlist. The broker build policy requires its own
+`network.awai.providerhost` package pin through `PROVIDER_HOST_SIGNER_SHA256` and
+`SignerPinConfig.forProviderHostSpec`; a missing or mismatched pin fails closed. ProviderHost
+uses a non-exported inference Activity and a broker-owned person-tap consent Activity. No
+remote inference path is permitted.
 
 ```bash
 cd dapps/sanka
@@ -227,9 +228,8 @@ The provider suite covers wrong node key, tampered ciphertext and signature, non
 duplicate order CID, malformed order CID, expired order, wrong reply origin/topic, every device
 limit, pause and withdraw. Each rejected case records zero model calls and produces no post.
 
-Still open: a real Keystore P-256 node key and hardware-backed signer test, the native Murakumo
-Activity/Binder `Boundary` binding and caller pin, real-device consent/foreground acceptance with
-negative controls, and an end-to-end device run. The host adapter is implemented and host-tested;
+Still open: a real Keystore P-256 node key and hardware-backed signer test, real-device consent
+and foreground acceptance with negative controls, and an end-to-end device run. The host adapter is implemented and host-tested;
 these tests do not establish Android Keystore use, hardware-backed signing, real-device consent
 UI behavior, an end-to-end device run, mailbox deployment, or production routing.
 
@@ -240,8 +240,8 @@ inference call, same-origin sealed reply, and absence of prompt/output plaintext
 The Android contract test (5 of 5) statically verifies that `network.awai.murakumo` and
 `network.awai.sanka` retain zero `INTERNET`, the bridge contains no network/logging implementation,
 and the bridge delegates to rather than duplicates `sanka.provider` and `sanka.device` decisions.
-The provider-host contract test (9 of 9), the host lifecycle test (26 of 26), the adapter
-integration test (4 of 4), the pure-JVM adapter test (24 of 24), and the local debug APK build
+The provider-host contract test (11 of 11), the host lifecycle test (26 of 26), the adapter
+integration test (4 of 4), the pure-JVM adapter test (38 of 38), and the local debug APK build
 establish the package boundary, narrow permission/origin, injected seams, visible consent
 ticket, transport limits/cancellation, local-only inference, stop-on-pause/withdraw behavior,
 and absence of logging or persisted prompt/output or key material. These are host/static and

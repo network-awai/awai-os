@@ -173,6 +173,7 @@ def check_manifests():
     if builder_script.is_file():
         prod_pin = "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0"
         dev_pin = "1c73b625bebc3e897b27d74e32813c12c34628288f037eed59ec6120d6f65061"
+        drive_pin = "99887766554433221100ffeeddccbbaa99887766554433221100ffeeddccbbaa"
         r_ok = subprocess.run(
             [sys.executable, str(builder_script), "--validate-pin", "--profile", "release", "--signer-sha256", prod_pin],
             capture_output=True, text=True,
@@ -191,23 +192,37 @@ def check_manifests():
         )
         r_spec_ok = subprocess.run(
             [sys.executable, str(builder_script), "--validate-pin", "--profile", "release",
-             "--caller-pins", f"network.awai.murakumo={prod_pin}"],
+             "--caller-pins", f"network.awai.murakumo={prod_pin},network.awai.providerhost={prod_pin}",
+             "--providerhost-pin", prod_pin],
             capture_output=True, text=True,
         )
         r_spec_dev = subprocess.run(
             [sys.executable, str(builder_script), "--validate-pin", "--profile", "release",
-             "--caller-pins", f"network.awai.murakumo={dev_pin}"],
+             "--caller-pins", f"network.awai.murakumo={dev_pin},network.awai.providerhost={dev_pin}",
+             "--providerhost-pin", dev_pin],
+            capture_output=True, text=True,
+        )
+        r_spec_no_providerhost = subprocess.run(
+            [sys.executable, str(builder_script), "--validate-pin", "--profile", "release",
+             "--caller-pins", f"network.awai.murakumo={prod_pin}", "--providerhost-pin", prod_pin],
+            capture_output=True, text=True,
+        )
+        r_spec_bad_providerhost = subprocess.run(
+            [sys.executable, str(builder_script), "--validate-pin", "--profile", "release",
+             "--caller-pins", f"network.awai.murakumo={prod_pin},network.awai.providerhost={prod_pin}",
+             "--providerhost-pin", drive_pin],
             capture_output=True, text=True,
         )
         r_spec_empty = subprocess.run(
             [sys.executable, str(builder_script), "--validate-pin", "--profile", "release",
-             "--caller-pins", ""],
+             "--caller-pins", "", "--providerhost-pin", prod_pin],
             capture_output=True, text=True,
         )
         checks.append((
             "build_android_ollama_uds.py --validate-pin enforces fail-closed release pin & caller-pins guard",
             r_ok.returncode == 0 and r_empty.returncode == 1 and r_dev.returncode == 1 and r_dev_ok.returncode == 0
-            and r_spec_ok.returncode == 0 and r_spec_dev.returncode == 1 and r_spec_empty.returncode == 1,
+            and r_spec_ok.returncode == 0 and r_spec_dev.returncode == 1 and r_spec_empty.returncode == 1
+            and r_spec_no_providerhost.returncode == 1 and r_spec_bad_providerhost.returncode == 1,
         ))
 
     failures = []

@@ -16,6 +16,7 @@ public final class BrokerBuildConfig {
     public static final SignerPinConfig.BuildProfile BUILD_PROFILE =
             SignerPinConfig.BuildProfile.RELEASE;
     public static final String ALLOWED_CALLER_PIN_SPEC = "";
+    public static final String PROVIDER_HOST_SIGNER_SHA256 = "";
 
     private BrokerBuildConfig() {
     }
