@@ -1,0 +1,37 @@
+{
+  "schema": "awai.osdk-coverage-baseline.v1",
+  "target": 0.95,
+  "enforceTarget": true,
+  "areas": {
+    "decisions-gates": {
+      "covered": 50,
+      "denominator": 50,
+      "ratio": "1"
+    },
+    "build-rc": {
+      "covered": 241,
+      "denominator": 241,
+      "ratio": "1"
+    },
+    "signing": {
+      "covered": 68,
+      "denominator": 68,
+      "ratio": "1"
+    },
+    "ota-publish": {
+      "covered": 17,
+      "denominator": 17,
+      "ratio": "1"
+    },
+    "device-ops": {
+      "covered": 28,
+      "denominator": 28,
+      "ratio": "1"
+    },
+    "script-wrapping": {
+      "covered": 121,
+      "denominator": 121,
+      "ratio": "1"
+    }
+  }
+}

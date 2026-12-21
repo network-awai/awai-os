@@ -71,14 +71,14 @@
   (+ (:bytes m) (* (kv-bytes-per-token m) context) overhead-bytes))
 
 (defn budget-bytes
-  "Memory budget for one model. android: 40 % of RAM (the OS and other apps share it). mac: two
-  thirds of unified memory rounded down to a whole GiB (Metal's recommended working set). nil when
+  "Memory budget for one model. android: 40 % of RAM (the OS and other apps share it). mac and
+  7735hs-* desktop nodes: two thirds of unified memory rounded down to a whole GiB. nil when
   the device's RAM is unknown or its kind is not one of these."
   [kind ram-bytes]
   (when (pos-n? ram-bytes)
     (case kind
       "android" (quot (* ram-bytes 40) 100)
-      "mac" (* gib (quot (quot (* ram-bytes 2) 3) gib))
+      ("mac" "7735hs-awai-os" "7735hs-linux") (* gib (quot (quot (* ram-bytes 2) 3) gib))
       nil)))
 
 (defn fit
@@ -119,7 +119,7 @@
 ;; ---------------------------------------------------------------------------
 ;; Device usage snapshot: awai.murakumo.device-usage.v1
 
-(def kinds #{"android" "mac"})
+(def kinds #{"android" "mac" "7735hs-awai-os" "7735hs-linux"})
 ;; "unknown": the copy another app reads has no live job state (Murakumo Models.usage forOtherApp).
 (def load-states #{"idle" "busy" "loading" "unknown"})
 

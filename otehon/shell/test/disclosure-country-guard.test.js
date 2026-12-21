@@ -19,13 +19,13 @@ import { osOperations, phoneOperations } from "../src/runtime.js";
 // CONFIRMED allowlist — the one place confirmed ops are named. Each entry: WHY confirmed.
 const CONFIRMED = new Map([
   // WHY: Legal confirmed JP 2026-11-23 — e-Gov law API transferred 2021-09-01 from MIC administrative management bureau to the Digital Agency.
-  ['["awai-egov","e-gov-law-api","read-statute"]', "Legal confirmed JP (Digital Agency, 2021-09-01 transfer)"],
+  ['["awai-egov","e-gov-law-api","statute.read"]', "Legal confirmed JP (Digital Agency, 2021-09-01 transfer)"],
   // WHY: Organizer named shell awai-compute (Awai Network LLC/JP devnet desk) as the individually-confirmed example in the AWAI-3883 guard instruction.
-  ['["awai-compute","awai-compute-devnet-desk","prepare-compute"]', "Organizer: awai-compute Awai Network LLC/JP is the confirmed example"],
+  ['["awai-compute","awai-compute-devnet-desk","compute.prepare"]', "Organizer: awai-compute Awai Network LLC/JP is the confirmed example"],
   // WHY: Organizer named shell awai-compute (Awai Network LLC/JP devnet desk) as the individually-confirmed example in the AWAI-3883 guard instruction.
-  ['["awai-compute","awai-compute-devnet-desk","run-compute"]', "Organizer: awai-compute Awai Network LLC/JP is the confirmed example"],
+  ['["awai-compute","awai-compute-devnet-desk","compute.run"]', "Organizer: awai-compute Awai Network LLC/JP is the confirmed example"],
   // WHY: Organizer named shell awai-compute (Awai Network LLC/JP devnet desk) as the individually-confirmed example in the AWAI-3883 guard instruction.
-  ['["awai-compute","awai-compute-devnet-desk","read-work-receipt"]', "Organizer: awai-compute Awai Network LLC/JP is the confirmed example"],
+  ['["awai-compute","awai-compute-devnet-desk","compute.receipt.read"]', "Organizer: awai-compute Awai Network LLC/JP is the confirmed example"],
 ]);
 
 const selector = (o) => JSON.stringify([o.capability, o.service, o.operation]);

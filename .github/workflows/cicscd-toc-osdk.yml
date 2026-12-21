@@ -1,0 +1,91 @@
+# Automatic CI / CS / CD1 / CD2 + TOC checks run on the Awai VM CI execution plane (AWAI-4352 /
+# codex:awai-ci-execution-plane): `.awai/ci.json` job `osdk-cicscd-toc`, executed on gad by
+# android/desktop/pc-ab-device/osdk/awai-repo-ci.mts and recorded as commit status
+# `awai-vm/osdk-cicscd-toc` with an OSDK receipt. GitHub-hosted runners are not canonical.
+# The Nix (robotnix) and Android NDK jobs below remain optional, manually dispatched hosted
+# comparisons until the Awai CI image carries Nix and the NDK.
+# Kiken-Saito gates run there as steps: kiken-saito-webview157, sagi-bougyo-v2 and
+# kiken-saito-delta (scripts/ci/kiken-saito-delta-gate.mts, AWAI-4497), each with --offline, and
+# kiken-saito-device-preflight (real-device runs use --device; docs/kiken-saito-device-verification.md).
+name: Optional hosted comparison (Robotnix / Murakumo NDK)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  robotnix-zero-fetch-checks:
+    name: Robotnix Zero-Fetch Eval, EFI Golden & 2-Layer Overlay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nix (flakes enabled)
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Enable Magic Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Robotnix flake check, summary, EFI golden and prebuilt overlay checks through gates.mts (robotnix-eval)
+        run: node android/desktop/pc-ab-device/osdk/gates.mts ci robotnix-eval
+
+  murakumo-native-reproduction:
+    name: Murakumo Native NDK Pin Reproduction (migrated from legacy murakumo-phi-path)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      NDK_VERSION: 27.0.12077973
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Android NDK ${{ env.NDK_VERSION }}
+        run: |
+          ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
+          node android/desktop/pc-ab-device/osdk/gates.mts ci android-ndk-provision --param "sdk=$ANDROID_HOME"
+          grep "Pkg.Revision = $NDK_VERSION" "$ndk/source.properties"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+
+      - name: Rebuild both engines, compare with native-pins.json and run the negative controls through gates.mts
+        run: node android/desktop/pc-ab-device/osdk/gates.mts ci murakumo-native-pins --param "out=$RUNNER_TEMP/native"
+
+  otehon-yotei-nix-export:
+    name: Otehon Yotei Web and Tauri v3 Nix Export (migrated from legacy otehon-yotei)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7
+
+      - name: Run Otehon Yotei full Nix build and delivery export through gates.mts
+        run: node android/desktop/pc-ab-device/osdk/gates.mts ci otehon-yotei-full
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: yotei-web-nix-development
+          path: |
+            delivery/
+            yotei-nix.log
+          if-no-files-found: warn

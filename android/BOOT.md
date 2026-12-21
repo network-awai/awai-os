@@ -34,8 +34,13 @@ and system overlays on top of a base system:
 - a pinned, unofficial PC Live image
 - the test phone's existing community ROM
 
-The source-pinned, signed Awai AOSP build is tracked in
-[AWAI-2992](https://linear.app/kotobalabs/issue/AWAI-2992).
+The [LineageOS build-base ADR](../docs/adr/20261129-lineageos-build-base.md)
+defines the source-built Awai OS Meiji route. Track the Desktop build and
+signing in [AWAI-3061](https://linear.app/kotobalabs/issue/AWAI-3061), the
+product-target KVM build and OTA in [AWAI-4089](https://linear.app/kotobalabs/issue/AWAI-4089),
+and the shared phone/PC evaluation in [AWAI-3850](https://linear.app/kotobalabs/issue/AWAI-3850).
+[AWAI-2992](https://linear.app/kotobalabs/issue/AWAI-2992) records the earlier
+6600H coexistence check.
 
 The only GitHub release, now titled "[Deprecated] Awai OS 0.6.0 — NixOS x86_64
 preview (archived)", is the old NixOS USB image ([archive](../archive/nixos/README.md)).
@@ -94,7 +99,8 @@ and [pc-evaluation-pins.json](desktop/pc-evaluation-pins.json). Verify a candida
 ISO without modifying it:
 
 ```sh
-python3 android/desktop/verify-pc-image.py /absolute/path/candidate.iso
+node android/desktop/pc-ab-device/osdk/gates.mts plan verify-pc-image -- /absolute/path/candidate.iso
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run verify-pc-image --receipt <receiptDigest from plan> -- <the same arguments>
 ```
 
 Assembling the initrd overlay is described in prose and is not scripted.

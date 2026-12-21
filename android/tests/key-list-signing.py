@@ -10,6 +10,10 @@ Nothing is installed or published; the pointer is written to a temporary path.
 import base64, hashlib, json, os, pathlib, secrets, subprocess, sys, tempfile, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+# android/build.py runs only through its OSDK Action (run-guard, item 1336); tests call its main() in-process.
+BUILD_MAIN = ("import importlib.util, sys; s = importlib.util.spec_from_file_location('build', sys.argv[1]); "
+              "m = importlib.util.module_from_spec(s); s.loader.exec_module(m); sys.argv = ['build.py', *sys.argv[2:]]; m.main()")
+
 JAVA = pathlib.Path(os.environ.get('JAVA_HOME', '/opt/homebrew/opt/openjdk')) / 'bin'
 results = []
 
@@ -97,7 +101,7 @@ def main():
 
         if not skip_build:
             out = t / 'build'
-            base = [sys.executable, ROOT / 'android/build.py', '--version', '1', '--skip-cljs', '--out', out]
+            base = [sys.executable, '-c', BUILD_MAIN, ROOT / 'android/build.py', '--version', '1', '--skip-cljs', '--in-repo-yotei', '--out', out]
             refused = run(*base, '--key-list', t / 'list', '--catalog-keystore', t / 'other.p12', '--catalog-key-alias', 'other',
                           '--catalog-pass-env', 'AWAI_TEST_KEY_PASS', env=env)
             check('build refuses an unlisted catalog key', refused.returncode != 0 and 'not listed' in refused.stderr + refused.stdout)

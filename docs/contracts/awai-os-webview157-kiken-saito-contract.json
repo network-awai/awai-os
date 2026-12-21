@@ -1,0 +1,298 @@
+{
+  "contractVersion": "awai-os-webview157-kiken-saito/v1",
+  "snapshotSchemaVersion": "kiken-saito-snapshot/v1",
+  "targetRepo": "network-awai/awai-os",
+  "targetSurface": "app-browser / Android 17 WebView 157 (157.0.8103.78+)",
+  "executionPlane": "awai-vm-android",
+  "privacyInvariant": {
+    "zeroEgressDuringEvaluation": true,
+    "prohibitedEvalTimeApis": [
+      "HttpURLConnection",
+      "OkHttpClient",
+      "java.net.InetAddress.getByName",
+      "fetch",
+      "XMLHttpRequest"
+    ],
+    "secrecyOfCommunicationsNote": "URL evaluation MUST run 100% locally against the verified SHA-256 hash-prefix snapshot. Raw visited URLs MUST NEVER leave the device."
+  },
+  "licenseInvariant": {
+    "deploymentMode": "commercial",
+    "rejectedNonCommercialFeeds": [
+      "google-safe-browsing",
+      "openphish-community",
+      "spamhaus-dbl"
+    ],
+    "historicalCorpusNoDirectBlock": [
+      "jpcert-phishurl-list"
+    ],
+    "paidExtensionSlot": {
+      "feedId": "google-web-risk",
+      "enabledByDefault": false,
+      "requiresPaidContract": true,
+      "credentialCardRequired": true
+    }
+  },
+  "androidWebViewHooks": {
+    "primaryNavigationHook": "WebViewClient.shouldOverrideUrlLoading(WebView, WebResourceRequest)",
+    "subresourceHook": "WebViewClient.shouldInterceptRequest(WebView, WebResourceRequest)",
+    "mainFrameInterstitialBehavior": "When isForMainFrame == true and riskTier != safe, cancel navigation and render local Japanese non-defamatory interstitial WebView page (data/asset scheme) bound to ConfirmationPolicy.",
+    "subresourceBlockBehavior": "When isForMainFrame == false and riskTier == critical, return empty 403 WebResourceResponse without network egress.",
+    "snapshotStoragePathOnDevice": "filesDir/kiken-saito/snapshot-v1.json",
+    "integrityCheckRequired": "Verify SHA-256 of canonical snapshot JSON before loading into memory"
+  },
+  "evaluationPipelineOrder": [
+    "1. Verified official / Tranco / Awai allowlist host hash check",
+    "2. Exact canonical URL 64-bit SHA-256 prefix match (applies to ALL hosts including shared hosting)",
+    "3. Host / eTLD+1 64-bit SHA-256 prefix match (STRICTLY SKIPPED for sharedHostingApexes)",
+    "4. Japan domestic brand impersonation heuristics (IDN homograph, Punycode, confusable skeleton, typosquatting)",
+    "5. Web3 / crypto drainer domain hash match & wallet/claim/airdrop heuristics"
+  ],
+  "confirmationPolicyMapping": {
+    "safe": "allow",
+    "caution": "single-warn",
+    "warning": "double-confirm-interstitial",
+    "critical": "double-confirm-interstitial"
+  },
+  "interstitialUiRequirements": {
+    "nonDefamatoryHeadlineJa": "フィッシングまたはリスクサイトとして報告・検知されています",
+    "primaryRecommendedActionJa": "安全な画面に戻る",
+    "secondaryActionsJa": [
+      "詳細を表示",
+      "誤検知を報告",
+      "リスクを理解したうえで続行"
+    ],
+    "mustDisplayFreshnessTimestamp": true,
+    "mustDisplayAttributionOrReason": true
+  },
+  "snapshotJsonSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://itonami.cloud/schemas/kiken-saito-snapshot-v1.schema.json",
+    "title": "KikenSaitoSnapshotV1",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "schemaVersion",
+      "snapshotId",
+      "deploymentMode",
+      "compiledAt",
+      "hashPrefixBits",
+      "activeFeeds",
+      "feedFreshness",
+      "urlHashPrefixes",
+      "hostHashPrefixes",
+      "web3HostHashPrefixes",
+      "allowlistHostHashes",
+      "sharedHostingApexes",
+      "japanBrandRules",
+      "confusableMap",
+      "snapshotSha256"
+    ],
+    "properties": {
+      "schemaVersion": {
+        "const": "kiken-saito-snapshot/v1"
+      },
+      "snapshotId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "deploymentMode": {
+        "enum": [
+          "commercial",
+          "research-offline"
+        ]
+      },
+      "compiledAt": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "hashPrefixBits": {
+        "const": 64
+      },
+      "activeFeeds": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "feedFreshness": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "feedId",
+            "feedMei",
+            "role",
+            "fetchedAt",
+            "publishedAt",
+            "entryCount"
+          ],
+          "properties": {
+            "feedId": {
+              "type": "string"
+            },
+            "feedMei": {
+              "type": "string"
+            },
+            "role": {
+              "type": "string"
+            },
+            "fetchedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "publishedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "entryCount": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "urlHashPrefixes": {
+        "$ref": "#/$defs/hashPrefixList"
+      },
+      "hostHashPrefixes": {
+        "$ref": "#/$defs/hashPrefixList"
+      },
+      "web3HostHashPrefixes": {
+        "$ref": "#/$defs/hashPrefixList"
+      },
+      "allowlistHostHashes": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        }
+      },
+      "sharedHostingApexes": {
+        "type": "array",
+        "minItems": 33,
+        "items": {
+          "type": "string"
+        }
+      },
+      "japanBrandRules": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "brandId",
+            "brandNameJa",
+            "sector",
+            "officialDomains",
+            "tokens",
+            "targetSkeletons"
+          ],
+          "properties": {
+            "brandId": {
+              "type": "string"
+            },
+            "brandNameJa": {
+              "type": "string"
+            },
+            "sector": {
+              "enum": [
+                "megabank",
+                "payment-card",
+                "telecom",
+                "ec-logistics",
+                "government-tax"
+              ]
+            },
+            "officialDomains": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "tokens": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "targetSkeletons": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "confusableMap": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "historicalBrandCorpus": {
+        "type": "object",
+        "required": [
+          "feedId",
+          "directLiveBlockDisabled",
+          "analyzedCount",
+          "topBrandIds",
+          "updatedAt"
+        ],
+        "properties": {
+          "feedId": {
+            "const": "jpcert-phishurl-list"
+          },
+          "directLiveBlockDisabled": {
+            "const": true
+          },
+          "analyzedCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "topBrandIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "snapshotSha256": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    },
+    "$defs": {
+      "hashPrefixList": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "hashPrefix",
+            "feeds",
+            "category"
+          ],
+          "properties": {
+            "hashPrefix": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            },
+            "feeds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "category": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

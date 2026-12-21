@@ -114,17 +114,46 @@ export const connectDevice = (device) => post("/v1/devices/connect", { device })
 export const requestIphoneTrust = () => post("/v1/iphone/trust", {});
 
 // Display only the OS's observed links. Selecting an SSID is not a connection.
-export function networkSummary(status) {
-  if (!status || status.error) return { state: "unknown", text: "接続状態を確認できません" };
+const NET_COPY = {
+  ja: {
+    "unknown": "接続状態を確認できません",
+    "offline": "ネットワーク未接続",
+    "usb-tether": "USB テザリング",
+    "ethernet": "有線 LAN",
+    "network": "ネットワーク",
+    "full": "インターネット接続済み",
+    "portal": "ログインが必要",
+    "unverified": "インターネット未確認",
+    "linkJoin": " ＋ ",
+    "partJoin": " ／ ",
+  },
+  en: {
+    "unknown": "Connection status unavailable",
+    "offline": "Not connected",
+    "usb-tether": "USB tethering",
+    "ethernet": "Ethernet",
+    "network": "Network",
+    "full": "Internet connected",
+    "portal": "Sign-in required",
+    "unverified": "Internet not verified",
+    "linkJoin": " + ",
+    "partJoin": " / ",
+  },
+};
+
+export function networkSummary(status, locale) {
+  const lang = typeof locale === "string" && /^en(?:[-_]|$)/i.test(locale) ? "en" : "ja";
+  const copy = NET_COPY[lang];
+  if (!status || status.error) return { state: "unknown", text: copy["unknown"] };
   const links = Array.isArray(status.devices) ? status.devices.filter(d => d.connected === true) : [];
-  if (!links.length) return { state: "offline", text: "ネットワーク未接続" };
+  if (!links.length) return { state: "offline", text: copy["offline"] };
   const labels = links.map(d => ({
-    wifi: d.ssid ? `Wi-Fi · ${d.ssid}` : "Wi-Fi",
-    "iphone-usb": "iPhone USB", "usb-tether": "USB テザリング",
-    "ethernet": "有線 LAN", "bluetooth-pan": "Bluetooth PAN",
-  })[d.route] ?? "ネットワーク");
-  const internet = { "full": "インターネット接続済み", "portal": "ログインが必要",
-    "limited": "インターネット未確認", "none": "インターネット未確認", "unknown": "インターネット未確認" };
+    "wifi": d.ssid ? `Wi-Fi · ${d.ssid}` : "Wi-Fi",
+    "iphone-usb": "iPhone USB", "usb-tether": copy["usb-tether"],
+    "ethernet": copy["ethernet"], "bluetooth-pan": "Bluetooth PAN",
+  })[d.route] ?? copy["network"]);
+  const internet = { "full": copy["full"], "portal": copy["portal"],
+    "limited": copy["unverified"], "none": copy["unverified"], "unknown": copy["unverified"] };
   return { state: status.connectivity === "full" ? "online" : "local",
-    text: `${[...new Set(labels)].join(" ＋ ")} ／ ${internet[status.connectivity] ?? internet["unknown"]}` };
+    text: `${[...new Set(labels)].join(copy["linkJoin"])}${copy["partJoin"]}${internet[status.connectivity] ?? internet["unknown"]}` };
 }

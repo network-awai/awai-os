@@ -75,14 +75,18 @@ public final class SystemBars {
 
     private static void applyIconAppearance(Window window, SystemBarAppearance appearance) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            int mask = 0;
+            int light = 0;
             if (appearance.lightStatusBars) {
-                mask |= WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+                light |= WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
             }
             if (appearance.lightNavigationBars) {
-                mask |= WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                light |= WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
             }
-            window.getInsetsController().setSystemBarsAppearance(mask, mask);
+            // AWAI-4358 D99: the mask names the flags to write. It was the value itself, so in dark mode (value 0) nothing
+            // was written, and an app open during a switch to dark kept dark icons on a dark bar.
+            window.getInsetsController().setSystemBarsAppearance(light,
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                            | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
         } else {
             int visibility = window.getDecorView().getSystemUiVisibility();
             visibility &= ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR

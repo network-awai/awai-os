@@ -1,0 +1,22 @@
+<svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Calculator (com.android.calculator2) — 市松 × 算木紋</title>
+  <g clip-path="url(#clip0_calculator)">
+    <rect width="120" height="120" fill="#F7F7F7"/>
+    <g clip-path="url(#clip1_calculator)">
+      <path d="M0 0H16V16H0ZM32 0H48V16H32ZM64 0H80V16H64ZM96 0H112V16H96ZM16 16H32V32H16ZM48 16H64V32H48ZM80 16H96V32H80ZM112 16H128V32H112ZM0 32H16V48H0ZM32 32H48V48H32ZM64 32H80V48H64ZM96 32H112V48H96ZM16 48H32V64H16ZM48 48H64V64H48ZM80 48H96V64H80ZM112 48H128V64H112ZM0 64H16V80H0ZM32 64H48V80H32ZM64 64H80V80H64ZM96 64H112V80H96ZM16 80H32V96H16ZM48 80H64V96H48ZM80 80H96V96H80ZM112 80H128V96H112ZM0 96H16V112H0ZM32 96H48V112H32ZM64 96H80V112H64ZM96 96H112V112H96ZM16 112H32V128H16ZM48 112H64V128H48ZM80 112H96V128H80ZM112 112H128V128H112Z" fill="#1E50A2" fill-opacity="0.08"/>
+    </g>
+    <path d="M60 105C84.8528 105 105 84.8528 105 60C105 35.1472 84.8528 15 60 15C35.1472 15 15 35.1472 15 60C15 84.8528 35.1472 105 60 105Z" stroke="#1E50A2" stroke-width="3.1"/>
+    <path d="M60 22.3C61.49 22.3 62.7 23.51 62.7 25C62.7 26.49 61.49 27.7 60 27.7C58.51 27.7 57.3 26.49 57.3 25C57.3 23.51 58.51 22.3 60 22.3Z" fill="#BC002D"/>
+    <path d="M37 44H83M37 61H53M67 61H83M37 78H83" stroke="#1E50A2" stroke-width="5.6" stroke-linecap="round"/>
+    <path d="M46 50V55M74 67V72" stroke="#0F172A" stroke-width="3.8" stroke-linecap="round"/>
+    <path d="M60 51V71" stroke="#BC002D" stroke-width="5.6" stroke-linecap="round"/>
+  </g>
+  <defs>
+    <clipPath id="clip0_calculator">
+      <rect width="120" height="120" fill="white"/>
+    </clipPath>
+    <clipPath id="clip1_calculator">
+      <rect width="120" height="120" fill="white"/>
+    </clipPath>
+  </defs>
+</svg>

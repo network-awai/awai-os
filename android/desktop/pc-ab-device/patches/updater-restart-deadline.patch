@@ -1,0 +1,695 @@
+diff --git a/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java b/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java
+index 877baa1..f8fff66 100644
+--- a/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java
++++ b/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java
+@@ -12,6 +12,7 @@ import android.os.PowerManager;
+ 
+ import androidx.preference.PreferenceManager;
+ 
++import org.lineageos.updater.controller.PcMaintenance;
+ import org.lineageos.updater.controller.UpdaterService;
+ import org.lineageos.updater.deviceinfo.DeviceInfoUtils;
+ import org.lineageos.updater.misc.Constants;
+@@ -22,6 +23,14 @@ public class UpdaterReceiver extends BroadcastReceiver {
+ 
+     public static final String ACTION_INSTALL_REBOOT =
+             "org.lineageos.updater.action.INSTALL_REBOOT";
++    // AWAI-4295: restart notice, defer and the restart timer. The receiver is not exported.
++    public static final String ACTION_AWAI_RESTART_NOW =
++            "org.lineageos.updater.action.AWAI_RESTART_NOW";
++    public static final String ACTION_AWAI_RESTART_LATER =
++            "org.lineageos.updater.action.AWAI_RESTART_LATER";
++    public static final String ACTION_AWAI_RESTART_CHECK =
++            "org.lineageos.updater.action.AWAI_RESTART_CHECK";
++    public static final String EXTRA_DOWNLOAD_ID = "awai_download_id";
+ 
+     private static boolean isUpdateSuccessful(Context context) {
+         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
+@@ -39,6 +48,14 @@ public class UpdaterReceiver extends BroadcastReceiver {
+         if (ACTION_INSTALL_REBOOT.equals(intent.getAction())) {
+             PowerManager pm = context.getSystemService(PowerManager.class);
+             pm.reboot(null);
++        } else if (ACTION_AWAI_RESTART_NOW.equals(intent.getAction())) {
++            PcMaintenance.INSTANCE.restartNow((UpdaterApplication) context.getApplicationContext(),
++                    intent.getStringExtra(EXTRA_DOWNLOAD_ID));
++        } else if (ACTION_AWAI_RESTART_LATER.equals(intent.getAction())) {
++            PcMaintenance.INSTANCE.deferRestart((UpdaterApplication) context.getApplicationContext(),
++                    intent.getStringExtra(EXTRA_DOWNLOAD_ID));
++        } else if (ACTION_AWAI_RESTART_CHECK.equals(intent.getAction())) {
++            UpdatesCheckWorker.scheduleRestartCheck(context);
+         } else if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
+             Utils.removeUncryptFiles(Utils.getDownloadPath(context));
+             UpdatesCheckWorker.schedulePeriodicCheck(context);
+diff --git a/app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt b/app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt
+index b7b2f8b..7b4cf07 100644
+--- a/app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt
++++ b/app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt
+@@ -4,6 +4,8 @@
+  */
+ package org.lineageos.updater.controller
+ 
++import android.app.AlarmManager
++import android.app.PendingIntent
+ import android.content.Context
+ import android.content.Intent
+ import android.content.IntentFilter
+@@ -19,7 +21,9 @@ import kotlinx.coroutines.currentCoroutineContext
+ import kotlinx.coroutines.ensureActive
+ import kotlinx.coroutines.runBlocking
+ import kotlinx.coroutines.withContext
++import org.lineageos.updater.R
+ import org.lineageos.updater.UpdaterApplication
++import org.lineageos.updater.UpdaterReceiver
+ import org.lineageos.updater.data.Update
+ import org.lineageos.updater.deviceinfo.DeviceInfoUtils
+ import org.lineageos.updater.util.InstallUtils
+@@ -59,45 +63,168 @@ object PcMaintenance {
+         offers: List<Update>,
+         allowNewUpdate: Boolean = true,
+     ): Boolean = withContext(Dispatchers.IO) {
++        if (!isSupported) return@withContext false
+         val prefs = application.userPreferencesRepository
+-        if (!isSupported || !prefs.canRunAutomaticPcMaintenance()) return@withContext false
+-
+         val storage = PreferenceManager.getDefaultSharedPreferences(application)
+         val owned = storage.getString(OWNED_UPDATE, null)
+         val inProgress = owned != null && ABUpdateInstaller.isInstallingUpdate(application, owned)
+-        if (!canMaintain(application)) return@withContext inProgress
+-        if (!inProgress && (!allowNewUpdate || offers.isEmpty())) return@withContext false
++        val waiting = owned != null && inProgress &&
++                ABUpdateInstaller.isWaitingForReboot(application, owned)
++        if (!waiting) clearRestart(application)
+ 
++        // AWAI-4295: the preference cannot stop an update that its signed policy marks mandatory.
++        val enabled = prefs.canRunAutomaticPcMaintenance()
+         val approved = offers.filter {
+-            it.timestamp > DeviceInfoUtils.buildDateTimestamp &&
++            (enabled || it.isMandatory) &&
++                    it.timestamp > DeviceInfoUtils.buildDateTimestamp &&
+                     PcPackagePolicy.isAllowed(it.downloadUrl, it.downloadId) &&
+                     InstallUtils.canInstall(it) && InstallUtils.canStreamUpdate(it, true) &&
+                     it.payloadPropertiesSize in 1L..65_536L
+         }
+-
+         val context = currentCoroutineContext()
+-        val stillAllowed = {
+-            context.ensureActive()
+-            runBlocking { prefs.canRunAutomaticPcMaintenance() } && canMaintain(application)
++        if (waiting) {
++            // A withdrawn offer, or one the preference now stops, is not restarted for.
++            val offer = approved.firstOrNull { it.downloadId == owned } ?: return@withContext false
++            return@withContext restartStep(application, offer, context)
+         }
++        if (!enabled && approved.isEmpty()) return@withContext false
++        if (!canMaintain(application)) return@withContext inProgress
++        if (!inProgress && (!allowNewUpdate || approved.isEmpty())) return@withContext false
++
+         val controller = UpdaterController.getInstance(application)
+         val installer = ABUpdateInstaller.getInstance(application, controller, prefs)
+         if (owned != null && inProgress) {
+-            if (!ABUpdateInstaller.isWaitingForReboot(application, owned)) {
+-                installer.reconnect()
+-                return@withContext true
+-            }
+-            return@withContext approved.any { it.downloadId == owned } &&
+-                    !installer.rebootAutomaticUpdate(owned, stillAllowed)
++            installer.reconnect()
++            return@withContext true
+         }
+ 
+         val update = approved.maxByOrNull { it.timestamp } ?: return@withContext false
++        val stillAllowed = {
++            context.ensureActive()
++            (update.isMandatory || runBlocking { prefs.canRunAutomaticPcMaintenance() }) &&
++                    canMaintain(application)
++        }
+         if (!controller.isBusy) {
+             installer.installAutomaticStreaming(update, stillAllowed)
+         }
+         false
+     }
+ 
++    private val Update.isMandatory: Boolean
++        get() = releasePolicy?.mandatory == true
++
++    // AWAI-4295: restart schedule of the applied automatic update.
++    private const val RESTART_ID = "awai_restart_id"
++    private const val RESTART_DEADLINE = "awai_restart_deadline"
++    private const val RESTART_REMIND_AT = "awai_restart_remind_at"
++
++    private fun warningMillis(context: Context) =
++        context.resources.getInteger(R.integer.awai_restart_warning_minutes) * RebootSchedule.MINUTE
++
++    /**
++     * One step of the restart schedule for [offer], which is applied and waits for a restart.
++     * An idle PC restarts as before. Otherwise the person is asked to restart now or later, warned
++     * before the deadline and the PC restarts at it. Returns true while the restart is pending.
++     */
++    private fun restartStep(
++        application: UpdaterApplication,
++        offer: Update,
++        context: kotlin.coroutines.CoroutineContext,
++    ): Boolean {
++        val storage = PreferenceManager.getDefaultSharedPreferences(application)
++        val now = System.currentTimeMillis()
++        val warning = warningMillis(application)
++        if (storage.getString(RESTART_ID, null) != offer.downloadId) {
++            val policy = offer.releasePolicy
++            val deadline = RebootSchedule.deadline(
++                now, offer.isMandatory, policy?.deferHours, policy?.deadlineMillis() ?: 0L,
++                application.resources.getInteger(R.integer.awai_restart_defer_hours_normal),
++                application.resources.getInteger(R.integer.awai_restart_defer_hours_important),
++                warning,
++            )
++            if (!storage.edit().putString(RESTART_ID, offer.downloadId)
++                    .putLong(RESTART_DEADLINE, deadline).putLong(RESTART_REMIND_AT, now).commit()
++            ) return true
++            Log.i(TAG, "Update ${offer.downloadId} is ready; restart deadline $deadline")
++        }
++        val deadline = storage.getLong(RESTART_DEADLINE, now)
++        val remindAt = storage.getLong(RESTART_REMIND_AT, now)
++        val idle = canMaintain(application)
++        val notifications = application.notificationHelper
++        val prefs = application.userPreferencesRepository
++        when (RebootSchedule.decide(now, deadline, remindAt, warning, idle)) {
++            RebootSchedule.Action.REBOOT -> {
++                val installer = ABUpdateInstaller.getInstance(
++                    application, UpdaterController.getInstance(application), prefs,
++                )
++                val restarted = installer.rebootAutomaticUpdate(offer.downloadId) {
++                    context.ensureActive()
++                    (offer.isMandatory || runBlocking { prefs.canRunAutomaticPcMaintenance() }) &&
++                            (System.currentTimeMillis() >= deadline || canMaintain(application))
++                }
++                if (restarted) return false
++            }
++            RebootSchedule.Action.WARN ->
++                notifications.showRestartNotification(offer.downloadId, deadline, true)
++            RebootSchedule.Action.NOTIFY ->
++                notifications.showRestartNotification(offer.downloadId, deadline, false)
++            RebootSchedule.Action.WAIT -> Unit
++        }
++        setRestartAlarm(application, RebootSchedule.nextCheck(now, deadline, remindAt, warning))
++        return true
++    }
++
++    /** The restart timer, independent of the follow-up checks and their backoff. */
++    private fun setRestartAlarm(context: Context, at: Long) {
++        val alarms = context.getSystemService(AlarmManager::class.java) ?: return
++        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, restartAlarm(context))
++    }
++
++    private fun restartAlarm(context: Context) = PendingIntent.getBroadcast(
++        context, 0,
++        Intent(context, UpdaterReceiver::class.java)
++            .setAction(UpdaterReceiver.ACTION_AWAI_RESTART_CHECK),
++        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
++    )
++
++    private fun clearRestart(application: UpdaterApplication) {
++        val storage = PreferenceManager.getDefaultSharedPreferences(application)
++        if (storage.getString(RESTART_ID, null) == null) return
++        storage.edit().remove(RESTART_ID).remove(RESTART_DEADLINE).remove(RESTART_REMIND_AT).apply()
++        application.getSystemService(AlarmManager::class.java)?.cancel(restartAlarm(application))
++        application.notificationHelper.cancelRestartNotification()
++    }
++
++    /** "Restart now" from the notification. */
++    fun restartNow(application: UpdaterApplication, downloadId: String?) {
++        val storage = PreferenceManager.getDefaultSharedPreferences(application)
++        if (downloadId == null || storage.getString(RESTART_ID, null) != downloadId) return
++        val installer = ABUpdateInstaller.getInstance(
++            application, UpdaterController.getInstance(application),
++            application.userPreferencesRepository,
++        )
++        if (!installer.rebootAutomaticUpdate(downloadId) { true }) {
++            Log.w(TAG, "Restart now: update $downloadId no longer waits for a restart")
++            clearRestart(application)
++        }
++    }
++
++    /** "Later" from the notification: ask again later, never after the final warning. */
++    fun deferRestart(application: UpdaterApplication, downloadId: String?) {
++        val storage = PreferenceManager.getDefaultSharedPreferences(application)
++        if (downloadId == null || storage.getString(RESTART_ID, null) != downloadId) return
++        val now = System.currentTimeMillis()
++        val warning = warningMillis(application)
++        val deadline = storage.getLong(RESTART_DEADLINE, now)
++        val remindAt = RebootSchedule.defer(
++            now, deadline, application.resources.getInteger(R.integer.awai_restart_remind_hours),
++            warning,
++        )
++        storage.edit().putLong(RESTART_REMIND_AT, remindAt).apply()
++        application.notificationHelper.cancelRestartNotification()
++        setRestartAlarm(application, RebootSchedule.nextCheck(now, deadline, remindAt, warning))
++    }
++
+     /**
+      * AWAI-4295: resume a feed offer whose apply a reboot cut off. [offers] is the fresh
+      * feed; an empty or changed feed withdraws the offer. Returns true to retry later.
+diff --git a/app/src/main/java/org/lineageos/updater/controller/RebootSchedule.java b/app/src/main/java/org/lineageos/updater/controller/RebootSchedule.java
+new file mode 100644
+index 0000000..db999c1
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/updater/controller/RebootSchedule.java
+@@ -0,0 +1,106 @@
++/*
++ * SPDX-FileCopyrightText: The Awai Network Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package org.lineageos.updater.controller;
++
++/**
++ * AWAI-4295: when an applied automatic update restarts the PC.
++ *
++ * <p>Pure Java, so that it can be checked on a plain JVM. All times are epoch milliseconds.
++ * The restart deadline counts from the moment the update is ready (applied, waiting for a
++ * restart). A normal update may be deferred for {@code normalHours}, an important one
++ * ({@code mandatory} in the signed policy) for {@code importantHours}. A signed policy may
++ * set its own window ({@code deferHours}) and an absolute deadline; the earliest one wins.
++ * Every deadline leaves at least the warning period, so a restart is always announced.
++ */
++public final class RebootSchedule {
++    public enum Action {
++        /** Nothing to do before the next check. */
++        WAIT,
++        /** Show "Restart now" / "Later". */
++        NOTIFY,
++        /** Show the final warning: the PC restarts at the deadline. */
++        WARN,
++        /** Restart now. */
++        REBOOT,
++    }
++
++    public static final long HOUR = 3_600_000L;
++    public static final long MINUTE = 60_000L;
++    /** Largest window a signed policy or the configuration may set (30 days). */
++    public static final int MAX_HOURS = 720;
++
++    private RebootSchedule() {
++    }
++
++    /** Hours the update may wait, or -1 when the inputs are invalid. */
++    public static int windowHours(boolean mandatory, Integer policyDeferHours,
++                                  int normalHours, int importantHours) {
++        if (policyDeferHours != null) {
++            return valid(policyDeferHours) ? policyDeferHours : -1;
++        }
++        int hours = mandatory ? importantHours : normalHours;
++        return valid(hours) ? hours : -1;
++    }
++
++    private static boolean valid(int hours) {
++        return hours >= 1 && hours <= MAX_HOURS;
++    }
++
++    /**
++     * The restart deadline. {@code policyDeadline} is the signed absolute deadline, or 0 when the
++     * policy has none. Invalid hours fall back to the shortest valid window, the important one, or
++     * one hour.
++     */
++    public static long deadline(long readyAt, boolean mandatory, Integer policyDeferHours,
++                                long policyDeadline, int normalHours, int importantHours,
++                                long warningMillis) {
++        int hours = windowHours(mandatory, policyDeferHours, normalHours, importantHours);
++        if (hours < 0) {
++            hours = valid(importantHours) ? importantHours : 1;
++        }
++        long deadline = readyAt + hours * HOUR;
++        if (policyDeadline > 0 && policyDeadline < deadline) {
++            deadline = policyDeadline;
++        }
++        return Math.max(deadline, readyAt + warningMillis);
++    }
++
++    /**
++     * What to do now. {@code idle} means the PC meets the unattended-maintenance conditions
++     * (screen off, setup done, unmetered network, power): then it restarts without asking, as
++     * before. Otherwise it asks at {@code remindAt}, warns before the deadline and restarts at it.
++     */
++    public static Action decide(long now, long deadline, long remindAt, long warningMillis,
++                                boolean idle) {
++        if (idle || now >= deadline) {
++            return Action.REBOOT;
++        }
++        if (now >= deadline - warningMillis) {
++            return Action.WARN;
++        }
++        if (now >= remindAt) {
++            return Action.NOTIFY;
++        }
++        return Action.WAIT;
++    }
++
++    /** The next time the schedule must be checked: the reminder, the warning or the deadline. */
++    public static long nextCheck(long now, long deadline, long remindAt, long warningMillis) {
++        long warnAt = deadline - warningMillis;
++        if (now < remindAt && remindAt < warnAt) {
++            return remindAt;
++        }
++        if (now < warnAt) {
++            return warnAt;
++        }
++        return Math.max(now, deadline);
++    }
++
++    /** "Later": the next reminder, never after the final warning. */
++    public static long defer(long now, long deadline, int remindHours, long warningMillis) {
++        long hours = remindHours >= 1 && remindHours <= MAX_HOURS ? remindHours : 24;
++        return Math.min(now + hours * HOUR, deadline - warningMillis);
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/updater/data/Update.kt b/app/src/main/java/org/lineageos/updater/data/Update.kt
+index 194dc02..c6220f0 100644
+--- a/app/src/main/java/org/lineageos/updater/data/Update.kt
++++ b/app/src/main/java/org/lineageos/updater/data/Update.kt
+@@ -5,6 +5,7 @@
+ 
+ package org.lineageos.updater.data
+ 
++import org.lineageos.updater.misc.ReleaseManifestVerifier
+ import java.io.File
+ 
+ data class Update(
+@@ -31,6 +32,8 @@ data class Update(
+     val timestamp: Long = 0,
+     val type: String? = null,
+     val version: String = "",
++    // AWAI-4295: the verified policy of a fresh feed offer; never stored.
++    val releasePolicy: ReleaseManifestVerifier.Policy? = null,
+ ) {
+     fun withAvailableOnline(v: Boolean) = copy(isAvailableOnline = v)
+     fun withDownloadId(v: String) = copy(downloadId = v)
+diff --git a/app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt b/app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt
+index e693485..693feba 100644
+--- a/app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt
++++ b/app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt
+@@ -77,6 +77,14 @@ fun NetworkUpdate.isSignedRelease(): Boolean {
+     return result.verified
+ }
+ 
++/** AWAI-4295: the update policy of a signed offer, or null. */
++fun NetworkUpdate.releasePolicy(): ReleaseManifestVerifier.Policy? {
++    val file = files.singleOrNull() ?: return null
++    return ReleaseManifestVerifier.verify(
++        awaiManifest, awaiManifestSignature, file.filename, file.sha256, file.size
++    ).policy
++}
++
+ fun NetworkUpdate.toUpdate(): Update {
+     val file = files[0]
+     val packageFileRanges = file.otaPropertyFiles?.parsePackageFileRanges().orEmpty()
+@@ -101,5 +109,6 @@ fun NetworkUpdate.toUpdate(): Update {
+         payloadPropertiesOffset = payloadPropertiesRange?.offset,
+         payloadPropertiesSize = payloadPropertiesRange?.size,
+         isAvailableOnline = true,
++        releasePolicy = releasePolicy(),
+     )
+ }
+diff --git a/app/src/main/java/org/lineageos/updater/misc/ReleaseManifestVerifier.java b/app/src/main/java/org/lineageos/updater/misc/ReleaseManifestVerifier.java
+index d28cd1c..f9eaa59 100644
+--- a/app/src/main/java/org/lineageos/updater/misc/ReleaseManifestVerifier.java
++++ b/app/src/main/java/org/lineageos/updater/misc/ReleaseManifestVerifier.java
+@@ -19,7 +19,8 @@ import java.util.regex.Pattern;
+ /**
+  * AWAI-4294: an OTA offer is used only when it carries an Awai release manifest signed with a pinned
+  * Ed25519 release key, and that manifest names the offered ZIP with the same size and SHA-256.
+- * The update policy (minimum build, deadline, mandatory) is read only from such a manifest.
++ * The update policy (minimum build, deadline, mandatory, deferHours) is read only from such a
++ * manifest (AWAI-4295 added deferHours: how long the restart may be deferred).
+  * Plain Java with no Android dependency, so it can be checked on a JVM.
+  */
+ public final class ReleaseManifestVerifier {
+@@ -37,11 +38,19 @@ public final class ReleaseManifestVerifier {
+         public final String minimumBuild;
+         public final String deadline;
+         public final boolean mandatory;
++        /** Hours the restart may be deferred, 1..720, or null for the device configuration. */
++        public final Integer deferHours;
+ 
+-        Policy(String minimumBuild, String deadline, boolean mandatory) {
++        Policy(String minimumBuild, String deadline, boolean mandatory, Integer deferHours) {
+             this.minimumBuild = minimumBuild;
+             this.deadline = deadline;
+             this.mandatory = mandatory;
++            this.deferHours = deferHours;
++        }
++
++        /** The deadline in epoch milliseconds, or 0 when the policy has none. */
++        public long deadlineMillis() {
++            return deadline == null ? 0 : java.time.Instant.parse(deadline).toEpochMilli();
+         }
+     }
+ 
+@@ -126,21 +135,35 @@ public final class ReleaseManifestVerifier {
+         }
+         Map<?, ?> fields = (Map<?, ?>) policy;
+         for (Object name : fields.keySet()) {
+-            if (!List.of("minimumBuild", "deadline", "mandatory").contains(name)) {
++            if (!List.of("minimumBuild", "deadline", "mandatory", "deferHours").contains(name)) {
+                 return reject("unknown policy field");
+             }
+         }
+         Object minimum = fields.get("minimumBuild");
+         Object deadline = fields.get("deadline");
+         Object mandatory = fields.get("mandatory");
++        Object deferHours = fields.get("deferHours");
+         if ((minimum != null && !(minimum instanceof String && BUILD.matcher((String) minimum).matches()))
+                 || (deadline != null && !(deadline instanceof String
+                         && DEADLINE.matcher((String) deadline).matches()))
+-                || (mandatory != null && !(mandatory instanceof Boolean))) {
++                || (deadline != null && !isInstant((String) deadline))
++                || (mandatory != null && !(mandatory instanceof Boolean))
++                || (deferHours != null && !(deferHours instanceof Long
++                        && (Long) deferHours >= 1 && (Long) deferHours <= 720))) {
+             return reject("malformed policy");
+         }
+         return new Result(true, "verified", new Policy((String) minimum, (String) deadline,
+-                Boolean.TRUE.equals(mandatory)));
++                Boolean.TRUE.equals(mandatory),
++                deferHours == null ? null : ((Long) deferHours).intValue()));
++    }
++
++    private static boolean isInstant(String text) {
++        try {
++            java.time.Instant.parse(text);
++            return true;
++        } catch (java.time.format.DateTimeParseException e) {
++            return false;
++        }
+     }
+ 
+     private static boolean signedBy(String rawKeyBase64, byte[] data, byte[] signature) {
+diff --git a/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt b/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
+index 47489ac..4a8d106 100644
+--- a/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
++++ b/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
+@@ -11,8 +11,10 @@ import android.app.NotificationManager
+ import android.app.PendingIntent
+ import android.content.Context
+ import android.content.Intent
++import android.text.format.DateUtils
+ import androidx.core.content.getSystemService
+ import org.lineageos.updater.R
++import org.lineageos.updater.UpdaterReceiver
+ import org.lineageos.updater.UpdatesActivity
+ import org.lineageos.updater.deviceinfo.DeviceInfoUtils
+ import org.lineageos.updater.util.StringUtil
+@@ -47,6 +49,11 @@ class NotificationHelper(context: Context) {
+                     appContext.getString(R.string.update_failed_channel_title),
+                     NotificationManager.IMPORTANCE_LOW,
+                 ),
++                NotificationChannel(
++                    CHANNEL_RESTART,
++                    appContext.getString(R.string.awai_restart_channel_title),
++                    NotificationManager.IMPORTANCE_HIGH,
++                ),
+             )
+         )
+     }
+@@ -101,7 +108,67 @@ class NotificationHelper(context: Context) {
+         notificationManager.notify(ID_INSTALL_ERROR, notification)
+     }
+ 
++    /**
++     * AWAI-4295: an applied update waits for a restart. Before the final warning the person can
++     * restart now or later; the warning only offers "Restart now" and cannot be dismissed.
++     */
++    fun showRestartNotification(downloadId: String, deadline: Long, warning: Boolean) {
++        fun action(action: String, code: Int) = PendingIntent.getBroadcast(
++            appContext, code,
++            Intent(appContext, UpdaterReceiver::class.java)
++                .setAction(action)
++                .putExtra(UpdaterReceiver.EXTRA_DOWNLOAD_ID, downloadId),
++            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
++        )
++        val open = PendingIntent.getActivity(
++            appContext, 0,
++            Intent(appContext, UpdatesActivity::class.java).apply {
++                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
++            },
++            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
++        )
++        val at = DateUtils.formatDateTime(
++            appContext, deadline,
++            DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_WEEKDAY,
++        )
++        val title = if (warning) R.string.awai_restart_warning_title else R.string.awai_restart_ready_title
++        val text = appContext.getString(
++            if (warning) R.string.awai_restart_warning_text else R.string.awai_restart_ready_text, at,
++        )
++        val builder = Notification.Builder(appContext, CHANNEL_RESTART)
++            .setCategory(Notification.CATEGORY_SYSTEM)
++            .setVisibility(Notification.VISIBILITY_PUBLIC)
++            .setOnlyAlertOnce(!warning)
++            .setOngoing(warning)
++            .setContentIntent(open)
++            .setSmallIcon(R.drawable.ic_notification)
++            .setContentTitle(appContext.getString(title))
++            .setContentText(text)
++            .setStyle(Notification.BigTextStyle().bigText(text))
++            .addAction(
++                Notification.Action.Builder(
++                    null, appContext.getString(R.string.awai_restart_now),
++                    action(UpdaterReceiver.ACTION_AWAI_RESTART_NOW, 1),
++                ).build()
++            )
++        if (!warning) {
++            builder.addAction(
++                Notification.Action.Builder(
++                    null, appContext.getString(R.string.awai_restart_later),
++                    action(UpdaterReceiver.ACTION_AWAI_RESTART_LATER, 2),
++                ).build()
++            )
++        }
++        notificationManager.notify(ID_RESTART, builder.build())
++    }
++
++    fun cancelRestartNotification() {
++        notificationManager.cancel(ID_RESTART)
++    }
++
+     companion object {
++        private const val CHANNEL_RESTART = "awai_restart_notification_channel"
++        private const val ID_RESTART = 4295
+         const val CHANNEL_EXPORT = "export_notification_channel"
+         private const val CHANNEL_INSTALL_ERROR = "install_error_notification_channel"
+         private const val CHANNEL_NEW_UPDATES = "new_updates_notification_channel"
+diff --git a/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt b/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt
+index 3d427e8..1cdb80b 100644
+--- a/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt
++++ b/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt
+@@ -38,6 +38,7 @@ class UpdatesCheckWorker(
+     override suspend fun doWork(): Result {
+         val followUp = inputData.getBoolean(MAINTENANCE_FOLLOW_UP, false)
+         val resume = inputData.getBoolean(RESUME_INTERRUPTED, false)
++        val restart = inputData.getBoolean(RESTART_CHECK, false)
+         return try {
+             val application = applicationContext as UpdaterApplication
+             var offers = emptyList<Update>()
+@@ -48,11 +49,16 @@ class UpdatesCheckWorker(
+                     val pending = PcMaintenance.resumeInterrupted(application, offers)
+                     return if (pending && runAttemptCount < 6) Result.retry() else Result.success()
+                 }
++                if (restart) {
++                    // AWAI-4295: the restart timer; the restart step sets the next alarm itself.
++                    PcMaintenance.run(application, offers, allowNewUpdate = false)
++                    return Result.success()
++                }
+                 if (followUp || inputData.getBoolean(PERIODIC, false)) {
+                     val pending = PcMaintenance.run(application, offers, allowNewUpdate = !followUp)
+                     if (followUp && pending && runAttemptCount < 6) return Result.retry()
+                 }
+-            } else if ((followUp || resume) && runAttemptCount < 6) {
++            } else if ((followUp || resume || restart) && runAttemptCount < 6) {
+                 return Result.retry()
+             }
+             Result.success()
+@@ -60,7 +66,7 @@ class UpdatesCheckWorker(
+             throw e
+         } catch (e: Exception) {
+             Log.e(TAG, "Update check failed", e)
+-            if ((followUp || resume) && runAttemptCount >= 6) Result.failure() else Result.retry()
++            if ((followUp || resume || restart) && runAttemptCount >= 6) Result.failure() else Result.retry()
+         }
+     }
+ 
+@@ -70,6 +76,7 @@ class UpdatesCheckWorker(
+         private const val PERIODIC = "periodic"
+         private const val MAINTENANCE_FOLLOW_UP = "maintenance_follow_up"
+         private const val RESUME_INTERRUPTED = "resume_interrupted"
++        private const val RESTART_CHECK = "awai_restart_check"
+         private const val WORK_NAME_ONESHOT = "update_check_oneshot"
+         private const val WORK_NAME_PERIODIC = "update_check_periodic"
+ 
+@@ -123,6 +130,21 @@ class UpdatesCheckWorker(
+             )
+         }
+ 
++        // AWAI-4295: run the restart step now, from the restart alarm.
++        @JvmStatic
++        fun scheduleRestartCheck(context: Context) {
++            val request = OneTimeWorkRequestBuilder<UpdatesCheckWorker>()
++                .setInputData(workDataOf(RESTART_CHECK to true))
++                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10.minutes.toJavaDuration())
++                .setConstraints(networkConstraints)
++                .build()
++            WorkManager.getInstance(context).enqueueUniqueWork(
++                RESTART_CHECK,
++                ExistingWorkPolicy.REPLACE,
++                request,
++            )
++        }
++
+         @JvmStatic
+         fun schedulePeriodicCheck(context: Context) {
+             CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
+diff --git a/app/src/main/res/values-ja/awai_restart.xml b/app/src/main/res/values-ja/awai_restart.xml
+new file mode 100644
+index 0000000..a3240d3
+--- /dev/null
++++ b/app/src/main/res/values-ja/awai_restart.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The Awai Network Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
++    <string name="awai_restart_channel_title">更新のための再起動</string>
++    <string name="awai_restart_ready_title">再起動して更新を完了</string>
++    <string name="awai_restart_ready_text">今すぐ、または後で再起動できます。<xliff:g id="deadline" example="12月26日(土) 10:00">%1$s</xliff:g>に自動で再起動します。</string>
++    <string name="awai_restart_warning_title">まもなく再起動します</string>
++    <string name="awai_restart_warning_text">更新を完了するため、<xliff:g id="deadline" example="12月26日(土) 10:00">%1$s</xliff:g>に再起動します。作業を保存してください。</string>
++    <string name="awai_restart_now">今すぐ再起動</string>
++    <string name="awai_restart_later">後で</string>
++</resources>
+diff --git a/app/src/main/res/values/awai_restart.xml b/app/src/main/res/values/awai_restart.xml
+new file mode 100644
+index 0000000..76d9707
+--- /dev/null
++++ b/app/src/main/res/values/awai_restart.xml
+@@ -0,0 +1,23 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The Awai Network Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
++    <!-- AWAI-4295: how long the restart after an automatic update may wait. A signed release
++         policy may set its own window (deferHours) or an earlier deadline. -->
++    <integer name="awai_restart_defer_hours_normal">168</integer>
++    <integer name="awai_restart_defer_hours_important">72</integer>
++    <!-- "Later" asks again after this many hours, never after the final warning. -->
++    <integer name="awai_restart_remind_hours">24</integer>
++    <!-- The final warning comes this many minutes before the deadline. -->
++    <integer name="awai_restart_warning_minutes">15</integer>
++
++    <string name="awai_restart_channel_title">Restart for updates</string>
++    <string name="awai_restart_ready_title">Restart to finish the update</string>
++    <string name="awai_restart_ready_text">Restart now or later. The PC restarts by itself on <xliff:g id="deadline" example="Sat, Dec 26, 10:00">%1$s</xliff:g>.</string>
++    <string name="awai_restart_warning_title">The PC restarts soon</string>
++    <string name="awai_restart_warning_text">The PC restarts at <xliff:g id="deadline" example="Sat, Dec 26, 10:00">%1$s</xliff:g> to finish the update. Save your work now.</string>
++    <string name="awai_restart_now">Restart now</string>
++    <string name="awai_restart_later">Later</string>
++</resources>

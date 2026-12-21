@@ -1,0 +1,2811 @@
+{
+  "schemaVersion": "golden-kiken-saito-delta-v1",
+  "generatedAt": "2026-12-16T01:00:00.000Z",
+  "validBaseSnapshot": {
+    "schemaVersion": "kiken-saito-snapshot/v1",
+    "snapshotId": "golden-base-2026-12-15-v1",
+    "deploymentMode": "commercial",
+    "compiledAt": "2026-12-15T01:00:00.000Z",
+    "hashPrefixBits": 64,
+    "activeFeeds": [
+      "antiphishing-jp-rss",
+      "digitalside-threat-intel",
+      "hagezi-tif",
+      "jpcert-phishurl-list",
+      "metamask-eth-phishing-detect",
+      "phishdestroy",
+      "phishing-army",
+      "phishing-database",
+      "phishstats",
+      "scamsniffer-public",
+      "threatfox",
+      "tranco-top-1m",
+      "urlhaus"
+    ],
+    "feedFreshness": [
+      {
+        "feedId": "antiphishing-jp-rss",
+        "feedMei": "フィッシング対策協議会 (antiphishing.jp) RSS",
+        "role": "brand-trend-metadata",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:00:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "digitalside-threat-intel",
+        "feedMei": "OSINT DigitalSide Threat-Intel",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:35:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "hagezi-tif",
+        "feedMei": "HaGeZi Threat Intelligence Feeds (TIF)",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:45:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "jpcert-phishurl-list",
+        "feedMei": "JPCERT/CC phishurl-list (Historical Brand Corpus)",
+        "role": "historical-brand-corpus",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-14T12:00:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "metamask-eth-phishing-detect",
+        "feedMei": "MetaMask eth-phishing-detect",
+        "role": "web3-drainer-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:50:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "phishdestroy",
+        "feedMei": "PhishDestroy Web3 Blocklist",
+        "role": "web3-drainer-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:48:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "phishing-army",
+        "feedMei": "Phishing Army Blocklist",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:40:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "phishing-database",
+        "feedMei": "Phishing.Database (GitHub OSINT)",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:25:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "phishstats",
+        "feedMei": "PhishStats Open Phishing Feed",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:30:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "scamsniffer-public",
+        "feedMei": "Scam Sniffer Public GitHub Blocklist",
+        "role": "web3-drainer-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:46:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "threatfox",
+        "feedMei": "abuse.ch ThreatFox",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:50:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "tranco-top-1m",
+        "feedMei": "Tranco Top 1M Research/Allowlist Ranking",
+        "role": "allowlist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-14T00:00:00.000Z",
+        "entryCount": 5
+      },
+      {
+        "feedId": "urlhaus",
+        "feedMei": "abuse.ch URLhaus",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:55:00.000Z",
+        "entryCount": 3
+      }
+    ],
+    "urlHashPrefixes": [
+      {
+        "hashPrefix": "3331e08f630a11be",
+        "feeds": [
+          "urlhaus"
+        ],
+        "category": "general-phishing-malware"
+      },
+      {
+        "hashPrefix": "56b4fe64ef938cb6",
+        "feeds": [
+          "urlhaus"
+        ],
+        "category": "general-phishing-malware"
+      },
+      {
+        "hashPrefix": "90c03990cb29c490",
+        "feeds": [
+          "digitalside-threat-intel"
+        ],
+        "category": "general-phishing-malware"
+      },
+      {
+        "hashPrefix": "e558521a91c734ec",
+        "feeds": [
+          "urlhaus"
+        ],
+        "category": "general-phishing-malware"
+      },
+      {
+        "hashPrefix": "f24e1df92ebb4a35",
+        "feeds": [
+          "phishstats"
+        ],
+        "category": "general-phishing-malware"
+      }
+    ],
+    "hostHashPrefixes": [
+      {
+        "hashPrefix": "09ed1f82728c7b97",
+        "feeds": [
+          "phishing-army"
+        ],
+        "category": "general-phishing-malware"
+      },
+      {
+        "hashPrefix": "16b5d0a748094755",
+        "feeds": [
+          "hagezi-tif"
+        ],
+        "category": "general-phishing-malware"
+      },
+      {
+        "hashPrefix": "37358ba4ba697418",
+        "feeds": [
+          "threatfox"
+        ],
+        "category": "general-phishing-malware"
+      },
+      {
+        "hashPrefix": "6b0bc590f91a8d36",
+        "feeds": [
+          "phishing-database"
+        ],
+        "category": "general-phishing-malware"
+      },
+      {
+        "hashPrefix": "aa23876a7aeaab54",
+        "feeds": [
+          "hagezi-tif"
+        ],
+        "category": "general-phishing-malware"
+      }
+    ],
+    "web3HostHashPrefixes": [
+      {
+        "hashPrefix": "450f64d015cbcfbe",
+        "feeds": [
+          "phishdestroy"
+        ],
+        "category": "web3-drainer"
+      },
+      {
+        "hashPrefix": "568e8c0c88b570c1",
+        "feeds": [
+          "metamask-eth-phishing-detect"
+        ],
+        "category": "web3-drainer"
+      },
+      {
+        "hashPrefix": "5760b90977d315c6",
+        "feeds": [
+          "scamsniffer-public"
+        ],
+        "category": "web3-drainer"
+      },
+      {
+        "hashPrefix": "a2a45ab5a591e5a8",
+        "feeds": [
+          "metamask-eth-phishing-detect"
+        ],
+        "category": "web3-drainer"
+      }
+    ],
+    "allowlistHostHashes": [
+      "067a3ff791863417",
+      "0b9f391008904306",
+      "0bccd0fabe6157a3",
+      "0dde5801377336ed",
+      "10002223706bdfaf",
+      "10060f7ae7e0e5f2",
+      "116084bd3c7d76b5",
+      "117d82dba1d95ebe",
+      "174eee2e4551f2b0",
+      "20dd4fd62e755580",
+      "218bd0da026f0167",
+      "2265cbcc3ef24106",
+      "24299f39915b1fa5",
+      "3254d2b5def46e64",
+      "36b494e0ad1e4822",
+      "39b3e0b33e3eabdc",
+      "39ba792062c5c5de",
+      "3aeb002460381c6f",
+      "42cc883295c934ae",
+      "455d816e51a5c071",
+      "483009623e0f0acb",
+      "4e3ea9bd99b0a859",
+      "4ea95ebce4f1d8f3",
+      "52b0138704e970c1",
+      "549c2fd41d80a69c",
+      "59ffc72f88ca0e0f",
+      "5f48a41c6bf6001f",
+      "6a15214106d99a07",
+      "71f489bbb56ec9e0",
+      "76d96fc9451bcd89",
+      "7a133f61bb803ad2",
+      "7c4a1165f7604901",
+      "80a005f7ff20ebca",
+      "8627b26cd348a144",
+      "87c6478e94c336ff",
+      "88048800e19bb82d",
+      "88c1277272eeac4b",
+      "93986f24b983defe",
+      "96dc19876d1df0d1",
+      "981a34bf9ca70ef8",
+      "986c4d07705e0fe9",
+      "a39d5d527c1125b9",
+      "a5b271c56324e59d",
+      "a6ae8c6ff34d232e",
+      "a6e2721ae36d3942",
+      "a7e1dc1d506812d8",
+      "aebf3f9bc4b1f6aa",
+      "afc36668ec76f9de",
+      "b05dc848ce3ac039",
+      "b157b3314acb5e8a",
+      "b19511d5c8085aea",
+      "b7b2b40ae6ba10cb",
+      "b8730715b6684b8f",
+      "bfe8c1ef9083ef7e",
+      "c0dec75dc9b8f4c1",
+      "c0f8a9e3dd46fad2",
+      "c96b9054532c20ea",
+      "c9cc07843c22dcec",
+      "cbc0d5ab00c1ebcb",
+      "ce91128769b986ab",
+      "cfdce0d827f0f690",
+      "d29bfe78bce02d0a",
+      "d4c9d9027326271a",
+      "da6b387601834350",
+      "e3c71229f367a5e5",
+      "e53aa66cc54a6472",
+      "e67c049b0fb59542",
+      "e6da479ca919f443",
+      "e91174ddd423bdc9",
+      "ebbe67d6cb7d7d9e",
+      "ec6a9c56a6dd3fb3",
+      "f2a5fe21913785c4",
+      "f2c601d4860a5fc9",
+      "f640d5574e95cce5",
+      "f65cf518531588d8",
+      "fc40941bb9215b47"
+    ],
+    "sharedHostingApexes": [
+      "amzn.to",
+      "azurewebsites.net",
+      "bit.ly",
+      "blogspot.com",
+      "canva.site",
+      "cutt.ly",
+      "docs.google.com",
+      "drive.google.com",
+      "firebaseapp.com",
+      "forms.gle",
+      "github.io",
+      "glitch.me",
+      "herokuapp.com",
+      "is.gd",
+      "line.me",
+      "linktr.ee",
+      "netlify.app",
+      "notion.site",
+      "pages.dev",
+      "rebrand.ly",
+      "repl.co",
+      "s3.amazonaws.com",
+      "sites.google.com",
+      "storage.googleapis.com",
+      "t.co",
+      "tinyurl.com",
+      "vercel.app",
+      "web.app",
+      "weebly.com",
+      "wixsite.com",
+      "wordpress.com",
+      "workers.dev",
+      "x.gd"
+    ],
+    "japanBrandRules": [
+      {
+        "brandId": "mufg",
+        "brandNameJa": "三菱UFJ銀行 (MUFG)",
+        "sector": "megabank",
+        "officialDomains": [
+          "mufg.jp",
+          "bk.mufg.jp",
+          "direct.bk.mufg.jp"
+        ],
+        "tokens": [
+          "mufg",
+          "mitsubishi-ufj",
+          "bk-mufg",
+          "mufgdirect"
+        ],
+        "targetSkeletons": [
+          "mufg",
+          "bkmufg"
+        ]
+      },
+      {
+        "brandId": "smbc",
+        "brandNameJa": "三井住友銀行 / 三井住友カード (SMBC)",
+        "sector": "megabank",
+        "officialDomains": [
+          "smbc.co.jp",
+          "smbc-card.com",
+          "vpass.ne.jp"
+        ],
+        "tokens": [
+          "smbc",
+          "smbc-card",
+          "vpass",
+          "mitsuisumitomo"
+        ],
+        "targetSkeletons": [
+          "smbc",
+          "smbccard",
+          "vpass"
+        ]
+      },
+      {
+        "brandId": "mizuho",
+        "brandNameJa": "みずほ銀行 (Mizuho)",
+        "sector": "megabank",
+        "officialDomains": [
+          "mizuhobank.co.jp",
+          "mizuhogroup.com"
+        ],
+        "tokens": [
+          "mizuhobank",
+          "mizuho-bank",
+          "mizuhodirect",
+          "mizuho"
+        ],
+        "targetSkeletons": [
+          "mizuhobank",
+          "mizuho"
+        ]
+      },
+      {
+        "brandId": "jp-bank",
+        "brandNameJa": "ゆうちょ銀行 (JP Bank)",
+        "sector": "megabank",
+        "officialDomains": [
+          "jp-bank.japanpost.jp",
+          "japanpost.jp",
+          "yucho-pay.jp"
+        ],
+        "tokens": [
+          "jp-bank",
+          "japanpost",
+          "yucho",
+          "jpbank"
+        ],
+        "targetSkeletons": [
+          "japanpost",
+          "jpbank",
+          "yucho"
+        ]
+      },
+      {
+        "brandId": "resona",
+        "brandNameJa": "りそな銀行 (Resona)",
+        "sector": "megabank",
+        "officialDomains": [
+          "resonabank.co.jp",
+          "resona-gr.co.jp"
+        ],
+        "tokens": [
+          "resonabank",
+          "resona-bank"
+        ],
+        "targetSkeletons": [
+          "resonabank"
+        ]
+      },
+      {
+        "brandId": "paypay",
+        "brandNameJa": "PayPay / PayPay銀行",
+        "sector": "payment-card",
+        "officialDomains": [
+          "paypay.ne.jp",
+          "paypay-bank.co.jp",
+          "paypay-card.co.jp"
+        ],
+        "tokens": [
+          "paypay",
+          "paypay-card",
+          "paypay-bank"
+        ],
+        "targetSkeletons": [
+          "paypay"
+        ]
+      },
+      {
+        "brandId": "rakuten",
+        "brandNameJa": "楽天 / 楽天カード (Rakuten)",
+        "sector": "payment-card",
+        "officialDomains": [
+          "rakuten.co.jp",
+          "rakuten-card.co.jp",
+          "rakuten-bank.co.jp",
+          "rakuten-sec.co.jp"
+        ],
+        "tokens": [
+          "rakuten",
+          "rakuten-card",
+          "rakutencard",
+          "rakuten-bank"
+        ],
+        "targetSkeletons": [
+          "rakuten",
+          "rakutencard"
+        ]
+      },
+      {
+        "brandId": "jcb",
+        "brandNameJa": "JCB / MyJCB",
+        "sector": "payment-card",
+        "officialDomains": [
+          "jcb.co.jp",
+          "myjcb.co.jp",
+          "global.jcb"
+        ],
+        "tokens": [
+          "myjcb",
+          "jcbcard",
+          "jcb-card"
+        ],
+        "targetSkeletons": [
+          "myjcb",
+          "jcbcard"
+        ]
+      },
+      {
+        "brandId": "aeon",
+        "brandNameJa": "イオンカード / イオン銀行 (AEON)",
+        "sector": "payment-card",
+        "officialDomains": [
+          "aeon.co.jp",
+          "aeonbank.co.jp"
+        ],
+        "tokens": [
+          "aeoncard",
+          "aeon-card",
+          "aeonbank",
+          "aeon-bank"
+        ],
+        "targetSkeletons": [
+          "aeoncard",
+          "aeonbank"
+        ]
+      },
+      {
+        "brandId": "epos",
+        "brandNameJa": "エポスカード (EPOS)",
+        "sector": "payment-card",
+        "officialDomains": [
+          "eposcard.co.jp"
+        ],
+        "tokens": [
+          "eposcard",
+          "epos-card",
+          "eposnet"
+        ],
+        "targetSkeletons": [
+          "eposcard"
+        ]
+      },
+      {
+        "brandId": "docomo",
+        "brandNameJa": "NTTドコモ / dアカウント (docomo)",
+        "sector": "telecom",
+        "officialDomains": [
+          "docomo.ne.jp",
+          "nttdocomo.co.jp",
+          "dpoint.docomo.ne.jp"
+        ],
+        "tokens": [
+          "docomo",
+          "nttdocomo",
+          "daccount",
+          "d-account",
+          "dcard"
+        ],
+        "targetSkeletons": [
+          "docomo",
+          "nttdocomo",
+          "daccount"
+        ]
+      },
+      {
+        "brandId": "au-kddi",
+        "brandNameJa": "au / KDDI / au PAY",
+        "sector": "telecom",
+        "officialDomains": [
+          "au.com",
+          "kddi.com",
+          "aupay.wallet.auone.jp",
+          "auone.jp"
+        ],
+        "tokens": [
+          "auone",
+          "aupay",
+          "au-pay",
+          "kddi-au",
+          "au-id"
+        ],
+        "targetSkeletons": [
+          "auone",
+          "aupay"
+        ]
+      },
+      {
+        "brandId": "softbank",
+        "brandNameJa": "ソフトバンク / Y!mobile (SoftBank)",
+        "sector": "telecom",
+        "officialDomains": [
+          "softbank.jp",
+          "ymobile.jp",
+          "my.softbank.jp"
+        ],
+        "tokens": [
+          "softbank",
+          "mysoftbank",
+          "ymobile"
+        ],
+        "targetSkeletons": [
+          "softbank",
+          "ymobile"
+        ]
+      },
+      {
+        "brandId": "amazon-jp",
+        "brandNameJa": "Amazon Japan",
+        "sector": "ec-logistics",
+        "officialDomains": [
+          "amazon.co.jp",
+          "amazon.com",
+          "amazon.jp"
+        ],
+        "tokens": [
+          "amazon-jp",
+          "amazoncojp",
+          "amazon-account",
+          "amazon"
+        ],
+        "targetSkeletons": [
+          "amazon"
+        ]
+      },
+      {
+        "brandId": "yamato",
+        "brandNameJa": "ヤマト運輸 (クロネコヤマト)",
+        "sector": "ec-logistics",
+        "officialDomains": [
+          "kuronekoyamato.co.jp",
+          "yamato-hd.co.jp"
+        ],
+        "tokens": [
+          "kuronekoyamato",
+          "kuroneko",
+          "yamatotransport",
+          "yamato-transport"
+        ],
+        "targetSkeletons": [
+          "kuronekoyamato",
+          "kuroneko"
+        ]
+      },
+      {
+        "brandId": "sagawa",
+        "brandNameJa": "佐川急便 (Sagawa)",
+        "sector": "ec-logistics",
+        "officialDomains": [
+          "sagawa-exp.co.jp"
+        ],
+        "tokens": [
+          "sagawa-exp",
+          "sagawaexp",
+          "sagawa-kyubin"
+        ],
+        "targetSkeletons": [
+          "sagawaexp",
+          "sagawa"
+        ]
+      },
+      {
+        "brandId": "mercari",
+        "brandNameJa": "メルカリ (Mercari)",
+        "sector": "ec-logistics",
+        "officialDomains": [
+          "mercari.com",
+          "jp.mercari.com",
+          "mercari.jp"
+        ],
+        "tokens": [
+          "mercari",
+          "merpay"
+        ],
+        "targetSkeletons": [
+          "mercari",
+          "merpay"
+        ]
+      },
+      {
+        "brandId": "yahoo-jp",
+        "brandNameJa": "Yahoo! JAPAN",
+        "sector": "ec-logistics",
+        "officialDomains": [
+          "yahoo.co.jp",
+          "login.yahoo.co.jp"
+        ],
+        "tokens": [
+          "yahoo-jp",
+          "yahoocojp",
+          "yahoojapan"
+        ],
+        "targetSkeletons": [
+          "yahoo"
+        ]
+      },
+      {
+        "brandId": "ekinet",
+        "brandNameJa": "えきねっと / JR東日本",
+        "sector": "ec-logistics",
+        "officialDomains": [
+          "eki-net.com",
+          "jreast.co.jp"
+        ],
+        "tokens": [
+          "eki-net",
+          "ekinet",
+          "jreast"
+        ],
+        "targetSkeletons": [
+          "ekinet",
+          "jreast"
+        ]
+      },
+      {
+        "brandId": "etc-meisai",
+        "brandNameJa": "ETC利用照会サービス",
+        "sector": "ec-logistics",
+        "officialDomains": [
+          "etc-meisai.jp",
+          "go-etc.jp"
+        ],
+        "tokens": [
+          "etc-meisai",
+          "etcmeisai",
+          "etc-service"
+        ],
+        "targetSkeletons": [
+          "etcmeisai"
+        ]
+      },
+      {
+        "brandId": "nta-etax",
+        "brandNameJa": "国税庁 / e-Tax",
+        "sector": "government-tax",
+        "officialDomains": [
+          "nta.go.jp",
+          "e-tax.nta.go.jp"
+        ],
+        "tokens": [
+          "e-tax",
+          "etax-nta",
+          "nta-go-jp",
+          "kokuzei",
+          "ntagojp"
+        ],
+        "targetSkeletons": [
+          "ntagojp",
+          "etax"
+        ]
+      },
+      {
+        "brandId": "myna-portal",
+        "brandNameJa": "マイナポータル / デジタル庁",
+        "sector": "government-tax",
+        "officialDomains": [
+          "myna.go.jp",
+          "digital.go.jp",
+          "kojinbango-card.go.jp"
+        ],
+        "tokens": [
+          "myna-go-jp",
+          "mynaportal",
+          "mynumber-portal",
+          "myna-point",
+          "mynagojp"
+        ],
+        "targetSkeletons": [
+          "mynaportal",
+          "mynagojp"
+        ]
+      },
+      {
+        "brandId": "egov",
+        "brandNameJa": "e-Gov 電子政府",
+        "sector": "government-tax",
+        "officialDomains": [
+          "e-gov.go.jp"
+        ],
+        "tokens": [
+          "e-gov-go-jp",
+          "egov-go-jp"
+        ],
+        "targetSkeletons": [
+          "egovgojp"
+        ]
+      }
+    ],
+    "confusableMap": {
+      "а": "a",
+      "е": "e",
+      "є": "e",
+      "і": "i",
+      "ї": "i",
+      "ј": "j",
+      "к": "k",
+      "м": "m",
+      "о": "o",
+      "р": "p",
+      "с": "c",
+      "т": "t",
+      "у": "y",
+      "х": "x",
+      "ѕ": "s",
+      "ԁ": "d",
+      "ԛ": "q",
+      "ԝ": "w",
+      "ӏ": "l",
+      "һ": "h",
+      "в": "b",
+      "н": "h",
+      "α": "a",
+      "β": "b",
+      "ε": "e",
+      "ι": "i",
+      "κ": "k",
+      "ν": "v",
+      "ο": "o",
+      "ρ": "p",
+      "τ": "t",
+      "υ": "u",
+      "χ": "x",
+      "ı": "i",
+      "ł": "l",
+      "ɑ": "a",
+      "ɡ": "g",
+      "à": "a",
+      "á": "a",
+      "â": "a",
+      "ä": "a",
+      "è": "e",
+      "é": "e",
+      "ê": "e",
+      "ë": "e",
+      "ì": "i",
+      "í": "i",
+      "î": "i",
+      "ï": "i",
+      "ò": "o",
+      "ó": "o",
+      "ô": "o",
+      "ö": "o",
+      "ù": "u",
+      "ú": "u",
+      "û": "u",
+      "ü": "u",
+      "ñ": "n",
+      "ç": "c"
+    },
+    "historicalBrandCorpus": {
+      "feedId": "jpcert-phishurl-list",
+      "directLiveBlockDisabled": true,
+      "analyzedCount": 2,
+      "topBrandIds": [
+        "rakuten",
+        "smbc"
+      ],
+      "updatedAt": "2026-12-14T12:00:00.000Z"
+    },
+    "snapshotSha256": "f1fa44d616808ac6b6eac3d66b35bd0ed947cf57440f5105eb20535819a72021"
+  },
+  "validDelta": {
+    "schemaVersion": "kiken-saito-delta/v1",
+    "deltaId": "golden-delta-20261216-v1",
+    "deploymentMode": "commercial",
+    "baseSnapshotId": "golden-base-2026-12-15-v1",
+    "targetSnapshotId": "golden-target-2026-12-16-v1",
+    "targetCompiledAt": "2026-12-16T01:00:00.000Z",
+    "baseSnapshotSha256": "f1fa44d616808ac6b6eac3d66b35bd0ed947cf57440f5105eb20535819a72021",
+    "targetSnapshotSha256": "7afd974409526f82cc8e97bd22122f11b10907146a89c26a7f35c51c97b2f0d6",
+    "addedUrlHashPrefixes": [],
+    "removedUrlHashPrefixes": [],
+    "addedHostHashPrefixes": [
+      {
+        "hashPrefix": "0c7155557063efe3",
+        "feeds": [
+          "wave10-gov-sanctions"
+        ],
+        "category": "general-phishing-malware"
+      },
+      {
+        "hashPrefix": "1915e19463ded319",
+        "feeds": [
+          "kiban-infra-2hop"
+        ],
+        "category": "general-phishing-malware"
+      },
+      {
+        "hashPrefix": "8f7ca00aa71042c3",
+        "feeds": [
+          "kiban-infra-2hop"
+        ],
+        "category": "general-phishing-malware"
+      }
+    ],
+    "removedHostHashPrefixes": [],
+    "addedWeb3HostHashPrefixes": [],
+    "removedWeb3HostHashPrefixes": [],
+    "addedAllowlistHostHashes": [],
+    "removedAllowlistHostHashes": [],
+    "activeFeeds": [
+      "antiphishing-jp-rss",
+      "digitalside-threat-intel",
+      "hagezi-tif",
+      "jpcert-phishurl-list",
+      "kiban-infra-2hop",
+      "metamask-eth-phishing-detect",
+      "phishdestroy",
+      "phishing-army",
+      "phishing-database",
+      "phishstats",
+      "scamsniffer-public",
+      "threatfox",
+      "tranco-top-1m",
+      "urlhaus",
+      "wave10-gov-sanctions"
+    ],
+    "targetFeedFreshness": [
+      {
+        "feedId": "antiphishing-jp-rss",
+        "feedMei": "フィッシング対策協議会 (antiphishing.jp) RSS",
+        "role": "brand-trend-metadata",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:00:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "digitalside-threat-intel",
+        "feedMei": "OSINT DigitalSide Threat-Intel",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:35:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "hagezi-tif",
+        "feedMei": "HaGeZi Threat Intelligence Feeds (TIF)",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:45:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "jpcert-phishurl-list",
+        "feedMei": "JPCERT/CC phishurl-list (Historical Brand Corpus)",
+        "role": "historical-brand-corpus",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-14T12:00:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "kiban-infra-2hop",
+        "feedMei": "AWAI-4461 2-Hop Correlated Threat Infrastructure Clusters",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-16T01:00:00.000Z",
+        "publishedAt": "2026-12-16T00:55:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "metamask-eth-phishing-detect",
+        "feedMei": "MetaMask eth-phishing-detect",
+        "role": "web3-drainer-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:50:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "phishdestroy",
+        "feedMei": "PhishDestroy Web3 Blocklist",
+        "role": "web3-drainer-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:48:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "phishing-army",
+        "feedMei": "Phishing Army Blocklist",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:40:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "phishing-database",
+        "feedMei": "Phishing.Database (GitHub OSINT)",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:25:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "phishstats",
+        "feedMei": "PhishStats Open Phishing Feed",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:30:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "scamsniffer-public",
+        "feedMei": "Scam Sniffer Public GitHub Blocklist",
+        "role": "web3-drainer-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:46:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "threatfox",
+        "feedMei": "abuse.ch ThreatFox",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:50:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "tranco-top-1m",
+        "feedMei": "Tranco Top 1M Research/Allowlist Ranking",
+        "role": "allowlist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-14T00:00:00.000Z",
+        "entryCount": 5
+      },
+      {
+        "feedId": "urlhaus",
+        "feedMei": "abuse.ch URLhaus",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:55:00.000Z",
+        "entryCount": 3
+      },
+      {
+        "feedId": "wave10-gov-sanctions",
+        "feedMei": "Wave 10 Official Gov Sanctions Domain Indicators (OFAC/UK/EU/CA)",
+        "role": "regulator-warning-list",
+        "fetchedAt": "2026-12-16T01:00:00.000Z",
+        "publishedAt": "2026-12-16T00:50:00.000Z",
+        "entryCount": 1
+      }
+    ],
+    "targetHistoricalBrandCorpus": {
+      "feedId": "jpcert-phishurl-list",
+      "directLiveBlockDisabled": true,
+      "analyzedCount": 2,
+      "topBrandIds": [
+        "rakuten",
+        "smbc"
+      ],
+      "updatedAt": "2026-12-14T12:00:00.000Z"
+    },
+    "infraClusterDomainsIncluded": 2,
+    "sanctionsDomainIndicatorsIncluded": 1,
+    "feedLicenseAuditPassed": true,
+    "storageBackend": "backblaze-b2",
+    "b2BackedOnly": true,
+    "r2Used": false,
+    "fullTextBytesHeld": 0,
+    "piiExcluded": true,
+    "deltaSha256": "21ebd84f2530aae651368742f406560252d355902d46abbec7f293ea79ce4a01"
+  },
+  "expectedTargetSnapshotSha256": "7afd974409526f82cc8e97bd22122f11b10907146a89c26a7f35c51c97b2f0d6",
+  "tamperedDeltaVector": {
+    "schemaVersion": "kiken-saito-delta/v1",
+    "deltaId": "golden-delta-20261216-v1",
+    "deploymentMode": "commercial",
+    "baseSnapshotId": "golden-base-2026-12-15-v1",
+    "targetSnapshotId": "golden-target-2026-12-16-v1",
+    "targetCompiledAt": "2026-12-16T01:00:00.000Z",
+    "baseSnapshotSha256": "f1fa44d616808ac6b6eac3d66b35bd0ed947cf57440f5105eb20535819a72021",
+    "targetSnapshotSha256": "7afd974409526f82cc8e97bd22122f11b10907146a89c26a7f35c51c97b2f0d6",
+    "addedUrlHashPrefixes": [],
+    "removedUrlHashPrefixes": [],
+    "addedHostHashPrefixes": [
+      {
+        "hashPrefix": "0c7155557063efe3",
+        "feeds": [
+          "wave10-gov-sanctions"
+        ],
+        "category": "general-phishing-malware"
+      },
+      {
+        "hashPrefix": "1915e19463ded319",
+        "feeds": [
+          "kiban-infra-2hop"
+        ],
+        "category": "general-phishing-malware"
+      },
+      {
+        "hashPrefix": "8f7ca00aa71042c3",
+        "feeds": [
+          "kiban-infra-2hop"
+        ],
+        "category": "general-phishing-malware"
+      }
+    ],
+    "removedHostHashPrefixes": [],
+    "addedWeb3HostHashPrefixes": [],
+    "removedWeb3HostHashPrefixes": [],
+    "addedAllowlistHostHashes": [],
+    "removedAllowlistHostHashes": [],
+    "activeFeeds": [
+      "antiphishing-jp-rss",
+      "digitalside-threat-intel",
+      "hagezi-tif",
+      "jpcert-phishurl-list",
+      "kiban-infra-2hop",
+      "metamask-eth-phishing-detect",
+      "phishdestroy",
+      "phishing-army",
+      "phishing-database",
+      "phishstats",
+      "scamsniffer-public",
+      "threatfox",
+      "tranco-top-1m",
+      "urlhaus",
+      "wave10-gov-sanctions"
+    ],
+    "targetFeedFreshness": [
+      {
+        "feedId": "antiphishing-jp-rss",
+        "feedMei": "フィッシング対策協議会 (antiphishing.jp) RSS",
+        "role": "brand-trend-metadata",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:00:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "digitalside-threat-intel",
+        "feedMei": "OSINT DigitalSide Threat-Intel",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:35:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "hagezi-tif",
+        "feedMei": "HaGeZi Threat Intelligence Feeds (TIF)",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:45:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "jpcert-phishurl-list",
+        "feedMei": "JPCERT/CC phishurl-list (Historical Brand Corpus)",
+        "role": "historical-brand-corpus",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-14T12:00:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "kiban-infra-2hop",
+        "feedMei": "AWAI-4461 2-Hop Correlated Threat Infrastructure Clusters",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-16T01:00:00.000Z",
+        "publishedAt": "2026-12-16T00:55:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "metamask-eth-phishing-detect",
+        "feedMei": "MetaMask eth-phishing-detect",
+        "role": "web3-drainer-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:50:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "phishdestroy",
+        "feedMei": "PhishDestroy Web3 Blocklist",
+        "role": "web3-drainer-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:48:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "phishing-army",
+        "feedMei": "Phishing Army Blocklist",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:40:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "phishing-database",
+        "feedMei": "Phishing.Database (GitHub OSINT)",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:25:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "phishstats",
+        "feedMei": "PhishStats Open Phishing Feed",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:30:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "scamsniffer-public",
+        "feedMei": "Scam Sniffer Public GitHub Blocklist",
+        "role": "web3-drainer-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:46:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "threatfox",
+        "feedMei": "abuse.ch ThreatFox",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:50:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "tranco-top-1m",
+        "feedMei": "Tranco Top 1M Research/Allowlist Ranking",
+        "role": "allowlist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-14T00:00:00.000Z",
+        "entryCount": 5
+      },
+      {
+        "feedId": "urlhaus",
+        "feedMei": "abuse.ch URLhaus",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:55:00.000Z",
+        "entryCount": 3
+      },
+      {
+        "feedId": "wave10-gov-sanctions",
+        "feedMei": "Wave 10 Official Gov Sanctions Domain Indicators (OFAC/UK/EU/CA)",
+        "role": "regulator-warning-list",
+        "fetchedAt": "2026-12-16T01:00:00.000Z",
+        "publishedAt": "2026-12-16T00:50:00.000Z",
+        "entryCount": 1
+      }
+    ],
+    "targetHistoricalBrandCorpus": {
+      "feedId": "jpcert-phishurl-list",
+      "directLiveBlockDisabled": true,
+      "analyzedCount": 2,
+      "topBrandIds": [
+        "rakuten",
+        "smbc"
+      ],
+      "updatedAt": "2026-12-14T12:00:00.000Z"
+    },
+    "infraClusterDomainsIncluded": 2,
+    "sanctionsDomainIndicatorsIncluded": 1,
+    "feedLicenseAuditPassed": true,
+    "storageBackend": "backblaze-b2",
+    "b2BackedOnly": true,
+    "r2Used": false,
+    "fullTextBytesHeld": 0,
+    "piiExcluded": true,
+    "deltaSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  },
+  "mismatchedBaseDeltaVector": {
+    "schemaVersion": "kiken-saito-delta/v1",
+    "deltaId": "golden-delta-mismatched-base",
+    "deploymentMode": "commercial",
+    "baseSnapshotId": "golden-base-2026-12-15-v1",
+    "targetSnapshotId": "golden-target-2026-12-16-v1",
+    "targetCompiledAt": "2026-12-16T01:00:00.000Z",
+    "baseSnapshotSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "targetSnapshotSha256": "7afd974409526f82cc8e97bd22122f11b10907146a89c26a7f35c51c97b2f0d6",
+    "addedUrlHashPrefixes": [],
+    "removedUrlHashPrefixes": [],
+    "addedHostHashPrefixes": [
+      {
+        "hashPrefix": "0c7155557063efe3",
+        "feeds": [
+          "wave10-gov-sanctions"
+        ],
+        "category": "general-phishing-malware"
+      },
+      {
+        "hashPrefix": "1915e19463ded319",
+        "feeds": [
+          "kiban-infra-2hop"
+        ],
+        "category": "general-phishing-malware"
+      },
+      {
+        "hashPrefix": "8f7ca00aa71042c3",
+        "feeds": [
+          "kiban-infra-2hop"
+        ],
+        "category": "general-phishing-malware"
+      }
+    ],
+    "removedHostHashPrefixes": [],
+    "addedWeb3HostHashPrefixes": [],
+    "removedWeb3HostHashPrefixes": [],
+    "addedAllowlistHostHashes": [],
+    "removedAllowlistHostHashes": [],
+    "activeFeeds": [
+      "antiphishing-jp-rss",
+      "digitalside-threat-intel",
+      "hagezi-tif",
+      "jpcert-phishurl-list",
+      "kiban-infra-2hop",
+      "metamask-eth-phishing-detect",
+      "phishdestroy",
+      "phishing-army",
+      "phishing-database",
+      "phishstats",
+      "scamsniffer-public",
+      "threatfox",
+      "tranco-top-1m",
+      "urlhaus",
+      "wave10-gov-sanctions"
+    ],
+    "targetFeedFreshness": [
+      {
+        "feedId": "antiphishing-jp-rss",
+        "feedMei": "フィッシング対策協議会 (antiphishing.jp) RSS",
+        "role": "brand-trend-metadata",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:00:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "digitalside-threat-intel",
+        "feedMei": "OSINT DigitalSide Threat-Intel",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:35:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "hagezi-tif",
+        "feedMei": "HaGeZi Threat Intelligence Feeds (TIF)",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:45:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "jpcert-phishurl-list",
+        "feedMei": "JPCERT/CC phishurl-list (Historical Brand Corpus)",
+        "role": "historical-brand-corpus",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-14T12:00:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "kiban-infra-2hop",
+        "feedMei": "AWAI-4461 2-Hop Correlated Threat Infrastructure Clusters",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-16T01:00:00.000Z",
+        "publishedAt": "2026-12-16T00:55:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "metamask-eth-phishing-detect",
+        "feedMei": "MetaMask eth-phishing-detect",
+        "role": "web3-drainer-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:50:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "phishdestroy",
+        "feedMei": "PhishDestroy Web3 Blocklist",
+        "role": "web3-drainer-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:48:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "phishing-army",
+        "feedMei": "Phishing Army Blocklist",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:40:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "phishing-database",
+        "feedMei": "Phishing.Database (GitHub OSINT)",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:25:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "phishstats",
+        "feedMei": "PhishStats Open Phishing Feed",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:30:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "scamsniffer-public",
+        "feedMei": "Scam Sniffer Public GitHub Blocklist",
+        "role": "web3-drainer-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:46:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "threatfox",
+        "feedMei": "abuse.ch ThreatFox",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:50:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "tranco-top-1m",
+        "feedMei": "Tranco Top 1M Research/Allowlist Ranking",
+        "role": "allowlist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-14T00:00:00.000Z",
+        "entryCount": 5
+      },
+      {
+        "feedId": "urlhaus",
+        "feedMei": "abuse.ch URLhaus",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:55:00.000Z",
+        "entryCount": 3
+      },
+      {
+        "feedId": "wave10-gov-sanctions",
+        "feedMei": "Wave 10 Official Gov Sanctions Domain Indicators (OFAC/UK/EU/CA)",
+        "role": "regulator-warning-list",
+        "fetchedAt": "2026-12-16T01:00:00.000Z",
+        "publishedAt": "2026-12-16T00:50:00.000Z",
+        "entryCount": 1
+      }
+    ],
+    "targetHistoricalBrandCorpus": {
+      "feedId": "jpcert-phishurl-list",
+      "directLiveBlockDisabled": true,
+      "analyzedCount": 2,
+      "topBrandIds": [
+        "rakuten",
+        "smbc"
+      ],
+      "updatedAt": "2026-12-14T12:00:00.000Z"
+    },
+    "infraClusterDomainsIncluded": 2,
+    "sanctionsDomainIndicatorsIncluded": 1,
+    "feedLicenseAuditPassed": true,
+    "storageBackend": "backblaze-b2",
+    "b2BackedOnly": true,
+    "r2Used": false,
+    "fullTextBytesHeld": 0,
+    "piiExcluded": true,
+    "deltaSha256": "658686a21f5323c8b606d23bf657fa71903264ea59d99d94205e4a158d3e51fd"
+  },
+  "tamperedTargetSha256DeltaVector": {
+    "schemaVersion": "kiken-saito-delta/v1",
+    "deltaId": "golden-delta-tampered-target",
+    "deploymentMode": "commercial",
+    "baseSnapshotId": "golden-base-2026-12-15-v1",
+    "targetSnapshotId": "golden-target-2026-12-16-v1",
+    "targetCompiledAt": "2026-12-16T01:00:00.000Z",
+    "baseSnapshotSha256": "f1fa44d616808ac6b6eac3d66b35bd0ed947cf57440f5105eb20535819a72021",
+    "targetSnapshotSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "addedUrlHashPrefixes": [],
+    "removedUrlHashPrefixes": [],
+    "addedHostHashPrefixes": [
+      {
+        "hashPrefix": "0c7155557063efe3",
+        "feeds": [
+          "wave10-gov-sanctions"
+        ],
+        "category": "general-phishing-malware"
+      },
+      {
+        "hashPrefix": "1915e19463ded319",
+        "feeds": [
+          "kiban-infra-2hop"
+        ],
+        "category": "general-phishing-malware"
+      },
+      {
+        "hashPrefix": "8f7ca00aa71042c3",
+        "feeds": [
+          "kiban-infra-2hop"
+        ],
+        "category": "general-phishing-malware"
+      }
+    ],
+    "removedHostHashPrefixes": [],
+    "addedWeb3HostHashPrefixes": [],
+    "removedWeb3HostHashPrefixes": [],
+    "addedAllowlistHostHashes": [],
+    "removedAllowlistHostHashes": [],
+    "activeFeeds": [
+      "antiphishing-jp-rss",
+      "digitalside-threat-intel",
+      "hagezi-tif",
+      "jpcert-phishurl-list",
+      "kiban-infra-2hop",
+      "metamask-eth-phishing-detect",
+      "phishdestroy",
+      "phishing-army",
+      "phishing-database",
+      "phishstats",
+      "scamsniffer-public",
+      "threatfox",
+      "tranco-top-1m",
+      "urlhaus",
+      "wave10-gov-sanctions"
+    ],
+    "targetFeedFreshness": [
+      {
+        "feedId": "antiphishing-jp-rss",
+        "feedMei": "フィッシング対策協議会 (antiphishing.jp) RSS",
+        "role": "brand-trend-metadata",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:00:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "digitalside-threat-intel",
+        "feedMei": "OSINT DigitalSide Threat-Intel",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:35:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "hagezi-tif",
+        "feedMei": "HaGeZi Threat Intelligence Feeds (TIF)",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:45:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "jpcert-phishurl-list",
+        "feedMei": "JPCERT/CC phishurl-list (Historical Brand Corpus)",
+        "role": "historical-brand-corpus",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-14T12:00:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "kiban-infra-2hop",
+        "feedMei": "AWAI-4461 2-Hop Correlated Threat Infrastructure Clusters",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-16T01:00:00.000Z",
+        "publishedAt": "2026-12-16T00:55:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "metamask-eth-phishing-detect",
+        "feedMei": "MetaMask eth-phishing-detect",
+        "role": "web3-drainer-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:50:00.000Z",
+        "entryCount": 2
+      },
+      {
+        "feedId": "phishdestroy",
+        "feedMei": "PhishDestroy Web3 Blocklist",
+        "role": "web3-drainer-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:48:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "phishing-army",
+        "feedMei": "Phishing Army Blocklist",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:40:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "phishing-database",
+        "feedMei": "Phishing.Database (GitHub OSINT)",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:25:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "phishstats",
+        "feedMei": "PhishStats Open Phishing Feed",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:30:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "scamsniffer-public",
+        "feedMei": "Scam Sniffer Public GitHub Blocklist",
+        "role": "web3-drainer-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:46:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "threatfox",
+        "feedMei": "abuse.ch ThreatFox",
+        "role": "live-domain-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:50:00.000Z",
+        "entryCount": 1
+      },
+      {
+        "feedId": "tranco-top-1m",
+        "feedMei": "Tranco Top 1M Research/Allowlist Ranking",
+        "role": "allowlist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-14T00:00:00.000Z",
+        "entryCount": 5
+      },
+      {
+        "feedId": "urlhaus",
+        "feedMei": "abuse.ch URLhaus",
+        "role": "live-url-blocklist",
+        "fetchedAt": "2026-12-15T01:00:00.000Z",
+        "publishedAt": "2026-12-15T00:55:00.000Z",
+        "entryCount": 3
+      },
+      {
+        "feedId": "wave10-gov-sanctions",
+        "feedMei": "Wave 10 Official Gov Sanctions Domain Indicators (OFAC/UK/EU/CA)",
+        "role": "regulator-warning-list",
+        "fetchedAt": "2026-12-16T01:00:00.000Z",
+        "publishedAt": "2026-12-16T00:50:00.000Z",
+        "entryCount": 1
+      }
+    ],
+    "targetHistoricalBrandCorpus": {
+      "feedId": "jpcert-phishurl-list",
+      "directLiveBlockDisabled": true,
+      "analyzedCount": 2,
+      "topBrandIds": [
+        "rakuten",
+        "smbc"
+      ],
+      "updatedAt": "2026-12-14T12:00:00.000Z"
+    },
+    "infraClusterDomainsIncluded": 2,
+    "sanctionsDomainIndicatorsIncluded": 1,
+    "feedLicenseAuditPassed": true,
+    "storageBackend": "backblaze-b2",
+    "b2BackedOnly": true,
+    "r2Used": false,
+    "fullTextBytesHeld": 0,
+    "piiExcluded": true,
+    "deltaSha256": "fb3b94d96d96631054a02a8bb08f545c20fc087ce00818552e21b3768744679f"
+  },
+  "forbiddenFeedDeltaVectors": {
+    "google-safe-browsing": {
+      "schemaVersion": "kiken-saito-delta/v1",
+      "deltaId": "golden-delta-forbidden-google-safe-browsing",
+      "deploymentMode": "commercial",
+      "baseSnapshotId": "golden-base-2026-12-15-v1",
+      "targetSnapshotId": "golden-target-2026-12-16-v1",
+      "targetCompiledAt": "2026-12-16T01:00:00.000Z",
+      "baseSnapshotSha256": "f1fa44d616808ac6b6eac3d66b35bd0ed947cf57440f5105eb20535819a72021",
+      "targetSnapshotSha256": "7afd974409526f82cc8e97bd22122f11b10907146a89c26a7f35c51c97b2f0d6",
+      "addedUrlHashPrefixes": [],
+      "removedUrlHashPrefixes": [],
+      "addedHostHashPrefixes": [
+        {
+          "hashPrefix": "0c7155557063efe3",
+          "feeds": [
+            "wave10-gov-sanctions"
+          ],
+          "category": "general-phishing-malware"
+        },
+        {
+          "hashPrefix": "1915e19463ded319",
+          "feeds": [
+            "kiban-infra-2hop"
+          ],
+          "category": "general-phishing-malware"
+        },
+        {
+          "hashPrefix": "8f7ca00aa71042c3",
+          "feeds": [
+            "kiban-infra-2hop"
+          ],
+          "category": "general-phishing-malware"
+        },
+        {
+          "hashPrefix": "0123456789abcdef",
+          "feeds": [
+            "google-safe-browsing"
+          ],
+          "category": "general-phishing-malware"
+        }
+      ],
+      "removedHostHashPrefixes": [],
+      "addedWeb3HostHashPrefixes": [],
+      "removedWeb3HostHashPrefixes": [],
+      "addedAllowlistHostHashes": [],
+      "removedAllowlistHostHashes": [],
+      "activeFeeds": [
+        "antiphishing-jp-rss",
+        "digitalside-threat-intel",
+        "google-safe-browsing",
+        "hagezi-tif",
+        "jpcert-phishurl-list",
+        "kiban-infra-2hop",
+        "metamask-eth-phishing-detect",
+        "phishdestroy",
+        "phishing-army",
+        "phishing-database",
+        "phishstats",
+        "scamsniffer-public",
+        "threatfox",
+        "tranco-top-1m",
+        "urlhaus",
+        "wave10-gov-sanctions"
+      ],
+      "targetFeedFreshness": [
+        {
+          "feedId": "antiphishing-jp-rss",
+          "feedMei": "フィッシング対策協議会 (antiphishing.jp) RSS",
+          "role": "brand-trend-metadata",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:00:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "digitalside-threat-intel",
+          "feedMei": "OSINT DigitalSide Threat-Intel",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:35:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "hagezi-tif",
+          "feedMei": "HaGeZi Threat Intelligence Feeds (TIF)",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:45:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "jpcert-phishurl-list",
+          "feedMei": "JPCERT/CC phishurl-list (Historical Brand Corpus)",
+          "role": "historical-brand-corpus",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-14T12:00:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "kiban-infra-2hop",
+          "feedMei": "AWAI-4461 2-Hop Correlated Threat Infrastructure Clusters",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-16T01:00:00.000Z",
+          "publishedAt": "2026-12-16T00:55:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "metamask-eth-phishing-detect",
+          "feedMei": "MetaMask eth-phishing-detect",
+          "role": "web3-drainer-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:50:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "phishdestroy",
+          "feedMei": "PhishDestroy Web3 Blocklist",
+          "role": "web3-drainer-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:48:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "phishing-army",
+          "feedMei": "Phishing Army Blocklist",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:40:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "phishing-database",
+          "feedMei": "Phishing.Database (GitHub OSINT)",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:25:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "phishstats",
+          "feedMei": "PhishStats Open Phishing Feed",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:30:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "scamsniffer-public",
+          "feedMei": "Scam Sniffer Public GitHub Blocklist",
+          "role": "web3-drainer-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:46:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "threatfox",
+          "feedMei": "abuse.ch ThreatFox",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:50:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "tranco-top-1m",
+          "feedMei": "Tranco Top 1M Research/Allowlist Ranking",
+          "role": "allowlist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-14T00:00:00.000Z",
+          "entryCount": 5
+        },
+        {
+          "feedId": "urlhaus",
+          "feedMei": "abuse.ch URLhaus",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:55:00.000Z",
+          "entryCount": 3
+        },
+        {
+          "feedId": "wave10-gov-sanctions",
+          "feedMei": "Wave 10 Official Gov Sanctions Domain Indicators (OFAC/UK/EU/CA)",
+          "role": "regulator-warning-list",
+          "fetchedAt": "2026-12-16T01:00:00.000Z",
+          "publishedAt": "2026-12-16T00:50:00.000Z",
+          "entryCount": 1
+        }
+      ],
+      "targetHistoricalBrandCorpus": {
+        "feedId": "jpcert-phishurl-list",
+        "directLiveBlockDisabled": true,
+        "analyzedCount": 2,
+        "topBrandIds": [
+          "rakuten",
+          "smbc"
+        ],
+        "updatedAt": "2026-12-14T12:00:00.000Z"
+      },
+      "infraClusterDomainsIncluded": 2,
+      "sanctionsDomainIndicatorsIncluded": 1,
+      "feedLicenseAuditPassed": true,
+      "storageBackend": "backblaze-b2",
+      "b2BackedOnly": true,
+      "r2Used": false,
+      "fullTextBytesHeld": 0,
+      "piiExcluded": true,
+      "deltaSha256": "c6f891dd079f517498815092b86762ec7ff5966d3835883c06d520361a47ac6f"
+    },
+    "openphish-community": {
+      "schemaVersion": "kiken-saito-delta/v1",
+      "deltaId": "golden-delta-forbidden-openphish-community",
+      "deploymentMode": "commercial",
+      "baseSnapshotId": "golden-base-2026-12-15-v1",
+      "targetSnapshotId": "golden-target-2026-12-16-v1",
+      "targetCompiledAt": "2026-12-16T01:00:00.000Z",
+      "baseSnapshotSha256": "f1fa44d616808ac6b6eac3d66b35bd0ed947cf57440f5105eb20535819a72021",
+      "targetSnapshotSha256": "7afd974409526f82cc8e97bd22122f11b10907146a89c26a7f35c51c97b2f0d6",
+      "addedUrlHashPrefixes": [],
+      "removedUrlHashPrefixes": [],
+      "addedHostHashPrefixes": [
+        {
+          "hashPrefix": "0c7155557063efe3",
+          "feeds": [
+            "wave10-gov-sanctions"
+          ],
+          "category": "general-phishing-malware"
+        },
+        {
+          "hashPrefix": "1915e19463ded319",
+          "feeds": [
+            "kiban-infra-2hop"
+          ],
+          "category": "general-phishing-malware"
+        },
+        {
+          "hashPrefix": "8f7ca00aa71042c3",
+          "feeds": [
+            "kiban-infra-2hop"
+          ],
+          "category": "general-phishing-malware"
+        },
+        {
+          "hashPrefix": "0123456789abcdef",
+          "feeds": [
+            "openphish-community"
+          ],
+          "category": "general-phishing-malware"
+        }
+      ],
+      "removedHostHashPrefixes": [],
+      "addedWeb3HostHashPrefixes": [],
+      "removedWeb3HostHashPrefixes": [],
+      "addedAllowlistHostHashes": [],
+      "removedAllowlistHostHashes": [],
+      "activeFeeds": [
+        "antiphishing-jp-rss",
+        "digitalside-threat-intel",
+        "hagezi-tif",
+        "jpcert-phishurl-list",
+        "kiban-infra-2hop",
+        "metamask-eth-phishing-detect",
+        "openphish-community",
+        "phishdestroy",
+        "phishing-army",
+        "phishing-database",
+        "phishstats",
+        "scamsniffer-public",
+        "threatfox",
+        "tranco-top-1m",
+        "urlhaus",
+        "wave10-gov-sanctions"
+      ],
+      "targetFeedFreshness": [
+        {
+          "feedId": "antiphishing-jp-rss",
+          "feedMei": "フィッシング対策協議会 (antiphishing.jp) RSS",
+          "role": "brand-trend-metadata",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:00:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "digitalside-threat-intel",
+          "feedMei": "OSINT DigitalSide Threat-Intel",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:35:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "hagezi-tif",
+          "feedMei": "HaGeZi Threat Intelligence Feeds (TIF)",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:45:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "jpcert-phishurl-list",
+          "feedMei": "JPCERT/CC phishurl-list (Historical Brand Corpus)",
+          "role": "historical-brand-corpus",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-14T12:00:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "kiban-infra-2hop",
+          "feedMei": "AWAI-4461 2-Hop Correlated Threat Infrastructure Clusters",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-16T01:00:00.000Z",
+          "publishedAt": "2026-12-16T00:55:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "metamask-eth-phishing-detect",
+          "feedMei": "MetaMask eth-phishing-detect",
+          "role": "web3-drainer-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:50:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "phishdestroy",
+          "feedMei": "PhishDestroy Web3 Blocklist",
+          "role": "web3-drainer-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:48:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "phishing-army",
+          "feedMei": "Phishing Army Blocklist",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:40:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "phishing-database",
+          "feedMei": "Phishing.Database (GitHub OSINT)",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:25:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "phishstats",
+          "feedMei": "PhishStats Open Phishing Feed",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:30:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "scamsniffer-public",
+          "feedMei": "Scam Sniffer Public GitHub Blocklist",
+          "role": "web3-drainer-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:46:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "threatfox",
+          "feedMei": "abuse.ch ThreatFox",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:50:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "tranco-top-1m",
+          "feedMei": "Tranco Top 1M Research/Allowlist Ranking",
+          "role": "allowlist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-14T00:00:00.000Z",
+          "entryCount": 5
+        },
+        {
+          "feedId": "urlhaus",
+          "feedMei": "abuse.ch URLhaus",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:55:00.000Z",
+          "entryCount": 3
+        },
+        {
+          "feedId": "wave10-gov-sanctions",
+          "feedMei": "Wave 10 Official Gov Sanctions Domain Indicators (OFAC/UK/EU/CA)",
+          "role": "regulator-warning-list",
+          "fetchedAt": "2026-12-16T01:00:00.000Z",
+          "publishedAt": "2026-12-16T00:50:00.000Z",
+          "entryCount": 1
+        }
+      ],
+      "targetHistoricalBrandCorpus": {
+        "feedId": "jpcert-phishurl-list",
+        "directLiveBlockDisabled": true,
+        "analyzedCount": 2,
+        "topBrandIds": [
+          "rakuten",
+          "smbc"
+        ],
+        "updatedAt": "2026-12-14T12:00:00.000Z"
+      },
+      "infraClusterDomainsIncluded": 2,
+      "sanctionsDomainIndicatorsIncluded": 1,
+      "feedLicenseAuditPassed": true,
+      "storageBackend": "backblaze-b2",
+      "b2BackedOnly": true,
+      "r2Used": false,
+      "fullTextBytesHeld": 0,
+      "piiExcluded": true,
+      "deltaSha256": "c26b3f2ea488b40948aa20a2698d255bd6fab94039dc9f153f32e25d577f77ba"
+    },
+    "spamhaus-dbl": {
+      "schemaVersion": "kiken-saito-delta/v1",
+      "deltaId": "golden-delta-forbidden-spamhaus-dbl",
+      "deploymentMode": "commercial",
+      "baseSnapshotId": "golden-base-2026-12-15-v1",
+      "targetSnapshotId": "golden-target-2026-12-16-v1",
+      "targetCompiledAt": "2026-12-16T01:00:00.000Z",
+      "baseSnapshotSha256": "f1fa44d616808ac6b6eac3d66b35bd0ed947cf57440f5105eb20535819a72021",
+      "targetSnapshotSha256": "7afd974409526f82cc8e97bd22122f11b10907146a89c26a7f35c51c97b2f0d6",
+      "addedUrlHashPrefixes": [],
+      "removedUrlHashPrefixes": [],
+      "addedHostHashPrefixes": [
+        {
+          "hashPrefix": "0c7155557063efe3",
+          "feeds": [
+            "wave10-gov-sanctions"
+          ],
+          "category": "general-phishing-malware"
+        },
+        {
+          "hashPrefix": "1915e19463ded319",
+          "feeds": [
+            "kiban-infra-2hop"
+          ],
+          "category": "general-phishing-malware"
+        },
+        {
+          "hashPrefix": "8f7ca00aa71042c3",
+          "feeds": [
+            "kiban-infra-2hop"
+          ],
+          "category": "general-phishing-malware"
+        },
+        {
+          "hashPrefix": "0123456789abcdef",
+          "feeds": [
+            "spamhaus-dbl"
+          ],
+          "category": "general-phishing-malware"
+        }
+      ],
+      "removedHostHashPrefixes": [],
+      "addedWeb3HostHashPrefixes": [],
+      "removedWeb3HostHashPrefixes": [],
+      "addedAllowlistHostHashes": [],
+      "removedAllowlistHostHashes": [],
+      "activeFeeds": [
+        "antiphishing-jp-rss",
+        "digitalside-threat-intel",
+        "hagezi-tif",
+        "jpcert-phishurl-list",
+        "kiban-infra-2hop",
+        "metamask-eth-phishing-detect",
+        "phishdestroy",
+        "phishing-army",
+        "phishing-database",
+        "phishstats",
+        "scamsniffer-public",
+        "spamhaus-dbl",
+        "threatfox",
+        "tranco-top-1m",
+        "urlhaus",
+        "wave10-gov-sanctions"
+      ],
+      "targetFeedFreshness": [
+        {
+          "feedId": "antiphishing-jp-rss",
+          "feedMei": "フィッシング対策協議会 (antiphishing.jp) RSS",
+          "role": "brand-trend-metadata",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:00:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "digitalside-threat-intel",
+          "feedMei": "OSINT DigitalSide Threat-Intel",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:35:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "hagezi-tif",
+          "feedMei": "HaGeZi Threat Intelligence Feeds (TIF)",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:45:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "jpcert-phishurl-list",
+          "feedMei": "JPCERT/CC phishurl-list (Historical Brand Corpus)",
+          "role": "historical-brand-corpus",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-14T12:00:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "kiban-infra-2hop",
+          "feedMei": "AWAI-4461 2-Hop Correlated Threat Infrastructure Clusters",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-16T01:00:00.000Z",
+          "publishedAt": "2026-12-16T00:55:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "metamask-eth-phishing-detect",
+          "feedMei": "MetaMask eth-phishing-detect",
+          "role": "web3-drainer-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:50:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "phishdestroy",
+          "feedMei": "PhishDestroy Web3 Blocklist",
+          "role": "web3-drainer-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:48:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "phishing-army",
+          "feedMei": "Phishing Army Blocklist",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:40:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "phishing-database",
+          "feedMei": "Phishing.Database (GitHub OSINT)",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:25:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "phishstats",
+          "feedMei": "PhishStats Open Phishing Feed",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:30:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "scamsniffer-public",
+          "feedMei": "Scam Sniffer Public GitHub Blocklist",
+          "role": "web3-drainer-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:46:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "threatfox",
+          "feedMei": "abuse.ch ThreatFox",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:50:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "tranco-top-1m",
+          "feedMei": "Tranco Top 1M Research/Allowlist Ranking",
+          "role": "allowlist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-14T00:00:00.000Z",
+          "entryCount": 5
+        },
+        {
+          "feedId": "urlhaus",
+          "feedMei": "abuse.ch URLhaus",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:55:00.000Z",
+          "entryCount": 3
+        },
+        {
+          "feedId": "wave10-gov-sanctions",
+          "feedMei": "Wave 10 Official Gov Sanctions Domain Indicators (OFAC/UK/EU/CA)",
+          "role": "regulator-warning-list",
+          "fetchedAt": "2026-12-16T01:00:00.000Z",
+          "publishedAt": "2026-12-16T00:50:00.000Z",
+          "entryCount": 1
+        }
+      ],
+      "targetHistoricalBrandCorpus": {
+        "feedId": "jpcert-phishurl-list",
+        "directLiveBlockDisabled": true,
+        "analyzedCount": 2,
+        "topBrandIds": [
+          "rakuten",
+          "smbc"
+        ],
+        "updatedAt": "2026-12-14T12:00:00.000Z"
+      },
+      "infraClusterDomainsIncluded": 2,
+      "sanctionsDomainIndicatorsIncluded": 1,
+      "feedLicenseAuditPassed": true,
+      "storageBackend": "backblaze-b2",
+      "b2BackedOnly": true,
+      "r2Used": false,
+      "fullTextBytesHeld": 0,
+      "piiExcluded": true,
+      "deltaSha256": "f5b449b75a7880821d3dea0d1c2559c6cf2de263c91eab171c2eb1d6ec6673d1"
+    },
+    "opensanctions-cc-by-nc": {
+      "schemaVersion": "kiken-saito-delta/v1",
+      "deltaId": "golden-delta-forbidden-opensanctions-cc-by-nc",
+      "deploymentMode": "commercial",
+      "baseSnapshotId": "golden-base-2026-12-15-v1",
+      "targetSnapshotId": "golden-target-2026-12-16-v1",
+      "targetCompiledAt": "2026-12-16T01:00:00.000Z",
+      "baseSnapshotSha256": "f1fa44d616808ac6b6eac3d66b35bd0ed947cf57440f5105eb20535819a72021",
+      "targetSnapshotSha256": "7afd974409526f82cc8e97bd22122f11b10907146a89c26a7f35c51c97b2f0d6",
+      "addedUrlHashPrefixes": [],
+      "removedUrlHashPrefixes": [],
+      "addedHostHashPrefixes": [
+        {
+          "hashPrefix": "0c7155557063efe3",
+          "feeds": [
+            "wave10-gov-sanctions"
+          ],
+          "category": "general-phishing-malware"
+        },
+        {
+          "hashPrefix": "1915e19463ded319",
+          "feeds": [
+            "kiban-infra-2hop"
+          ],
+          "category": "general-phishing-malware"
+        },
+        {
+          "hashPrefix": "8f7ca00aa71042c3",
+          "feeds": [
+            "kiban-infra-2hop"
+          ],
+          "category": "general-phishing-malware"
+        },
+        {
+          "hashPrefix": "0123456789abcdef",
+          "feeds": [
+            "opensanctions-cc-by-nc"
+          ],
+          "category": "general-phishing-malware"
+        }
+      ],
+      "removedHostHashPrefixes": [],
+      "addedWeb3HostHashPrefixes": [],
+      "removedWeb3HostHashPrefixes": [],
+      "addedAllowlistHostHashes": [],
+      "removedAllowlistHostHashes": [],
+      "activeFeeds": [
+        "antiphishing-jp-rss",
+        "digitalside-threat-intel",
+        "hagezi-tif",
+        "jpcert-phishurl-list",
+        "kiban-infra-2hop",
+        "metamask-eth-phishing-detect",
+        "opensanctions-cc-by-nc",
+        "phishdestroy",
+        "phishing-army",
+        "phishing-database",
+        "phishstats",
+        "scamsniffer-public",
+        "threatfox",
+        "tranco-top-1m",
+        "urlhaus",
+        "wave10-gov-sanctions"
+      ],
+      "targetFeedFreshness": [
+        {
+          "feedId": "antiphishing-jp-rss",
+          "feedMei": "フィッシング対策協議会 (antiphishing.jp) RSS",
+          "role": "brand-trend-metadata",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:00:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "digitalside-threat-intel",
+          "feedMei": "OSINT DigitalSide Threat-Intel",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:35:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "hagezi-tif",
+          "feedMei": "HaGeZi Threat Intelligence Feeds (TIF)",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:45:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "jpcert-phishurl-list",
+          "feedMei": "JPCERT/CC phishurl-list (Historical Brand Corpus)",
+          "role": "historical-brand-corpus",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-14T12:00:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "kiban-infra-2hop",
+          "feedMei": "AWAI-4461 2-Hop Correlated Threat Infrastructure Clusters",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-16T01:00:00.000Z",
+          "publishedAt": "2026-12-16T00:55:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "metamask-eth-phishing-detect",
+          "feedMei": "MetaMask eth-phishing-detect",
+          "role": "web3-drainer-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:50:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "phishdestroy",
+          "feedMei": "PhishDestroy Web3 Blocklist",
+          "role": "web3-drainer-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:48:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "phishing-army",
+          "feedMei": "Phishing Army Blocklist",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:40:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "phishing-database",
+          "feedMei": "Phishing.Database (GitHub OSINT)",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:25:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "phishstats",
+          "feedMei": "PhishStats Open Phishing Feed",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:30:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "scamsniffer-public",
+          "feedMei": "Scam Sniffer Public GitHub Blocklist",
+          "role": "web3-drainer-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:46:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "threatfox",
+          "feedMei": "abuse.ch ThreatFox",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:50:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "tranco-top-1m",
+          "feedMei": "Tranco Top 1M Research/Allowlist Ranking",
+          "role": "allowlist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-14T00:00:00.000Z",
+          "entryCount": 5
+        },
+        {
+          "feedId": "urlhaus",
+          "feedMei": "abuse.ch URLhaus",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:55:00.000Z",
+          "entryCount": 3
+        },
+        {
+          "feedId": "wave10-gov-sanctions",
+          "feedMei": "Wave 10 Official Gov Sanctions Domain Indicators (OFAC/UK/EU/CA)",
+          "role": "regulator-warning-list",
+          "fetchedAt": "2026-12-16T01:00:00.000Z",
+          "publishedAt": "2026-12-16T00:50:00.000Z",
+          "entryCount": 1
+        }
+      ],
+      "targetHistoricalBrandCorpus": {
+        "feedId": "jpcert-phishurl-list",
+        "directLiveBlockDisabled": true,
+        "analyzedCount": 2,
+        "topBrandIds": [
+          "rakuten",
+          "smbc"
+        ],
+        "updatedAt": "2026-12-14T12:00:00.000Z"
+      },
+      "infraClusterDomainsIncluded": 2,
+      "sanctionsDomainIndicatorsIncluded": 1,
+      "feedLicenseAuditPassed": true,
+      "storageBackend": "backblaze-b2",
+      "b2BackedOnly": true,
+      "r2Used": false,
+      "fullTextBytesHeld": 0,
+      "piiExcluded": true,
+      "deltaSha256": "4d27a12b569568e850a4df7ecbf0e1b46ed7a189113fb2706f77fce0f708ffdc"
+    },
+    "jpcert-phishurl-list": {
+      "schemaVersion": "kiken-saito-delta/v1",
+      "deltaId": "golden-delta-forbidden-jpcert-phishurl-list",
+      "deploymentMode": "commercial",
+      "baseSnapshotId": "golden-base-2026-12-15-v1",
+      "targetSnapshotId": "golden-target-2026-12-16-v1",
+      "targetCompiledAt": "2026-12-16T01:00:00.000Z",
+      "baseSnapshotSha256": "f1fa44d616808ac6b6eac3d66b35bd0ed947cf57440f5105eb20535819a72021",
+      "targetSnapshotSha256": "7afd974409526f82cc8e97bd22122f11b10907146a89c26a7f35c51c97b2f0d6",
+      "addedUrlHashPrefixes": [],
+      "removedUrlHashPrefixes": [],
+      "addedHostHashPrefixes": [
+        {
+          "hashPrefix": "0c7155557063efe3",
+          "feeds": [
+            "wave10-gov-sanctions"
+          ],
+          "category": "general-phishing-malware"
+        },
+        {
+          "hashPrefix": "1915e19463ded319",
+          "feeds": [
+            "kiban-infra-2hop"
+          ],
+          "category": "general-phishing-malware"
+        },
+        {
+          "hashPrefix": "8f7ca00aa71042c3",
+          "feeds": [
+            "kiban-infra-2hop"
+          ],
+          "category": "general-phishing-malware"
+        },
+        {
+          "hashPrefix": "0123456789abcdef",
+          "feeds": [
+            "jpcert-phishurl-list"
+          ],
+          "category": "general-phishing-malware"
+        }
+      ],
+      "removedHostHashPrefixes": [],
+      "addedWeb3HostHashPrefixes": [],
+      "removedWeb3HostHashPrefixes": [],
+      "addedAllowlistHostHashes": [],
+      "removedAllowlistHostHashes": [],
+      "activeFeeds": [
+        "antiphishing-jp-rss",
+        "digitalside-threat-intel",
+        "hagezi-tif",
+        "jpcert-phishurl-list",
+        "kiban-infra-2hop",
+        "metamask-eth-phishing-detect",
+        "phishdestroy",
+        "phishing-army",
+        "phishing-database",
+        "phishstats",
+        "scamsniffer-public",
+        "threatfox",
+        "tranco-top-1m",
+        "urlhaus",
+        "wave10-gov-sanctions"
+      ],
+      "targetFeedFreshness": [
+        {
+          "feedId": "antiphishing-jp-rss",
+          "feedMei": "フィッシング対策協議会 (antiphishing.jp) RSS",
+          "role": "brand-trend-metadata",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:00:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "digitalside-threat-intel",
+          "feedMei": "OSINT DigitalSide Threat-Intel",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:35:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "hagezi-tif",
+          "feedMei": "HaGeZi Threat Intelligence Feeds (TIF)",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:45:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "jpcert-phishurl-list",
+          "feedMei": "JPCERT/CC phishurl-list (Historical Brand Corpus)",
+          "role": "historical-brand-corpus",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-14T12:00:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "kiban-infra-2hop",
+          "feedMei": "AWAI-4461 2-Hop Correlated Threat Infrastructure Clusters",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-16T01:00:00.000Z",
+          "publishedAt": "2026-12-16T00:55:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "metamask-eth-phishing-detect",
+          "feedMei": "MetaMask eth-phishing-detect",
+          "role": "web3-drainer-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:50:00.000Z",
+          "entryCount": 2
+        },
+        {
+          "feedId": "phishdestroy",
+          "feedMei": "PhishDestroy Web3 Blocklist",
+          "role": "web3-drainer-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:48:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "phishing-army",
+          "feedMei": "Phishing Army Blocklist",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:40:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "phishing-database",
+          "feedMei": "Phishing.Database (GitHub OSINT)",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:25:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "phishstats",
+          "feedMei": "PhishStats Open Phishing Feed",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:30:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "scamsniffer-public",
+          "feedMei": "Scam Sniffer Public GitHub Blocklist",
+          "role": "web3-drainer-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:46:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "threatfox",
+          "feedMei": "abuse.ch ThreatFox",
+          "role": "live-domain-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:50:00.000Z",
+          "entryCount": 1
+        },
+        {
+          "feedId": "tranco-top-1m",
+          "feedMei": "Tranco Top 1M Research/Allowlist Ranking",
+          "role": "allowlist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-14T00:00:00.000Z",
+          "entryCount": 5
+        },
+        {
+          "feedId": "urlhaus",
+          "feedMei": "abuse.ch URLhaus",
+          "role": "live-url-blocklist",
+          "fetchedAt": "2026-12-15T01:00:00.000Z",
+          "publishedAt": "2026-12-15T00:55:00.000Z",
+          "entryCount": 3
+        },
+        {
+          "feedId": "wave10-gov-sanctions",
+          "feedMei": "Wave 10 Official Gov Sanctions Domain Indicators (OFAC/UK/EU/CA)",
+          "role": "regulator-warning-list",
+          "fetchedAt": "2026-12-16T01:00:00.000Z",
+          "publishedAt": "2026-12-16T00:50:00.000Z",
+          "entryCount": 1
+        }
+      ],
+      "targetHistoricalBrandCorpus": {
+        "feedId": "jpcert-phishurl-list",
+        "directLiveBlockDisabled": true,
+        "analyzedCount": 2,
+        "topBrandIds": [
+          "rakuten",
+          "smbc"
+        ],
+        "updatedAt": "2026-12-14T12:00:00.000Z"
+      },
+      "infraClusterDomainsIncluded": 2,
+      "sanctionsDomainIndicatorsIncluded": 1,
+      "feedLicenseAuditPassed": true,
+      "storageBackend": "backblaze-b2",
+      "b2BackedOnly": true,
+      "r2Used": false,
+      "fullTextBytesHeld": 0,
+      "piiExcluded": true,
+      "deltaSha256": "323f69a1c1a743e25e718bd35e56c751e8527b3939d46c9defd441c8b51c2066"
+    }
+  },
+  "dohRpzGoldenSample": {
+    "policy": {
+      "schemaVersion": "doh-rpz-policy/v1",
+      "policyId": "golden-rpz-policy-20261216-v1",
+      "deploymentMode": "commercial",
+      "zoneName": "rpz.kiken-saito.awai.network",
+      "serialNumber": 2026121601,
+      "ttlSec": 300,
+      "rpzAction": "nxdomain",
+      "generatedAt": "2026-12-16T01:00:00.000Z",
+      "snapshotId": "golden-target-2026-12-16-v1",
+      "snapshotSha256": "7afd974409526f82cc8e97bd22122f11b10907146a89c26a7f35c51c97b2f0d6",
+      "deltaId": "golden-delta-20261216-v1",
+      "blockedDomainCount": 4,
+      "infraClusterDomainsCount": 1,
+      "sanctionsDomainsCount": 1,
+      "excludedCounts": {
+        "sharedHosting": 8,
+        "allowlist": 1,
+        "invalidOrPrivate": 0
+      },
+      "excludedSharedHostingSamples": [
+        "bad.workers.dev",
+        "bit.ly",
+        "docs.google.com",
+        "evil.github.io",
+        "foo.github.io",
+        "phish.pages.dev",
+        "scam.netlify.app",
+        "spoof.vercel.app"
+      ],
+      "activeFeeds": [
+        "hagezi-tif",
+        "kiban-infra-2hop",
+        "metamask-eth-phishing-detect",
+        "wave10-gov-sanctions"
+      ],
+      "rules": [
+        {
+          "host": "claim-airdrop-drainer.example.invalid",
+          "hostSha256Prefix": "a2a45ab5a591e5a8",
+          "action": "nxdomain",
+          "cnameTarget": ".",
+          "wildcardSubdomains": true,
+          "category": "web3-drainer",
+          "feeds": [
+            "metamask-eth-phishing-detect"
+          ],
+          "sourceKinds": [
+            "commercial-feed"
+          ]
+        },
+        {
+          "host": "cluster-phish-node1.example.invalid",
+          "hostSha256Prefix": "8f7ca00aa71042c3",
+          "action": "nxdomain",
+          "cnameTarget": ".",
+          "wildcardSubdomains": true,
+          "category": "general-phishing-malware",
+          "feeds": [
+            "kiban-infra-2hop"
+          ],
+          "sourceKinds": [
+            "infra-cluster-2hop"
+          ]
+        },
+        {
+          "host": "ofac-sanctioned-front.example.invalid",
+          "hostSha256Prefix": "0c7155557063efe3",
+          "action": "nxdomain",
+          "cnameTarget": ".",
+          "wildcardSubdomains": true,
+          "category": "general-phishing-malware",
+          "feeds": [
+            "wave10-gov-sanctions"
+          ],
+          "sourceKinds": [
+            "gov-sanctions"
+          ]
+        },
+        {
+          "host": "phishing-portal.example.invalid",
+          "hostSha256Prefix": "aa23876a7aeaab54",
+          "action": "nxdomain",
+          "cnameTarget": ".",
+          "wildcardSubdomains": true,
+          "category": "general-phishing-malware",
+          "feeds": [
+            "hagezi-tif"
+          ],
+          "sourceKinds": [
+            "commercial-feed"
+          ]
+        }
+      ],
+      "storageBackend": "backblaze-b2",
+      "b2BackedOnly": true,
+      "r2Used": false,
+      "fullTextBytesHeld": 0,
+      "piiExcluded": true,
+      "policySha256": "022401c5e0647a4459f48d8b74a188dd4dd42327c8021a4148086758c43ec504"
+    },
+    "rpzZoneText": "; Awai / Itonami DNS Response Policy Zone (doh-rpz-policy/v1)\n; PolicyId: golden-rpz-policy-20261216-v1  SnapshotId: golden-target-2026-12-16-v1\n; Shared-Hosting Excluded: 8  Allowlist Excluded: 1\n$TTL 300\n@ IN SOA ns1.rpz.kiken-saito.awai.network. hostmaster.awai.network. (2026121601 900 300 604800 300)\n@ IN NS localhost.\nclaim-airdrop-drainer.example.invalid CNAME .\n*.claim-airdrop-drainer.example.invalid CNAME .\ncluster-phish-node1.example.invalid CNAME .\n*.cluster-phish-node1.example.invalid CNAME .\nofac-sanctioned-front.example.invalid CNAME .\n*.ofac-sanctioned-front.example.invalid CNAME .\nphishing-portal.example.invalid CNAME .\n*.phishing-portal.example.invalid CNAME .\n",
+    "zoneSha256": "5430dcc8fb7c26dcd65a674944164c0f83824195f62b7e86805315c4a83d8605",
+    "sharedHostingExclusionProof": {
+      "probeHostsSubmitted": [
+        "evil.github.io",
+        "phish.pages.dev",
+        "spoof.vercel.app",
+        "bad.workers.dev",
+        "scam.netlify.app",
+        "docs.google.com",
+        "bit.ly",
+        "foo.github.io"
+      ],
+      "excludedSharedHostingCount": 8,
+      "excludedSharedHostingSamples": [
+        "bad.workers.dev",
+        "bit.ly",
+        "docs.google.com",
+        "evil.github.io",
+        "foo.github.io",
+        "phish.pages.dev",
+        "scam.netlify.app",
+        "spoof.vercel.app"
+      ],
+      "verifiedZeroSharedHostingInRules": true,
+      "verifiedZeroSharedHostingInZone": true
+    }
+  }
+}

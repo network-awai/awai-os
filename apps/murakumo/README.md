@@ -17,12 +17,40 @@ npm ci --prefix apps/murakumo
 npm run build --prefix apps/murakumo
 npm test --prefix apps/murakumo
 # Configure JAVA_HOME / ANDROID_HOME / ANDROID_NDK_HOME for this host.
-npm run tauri --prefix apps/murakumo -- android build --apk --target aarch64 --debug
+npm run build:android --prefix apps/murakumo
+npm run check:android --prefix apps/murakumo -- src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
 ```
 
-Shared `.cljc` admission is actually compiled to CLJS. The Java/Kotlin and C++ adapters independently enforce request, context/output, model digest, memory-residency and concurrency limits. One model, four CPU threads, context2048, prompt8192 UTF-8 bytes, output256 tokens, CPU abort callback/deadline90s. Model loading itself is bounded by the admitted639,446,688-byte artifact, not claimed to obey the generation deadline. Cancel produces no completed output. Release frees the model; process death requires a new explicit load.
+The Android release command checks the pinned text-engine files for both ARM64 and x86_64 before packaging. The APK check verifies both ABIs, the release-only and offline constraints, and the pinned libraries, then prints the exact size and SHA-256 for the Store handoff. Repeat the check on the signed APK. Launch and inference on a Desktop evaluation device require separate evidence.
+
+Shared `.cljc` admission is actually compiled to CLJS. The Java/Kotlin and C++ adapters independently enforce request, context/output, model digest, memory-residency and concurrency limits. One model, four CPU threads, context2048, prompt8192 UTF-8 bytes, output256 tokens, CPU abort callback/deadline90s. Model loading itself is bounded by the admitted639,446,688-byte artifact, not claimed to obey the generation deadline. Cancel produces no completed output. Release frees the model. A new confirmed Itonami text request can reload the admitted default after process death.
 
 The app has **no INTERNET permission** (PHI rule): Android refuses its sockets, so a prompt or an output cannot leave this uid even if code changes. Model downloads and the pinned device-usage reads moved to **Murakumo Net** (`network.awai.murakumo.net`, [`apps/murakumo-net`](../murakumo-net/README.md)), which hands each downloaded file over through `InferenceStatusProvider` "admit". It has no listening HTTP server, no remote inference or app-origin BFF. The static frontend talks only to its scoped Tauri native command. The host engine stays on the user's device. Android lifecycle/ordinary app memory behavior is not a foreground-resident-service guarantee.
+
+## Default local inference on Awai Desktop
+
+The 7735HS product supports staging Murakumo when the signed APK is in its
+standard-app lock. For the existing Itonami package, the first user-confirmed text request
+loads the pinned default model when the file has already been admitted. A
+manually loaded model takes precedence. Without the pinned local file, the
+request reports `model-not-loaded`. Boot and Home navigation do not preload
+a model, and Murakumo opens no socket. This takes the load-on-first-request
+behavior from [Ollama](https://docs.ollama.com/faq) and uses Android's existing
+authenticated Activity and provider contract.
+
+Awai Launcher owns HOME, navigation and the desktop surface. A Manimani
+voice Activity can run in the Itonami APK, with Android keeping input and
+activity ownership there. A later separate Manimani APK needs its own
+qualified identity and authorization to use the inference bridge. For
+embedding, use Android's
+[trusted cross-application activity embedding](https://developer.android.com/develop/ui/views/layout/activity-embedding#cross-app)
+only if the Manimani Activity opts in to the exact host certificate and it
+works in the selected WindowManager mode. Otherwise open the Activity as a
+standard Android task while keeping the Launcher navigation. Manimani owns
+the foreground microphone permission and starts recording after a user
+action. The end-to-end voice UI, STT/TTS, model admission and the 7735HS
+physical Home and background transitions are tracked in
+[AWAI-4249](https://linear.app/kotobalabs/issue/AWAI-4249).
 
 ## App-to-app contract
 
@@ -87,7 +115,7 @@ record the phase it was waiting on. All Android timing and next-generation cases
 
 karute passes medical text through `awai_local_inference`. The prompt and the output must not reach a log, a
 metric, a crash report or the network, and must not leave the device. The checks below hold that in the
-source and in the shipped artifact; `.github/workflows/murakumo-phi-path.yml` runs them, each with a
+source and in the shipped artifact; `.github/workflows/cicscd-toc-osdk.yml` runs them, each with a
 negative control. Synthetic data only.
 
 - **Screen:** `InferenceRequestActivity` sets `FLAG_SECURE` on its own window and on the confirmation
@@ -100,7 +128,7 @@ negative control. Synthetic data only.
 - **PHI callers** (`Models.phiCallers`, now karute): the confirmation shows only the length and category
   ("健康の情報を含む N 文字のテキスト"), never the text, and the image modality is refused until the image
   path's PNG/JSON files have a deletion and retention rule (privacy review §4 item 8).
-- **Lint:** `scripts/phi-path-lint.mjs` (test: `test/phi-path.test.mjs`) fails on Android logging,
+- **Lint:** `scripts/phi-path-lint.mts` (test: `test/phi-path.test.mts`) fails on Android logging,
   `console.*`, printing, network APIs (java.net, OkHttp, sockets, fetch, sendBeacon, std::net …) and
   non-fixed error text in the 15 files the prompt passes through, from `packages/awai-inference` to the
   JNI engines. A new source file in those directories fails the lint until it is listed in `FILES` or,
@@ -122,7 +150,7 @@ negative control. Synthetic data only.
   `setWebContentsDebuggingEnabled`); `--apk APK` checks a built APK (not debuggable or testOnly, no
   devtools code in the Rust library, native pins); `--catalog RAW` checks that every Murakumo or karute
   entry in a Store catalog points at an APK that passes `--apk`. Tests: `test/release_check_test.py`. Tatara (`.tatara/pipeline.edn`) runs the lint and these checks offline;
-  the Linux rebuild of the pins is in `.github/workflows/murakumo-phi-path.yml` (GitHub Actions is off
+  the Linux rebuild of the pins is in `.github/workflows/cicscd-toc-osdk.yml` (GitHub Actions is off
   for this repository, so it does not run yet).
 
 ## Model manager domain (AWAI-3240)

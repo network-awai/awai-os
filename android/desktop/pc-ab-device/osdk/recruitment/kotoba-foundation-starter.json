@@ -1,0 +1,10 @@
+{
+  "schema": "awai-recruitment-method.v1",
+  "programId": "kotoba-foundation-starter-first-run",
+  "linearKey": "KOTOBA-154",
+  "channel": "owned-org-github-discussion",
+  "consent": { "explicitOptIn": true, "withdrawable": true, "purposeStated": true, "minimalRetentionDays": 90 },
+  "recordFields": ["participantPseudonymId", "consentRecordDigest", "consentedAt", "withdrawnAt", "cohort", "channel", "programId"],
+  "externalSendDestinations": ["github.com/kotoba-lang"],
+  "ownedDestinations": ["github.com/kotoba-lang", "kotoba-lang.org"]
+}

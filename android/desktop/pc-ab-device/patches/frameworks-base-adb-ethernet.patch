@@ -1,0 +1,61 @@
+--- a/services/core/java/com/android/server/adb/AdbDebuggingManager.java	2026-12-07 15:54:11.803838749 +0000
++++ b/services/core/java/com/android/server/adb/AdbDebuggingManager.java	2026-12-07 15:54:11.815270896 +0000
+@@ -46,8 +46,12 @@
+ import android.debug.AdbProtoEnums;
+ import android.debug.AdbTransportType;
+ import android.debug.PairDevice;
++import android.net.ConnectivityManager;
++import android.net.LinkProperties;
+ import android.net.LocalSocket;
+ import android.net.LocalSocketAddress;
++import android.net.Network;
++import android.net.NetworkCapabilities;
+ import android.net.Uri;
+ import android.net.wifi.WifiConfiguration;
+ import android.net.wifi.WifiInfo;
+@@ -1292,10 +1296,45 @@
+         }
+ 
+         /** Returns the [bssid, ssid] of the current access point. */
++        /** AWAI-4341: BSSID prefix for an Ethernet network, followed by its interface name. */
++        static final String AWAI_ETHERNET_BSSID_PREFIX = "awai-ethernet:";
++
++        /**
++         * AWAI-4341: the first connected Ethernet network with an address, as an AdbConnectionInfo
++         * whose BSSID is {@link #AWAI_ETHERNET_BSSID_PREFIX} plus the interface name and whose SSID
++         * is "Ethernet " plus the interface name. Returns null when there is none.
++         */
++        private AdbConnectionInfo getCurrentEthernetInfo() {
++            ConnectivityManager cm = mContext.getSystemService(ConnectivityManager.class);
++            if (cm == null) {
++                return null;
++            }
++            for (Network network : cm.getAllNetworks()) {
++                NetworkCapabilities caps = cm.getNetworkCapabilities(network);
++                if (caps == null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
++                    continue;
++                }
++                LinkProperties lp = cm.getLinkProperties(network);
++                String iface = lp == null ? null : lp.getInterfaceName();
++                if (TextUtils.isEmpty(iface) || lp.getLinkAddresses().isEmpty()) {
++                    continue;
++                }
++                return new AdbConnectionInfo(AWAI_ETHERNET_BSSID_PREFIX + iface, "Ethernet " + iface);
++            }
++            return null;
++        }
++
+         private AdbConnectionInfo getCurrentWifiApInfo() {
+             WifiManager wifiManager = (WifiManager) mContext.getSystemService(Context.WIFI_SERVICE);
+             WifiInfo wifiInfo = wifiManager.getConnectionInfo();
+             if (wifiInfo == null || wifiInfo.getNetworkId() == -1) {
++                // AWAI-4341: a unit with only Ethernet uses its Ethernet network instead. It is
++                // still checked against the trusted networks, so it needs the same consent.
++                AdbConnectionInfo ethernet = getCurrentEthernetInfo();
++                if (ethernet != null) {
++                    Slog.i(TAG, "No Wi-Fi network; using " + ethernet.getSSID());
++                    return ethernet;
++                }
+                 Slog.i(TAG, "Not connected to any wireless network. Not enabling adbwifi.");
+                 return null;
+             }

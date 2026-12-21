@@ -1,0 +1,14 @@
+{
+  "ontologyRid": "ri.ontology.yataverse.ontology.bengoshi",
+  "read": {
+    "directory.guide": { "objectType": "PublicDirectoryGuide", "public": true },
+    "directory.search": { "objectType": "LawyerProfile", "syntheticOnly": true, "orderBy": ["kana", "registrationNumber", "regionCode"] },
+    "lawyer.get": { "objectType": "LawyerProfile", "syntheticOnly": true }
+  },
+  "actions": {
+    "contact.open_direct": { "actionType": "open-direct-contact", "gate": "o10-each-operation" },
+    "lawyer.export_art11_record": { "actionType": "export-ad-compliance-record", "gate": "local-human" },
+    "inquiry.import_memo": { "actionType": "import-soudan-memo-manual", "gate": "local-human" },
+    "intake.conflict_check": { "actionType": "record-conflict-check", "gate": "o10-lawyer" }
+  }
+}

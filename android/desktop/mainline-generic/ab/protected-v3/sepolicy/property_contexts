@@ -1,0 +1,5 @@
+ro.vendor.graphics.card.name    u:object_r:vendor_awai_device_config_prop:s0 exact string
+ro.vendor.graphics.render.name  u:object_r:vendor_awai_device_config_prop:s0 exact string
+ro.vendor.hwc.drm.avoid_using_alpha_bits_for_framebuffer u:object_r:vendor_awai_device_config_prop:s0 exact bool
+ro.vendor.hwc.drm.disable_planes u:object_r:vendor_awai_device_config_prop:s0 exact bool
+vendor.sys.usb.adb.disabled     u:object_r:vendor_awai_device_config_prop:s0 exact bool

@@ -54,8 +54,8 @@ def lsblk(a, w):
         print(d.get("type", "disk"), d.get("ro", "0"))
     elif cols == ["TYPE"]:
         print(d.get("type", "disk"))
-        for _ in d.get("children", []):
-            print("part")
+        for child in d.get("children", []):
+            print(child.get("type", "part"))
     elif cols == ["MOUNTPOINTS"]:
         print("\n".join(d.get("mounts", [""]) + [m for c in d.get("children", []) for m in [c.get("mount", "")]]))
     else:
@@ -94,23 +94,28 @@ def sgdisk(a, w):
         else:
             print("No problems found. 0 free sectors (0 bytes) available in 0 segments")
         sys.exit(w.get("sgdisk_v_rc", 0))
-    elif a[0].startswith("--new="):
+    elif a[0].startswith(("--new=", "--delete=")):
         path = a[-1]
         g = load_gpt(path)
-        n, s, e = a[0].split("=")[1].split(":")
-        part = {"number": int(n), "start": int(s), "end": int(e), "type": "8300", "name": ""}
-        for x in a[1:-1]:
-            if x.startswith("--typecode="):
+        if w.get("sgdisk_new_fail"):
+            fail("sgdisk: simulated failure", 4)
+        if not g["parts"] and w.get("sgdisk_new_delay"):
+            time.sleep(w["sgdisk_new_delay"])
+        for x in a[:-1]:
+            if x.startswith("--delete="):
+                number = x.split("=")[1]
+                g["parts"] = [row for row in g["parts"] if row["number"] != int(number)]
+                g["guids"].pop(number, None)
+            elif x.startswith("--new="):
+                n, s, e = x.split("=")[1].split(":")
+                part = {"number": int(n), "start": int(s), "end": int(e), "type": "8300", "name": ""}
+                g["parts"].append(part)
+            elif x.startswith("--typecode="):
                 part["type"] = x.split(":")[1]
             elif x.startswith("--change-name="):
                 part["name"] = x.split(":", 1)[1]
             elif x.startswith("--partition-guid="):
                 g["guids"][n] = x.split(":", 1)[1]
-        if w.get("sgdisk_new_fail"):
-            fail("sgdisk: simulated failure", 4)
-        if not g["parts"] and w.get("sgdisk_new_delay"):
-            time.sleep(w["sgdisk_new_delay"])
-        g["parts"].append(part)
         json.dump(g, open(path + ".gpt.json", "w"))
     else:
         fail("unsupported sgdisk call " + " ".join(a), 2)

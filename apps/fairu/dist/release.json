@@ -1,0 +1,25 @@
+{
+  "schema": "awai.app.artifact.v1",
+  "id": "network.awai.fairu",
+  "version": "0.1.0",
+  "runtime": "tauri-v3",
+  "ontology": "on-device",
+  "egress": "off",
+  "files": {
+    "app.js": "91386745978d3525e0168771e732425fcc23c1520e11b43657cb70ebdcff5b18",
+    "assets/noto-jp-BJ6GQf4Q.woff2": "ed85d35a7db01e551510e0973745c17315c03ea01742d82b2bf8e5ac3bf76038",
+    "awai-ui/LICENSE": "bf06f1cdf2de187c89c775d9faf23a225cceae915fff674dea44660698675ad5",
+    "awai-ui/awai-ui.css": "efa48b9416be304e41fd8c5986559a83ebac94eea93518b5bd70f69cbae953dd",
+    "awai-ui/index.js": "718c31124b13b420372c915a1b08accf28066a8f723b177a56c8d198e10b1bcb",
+    "awai-ui/integrity.json": "47717735e9544a164de11e78243521d1aa96efaa8c137072b8cb6c6801c12f14",
+    "awai-ui/provenance.json": "988910f80e678daa70a2108af6bb5c1b7d9211997a94812736f4c43ba5c6e0b0",
+    "awai-ui/ui-assets/apps.svg": "91439675adc58dd01e25bb1f797da7528a1519fc346e3e918f85d6de4359314b",
+    "awai-ui/ui-assets/download.svg": "f3921e1c96d85c24ff36a330acbfe1c3bd46699abb56fc86db10dfc419f4273f",
+    "awai-ui/ui-assets/font-OFL.txt": "babcfe66c8a098b2fa279bc724a3a342f8124f77ce18941fbcc1bbb39823cded",
+    "awai-ui/ui-assets/noto-jp.woff2": "ed85d35a7db01e551510e0973745c17315c03ea01742d82b2bf8e5ac3bf76038",
+    "awai-ui/ui-assets/search.svg": "10a8cceeffe565174c23d83d671eb7acd5ca989038fb476d2281e2b432c01259",
+    "awai-ui/ui-assets/store.svg": "5719e425c3870756336ea641dfe4fdeb6dabf52c4abe9d2d83528627c50ab37e",
+    "index.html": "b2f721a72d99eb306369b66a7221483d90f7016d1f72b919ada9e965cf28109c",
+    "style.css": "ef5c00194ab0a6134cbfb4c159c401ccdc472e81950b5977fa8c91655409a715"
+  }
+}

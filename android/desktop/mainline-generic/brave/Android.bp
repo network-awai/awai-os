@@ -1,0 +1,10 @@
+// AWAI-4094: preserve the upstream APK bytes and signing certificate.
+android_app_import {
+    name: "AwaiBrave",
+    apk: "Brave.apk",
+    preprocessed: true,
+    product_specific: true,
+    dex_preopt: {
+        enabled: false,
+    },
+}

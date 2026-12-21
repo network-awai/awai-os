@@ -1,0 +1,8 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Schedule Poll mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M49 43.5C58.66 43.5 66.5 51.34 66.5 61C66.5 70.66 58.66 78.5 49 78.5C39.34 78.5 31.5 70.66 31.5 61C31.5 51.34 39.34 43.5 49 43.5Z" stroke="#0F172A" stroke-width="5.52" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M71 43.5C80.66 43.5 88.5 51.34 88.5 61C88.5 70.66 80.66 78.5 71 78.5C61.34 78.5 53.5 70.66 53.5 61C53.5 51.34 61.34 43.5 71 43.5Z" stroke="#0F172A" stroke-width="5.52" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 50.5C64.8 55.5 64.8 66.5 60 71.5C55.2 66.5 55.2 55.5 60 50.5Z" fill="#0F172A"/>
+  </g>
+</svg>

@@ -1,0 +1,5 @@
+@import "../dist/awai-ui.css";
+
+html, body { margin: 0; }
+.awai-storybook-root { min-block-size: 100dvh; background: var(--awai-background); color: var(--awai-text); }
+.awai-storybook-surface { padding: 24px; min-block-size: 100dvh; box-sizing: border-box; }

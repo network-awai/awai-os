@@ -1,0 +1,22 @@
+{
+  "schema": "itonami.owner.v1",
+  "repository": "cloud-itonami/itonami",
+  "tree": "54d45b87ee17dcdd51da2b27f7b3f91bb6562cd8",
+  "packageId": "network.itonami.app",
+  "files": {
+    "catalog.mts": "dd3cd0552d500dcd54449e2ccfd52bba744fe3c02861a7495979071064399f55",
+    "core.mts": "761f4e74273495e330eb4a6e97b4176fc140c7f9077c457e9d177202bad186c2",
+    "domains.lock.json": "766ff1c0bf27112f40f4312e0dde4c9c03876b5324e2e7bab2dd4fca10b43ab5",
+    "domains.mts": "13f2ed0795179ac0dfa3ecaa8bbf664153b2a18fd36b78c34cf15472afc9bec0",
+    "labels.mts": "501c3bb05fb367b874e1a1947a66c629144ae8e5bbc67c953901e009f3fca7ef",
+    "mcp.mts": "173b93bd6e037f1329141044a4333966fb602750f8bce617d528259109469687",
+    "pair.mts": "b6256fe6cf1b5e6ce9d8533dfc4b4a0a856dcfe65fccbf27c71cc18d9fd50322",
+    "record-host.mts": "f752ea03636b9545f7124a7285a5d64745202e94127281563ad3f29328192cda",
+    "record-view.mts": "68c748d55be8e6798b5f3ca9e9a35dae82fe0f589e18c7e595098a48c2079895",
+    "records.mts": "fe9c6c186d9e6023e47840cac3dcc0170d3c8dceaaecd475f1723f468288098d",
+    "replica.mts": "0f57599c335c2c101067cf4de57495bb0ef72c1c8ae41a7bc908fd56d312e29c",
+    "view.css": "e2678261fba420390ba94eeeed2a76e65122da749bee09b55ff656dd47be478c",
+    "view.mts": "01fe99ba3139ee337185f85d62a8346857358906c2df4b25ec917578075f26a0",
+    "workspace.mts": "f2b5d006e640cdb5dd7d757c0adbd397fc40bf3f0192032feffcc25de20e85fa"
+  }
+}

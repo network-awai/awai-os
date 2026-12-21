@@ -1,5 +1,6 @@
 #!/bin/sh
-# Publishes relay.awai.network and awai.network/link/ from the merged default branch.
+# Publishes awai.network/link/ from the merged default branch. relay.awai.network is no longer a Worker:
+# it runs on an Awai node (deploy/topic-node, AWAI-4280), so this script does not deploy it.
 set -e
 cd "$(dirname "$0")"
 if [ -n "$(git status --porcelain)" ] || [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
@@ -12,5 +13,4 @@ rm -rf site/public
 mkdir -p site/public
 cp -R ../otehon/shell/dist/link site/public/link
 cp site/_headers site/public/_headers
-(cd relay && wrangler deploy)
 (cd site && wrangler deploy)

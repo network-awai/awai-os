@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+service init_dev_config /vendor/bin/hardware_detect
+    override
+    oneshot
+    user root
+    group root graphics
+    seclabel u:r:init_dev_config:s0
+    file /dev/kmsg w

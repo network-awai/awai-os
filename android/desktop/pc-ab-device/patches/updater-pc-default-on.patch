@@ -1,0 +1,54 @@
+diff --git a/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt b/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt
+index 421e289..499839b 100644
+--- a/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt
++++ b/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt
+@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.flow.Flow
+ import kotlinx.coroutines.withContext
+ import kotlinx.serialization.SerializationException
++import org.lineageos.updater.controller.PcMaintenance
+ import org.lineageos.updater.data.source.local.UpdatesLocalDataSource
+ import org.lineageos.updater.data.source.network.UpdatesNetworkDataSource
+ import org.lineageos.updater.data.source.network.toUpdate
+@@ -73,7 +74,9 @@ class UpdatesRepository(
+ 
+         val networkIds = networkUpdates.map { it.downloadId }.toSet()
+ 
+-        if (localUpdates.isNotEmpty() && networkUpdates.any { it.downloadId !in localUpdates }) {
++        // A PC has no earlier offers on its first check, so tell the user about that one too.
++        if ((localUpdates.isNotEmpty() || PcMaintenance.isSupported) &&
++            networkUpdates.any { it.downloadId !in localUpdates }) {
+             notificationHelper.showNewUpdatesNotification()
+         }
+ 
+diff --git a/app/src/main/java/org/lineageos/updater/data/UserPreferencesRepository.kt b/app/src/main/java/org/lineageos/updater/data/UserPreferencesRepository.kt
+index 93c2940..e6a1838 100644
+--- a/app/src/main/java/org/lineageos/updater/data/UserPreferencesRepository.kt
++++ b/app/src/main/java/org/lineageos/updater/data/UserPreferencesRepository.kt
+@@ -50,11 +50,11 @@ class UserPreferencesRepository(context: Context) {
+     }
+ 
+     val automaticPcMaintenanceFlow = userPreferencesFlow.map { preferences ->
+-        preferences[UserPreferencesKeys.AUTOMATIC_PC_MAINTENANCE] ?: false
++        preferences[UserPreferencesKeys.AUTOMATIC_PC_MAINTENANCE] ?: true
+     }
+ 
+     suspend fun canRunAutomaticPcMaintenance(): Boolean = userPreferencesFlow.map {
+-        it[UserPreferencesKeys.AUTOMATIC_PC_MAINTENANCE] == true &&
++        it[UserPreferencesKeys.AUTOMATIC_PC_MAINTENANCE] != false &&
+                 it[UserPreferencesKeys.PERIODIC_CHECK_ENABLED] != false &&
+                 it[UserPreferencesKeys.STREAM_UPDATES] != false
+     }.first()
+diff --git a/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt b/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt
+index 5e70e06..e4731bc 100644
+--- a/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt
++++ b/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt
+@@ -67,7 +67,7 @@ private fun PreferencesContent(
+     var recoveryUpdateEnabled by remember { mutableStateOf(repository.getRecoveryUpdateEnabled()) }
+ 
+     val automaticPcMaintenance by repository.automaticPcMaintenanceFlow
+-        .collectAsStateWithLifecycle(false)
++        .collectAsStateWithLifecycle(true)
+     val autoUpdatesCheckSummary = stringResource(R.string.menu_auto_updates_check_summary)
+     val autoDeleteUpdatesSummary = stringResource(R.string.menu_auto_delete_updates_summary)
+     val streamUpdatesSummary = stringResource(R.string.menu_stream_updates_summary)

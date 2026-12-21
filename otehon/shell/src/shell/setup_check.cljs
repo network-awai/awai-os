@@ -1,12 +1,27 @@
 (ns shell.setup-check
   (:require [reagent.core :as r]
             ["react-dom/server" :refer [renderToStaticMarkup]]
-            [shell.setup :refer [qr-code initial-step]]
+            [shell.setup :refer [qr-code initial-step setup]]
             [shell.bot-chat :as bot-chat]
             [shell.agent-workspace :as workspace]
             [shell.mail-progress :as mail]
             ["../mail-aliases.js" :refer [validateAliases]]
             [shell.fleet-circles :as circles]))
+
+(defn- android-sign-in-markup [web-language stored-language]
+  (let [globals {"window" #js {:__TAURI_INTERNALS__ #js {}}
+                 "navigator" #js {:userAgent "Android" :language web-language}
+                 "localStorage" #js {:getItem #(when (= % "itonami.signin.language.v1") stored-language)}}
+        previous (into {} (map (fn [key] [key (js/Object.getOwnPropertyDescriptor js/globalThis key)]) (keys globals)))]
+    (try
+      (doseq [[key value] globals]
+        (js/Object.defineProperty js/globalThis key #js {:value value :configurable true}))
+      (renderToStaticMarkup (r/as-element [:f> setup nil nil "did:key:fixture" nil false identity 0 (fn [])]))
+      (finally
+        (doseq [[key descriptor] previous]
+          (if descriptor
+            (js/Object.defineProperty js/globalThis key descriptor)
+            (js-delete js/globalThis key)))))))
 
 ;; Exercise the actual component and npm import after advanced compilation.
 ;; No relay, account, signature or network operation is needed to render a QR.
@@ -15,6 +30,16 @@
     (when-not (= expected (initial-step android returning account))
       (throw (js/Error. "android-setup-entry-must-preserve-identity-gate"))))
   (js/console.log "PASS: Android skips OS onboarding and preserves account authentication")
+  (doseq [[browser stored locale wallet phone] [["ja-JP" nil "ja" "ウォレットでサインイン" "スマートフォンとリンク"]
+                                              ["ja-JP" "en" "en" "Sign In with a Wallet" "Link with Phone"]
+                                              ["en-US" "invalid" "en" "Sign In with a Wallet" "Link with Phone"]]]
+    (let [html (android-sign-in-markup browser stored)]
+      (when-not (and (.includes html "data-step=\"signin\"") (.includes html (str "lang=\"" locale "\""))
+                     (.includes html "data-language=\"ja\"") (.includes html "data-language=\"en\"")
+                     (.includes html wallet) (.includes html phone)
+                     (not (.includes html "data-network-back")))
+        (throw (js/Error. "android-sign-in-language-render-failed")))))
+  (js/console.log "PASS: Android sign-in renders both language choices and respects an explicit preference")
   (doseq [[locale expected] [["ja" "メールを管理"] ["en" "Manage mail"]]]
    (let [html (renderToStaticMarkup (r/as-element [:f> mail/manager "profile:fixture" locale]))]
     (when-not (.includes html expected) (throw (js/Error. "mail-manager-render-failed")))))
@@ -27,6 +52,11 @@
     (let [html (renderToStaticMarkup (r/as-element [:f> bot-chat/panel {:id "profile:sample" :name "sample"} locale]))]
       (when-not (and (.includes html expected) (.includes html "<textarea") (.includes html "disabled"))
         (throw (js/Error. "agent-conversation-render-failed")))))
+  (doseq [[locale expected forbidden] [["ja" "この端末の新しい会話です。" "New conversation on this device."]
+                                       ["en" "New conversation on this device." "この端末"]]]
+    (let [html (renderToStaticMarkup (r/as-element [:f> bot-chat/panel {:id "profile:local-conversation" :name "Murakumo"} locale nil true]))]
+      (when-not (and (.includes html expected) (not (.includes html forbidden)))
+        (throw (js/Error. "local-conversation-locale-render-failed")))))
   (doseq [locale ["ja" "en"]]
    (let [bots [{:id "profile:codinator" :name "codinator" :repository "cloud-itonami/ao-bot-fleet" :configured false :state "held"}
                {:id "profile:cron-health" :name "cron-health" :repository "cloud-itonami/ao-bot-fleet" :configured false :state "held"}]

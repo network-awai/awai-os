@@ -14,6 +14,7 @@ import android.webkit.WebViewClient;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Collections;
+import network.awai.platform.Strings;
 import org.json.JSONObject;
 
 /** Broker for the signed account of the current Android user. */
@@ -24,13 +25,26 @@ public final class AccountBrokerActivity extends Activity {
     private String request;
     private boolean approved;
 
+    // Only show a trusted name for a recognized package. Never use an intent label.
+    static String callerLabel(String caller) {
+        if ("network.awai.hozon".equals(caller)) return "Hozon";
+        if ("network.awai.drive".equals(caller)) return "Drive";
+        if ("network.awai.yataverse".equals(caller)) return "Yataverse";
+        return null;
+    }
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         setResult(RESULT_CANCELED);
-        final String app = getCallingPackage();
+        final String caller = getCallingPackage();
+        final String label = callerLabel(caller);
+        // codex:awai-app-android-pkg-wamei: Hozon's Android package is network.awai.hozon; the
+        // WNFS account-proof protocol keeps network.awai.drive as its app identity, so proofs
+        // issued before and after the package handover verify the same way.
+        final String app = "network.awai.hozon".equals(caller) ? "network.awai.drive" : caller;
         if (state != null || !ACTION.equals(getIntent().getAction()) ||
-                !("network.awai.drive".equals(app) || "network.awai.yataverse".equals(app)) ||
-                getPackageManager().checkSignatures(app, getPackageName()) != PackageManager.SIGNATURE_MATCH ||
+                label == null ||
+                getPackageManager().checkSignatures(caller, getPackageName()) != PackageManager.SIGNATURE_MATCH ||
                 !deviceAvailable()) {
             finish();
             return;
@@ -54,13 +68,13 @@ public final class AccountBrokerActivity extends Activity {
             finish();
             return;
         }
-        final String label = "network.awai.drive".equals(app) ? "Drive" : "Itonami";
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Awai アカウント")
-                .setMessage(binding ? label + " の端末鍵をこのアカウントに登録しますか？\n\n" + value
-                        : label + " のスナップショット共有票に署名しますか？\n\n宛先 " + recipient)
-                .setNegativeButton("キャンセル", (ignored, button) -> finish())
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(Strings.get(this, "home_account_title"))
+                // AWAI-4358 D101: this asks for a signature, so it has to be in a language the user reads.
+                .setMessage(binding ? Strings.get(this, "home_account_bind", label, value)
+                        : Strings.get(this, "home_account_share", label, recipient))
+                .setNegativeButton(Strings.get(this, "home_account_cancel"), (ignored, button) -> finish())
                 .setOnCancelListener(ignored -> finish())
-                .setPositiveButton("承認", (ignored, button) -> startSigning())
+                .setPositiveButton(Strings.get(this, "home_account_approve"), (ignored, button) -> startSigning())
                 .create();
         dialog.getWindow().setHideOverlayWindows(true);
         dialog.show();

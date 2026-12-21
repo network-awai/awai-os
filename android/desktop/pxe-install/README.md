@@ -53,14 +53,14 @@ is replaced; the firmware route (`activate-route.mjs`/`switch-route.mjs`)
 decides which artifact directory is live, and the operator switches it back
 afterward.
 
-- `../persistence/patch-ipxe.mjs <in> install <out> [erase|shared|second] [sectors]`
+- `host-ops.mts` operation `persistence-patch-ipxe` with `-- <in> install <out> [erase|shared|second] [sectors]`
   — same port/blacklist ops as the other modes; appends only a short
   `awai.install.profile/mode/sectors` marker. Image sha/bytes/url pins live
   inside the initrd overlay (`/awai/install.pins`, template
   `../persistence/install.pins.template`), digest-covered by the serve
   manifest's whole-initrd pin — never long cmdline text the embedded
   region cannot grow to hold (the script refuses loudly if it can't fit).
-- `../persistence/serve-install.mjs <dir> <manifest.json>` — same static,
+- `host-ops.mts` operation `persistence-serve-install` with `-- <dir> <manifest.json>` — same static,
   manifest-pinned server as `serve-artifacts.mjs`, plus `install.img`,
   on the same 10.77.0.1:18091.
 - `../persistence/init-install.sh` — BusyBox init with fixed profile `1`.
@@ -76,12 +76,35 @@ afterward.
   stops installation before download. The operator must type the complete
   digest on the console. The installer writes the verified copy with a
   sector count taken from the aligned image size, syncs, and prints
-  `AWAI_INSTALL_COMPLETE` only after the readback digest matches.
-- `REFUSED … (disk untouched)` indicates a failure before the write starts.
-  `PARTIALLY WRITTEN … (disk contents unverified)` indicates a failure
-  once writing has started, including a failed sync or readback. Treat
-  the disk as modified and use the owner's recovery procedure before
-  attempting to boot from it.
+  a structured `done` event only after the readback digest matches.
+- The screen reports whether a failure happened before or after writing began.
+  The event records the exact refusal code. Treat a failure after writing
+  began as a modified disk and use the owner's recovery procedure before
+  attempting to boot from it. The console waits after a terminal result.
+  The lab-only `awai.install.recovery-shell=1` option keeps the recovery shell
+  for a supervised maintenance boot.
+
+### Operator collection and agent review
+
+Start the existing direct-link collector on `10.77.0.1:18095` before boot,
+with `node android/desktop/pc-ab-device/osdk/host-ops.mts plan persistence-collect-boot-log -- /absolute/private/boot.log physical installer` (then `run`)
+from this directory. Use a new output file for each boot.
+For the install profile, the approved target streams `AWAI_INSTALL_EVENT`
+records only, including image verification, the pending local confirmation,
+write, readback and the terminal result. Capture the receiver output in a
+private file dedicated to the boot. The service on `10.77.0.2:18092` returns
+the current stage name for the existing operator check. The local event
+journal `/awai-installer-events.jsonl` and tool stderr file
+`/awai-installer-errors.log` are volatile. The early events are in the kernel
+ring buffer and can also be mirrored to an attached operator serial collector
+with `awai.installer.diagnostics=serial`. Keep customer boots on the approved
+private cable profile and retain the existing target and image pins.
+
+Use `agent.py --capture /absolute/path/boot.log status` or `mcp` from the
+[USB installer tools](../pc-ab-device/install-media.md#mcp-and-acp-operator-access).
+The agent can read a recorded pending confirmation, target and image digest.
+The operator verifies that the live console is from the same boot and enters
+the confirmation there. The final `done` event follows verified byte readback.
 
 ### NIC allowlist (installer MAC guard)
 
@@ -128,7 +151,8 @@ device specification, and enough capacity for the complete image. Fill in
 `install_mode=second`, `target_serial` from the target's sysfs `device/serial`,
 and `target_sectors` from its sysfs `size` in the digest-pinned initrd
 `install.pins`. Place `init-install.sh` in the overlay as the executable
-`/awai-netboot` selected by the retained `rdinit` boot argument. Patch iPXE
+`/awai-netboot` selected by the retained `rdinit` boot argument. Include the
+matching `stream-boot-log.sh` at `/awai/stream-boot-log.sh`. Patch iPXE
 with `install <out> second <target_sectors>`.
 The init scans the entire target for zero bytes before bringing up the LAN.
 If it finds any data, deliberately blank the second disk before retrying.
@@ -143,7 +167,7 @@ SHA-256 (or other pin) gets recorded.
 | --- | --- | --- | --- |
 | 1 | signed target-files zip | already-signed build on the Linux build host (or the owner's signing environment) | the signing record (`SIGNED_TARGET_FILES_SHA256`) |
 | 2 | stock `disk-vda.img` (same build) | the same Linux build host's build output | the build record (`STOCK_DISK_SHA256`) |
-| 3 | install image (`make-tf-disk.sh` output) | built on the Linux build host from 1 + 2 | the release manifest (`INSTALL_IMAGE_SHA256`) |
+| 3 | install image (`make-tf-disk.py` / fleet-ops `make-tf-disk` output; formerly [`make-tf-disk.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/pc-ab-device/make-tf-disk.sh)) | built on the Linux build host from 1 + 2 | the release manifest (`INSTALL_IMAGE_SHA256`) |
 | 4 | `otatools` (`build_super_image`/`lpmake`/`simg2img`) | the Linux build host's `$OUT_DIR/host/linux-x86` (verified extraction of its `otatools.tar`) | the build record (tool tree digest) |
 | 5 | AOSP releasetools (`ota_from_target_files`, `check_ota_package_signature`) | the Linux build host's AOSP tree on PATH | the build record |
 | 6 | OTA key basename + certificate SHA-256 | the owner's signing macOS Keychain item / signing environment | the signing record (`OTA_CERTIFICATE_SHA256`) |

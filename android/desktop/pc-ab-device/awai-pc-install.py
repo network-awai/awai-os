@@ -50,7 +50,9 @@ LAYOUT = [
     ("userdata",      None,            None,                                   "8300"),
 ]
 EMPTY_SECTORS = {"misc": 2048, "metadata": 65536}
-RESERVED = {n for n, _, _, _ in LAYOUT} | {"efi", "bios", "cache", "recovery", "boot", "vendor_boot"}
+BOOT_STATE_PARTITION = "awai_boot_state"
+BOOT_STATE_SECTORS = ALIGN  # 1 MiB, with the shared 16 KiB record at offset zero.
+RESERVED = {BOOT_STATE_PARTITION} | {n for n, _, _, _ in LAYOUT} | {"efi", "bios", "cache", "recovery", "boot", "vendor_boot"}
 VBMETA_ROOTS = ("vbmeta", "vbmeta_system", "vbmeta_vendor")
 VBMETA_SLOTS = {f"{name}_{slot}" for name in VBMETA_ROOTS for slot in ("a", "b")}
 
@@ -75,6 +77,19 @@ def vbmeta_layout(parts):
         if slot_a in names:
             layout.extend((name, name, None, "8300") for name in (slot_a, slot_b))
     return layout
+
+
+def boot_state_layout(parts):
+    entries = [p for p in parts if p["name"].lower() == BOOT_STATE_PARTITION]
+    if not entries:
+        return []
+    if len(entries) != 1:
+        sys.exit("REFUSED duplicate source boot state partition")
+    part = entries[0]
+    if (part["name"] != BOOT_STATE_PARTITION or part["start"] % ALIGN
+            or part["end"] - part["start"] + 1 != BOOT_STATE_SECTORS):
+        sys.exit("REFUSED invalid source boot state partition geometry")
+    return [(BOOT_STATE_PARTITION, BOOT_STATE_PARTITION, None, "8300")]
 
 
 def sgdisk(*a):
@@ -135,7 +150,7 @@ def free_ranges(parts, first, last):
     return out
 
 
-def make_plan(target, source, userdata_gib=None):
+def make_plan(target, source, userdata_gib=None, *, overwrite=False):
     # AWAI-4091: userdata_gib=None means remaining-based sizing (default);
     # an int (>=1) is explicit and keeps the legacy GiB value.
     if userdata_gib is not None and userdata_gib <= 0:
@@ -143,13 +158,18 @@ def make_plan(target, source, userdata_gib=None):
     if os.path.samefile(target, source):
         sys.exit("REFUSED source and target identify the same file or device")
     tparts, tfirst, tlast = table(target)
+    replaced = tparts if overwrite else []
+    if overwrite:
+        if not replaced:
+            sys.exit("REFUSED overwrite requires an existing partition table")
+        tparts = []
     sparts, _, _ = table(source)
     src = {p["name"]: p for p in sparts}
     clash = sorted(p["name"] for p in tparts
                    if p["name"].lower() in RESERVED or is_vbmeta_partition(p["name"].lower()))
     if clash:
         sys.exit(f"REFUSED name-in-use: {clash}")
-    layout = LAYOUT[:-1] + vbmeta_layout(sparts) + LAYOUT[-1:]
+    layout = LAYOUT[:-1] + vbmeta_layout(sparts) + boot_state_layout(sparts) + LAYOUT[-1:]
     need_without_userdata = []
     for name, sname, guid, code in layout:
         if name == "userdata":
@@ -228,9 +248,12 @@ def make_plan(target, source, userdata_gib=None):
         "diskUsableSectors": tlast - tfirst + 1,
         "diskTotalSectors": tlast + 1,
     }
-    return {"schema": "awai.pc.ab-install.plan.v1", "target": os.path.basename(target), "source": os.path.basename(source),
-            "existing": tparts, "freeRangeUsed": list(best), "userdataSectors": userdata_sectors,
-            "userdata": userdata, "new": new}
+    result = {"schema": "awai.pc.ab-install.plan.v1", "target": os.path.basename(target), "source": os.path.basename(source),
+              "existing": tparts, "freeRangeUsed": list(best), "userdataSectors": userdata_sectors,
+              "userdata": userdata, "new": new}
+    if overwrite:
+        result["replaced"] = replaced
+    return result
 
 
 def partition_shape(row):
@@ -239,6 +262,15 @@ def partition_shape(row):
 
 def source_identity(metadata):
     return metadata.st_dev, metadata.st_ino, metadata.st_size, metadata.st_mtime_ns, metadata.st_ctime_ns
+
+
+def gpt_args(part):
+    number = part["number"]
+    args = [f"--new={number}:{part['start']}:{part['end']}",
+            f"--typecode={number}:{part['type']}", f"--change-name={number}:{part['name']}"]
+    if part["guid"]:
+        args.append(f"--partition-guid={number}:{part['guid']}")
+    return args
 
 
 def apply(target, source, plan, record, source_sha256=None, progress=None):
@@ -259,17 +291,21 @@ def apply(target, source, plan, record, source_sha256=None, progress=None):
         before = {p["number"]: sha_range(target, p["start"], p["end"]) for p in plan["existing"]}
         if source_identity(source_stat) != source_identity(os.stat(source)):
             sys.exit(f"REFUSED {source}: source changed during verification")
-        if table(target)[0] != plan["existing"]:
+        replaced = plan.get("replaced", [])
+        if table(target)[0] != (replaced or plan["existing"]):
             sys.exit(f"REFUSED {target}: target partition table changed during verification")
         total = sum(((n["from"]["end"] - n["from"]["start"] + 1) if n["from"]
                      else (min(n["end"], n["start"] + (1 << 20) // SECTOR - 1) - n["start"] + 1)) * SECTOR
                     for n in plan["new"])
         report("write-start", 0, total)
-        for n in plan["new"]:
-            args = [f"--new={n['number']}:{n['start']}:{n['end']}", f"--typecode={n['number']}:{n['type']}", f"--change-name={n['number']}:{n['name']}"]
-            if n["guid"]:
-                args.append(f"--partition-guid={n['number']}:{n['guid']}")
+        if replaced:
+            args = [f"--delete={part['number']}" for part in replaced]
+            for part in plan["new"]:
+                args.extend(gpt_args(part))
             sgdisk(*args, target)
+        else:
+            for part in plan["new"]:
+                sgdisk(*gpt_args(part), target)
         written = 0
         with open(target, "r+b") as t:
             for n in plan["new"]:
@@ -297,6 +333,8 @@ def apply(target, source, plan, record, source_sha256=None, progress=None):
 
     after_parts, _, _ = table(target)
     by_number = {p["number"]: p for p in after_parts}
+    if replaced and set(by_number) != {part["number"] for part in plan["new"]}:
+        sys.exit("FAILED unexpected partition after overwrite")
     after = {}
     for p in plan["existing"]:
         q = by_number.get(p["number"])
@@ -330,12 +368,12 @@ def apply(target, source, plan, record, source_sha256=None, progress=None):
         new_hashes[name] = {"start": n["start"], "end": end, "sha256": actual}
 
     out = dict(plan, schema="awai.pc.ab-install.record.v1", existingSha256Before=before,
-               existingSha256After=after, existingUnchanged=True,
+               existingSha256After=after, existingUnchanged=not replaced,
                sourceSha256=source_sha256, newPartitionReadback=new_hashes)
     with open(record, "x") as f:
         json.dump(out, f, indent=2)
         f.write("\n")
-    print(json.dumps({"existingUnchanged": True, "newPartitionsVerified": len(new_hashes),
+    print(json.dumps({"existingUnchanged": not replaced, "newPartitionsVerified": len(new_hashes),
                       "record": os.fspath(record)}))
 
 

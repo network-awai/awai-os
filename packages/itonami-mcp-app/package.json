@@ -1,0 +1,12 @@
+{
+  "name": "@awai/itonami-mcp-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mts",
+    "screens:check": "node ../../apps/itonami/scripts/owner.mts check && node build-screens.mts --check",
+    "screens:build": "pnpm run screens:check && pnpm --dir ../awai-ui run build && node ../../apps/yotei/scripts/build.mts && node build-screens.mts && pnpm run screens:verify",
+    "screens:verify": "node verify-screens.mts"
+  }
+}

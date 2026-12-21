@@ -1,0 +1,14 @@
+diff --git a/res/values/overlayable.xml b/res/values/overlayable.xml
+--- a/res/values/overlayable.xml
++++ b/res/values/overlayable.xml
+@@ -69,6 +69,10 @@
+             <item type="drawable" name="ic_summary" />
+             <!-- When force_material3 is true, overriding "root_list_selector" won't work. -->
+             <item type="drawable" name="root_list_selector"/>
++            <!-- AWAI-3595: allow Awai OS wagara mon launcher icon RRO -->
++            <item type="drawable" name="ic_launcher_background"/>
++            <item type="drawable" name="ic_launcher_foreground"/>
++            <item type="drawable" name="ic_launcher_monochrome"/>
+             <!-- END DRAWABLE -->
+ 
+             <!-- START BOOLEAN CONFIG -->

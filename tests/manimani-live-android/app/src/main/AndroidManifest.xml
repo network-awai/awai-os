@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <application android:label="AWAI-4477 harness" android:allowBackup="false">
+        <activity android:name=".HarnessActivity" android:exported="true" android:label="4477 normal">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".SecureActivity" android:exported="true" android:label="4477 secure" />
+        <service
+            android:name="network.itonami.app.ScreenNavigationService"
+            android:label="4477 harness navigation"
+            android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/screen_navigation" />
+        </service>
+    </application>
+</manifest>

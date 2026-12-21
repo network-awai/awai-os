@@ -1,0 +1,9 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Recorder mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M43 39H77L82 69H38Z" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M55.5 69V86H64.5V69" stroke="#0F172A" stroke-width="4.83" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M49 46V63M60 46V63M71 46V63" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 45.2C62.1 45.2 63.8 46.9 63.8 49C63.8 51.1 62.1 52.8 60 52.8C57.9 52.8 56.2 51.1 56.2 49C56.2 46.9 57.9 45.2 60 45.2Z" fill="#0F172A"/>
+  </g>
+</svg>

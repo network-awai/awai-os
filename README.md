@@ -10,6 +10,7 @@ It is built on Android AOSP. The current release is **Awai OS Meiji**
   Yotei, first-run setup, and the [desktop PC architecture](android/desktop/aosp-architecture.md).
 - [Shared setup design](https://www.figma.com/design/umqCqP5KSjLWh9fhCI1HaN?node-id=241-3)
   in Figma, and the [UI design rules](docs/design/interface-principles.md).
+- [7735HS 工厂安装指南（简体中文）](android/desktop/pc-ab-device/factory-setup.zh-CN.md)
 
 ## Quiet by design (静けさ)
 

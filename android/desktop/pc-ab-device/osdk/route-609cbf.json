@@ -1,0 +1,311 @@
+{
+  "routeId": "route-609cbf-adb",
+  "issueKey": "AWAI-4349",
+  "ownerPenaltyHours": 1,
+  "current": "adb-open",
+  "goal": "adb-open",
+  "states": {
+    "no-video": "609cbf answers ping on 10.10.10.98, but the Comet reports hdmi_signal=false (screen saver or display asleep)",
+    "screen-visible": "The Comet shows 609cbf's screen; kvm-pilot snapshot returns a JPEG",
+    "setup-done": "The setup wizard on 609cbf is finished",
+    "wifi-joined": "609cbf is on Wi-Fi (wireless debugging needs Wi-Fi, b/373819573)",
+    "rc125-installed": "609cbf runs 1796450125 (the pilot feed offers it to 117 and 123)",
+    "agent-access-on": "Agent access is turned on in AwaiAgentAccess",
+    "adb-open": "An adb port is open on 10.10.10.98 (5555 or 37000-44000): b-adb-609cbf is closed",
+    "rc125-rebooted": "609cbf rebooted after the Updater installed the pilot-feed offer; the build number has not been read yet",
+    "eth-unplugged": "609cbf's Ethernet cable is out for a moment (the Comet keeps video and keys; only the fleet LAN path is down)",
+    "rc125-wifi": "609cbf runs 125 and is joined to Wi-Fi (125 Agent access needs Wi-Fi; no Ethernet fallback before #727)"
+  },
+  "edges": [
+    {
+      "actionId": "wake-mouse-shift",
+      "from": "no-video",
+      "to": "screen-visible",
+      "label": "kvm-pilot: mouse move to the center and one Shift key",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "failed",
+      "basis": "cheapest wake",
+      "attempts": [
+        {
+          "at": "2026-12-08T01:36:00Z",
+          "result": "hdmi_signal stayed false"
+        }
+      ]
+    },
+    {
+      "actionId": "wake-click",
+      "from": "no-video",
+      "to": "screen-visible",
+      "label": "kvm-pilot: one left click at the current pointer",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "failed",
+      "basis": "owner: a click wakes the screen saver",
+      "attempts": [
+        {
+          "at": "2026-12-08T01:44:00Z",
+          "result": "hdmi_signal stayed false after 4 s"
+        }
+      ]
+    },
+    {
+      "actionId": "wake-power-key",
+      "from": "no-video",
+      "to": "screen-visible",
+      "label": "kvm-pilot: one Power key (Android screen on)",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "failed",
+      "basis": "Android wakes the screen on a short Power press",
+      "attempts": [
+        {
+          "at": "2026-12-08T01:45:00Z",
+          "result": "hdmi_signal stayed false after 5 s and 17 s; the unit still answers ping"
+        },
+        {
+          "at": "2026-12-08T01:48:37Z",
+          "result": "the unit rebooted ~3 min later (PXE DISCOVER in the fleet dnsmasq log); possibly the Power key opened the power menu and the centre click hit Restart; cause unconfirmed"
+        }
+      ]
+    },
+    {
+      "actionId": "wake-click-absolute",
+      "from": "no-video",
+      "to": "screen-visible",
+      "label": "kvm-pilot: left click at an absolute position (--at 50 50 --space percent), the way the web UI sends it",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "failed",
+      "basis": "the web UI click works for the owner; the failed click was sent without a position",
+      "attempts": [
+        {
+          "at": "2026-12-08T01:48:00Z",
+          "result": "hdmi_signal stayed false after 5 s"
+        },
+        {
+          "at": "2026-12-08T01:48:37Z",
+          "result": "followed by the reboot above; blind HID (Power key, positioned clicks) is no longer used without a visible screen"
+        }
+      ]
+    },
+    {
+      "actionId": "owner-web-ui-click",
+      "from": "no-video",
+      "to": "screen-visible",
+      "label": "Owner clicks in the Comet web UI (glkvm.local) to wake the screen",
+      "costHours": 0.05,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "owner reported 2026-12-08 that a click in the web UI moves past the screen saver"
+    },
+    {
+      "actionId": "owner-hdmi-check",
+      "from": "no-video",
+      "to": "screen-visible",
+      "label": "Owner checks the HDMI cable and the display on 609cbf",
+      "costHours": 0.2,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "b-comet-video-609cbf"
+    },
+    {
+      "actionId": "comet-setup",
+      "from": "screen-visible",
+      "to": "setup-done",
+      "label": "kvm-pilot: step through the setup wizard (date and time, ..., skip account)",
+      "costHours": 0.5,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "the wizard was on 日付と時刻 in the owner's screenshot; HID works",
+      "attempts": [
+        {
+          "at": "2026-12-08T02:54:59Z",
+          "result": "setup wizard finished with kvm-pilot keys only (Tab/Shift+Tab/Space/Enter): Japanese kept, date/time default, restore skipped, location and accuracy off, diagnostics off, screen lock skipped (owner sets it), dark theme, gestures; no Wi-Fi page because Ethernet is up; home screen at 02:55Z"
+        }
+      ]
+    },
+    {
+      "actionId": "owner-wifi-psk",
+      "from": "setup-done",
+      "to": "wifi-joined",
+      "label": "Owner picks the Wi-Fi network and enters its password",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "the agent may not type Wi-Fi passwords",
+      "attempts": [
+        {
+          "at": "2026-12-08T03:47Z",
+          "result": "Enter on the saved network NSD1K-B6A0-a does nothing (stays 保存済み, never 接続中); the owner saw the same. Settings > インターネット shows 'ネットワークを切り替えるには、イーサネット接続を解除してください': while Ethernet is the connected network, Settings does not switch to Wi-Fi"
+        }
+      ]
+    },
+    {
+      "actionId": "comet-updater-install",
+      "from": "wifi-joined",
+      "to": "rc125-installed",
+      "label": "kvm-pilot: Settings > Updater, install 1796450125 (1.3 GB), reboot",
+      "costHours": 0.7,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "the pilot feed offers 117 and 123 -> 125 (awai-os #741)"
+    },
+    {
+      "actionId": "comet-agent-access",
+      "from": "rc125-wifi",
+      "to": "agent-access-on",
+      "label": "Keys to Settings > System > エージェントのアクセス (row 12); the owner presses Turn on",
+      "costHours": 0.2,
+      "needsOwner": true,
+      "state": "done",
+      "basis": "AWAI-4341/4349; 125 services.jar (2026-12-04) predates the Ethernet patch #727, so Wi-Fi first",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:02Z",
+          "result": "Agent access opened by keys (Left, 10 Down, Enter, 12 Down, Enter); Turn on shown adb pair 192.168.1.35:35447"
+        }
+      ]
+    },
+    {
+      "actionId": "agent-access-adb",
+      "from": "agent-access-on",
+      "to": "adb-open",
+      "label": "Agent access shows adb pair/connect; the owner runs adb pair with the code, the agent connects and measures the port from gad",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "done",
+      "basis": "b-adb-609cbf probe; caveat: RC 125 carries the Wi-Fi path only, so wireless debugging needs Wi-Fi (b/373819573) unless the Ethernet services.jar patch ships; on an Ethernet-only unit this edge is expected to fail",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:02Z",
+          "result": "owner approved the connection in chat; adb pair from the Mac succeeded; adb connect 192.168.1.35:34291 -> device"
+        }
+      ]
+    },
+    {
+      "actionId": "owner-wireless-debug",
+      "from": "wifi-joined",
+      "to": "adb-open",
+      "label": "Owner turns on Wireless debugging by hand and pairs (no RC 125 needed)",
+      "costHours": 0.3,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "b-adb-609cbf action owner-wireless-debug"
+    },
+    {
+      "actionId": "usb-cable",
+      "from": "setup-done",
+      "to": "adb-open",
+      "label": "USB cable from gad with USB debugging",
+      "costHours": 0.5,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "b-adb-609cbf action usb-cable; needs developer options turned on as well; estimate, not measured: whether a cable can reach gad is unknown"
+    },
+    {
+      "actionId": "comet-updater-ethernet",
+      "from": "setup-done",
+      "to": "rc125-rebooted",
+      "label": "kvm-pilot: Settings > System > Updater over Ethernet; install 1796450125 from the pilot feed (relative mouse + keys)",
+      "costHours": 0.5,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "Android has an Ethernet lease (fact android-eth-works) and the pilot feed offers 117->125 and 123->125; whether the fleet LAN routes to ota.awai.network is unknown; done 2026-12-08 ~03:12Z: offer 「12月5日 LineageOS 24.0」 1.3 GB (the feed offers only 117/123 -> 125), installed over Ethernet with GLKVM web UI keys, rebooted via the Updater; PXE IPv4/IPv6 then UEFI OS, Android up 03:15Z"
+    },
+    {
+      "actionId": "verify-build-125",
+      "from": "rc125-rebooted",
+      "to": "rc125-installed",
+      "label": "Read the build number in Settings > About (デバイス情報); owner opens Settings once, the agent reads it with keys",
+      "costHours": 0.1,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "mouse clicks do not register and the home screen takes no keys, so the agent cannot open Settings from home; done 2026-12-08 03:46Z with keys: デバイス情報 shows LineageOS 24.0-20261203-UNOFFICIAL-Generic_x86_64_awai_ab, build ID CP2A.260605.016 (same for 117/123/125). 125 is identified by content only it has: the drawer lists Awai Drive, dougakaStudio, Itonami, Itonami Store, Murakumo, and System shows エージェントのアクセス (AwaiAgentAccess)"
+    },
+    {
+      "actionId": "owner-unplug-eth",
+      "from": "rc125-installed",
+      "to": "eth-unplugged",
+      "label": "Owner pulls 609cbf's Ethernet cable for about a minute",
+      "costHours": 0.05,
+      "needsOwner": true,
+      "state": "done",
+      "basis": "Settings blocks switching to Wi-Fi while Ethernet is connected (measured 03:47Z)",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:02Z",
+          "result": "owner unplugged Ethernet"
+        }
+      ]
+    },
+    {
+      "actionId": "keys-join-saved-wifi",
+      "from": "eth-unplugged",
+      "to": "rc125-wifi",
+      "label": "Keys: Settings > ネットワークとインターネット > インターネット, paced Down to the saved NSD1K-B6A0-a, Enter; then the owner plugs Ethernet back",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "the network is saved, so no PSK is typed; keys reach the entry (measured 03:47Z)",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:02Z",
+          "result": "joined NSD1K-B6A0-a by keys; always-allow wireless debugging on this network"
+        }
+      ]
+    }
+  ],
+  "readPaths": {
+    "comet-web-ui": "Claude in Chrome screenshot of the glkvm.local tab (works; WebRTC H.264)",
+    "kvm-pilot-snapshot": "V1.8.5 returns H.264 P-frames (176 bytes, not decodable alone), kvm-pilot #107",
+    "comet-mouse": "owner 2026-12-08: the Comet mouse works only in Relative mode (Absolute does not register in Android); 2026-12-08 03:07Z: clicks from the GLKVM web UI do not register either (cursor moves), same as kvmd HTTP/ws button events",
+    "comet-keys": "GLKVM web UI key events reach Android in apps (Esc, arrows, Tab, Enter, Space); the launcher home takes none"
+  },
+  "observations": [
+    {
+      "at": "2026-12-08T01:48:37Z",
+      "what": "reboot 1 (PXE DISCOVER after Android renewals every 5 min up to 01:44)"
+    },
+    {
+      "at": "2026-12-08T01:50:52Z",
+      "what": "Android lease (DHCPACK)"
+    },
+    {
+      "at": "2026-12-08T01:53:35Z",
+      "what": "reboot 2 (PXE DISCOVER); cause unknown"
+    },
+    {
+      "at": "2026-12-08T01:55:00Z",
+      "what": "Comet web UI shows the firmware PXE screen: video is present during firmware boot"
+    },
+    {
+      "at": "2026-12-08T01:55:50Z",
+      "what": "Android lease; renewed 02:00:50; ping up at 02:01:24 (no loop in 7 min)"
+    },
+    {
+      "at": "2026-12-08T02:01:30Z",
+      "what": "Comet shows No Video signal again once Android is up: Android turns the display off (screen timeout during setup), so waking from Android needs an input it accepts"
+    },
+    {
+      "at": "2026-12-08T02:55:30Z",
+      "what": "keyboard focus order in the wizard: back, left panel, right panel, controls; the Next button is one Shift+Tab before the left panel. The wizard did not show an Agent access step (unit is not on 1796450125)."
+    },
+    {
+      "at": "2026-12-08T02:56:00Z",
+      "what": "owner: Comet mouse mode must be Relative for Android to react"
+    },
+    {
+      "at": "2026-12-08T03:09:00Z",
+      "what": "Updater dialog 「アップデートを適用」 opens with focus on キャンセル: Enter alone cancels; Tab then Enter starts the install"
+    },
+    {
+      "at": "2026-12-08T03:15:00Z",
+      "what": "after the Updater reboot the unit went PXE IPv4 -> PXE IPv6 -> UEFI OS and Android came up (PXE-first order does not block OTA reboots)"
+    },
+    {
+      "at": "2026-12-08T03:47:00Z",
+      "what": "Wi-Fi join is blocked while Ethernet is connected: the インターネット page says to disconnect Ethernet to switch networks, and Enter on a saved network has no effect"
+    }
+  ]
+}

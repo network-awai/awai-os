@@ -14,6 +14,7 @@ import java.util.*;
 
 /** Android host boundary: authenticated bundled metadata and exact APK identity. No network. */
 public final class Catalog {
+    public static final String STORE_PACKAGE = "network.awai.store";
     public static final String REGISTRY_ASSOC = "network.itonami.registry.assoc";
     private static final String REGISTRY_ASSOC_SIGNER =
             "2dfd2669315058eab39d98e4aa2424721e2dfd752995a0597d226bd4e1e7159f";
@@ -27,30 +28,49 @@ public final class Catalog {
         return null;
     }
     private final JSONObject value;
+    private byte[] signedOnlineBytes;
+    private byte[] signedOnlineSignature;
     public final boolean online;
     private final boolean bundledAssoc;
+    private final JSONObject bundledCalendar;
+    private final boolean bundledCalendarDelivery;
     public Catalog(Context context) throws Exception {
+        this(context, false);
+    }
+
+    Catalog(Context context, boolean readOnly) throws Exception {
         byte[] bytes = Integrity.read(context.getAssets().open("catalog.json"), 131072);
         byte[] sig = Integrity.read(context.getAssets().open("catalog.sig"), 4096);
-        KeyList keys = StoreTrust.load(context);
-        JSONObject bundled=verifyMetadata(bytes,sig,keys,System.currentTimeMillis()/1000);
+        KeyList keys = readOnly ? StoreTrust.inspect(context) : StoreTrust.load(context);
+        long now = System.currentTimeMillis() / 1000;
+        // AWAI-4412 (owner-approved trust rule): an expired bundled catalog still supplies the authenticated
+        // revision floor so a valid, current, signed online catalog can recover the Store, but nothing may
+        // ever be installed from an expired bundled catalog.
+        JSONObject bundledFloor = verifyBundledFloor(bytes, sig, keys);
+        boolean bundledCurrent = bundledFloor.getLong("expiresAt") > now;
+        JSONObject bundled = bundledCurrent ? verifyMetadata(bytes, sig, keys, now) : null;
         android.content.SharedPreferences saved=context.getSharedPreferences("online",0);
         JSONObject admitted=null;
         if(hasOnline(context)){
             byte[] onlineBytes=savedRaw(saved);
             byte[] onlineSig=android.util.Base64.decode(saved.getString("signature",""),android.util.Base64.DEFAULT);
-            try{admitted=verifyMetadata(onlineBytes,onlineSig,keys,System.currentTimeMillis()/1000);}
+            try {
+                admitted = verifyOnlineMetadata(context, onlineBytes, onlineSig, keys, now);
+                signedOnlineBytes = onlineBytes;
+                signedOnlineSignature = onlineSig;
+            }
             catch(SecurityException e){
                 // A catalog admitted under keys this Store no longer trusts (for example the single development key
                 // before AWAI-3775) is dropped, not trusted. The revision floor is kept, so the bundled catalog
                 // must still be at least as new as anything admitted before.
                 if(!"catalog-signature".equals(e.getMessage()))throw e;
-                saved.edit().remove("raw").remove("raw64").remove("signature").commit();
+                if (!readOnly) saved.edit().remove("raw").remove("raw64").remove("signature").commit();
             }
         }
+        if (admitted == null && bundled == null) throw new SecurityException("catalog-expired");
         online=admitted!=null;
         value = online ? admitted : bundled;
-        if(value.getLong("revision")<Math.max(bundled.getLong("revision"),saved.getLong("highest",0)))throw new SecurityException("catalog-rollback");
+        if(value.getLong("revision")<Math.max(bundledFloor.getLong("revision"),saved.getLong("highest",0)))throw new SecurityException("catalog-rollback");
         JSONArray activeApps = value.getJSONArray("apps");
         for (int i = 0; i < activeApps.length(); i++) {
             JSONObject entry = activeApps.getJSONObject(i);
@@ -58,9 +78,13 @@ public final class Catalog {
                 throw new SecurityException("preview-offline-only");
             entry.remove("bundledDelivery");
         }
-        JSONObject local = findApp(bundled.getJSONArray("apps"), REGISTRY_ASSOC);
+        JSONObject local = bundled != null ? findApp(bundled.getJSONArray("apps"), REGISTRY_ASSOC) : null;
         JSONObject active = findApp(activeApps, REGISTRY_ASSOC);
-        bundledAssoc = local != null && (active == null || sameBundle(active, local));
+        bundledCalendar = bundled == null ? null : findApp(bundled.getJSONArray("apps"), AccountGate.YOTEI);
+        JSONObject activeCalendar = findApp(activeApps, AccountGate.YOTEI);
+        bundledCalendarDelivery = activeCalendar != null && matchesBundledCalendar(activeCalendar);
+        if (online && bundledCalendarDelivery) activeCalendar.put("bundledDelivery", true);
+        bundledAssoc = local != null && (active == null || sameBundle(REGISTRY_ASSOC, active, local));
         if (online && bundledAssoc) {
             if (active == null) {
                 local.put("bundledDelivery", true);
@@ -70,6 +94,16 @@ public final class Catalog {
             }
         }
     }
+    public byte[] signedOnlineBytes() {
+        if (!online) throw new SecurityException("online-catalog-required");
+        return signedOnlineBytes.clone();
+    }
+
+    public byte[] signedOnlineSignature() {
+        if (!online) throw new SecurityException("online-catalog-required");
+        return signedOnlineSignature.clone();
+    }
+
     /**
      * Keeps an admitted online catalog. The raw bytes are stored as base64: SharedPreferences' XML file does not
      * keep a string's trailing whitespace exactly (a raw ending in a newline came back with indentation added), and
@@ -77,9 +111,57 @@ public final class Catalog {
      * longer verifies.
      */
     public static boolean saveOnline(Context context, String raw, String signature, long revision) {
-        return context.getSharedPreferences("online", 0).edit().remove("raw")
-                .putString("raw64", android.util.Base64.encodeToString(raw.getBytes(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP))
-                .putString("signature", signature).putLong("highest", revision).commit();
+        return saveOnline(context, raw, signature, revision, () -> {});
+    }
+    static synchronized boolean saveOnline(Context context, String raw, String signature, long revision, Runnable beforeWrite) {
+        android.content.SharedPreferences saved = context.getSharedPreferences("online", 0);
+        long highest = saved.getLong("highest", 0);
+        byte[] bytes = raw.getBytes(StandardCharsets.UTF_8);
+        if (revision < highest || (revision == highest && hasOnline(context) && !Arrays.equals(bytes, savedRaw(saved))))
+            return false;
+        android.content.SharedPreferences.Editor edit = saved.edit().remove("raw")
+                .putString("raw64", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
+                .putString("signature", signature).putLong("highest", revision);
+        beforeWrite.run();
+        return edit.commit();
+    }
+
+    /** Admit the authenticated six-app catalog fetched from the product repository. */
+    public static synchronized void admitFdroidCatalog(Context context, String raw, String encodedSignature)
+            throws Exception {
+        if (!STORE_PACKAGE.equals(context.getPackageName()) || !hasFdroidRepository(context))
+            throw new SecurityException("fdroid-configuration");
+        byte[] bytes = raw.getBytes(StandardCharsets.UTF_8);
+        byte[] signature = android.util.Base64.decode(encodedSignature, android.util.Base64.DEFAULT);
+        if (bytes.length == 0 || bytes.length > 131072 || signature.length == 0 || signature.length > 4096)
+            throw new SecurityException("fdroid-catalog-size");
+        KeyList keys = StoreTrust.load(context);
+        long now = System.currentTimeMillis() / 1000;
+        if (keys.expiresAt <= now) throw new SecurityException("keys-expired");
+        JSONObject catalog = verifyMetadata(bytes, signature, keys, now, true);
+        JSONArray apps = catalog.getJSONArray("apps");
+        if (apps.length() != 6) throw new SecurityException("fdroid-catalog-apps");
+        for (int i = 0; i < apps.length(); i++) {
+            JSONObject app = apps.getJSONObject(i);
+            String id = app.getString("id");
+            if (!isFdroidProductApp(id) || app.getJSONArray("artifacts").length() != 1)
+                throw new SecurityException("fdroid-catalog-apps");
+            JSONObject apk = androidArtifact(id, app);
+            long size = apk.getLong("bytes");
+            if (size < 1 || size > maxFdroidApkBytes(id) || !sameInteger(apk, "bytes", size)
+                    || !apk.getString("sha256").matches("[0-9a-f]{64}")
+                    || !apk.getString("signerSha256").matches("[0-9a-f]{64}"))
+                throw new SecurityException("fdroid-catalog-artifact");
+        }
+        JSONObject bundled = verifyBundledFloor(Integrity.read(context.getAssets().open("catalog.json"), 131072),
+                Integrity.read(context.getAssets().open("catalog.sig"), 4096), keys);
+        android.content.SharedPreferences saved = context.getSharedPreferences("online", 0);
+        long revision = catalog.getLong("revision");
+        long highest = saved.getLong("highest", 0);
+        if (revision <= bundled.getLong("revision") || revision < highest
+                || (revision == highest && hasOnline(context) && !Arrays.equals(bytes, savedRaw(saved))))
+            throw new SecurityException("catalog-rollback");
+        if (!saveOnline(context, raw, encodedSignature, revision)) throw new IOException("catalog-store");
     }
     public static boolean hasOnline(Context context) {
         android.content.SharedPreferences s = context.getSharedPreferences("online", 0);
@@ -95,8 +177,42 @@ public final class Catalog {
         for (int i = 0; i < apps.length(); i++)
             if (previewAsset(apps.getJSONObject(i).getString("id")) != null) throw new SecurityException("preview-offline-only");
     }
+    /**
+     * Verifies a bundled catalog signature and schema to extract its authenticated revision floor even
+     * after expiresAt has passed (AWAI-4412). Never used for installation; callers must still enforce
+     * expiresAt > now on any catalog admitted for use.
+     */
+    public static JSONObject verifyBundledFloor(byte[] bytes, byte[] sig, KeyList keys) throws Exception {
+        if (!keys.authentic(KeyList.CATALOG, bytes, sig)) throw new SecurityException("catalog-signature");
+        JSONObject value = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
+        if (!"itonami.store.bundled.v1".equals(value.getString("schema")) || value.getLong("revision") < 1)
+            throw new SecurityException("catalog-expired");
+        return value;
+    }
+
+    /** Authenticated revision floor from bundled catalog + saved online history, safe past bundled expiry (AWAI-4412). */
+    public static long revisionFloor(Context context, boolean readOnly) throws Exception {
+        byte[] bytes = Integrity.read(context.getAssets().open("catalog.json"), 131072);
+        byte[] sig = Integrity.read(context.getAssets().open("catalog.sig"), 4096);
+        KeyList keys = readOnly ? StoreTrust.inspect(context) : StoreTrust.load(context);
+        JSONObject bundledFloor = verifyBundledFloor(bytes, sig, keys);
+        android.content.SharedPreferences saved = context.getSharedPreferences("online", 0);
+        return Math.max(bundledFloor.getLong("revision"), saved.getLong("highest", 0));
+    }
+
     /** Verifies a catalog: a key listed for the catalog role signed it, it is current, and its entries are admitted. */
     public static JSONObject verifyMetadata(byte[] bytes,byte[] sig,KeyList keys,long now) throws Exception {
+        return verifyMetadata(bytes, sig, keys, now, false);
+    }
+
+    static JSONObject verifyOnlineMetadata(Context context, byte[] bytes, byte[] signature,
+                                            KeyList keys, long now) throws Exception {
+        boolean productStore = STORE_PACKAGE.equals(context.getPackageName()) && hasFdroidRepository(context);
+        return verifyMetadata(bytes, signature, keys, now, productStore);
+    }
+
+    private static JSONObject verifyMetadata(byte[] bytes, byte[] sig, KeyList keys, long now,
+                                             boolean allowStoreUpdate) throws Exception {
         if (!keys.authentic(KeyList.CATALOG, bytes, sig)) throw new SecurityException("catalog-signature");
         JSONObject value = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
         if (!"itonami.store.bundled.v1".equals(value.getString("schema")) || value.getLong("revision") < 1
@@ -118,6 +234,9 @@ public final class Catalog {
                     throw new SecurityException("catalog-artifact");
             } else {
                 // The asset follows from the id; a catalog cannot point an app at another app's file.
+
+                if (STORE_PACKAGE.equals(id) && !allowStoreUpdate)
+                    throw new SecurityException("unknown-app");
                 String asset = assetFor(id);
                 JSONArray artifacts = entry.optJSONArray("artifacts");
                 for (int j = 0; artifacts != null && j < artifacts.length(); j++) {
@@ -130,6 +249,58 @@ public final class Catalog {
                 throw new SecurityException("catalog-version");
         }
         return value;
+    }
+
+    public static boolean isFdroidProductApp(String id) {
+        return STORE_PACKAGE.equals(id) || "network.awai.drive".equals(id) || "network.awai.hozon".equals(id) || "network.awai.gaka".equals(id)
+                || "network.awai.murakumo".equals(id) || "network.itonami.app".equals(id)
+                || "network.itonami.dougaka".equals(id);
+    }
+
+    static boolean hasFdroidRepository(Context context) throws java.io.IOException {
+        try (java.io.InputStream ignored = context.getAssets().open("fdroid-update.json")) {
+            return true;
+        } catch (java.io.FileNotFoundException absent) {
+            return false;
+        }
+    }
+
+    /** Authenticate the installer catalog and select the exact artifact for an OS-identified APK. */
+    public static JSONObject verifyInstallerUpdate(byte[] bytes, byte[] signature, KeyList keys, long now,
+                                                    long revisionFloor, String packageName, long versionCode,
+                                                    long apkBytes, String digest, String signer) throws Exception {
+        if (bytes.length == 0 || bytes.length > 131072 || signature.length == 0 || signature.length > 4096)
+            throw new SecurityException("installer-catalog-size");
+        if (keys.expiresAt <= now) throw new SecurityException("keys-expired");
+        JSONObject catalog = verifyMetadata(bytes, signature, keys, now, true);
+        checkOnline(catalog);
+        if (catalog.getLong("revision") < revisionFloor)
+            throw new SecurityException("catalog-rollback");
+
+        JSONObject app = findApp(catalog.getJSONArray("apps"), packageName);
+        if (app == null || !sameInteger(app, "versionCode", versionCode))
+            throw new SecurityException("installer-catalog-app");
+        String asset = assetFor(packageName);
+        JSONArray artifacts = app.getJSONArray("artifacts");
+        JSONObject match = null;
+        for (int i = 0; i < artifacts.length(); i++) {
+            JSONObject artifact = artifacts.getJSONObject(i);
+            if (!"android".equals(artifact.optString("platform"))) continue;
+            if (match != null || !"android".equals(artifact.optString("runtime"))
+                    || !"apk".equals(artifact.optString("kind")) || !asset.equals(artifact.optString("asset"))
+                    || !sameInteger(artifact, "bytes", apkBytes) || !digest.equals(artifact.optString("sha256"))
+                    || !signer.equals(artifact.optString("signerSha256")))
+                throw new SecurityException("installer-catalog-artifact");
+            match = artifact;
+        }
+        if (match == null) throw new SecurityException("installer-catalog-artifact");
+        return catalog;
+    }
+
+    private static boolean sameInteger(JSONObject object, String field, long expected) {
+        Object value = object.opt(field);
+        return expected > 0 && (value instanceof Integer || value instanceof Long)
+                && ((Number) value).longValue() == expected;
     }
     // Local Itonami apps that keep all data on the device and request no INTERNET
     // permission (android/local-apps.json lists the same suffixes; tests/local-apps.test.mjs checks
@@ -157,6 +328,7 @@ public final class Catalog {
     // Admitted store apps. Unknown ids are refused; per-app asset name, staged
     // download filename and byte budget are fixed here, never taken from callers.
     public static String assetFor(String id) throws SecurityException {
+        if (STORE_PACKAGE.equals(id)) return "packages/itonami-store.apk";
         String preview = previewAsset(id);
         if (preview != null) return preview;
         if (REGISTRY_ASSOC.equals(id)) return "packages/registry-assoc.apk";
@@ -192,6 +364,16 @@ public final class Catalog {
         // Bengoshi prohibits inference (operations: []).
         if ("network.itonami.soudan".equals(id)) return "packages/soudan.apk";
         if ("network.itonami.bengoshi".equals(id)) return "packages/bengoshi.apk";
+        // Keep Awai package filenames distinct from similarly named network.itonami catalog entries.
+        if ("network.awai.drive".equals(id)) return "packages/awai-drive.apk";
+        // codex:awai-app-android-pkg-wamei: Hozon and Yotei moved to network.awai.<wamei>.
+        if ("network.awai.hozon".equals(id)) return "packages/awai-hozon.apk";
+        if ("network.awai.yotei".equals(id)) return "packages/awai-yotei.apk";
+        if ("network.awai.murakumo".equals(id)) return "packages/awai-murakumo.apk";
+        if ("network.awai.murakumo.net".equals(id)) return "packages/awai-murakumo-net.apk";
+        if ("network.awai.yataverse".equals(id)) return "packages/awai-yataverse.apk";
+        if ("network.awai.kagitaba".equals(id)) return "packages/awai-kagitaba.apk";
+        if ("network.awai.kekkai".equals(id)) return "packages/awai-kekkai.apk";
         String local = localSuffix(id);
         if (local != null) return "packages/" + local + ".apk";
         String listed = catalogSuffix(id);
@@ -224,13 +406,32 @@ public final class Catalog {
         // Kanji #218: Soudan and Bengoshi staged online APK names.
         if ("network.itonami.soudan".equals(id)) return "online-soudan.apk";
         if ("network.itonami.bengoshi".equals(id)) return "online-bengoshi.apk";
+        if ("network.awai.drive".equals(id)) return "online-awai-drive.apk";
+        if ("network.awai.hozon".equals(id)) return "online-awai-hozon.apk";
+        if ("network.awai.yotei".equals(id)) return "online-awai-yotei.apk";
+        if ("network.awai.murakumo".equals(id)) return "online-awai-murakumo.apk";
+        if ("network.awai.murakumo.net".equals(id)) return "online-awai-murakumo-net.apk";
+        if ("network.awai.yataverse".equals(id)) return "online-awai-yataverse.apk";
+        if ("network.awai.kagitaba".equals(id)) return "online-awai-kagitaba.apk";
+        if ("network.awai.kekkai".equals(id)) return "online-awai-kekkai.apk";
+        // Also include these signed-catalog IDs in the build-time Android package queries.
+        if ("network.itonami.browser".equals(id)) return "online-browser.apk";
+        if ("network.itonami.x402".equals(id)) return "online-x402.apk";
         String local = localSuffix(id);
         if (local != null) return "online-" + local + ".apk";
         String listed = catalogSuffix(id);
         if (listed != null) return "online-" + listed + ".apk";
         throw new SecurityException("unknown-app");
     }
+    public static int maxFdroidApkBytes(String id) {
+        if (!isFdroidProductApp(id)) throw new SecurityException("fdroid-package");
+        // The signed 7735HS APK includes two ABIs and is streamed to disk.
+        if ("network.itonami.app".equals(id)) return 96 * 1024 * 1024;
+        return maxApkBytes(id);
+    }
+
     public static int maxApkBytes(String id) throws SecurityException {
+        if (STORE_PACKAGE.equals(id)) return MAX_CATALOG_APP_BYTES;
         if (previewAsset(id) != null) return MAX_PREVIEW_APK_BYTES;
         if (REGISTRY_ASSOC.equals(id)) return 40 * 1024 * 1024;
         // Standalone Tauri Yotei includes both arm64 and x86_64 (about 35 MiB).
@@ -267,6 +468,11 @@ public final class Catalog {
             return 64 * 1024 * 1024;
         // AWAI-3502 local apps: Tauri v3 debug builds without native debug symbols, about 19.6 MB at 0.1.0.
         if (localSuffix(id) != null) return 40 * 1024 * 1024;
+        if ("network.awai.yotei".equals(id)) return 40 * 1024 * 1024;
+        if ("network.awai.drive".equals(id) || "network.awai.hozon".equals(id) || "network.awai.murakumo".equals(id)
+                || "network.awai.murakumo.net".equals(id) || "network.awai.yataverse".equals(id)
+                || "network.awai.kagitaba".equals(id) || "network.awai.kekkai".equals(id))
+            return MAX_CATALOG_APP_BYTES;
         if (catalogSuffix(id) != null) return MAX_CATALOG_APP_BYTES;
         throw new SecurityException("unknown-app");
     }
@@ -285,13 +491,21 @@ public final class Catalog {
         }
         return null;
     }
-    private static boolean sameBundle(JSONObject active, JSONObject local) throws Exception {
-        JSONObject listedApk = androidArtifact(REGISTRY_ASSOC, active);
-        JSONObject bundledApk = androidArtifact(REGISTRY_ASSOC, local);
+    private static boolean sameBundle(String id, JSONObject active, JSONObject local) throws Exception {
+        JSONObject listedApk = androidArtifact(id, active);
+        JSONObject bundledApk = androidArtifact(id, local);
         return active.getLong("versionCode") == local.getLong("versionCode")
                 && listedApk.getLong("bytes") == bundledApk.getLong("bytes")
                 && listedApk.getString("sha256").equals(bundledApk.getString("sha256"))
                 && listedApk.getString("signerSha256").equals(bundledApk.getString("signerSha256"));
+    }
+    /** The reviewed calendar belongs to the Store's own signed release bundle. */
+    boolean matchesBundledCalendar(JSONObject candidate) {
+        try {
+            return bundledCalendar != null && sameBundle(AccountGate.YOTEI, candidate, bundledCalendar);
+        } catch (Exception unavailable) {
+            return false;
+        }
     }
     public JSONObject artifact(String id) throws Exception {
         return androidArtifact(id, app(id));
@@ -307,7 +521,8 @@ public final class Catalog {
         throw new SecurityException("no-android-artifact");
     }
     public boolean isOnlineDelivery(String id) {
-        return online && !(REGISTRY_ASSOC.equals(id) && bundledAssoc);
+        return online && !(REGISTRY_ASSOC.equals(id) && bundledAssoc) &&
+                !(AccountGate.YOTEI.equals(id) && bundledCalendarDelivery);
     }
     /** The caller deletes the verified temporary file after use. */
     public File verifiedApkFile(Context context, String id) throws Exception {
@@ -339,13 +554,15 @@ public final class Catalog {
             for (byte b : hash.digest()) hex.append(String.format(Locale.ROOT, "%02x", b & 255));
             if (count != expected || !hex.toString().equals(a.getString("sha256")))
                 throw new SecurityException("artifact-integrity");
-            PackageInfo info = context.getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
+            PackageInfo info = context.getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(),
+                    PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_PERMISSIONS);
             if (info == null || !id.equals(info.packageName) || info.getLongVersionCode() != app.getLong("versionCode"))
                 throw new SecurityException("package-version");
             if (info.signingInfo == null || info.signingInfo.hasMultipleSigners()) throw new SecurityException("signer-count");
             android.content.pm.Signature[] signers = info.signingInfo.getApkContentsSigners();
             if (signers.length != 1 || !Integrity.sha256(signers[0].toByteArray()).equals(a.getString("signerSha256")))
                 throw new SecurityException("package-signer");
+            AccountGate.requireCandidateCapabilities(context, id, info);
             try {
                 PackageInfo installed = context.getPackageManager().getPackageInfo(id, PackageManager.GET_SIGNING_CERTIFICATES);
                 if (installed.getLongVersionCode() > app.getLong("versionCode")) throw new SecurityException("downgrade");

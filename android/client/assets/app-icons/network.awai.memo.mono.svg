@@ -1,0 +1,8 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Notes mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M48.5 36H71.5C72.88 36 74 37.12 74 38.5V83.5C74 84.88 72.88 86 71.5 86H48.5C47.12 86 46 84.88 46 83.5V38.5C46 37.12 47.12 36 48.5 36Z" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M56 53V69M64 51V66" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 38.1C61.88 38.1 63.4 39.62 63.4 41.5C63.4 43.38 61.88 44.9 60 44.9C58.12 44.9 56.6 43.38 56.6 41.5C56.6 39.62 58.12 38.1 60 38.1Z" fill="#0F172A"/>
+  </g>
+</svg>

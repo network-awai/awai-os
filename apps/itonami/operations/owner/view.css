@@ -1,0 +1,34 @@
+.itonami-library{font:14px/1.55 system-ui,sans-serif;color:inherit;overflow-wrap:anywhere;max-width:62rem;margin:12px auto;--line:color-mix(in srgb,currentColor 18%,transparent)}
+.itonami-library>div{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.itonami-library input,.itonami-library button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:9px;background:transparent;padding:7px 12px;min-height:38px}
+.itonami-library input{min-width:10em;flex:1}
+.itonami-library button,.itonami-library summary{cursor:pointer}
+.itonami-library button[aria-pressed=true]{background:color-mix(in srgb,#5799df 22%,transparent);border-color:#5799df}
+.itonami-library ul{margin:0;padding:0;max-height:51vh;overflow:auto;list-style:none}
+.itonami-library li{display:flex;align-items:flex-start;gap:12px;padding:10px 2px;border-top:1px solid var(--line)}
+.itonami-library li>button{flex:none;margin-left:auto}
+.itonami-library details{min-width:0;flex:1}
+.itonami-library summary{font-weight:600;line-height:2.5}
+.itonami-library small,.itonami-library code{font:400 12px/1.45 system-ui,sans-serif;opacity:.8}
+.itonami-library p{margin:6px 0;font-size:13px}
+.itonami-library :focus-visible{outline:2px solid #529bed;outline-offset:-2px}
+.itonami-library>small{display:block;margin:12px 0}
+.itonami-library [hidden]{display:none!important}
+.itonami-library textarea,.itonami-library select{display:block;width:100%;box-sizing:border-box;min-height:40px;margin:6px 0 14px;padding:10px;color:inherit;background:Canvas;border:1px solid var(--line);border-radius:8px;font:inherit}
+.itonami-library button+button{margin-inline-start:8px}
+.itonami-workspace{max-width:42rem;margin:0 auto;padding:1em}
+.itonami-workspace input[type=checkbox]{min-width:auto;min-height:auto;margin-inline-end:8px;accent-color:#5799df}
+.itonami-workspace button[type=submit]{margin-inline-start:18px;background:#1558a7;color:white;min-width:7em}
+.itonami-library details>button{display:block;margin:8px 0}
+.itonami-records{max-width:42rem;margin:1rem auto;display:grid;gap:.6rem}
+.itonami-records h2,.itonami-records p{margin:0}
+.itonami-records form,.itonami-records fieldset{display:grid;gap:.55rem;min-width:0}
+.itonami-records fieldset{border:0;margin:0;padding:0}
+.itonami-records legend{color:inherit;opacity:.8;padding:.5rem 0}
+.itonami-records :is(select,textarea,input:not([type=checkbox])){width:100%;box-sizing:border-box;min-width:0;background:Canvas;color:CanvasText;font:inherit;border:1px solid var(--line);padding:.6rem;border-radius:.6rem}
+.itonami-records button{min-height:44px}
+.itonami-records button[type=submit]{background:#195cc0;color:white;font-weight:600}
+.itonami-records pre{white-space:pre-wrap;overflow:auto;max-height:15rem;word-break:break-word;margin:0}
+.itonami-records button:disabled{opacity:.55}
+.itonami-records details{border-block:1px solid var(--line);padding:.4rem 0}
+.itonami-records input[type=checkbox]{justify-self:start;min-width:1.5rem}

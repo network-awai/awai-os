@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Awai bridge manifest fragment (AWAI-4599). Merge into each standard
+  app gen/android AndroidManifest.xml. Authority is appId + .bridge.
+  Both permissions are signature-level. The provider additionally
+  verifies checkSignatures(callingUid, myUid) == SIGNATURE_MATCH and
+  throws SecurityException for any mismatch or shell caller.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <permission android:name="${applicationId}.permission.BRIDGE_READ" android:protectionLevel="signature" />
+    <permission android:name="${applicationId}.permission.BRIDGE_WRITE" android:protectionLevel="signature" />
+    <application>
+        <provider
+            android:name="network.awai.bridge.AwaiBridgeProvider"
+            android:authorities="${applicationId}.bridge"
+            android:exported="true"
+            android:readPermission="${applicationId}.permission.BRIDGE_READ"
+            android:writePermission="${applicationId}.permission.BRIDGE_WRITE" />
+    </application>
+</manifest>

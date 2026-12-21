@@ -5,7 +5,7 @@ Fails if any Android app in this repo sets bar colors or icon appearance
 directly instead of calling the shared library, and fails if any expected
 app is not wired to the library.
 
-  python3 scripts/check-system-bars.py          # custom exit code on failure
+  node android/desktop/pc-ab-device/osdk/gates.mts ci system-bars   # the only way to run it (item 1336)
 
 This is the "grep-based check that fails if duplicated per-app color logic
 remains" from the AWAI-3443 acceptance: the library itself is the only file
@@ -13,8 +13,10 @@ allowed to contain direct bar-color / icon-appearance tokens. Historical
 evidence (docs/) and deprecated material (archive/) are excluded; they are
 records, not code.
 """
+import os
 import pathlib
 import re
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -45,8 +47,8 @@ IGNORED_PARTS = ("node_modules", "/build/", "dist/", ".git/")
 
 # Tauri apps whose MainActivity must call the library.
 TAURI_APPS = [
-    "apps/data-contribution", "apps/horei", "apps/isekai", "apps/itonami",
-    "apps/murakumo", "apps/murakumo-net", "apps/payment-drafts",
+    "apps/bengoshi", "apps/data-contribution", "apps/horei", "apps/isekai",
+    "apps/itonami", "apps/murakumo", "apps/murakumo-net", "apps/payment-drafts",
     "apps/public-funds", "apps/securities-drafts", "apps/soudan",
     "apps/x402", "apps/yotei", "tests/android-webgpu-probe",
 ]
@@ -155,5 +157,18 @@ def main():
     return 0
 
 
+def run_guard():
+    """Run only inside the gates.mts system-bars gate (item 1336): run-guard.mts checks the executing run's
+    receipt, this file's SHA-256 and these arguments, and the program exits 64 otherwise."""
+    guard = ROOT / "android/desktop/pc-ab-device/osdk/run-guard.mts"
+    try:
+        code = subprocess.run([os.environ.get("AWAI_OSDK_NODE", "node"), str(guard), "check", "--program", "scripts/check-system-bars.py", "--file", __file__, "--", *sys.argv[1:]]).returncode
+    except OSError:
+        code = 64
+    if code != 0:
+        sys.exit(64)
+
+
 if __name__ == "__main__":
+    run_guard()
     sys.exit(main())

@@ -1,0 +1,8 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Search mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M44.61 42.3C42.61 47.67 44.85 54.8 49.16 60.31L55.53 60.42L54.33 66.43C60.34 73.16 67.39 77.8 74.16 80.12C73.54 73 70.74 65.03 65.67 57.57L59.55 57.28L60.98 51.08C56.68 45.56 50.3 41.66 44.61 42.3Z" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M75.39 42.3C69.7 41.66 63.32 45.56 59.02 51.08L60.45 57.28L54.33 57.57C49.26 65.03 46.46 73 45.84 80.12C52.61 77.8 59.66 73.16 65.67 66.43L64.47 60.42L70.84 60.31C75.15 54.8 77.39 47.67 75.39 42.3Z" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 57.8C62.32 57.8 64.2 59.68 64.2 62C64.2 64.32 62.32 66.2 60 66.2C57.68 66.2 55.8 64.32 55.8 62C55.8 59.68 57.68 57.8 60 57.8Z" fill="#0F172A"/>
+  </g>
+</svg>

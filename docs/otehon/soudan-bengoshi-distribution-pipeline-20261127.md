@@ -2,6 +2,8 @@
 
 Pre-GO preparation runbook for two completely-free Itonami apps (synced with AwaiSpec `msg_5a9758515318`, Dev #220 `msg_545421bb0e46` / `e2754`, and Legal #224 `msg_5e494628b474`):
 
+> **Status update (2026-12-21):** The owner confirmed that the external lawyer / Legal (O10) gates for awai-os and cloud-itonami are cleared. The sections below record the pre-clearance preparation state. The remaining gates in §6 that are distinct from O10 itself (Route disclosure, edge headers, DNS and signing-key approvals, and signed release artifacts) still apply before public GO.
+
 | App | Package ID | Static Host | Bundled Asset | Staged Online File | APK Budget | Current Static Baseline |
 | --- | --- | --- | --- | --- | --- | --- |
 | Soudan (自己整理メモツール) | `network.itonami.soudan` | `https://soudan.itonami.app` | `packages/soudan.apk` | `online-soudan.apk` | 64 MiB | [apps/soudan](../../apps/soudan) (`trusted-page-v1`, `kotoba` `889239dc`) |

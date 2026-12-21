@@ -3,8 +3,56 @@ const pin = p => p && /^[\w.-]+\/[\w.-]+$/.test(p.repository)
   && /^[a-f0-9]{40}$/.test(p.commit) && /^sha256-tree:[a-f0-9]{64}$/.test(p.checksum);
 const short = (s, n) => typeof s === 'string' ? s.trim().slice(0, n) : '';
 
+function importOrcaDirectory(state, directory) {
+  const profile = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,95}$/;
+  const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+  const { host, bots } = directory;
+  if (typeof host !== 'string' || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(host)
+      || !Array.isArray(bots) || !bots.length || bots.length > 10000) return {error: 'bad-fleet'};
+
+  const circleId = `orca-host:${host}`;
+  const circle = {id: circleId, name: `Orca · ${host}`, purpose: 'Orca', parentId: null};
+  const currentCircle = state.circles.find(row => row.id === circleId);
+  if ((currentCircle && JSON.stringify(currentCircle) !== JSON.stringify(circle))
+      || state.circles.some(row => row.name === circle.name && row.id !== circleId)) {
+    return {error: 'fleet-conflict'};
+  }
+
+  const existing = new Map(state.bots.map(bot => [bot.id, bot]));
+  const added = [];
+  const identifiers = new Set();
+  const profiles = new Set();
+  for (const raw of bots) {
+    if (!raw || typeof raw.id !== 'string' || !uuid.test(raw.id) || identifiers.has(raw.id)
+        || typeof raw.name !== 'string' || !raw.name || raw.name !== short(raw.name, 80)
+        || typeof raw.profile !== 'string' || !profile.test(raw.profile) || profiles.has(raw.profile)
+        || typeof raw.agent !== 'string' || !profile.test(raw.agent)) return {error: 'bad-fleet'};
+    identifiers.add(raw.id);
+    profiles.add(raw.profile);
+
+    const row = {
+      id: `orca:${raw.id}`, name: raw.name, purpose: 'Orca', skills: [],
+      circleIds: [circleId], roleIds: [], approval: 'ask',
+      orca: {host, id: raw.id, profile: raw.profile, agent: raw.agent},
+    };
+    const current = existing.get(row.id);
+    if (current) {
+      if (JSON.stringify(current) !== JSON.stringify(row)) return {error: 'fleet-conflict'};
+    } else {
+      if (state.bots.some(bot => bot.id === raw.id)) return {error: 'fleet-conflict'};
+      added.push(row);
+    }
+  }
+
+  return {state: {
+    ...state, circles: currentCircle ? state.circles : [...state.circles, circle],
+    bots: [...state.bots, ...added],
+  }, source: 'orca'};
+}
+
 export function importFleet(state, catalog) {
   try {
+    if (catalog?.schema === 'awai.orca-bot-directory.v1') return importOrcaDirectory(state, catalog);
     if (catalog?.schema !== 'awai.bot-fleet.v1' || !/^[a-f0-9]{40}$/.test(catalog['registry-revision'])) throw Error();
     const org = catalog.organization;
     if (![org?.circles, org?.roles, org?.bots].every(Array.isArray)

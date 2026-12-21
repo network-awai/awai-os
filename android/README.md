@@ -6,7 +6,7 @@ To run Awai OS on an emulator, a PC or a phone, start with [BOOT.md](BOOT.md).
 
 - `network.awai.home`: reversible Android HOME-role launcher, real installed-app drawer/launch, clock, local agenda projection and system-settings entry.
 - `network.awai.store`: signed bundled catalog, library/update state, independent native confirmation, bounded APK digest/package/version/signer checks and Android PackageInstaller user action. Automatic updates (AWAI-3653, contract amendment kotoba-lang/kotoba#1365) are being added in steps; so far only the eligibility decision exists (`shared/src/network/awai/platform/UpdatePolicy.java`, tests `bash android/tests/update-policy.sh`). Nothing calls it yet, and every install still asks the person.
-- `network.itonami.yotei`: actual bundled calendar application; shared browser UI and local event model, persistent local storage, signature-permission protected read-only agenda projection. No sync, remote inference or notification scheduling is claimed.
+- `network.itonami.yotei`: (retired ID; Yotei moves to `network.awai.yotei` from network-awai/app-yotei with a same-signer package handover, codex:awai-app-android-pkg-wamei. Home reads `network.awai.yotei.agenda` first, then this ID's provider.) Actual bundled calendar application; shared browser UI and local event model, persistent local storage, signature-permission protected read-only agenda projection. No sync, remote inference or notification scheduling is claimed.
 - `network.itonami.torihiki`: Torihiki devnet client listed in the bundled Store catalog (not preinstalled). UI (AWAI-3415, Figma `315:2`): 取引 / チャート / 口座 tabs and an order ticket. Reads: `/head`, `/market?id=1`, `/book?market=1&depth=15`, `/trades?market=1`, `/candles?market=1&span=1|10|50` and `/account?id=<own derived id>`. Devnet orders (AWAI-491): an Ed25519 session key generated in the WebView with a non-extractable private half, kept in IndexedDB; the account id is `torihiki.address/derive` of the raw base64 public key; transactions (`deposit` faucet, `order`, `cancel-all` on market 1) are signed over `torihiki.auth/signing-payload` and sent as `POST /tx`. The field count follows the node's `/head` code-version (`NODE_PROTOCOLS`): the deployed devnet (code-version 12) signs f0..f15 and has no cancel-all; unknown versions are refused (AWAI-3442, `docs/evidence/torihiki-devnet-trade-awai3442-20261118/`). The 50-field engine vectors stay as the reference. Nothing is signed unless this session's `/head` chain id names a devnet. Every request goes through the canonical broker with its own each-operation consent; the host allows only those routes (POST only for `/tx`) and the page CSP only that origin. Golden vectors from the engine: `android/tests/torihiki-vectors.json`. The live node is a single sequencer with unbacked devnet collateral; no real assets.
 - `network.itonami.torihiki.bot`: Torihiki Bot (AWAI-3292), the Tauri v3 read-only monitor for the ISIC 6611 market-administration bot, built from network-awai/app-itonami-torihiki `app/`. Listed in the bundled Store catalog only when `build.py --torihiki-bot-apk <apk>` is given; the build refuses an APK whose package is not `network.itonami.torihiki.bot` or whose single signer is not the development identity, and lists the APK's own versionCode/versionName. Byte budget 40 MiB. The app itself declares GET reads of `bots.itonami.cloud` and the devnet node, each with each-operation consent; it has no orders, keys, faucet or bot launch.
 - `network.itonami.tabimikake`: Tabi Mikake (AWAI-3301/3302), the Tauri v3 travel metasearch app (ADR 0046) built from network-awai/app-tabi-mikake. Listed in the bundled Store catalog only when `build.py --tabi-mikake-apk <apk>` is given; the build refuses an APK whose package is not `network.itonami.tabimikake`, whose single signer is not the development identity, or that requests `android.permission.INTERNET`, and lists the APK's own versionCode/versionName. Byte budget 40 MiB. The app compares fictional fares and stays on the device, declares no external operation, and does not book, pay or ticket.
@@ -26,16 +26,35 @@ To run Awai OS on an emulator, a PC or a phone, start with [BOOT.md](BOOT.md).
 Installed macOS SDK prerequisites: platform37.0, build-tools36.1.0, OpenJDK27.0.1, Clojure CLI1.12.5.1654. The shared compiler dependencies are pinned in `client/deps.edn` (Clojure1.12.1/ClojureScript1.12.145). Local Babashka1.12.218 tests are additional evidence, not a fallback.
 
 ```sh
-bb -cp android/contracts/src:android/contracts/test -m itonami.store.domain-test
-cd android/client
-clojure -M:build
-cd ../..
-node --test android/tests/domain.test.mjs
-python3 android/build.py --version 1 --skip-cljs
-python3 android/build-tests.py --version 1
+node android/desktop/pc-ab-device/osdk/build-ops.mts function run-tests \
+  --param suite=android-domain
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action store-client-cljs
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build -- \
+  --version 1 --skip-cljs
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build-tests -- \
+  --version 1
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
-Account linking also requires the owning shell’s lockfile-pinned npm dependencies: run `npm ci` inside `otehon/shell` before building. `android/build-identity.mjs` bundles the existing awai.link.v1 verifier, device-key custody and QR renderer; the canonical runtime stays an external, digest-checked module. `--home-only` builds Home without rebuilding Store/Yotei.
+Account linking also requires the owning shell’s lockfile-pinned npm dependencies: run `npm ci` inside `otehon/shell` before building. `android/build-identity.mts` bundles the existing awai.link.v1 verifier, device-key custody and QR renderer; the canonical runtime stays an external, digest-checked module. `--home-only` builds Home without rebuilding Store/Yotei.
+
+### Yotei from app-yotei (codex:awai-app-android-pkg-wamei)
+
+The Store bundles Yotei from [network-awai/app-yotei](https://github.com/network-awai/app-yotei). A full or `--store-only` build needs both APKs:
+
+```sh
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build -- \
+  --version 3 --skip-cljs \
+  --yotei-apk <app-yotei network.awai.yotei APK> \
+  --yotei-handover-apk <app-yotei AWAI_PACKAGE_ROLE=legacy network.itonami.yotei APK>
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+```
+
+The catalog lists `network.awai.yotei` (`packages/awai-yotei.apk`) and the final `network.itonami.yotei` handover build (`packages/yotei.apk`), which moves an existing install's data to the new ID. Each APK must have exactly the expected package, the development identity as its only signer, no `INTERNET` permission, the package-handover wiring for its role (`network.awai.permission.PACKAGE_HANDOVER`, `<package>.agenda`, and for the old ID `network.itonami.yotei.handover`), and at most 40 MiB. The listed version is read from the APK. The in-repo `android/yotei` build is now only the closed-QA fixture and an explicit development fallback (`--in-repo-yotei`).
+
+The published Store catalog lists the new IDs since r115 (2026-12-17, `store/distribution/dev-20261217-r115`, pointer sequence 6). r115 also carries the final handover builds under `network.itonami.yotei` and `network.awai.drive`. It is signed by the catalog key in the 21mbp host keychain, under key list sequence 3 (`store/keys/README.md`). On 2026-12-16, before the re-key, the catalog key was a PKCS#12 file and `evaluateKeystoreSignedRelease` returned `fail-closed-block`.
 
 ### Signing key and release builds (AWAI-3761)
 
@@ -43,21 +62,94 @@ By default `build.py` signs the APKs and the catalog with the local Android debu
 
 ```sh
 export STORE_KS_PASS=...   # set it without echoing; the value is never put on a command line or in a report
-python3 android/build.py --version 1 --skip-cljs --release \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build -- \
+  --version 1 --skip-cljs --release \
   --keystore /path/to/keystore.p12 --key-alias <alias> --keystore-pass-env STORE_KS_PASS
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
 `--release` builds non-debuggable APKs (`signing: release-key`, `debuggable: false`) and refuses the Android debug identity, a missing password variable, an APK whose single signer is not the given key, and a debuggable result. The keystore may be JKS or PKCS12; the keystore and the key use the same password. `python3 android/tests/release-signing.py` checks all of this with a throwaway key (about two minutes; nothing is installed or published).
 
-Key list (AWAI-3775, design `docs/otehon/itonami-store-key-list-design-20261122.md`): the Store pins a root public key and a root-signed list of catalog and pointer keys. `python3 android/key-list.py` exports a key's public key (`export`), writes the list text and the facts for a sign request (`prepare`: SHA-256, sequence, validity, key IDs per role), signs exactly that text with the root (`sign --expected-sha256 … --expected-root …`), and checks a result with the Store's rules (`verify`). Key IDs are the SHA-256 of the SubjectPublicKeyInfo. `build.py --key-list DIR --catalog-keystore K --catalog-key-alias A --catalog-pass-env NAME` bundles the root and the list into the Store, signs the bundled catalog with that catalog key (refused unless it is listed, and never the APK key) and reports `trust`. By default the build uses the published development list (`store/keys/store-root.der`, `store/latest/keys-envelope.json`) and the development catalog key in `~/.android/awai-store-dev` (see `store/keys/README.md`); without that key it stops. `publish-latest-pointer.py` signs with a listed pointer key (default: the development pointer key) and refuses a key the list does not list for the pointer role; `android/sign-catalog-envelope.py` signs a distribution catalog of any number of apps with a listed catalog key. `python3 android/tests/key-list-signing.py` checks all of this with throwaway keys (about ten minutes with the full build; nothing is installed or published).
+Key list (AWAI-3775, design `docs/otehon/itonami-store-key-list-design-20261122.md`): the Store pins a root public key and a root-signed list of catalog and pointer keys. `python3 android/key-list.py` exports a key's public key (`export`), writes the list text and the facts for a sign request (`prepare`: SHA-256, sequence, validity, key IDs per role), signs exactly that text with the root (`sign --expected-sha256 … --expected-root …`), and checks a result with the Store's rules (`verify`). Key IDs are the SHA-256 of the SubjectPublicKeyInfo. `build.py --key-list DIR --catalog-keystore K --catalog-key-alias A --catalog-pass-env NAME` bundles the root and the list into the Store, signs the bundled catalog with that catalog key (refused unless it is listed, and never the APK key) and reports `trust`. By default the build uses the published development list (`store/keys/store-root.der`, `store/latest/keys-envelope.json`) and the catalog key in the 21mbp host keychain (`--catalog-keychain`, default `awai-store-catalog-20261217`; see `android/store-keychain/README.md`). The retired p12 keys in `~/.android/awai-store-dev` are refused. `publish-latest-pointer.py` signs with a listed pointer key (default: the keychain pointer key) and refuses a key the list does not list for the pointer role; `android/sign-catalog-envelope.py` signs a distribution catalog of any number of apps with a listed catalog key. `python3 android/tests/key-list-signing.py` checks all of this with throwaway keys (about ten minutes with the full build; nothing is installed or published).
 
 Release boundary: no production key or production rotation/revocation operation is qualified here. The current key-list profile separates APK, catalog and pointer signing roles: `build.py` refuses configuring the same resolved keystore path and alias for the APK and catalog roles and requires the catalog key to be listed for that role. Trust in development catalogs and pointers follows the configured root-signed key list, separately from the Store APK identity. A Store APK signed by a different signer cannot update a development Store in place. The ordinary supplied `--*-apk` inputs are checked against the configured APK signer (not the catalog key), so a development-signed input is refused when a different release APK signer is configured. Dedicated pinned-signer inputs, such as Registry Assoc, have their own admission path. `build-tests.py` still signs the instrumentation APK with the debug identity.
 
 Build outputs, signed APKs, public fingerprint/digests and tool logs stay in `.agent-output/android`. The existing debug key stays in Android's credential directory and is never copied to source or reports. `build.py` never connects to or installs on a device.
 
+### Store scheduler QA (AWAI-3668)
+
+Build the test APK against the exact online QA Store classes, using `--target-classes` when the online build uses a separate class directory. The aligned output can be signed by the same approved QA identity as the target Store.
+
+```sh
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build-tests -- \
+  --target-classes /path/to/store-classes-online \
+  --out /path/to/qa-output --unsigned
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+```
+
+Install the matched QA Store and signed test APK on an approved disposable guest with its network disconnected. Verify the SDK version on that serial, then run the test with the matching API argument.
+
+The run is the OSDK Action `store-scheduler-instrumentation` (`$SERIAL` must be an `emulator-NNNN` or loopback guest). `validate` prints the run ID and receipt; `execute` needs both.
+
+```sh
+node android/desktop/pc-ab-device/osdk/device-procedures.mts validate --procedure store-scheduler-instrumentation --serial "$SERIAL" --api 33
+node android/desktop/pc-ab-device/osdk/device-procedures.mts execute --run "$RUN_ID" --receipt "$RECEIPT" --approval "$APPROVAL_REF"
+```
+
+The test requires a debuggable online Store with no standing approval or pending job. It verifies that approval schedules job 3668 with the expected network constraint, changing the approval changes the constraint, and revocation removes the job. It restores the prior approval on exit. Capture the result and the target APK digest together. The test covers scheduler registration and revocation. Use the closed-feed QA to measure connection cancellation and PackageInstaller outcomes.
+
+For the AWAI-3653 closed-feed Store, build against its exact `classes-online` directory:
+
+```sh
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build-tests -- \
+  --target-package network.awai.store.qa \
+  --target-classes "$QA_STORE_OUTPUT/store-v$QA_VERSION/classes-online" \
+  --out "$QA_TEST_OUTPUT" --unsigned
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+```
+
+Sign the aligned test APK with the approved QA Store APK identity. Its separate instrumentation package is `network.awai.tests.store.qa`. Use `network.awai.tests.store.qa/network.awai.tests.StoreSchedulerInstrumentation` as the component in the disconnected-guest command above.
+
 The build generates tokens/CSS/resources from one shared palette, compiles shared domain functions once for both browser clients, and packages original Figma assets. Raw SVG dimensions are retained:24px controls,28px Store header source and64px featured calendar source. API-supplied installed app icons remain dynamic. Design-time Aozora/Murakumo/Itonami placeholders are not advertised as installable without actual release artifacts.
 
+For a Store code update that carries forward the existing catalog, build from
+the exact previous signed Store APK and the pins in its release record:
+
+```sh
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build -- \
+  --version "$STORE_VERSION" --out "$STORE_BUILD_DIR" \
+  --unsigned-store-update "$SIGNED_STORE_BASE" \
+  --store-base-sha256 "$STORE_BASE_SHA256" \
+  --store-base-signer-sha256 "$STORE_SIGNER_SHA256"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+```
+
+This produces one aligned, non-debuggable Store APK and a digest receipt.
+The version must be higher than the base APK's version. The build preserves
+the base catalog, bundled APKs, and trust material byte for byte. Sign the
+result with the same Store APK identity in the local signing environment and
+verify the signer before distributing it.
+
 The launcher remains an ordinary app. Before default-HOME selection, record the previous component/role. Use Android's role selection UI to opt in; keep the existing launcher installed as rollback. Never assume adb selects the right phone: all device commands require an explicit serial.
+
+### Closed QA feed (AWAI-3653)
+
+The Store-only build can target the debuggable `network.awai.store.qa` package with its own trust material. It uses the fixed `https://awai-store-qa.invalid` origin for the background updater. Keep the guest in the approved closed network and resolve that name only there. Use a leaf certificate for that name issued by the supplied QA CA. The package trusts that CA for the closed domain. Public Store packages keep their existing feed.
+
+Build into an empty output directory with the approved QA APK signer, catalog signer, verified key-list directory, independent QA root SPKI SHA-256 and DER HTTPS CA certificate. The feed uses the same `/network-awai/awai-os/main/store/latest/` key-list and pointer paths and revision-pinned `/network-awai/awai-os/<revision>/store/distribution/` layout as the regular verifier.
+
+```sh
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build -- \
+  --store-only --store-package network.awai.store.qa \
+  --out "$QA_OUT" --version 16 \
+  --keystore "$QA_APK_KEYSTORE" --key-alias "$QA_APK_ALIAS" --keystore-pass-env QA_APK_PASS \
+  --key-list "$QA_KEY_LIST" --catalog-keystore "$QA_CATALOG_KEYSTORE" \
+  --catalog-key-alias "$QA_CATALOG_ALIAS" --catalog-pass-env QA_CATALOG_PASS \
+  --closed-qa-root-sha256 "$QA_ROOT_SHA256" --closed-qa-tls-ca "$QA_TLS_CA_DER"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+```
+
+The bundle contains Yotei as the update fixture. Supply a higher-version Yotei APK signed by the same QA APK signer. Sign the key list, latest pointer and catalog with their QA keys. For `publish-latest-pointer.py`, pass explicit QA pins, key list, pointer signer and the output path inside the closed feed tree. Use QA URLs in every pin. The WebView's manual online pins remain disabled. A mismatched key, signature, origin, expired pointer or rollback fails the updater checks. The build receipt records the closed origin and HTTPS CA digest.
 
 ## Qualification boundary
 

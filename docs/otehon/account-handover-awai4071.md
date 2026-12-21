@@ -67,7 +67,7 @@ verification paths, as a catalog-of-code along the existing canonical broker
   both `osOperations` and `phoneOperations` (`/v1/:topic/json` GET and
   `/v1/:topic` POST), sharing `RELAY_DISCLOSURE` with the existing
   `awai-link` relay operations.
-- `android/build-identity.mjs` + `android/build.py` — bundle `handover.js`
+- `android/build-identity.mts` + `android/build.py` — bundle `handover.js`
   alongside `identity.js` and copy it into the Home APK assets.
 - `android/client/src/itonami/store/bridge.cljs` — exposes the domain to
   the compiled browser bundle (`validChallenge`, `verifyChallenge`,
@@ -122,7 +122,7 @@ to the same Worker routes.
   android/tests/identity.test.mjs` — **24 pass, 0 fail** (handover 6 +
   pre-existing 18). The CLJS `good-text?`/status portability fixes are
   covered because the same cases run on both runtimes.
-- Bundle: `node android/build-identity.mjs android/client/generated`
+- Bundle: `node android/build-identity.mts android/client/generated`
   succeeds; `generated/handover.js` (73 KB) and `generated/domain.js`
   regenerated from the new bridge. `android/build.py` now also copies
   `handover.js` into Home assets.
@@ -145,7 +145,7 @@ New: `android/contracts/src/itonami/store/handover.cljc`,
 this doc, evidence package.
 Modified: `android/client/src/itonami/store/bridge.cljs`,
 `android/client/generated/domain.js` (regenerated),
-`otehon/shell/src/runtime.js`, `android/build-identity.mjs`,
+`otehon/shell/src/runtime.js`, `android/build-identity.mts`,
 `android/build.py`, `android/client/setup.js` (truthful copy only).
 
 ## Remaining gates

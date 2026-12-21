@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Client manifest fragment for Awai apps (e.g. Murakumo, Itonami) consuming the
+    independently signed in-VM Binder inference broker (AWAI-4309 v0.4).
+
+    Invariants:
+    - ZERO android.permission.INTERNET required on client apps.
+    - usesCleartextTraffic="false" and allowBackup="false" preserved.
+    - Explicit package visibility for network.awai.inference.broker; optional knownSigner
+      permission request compatible with independent-signer mutual authentication.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="network.awai.inference.broker.client">
+
+    <uses-permission android:name="network.awai.permission.INFERENCE_BROKER" />
+
+    <queries>
+        <package android:name="network.awai.inference.broker" />
+        <intent>
+            <action android:name="network.awai.inference.broker.ACTION_BIND" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false" />
+</manifest>

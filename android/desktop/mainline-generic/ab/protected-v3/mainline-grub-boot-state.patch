@@ -1,0 +1,194 @@
+diff --git a/grub/libgrub_boot_control/Android.bp b/grub/libgrub_boot_control/Android.bp
+index 3249721..a986e20 100644
+--- a/grub/libgrub_boot_control/Android.bp
++++ b/grub/libgrub_boot_control/Android.bp
+@@ -9,6 +9,11 @@ cc_library {
+         "GrubBootControl.cpp",
+         "GrubBootControlUtil.cpp",
+     ],
++    target: {
++        android: {
++            srcs: ["AwaiBootState.cpp", "boot-state-android.c", "boot-state-record.c"],
++        },
++    },
+     export_include_dirs: ["include"],
+     shared_libs: [
+         "libbase",
+diff --git a/grub/libgrub_boot_control/GrubBootControl.cpp b/grub/libgrub_boot_control/GrubBootControl.cpp
+index b0f4986..2e4fe22 100644
+--- a/grub/libgrub_boot_control/GrubBootControl.cpp
++++ b/grub/libgrub_boot_control/GrubBootControl.cpp
+@@ -111,6 +111,7 @@ void GrubBootControl::InitGrubVars() {
+ }
+ 
+ void GrubBootControl::DecreaseRetryCountForCurrentSlot() {
++    lock_guard<std::recursive_mutex> transaction(mTransactionMutex);
+     // getCurrentSlot() may return invalid slot number (on error)
+     int slot = getCurrentSlot();
+     if (!IsValidSlot(slot)) return;
+@@ -123,12 +124,14 @@ void GrubBootControl::DecreaseRetryCountForCurrentSlot() {
+ // android.hardware.boot
+ 
+ int GrubBootControl::getActiveBootSlot() {
++    lock_guard<std::recursive_mutex> transaction(mTransactionMutex);
+     string active_slot_str = GetItemValueForGlobal(kItemGlobalActiveSlot);
+     int ret = GetSlotNumberFromString(active_slot_str);
+     return ret == INVALID_SLOT ? COMMAND_FAILED : ret;
+ }
+ 
+ int GrubBootControl::getCurrentSlot() {
++    lock_guard<std::recursive_mutex> transaction(mTransactionMutex);
+     // The bootloader is the authoritative source here, as the value we return
+     // has to match the suffix it passed to us
+     const string slot_str_from_property = GetCurrentSlotFromProperty();
+@@ -145,6 +148,7 @@ int GrubBootControl::getNumberSlots() {
+ }
+ 
+ string GrubBootControl::getSnapshotMergeStatus() {
++    lock_guard<std::recursive_mutex> transaction(mTransactionMutex);
+     lock_guard<mutex> lock(mSnapshotMergeStatusMutex);
+     return GetItemValueForGlobal(kItemGlobalSnapshotMergeStatus);
+ }
+@@ -156,6 +160,7 @@ string GrubBootControl::getSuffix(int slot) {
+ }
+ 
+ int GrubBootControl::isSlotBootable(int slot) {
++    lock_guard<std::recursive_mutex> transaction(mTransactionMutex);
+     if (!IsValidSlot(slot)) return INVALID_SLOT;
+ 
+     string val = GetItemValueForSlot(slot, kItemSlotIsBootable);
+@@ -164,6 +169,7 @@ int GrubBootControl::isSlotBootable(int slot) {
+ }
+ 
+ int GrubBootControl::isSlotMarkedSuccessful(int slot) {
++    lock_guard<std::recursive_mutex> transaction(mTransactionMutex);
+     if (!IsValidSlot(slot)) return INVALID_SLOT;
+ 
+     string val = GetItemValueForSlot(slot, kItemSlotIsSuccessful);
+@@ -172,6 +178,7 @@ int GrubBootControl::isSlotMarkedSuccessful(int slot) {
+ }
+ 
+ int GrubBootControl::markBootSuccessful() {
++    lock_guard<std::recursive_mutex> transaction(mTransactionMutex);
+     // getCurrentSlot() may return invalid slot number (on error)
+     int slot = getCurrentSlot();
+     if (!IsValidSlot(slot)) return COMMAND_FAILED;
+@@ -188,6 +195,7 @@ int GrubBootControl::markBootSuccessful() {
+ }
+ 
+ int GrubBootControl::setActiveBootSlot(int slot) {
++    lock_guard<std::recursive_mutex> transaction(mTransactionMutex);
+     if (!IsValidSlot(slot)) return INVALID_SLOT;
+ 
+     // Ensure GRUB would consider the slot as bootable next time
+@@ -202,6 +210,7 @@ int GrubBootControl::setActiveBootSlot(int slot) {
+ }
+ 
+ int GrubBootControl::setSlotAsUnbootable(int slot) {
++    lock_guard<std::recursive_mutex> transaction(mTransactionMutex);
+     if (!IsValidSlot(slot)) return INVALID_SLOT;
+ 
+     // A slot that we know is bad cannot be a successful one anymore
+@@ -213,6 +222,7 @@ int GrubBootControl::setSlotAsUnbootable(int slot) {
+ }
+ 
+ int GrubBootControl::setSnapshotMergeStatus(string status) {
++    lock_guard<std::recursive_mutex> transaction(mTransactionMutex);
+     lock_guard<mutex> lock(mSnapshotMergeStatusMutex);
+ 
+     if (!SetItemValueForGlobal(kItemGlobalSnapshotMergeStatus, status)) return COMMAND_FAILED;
+diff --git a/grub/libgrub_boot_control/GrubBootControlUtil.cpp b/grub/libgrub_boot_control/GrubBootControlUtil.cpp
+index 7b50ca8..82279c5 100644
+--- a/grub/libgrub_boot_control/GrubBootControlUtil.cpp
++++ b/grub/libgrub_boot_control/GrubBootControlUtil.cpp
+@@ -18,6 +18,11 @@
+ 
+ #include <GrubBootControl.h>
+ 
++#if defined(__ANDROID__)
++#include <android-base/properties.h>
++#include "AwaiBootState.h"
++#endif
++
+ using namespace libgrub_editenv;
+ 
+ using android::base::unique_fd;
+@@ -33,6 +38,13 @@ GrubBootControl::GrubBootControl(string grubenv_path, vector<string> slots, stri
+     : mSlots(slots), mVarKeyPrefix(var_key_prefix) {
+     CHECK(!mSlots.empty()) << "No slot";
+ 
++#if defined(__ANDROID__)
++    if (android::base::GetProperty("ro.boot.awai_ab_handoff", "") == "generic_x86_64_v3") {
++        mAwaiBootState = std::make_unique<AwaiBootState>();
++        CHECK(mAwaiBootState->Open(&mMap)) << "Missing verified shared boot state";
++        return;
++    }
++#endif
+     mFd = unique_fd(TEMP_FAILURE_RETRY(open(grubenv_path.c_str(), O_RDWR)));
+     if (mFd.ok()) {
+         CHECK(LoadFdToMap(mFd, &mMap)) << "Failed to parse " << grubenv_path;
+@@ -45,6 +57,9 @@ GrubBootControl::GrubBootControl(string grubenv_path, vector<string> slots, stri
+ }
+ 
+ GrubBootControl::~GrubBootControl() {
++#if defined(__ANDROID__)
++    if (mAwaiBootState) return;
++#endif
+     CommitGrubVars();
+ }
+ 
+@@ -54,6 +69,9 @@ bool GrubBootControl::CommitGrubVars() {
+ }
+ 
+ bool GrubBootControl::CommitGrubVarsLocked() {
++#if defined(__ANDROID__)
++    if (mAwaiBootState) return mAwaiBootState->Commit(&mMap);
++#endif
+     if (lseek(mFd, 0, SEEK_SET) == -1) LOG(FATAL) << "lseek error";
+ 
+     if (TEMP_FAILURE_RETRY(WriteFdFromMap(mFd, mMap))) return true;
+@@ -68,6 +86,7 @@ bool GrubBootControl::CommitGrubVarsLocked() {
+ }
+ 
+ void GrubBootControl::PrintGrubVars() {
++    lock_guard<std::recursive_mutex> transaction(mTransactionMutex);
+     lock_guard<mutex> lock(mMapMutex);
+     LOG(DEBUG) << "Print GRUB variables:";
+     for (const auto& [key, value] : mMap) {
+diff --git a/grub/libgrub_boot_control/include/GrubBootControl.h b/grub/libgrub_boot_control/include/GrubBootControl.h
+index 57bafe5..28d77f6 100644
+--- a/grub/libgrub_boot_control/include/GrubBootControl.h
++++ b/grub/libgrub_boot_control/include/GrubBootControl.h
+@@ -5,6 +5,8 @@
+ 
+ #pragma once
+ 
++#include <memory>
++
+ #include <mutex>
+ #include <string>
+ #include <vector>
+@@ -15,6 +17,10 @@
+ 
+ namespace libgrub_boot_control {
+ 
++#if defined(__ANDROID__)
++class AwaiBootState;
++#endif
++
+ // Mirror the error codes of android.hardware.boot.IBootControl
+ constexpr int INVALID_SLOT = -1;
+ constexpr int COMMAND_FAILED = -2;
+@@ -70,6 +76,12 @@ class GrubBootControl {
+     ::android::base::unique_fd mFd;
+     ::libgrub_editenv::GrubEnvMap mMap;
+ 
++#if defined(__ANDROID__)
++    std::unique_ptr<AwaiBootState> mAwaiBootState;
++#endif
++
++    // Public HAL calls may call getters while holding the transaction guard.
++    std::recursive_mutex mTransactionMutex;
+     std::mutex mMapMutex;
+     std::mutex mSnapshotMergeStatusMutex;
+ 

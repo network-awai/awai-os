@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -22,7 +23,10 @@ root = Path(__file__).parent.parent
 with (root / "calls").open("a") as calls:
     calls.write(" ".join([command, *args]) + "\n")
 fault = os.environ["INSTALL_TEST_FAULT"]
-if command in {"mount", "insmod", "sleep", "ip", "httpd", "sync", "sh"}:
+if command in {"mount", "insmod", "sleep", "ip", "httpd", "sync", "sh", "tail", "dmesg"}:
+    sys.exit(0)
+if command == "date":
+    print(1795934500)
     sys.exit(0)
 if command == "blkid":
     is_root = args[0].endswith("p2")
@@ -155,7 +159,7 @@ class InitInstallTest(unittest.TestCase):
             if fault != "missing-pins":
                 (base / "awai/install.pins").write_text(pins)
             script = Path(__file__).with_name("init-install.sh").read_text()
-            script = script.replace("exec </dev/console >/dev/console 2>&1\n", "", 1)
+            script = script.replace("exec </dev/console >/dev/console\n", "", 1)
             script = re.sub(r"/(?:awai|sys|proc|dev)(?=[/ -])", lambda m: str(base) + m[0], script)
             init = base / "init.sh"
             init.write_text(script)
@@ -184,17 +188,27 @@ class InitInstallTest(unittest.TestCase):
                 self.assertFalse(any(call.startswith(("ip ", "httpd ", "wget ", "sh ")) for call in calls))
                 self.assertFalse((base / "awai-status").exists())
                 self.assertFalse((base / "sys/module/firmware_class/parameters/path").exists())
-            return result.stdout + result.stderr, calls
+            self.events = [json.loads(line) for line in (base / "awai-installer-events.jsonl").read_text().splitlines()]
+            self.assertTrue(all(event["medium"] == "pxe" and event["at"] == 1795934500 for event in self.events))
+            self.assertNotIn("AWAI_INSTALL_EVENT", result.stdout)
+            self.assertNotIn("AWAI_BOOT_STAGE", result.stdout)
+            self.assertNotIn(DIGEST, result.stdout)
+            self.assertEqual(result.stderr, "")
+            return result.stdout, calls
 
     def assert_refusal(self, fault, reason, *, before_network=True, **kwargs):
         output, _ = self.run_installer(fault, before_network=before_network, **kwargs)
-        self.assertIn(f"REFUSED {reason} (disk untouched)", output)
-        self.assertNotIn("AWAI_INSTALL_COMPLETE", output)
+        self.assertIn("Nothing was written", output)
+        self.assertNotIn("Installation verified", output)
+        self.assertEqual((self.events[-1]["stage"], self.events[-1]["written"], self.events[-1]["code"]),
+                         ("failed", "none", reason))
 
     def assert_failed_readback(self, fault, reason):
         output, _ = self.run_installer(fault, writes=1)
-        self.assertIn(f"PARTIALLY WRITTEN {reason} (disk contents unverified)", output)
-        self.assertNotIn("AWAI_INSTALL_COMPLETE", output)
+        self.assertIn("Installation stopped after writing began", output)
+        self.assertNotIn("Installation verified", output)
+        self.assertEqual((self.events[-1]["stage"], self.events[-1]["written"], self.events[-1]["code"]),
+                         ("failed", "started", reason))
 
     def test_shared_mode_refuses(self):
         self.assert_refusal("shared", "shared-not-implemented")
@@ -216,7 +230,9 @@ class InitInstallTest(unittest.TestCase):
 
     def test_allowlisted_mac_installs(self):
         output, _ = self.run_installer(writes=1)
-        self.assertIn("AWAI_INSTALL_COMPLETE", output)
+        self.assertIn("Installation verified", output)
+        self.assertEqual(self.events[-1]["stage"], "done")
+        self.assertEqual(self.events[-1]["imageSha256"], DIGEST)
 
     def test_missing_allowlist_refuses_before_network(self):
         self.assert_refusal("", "missing-installer-macs", macs="missing")
@@ -229,15 +245,21 @@ class InitInstallTest(unittest.TestCase):
 
     def test_allowlist_normalizes_case_and_separators(self):
         output, _ = self.run_installer(writes=1, macs="normalized")
-        self.assertIn("AWAI_INSTALL_COMPLETE", output)
+        self.assertIn("Installation verified", output)
+        self.assertEqual(self.events[-1]["stage"], "done")
+        self.assertEqual(self.events[-1]["imageSha256"], DIGEST)
 
     def test_sysfs_mac_normalizes_case_and_separators(self):
         output, _ = self.run_installer(writes=1, nic_mac="0C-47-A9-60-9D-34")
-        self.assertIn("AWAI_INSTALL_COMPLETE", output)
+        self.assertIn("Installation verified", output)
+        self.assertEqual(self.events[-1]["stage"], "done")
+        self.assertEqual(self.events[-1]["imageSha256"], DIGEST)
 
     def test_cmdline_macs_path_overrides_env(self):
         output, _ = self.run_installer(writes=1, cmdline_macs=True)
-        self.assertIn("AWAI_INSTALL_COMPLETE", output)
+        self.assertIn("Installation verified", output)
+        self.assertEqual(self.events[-1]["stage"], "done")
+        self.assertEqual(self.events[-1]["imageSha256"], DIGEST)
 
     def test_installer_script_has_no_mac_literal(self):
         script = Path(__file__).with_name("init-install.sh").read_text()
@@ -291,13 +313,22 @@ class InitInstallTest(unittest.TestCase):
 
     def test_verified_bytes_written_once_with_bounded_count(self):
         output, calls = self.run_installer(writes=1)
-        self.assertIn("AWAI_INSTALL_COMPLETE", output)
+        self.assertIn("Installation verified", output)
+        self.assertEqual(self.events[-1]["stage"], "done")
+        self.assertEqual(self.events[-1]["imageSha256"], DIGEST)
         self.assertEqual(sum(call.startswith("wget ") for call in calls), 1)
+        self.assertEqual([item["stage"] for item in self.events],
+                         ["started", "lan-diagnostics-ready", "image-verify-fetch", "awaiting-confirmation",
+                          "install-write", "install-readback", "done"])
+        self.assertTrue(any(call.endswith("stream-boot-log.sh --installer-events") for call in calls))
+        self.assertTrue(any(call.startswith("tail -f ") for call in calls))
 
     def assert_second_refusal(self, fault, reason, *, before_network=True):
         output, calls = self.run_installer(fault, second=True, before_network=before_network)
-        self.assertIn(f"REFUSED {reason} (disk untouched)", output)
-        self.assertNotIn("AWAI_INSTALL_COMPLETE", output)
+        self.assertIn("Nothing was written", output)
+        self.assertNotIn("Installation verified", output)
+        self.assertEqual((self.events[-1]["stage"], self.events[-1]["written"], self.events[-1]["code"]),
+                         ("failed", "none", reason))
         self.assertNotIn("dd bs=512 count=1", calls)
 
     def test_second_disk_absent_serial_refuses(self):
@@ -320,7 +351,7 @@ class InitInstallTest(unittest.TestCase):
 
     def test_second_disk_nonzero_tail_refuses(self):
         self.assert_second_refusal(
-            "nonblank", "target is not blank; deliberately blank the second disk before retrying"
+            "nonblank", "target-not-blank"
         )
 
     def test_second_disk_placeholder_pins_refuse(self):
@@ -335,7 +366,9 @@ class InitInstallTest(unittest.TestCase):
 
     def test_second_disk_writes_and_reads_back_only_the_pinned_target(self):
         output, calls = self.run_installer(second=True, writes=1)
-        self.assertIn("AWAI_INSTALL_COMPLETE", output)
+        self.assertIn("Installation verified", output)
+        self.assertEqual(self.events[-1]["stage"], "done")
+        self.assertEqual(self.events[-1]["imageSha256"], DIGEST)
         self.assertEqual(calls.count("dd bs=512 count=1"), 1)
         self.assertEqual(sum(call.startswith("wget ") for call in calls), 1)
 

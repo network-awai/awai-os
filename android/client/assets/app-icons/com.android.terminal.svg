@@ -1,0 +1,23 @@
+<svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Terminal (com.android.terminal) — 格子 × 折れ松葉</title>
+  <g clip-path="url(#clip0_terminal)">
+    <rect width="120" height="120" fill="#F7F7F7"/>
+    <g clip-path="url(#clip1_terminal)">
+      <path d="M15 0V120M0 15H120M30 0V120M0 30H120M45 0V120M0 45H120M60 0V120M0 60H120M75 0V120M0 75H120M90 0V120M0 90H120M105 0V120M0 105H120" stroke="#1E50A2" stroke-width="1.4" stroke-opacity="0.09" stroke-linecap="round"/>
+    </g>
+    <path d="M60 105C84.8528 105 105 84.8528 105 60C105 35.1472 84.8528 15 60 15C35.1472 15 15 35.1472 15 60C15 84.8528 35.1472 105 60 105Z" stroke="#1E50A2" stroke-width="3.1"/>
+    <path d="M60 22.3C61.49 22.3 62.7 23.51 62.7 25C62.7 26.49 61.49 27.7 60 27.7C58.51 27.7 57.3 26.49 57.3 25C57.3 23.51 58.51 22.3 60 22.3Z" fill="#BC002D"/>
+    <path d="M36 45L58 61L36 77" stroke="#1E50A2" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M44 49L60 61L44 73" stroke="#0F172A" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M62 74H84" stroke="#BC002D" stroke-width="5.2" stroke-linecap="round"/>
+    <path d="M66 47.4C67.99 47.4 69.6 49.01 69.6 51C69.6 52.99 67.99 54.6 66 54.6C64.01 54.6 62.4 52.99 62.4 51C62.4 49.01 64.01 47.4 66 47.4Z" fill="#BC002D"/>
+  </g>
+  <defs>
+    <clipPath id="clip0_terminal">
+      <rect width="120" height="120" fill="white"/>
+    </clipPath>
+    <clipPath id="clip1_terminal">
+      <rect width="120" height="120" fill="white"/>
+    </clipPath>
+  </defs>
+</svg>

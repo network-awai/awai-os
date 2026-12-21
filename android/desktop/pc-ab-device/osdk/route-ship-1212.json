@@ -1,0 +1,445 @@
+{
+  "routeId": "route-ship-1212",
+  "issueKey": "AWAI-4349",
+  "ownerPenaltyHours": 1,
+  "current": "now",
+  "goal": "shipped-1212",
+  "deadline": "2026-12-12T03:00:00Z",
+  "deadlineLocal": "2026-12-12 12:00 JST (owner, 2026-12-08)",
+  "freeze": "2026-12-11T03:00:00Z",
+  "states": {
+    "now": "2026-12-08 05:00Z: 609cbf on RC 125 (6/6 standard apps launch, AVB green/locked), wired adb until reboot; home = Launcher3 QuickStep, wizard = org.lineageos.setupwizard then Awai setup.js in the Home WebView",
+    "ont-defined": "awai-os maturity ontology (@osdk/maker): OsRelease, Unit, OsComponent, App, Bot, InferenceNode, InferenceMetric, MaturityAssessment, Blocker, RouteEdge",
+    "ont-fed": "loaders fill it from measured sources: adb unit probes, apps probes (itonami-p0-dapp-ontology), hourly bot ledger, Murakumo pool ledger, flow snapshot, OSDK blockers/routes",
+    "decided": "owner decided the AWAI-3770 items the agent home v1 needs (6 bot status source, 7 agent connection target; 1/3 may stay open if v1 leaves Manimani out)",
+    "home-shell": "agent home v1: React + @osdk/react bundle served by the existing network.awai.home WebView host (HOME intent, signing and image slot unchanged), Awai OS agent design from AWAI-3773 Figma + awai-design-system tokens",
+    "home-data": "home reads the on-device ontology through an OsdkProvider fetch shim (local data; any remote read such as Murakumo status only through the kotoba client-runtime broker with per-operation consent)",
+    "wizard": "setup wizard in the Awai OS agent design: LineageOS SetupWizard restyled (patch/RRO, still owns DEVICE_PROVISIONED) + Awai setup steps (incl. Agent access) moved to React in the Home host",
+    "svc-jar": "services.jar with #727 (Ethernet wireless debugging) from an overlay incremental build on tree e0b6e768",
+    "rc-staged": "RC 126 staged from 125 target files: new AwaiHome, rebuilt LineageSetupWizard, patched services.jar",
+    "rc-signed": "RC 126 signed by the delegated signer",
+    "vm-ok": "VM acceptance: home is default after setup, wizard completes, Agent access over Ethernet, 6 apps launch, OTA 125 -> 126",
+    "offered": "owner approved the pilot-feed offer and the release manifest",
+    "unit-ok": "609cbf updated 125 -> 126 by the Updater; user-data marker kept; home/wizard/apps/agent access verified over adb; ontology shows the unit at 126",
+    "ship-ok": "owner ship decision with the measured evidence",
+    "shipped-1212": "RC 126 shipped by 2026-12-12 12:00 JST (goal)",
+    "final-rc-ok": "Ship candidate carries the Home fixes found after RC 127 (D32-D34), verified on 609cbf"
+  },
+  "edges": [
+    {
+      "actionId": "ont-maker",
+      "from": "now",
+      "to": "ont-defined",
+      "label": "Define the maturity ontology with @osdk/maker next to the existing fleet/decision/ownership/disk ontologies; reuse SyachiBot/SyachiSession and itonami-p0 OsdkMaturityAssessment shapes",
+      "costHours": 4,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "no Murakumo inference ontology exists (survey 2026-12-08)",
+      "attempts": [
+        {
+          "at": "2026-12-08T05:00Z",
+          "result": "done",
+          "note": "#767 maturity-ontology.mts (10 object types)"
+        }
+      ]
+    },
+    {
+      "actionId": "ont-load",
+      "from": "ont-defined",
+      "to": "ont-fed",
+      "label": "Loaders: adb probes (build, AVB, packages, launch), apps probes, hourly bot ledger, Murakumo pool ledger, flow snapshot, blockers/routes; missing = unknown",
+      "costHours": 4,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "sources measured in ticks 1-26",
+      "attempts": [
+        {
+          "at": "2026-12-08T05:15Z",
+          "result": "done",
+          "note": "#767 probe-unit/objects, #768 --gateway; bot ledger loader reads stale data (b-bot-ledger-stale)"
+        }
+      ]
+    },
+    {
+      "actionId": "owner-3770",
+      "from": "ont-fed",
+      "to": "decided",
+      "label": "Owner decides AWAI-3770 items 6 and 7 (and says whether 1/3 can wait)",
+      "costHours": 0.5,
+      "needsOwner": true,
+      "state": "done",
+      "basis": "AWAI-3770: no implementation before the decision",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:51Z",
+          "result": "owner: 「決定を書く」; items 6 (a) and 7 (a) recorded in #766"
+        }
+      ]
+    },
+    {
+      "actionId": "home-webview",
+      "from": "decided",
+      "to": "home-shell",
+      "label": "Agent home v1 as a React + @osdk/react bundle in the network.awai.home WebView host, and put AwaiHome into the RC line (it is absent on 125)",
+      "costHours": 2,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "12 h planned; #769 landed the bundle and host wiring (~7 h). Remaining ~5 h: product makefile line for AwaiHome, setup->Home on VM, Figma comparison",
+      "attempts": [
+        {
+          "at": "2026-12-08T05:47Z",
+          "result": "partial",
+          "note": "#769 merged: React + @osdk/react agent home in the Home APK, emulator render checked. Left: AwaiHome into the RC product line, real setup->Home path, Figma (AWAI-3773) comparison"
+        },
+        {
+          "at": "2026-12-08T06:45Z",
+          "result": "measured",
+          "note": "609cbf RC 125 (read-only adb via gad): network.awai.home absent; HOME resolves to com.android.launcher3/.uioverrides.QuickstepLauncher. 6 standard apps come from mainline-standard-apps/stage-standard-apps.py, which has no Home entry. Unit 2 (Home into that staging with the AWAI-4094 default-home input) handed to an Antigravity Neon worker."
+        },
+        {
+          "at": "2026-12-08T07:11Z",
+          "result": "partial",
+          "note": "#776 merged 37425a40 (Neon): stage-standard-apps.py stages AwaiHome (priority 0) and fails closed unless Launcher3 carries launcher3-home-priority-fallback.patch (-1). Left: apply the Launcher3 patch + staging in the RC 126 tree, VM HOME check, Figma comparison"
+        },
+        {
+          "at": "2026-12-08T07:35Z",
+          "result": "redefined",
+          "note": "RC 126 staged as QA target-files on gad (125 + AwaiHome v16 + sysconfig component-override disabling Launcher3 HOME): images OK. Emulator check: HOME -> network.awai.home, but Quickstep crashes (TouchInteractionService NPE, OverviewComponentObserver needs its own HOME activity). component-override rejected; Launcher3 must be rebuilt with the -1 priority patch (#776 design) in the svc-overlay build and release-signed (testkey class) like LineageSetupWizard (platform class)."
+        },
+        {
+          "at": "2026-12-09T04:50:00Z",
+          "result": "done",
+          "note": "On 609cbf RC 127 (and 126) AwaiHome (network.awai.home) is the resolved HOME and renders the React bundle in its WebView host (setup Ready step, ja). Quickstep crash path avoided by the Launcher3 priority -1 patch (126)."
+        }
+      ]
+    },
+    {
+      "actionId": "home-tauri",
+      "from": "decided",
+      "to": "home-shell",
+      "label": "Agent home as syachi Tauri Android app with a HOME intent",
+      "costHours": 30,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "syachi host is macOS-specific (Keychain, ptyd, ssh); needs a new Android backend"
+    },
+    {
+      "actionId": "home-osdk-data",
+      "from": "home-shell",
+      "to": "home-data",
+      "label": "OsdkProvider + fetch shim over on-device data; remote reads via the client-runtime broker with consent",
+      "costHours": 6,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "app-environment contract: no app-origin API, per-operation consent",
+      "attempts": [
+        {
+          "at": "2026-12-08T05:47Z",
+          "result": "done",
+          "note": "#769 OsdkProvider + in-process Foundry v2 engine over AwaiHost.snapshot(); no remote reads in v1, so no broker call yet"
+        }
+      ]
+    },
+    {
+      "actionId": "wizard-restyle",
+      "from": "home-data",
+      "to": "wizard",
+      "label": "Restyle LineageOS SetupWizard (patch) and move Awai setup steps to React in the Home host",
+      "costHours": 4,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "LineageOS wizard owns provisioning flags; Awai setup.js never writes them; React setup steps + Agent access merged in #773 (Neon worker, opt-in --setup-engine react). Left: LineageOS SetupWizard patch restyle, overflow fixes (mobile scroll, desktop wallpaper strip), VM acceptance; --setup-engine default flipped to react on owner instruction 2026-12-08 (legacy stays opt-in)",
+      "attempts": [
+        {
+          "at": "2026-12-08T06:40Z",
+          "result": "in-progress",
+          "note": "unit 2 (setup layout fixes) on an Antigravity Neon worker"
+        },
+        {
+          "at": "2026-12-08T07:11Z",
+          "result": "partial",
+          "note": "#777 merged d4b523d1 (Neon): setup actions above the fold at 360x640/375x812, wallpaper full-bleed at 1280x800/1920x1080. Left: SetupWizard patch restyle, VM acceptance, flip --setup-engine default to react"
+        },
+        {
+          "at": "2026-12-08T12:01Z",
+          "result": "partial",
+          "note": "#795 merged 434929e9 (Neon): Theme.AwaiSetup over all SetupWizard-owned pages; apply/reverse re-checked on 1d158e23. Left: APK build + visual/provisioning acceptance (VM cannot reach UI on the RC line), flip --setup-engine default to react"
+        },
+        {
+          "at": "2026-12-08T12:40Z",
+          "result": "partial",
+          "note": "owner instruction: --setup-engine default flipped to react (build.py + client.js fallback); legacy via --setup-engine legacy. Left: APK build + visual/provisioning acceptance"
+        },
+        {
+          "at": "2026-12-08T12:09Z",
+          "result": "partial",
+          "note": "emulator acceptance on 058ed7d6 (react default): all 9 React setup steps render on AVD 1280x800; Ready blocks Open Awai without screen lock; with a test PIN Open Awai reaches Home. Found: floating dock covers Apps grid row 2 on Home. Not covered: ja locale, phone width, patched LineageOS SetupWizard path. Evidence workspaces/claude/awai-4358-emu-setup-react"
+        },
+        {
+          "at": "2026-12-09T04:50:00Z",
+          "result": "partial",
+          "note": "Unit 609cbf RC 127: React setup Ready step renders in ja (language/region ja・GMT, network connected, screen lock unset, account later); Open Awai stays disabled until a screen lock exists (by design). Still open: phone width, patched LineageOS SetupWizard path. Observed: time zone shows GMT on a ja unit (the setup flow does not set a zone)."
+        },
+        {
+          "at": "2026-12-09T05:13:48Z",
+          "result": "partial",
+          "note": "emulator, tick-39 (this PR): (1) phone width PASS after fix: AVD 1080x2400 read-only, all 5 phone setup steps fit 412x843 in en and ja; D32 fixed (phone copy said \"this PC\"). (3) ja on GMT: on main the GMT default showed only as the bare word GMT (steps 2, 4, 9) and the datetime row never showed the clock; D33 fixed: 日時 shows the local time (12月9日(水) 4:57 at 13:57 JST) and the zone shows GMT · UTC+00:00. (2) patched LineageOS SetupWizard: NOT TESTED, needs the lineage_sdk_awai_arm64 emulator image (x86_64 Linux build), none on this Mac. Left: item 2; agent-access consent body still says このコンピュータ on phones (verbatim strings.xml, AWAI-4341)."
+        },
+        {
+          "at": "2026-12-09T10:50:00Z",
+          "result": "blocked",
+          "note": "measured: RC 129 LineageSetupWizard.apk (Dec 4 build, 14.0 MB) carries only the older welcome patch (AwaiDesktopWelcomeTheme); #795 Theme.AwaiSetup is absent (0 'AwaiSetup' strings). No x86_64 Lineage tree with build output on gad; the only SetupWizard source is the arm64 AVD session's (awai-4258, out.btrfs 110 GiB, other session's files: not touched). Delegated signer already allows org.lineageos.setupwizard. Blocker b-setupwizard-build."
+        },
+        {
+          "at": "2026-12-09T11:30:44Z",
+          "result": "partial",
+          "note": "patched LineageSetupWizard (#795, x86_64 build d3101ec1, test key) accepted on the awai-4258 arm64 Lineage AVD as a system app update: welcome..finish pages render with the Awai theme in ja/en; setup completes in 3-button and gesture modes (user_setup_complete=1, device_provisioned=1, Awai Home resumed, 0 FATAL); the control (system welcome-only wizard) behaves the same on edge swipes. Cosmetic: header icon at x~326 not aligned with the title; empty band between suggested/all languages. Settings-owned pages (network, PIN) keep LineageOS styling. Left: platform-key signature, RC 130, OTA. Evidence workspaces/claude/awai-4358-setupwizard-avd (README, SHA256SUMS.evidence)."
+        },
+        {
+          "at": "2026-12-09T15:06:17Z",
+          "result": "partial",
+          "note": "RC 130 staged under rc-pilot-ota-609cbf (15 guards hold): SetupWizard #795 + section-band fix (41db90d5, #934) signed platform-apk #44 b8043007; Home v19 from b78401b4 signed home-apk #45 2997897b; product vbmeta #46 7b6c2784 (rollback index 5); stage-130 BOOT_IMAGES_UNCHANGED, hashtrees verify. Home c6657d71 (D45) not taken: its full suite run had 1 fail (D45 Yotei save under load 13.9), guard suite-green is literal. Left: OTA payload x2 + whole-file signatures when the window frees (3 slots from 2026-12-10T08:35Z), publish, offer 1796450129->1796450130, install on 609cbf, readback."
+        },
+        {
+          "at": "2026-12-10T10:55:52Z",
+          "result": "done",
+          "note": "RC 130 replaced by RC 1796450131 (owner choice), which carries the same signed SetupWizard and Home v20; published and read back on 609cbf. The wizard pages were accepted on an AVD, not seen on the unit (already provisioned; a wipe is not delegated)."
+        }
+      ]
+    },
+    {
+      "actionId": "svc-overlay",
+      "from": "wizard",
+      "to": "svc-jar",
+      "label": "Overlay incremental m services (+ LineageSetupWizard, + Launcher3QuickStep with launcher3-home-priority-fallback.patch) on e0b6e768 under forest-storage run; measure disk delta",
+      "costHours": 0,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "125 services.jar sha256 = tree intermediate (2026-12-08)",
+      "attempts": [
+        {
+          "at": "2026-12-08T08:03Z",
+          "result": "running",
+          "note": "Owner allowed overlap with the AWAI-3612 VM. Scope narrowed: m Launcher3QuickStep (-1 patch) on lineage_virtio_x86_64 in an own overlay over e0b6e768 (lower never written). The RC line source disks (codex nbd mounts) return I/O errors. services and LineageSetupWizard have no source change yet (wizard restyle pending), so they are not rebuilt now."
+        },
+        {
+          "at": "2026-12-08T08:12Z",
+          "result": "done",
+          "note": "Source rebuild stopped: the e0b6e768 tree's last build had failed (11-26), so m Launcher3QuickStep pulled ~14k deps and gad fell to 43 GiB (floor 42). Freed own overlay (12 GiB). Replaced by applying the patch's only change (HOME intent-filter android:priority=-1) to the RC 125 Launcher3QuickStep binary manifest (axml_home_priority.py); aapt2 xmltree diff = that one attribute, dex CRCs identical so 125 odex/vdex stay valid. Delegated releasekey-apk #24 (7b8284b5, versionCode 37). services/LineageSetupWizard: no source change yet."
+        }
+      ]
+    },
+    {
+      "actionId": "rc-stage",
+      "from": "svc-jar",
+      "to": "rc-staged",
+      "label": "Stage RC 126 from 125 target files",
+      "costHours": 1.5,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "stage-125.sh pattern",
+      "attempts": [
+        {
+          "at": "2026-12-08T08:15Z",
+          "result": "done",
+          "note": "tf-1796450126 on gad: 125 + AwaiHome v16 (delegated home-apk #25, 87aefa2c, cert c1bb6041) + Launcher3QuickStep priority -1; component-override removed; both PRESIGNED; DONOR_UNCHANGED, BOOT_IMAGES_UNCHANGED, QA vbmeta verified. Release vbmeta/OTA signing is rc-sign."
+        }
+      ]
+    },
+    {
+      "actionId": "rc-sign",
+      "from": "rc-staged",
+      "to": "rc-signed",
+      "label": "Delegated signer (daily limit 12)",
+      "costHours": 0.3,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "",
+      "attempts": [
+        {
+          "at": "2026-12-08T08:18Z",
+          "result": "blocked",
+          "note": "product vbmeta 1796450126 signed (#26, 45cd48a9, rollback 5). Payload signature refused by the 24 h window (b-signing-window); OTA run stopped; resume after 14:29Z."
+        },
+        {
+          "at": "2026-12-08T14:47Z",
+          "result": "done",
+          "note": "generate-ota-126.sh re-run (ota-run-144250). Delegated signer #27/#28 ota-payload, #29 ota-whole-file. Awai-Meiji-7735HS-1796450126-full.zip 1318894338 B sha256 ebcfb0311e44d14f53a5afb9299772ae2a361adc0ea5ab81a18d05576400b65b on gad. Verified: whole-file PKCS#7 (openssl smime) OK, payload delta_generator 1/1 signatures, metadata post-build 1796450126 user/release-keys AB."
+        }
+      ]
+    },
+    {
+      "actionId": "vm-accept",
+      "from": "rc-signed",
+      "to": "vm-ok",
+      "label": "VM acceptance incl. OTA 125 -> 126",
+      "costHours": 3,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "VM rc factory on gad",
+      "attempts": [
+        {
+          "at": "2026-12-08T08:58Z",
+          "result": "partial",
+          "note": "Boot chain verified for RC 126 (qcow2 overlay over the 117 factory raw + 126 super/boot/vendor_boot/product vbmeta; Secure Boot db v2, swtpm): AVB green, 0 missed partitions, kernel boots. UI not reached (restart loop) for 126 and the 125 control alike: b-vm-ui-unreachable. HOME check moves to the unit after OTA."
+        },
+        {
+          "at": "2026-12-09T04:50:00Z",
+          "result": "redefined",
+          "note": "VM acceptance cannot reach UI for any RC (b-vm-ui-unreachable: same traced loop on 125/126/127). Boot chain verified in VM for 126 and 127 (AVB green, locked). Acceptance moved to the unit: 609cbf OTA 125->126 and 126->127 both kSuccess, slot switch, boot mark, data kept, HOME observed."
+        }
+      ]
+    },
+    {
+      "actionId": "owner-offer",
+      "from": "vm-ok",
+      "to": "offered",
+      "label": "Owner approves feed offer + manifest (1Password)",
+      "costHours": 0.3,
+      "needsOwner": true,
+      "state": "done",
+      "basis": "owner approval boundary",
+      "attempts": [
+        {
+          "at": "2026-12-08T11:20Z",
+          "result": "approved",
+          "note": "Owner in chat 2026-12-08: \"OTA オファーを承認します\" (RC 1796450126). Executes after rc-sign: manifest (release-2026-12, owner 1Password prompt per signature) + ota-feed publish. Approval covers this RC 126 offer only."
+        },
+        {
+          "at": "2026-12-08T15:00Z",
+          "result": "partial",
+          "note": "Release manifest for RC 1796450126 made (manifest.mts make-ota at ffecabb1, sha256 a24f1067) and Ed25519-signed with the owner's 1Password approval (release-2026-12; sig sha256 20d56d1e). verify-ota and the Swift signer both verify. Still to do: public release-asset upload of the OTA zip + manifest + sig and the feed offer (publish-index.py after upload)."
+        },
+        {
+          "at": "2026-12-08T15:31Z",
+          "result": "done",
+          "note": "RC 1796450126 published: prerelease awai-meiji-7735hs-1796450126-os-ota (ebcfb031…, 1318894338 B; public range 206). Feed offer network-awai/awai-os#821 (merge e2c3581f) for Generic_x86_64 1796450117/1796450123/1796450125; publish-index.py verified manifest sig, OTA cert pin, target-files pins and public ranges. awai-ota-feed deployed (version 239a8926); public builds.json for all three returns 1796450126."
+        }
+      ]
+    },
+    {
+      "actionId": "unit-ota",
+      "from": "offered",
+      "to": "unit-ok",
+      "label": "Write a user-data marker, Updater by adb/keys, verify over adb, ontology readback",
+      "costHours": 1.5,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "wired adb lasts until reboot: re-enable 5555 via Wi-Fi after the OTA reboot, or Agent access over Ethernet on 126",
+      "attempts": [
+        {
+          "at": "2026-12-09T00:55:00Z",
+          "result": "partial",
+          "note": "Owner approved 2026-12-09 (\"3 件とも進めて\"). 609cbf on 1796450125 slot _b, AVB green; user-data marker /sdcard/Download/awai-4357-marker.txt written. Updater (feed path, ota.awai.network) offered ebcfb031 (1.3 GB full); Install pressed 00:43Z, update_engine streamed from the public release asset, FilesystemVerifier + Postinstall kSuccess, 'Update successfully applied, waiting to reboot' 00:45:11Z; reboot via the Updater button 00:45:47Z. Unit answers ping 00:48Z, but adb did not return (service.adb.tcp.port=5555 is not persistent; no open port 5555/37000-44000, no mdns). Not yet verified: build 1796450126, slot change, boot-success mark, marker persistence, HOME. GL.iNet KVM web UI needs the owner's login (1Password transport_error)."
+        },
+        {
+          "at": "2026-12-09T02:00:00Z",
+          "result": "partial",
+          "note": "KVM frame ~02:00Z (owner logged in to glkvm.local): wallpaper and gesture bar only; no status bar, no clock, no HOME content, ~75 min after the RC 126 reboot. A click on empty wallpaper changed nothing (input forwarding unconfirmed). adb still unreachable. Evidence: workspaces/claude/awai-4357-unit-ota/2026-12-09 (PNG + SHA256SUMS)."
+        },
+        {
+          "at": "2026-12-09T02:22:00Z",
+          "result": "failed-readback",
+          "note": "Owner approved wireless debugging. KVM HID connected; the Android pointer appears and moves, so input reaches the unit and the display is live. No response to Escape, Meta (Home), Meta+N, Meta+I, swipe-up or long-press; no status bar (SystemUI not drawing). Settings unreachable, so wireless debugging could not be turned on. nmap -p- shows no open TCP port; no adb mdns. Unit is reachable only by ping. Rollback note: if boot was never marked successful, a power cycle may fall back to slot _b (1796450125)."
+        },
+        {
+          "at": "2026-12-09T02:30:00Z",
+          "result": "partial",
+          "note": "Correction: the UI was not hung (the owner pressed Meta+I and the screen changed). The wallpaper-only frame was most likely the screensaver. Now the Awai OS Meiji setup welcome is in front with the taskbar, although 609cbf had finished setup before the OTA (HOME was QuickstepLauncher, no keyguard). Suspected regression: the OTA reset the setup-complete state or re-enabled the setup screen. While setup is in front, the Home/notification/Settings shortcuts are blocked, so Settings (wireless debugging) is not reachable without going through setup. Not pressed: はじめる."
+        },
+        {
+          "at": "2026-12-09T02:25:00Z",
+          "result": "partial",
+          "note": "Re-defined from the RC 126 staging script (derive.py on gad): 1796450126 = 1796450125 + AwaiHome (network.awai.home, product app, PRESIGNED) with a component override that makes it HOME instead of Launcher3. AwaiHome is installed for the first time, so it starts at its own first-run (ようこそ / はじめる, the 9-step flow D5 tests on the AVD). This is expected for a new HOME, not a reset of Android setup state. HOME check: AwaiHome in front as HOME = pass."
+        },
+        {
+          "at": "2026-12-09T03:22:00Z",
+          "result": "verified: build 1796450126, slot _a, green/locked, HOME AwaiHome, user data kept; boot mark unreadable without root"
+        }
+      ]
+    },
+    {
+      "actionId": "rc128-home-fixes",
+      "from": "unit-ok",
+      "to": "final-rc-ok",
+      "label": "RC 128 = RC 127 + current AwaiHome bundle (D32 phone wording, D33 GMT visible, D34 All apps search freeze); stage like 127, delegated sign (4 entries), OTA 127->128 on 609cbf after owner approval",
+      "costHours": 3,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "2026-12-09T06:10:00Z: D34 (#893) freezes Home with 124 apps on All apps search; RC 127 ships the older bundle. The OTA itself still needs the owner's yes, counted in owner-ship.",
+      "attempts": [
+        {
+          "at": "2026-12-09T08:40:00Z",
+          "result": "partial",
+          "note": "RC 1796450128 built and signed: AwaiHome v17 from main 0073eb96 (D32-D35, D37; not D38 #898) signed home-apk #34 (75182ab2); target files staged from 127 (boot images unchanged, donor unchanged, QA verify ok); product vbmeta #35 (6d99df37, rollback 5); full A/B OTA payload sigs #36/#37, whole-file #38; signed OTA 5cb47622 (1318966131 B) verifies against the OTA release cert. Left: release manifest (owner 1Password), prerelease asset, feed offer 127->128 and the OTA to 609cbf (owner approval)."
+        },
+        {
+          "at": "2026-12-09T09:10:00Z",
+          "result": "done",
+          "note": "RC 1796450128 on 609cbf: manifest 7b6474d2 signed (owner 1Password), prerelease awai-meiji-7735hs-1796450128-os-ota, feed offer 127->128 (#905, Worker 16c515dc). Updater applied 09:00:49-09:02:05Z (kSuccess), reboot 09:02:31Z. After boot: 1796450128 user, slot _a, green, locked, bootreason reboot,ota, boot mark 09:02:53Z, marker kept, HOME network.awai.home versionCode 17. Found: the setup Ready step shows Agent access 'オフ・接続不可' while adb_wifi_enabled=1 and gad's key is connected."
+        }
+      ]
+    },
+    {
+      "actionId": "rc129-home-fixes",
+      "from": "final-rc-ok",
+      "to": "final-rc-ok",
+      "label": "RC 129 = RC 128 + AwaiHome v18 (D38 config-change state, D40 bold text, D41 Agent access row), under delegation rc-pilot-ota-609cbf",
+      "costHours": 3,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "2026-12-09T09:40:00Z: delegate.mts check rc-pilot-ota-609cbf refused on signing-window (12/12 in the rolling window; slots free at 14:43:40, 14:43:56, 14:46:52Z, then 2026-12-10T03:58:12 and 04:12:31Z) and on suite-rev (D5 suite on cd66fe3 still running). Plan: APK + product vbmeta after 14:47Z, OTA payload pair and whole-file after 2026-12-10T04:12Z; done before the 12/12 03:00Z deadline. Owner alternative: raise the signer limit (not delegated).; 2026-12-09T10:31:00Z: done under delegation, 0 owner touches (see fact 609cbf-rc129-readback)"
+    },
+    {
+      "actionId": "owner-ship",
+      "from": "final-rc-ok",
+      "to": "ship-ok",
+      "label": "Owner ship decision",
+      "costHours": 0.5,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": ""
+    },
+    {
+      "actionId": "ship",
+      "from": "ship-ok",
+      "to": "shipped-1212",
+      "label": "Ship (feed/customer steps as the owner decides)",
+      "costHours": 0.2,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "customer OTA publishing is an owner approval"
+    }
+  ],
+  "notes": [
+    "Owner instruction 2026-12-08: next release cycle ships 2026-12-12 12:00 JST; replace Launcher3 home and the setup wizard with an Awai OS agent-OS design on syachi/OSDK React; map Murakumo inference, Itonami apps, syachi and Itonami bots in OSDK.",
+    "Freeze 2026-12-11 12:00 JST: RC staging, VM, OTA and acceptance need about 7 h plus owner gates."
+  ],
+  "fallbacks": [
+    {
+      "actionId": "home-defer",
+      "from": "ont-fed",
+      "to": "home-data",
+      "label": "Ship 12/12 without the agent home (Launcher3 stays; ontology only); home moves to the next cycle",
+      "costHours": 0,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "fallback if AWAI-3770 is not decided by 2026-12-09"
+    }
+  ],
+  "computed": {
+    "at": "2026-12-09T02:25:00Z",
+    "hoursToDeadline": 83.4,
+    "hoursToFreeze": 59.4,
+    "H1 WebView home": "20.3 h work left (was 23.3 at tick 28; #773 took 3 h off wizard-restyle), 3 owner steps",
+    "H1 before freeze": "14.8 h of feature work (home-webview 5, wizard 5, svc 3, rc-stage 1.5, rc-sign 0.3) by the freeze; 68.8 h of wall time left",
+    "best": "H1, unchanged. Constraint moves from the agent home to the setup wizard (AWAI-4358) once AwaiHome is in the RC line.",
+    "capacity": "Antigravity Neon: 3 PRs merged (#773, #776, #777), 1 review fix in 3; ~20-30 min each from start to PR",
+    "ownerGates": [
+      "feed offer + manifest after VM acceptance",
+      "ship decision",
+      "customer feed steps"
+    ],
+    "latest": "2026-12-09T09:10:00Z: rc128-home-fixes done on 609cbf; left owner-ship, ship"
+  }
+}

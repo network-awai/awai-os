@@ -1,0 +1,603 @@
+{
+  "schema": "awai.osdk.toc-thinking-process.v1",
+  "issueKey": "AWAI-4381",
+  "parentIssueKey": "AWAI-4357",
+  "recordedAt": "2026-12-09T02:45:00Z",
+  "system": "Post-OTA readback of a real Awai OS unit (609cbf, RC 126): build, slot, verified boot state, boot-success mark, HOME package",
+  "goal": "Each OTA is verified on a real unit with no owner action beyond the OTA approval itself",
+  "ownerTouches": {
+    "metric": "owner actions needed per post-OTA readback cycle",
+    "unit": "touches",
+    "target": 1,
+    "baselineCycle": "609cbf RC 126, 2026-12-08..09",
+    "observed": [
+      {
+        "touchId": "t-ota-approval",
+        "what": "Approve the OTA to RC 126",
+        "rootCauses": [],
+        "irreducible": true,
+        "source": "owner approval boundary: OTA needs the owner"
+      },
+      {
+        "touchId": "t-kvm-login",
+        "what": "Log in to glkvm.local",
+        "rootCauses": [
+          "rc-kvm-session"
+        ],
+        "source": "\"glkvm.local にログインした\""
+      },
+      {
+        "touchId": "t-wireless-debug",
+        "what": "Approve turning on wireless debugging",
+        "rootCauses": [
+          "rc-no-transport",
+          "rc-per-step-approval"
+        ],
+        "source": "\"ワイヤレスデバッグを入れて進めて\""
+      },
+      {
+        "touchId": "t-ui-correction",
+        "what": "Correct the agent's 'UI hung' misread (Meta+I worked)",
+        "rootCauses": [
+          "rc-no-checkpoints"
+        ],
+        "source": "\"meta + i でキーボードできましたが。固まっていないのでは?\""
+      },
+      {
+        "touchId": "t-firstrun-choice",
+        "what": "Choose to walk the AwaiHome first-run",
+        "rootCauses": [
+          "rc-per-step-approval"
+        ],
+        "source": "\"初期設定を進める\""
+      },
+      {
+        "touchId": "t-record-1",
+        "what": "Ask to record the decision and control it by an OSDK rule",
+        "rootCauses": [
+          "rc-record-not-default"
+        ],
+        "source": "\"この意思決定を debug の際の osdk での意思決定として記録して, ルールも osdk で制御\""
+      },
+      {
+        "touchId": "t-pin-choice",
+        "what": "Choose a random test PIN for the first-run lock step",
+        "rootCauses": [
+          "rc-per-step-approval"
+        ],
+        "source": "\"テスト用 PIN で進めて\""
+      },
+      {
+        "touchId": "t-record-2",
+        "what": "Ask to record that decision too",
+        "rootCauses": [
+          "rc-record-not-default"
+        ],
+        "source": "\"この意思決定も記録\""
+      },
+      {
+        "touchId": "t-wifi-join",
+        "what": "Join 609cbf to Wi-Fi so wireless debugging gets an address (pending); the cable lost carrier at the same time (03:18:32Z)",
+        "rootCauses": [
+          "rc-no-onscreen-status",
+          "rc-no-transport",
+          "rc-single-network"
+        ],
+        "source": "q-609cbf-adb-transport, 2026-12-09T02:36Z"
+      }
+    ],
+    "cycles": [
+      {
+        "cycle": "609cbf RC 127, 2026-12-09",
+        "touches": [
+          "OTA approval (\"OTA を入れて\")",
+          "1Password approval for the release manifest signature",
+          "pointing out Wi-Fi suffices"
+        ],
+        "count": 3,
+        "note": "no KVM login, no wireless-debugging step, no cable; down from 9 in the RC 126 cycle"
+      },
+      {
+        "cycle": "609cbf RC 128, 2026-12-09",
+        "touches": [
+          "approval (\"RC 128 を公開して 609cbf に OTA で入れて\")",
+          "1Password approval for the release manifest",
+          "1Password desktop pop-up during payload signing"
+        ],
+        "count": 3,
+        "note": "the pop-up touch was caused by the agent's signing-window miscount and the retry; without it 2"
+      }
+    ]
+  },
+  "ude": [
+    {
+      "id": "ude-owner-touches",
+      "statement": "Each post-OTA readback needs the owner many times (9 touches in the RC 126 cycle, 1 of them irreducible)"
+    },
+    {
+      "id": "ude-adb-lost",
+      "statement": "adb is lost after each OTA or reboot: no Ethernet transport, wireless debugging needs Wi-Fi, service.adb.tcp.port is not persistent"
+    },
+    {
+      "id": "ude-misread",
+      "statement": "The agent misread the screen twice (\"UI hung\", \"setup regression\") and the owner had to correct it"
+    },
+    {
+      "id": "ude-firstrun-stops",
+      "statement": "First-run and lock-screen prompts after an OTA stop the agent until the owner chooses per case"
+    },
+    {
+      "id": "ude-kvm-slow",
+      "statement": "KVM screen operation is improvised each time (invisible focus, unknown Tab order, relative pointer): about 45 min for one settings path"
+    },
+    {
+      "id": "ude-record-asked",
+      "statement": "The owner has to ask for each decision to be recorded"
+    },
+    {
+      "id": "ude-kvm-login",
+      "statement": "The owner has to log in to the KVM before the agent can see or operate the unit"
+    },
+    {
+      "id": "ude-eth-wifi",
+      "statement": "Wired LAN and Wi-Fi do not stay up together; Wi-Fi connected only after the cable lost carrier"
+    }
+  ],
+  "crt": {
+    "rootCauses": [
+      {
+        "id": "rc-no-transport",
+        "statement": "The readback depends on adb, and the product build gives adb no transport that survives a reboot on an Ethernet-only unit"
+      },
+      {
+        "id": "rc-no-onscreen-status",
+        "statement": "The unit shows no read-only status (build, slot, verified boot state, boot mark, HOME) that the KVM could read without a debug transport"
+      },
+      {
+        "id": "rc-per-step-approval",
+        "statement": "Unit-debug approvals are given per step; there is no standing, bounded unit-debug policy"
+      },
+      {
+        "id": "rc-no-checkpoints",
+        "statement": "Screen operations and their expected screens are not data, so a misread is not caught by a checkpoint"
+      },
+      {
+        "id": "rc-record-not-default",
+        "statement": "Recording an owner choice in the OSDK is not a default step of the agent's workflow"
+      },
+      {
+        "id": "rc-kvm-session",
+        "statement": "The KVM session lives only in the owner's browser; its lifetime is unmeasured and the agent has no sanctioned way to sign in"
+      },
+      {
+        "id": "rc-single-network",
+        "statement": "Android keeps only networks that some request needs; with Ethernet validated no request needs Wi-Fi, so Wi-Fi never connects, and RC 126 adb works only on Wi-Fi"
+      }
+    ],
+    "links": [
+      {
+        "from": "rc-no-transport",
+        "to": "ude-adb-lost"
+      },
+      {
+        "from": "rc-no-transport",
+        "to": "ude-owner-touches"
+      },
+      {
+        "from": "rc-no-onscreen-status",
+        "to": "ude-owner-touches"
+      },
+      {
+        "from": "rc-no-onscreen-status",
+        "to": "ude-misread"
+      },
+      {
+        "from": "rc-per-step-approval",
+        "to": "ude-firstrun-stops"
+      },
+      {
+        "from": "rc-per-step-approval",
+        "to": "ude-owner-touches"
+      },
+      {
+        "from": "rc-no-checkpoints",
+        "to": "ude-misread"
+      },
+      {
+        "from": "rc-no-checkpoints",
+        "to": "ude-kvm-slow"
+      },
+      {
+        "from": "rc-record-not-default",
+        "to": "ude-record-asked"
+      },
+      {
+        "from": "rc-record-not-default",
+        "to": "ude-owner-touches"
+      },
+      {
+        "from": "rc-kvm-session",
+        "to": "ude-kvm-login"
+      },
+      {
+        "from": "rc-kvm-session",
+        "to": "ude-owner-touches"
+      },
+      {
+        "from": "rc-single-network",
+        "to": "ude-eth-wifi"
+      },
+      {
+        "from": "rc-single-network",
+        "to": "ude-owner-touches"
+      }
+    ]
+  },
+  "cloud": {
+    "objective": "Verify each OTA on a real unit quickly and safely",
+    "needB": "The owner stays in control of every security-relevant change on the unit",
+    "needC": "The unit's facts are read without waiting for the owner",
+    "wantD": "Ask the owner at each debug step; open no debug transport without a fresh approval",
+    "wantDPrime": "The agent opens adb on the unit itself (persistent adb over Ethernet)",
+    "assumptions": [
+      {
+        "id": "as-bd",
+        "arrow": "B-D",
+        "statement": "Owner control needs a separate approval at each step",
+        "valid": false,
+        "injection": "inj-standing-policy"
+      },
+      {
+        "id": "as-cdp",
+        "arrow": "C-D'",
+        "statement": "Reading the facts needs adb",
+        "valid": false,
+        "injection": "inj-status-screen"
+      },
+      {
+        "id": "as-ddp",
+        "arrow": "D-D'",
+        "statement": "Any agent read path is a new security grant",
+        "valid": false,
+        "injection": "inj-status-screen"
+      },
+      {
+        "id": "as-ac",
+        "arrow": "A-C",
+        "statement": "Speed needs the agent to act without the owner",
+        "valid": true
+      }
+    ]
+  },
+  "frt": {
+    "injections": [
+      {
+        "id": "inj-status-screen",
+        "statement": "AwaiHome gets a read-only 端末の状態 screen (build id, slot suffix, verified boot state, boot-success mark, HOME package) as text and a QR code, read through the KVM",
+        "addresses": [
+          "rc-no-transport",
+          "rc-no-onscreen-status"
+        ],
+        "tt": [
+          "tt-screen",
+          "tt-rc"
+        ]
+      },
+      {
+        "id": "inj-standing-policy",
+        "statement": "The owner approves one standing unit-debug policy (allowlisted actions, per unit, with expiry, revocable, every use logged) instead of each step",
+        "addresses": [
+          "rc-per-step-approval"
+        ],
+        "tt": [
+          "tt-rule-policy",
+          "tt-policy-draft",
+          "tt-policy-approve"
+        ]
+      },
+      {
+        "id": "inj-playbooks",
+        "statement": "KVM screen operations are data (kvm-playbooks.json) with checkpoints; a mismatch stops the run and is recorded as a UDE",
+        "addresses": [
+          "rc-no-checkpoints"
+        ],
+        "tt": [
+          "tt-playbooks"
+        ]
+      },
+      {
+        "id": "inj-auto-record",
+        "statement": "Every owner choice and every playbook run is written to the OSDK decisions and blockers by default, without being asked",
+        "addresses": [
+          "rc-record-not-default"
+        ],
+        "tt": [
+          "tt-auto-record"
+        ]
+      },
+      {
+        "id": "inj-kvm-session",
+        "statement": "Measure the KVM session lifetime; when it does not outlive a cycle, sign in through the password-manager autofill flow (the owner approves the item in 1Password; the agent never sees the password)",
+        "addresses": [
+          "rc-kvm-session"
+        ],
+        "tt": [
+          "tt-kvm-session"
+        ]
+      },
+      {
+        "id": "inj-coexist",
+        "statement": "One path is enough: gad and the unit share the Wi-Fi, so adb (TLS) and the OTA feed both run over Wi-Fi; Ethernet adb (RC 127) stays for Ethernet-only units",
+        "addresses": [
+          "rc-single-network"
+        ],
+        "tt": [
+          "tt-wifi-only"
+        ]
+      }
+    ],
+    "desiredEffects": [
+      {
+        "id": "de-touches",
+        "statement": "Owner touches per readback = 1 (the OTA approval)",
+        "from": [
+          "inj-status-screen",
+          "inj-standing-policy",
+          "inj-auto-record"
+        ]
+      },
+      {
+        "id": "de-facts",
+        "statement": "All readback facts verified within 15 min after the unit boots",
+        "from": [
+          "inj-status-screen",
+          "inj-playbooks"
+        ]
+      },
+      {
+        "id": "de-no-misread",
+        "statement": "A misread is caught by a checkpoint before any state change",
+        "from": [
+          "inj-playbooks"
+        ]
+      },
+      {
+        "id": "de-recorded",
+        "statement": "Each decision is in the OSDK with its source quote",
+        "from": [
+          "inj-auto-record"
+        ]
+      }
+    ],
+    "nbr": [
+      {
+        "id": "nbr-status-exposure",
+        "injection": "inj-status-screen",
+        "statement": "The status screen shows device facts to anyone at the screen",
+        "trim": "Only non-secret build facts; no serials, keys, accounts or tokens; reachable from AwaiHome settings, not from the lock screen"
+      },
+      {
+        "id": "nbr-policy-drift",
+        "injection": "inj-standing-policy",
+        "statement": "A standing approval can drift into broad authority",
+        "trim": "Allowlist of actions, one unit, expiry date, stop at any new security prompt, no account linking, no owner credential entry, no new security grant; the owner can revoke it; each use is logged in the OSDK"
+      },
+      {
+        "id": "nbr-playbook-stale",
+        "injection": "inj-playbooks",
+        "statement": "Playbooks go stale when the UI changes",
+        "trim": "Each playbook names the build it was verified on; a checkpoint mismatch stops the run and records the step to re-learn"
+      },
+      {
+        "id": "nbr-needs-ota",
+        "injection": "inj-status-screen",
+        "statement": "The status screen needs an OTA to reach the unit",
+        "trim": "Ship it in the next RC that goes out anyway for the 12/12 release; until then read build from Settings > デバイス情報 through the KVM"
+      },
+      {
+        "id": "nbr-kvm-auth",
+        "injection": "inj-playbooks",
+        "statement": "Running playbooks needs a KVM session",
+        "trim": "Playbooks run in the owner's existing logged-in KVM tab; the agent stores no KVM credentials"
+      },
+      {
+        "id": "nbr-record-leak",
+        "injection": "inj-auto-record",
+        "statement": "Recording every choice with its quote could put a PIN, password or private detail into the repository",
+        "trim": "Record only the decision words; never a PIN, password, PSK, code, key or account detail; the test PIN is referred to by name, never by value"
+      },
+      {
+        "id": "nbr-autofill-down",
+        "injection": "inj-kvm-session",
+        "statement": "The 1Password autofill returned transport_error twice on 2026-12-09",
+        "trim": "When autofill fails, the owner logs in and the touch is counted; the agent never types the KVM password"
+      },
+      {
+        "id": "nbr-coexist-wifi",
+        "injection": "inj-coexist",
+        "statement": "A unit kept on Wi-Fi as well as wired LAN keeps a second network open to the paired adb key",
+        "trim": "Only on lab units under unit-debug-609cbf-v1; Agent access 'オフにしてエージェントを削除' before a unit leaves the owner"
+      }
+    ]
+  },
+  "prt": {
+    "obstacles": [
+      {
+        "id": "obs-no-screen",
+        "statement": "AwaiHome has no status screen",
+        "io": "io-screen-built"
+      },
+      {
+        "id": "obs-ota",
+        "statement": "The screen reaches the unit only through an OTA, which needs the owner",
+        "io": "io-in-next-rc"
+      },
+      {
+        "id": "obs-no-policy",
+        "statement": "No standing unit-debug policy exists, and the agent must not grant itself one",
+        "io": "io-policy-approved"
+      },
+      {
+        "id": "obs-rule-per-question",
+        "statement": "decide.mts rule unit-debug-owner-gate needs an owner choice on every question",
+        "io": "io-rule-honours-policy"
+      },
+      {
+        "id": "obs-relative-pointer",
+        "statement": "The KVM mouse is relative (usb_rel); the pointer position is unknown",
+        "io": "io-playbooks"
+      },
+      {
+        "id": "obs-record-manual",
+        "statement": "Recording an owner choice is a hand-written JSON edit, so it is skipped unless asked",
+        "io": "io-record-command"
+      },
+      {
+        "id": "obs-kvm-session",
+        "statement": "KVM session lifetime unknown; autofill not working yet",
+        "io": "io-kvm-session"
+      },
+      {
+        "id": "obs-coexist",
+        "statement": "Wi-Fi is not requested while Ethernet is validated",
+        "io": "io-coexist"
+      }
+    ],
+    "intermediateObjectives": [
+      {
+        "id": "io-playbooks",
+        "statement": "Screen operations from 2026-12-09 are playbooks with checkpoints (park-then-move, frame 1920x1080)"
+      },
+      {
+        "id": "io-rule-honours-policy",
+        "statement": "A rule's requireOwnerChoice is met by an unexpired standing policy that allowlists the chosen option"
+      },
+      {
+        "id": "io-policy-approved",
+        "statement": "The owner approved unit-debug policy v1 once"
+      },
+      {
+        "id": "io-screen-built",
+        "statement": "AwaiHome 端末の状態 screen merged"
+      },
+      {
+        "id": "io-in-next-rc",
+        "statement": "The screen is in the next RC the owner approves for release"
+      },
+      {
+        "id": "io-record-command",
+        "statement": "decide.mts has a record command that appends an owner choice with its source quote"
+      },
+      {
+        "id": "io-kvm-session",
+        "statement": "KVM session lifetime measured and a sign-in path that needs no typed password"
+      },
+      {
+        "id": "io-coexist",
+        "statement": "609cbf has the one path it needs for adb and OTA (Wi-Fi), measured by b-eth-wifi-coexist"
+      }
+    ]
+  },
+  "tt": [
+    {
+      "id": "tt-playbooks",
+      "actor": "agent",
+      "io": "io-playbooks",
+      "action": "Write toc + kvm-playbooks + compiler (AWAI-4381)",
+      "effect": "The next settings path is replayed, not improvised",
+      "state": "done"
+    },
+    {
+      "id": "tt-kvm-session",
+      "actor": "agent",
+      "io": "io-kvm-session",
+      "action": "Record the KVM session start and expiry each cycle; retry the 1Password autofill once the app is reachable",
+      "effect": "The KVM login stops being a per-cycle touch, or is counted honestly",
+      "state": "proposed"
+    },
+    {
+      "id": "tt-auto-record",
+      "actor": "agent",
+      "io": "io-record-command",
+      "action": "Add `decide.mts record --question Q --option O --quote ...` and use it on every owner choice",
+      "effect": "Decisions are recorded without being asked",
+      "state": "done"
+    },
+    {
+      "id": "tt-rule-policy",
+      "actor": "agent",
+      "io": "io-rule-honours-policy",
+      "action": "Add standingPolicies to decisions and let ruleViolations accept an allowlisted, unexpired policy",
+      "effect": "Per-step questions stop needing the owner once a policy exists",
+      "state": "done"
+    },
+    {
+      "id": "tt-policy-draft",
+      "actor": "agent",
+      "io": "io-policy-approved",
+      "action": "Draft unit-debug policy v1 for 609cbf (allowlist, boundaries, expiry) for the owner to read",
+      "effect": "The owner has one bounded thing to approve",
+      "state": "done"
+    },
+    {
+      "id": "tt-policy-approve",
+      "actor": "owner",
+      "io": "io-policy-approved",
+      "action": "Approve or edit unit-debug policy v1 (one touch, then standing until expiry)",
+      "effect": "First-run, test PIN and settings navigation no longer need a per-step choice",
+      "state": "done"
+    },
+    {
+      "id": "tt-screen",
+      "actor": "agent",
+      "io": "io-screen-built",
+      "action": "Implement the AwaiHome 端末の状態 screen (read-only) with a test",
+      "effect": "Facts readable through the KVM without adb",
+      "state": "proposed"
+    },
+    {
+      "id": "tt-rc",
+      "actor": "owner",
+      "io": "io-in-next-rc",
+      "action": "Approve the next RC OTA (already needed for the release; counted as the irreducible touch)",
+      "effect": "The screen reaches the unit",
+      "state": "proposed",
+      "irreducible": true
+    },
+    {
+      "id": "tt-readback",
+      "actor": "agent",
+      "io": "io-in-next-rc",
+      "action": "After each OTA: run playbook readback-status, record the facts to b-unit-126-home-blank, record the run in the ledger",
+      "effect": "Readback with 1 owner touch per cycle",
+      "state": "proposed"
+    },
+    {
+      "id": "tt-coexist",
+      "actor": "agent",
+      "io": "io-coexist",
+      "action": "With the owner's choice on q-eth-wifi-coexist: set wifi_always_requested=1 over adb, measure both paths, record (refused 2026-12-09: Wi-Fi alone serves this unit, owner)",
+      "effect": "No cable pull per readback",
+      "state": "refused"
+    },
+    {
+      "id": "tt-wifi-only",
+      "actor": "agent",
+      "io": "io-coexist",
+      "action": "Run adb and OTA over Wi-Fi from gad (wlp195s0) and reconnect through mDNS after each reboot",
+      "effect": "No cable and no coexistence setting per readback",
+      "state": "done"
+    }
+  ],
+  "notes": [
+    "2026-12-09T09:40:00Z: approvals for pilot RC/OTA on 609cbf are delegated (rc-pilot-ota-609cbf); the irreducible owner touch per cycle is the release manifest 1Password prompt until that key is delegated or a pilot manifest key exists (owner decision).",
+    {
+      "at": "2026-12-09T10:31:00Z",
+      "text": "owner-touch cycles: RC127 = 3, RC128 = 3, RC129 = 0 (standing delegations #912/#914). Cycle time RC129: signing start 10:02Z -> readback 10:31Z = 29 min."
+    },
+    {
+      "at": "2026-12-10T10:55:52Z",
+      "text": "RC 131: signing start about 10:38Z -> readback 10:54Z = about 16 min. Whether the 1Password manifest prompt needed an owner touch was not observed (unknown)."
+    }
+  ]
+}

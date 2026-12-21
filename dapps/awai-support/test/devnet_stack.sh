@@ -13,12 +13,17 @@ sig(){ (cd $EN && nbb -cp src host/signer.cljs "$@"); }
 field(){ python3 -c "import json,sys;print(json.load(sys.stdin)['$1'])"; }
 
 # A CA for this run (or REUSE_CA_DIR's, so an APK built for it keeps working) and a localhost leaf.
+# Prefer Homebrew OpenSSL 3 on macOS and emit named-curve P-256 + SHA-256 so Node 26 and Android BoringSSL accept it.
+OPENSSL=${OPENSSL:-$([ -x /opt/homebrew/opt/openssl@3/bin/openssl ] && echo /opt/homebrew/opt/openssl@3/bin/openssl || command -v openssl)}
 if [ -n "${REUSE_CA_DIR:-}" ]; then cp "$REUSE_CA_DIR/ca.pem" "$REUSE_CA_DIR/ca.key" "$O/"; else
-openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj "/CN=Awai devnet support CA $(date +%s)" \
-  -keyout "$O/ca.key" -out "$O/ca.pem" -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign 2>/dev/null; fi
-openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=localhost" -keyout "$O/desk.key" -out "$O/desk.csr" 2>/dev/null
+  "$OPENSSL" genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -pkeyopt ec_param_enc:named_curve -out "$O/ca.key" 2>/dev/null
+  "$OPENSSL" req -new -x509 -key "$O/ca.key" -days 2 -sha256 -subj "/CN=Awai devnet support CA $(date +%s)" \
+    -out "$O/ca.pem" -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign 2>/dev/null
+fi
+"$OPENSSL" genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -pkeyopt ec_param_enc:named_curve -out "$O/desk.key" 2>/dev/null
+"$OPENSSL" req -new -key "$O/desk.key" -sha256 -subj "/CN=localhost" -out "$O/desk.csr" 2>/dev/null
 printf 'subjectAltName=DNS:localhost\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\n' > "$O/desk.ext"
-openssl x509 -req -in "$O/desk.csr" -CA "$O/ca.pem" -CAkey "$O/ca.key" -CAcreateserial -days 2 -extfile "$O/desk.ext" -out "$O/desk.pem" 2>/dev/null
+"$OPENSSL" x509 -req -in "$O/desk.csr" -CA "$O/ca.pem" -CAkey "$O/ca.key" -CAcreateserial -sha256 -days 2 -extfile "$O/desk.ext" -out "$O/desk.pem" 2>/dev/null
 chmod 600 "$O"/*.key
 
 S=$(sig keygen "$O/sponsor.pem" | field did)

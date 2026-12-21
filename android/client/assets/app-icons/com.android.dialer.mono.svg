@@ -1,0 +1,8 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Phone mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M78 44C66 44 49 52 40 65C36 71 39 80 47 82C56 84 68 74 73 61C76 54 78 49 78 44Z" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M67 48C68 55 64 62 58 67M58 51C59 58 54 67 47 72M49 57C49 63 46 69 41 73" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M74.54 35.82C77.06 35.15 79.74 35.54 81.96 36.9C84.19 38.26 85.75 40.48 86.29 43.02" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

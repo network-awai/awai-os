@@ -1,0 +1,9 @@
+diff --git a/Generic_x86_64/lineage_Generic_x86_64.mk b/Generic_x86_64/lineage_Generic_x86_64.mk
+--- a/Generic_x86_64/lineage_Generic_x86_64.mk
++++ b/Generic_x86_64/lineage_Generic_x86_64.mk
+@@ -17,3 +17,5 @@ PRODUCT_DEVICE := Generic_x86_64
+ PRODUCT_BRAND := Generic
+ PRODUCT_MANUFACTURER := Generic
+ PRODUCT_MODEL := Generic x86_64
++
++$(call inherit-product, vendor/awai/brave-dev/product.mk)

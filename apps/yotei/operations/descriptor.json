@@ -1,0 +1,3019 @@
+{
+  "schema": "awai.app.operations.v1",
+  "appId": "network.awai.yotei",
+  "packageId": "network.awai.yotei",
+  "prefix": "yotei",
+  "app": {
+    "appId": "network.awai.yotei",
+    "packageId": "network.awai.yotei",
+    "androidAppId": "network.awai.yotei",
+    "tauriAppId": "network.itonami.yotei",
+    "title": "Yotei",
+    "version": "0.3.0",
+    "description": "A local agenda. Events stay on this device; nothing is sent anywhere."
+  },
+  "screen": {
+    "id": "app",
+    "title": "Yotei",
+    "resourceUri": "ui://network.awai.yotei/app",
+    "mimeType": "text/html;profile=mcp-app",
+    "displayModes": [
+      "inline",
+      "fullscreen"
+    ],
+    "connectDomains": [],
+    "source": "src/index.html",
+    "screenSource": "operations/screen.mts",
+    "sameAsAppBody": true
+  },
+  "operationsModule": "operations/yotei.mts",
+  "catalogPath": "osdk/ontology.json",
+  "bridgeRegistration": {
+    "schema": "itonami.mcp-app.apps.v1",
+    "file": "packages/itonami-mcp-app/apps.json",
+    "entry": {
+      "appId": "network.awai.yotei",
+      "prefix": "yotei",
+      "operations": "../../apps/yotei/operations/yotei.mts"
+    }
+  },
+  "protocols": {
+    "mcpApp": "connected",
+    "agUi": "connected",
+    "a2ui": "connected",
+    "agentPlugin": "connected"
+  },
+  "operations": [
+    {
+      "name": "list_events",
+      "title": "CalendarEvent を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "CalendarEvent",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "schedule_proposal_list",
+      "title": "ScheduleProposal を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "ScheduleProposal",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "reminder_rule_list",
+      "title": "ReminderRule を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "ReminderRule",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "calendar_attendee_list",
+      "title": "CalendarAttendee を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "CalendarAttendee",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "calendar_resource_list",
+      "title": "CalendarResource を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "CalendarResource",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "overlap_check_list",
+      "title": "OverlapCheck を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "OverlapCheck",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "calendar_list",
+      "title": "Calendar を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "Calendar",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "recurrence_rule_list",
+      "title": "RecurrenceRule を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "RecurrenceRule",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "calendar_share_list",
+      "title": "CalendarShare を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "CalendarShare",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_events_in_range",
+      "title": "eventsInRange を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "function",
+      "sourceApiName": "eventsInRange",
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "calendarId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_free_busy",
+      "title": "freeBusy を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "function",
+      "sourceApiName": "freeBusy",
+      "input": {
+        "type": "object",
+        "properties": {
+          "ownerHandle": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "ownerHandle",
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_conflicts",
+      "title": "conflicts を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "function",
+      "sourceApiName": "conflicts",
+      "input": {
+        "type": "object",
+        "properties": {
+          "ownerHandle": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "ownerHandle",
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_pending_invitations",
+      "title": "pendingInvitations を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "function",
+      "sourceApiName": "pendingInvitations",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_calendar_list",
+      "title": "calendarList を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "function",
+      "sourceApiName": "calendarList",
+      "input": {
+        "type": "object",
+        "properties": {
+          "ownerHandle": {
+            "type": "string"
+          },
+          "personId": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_event",
+      "title": "予定を保存する",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "save-calendar-event",
+      "input": {
+        "type": "object",
+        "properties": {
+          "actorKind": {
+            "type": "string",
+            "enum": [
+              "human",
+              "agent"
+            ]
+          },
+          "calendarId": {
+            "type": "string"
+          },
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "integer"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string"
+          },
+          "governanceStatus": {
+            "type": "string"
+          },
+          "isAllDay": {
+            "type": "boolean"
+          },
+          "location": {
+            "type": "string"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "cancelled"
+            ]
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actorKind",
+          "durationMinutes",
+          "eventId",
+          "scheduledAt",
+          "status",
+          "title",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "propose_schedule_change",
+      "title": "予定変更を提案する",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "propose-schedule-change",
+      "input": {
+        "type": "object",
+        "properties": {
+          "actorKind": {
+            "type": "string",
+            "enum": [
+              "human",
+              "agent"
+            ]
+          },
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "pending"
+            ]
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string"
+          },
+          "governanceStatus": {
+            "type": "string"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "proposalId": {
+            "type": "string"
+          },
+          "proposedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actorKind",
+          "decision",
+          "eventId",
+          "proposalId",
+          "proposedAt",
+          "summary"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "confirm_schedule_proposal",
+      "title": "予定提案を確定する",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "confirm-schedule-proposal",
+      "input": {
+        "type": "object",
+        "properties": {
+          "actorKind": {
+            "type": "string",
+            "enum": [
+              "human"
+            ]
+          },
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "rejected"
+            ]
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string"
+          },
+          "governanceStatus": {
+            "type": "string"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "proposalId": {
+            "type": "string"
+          },
+          "proposedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actorKind",
+          "decision",
+          "eventId",
+          "proposalId",
+          "proposedAt",
+          "summary"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_reminder_rule",
+      "title": "リマインダーを設定する",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "set-reminder-rule",
+      "input": {
+        "type": "object",
+        "properties": {
+          "actorKind": {
+            "type": "string",
+            "enum": [
+              "human",
+              "agent"
+            ]
+          },
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string"
+          },
+          "governanceStatus": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "leadMinutes": {
+            "type": "integer"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "ruleId": {
+            "type": "string"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actorKind",
+          "enabled",
+          "eventId",
+          "label",
+          "leadMinutes",
+          "ruleId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_calendar_attendee",
+      "title": "参加者を追加する",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "add-calendar-attendee",
+      "input": {
+        "type": "object",
+        "properties": {
+          "actorKind": {
+            "type": "string",
+            "enum": [
+              "human",
+              "agent"
+            ]
+          },
+          "attendeeId": {
+            "type": "string"
+          },
+          "attendeeLabel": {
+            "type": "string"
+          },
+          "attendeeRole": {
+            "type": "string",
+            "enum": [
+              "organizer",
+              "required",
+              "optional"
+            ]
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "self",
+              "owned-org",
+              "external-link",
+              "external-send"
+            ]
+          },
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "consentExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "consentRecordDigest": {
+            "type": "string"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string"
+          },
+          "governanceStatus": {
+            "type": "string"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "ownerConfirmed": {
+            "type": "boolean"
+          },
+          "personId": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "responseStatus": {
+            "type": "string",
+            "enum": [
+              "needs-action",
+              "accepted",
+              "tentative",
+              "declined"
+            ]
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actorKind",
+          "attendeeId",
+          "attendeeLabel",
+          "attendeeRole",
+          "audience",
+          "eventId",
+          "ownerConfirmed",
+          "personId",
+          "responseStatus"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "assign_calendar_resource",
+      "title": "設備を割り当てる",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "assign-calendar-resource",
+      "input": {
+        "type": "object",
+        "properties": {
+          "actorKind": {
+            "type": "string",
+            "enum": [
+              "human",
+              "agent"
+            ]
+          },
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "integer"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string"
+          },
+          "governanceStatus": {
+            "type": "string"
+          },
+          "isAvailable": {
+            "type": "boolean"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "resourceId": {
+            "type": "string"
+          },
+          "resourceName": {
+            "type": "string"
+          },
+          "resourceType": {
+            "type": "string",
+            "enum": [
+              "room",
+              "device",
+              "other"
+            ]
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actorKind",
+          "capacity",
+          "eventId",
+          "isAvailable",
+          "resourceId",
+          "resourceName",
+          "resourceType"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "check_event_overlap",
+      "title": "予定の重なりを確認する",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "check-event-overlap",
+      "input": {
+        "type": "object",
+        "properties": {
+          "actorKind": {
+            "type": "string",
+            "enum": [
+              "human",
+              "agent"
+            ]
+          },
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "checkId": {
+            "type": "string"
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string"
+          },
+          "governanceStatus": {
+            "type": "string"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "otherEventId": {
+            "type": "string"
+          },
+          "overlaps": {
+            "type": "boolean"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actorKind",
+          "checkId",
+          "checkedAt",
+          "eventId",
+          "otherEventId",
+          "overlaps"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_calendar",
+      "title": "カレンダーを作成する",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "create-calendar",
+      "input": {
+        "type": "object",
+        "properties": {
+          "calendarId": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "tomato",
+              "flamingo",
+              "tangerine",
+              "banana",
+              "sage",
+              "basil",
+              "peacock",
+              "blueberry",
+              "lavender",
+              "grape",
+              "graphite"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "executionMode": {
+            "type": "string"
+          },
+          "governanceStatus": {
+            "type": "string"
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "ownerHandle": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "calendarId",
+          "color",
+          "createdAt",
+          "displayName",
+          "isPrimary",
+          "ownerHandle",
+          "timeZone"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_calendar",
+      "title": "カレンダーを編集する",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar",
+      "input": {
+        "type": "object",
+        "properties": {
+          "color": {
+            "type": "string",
+            "enum": [
+              "tomato",
+              "flamingo",
+              "tangerine",
+              "banana",
+              "sage",
+              "basil",
+              "peacock",
+              "blueberry",
+              "lavender",
+              "grape",
+              "graphite"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "isVisible": {
+            "type": "boolean"
+          },
+          "objectToModifyParameter": {
+            "type": "object"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_calendar",
+      "title": "カレンダーを削除する",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "delete-calendar",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_calendar_event",
+      "title": "予定を変更する",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar-event",
+      "input": {
+        "type": "object",
+        "properties": {
+          "calendarId": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "integer"
+          },
+          "isAllDay": {
+            "type": "boolean"
+          },
+          "location": {
+            "type": "string"
+          },
+          "objectToModifyParameter": {
+            "type": "object"
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_event",
+      "title": "予定を削除する",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "delete-calendar-event",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_recurrence_rule",
+      "title": "繰り返しを設定する",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "set-recurrence-rule",
+      "input": {
+        "type": "object",
+        "properties": {
+          "byWeekday": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "yearly"
+            ]
+          },
+          "interval": {
+            "type": "integer"
+          },
+          "recurrenceId": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "createdAt",
+          "eventId",
+          "frequency",
+          "interval",
+          "recurrenceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_recurrence_rule",
+      "title": "繰り返しを変更する",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "update-recurrence-rule",
+      "input": {
+        "type": "object",
+        "properties": {
+          "byWeekday": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "excludedStarts": {
+            "type": "string"
+          },
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "yearly"
+            ]
+          },
+          "interval": {
+            "type": "integer"
+          },
+          "objectToModifyParameter": {
+            "type": "object"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_recurrence_rule",
+      "title": "繰り返しをやめる",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "delete-recurrence-rule",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "respond_to_invitation",
+      "title": "出欠を回答する",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "respond-to-invitation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "actorKind": {
+            "type": "string",
+            "enum": [
+              "human"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object"
+          },
+          "respondedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "responseStatus": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "tentative",
+              "declined"
+            ]
+          }
+        },
+        "required": [
+          "actorKind",
+          "objectToModifyParameter",
+          "respondedAt",
+          "responseStatus"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_calendar_attendee",
+      "title": "参加者を変更する",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar-attendee",
+      "input": {
+        "type": "object",
+        "properties": {
+          "actorKind": {
+            "type": "string",
+            "enum": [
+              "human",
+              "agent"
+            ]
+          },
+          "attendeeRole": {
+            "type": "string",
+            "enum": [
+              "required",
+              "optional"
+            ]
+          },
+          "objectToModifyParameter": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "actorKind",
+          "attendeeRole",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_calendar_attendee",
+      "title": "参加者を外す",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "remove-calendar-attendee",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "share_calendar",
+      "title": "カレンダーを共有する",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "share-calendar",
+      "input": {
+        "type": "object",
+        "properties": {
+          "accessRole": {
+            "type": "string",
+            "enum": [
+              "free-busy",
+              "reader",
+              "writer",
+              "owner"
+            ]
+          },
+          "actorKind": {
+            "type": "string",
+            "enum": [
+              "human",
+              "agent"
+            ]
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "self",
+              "owned-org",
+              "external-link",
+              "external-send"
+            ]
+          },
+          "calendarId": {
+            "type": "string"
+          },
+          "consentExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "consentRecordDigest": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "granteePersonId": {
+            "type": "string"
+          },
+          "ownerConfirmed": {
+            "type": "boolean"
+          },
+          "shareId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active"
+            ]
+          }
+        },
+        "required": [
+          "accessRole",
+          "actorKind",
+          "audience",
+          "calendarId",
+          "createdAt",
+          "granteePersonId",
+          "ownerConfirmed",
+          "shareId",
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_calendar_share",
+      "title": "共有権限を変更する",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar-share",
+      "input": {
+        "type": "object",
+        "properties": {
+          "accessRole": {
+            "type": "string",
+            "enum": [
+              "free-busy",
+              "reader",
+              "writer",
+              "owner"
+            ]
+          },
+          "actorKind": {
+            "type": "string",
+            "enum": [
+              "human",
+              "agent"
+            ]
+          },
+          "consentExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "consentRecordDigest": {
+            "type": "string"
+          },
+          "objectToModifyParameter": {
+            "type": "object"
+          },
+          "ownerConfirmed": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "accessRole",
+          "actorKind",
+          "objectToModifyParameter",
+          "ownerConfirmed",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "revoke_calendar_share",
+      "title": "共有をやめる",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "revoke-calendar-share",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToModifyParameter": {
+            "type": "object"
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "revoked"
+            ]
+          }
+        },
+        "required": [
+          "objectToModifyParameter",
+          "revokedAt",
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_calendar_share",
+      "title": "共有記録を削除する",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "delete-calendar-share",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "withdraw_schedule_proposal",
+      "title": "予定変更案を取り下げる",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "withdraw-schedule-proposal",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_reminder_rule",
+      "title": "リマインダーを削除する",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "delete-reminder-rule",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_calendar_resource",
+      "title": "設備を変更する",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar-resource",
+      "input": {
+        "type": "object",
+        "properties": {
+          "actorKind": {
+            "type": "string",
+            "enum": [
+              "human",
+              "agent"
+            ]
+          },
+          "capacity": {
+            "type": "integer"
+          },
+          "isAvailable": {
+            "type": "boolean"
+          },
+          "objectToModifyParameter": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "actorKind",
+          "objectToModifyParameter"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "release_calendar_resource",
+      "title": "設備を解放する",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "release-calendar-resource",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_overlap_check",
+      "title": "重なり確認を削除する",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "delete-overlap-check",
+      "input": {
+        "type": "object",
+        "properties": {
+          "objectToDeleteParameter": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "objectToDeleteParameter"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "screenTools": [
+    {
+      "name": "get_state",
+      "title": "Yotei の画面が状態を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "sourceKind": "screen",
+      "sourceApiName": "get_state",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "put_state",
+      "title": "Yotei の画面が状態を保存する",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "sourceKind": "screen",
+      "sourceApiName": "put_state",
+      "input": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "data": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "mcpTools": [
+    {
+      "toolName": "yotei_list_events",
+      "operationId": "list_events",
+      "sourceKind": "object",
+      "sourceApiName": "CalendarEvent",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_schedule_proposal_list",
+      "operationId": "schedule_proposal_list",
+      "sourceKind": "object",
+      "sourceApiName": "ScheduleProposal",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_reminder_rule_list",
+      "operationId": "reminder_rule_list",
+      "sourceKind": "object",
+      "sourceApiName": "ReminderRule",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_calendar_attendee_list",
+      "operationId": "calendar_attendee_list",
+      "sourceKind": "object",
+      "sourceApiName": "CalendarAttendee",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_calendar_resource_list",
+      "operationId": "calendar_resource_list",
+      "sourceKind": "object",
+      "sourceApiName": "CalendarResource",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_overlap_check_list",
+      "operationId": "overlap_check_list",
+      "sourceKind": "object",
+      "sourceApiName": "OverlapCheck",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_calendar_list",
+      "operationId": "calendar_list",
+      "sourceKind": "object",
+      "sourceApiName": "Calendar",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_recurrence_rule_list",
+      "operationId": "recurrence_rule_list",
+      "sourceKind": "object",
+      "sourceApiName": "RecurrenceRule",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_calendar_share_list",
+      "operationId": "calendar_share_list",
+      "sourceKind": "object",
+      "sourceApiName": "CalendarShare",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_run_events_in_range",
+      "operationId": "run_events_in_range",
+      "sourceKind": "function",
+      "sourceApiName": "eventsInRange",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_run_free_busy",
+      "operationId": "run_free_busy",
+      "sourceKind": "function",
+      "sourceApiName": "freeBusy",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_run_conflicts",
+      "operationId": "run_conflicts",
+      "sourceKind": "function",
+      "sourceApiName": "conflicts",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_run_pending_invitations",
+      "operationId": "run_pending_invitations",
+      "sourceKind": "function",
+      "sourceApiName": "pendingInvitations",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_run_calendar_list",
+      "operationId": "run_calendar_list",
+      "sourceKind": "function",
+      "sourceApiName": "calendarList",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_add_event",
+      "operationId": "add_event",
+      "sourceKind": "action",
+      "sourceApiName": "save-calendar-event",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_propose_schedule_change",
+      "operationId": "propose_schedule_change",
+      "sourceKind": "action",
+      "sourceApiName": "propose-schedule-change",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_confirm_schedule_proposal",
+      "operationId": "confirm_schedule_proposal",
+      "sourceKind": "action",
+      "sourceApiName": "confirm-schedule-proposal",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_set_reminder_rule",
+      "operationId": "set_reminder_rule",
+      "sourceKind": "action",
+      "sourceApiName": "set-reminder-rule",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_add_calendar_attendee",
+      "operationId": "add_calendar_attendee",
+      "sourceKind": "action",
+      "sourceApiName": "add-calendar-attendee",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_assign_calendar_resource",
+      "operationId": "assign_calendar_resource",
+      "sourceKind": "action",
+      "sourceApiName": "assign-calendar-resource",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_check_event_overlap",
+      "operationId": "check_event_overlap",
+      "sourceKind": "action",
+      "sourceApiName": "check-event-overlap",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_create_calendar",
+      "operationId": "create_calendar",
+      "sourceKind": "action",
+      "sourceApiName": "create-calendar",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_update_calendar",
+      "operationId": "update_calendar",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_delete_calendar",
+      "operationId": "delete_calendar",
+      "sourceKind": "action",
+      "sourceApiName": "delete-calendar",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_update_calendar_event",
+      "operationId": "update_calendar_event",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar-event",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_delete_event",
+      "operationId": "delete_event",
+      "sourceKind": "action",
+      "sourceApiName": "delete-calendar-event",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_set_recurrence_rule",
+      "operationId": "set_recurrence_rule",
+      "sourceKind": "action",
+      "sourceApiName": "set-recurrence-rule",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_update_recurrence_rule",
+      "operationId": "update_recurrence_rule",
+      "sourceKind": "action",
+      "sourceApiName": "update-recurrence-rule",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_delete_recurrence_rule",
+      "operationId": "delete_recurrence_rule",
+      "sourceKind": "action",
+      "sourceApiName": "delete-recurrence-rule",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_respond_to_invitation",
+      "operationId": "respond_to_invitation",
+      "sourceKind": "action",
+      "sourceApiName": "respond-to-invitation",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_update_calendar_attendee",
+      "operationId": "update_calendar_attendee",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar-attendee",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_remove_calendar_attendee",
+      "operationId": "remove_calendar_attendee",
+      "sourceKind": "action",
+      "sourceApiName": "remove-calendar-attendee",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_share_calendar",
+      "operationId": "share_calendar",
+      "sourceKind": "action",
+      "sourceApiName": "share-calendar",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_update_calendar_share",
+      "operationId": "update_calendar_share",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar-share",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_revoke_calendar_share",
+      "operationId": "revoke_calendar_share",
+      "sourceKind": "action",
+      "sourceApiName": "revoke-calendar-share",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_delete_calendar_share",
+      "operationId": "delete_calendar_share",
+      "sourceKind": "action",
+      "sourceApiName": "delete-calendar-share",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_withdraw_schedule_proposal",
+      "operationId": "withdraw_schedule_proposal",
+      "sourceKind": "action",
+      "sourceApiName": "withdraw-schedule-proposal",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_delete_reminder_rule",
+      "operationId": "delete_reminder_rule",
+      "sourceKind": "action",
+      "sourceApiName": "delete-reminder-rule",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_update_calendar_resource",
+      "operationId": "update_calendar_resource",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar-resource",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_release_calendar_resource",
+      "operationId": "release_calendar_resource",
+      "sourceKind": "action",
+      "sourceApiName": "release-calendar-resource",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    },
+    {
+      "toolName": "yotei_delete_overlap_check",
+      "operationId": "delete_overlap_check",
+      "sourceKind": "action",
+      "sourceApiName": "delete-overlap-check",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.yotei/app"
+    }
+  ],
+  "agUiMappings": [
+    {
+      "operationId": "list_events",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "CalendarEvent",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "CalendarEvent",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "schedule_proposal_list",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "ScheduleProposal",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "ScheduleProposal",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "reminder_rule_list",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "ReminderRule",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "ReminderRule",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "calendar_attendee_list",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "CalendarAttendee",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "CalendarAttendee",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "calendar_resource_list",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "CalendarResource",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "CalendarResource",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "overlap_check_list",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "OverlapCheck",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "OverlapCheck",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "calendar_list",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "Calendar",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "Calendar",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "recurrence_rule_list",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "RecurrenceRule",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "RecurrenceRule",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "calendar_share_list",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "CalendarShare",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "CalendarShare",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "run_events_in_range",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "eventsInRange",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "eventsInRange",
+      "direction": "output",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "run_free_busy",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "freeBusy",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "freeBusy",
+      "direction": "output",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "run_conflicts",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "conflicts",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "conflicts",
+      "direction": "output",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "run_pending_invitations",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "pendingInvitations",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "pendingInvitations",
+      "direction": "output",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "run_calendar_list",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "calendarList",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "calendarList",
+      "direction": "output",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "add_event",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_add_event",
+      "sourceKind": "action",
+      "sourceApiName": "save-calendar-event",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "propose_schedule_change",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_propose_schedule_change",
+      "sourceKind": "action",
+      "sourceApiName": "propose-schedule-change",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "confirm_schedule_proposal",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_confirm_schedule_proposal",
+      "sourceKind": "action",
+      "sourceApiName": "confirm-schedule-proposal",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "set_reminder_rule",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_set_reminder_rule",
+      "sourceKind": "action",
+      "sourceApiName": "set-reminder-rule",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "add_calendar_attendee",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_add_calendar_attendee",
+      "sourceKind": "action",
+      "sourceApiName": "add-calendar-attendee",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "assign_calendar_resource",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_assign_calendar_resource",
+      "sourceKind": "action",
+      "sourceApiName": "assign-calendar-resource",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "check_event_overlap",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_check_event_overlap",
+      "sourceKind": "action",
+      "sourceApiName": "check-event-overlap",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_calendar",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_create_calendar",
+      "sourceKind": "action",
+      "sourceApiName": "create-calendar",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "update_calendar",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_update_calendar",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "delete_calendar",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_delete_calendar",
+      "sourceKind": "action",
+      "sourceApiName": "delete-calendar",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "update_calendar_event",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_update_calendar_event",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar-event",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "delete_event",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_delete_event",
+      "sourceKind": "action",
+      "sourceApiName": "delete-calendar-event",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "set_recurrence_rule",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_set_recurrence_rule",
+      "sourceKind": "action",
+      "sourceApiName": "set-recurrence-rule",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "update_recurrence_rule",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_update_recurrence_rule",
+      "sourceKind": "action",
+      "sourceApiName": "update-recurrence-rule",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "delete_recurrence_rule",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_delete_recurrence_rule",
+      "sourceKind": "action",
+      "sourceApiName": "delete-recurrence-rule",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "respond_to_invitation",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_respond_to_invitation",
+      "sourceKind": "action",
+      "sourceApiName": "respond-to-invitation",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "update_calendar_attendee",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_update_calendar_attendee",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar-attendee",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "remove_calendar_attendee",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_remove_calendar_attendee",
+      "sourceKind": "action",
+      "sourceApiName": "remove-calendar-attendee",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "share_calendar",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_share_calendar",
+      "sourceKind": "action",
+      "sourceApiName": "share-calendar",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "update_calendar_share",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_update_calendar_share",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar-share",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "revoke_calendar_share",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_revoke_calendar_share",
+      "sourceKind": "action",
+      "sourceApiName": "revoke-calendar-share",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "delete_calendar_share",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_delete_calendar_share",
+      "sourceKind": "action",
+      "sourceApiName": "delete-calendar-share",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "withdraw_schedule_proposal",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_withdraw_schedule_proposal",
+      "sourceKind": "action",
+      "sourceApiName": "withdraw-schedule-proposal",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "delete_reminder_rule",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_delete_reminder_rule",
+      "sourceKind": "action",
+      "sourceApiName": "delete-reminder-rule",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "update_calendar_resource",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_update_calendar_resource",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar-resource",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "release_calendar_resource",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_release_calendar_resource",
+      "sourceKind": "action",
+      "sourceApiName": "release-calendar-resource",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "delete_overlap_check",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "yotei_delete_overlap_check",
+      "sourceKind": "action",
+      "sourceApiName": "delete-overlap-check",
+      "direction": "action",
+      "mappingStatus": "implemented"
+    }
+  ],
+  "a2UiMappings": [
+    {
+      "operationId": "list_events",
+      "surfaceId": "yotei-calendarevent",
+      "componentType": "List",
+      "dataField": "CalendarEvent",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "CalendarEvent",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "schedule_proposal_list",
+      "surfaceId": "yotei-scheduleproposal",
+      "componentType": "List",
+      "dataField": "ScheduleProposal",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "ScheduleProposal",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "reminder_rule_list",
+      "surfaceId": "yotei-reminderrule",
+      "componentType": "List",
+      "dataField": "ReminderRule",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "ReminderRule",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "calendar_attendee_list",
+      "surfaceId": "yotei-calendarattendee",
+      "componentType": "List",
+      "dataField": "CalendarAttendee",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "CalendarAttendee",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "calendar_resource_list",
+      "surfaceId": "yotei-calendarresource",
+      "componentType": "List",
+      "dataField": "CalendarResource",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "CalendarResource",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "overlap_check_list",
+      "surfaceId": "yotei-overlapcheck",
+      "componentType": "List",
+      "dataField": "OverlapCheck",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "OverlapCheck",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "calendar_list",
+      "surfaceId": "yotei-calendar",
+      "componentType": "List",
+      "dataField": "Calendar",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "Calendar",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "recurrence_rule_list",
+      "surfaceId": "yotei-recurrencerule",
+      "componentType": "List",
+      "dataField": "RecurrenceRule",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "RecurrenceRule",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "calendar_share_list",
+      "surfaceId": "yotei-calendarshare",
+      "componentType": "List",
+      "dataField": "CalendarShare",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "CalendarShare",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "run_events_in_range",
+      "surfaceId": "yotei-functions",
+      "componentType": "Text",
+      "dataField": "eventsInRange",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "eventsInRange",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "run_free_busy",
+      "surfaceId": "yotei-functions",
+      "componentType": "Text",
+      "dataField": "freeBusy",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "freeBusy",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "run_conflicts",
+      "surfaceId": "yotei-functions",
+      "componentType": "Text",
+      "dataField": "conflicts",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "conflicts",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "run_pending_invitations",
+      "surfaceId": "yotei-functions",
+      "componentType": "Text",
+      "dataField": "pendingInvitations",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "pendingInvitations",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "run_calendar_list",
+      "surfaceId": "yotei-functions",
+      "componentType": "Text",
+      "dataField": "calendarList",
+      "actionName": "",
+      "sourceKind": "function",
+      "sourceApiName": "calendarList",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "add_event",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "add_event",
+      "actionName": "yotei_add_event",
+      "sourceKind": "action",
+      "sourceApiName": "save-calendar-event",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "propose_schedule_change",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "propose_schedule_change",
+      "actionName": "yotei_propose_schedule_change",
+      "sourceKind": "action",
+      "sourceApiName": "propose-schedule-change",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "confirm_schedule_proposal",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "confirm_schedule_proposal",
+      "actionName": "yotei_confirm_schedule_proposal",
+      "sourceKind": "action",
+      "sourceApiName": "confirm-schedule-proposal",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "set_reminder_rule",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "set_reminder_rule",
+      "actionName": "yotei_set_reminder_rule",
+      "sourceKind": "action",
+      "sourceApiName": "set-reminder-rule",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "add_calendar_attendee",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "add_calendar_attendee",
+      "actionName": "yotei_add_calendar_attendee",
+      "sourceKind": "action",
+      "sourceApiName": "add-calendar-attendee",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "assign_calendar_resource",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "assign_calendar_resource",
+      "actionName": "yotei_assign_calendar_resource",
+      "sourceKind": "action",
+      "sourceApiName": "assign-calendar-resource",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "check_event_overlap",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "check_event_overlap",
+      "actionName": "yotei_check_event_overlap",
+      "sourceKind": "action",
+      "sourceApiName": "check-event-overlap",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_calendar",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "create_calendar",
+      "actionName": "yotei_create_calendar",
+      "sourceKind": "action",
+      "sourceApiName": "create-calendar",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "update_calendar",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "update_calendar",
+      "actionName": "yotei_update_calendar",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "delete_calendar",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "delete_calendar",
+      "actionName": "yotei_delete_calendar",
+      "sourceKind": "action",
+      "sourceApiName": "delete-calendar",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "update_calendar_event",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "update_calendar_event",
+      "actionName": "yotei_update_calendar_event",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar-event",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "delete_event",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "delete_event",
+      "actionName": "yotei_delete_event",
+      "sourceKind": "action",
+      "sourceApiName": "delete-calendar-event",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "set_recurrence_rule",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "set_recurrence_rule",
+      "actionName": "yotei_set_recurrence_rule",
+      "sourceKind": "action",
+      "sourceApiName": "set-recurrence-rule",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "update_recurrence_rule",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "update_recurrence_rule",
+      "actionName": "yotei_update_recurrence_rule",
+      "sourceKind": "action",
+      "sourceApiName": "update-recurrence-rule",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "delete_recurrence_rule",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "delete_recurrence_rule",
+      "actionName": "yotei_delete_recurrence_rule",
+      "sourceKind": "action",
+      "sourceApiName": "delete-recurrence-rule",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "respond_to_invitation",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "respond_to_invitation",
+      "actionName": "yotei_respond_to_invitation",
+      "sourceKind": "action",
+      "sourceApiName": "respond-to-invitation",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "update_calendar_attendee",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "update_calendar_attendee",
+      "actionName": "yotei_update_calendar_attendee",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar-attendee",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "remove_calendar_attendee",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "remove_calendar_attendee",
+      "actionName": "yotei_remove_calendar_attendee",
+      "sourceKind": "action",
+      "sourceApiName": "remove-calendar-attendee",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "share_calendar",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "share_calendar",
+      "actionName": "yotei_share_calendar",
+      "sourceKind": "action",
+      "sourceApiName": "share-calendar",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "update_calendar_share",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "update_calendar_share",
+      "actionName": "yotei_update_calendar_share",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar-share",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "revoke_calendar_share",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "revoke_calendar_share",
+      "actionName": "yotei_revoke_calendar_share",
+      "sourceKind": "action",
+      "sourceApiName": "revoke-calendar-share",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "delete_calendar_share",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "delete_calendar_share",
+      "actionName": "yotei_delete_calendar_share",
+      "sourceKind": "action",
+      "sourceApiName": "delete-calendar-share",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "withdraw_schedule_proposal",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "withdraw_schedule_proposal",
+      "actionName": "yotei_withdraw_schedule_proposal",
+      "sourceKind": "action",
+      "sourceApiName": "withdraw-schedule-proposal",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "delete_reminder_rule",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "delete_reminder_rule",
+      "actionName": "yotei_delete_reminder_rule",
+      "sourceKind": "action",
+      "sourceApiName": "delete-reminder-rule",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "update_calendar_resource",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "update_calendar_resource",
+      "actionName": "yotei_update_calendar_resource",
+      "sourceKind": "action",
+      "sourceApiName": "update-calendar-resource",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "release_calendar_resource",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "release_calendar_resource",
+      "actionName": "yotei_release_calendar_resource",
+      "sourceKind": "action",
+      "sourceApiName": "release-calendar-resource",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "delete_overlap_check",
+      "surfaceId": "yotei-actions",
+      "componentType": "Button",
+      "dataField": "delete_overlap_check",
+      "actionName": "yotei_delete_overlap_check",
+      "sourceKind": "action",
+      "sourceApiName": "delete-overlap-check",
+      "mappingStatus": "implemented"
+    }
+  ],
+  "catalog": {
+    "source": "osdk/ontology.json",
+    "metadataSource": "osdk/ontology-metadata.json",
+    "objects": [
+      "CalendarEvent",
+      "ScheduleProposal",
+      "ReminderRule",
+      "CalendarAttendee",
+      "CalendarResource",
+      "OverlapCheck",
+      "Calendar",
+      "RecurrenceRule",
+      "CalendarShare"
+    ],
+    "actions": [
+      "save-calendar-event",
+      "propose-schedule-change",
+      "confirm-schedule-proposal",
+      "set-reminder-rule",
+      "add-calendar-attendee",
+      "assign-calendar-resource",
+      "check-event-overlap",
+      "create-calendar",
+      "update-calendar",
+      "delete-calendar",
+      "update-calendar-event",
+      "delete-calendar-event",
+      "set-recurrence-rule",
+      "update-recurrence-rule",
+      "delete-recurrence-rule",
+      "respond-to-invitation",
+      "update-calendar-attendee",
+      "remove-calendar-attendee",
+      "share-calendar",
+      "update-calendar-share",
+      "revoke-calendar-share",
+      "delete-calendar-share",
+      "withdraw-schedule-proposal",
+      "delete-reminder-rule",
+      "update-calendar-resource",
+      "release-calendar-resource",
+      "delete-overlap-check"
+    ],
+    "functions": [
+      "eventsInRange",
+      "freeBusy",
+      "conflicts",
+      "pendingInvitations",
+      "calendarList"
+    ],
+    "toolCount": 43,
+    "ontologyToolCount": 41,
+    "screenToolCount": 2
+  }
+}

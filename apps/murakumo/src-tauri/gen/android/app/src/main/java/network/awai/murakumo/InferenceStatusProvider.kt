@@ -25,6 +25,11 @@ class InferenceStatusProvider:ContentProvider(){
  override fun call(method:String,arg:String?,extras:Bundle?):Bundle {
   val c=context!!;val self=Binder.getCallingUid()==android.os.Process.myUid();val pkg=callingPackage
   val net=!self&&Models.netCaller(c,pkg)
+  if(method=="manimani-readiness-v1"){
+   if(pkg!="network.itonami.app" || !Models.trustedCaller(c,pkg)) throw SecurityException("caller-denied")
+   if(arg!=null || extras!=null) throw IllegalArgumentException("unsupported-operation")
+   return Bundle().apply{putString("state",Models.manimaniReadiness(c))}
+  }
   if(method=="status"){
    if(!self&&!net&&!Models.trustedCaller(c,pkg))throw SecurityException("caller-denied")
    if(arg!=null||extras!=null)throw IllegalArgumentException("unsupported-operation")

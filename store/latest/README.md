@@ -4,7 +4,7 @@
 `https://raw.githubusercontent.com/network-awai/awai-os/main/store/latest/pointer-envelope.json`.
 
 - Format `itonami.store.latest.v1`: `{raw, signature}`. `raw` holds `sequence`, `issuedAt`, `expiresAt` and `pins`. The pins have the same shape as `android/online-pins.dev.json`: commit-pinned URLs, SHA-256 and byte ceilings for the catalog and for each APK.
-- Signed SHA256withRSA with a **pointer key** listed in the Store's key list (AWAI-3775): `keys-envelope.json`, signed by the development root `8707b4bb…` (see `store/keys/README.md`). From sequence 5 on, the development pointer key `c1587368…` (key list sequence 2); from sequence 4 on (key list sequence 1) the development pointer key `8250a122…`; sequences 1 to 3 were signed by the debug key `2507930b…`, which Stores built since the key list no longer trust. There is no production key yet. The key list was re-rooted at sequence 2 (2026-11-23, new root `8707b4bb…`): the sequence-4 pointer was still signed by the retired pointer key, so a Store trusting the new root refused it. Sequence 5 (2026-11-23) re-signs the pointer with the new pointer key and pins catalog r114; after merge, the pins revision is re-pointed at the merge head in a follow-up.
+- Signed SHA256withRSA with a **pointer key** listed in the Store's key list (AWAI-3775): `keys-envelope.json`, signed by the development root `90e7742d…` since key list sequence 3 (see `store/keys/README.md`). From sequence 6 on, the pointer key `14c0686c…` in the 21mbp host keychain (key list sequence 3, 2026-12-17). From sequence 5 on, the development pointer key `c1587368…` (key list sequence 2); from sequence 4 on (key list sequence 1) the development pointer key `8250a122…`; sequences 1 to 3 were signed by the debug key `2507930b…`, which Stores built since the key list no longer trust. There is no production key yet. The key list was re-rooted at sequence 2 (2026-11-23, new root `8707b4bb…`): the sequence-4 pointer was still signed by the retired pointer key, so a Store trusting the new root refused it. Sequence 5 (2026-11-23) re-signs the pointer with the new pointer key and pins catalog r114; after merge, the pins revision is re-pointed at the merge head in a follow-up.
 - The Store trusts it only after `LatestPointer.java` checks:
   - the signature against a pointer key in its key list (the bundled one, or a newer `keys-envelope.json` that verifies against the same root);
   - the schema;
@@ -16,7 +16,7 @@
 ## Publishing a new pointer
 
 1. Update `android/online-pins.dev.json` to the new catalog and APKs, or pass `--pins FILE`.
-2. Run `python3 android/publish-latest-pointer.py --sequence N`, with N above the published value. By default it signs with the development pointer key in `~/.android/awai-store-dev`, refuses a key that the published list does not list for the pointer role, and checks the signature with openssl. Since the sequence-2 re-root the key in that directory is the new pointer key listed there (`c1587368…`), so the next pointer published after the re-root is accepted by new-root Stores.
+2. On 21mbp, run `python3 android/publish-latest-pointer.py --sequence N`, with N above the published value. By default it signs with the pointer key in the host keychain (`awai-store-pointer-20261217`, key `14c0686c…`; the key never leaves the keychain). It refuses a key that the published list does not list for the pointer role, and checks the signature with openssl.
 3. Commit `store/latest/pointer-envelope.json` to `main`.
 
 A pointer lasts 30 days. **Re-sign it before it expires**; otherwise automatic updates stop.
@@ -26,9 +26,12 @@ Published:
 - sequence 2 (2026-11-21, catalog r108 at `89aeb54`, which declares the Torihiki operations). Expires 2026-12-21.
 - sequence 3 (2026-11-21, catalog r109, which adds Shirohan 白版). Expires 2026-12-21.
 - sequence 4 (2026-11-22, catalog r110 at `60c5e04`, signed by the development catalog key). First pointer signed by the development pointer key of the key list. Expires 2026-12-22.
+- sequence 6 (2026-12-17, catalog r115 at `2590326a`; first pointer under key list sequence 3, signed by the keychain pointer key `14c0686c…`). r115 adds `network.awai.yotei`, `network.awai.hozon` and the handover builds under `network.itonami.yotei` and `network.awai.drive`; 20 apps pinned. Expires 2027-01-15. Stores built before key list sequence 3 refuse it until re-set up (`docs/otehon/store-rekey-device-resetup-20261217.md`).
 - sequence 5 (2026-11-23, catalog r114; first catalog and pointer under key list sequence 2, signed by the new development catalog `73e8cf0d…` and pointer `c1587368…` keys). Carries forward the 17 apps pinned since r112/r113 unchanged. Expires 2026-12-23. The pins revision names the r114 artifacts commit; after the squash merge it is re-pointed at the merge head in a follow-up (same as #474), then the pointer is re-signed once more if the merge owner republishes.
 
 ## Key list
+
+Since 2026-12-17 the published list is sequence 3 under root `90e7742d…` (keychain-held keys, `store/keys/README.md`). A Store that pins the sequence-2 root `8707b4bb…` refuses it (`keys-signature`) and stays on its bundled sequence-2 list until it is re-set up (`docs/otehon/store-rekey-device-resetup-20261217.md`).
 
 `keys-envelope.json` (`{raw, signature}`) is the root-signed list of catalog and pointer keys, read by the Store
 from `https://raw.githubusercontent.com/network-awai/awai-os/main/store/latest/keys-envelope.json` before the

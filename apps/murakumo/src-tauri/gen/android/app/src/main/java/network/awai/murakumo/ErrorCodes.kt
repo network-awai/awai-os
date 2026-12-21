@@ -5,7 +5,7 @@ package network.awai.murakumo
  * A refusal is one of these fixed codes. An exception's own message is never passed on: it is
  * compared with this list and, unless it equals one of the codes, replaced by the caller's fallback.
  * Prompts, outputs, file paths and exception messages therefore cannot leave through an error.
- * test/phi-path.test.mjs checks that every code thrown in Kotlin, Java and the JNI engines is listed.
+ * test/phi-path.test.mts checks that every code thrown in Kotlin, Java and the JNI engines is listed.
  */
 internal object ErrorCodes {
  val ALL:Set<String> = setOf(
@@ -19,7 +19,8 @@ internal object ErrorCodes {
   // image engine (native/image/image.cpp, ImageModels.kt)
   "release-text-model-required","image-model-missing","image-engine-unavailable","image-model-digest-mismatch","image-options-rejected",
   "image-model-load-failed","image-generation-failed","invalid-image-output","image-encode-failed","image-size-limit","duplicate-image-id","generated-cleanup-failed",
-  // generic fallbacks
+  // generic fallbacks and in-VM Binder broker
+  "broker-unavailable","broker-consent-required","broker-session-expired","model-not-allowed","runtime-unavailable",
   "inference-failed","inference-unavailable")
 
  /** A fixed code for [e]: the listed code its message equals, otherwise [fallback]. Never the message itself. */

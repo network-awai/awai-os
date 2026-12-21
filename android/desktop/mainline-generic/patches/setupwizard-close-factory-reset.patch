@@ -1,0 +1,81 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 79f47ed..c39ea69 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -29,6 +29,7 @@
+     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+     <uses-permission android:name="lineageos.permission.HARDWARE_ABSTRACTION_ACCESS" />
+     <uses-permission android:name="android.permission.BACKUP" />
++    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+     <uses-permission android:name="android.permission.NETWORK_SETTINGS" />
+     <uses-permission android:name="lineageos.permission.FINISH_SETUP" />
+     <uses-permission android:name="lineageos.permission.WRITE_SETTINGS" />
+@@ -316,6 +317,17 @@
+             </intent-filter>
+         </activity>
+ 
++        <!-- Awai OS (AWAI-4308). Own process: SetupWizardApp locks the status bar in the main one. -->
++        <receiver
++            android:name=".receiver.FactoryResetReceiver"
++            android:process=":reset"
++            android:directBootAware="true"
++            android:exported="false">
++            <intent-filter>
++                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
++            </intent-filter>
++        </receiver>
++
+         <receiver
+             android:name=".receiver.PartnerReceiver"
+             android:exported="true">
+diff --git a/app/src/main/java/org/lineageos/setupwizard/SetupWizardApp.kt b/app/src/main/java/org/lineageos/setupwizard/SetupWizardApp.kt
+index 95056e1..65cbe29 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/SetupWizardApp.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/SetupWizardApp.kt
+@@ -55,6 +55,10 @@ class SetupWizardApp : Application() {
+         if (LOGV) {
+             Log.v(TAG, "onCreate()")
+         }
++        // Awai OS: FactoryResetReceiver's process starts with the PC and must not change setup state.
++        if (Application.getProcessName() != packageName) {
++            return
++        }
+         statusBarManager = SetupWizardUtils.disableStatusBar(this)
+         handler.postDelayed(radioTimeoutRunnable, RADIO_READY_TIMEOUT.toLong())
+         if (SetupWizardUtils.hasGMS(this)) {
+diff --git a/app/src/main/java/org/lineageos/setupwizard/receiver/FactoryResetReceiver.kt b/app/src/main/java/org/lineageos/setupwizard/receiver/FactoryResetReceiver.kt
+new file mode 100644
+index 0000000..9f512a5
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/setupwizard/receiver/FactoryResetReceiver.kt
+@@ -0,0 +1,30 @@
++/*
++ * SPDX-FileCopyrightText: Awai OS
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.setupwizard.receiver
++
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++import android.os.Build
++import android.os.UserManager
++
++/**
++ * Refuses a factory reset on the Awai PC, because it stops the PC from starting (AWAI-4308). Android
++ * keeps the restriction, so a build that can erase its data must set it to false, not only drop this.
++ */
++class FactoryResetReceiver : BroadcastReceiver() {
++    override fun onReceive(context: Context, intent: Intent) {
++        if (
++            Build.DEVICE != "Generic_x86_64" ||
++                intent.action != Intent.ACTION_LOCKED_BOOT_COMPLETED
++        ) {
++            return
++        }
++        context
++            .getSystemService(UserManager::class.java)
++            .setUserRestriction(UserManager.DISALLOW_FACTORY_RESET, true)
++    }
++}

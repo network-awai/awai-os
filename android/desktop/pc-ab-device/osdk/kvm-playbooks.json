@@ -1,0 +1,414 @@
+{
+  "schema": "awai.osdk.kvm-playbooks.v1",
+  "issueKey": "AWAI-4381",
+  "kvm": "GL.iNet KVM (PiKVM API), mouse output usb_rel",
+  "frame": {
+    "width": 1920,
+    "height": 1080,
+    "note": "Coordinates are video-frame pixels. One relative mouse count moved about one frame pixel on 609cbf (2026-12-09). Every move starts from a park in the top-left corner."
+  },
+  "rules": [
+    "Run only in the owner's logged-in KVM tab; never type the KVM password.",
+    "Stop at every checkpoint, take a frame, and continue only when every expected text is on screen. A mismatch stops the run and is recorded as a UDE in toc-unit-readback.json.",
+    "A secret step names a secret (for example test-pin); its value is passed at run time, never written here, in a log or in the OSDK.",
+    "No playbook presses アカウントを連携 or answers a new security prompt; unit-debug-owner-gate applies."
+  ],
+  "playbooks": [
+    {
+      "id": "probe-alive",
+      "purpose": "Tell a screensaver from a hung UI before calling the unit hung (the 2026-12-09 misread)",
+      "verifiedOn": "609cbf RC 126 (1796450126), 2026-12-09 (path walked by hand; coordinates read from frames, not yet replayed from compile output)",
+      "steps": [
+        {
+          "op": "checkpoint",
+          "name": "before",
+          "expect": [],
+          "note": "Take a frame."
+        },
+        {
+          "op": "key",
+          "key": "ShiftLeft"
+        },
+        {
+          "op": "wait",
+          "ms": 1500
+        },
+        {
+          "op": "checkpoint",
+          "name": "after-shift",
+          "expect": [],
+          "note": "If the frame changed, the UI is alive. If not, try Meta+I next; only then call it hung."
+        },
+        {
+          "op": "combo",
+          "keys": [
+            "MetaLeft",
+            "KeyI"
+          ]
+        },
+        {
+          "op": "wait",
+          "ms": 3000
+        },
+        {
+          "op": "checkpoint",
+          "name": "after-meta-i",
+          "expect": [],
+          "note": "A first-run screen blocks Meta shortcuts: an unchanged frame on the AwaiHome welcome is not a hang."
+        }
+      ],
+      "replayed": false
+    },
+    {
+      "id": "awaihome-open-android-settings",
+      "purpose": "From the AwaiHome home screen to Android Settings",
+      "verifiedOn": "609cbf RC 126 (1796450126), 2026-12-09 (path walked by hand; coordinates read from frames, not yet replayed from compile output)",
+      "steps": [
+        {
+          "op": "checkpoint",
+          "name": "home",
+          "expect": [
+            "エージェント",
+            "アプリ"
+          ]
+        },
+        {
+          "op": "key",
+          "key": "Tab",
+          "repeat": 17,
+          "note": "4 Tabs reach the first app tile, 13 more reach 設定"
+        },
+        {
+          "op": "checkpoint",
+          "name": "settings-tile-focused",
+          "expect": [
+            "設定"
+          ]
+        },
+        {
+          "op": "key",
+          "key": "Enter"
+        },
+        {
+          "op": "wait",
+          "ms": 3500
+        },
+        {
+          "op": "checkpoint",
+          "name": "awai-appearance",
+          "expect": [
+            "Awai の外観",
+            "Android の設定を開く"
+          ]
+        },
+        {
+          "op": "key",
+          "key": "Tab",
+          "repeat": 6,
+          "note": "No focus ring is drawn on this page (accessibility defect); 6 Tabs reach Android の設定を開く"
+        },
+        {
+          "op": "key",
+          "key": "Enter"
+        },
+        {
+          "op": "wait",
+          "ms": 3500
+        },
+        {
+          "op": "checkpoint",
+          "name": "android-settings",
+          "expect": [
+            "設定を検索",
+            "ネットワークとインターネット"
+          ]
+        }
+      ],
+      "replayed": false
+    },
+    {
+      "id": "settings-open-wireless-debugging",
+      "purpose": "From Android Settings to System > Developer options > Wireless debugging (shows IP and port)",
+      "verifiedOn": "609cbf RC 126 (1796450126), 2026-12-09 (path walked by hand; coordinates read from frames, not yet replayed from compile output)",
+      "steps": [
+        {
+          "op": "checkpoint",
+          "name": "android-settings",
+          "expect": [
+            "設定を検索"
+          ]
+        },
+        {
+          "op": "park"
+        },
+        {
+          "op": "move",
+          "x": 300,
+          "y": 600
+        },
+        {
+          "op": "wheel",
+          "dy": -5,
+          "repeat": 10,
+          "note": "Scroll the left list to its end, a known state"
+        },
+        {
+          "op": "move",
+          "x": 225,
+          "y": 380
+        },
+        {
+          "op": "click"
+        },
+        {
+          "op": "wait",
+          "ms": 2500
+        },
+        {
+          "op": "checkpoint",
+          "name": "system",
+          "expect": [
+            "システム",
+            "システムアップデート"
+          ]
+        },
+        {
+          "op": "move",
+          "x": 1300,
+          "y": 700
+        },
+        {
+          "op": "wheel",
+          "dy": -5,
+          "repeat": 10
+        },
+        {
+          "op": "checkpoint",
+          "name": "system-scrolled",
+          "expect": [
+            "エージェントのアクセス",
+            "開発者向けオプション"
+          ]
+        },
+        {
+          "op": "move",
+          "x": 900,
+          "y": 855
+        },
+        {
+          "op": "click"
+        },
+        {
+          "op": "wait",
+          "ms": 2500
+        },
+        {
+          "op": "checkpoint",
+          "name": "developer-options",
+          "expect": [
+            "開発者向けオプションを使用"
+          ]
+        },
+        {
+          "op": "wheel",
+          "dy": -5,
+          "repeat": 3
+        },
+        {
+          "op": "checkpoint",
+          "name": "debug-section",
+          "expect": [
+            "USB デバッグ",
+            "ワイヤレス デバッグ"
+          ]
+        },
+        {
+          "op": "move",
+          "x": 790,
+          "y": 440
+        },
+        {
+          "op": "click"
+        },
+        {
+          "op": "wait",
+          "ms": 2500
+        },
+        {
+          "op": "checkpoint",
+          "name": "wireless-debugging",
+          "expect": [
+            "ワイヤレス デバッグを使用",
+            "IP アドレスとポート"
+          ],
+          "note": "利用不可 (Wi-Fi が切断されています) means no Wi-Fi: wireless debugging has no endpoint"
+        }
+      ],
+      "replayed": false
+    },
+    {
+      "id": "settings-open-screen-lock",
+      "purpose": "From Android Settings to 新しい画面ロックを選択 (needs the current test PIN)",
+      "verifiedOn": "609cbf RC 126 (1796450126), 2026-12-09 (path walked by hand; coordinates read from frames, not yet replayed from compile output)",
+      "steps": [
+        {
+          "op": "checkpoint",
+          "name": "android-settings",
+          "expect": [
+            "設定を検索"
+          ]
+        },
+        {
+          "op": "park"
+        },
+        {
+          "op": "move",
+          "x": 300,
+          "y": 600
+        },
+        {
+          "op": "wheel",
+          "dy": -5,
+          "repeat": 10
+        },
+        {
+          "op": "move",
+          "x": 248,
+          "y": 556
+        },
+        {
+          "op": "click"
+        },
+        {
+          "op": "wait",
+          "ms": 2500
+        },
+        {
+          "op": "checkpoint",
+          "name": "security",
+          "expect": [
+            "セキュリティとプライバシー",
+            "デバイスのロック解除"
+          ]
+        },
+        {
+          "op": "move",
+          "x": 866,
+          "y": 311
+        },
+        {
+          "op": "click"
+        },
+        {
+          "op": "wait",
+          "ms": 2500
+        },
+        {
+          "op": "checkpoint",
+          "name": "device-unlock",
+          "expect": [
+            "画面ロック"
+          ]
+        },
+        {
+          "op": "move",
+          "x": 776,
+          "y": 509
+        },
+        {
+          "op": "click"
+        },
+        {
+          "op": "wait",
+          "ms": 2500
+        },
+        {
+          "op": "checkpoint",
+          "name": "pin-prompt",
+          "expect": [
+            "デバイスの PIN を入力"
+          ]
+        },
+        {
+          "op": "secret",
+          "name": "test-pin"
+        },
+        {
+          "op": "key",
+          "key": "Enter"
+        },
+        {
+          "op": "wait",
+          "ms": 3000
+        },
+        {
+          "op": "checkpoint",
+          "name": "choose-lock",
+          "expect": [
+            "新しい画面ロックを選択",
+            "スワイプ"
+          ]
+        }
+      ],
+      "replayed": false
+    },
+    {
+      "id": "screen-lock-clear-to-swipe",
+      "purpose": "Remove the test PIN: screen lock back to スワイプ",
+      "verifiedOn": "609cbf RC 126 (1796450126), 2026-12-09 (path walked by hand; coordinates read from frames, not yet replayed from compile output)",
+      "steps": [
+        {
+          "op": "checkpoint",
+          "name": "choose-lock",
+          "expect": [
+            "新しい画面ロックを選択"
+          ]
+        },
+        {
+          "op": "park"
+        },
+        {
+          "op": "move",
+          "x": 815,
+          "y": 178
+        },
+        {
+          "op": "click"
+        },
+        {
+          "op": "wait",
+          "ms": 2500
+        },
+        {
+          "op": "checkpoint",
+          "name": "confirm-remove",
+          "expect": [
+            "デバイスのロック解除をすべて削除しますか",
+            "削除"
+          ]
+        },
+        {
+          "op": "move",
+          "x": 1530,
+          "y": 585
+        },
+        {
+          "op": "click"
+        },
+        {
+          "op": "wait",
+          "ms": 2500
+        },
+        {
+          "op": "checkpoint",
+          "name": "lock-swipe",
+          "expect": [
+            "画面ロック",
+            "スワイプ"
+          ]
+        }
+      ],
+      "replayed": false
+    }
+  ]
+}

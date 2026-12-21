@@ -1,0 +1,732 @@
+{
+  "schema": "awai.app.operations-descriptor.v1",
+  "appId": "network.awai.kensaku",
+  "packageId": "network.awai.kensaku",
+  "prefix": "kensaku",
+  "app": {
+    "appId": "network.awai.kensaku",
+    "title": "Kensaku",
+    "version": "0.1.0",
+    "description": "A local search workspace. Search queries and indexed documents stay on this device; nothing is sent anywhere."
+  },
+  "screen": {
+    "id": "app",
+    "title": "Kensaku",
+    "resourceUri": "ui://network.awai.kensaku/app",
+    "mimeType": "text/html;profile=mcp-app",
+    "displayModes": [
+      "inline",
+      "fullscreen"
+    ],
+    "connectDomains": [],
+    "source": "src/App.tsx",
+    "screenSource": "src/KensakuScreen.tsx",
+    "sameAsAppBody": true
+  },
+  "operationsModule": "operations/kensaku.mts",
+  "catalogPath": "operations/catalog.json",
+  "bridgeRegistration": {
+    "registry": "packages/itonami-mcp-app/apps.json",
+    "appId": "network.awai.kensaku",
+    "prefix": "kensaku",
+    "operations": "../../apps/kensaku/operations/kensaku.mts"
+  },
+  "mcpTools": [
+    {
+      "toolName": "kensaku_document_read",
+      "operationId": "document_read",
+      "sourceKind": "object",
+      "sourceApiName": "Document",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.kensaku/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      }
+    },
+    {
+      "toolName": "kensaku_ranking_signal_read",
+      "operationId": "ranking_signal_read",
+      "sourceKind": "object",
+      "sourceApiName": "RankingSignal",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.kensaku/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      }
+    },
+    {
+      "toolName": "kensaku_search_history_read",
+      "operationId": "search_history_read",
+      "sourceKind": "object",
+      "sourceApiName": "SearchHistory",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.kensaku/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      }
+    },
+    {
+      "toolName": "kensaku_search_index_read",
+      "operationId": "search_index_read",
+      "sourceKind": "object",
+      "sourceApiName": "SearchIndex",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.kensaku/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      }
+    },
+    {
+      "toolName": "kensaku_search_path_read",
+      "operationId": "search_path_read",
+      "sourceKind": "object",
+      "sourceApiName": "SearchPath",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.kensaku/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      }
+    },
+    {
+      "toolName": "kensaku_search_query_read",
+      "operationId": "search_query_read",
+      "sourceKind": "object",
+      "sourceApiName": "SearchQuery",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.kensaku/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      }
+    },
+    {
+      "toolName": "kensaku_create_search_query",
+      "operationId": "create_search_query",
+      "sourceKind": "action",
+      "sourceApiName": "create-search-query",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.kensaku/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "queryText"
+        ],
+        "properties": {
+          "executionTimeMs": {
+            "type": "number",
+            "description": "ExecutionTimeMs"
+          },
+          "filterExpression": {
+            "type": "string",
+            "description": "FilterExpression"
+          },
+          "historyId": {
+            "type": "string",
+            "description": "HistoryId"
+          },
+          "isCached": {
+            "type": "boolean",
+            "description": "IsCached"
+          },
+          "pathId": {
+            "type": "string",
+            "description": "PathId"
+          },
+          "queryId": {
+            "type": "string",
+            "description": "QueryId"
+          },
+          "queryText": {
+            "type": "string",
+            "description": "QueryText"
+          },
+          "resultCount": {
+            "type": "integer",
+            "description": "ResultCount"
+          }
+        }
+      }
+    },
+    {
+      "toolName": "kensaku_define_search_path",
+      "operationId": "define_search_path",
+      "sourceKind": "action",
+      "sourceApiName": "define-search-path",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.kensaku/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pathExpression"
+        ],
+        "properties": {
+          "compiledAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "CompiledAt"
+          },
+          "hopCount": {
+            "type": "integer",
+            "description": "HopCount"
+          },
+          "isWasmBacked": {
+            "type": "boolean",
+            "description": "IsWasmBacked"
+          },
+          "pathExpression": {
+            "type": "string",
+            "description": "PathExpression"
+          },
+          "pathId": {
+            "type": "string",
+            "description": "PathId"
+          },
+          "pathName": {
+            "type": "string",
+            "description": "PathName"
+          }
+        }
+      }
+    },
+    {
+      "toolName": "kensaku_delete_search_history",
+      "operationId": "delete_search_history",
+      "sourceKind": "action",
+      "sourceApiName": "delete-search-history",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.kensaku/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "entryCount": {
+            "type": "integer",
+            "description": "EntryCount"
+          },
+          "historyId": {
+            "type": "string",
+            "description": "HistoryId"
+          },
+          "isPinned": {
+            "type": "boolean",
+            "description": "IsPinned"
+          },
+          "sessionLabel": {
+            "type": "string",
+            "description": "SessionLabel"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "StartedAt"
+          }
+        }
+      }
+    },
+    {
+      "toolName": "kensaku_index_document",
+      "operationId": "index_document",
+      "sourceKind": "action",
+      "sourceApiName": "index-document",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.kensaku/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sourceUri",
+          "title"
+        ],
+        "properties": {
+          "contentHash": {
+            "type": "string",
+            "description": "ContentHash"
+          },
+          "documentId": {
+            "type": "string",
+            "description": "DocumentId"
+          },
+          "indexId": {
+            "type": "string",
+            "description": "IndexId"
+          },
+          "indexedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "IndexedAt"
+          },
+          "isIndexed": {
+            "type": "boolean",
+            "description": "IsIndexed"
+          },
+          "queryId": {
+            "type": "string",
+            "description": "QueryId"
+          },
+          "signalId": {
+            "type": "string",
+            "description": "SignalId"
+          },
+          "sourceUri": {
+            "type": "string",
+            "description": "SourceUri"
+          },
+          "title": {
+            "type": "string",
+            "description": "Title"
+          },
+          "wordCount": {
+            "type": "integer",
+            "description": "WordCount"
+          }
+        }
+      }
+    },
+    {
+      "toolName": "kensaku_update_ranking_signal",
+      "operationId": "update_ranking_signal",
+      "sourceKind": "action",
+      "sourceApiName": "update-ranking-signal",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.kensaku/app",
+      "screenId": "app",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "isActive": {
+            "type": "boolean",
+            "description": "IsActive"
+          },
+          "signalId": {
+            "type": "string",
+            "description": "SignalId"
+          },
+          "signalType": {
+            "type": "string",
+            "description": "SignalType"
+          },
+          "targetDocumentId": {
+            "type": "string",
+            "description": "TargetDocumentId"
+          },
+          "weight": {
+            "type": "number",
+            "description": "Weight"
+          }
+        }
+      }
+    }
+  ],
+  "agUiMappings": [
+    {
+      "mappingId": "network.awai.kensaku:ag-ui:document_read",
+      "operationId": "document_read",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "Document",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "Document",
+      "direction": "state",
+      "consentRequired": false,
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:ag-ui:ranking_signal_read",
+      "operationId": "ranking_signal_read",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "RankingSignal",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "RankingSignal",
+      "direction": "state",
+      "consentRequired": false,
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:ag-ui:search_history_read",
+      "operationId": "search_history_read",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "SearchHistory",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "SearchHistory",
+      "direction": "state",
+      "consentRequired": false,
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:ag-ui:search_index_read",
+      "operationId": "search_index_read",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "SearchIndex",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "SearchIndex",
+      "direction": "state",
+      "consentRequired": false,
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:ag-ui:search_path_read",
+      "operationId": "search_path_read",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "SearchPath",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "SearchPath",
+      "direction": "state",
+      "consentRequired": false,
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:ag-ui:search_query_read",
+      "operationId": "search_query_read",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "SearchQuery",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "SearchQuery",
+      "direction": "state",
+      "consentRequired": false,
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:ag-ui:create_search_query",
+      "operationId": "create_search_query",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "create_search_query",
+      "sourceKind": "action",
+      "sourceApiName": "create-search-query",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:ag-ui:define_search_path",
+      "operationId": "define_search_path",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "define_search_path",
+      "sourceKind": "action",
+      "sourceApiName": "define-search-path",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:ag-ui:delete_search_history",
+      "operationId": "delete_search_history",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "delete_search_history",
+      "sourceKind": "action",
+      "sourceApiName": "delete-search-history",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:ag-ui:index_document",
+      "operationId": "index_document",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "index_document",
+      "sourceKind": "action",
+      "sourceApiName": "index-document",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:ag-ui:update_ranking_signal",
+      "operationId": "update_ranking_signal",
+      "eventName": "ACTION_REQUEST",
+      "stateField": "",
+      "actionName": "update_ranking_signal",
+      "sourceKind": "action",
+      "sourceApiName": "update-ranking-signal",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    }
+  ],
+  "a2UiMappings": [
+    {
+      "mappingId": "network.awai.kensaku:a2ui:document_read:List",
+      "operationId": "document_read",
+      "surfaceId": "kensaku-document",
+      "componentType": "List",
+      "dataField": "Document",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "Document",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:a2ui:ranking_signal_read:List",
+      "operationId": "ranking_signal_read",
+      "surfaceId": "kensaku-rankingsignal",
+      "componentType": "List",
+      "dataField": "RankingSignal",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "RankingSignal",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:a2ui:search_history_read:List",
+      "operationId": "search_history_read",
+      "surfaceId": "kensaku-searchhistory",
+      "componentType": "List",
+      "dataField": "SearchHistory",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "SearchHistory",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:a2ui:search_index_read:List",
+      "operationId": "search_index_read",
+      "surfaceId": "kensaku-searchindex",
+      "componentType": "List",
+      "dataField": "SearchIndex",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "SearchIndex",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:a2ui:search_path_read:List",
+      "operationId": "search_path_read",
+      "surfaceId": "kensaku-searchpath",
+      "componentType": "List",
+      "dataField": "SearchPath",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "SearchPath",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:a2ui:search_query_read:List",
+      "operationId": "search_query_read",
+      "surfaceId": "kensaku-searchquery",
+      "componentType": "List",
+      "dataField": "SearchQuery",
+      "actionName": "",
+      "sourceKind": "object",
+      "sourceApiName": "SearchQuery",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:a2ui:create_search_query:Button",
+      "operationId": "create_search_query",
+      "surfaceId": "kensaku-actions",
+      "componentType": "Button",
+      "dataField": "create_search_query",
+      "actionName": "create_search_query",
+      "sourceKind": "action",
+      "sourceApiName": "create-search-query",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:a2ui:define_search_path:Button",
+      "operationId": "define_search_path",
+      "surfaceId": "kensaku-actions",
+      "componentType": "Button",
+      "dataField": "define_search_path",
+      "actionName": "define_search_path",
+      "sourceKind": "action",
+      "sourceApiName": "define-search-path",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:a2ui:delete_search_history:Button",
+      "operationId": "delete_search_history",
+      "surfaceId": "kensaku-actions",
+      "componentType": "Button",
+      "dataField": "delete_search_history",
+      "actionName": "delete_search_history",
+      "sourceKind": "action",
+      "sourceApiName": "delete-search-history",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:a2ui:index_document:Button",
+      "operationId": "index_document",
+      "surfaceId": "kensaku-actions",
+      "componentType": "Button",
+      "dataField": "index_document",
+      "actionName": "index_document",
+      "sourceKind": "action",
+      "sourceApiName": "index-document",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    },
+    {
+      "mappingId": "network.awai.kensaku:a2ui:update_ranking_signal:Button",
+      "operationId": "update_ranking_signal",
+      "surfaceId": "kensaku-actions",
+      "componentType": "Button",
+      "dataField": "update_ranking_signal",
+      "actionName": "update_ranking_signal",
+      "sourceKind": "action",
+      "sourceApiName": "update-ranking-signal",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/kensaku.mts"
+    }
+  ],
+  "catalog": {
+    "source": "osdk/ontology.json",
+    "objects": [
+      "Document",
+      "RankingSignal",
+      "SearchHistory",
+      "SearchIndex",
+      "SearchPath",
+      "SearchQuery"
+    ],
+    "actions": [
+      "create-search-query",
+      "define-search-path",
+      "delete-search-history",
+      "index-document",
+      "update-ranking-signal"
+    ],
+    "functions": [],
+    "toolCount": 11
+  }
+}

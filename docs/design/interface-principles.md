@@ -34,8 +34,16 @@ consequences behind optional help or infer authority from Circle membership.
 
 ## Language as a component
 
-- Store interface copy behind stable semantic keys. Keep Japanese and English
-  key and named-placeholder sets aligned.
+The owner set the first milestone on 2026-11-29. Awai OS and awai.network aim to
+support reading, writing and conversation in every language with at least 10
+million first-language users worldwide. Track the shared target through the
+[Awai Network roadmap][language-roadmap] and OS implementation in
+[AWAI-168][language-tracking].
+
+- Store product-owned interface copy behind stable semantic keys and use
+  [Unicode MessageFormat 2][mf2] for message syntax. Check key coverage, named
+  placeholders and formatting across supported locales. AOSP owns OS locale
+  settings. Awai checks its own surfaces against the supported system locale.
 - Translate complete messages. Avoid concatenating a quantity, unit and verb
   in a fixed source-language order.
 - Use familiar, concrete action labels. Avoid implementation vocabulary and
@@ -47,6 +55,12 @@ consequences behind optional help or infer authority from Circle membership.
   fit a fixed box.
 - Keep imported names, profile purposes and user messages as content. A UI
   language switch must not rewrite that content.
+- Track reading, writing and conversation separately against a versioned roster
+  based on first-language counts. Verify reviewed text and script rendering,
+  input through the applicable keyboard or IME, and comprehension and responses
+  in supported spoken varieties on the relevant Awai OS surfaces. Verify
+  right-to-left direction and bidirectional text where applicable. Count a
+  capability when the released product has evidence for it.
 
 ## Interaction and accessibility
 
@@ -84,3 +98,7 @@ UI setting. This is not a claim that all legacy organization editors, bundled
 apps or imported profile content are translated. Bot conversation/state storage
 is owned by the parent implementation; these rules do not move it into the
 browser or redefine persistence.
+
+[mf2]: https://www.unicode.org/reports/tr35/tr35-messageFormat.html
+[language-roadmap]: https://awai.network/network/roadmap/#first-language-support
+[language-tracking]: https://linear.app/kotobalabs/issue/AWAI-168

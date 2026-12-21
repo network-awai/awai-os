@@ -21,6 +21,13 @@ AOSP を中心に設計し、機種対応に LineageOS の成果を利用でき�
 
 Otehon の `.cljc`/CLJS 共通核を引き続き使い、Android SDK・ネイティブ adapter・エミュレーターによる実装と検証を進める。Nix は build/host の選択肢として残る。Android 実装を Kotoba Native の CI/build/runtime fallback にしない。
 
+## 現行のビルド基盤（2026-11-29）
+
+Awai OS Meiji は固定した LineageOS 24.0 のソースに Awai の製品設定とパッチを重ねて
+ビルドする。Android AOSP は phone／PC に共通する製品基盤。機種別ターゲット、現在の
+ソース固定と実機の状況、署名・更新の受入は
+[LineageOS ビルド基盤の ADR](../adr/20261129-lineageos-build-base.md) に記録する。
+
 ## セットアップとアカウント
 
 Welcome → 言語・地域 → ネットワーク → 日時 → 引き継ぎ／新規登録／後で設定 → プライバシー → Android 画面ロック → Home。対応しない SIM/生体認証は表示せず、利用可能な入力・接続方法を示す。音・モーション・テーマは定義した標準体験を適用し、こだわるユーザーが後で Settings から変える。粒子 UI は保留のまま。
@@ -33,7 +40,7 @@ PIN は端末用。Passkey/ウォレットは対応する本人確認手段、�
 
 | 順序 | 検証単位 | 主な追跡 |
 | --- | --- | --- |
-| 1 | pinned AOSP/機種 source、artifact・署名、VM と実機の起動・表示・入力・ネットワーク | AWAI-2992 |
+| 1 | 固定ソース、機種別 artifact・署名、VM と実機の起動・表示・入力・ネットワーク | [AWAI-3060](https://linear.app/kotobalabs/issue/AWAI-3060) とビルド基盤 ADR。AWAI-2992 は 6600H の先行検証 |
 | 2 | 共通 setup、標準 Settings との接続、失敗・戻る・再開・Home、Itonami 重複除去 | AWAI-3004 / PR160 |
 | 3 | account enrollment、phone 承認、暗号化プロフィール転送、ロック・再起動・復旧 | AWAI-3004、既存 AWAI-165 の復旧責務と整合 |
 | 4 | Itonami Tauri app、Bot 作成、モデル取得・読込・解放、生成結果の Awai FS 保存 | AWAI-3001 と各機能 issue |

@@ -9,11 +9,11 @@
 #   scripts/operator/virtio-dryrun/                  (Job scripts + docs)
 #   android/desktop/manifest/pinned-manifest.xml     (pinned manifest)
 #   pc-ab-device/patches/                            (ALL repo patches)
-#   pc-ab-device/apply.sh                            (Job apply tools)
-#   pc-ab-device/apply-shipping-debug-lockdown.sh
+#   pc-ab-device/apply.py                            (Job apply tools)
+#   pc-ab-device/apply-shipping-debug-lockdown.py
 #   pc-ab-device/pc-firmware.py
 #   pc-ab-device/updater-feed.py
-#   pc-ab-device/make-tf-disk.sh
+#   pc-ab-device/make-tf-disk.py
 #   scripts/operator/same-build/inputs/setupwizard-awai.patch
 #   scripts/operator/same-build/inputs/res/          (Awai Welcome res)
 #   scripts/operator/same-build/inputs/setup-logo.png
@@ -25,6 +25,10 @@
 # when they land.
 # Prints the tar's SHA-256 (the value the Job compares with KIT_SHA256).
 set -euo pipefail
+# Runs only inside its OSDK Action (host-ops.mts virtio-dryrun-*, item 1336): run-guard.mts checks the
+# executing run's receipt, this file's SHA-256 and these arguments, and refuses (64) otherwise.
+"${AWAI_OSDK_NODE:-node}" "$(dirname "$0")/../../../android/desktop/pc-ab-device/osdk/run-guard.mts" check \
+  --program scripts/operator/virtio-dryrun/make-kit.sh --file "$0" -- "$@" || exit 64
 umask 077
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../../.." && pwd)
@@ -37,11 +41,11 @@ git -C "$repo" archive "$commit" -- \
   scripts/operator/virtio-dryrun \
   android/desktop/manifest/pinned-manifest.xml \
   android/desktop/pc-ab-device/patches \
-  android/desktop/pc-ab-device/apply.sh \
-  android/desktop/pc-ab-device/apply-shipping-debug-lockdown.sh \
+  android/desktop/pc-ab-device/apply.py \
+  android/desktop/pc-ab-device/apply-shipping-debug-lockdown.py \
   android/desktop/pc-ab-device/pc-firmware.py \
   android/desktop/pc-ab-device/updater-feed.py \
-  android/desktop/pc-ab-device/make-tf-disk.sh \
+  android/desktop/pc-ab-device/make-tf-disk.py \
   scripts/operator/same-build/inputs/setupwizard-awai.patch \
   scripts/operator/same-build/inputs/res \
   scripts/operator/same-build/inputs/setup-logo.png | tar -x -C "$stage"
@@ -49,11 +53,11 @@ mv "$stage/android/desktop/pc-ab-device" "$stage/pc-ab-device"
 rmdir "$stage/android/desktop" 2>/dev/null || true
 # Plain `tar -x` under umask 077 drops the executable bits git archive
 # carries; the Job runs these tools from $KIT/pc-ab-device, so restore.
-chmod +x "$stage/pc-ab-device/apply.sh" \
-  "$stage/pc-ab-device/apply-shipping-debug-lockdown.sh" \
+chmod +x "$stage/pc-ab-device/apply.py" \
+  "$stage/pc-ab-device/apply-shipping-debug-lockdown.py" \
   "$stage/pc-ab-device/pc-firmware.py" \
   "$stage/pc-ab-device/updater-feed.py" \
-  "$stage/pc-ab-device/make-tf-disk.sh" \
+  "$stage/pc-ab-device/make-tf-disk.py" \
   "$stage/scripts/operator/virtio-dryrun/build-inside.sh" \
   "$stage/scripts/operator/virtio-dryrun/make-kit.sh" \
   "$stage/scripts/operator/virtio-dryrun/virtio-job.sh"

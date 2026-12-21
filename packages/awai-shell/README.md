@@ -13,3 +13,21 @@
 Native adapters never accept arbitrary paths, commands or URLs. API availability is not user approval. External operations remain empty in Yotei; any future service calls must use the exact pinned canonical operation broker and fresh endpoint/operation-specific consent. Tauri ACL is an additional host boundary, never a replacement for that approval.
 
 Persistence scope is application ID plus WebView/browser origin. Web and Android do not implicitly share state. Backups preserve event IDs; imports merge only after confirmation, keep current entries on ID collision, enforce 200 events, and never erase the source. A failed HOME projection is reported separately from successful app-state storage.
+
+## Desktop Worktrees native read v0.1.1
+
+`info().capabilities.worktreesRead` reports whether the trusted host registered the current mount. `readWorktrees()` takes zero arguments and resolves to the native `WorktreePage` projection. `perform()` continues to reject unsupported operations.
+
+The trusted Desktop host creates a `createWorktreesHost({confirmEachOperation})` controller and supplies the returned `mount(...)` facade when constructing `createHost`. The host loader verifies the descriptor, runtime and adapter bytes before registration. Registration compares their SHA-256 digests to the pinned candidate tuple and requires the descriptor and runtime to declare the exact `WORKTREES_READ` triple:
+
+| Field | Value |
+| --- | --- |
+| `schema` | `awai.shell.worktrees.read.v0.1.1` |
+| `operation` | `worktrees.read` |
+| `binding` | `yataverse.worktrees.loopback.8788.v1` |
+
+The host supplies the fixed native adapter with the same binding and a zero-argument `readWorktrees()` closure for the existing trusted IPC path. The native implementation owns the fixed query, credential custody, WebView ACL and bounded response. The common host forwards the resulting projection and exposes a generic error if the native adapter fails.
+
+The confirmation bridge receives the fixed disclosure and an abort signal. It must obtain a fresh answer from the existing trusted `each-operation` UX. Authorization stays inside the host, expires after 30 seconds, and applies to one request on its current mount. A replacement mount or `close()` invalidates that mount. Keep the controller, confirmation bridge and native adapter in trusted code.
+
+The table describes the common Awai Shell registration shape. Kotoba review covers the Desktop shipping descriptor schema, how the verified candidate is bound at the host loader, the bridge to the canonical confirmation UI, and the common tests before Itonami Desktop item 525 connects the production path. The synthetic IPC and query counters exercise Awai Shell routing. The [pinned native test](https://github.com/cloud-itonami/itonami-agent/blob/d4e7901cc6e68bfc36702f237ef0d1fc55302733/app/src-tauri/src/yataverse_worktrees.rs) is the separate source reference for real WebView ACL and native transport fixtures. Resident and Keychain acceptance require the integrated Desktop candidate.

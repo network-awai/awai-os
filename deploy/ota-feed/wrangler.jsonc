@@ -5,5 +5,7 @@
   "compatibility_date": "2026-01-01",
   "workers_dev": false,
   "routes": [{ "pattern": "ota.awai.network", "custom_domain": true }],
-  "observability": { "enabled": false }
+  "observability": { "enabled": false },
+  // AWAI-4332: boot reports (src/report.js), 90-day TTL, read by the owner through wrangler.
+  "kv_namespaces": [{ "binding": "BOOT_REPORTS", "id": "f608dfb6787841f1a47dbe7c323db59b" }]
 }

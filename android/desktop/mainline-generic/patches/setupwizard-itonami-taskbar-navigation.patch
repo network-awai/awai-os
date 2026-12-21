@@ -1,0 +1,29 @@
+diff --git a/app/src/main/java/org/lineageos/setupwizard/settings/NavigationSettingsActivity.kt b/app/src/main/java/org/lineageos/setupwizard/settings/NavigationSettingsActivity.kt
+--- a/app/src/main/java/org/lineageos/setupwizard/settings/NavigationSettingsActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/settings/NavigationSettingsActivity.kt
+@@ -5,6 +5,7 @@
+
+ package org.lineageos.setupwizard.settings
+
++import android.os.Build
+ import android.os.Bundle
+ import android.os.UserHandle
+ import android.view.View
+@@ -72,6 +73,17 @@
+             navigationIllustration.playAnimation()
+         }
+
++        if (
++            Build.DEVICE == "Generic_x86_64" &&
++                SetupWizardUtils.isPackageInstalled(this, NAV_BAR_MODE_3BUTTON_OVERLAY)
++        ) {
++            gestureButton.visibility = View.GONE
++            selection = NAV_BAR_MODE_3BUTTON_OVERLAY
++            modeGroup.check(R.id.mode_sw_keys)
++            setHintRevealed(revealed = false)
++            return
++        }
++
+         var available = 3
+         if (!SetupWizardUtils.isPackageInstalled(this, NAV_BAR_MODE_GESTURAL_OVERLAY)) {
+             gestureButton.visibility = View.GONE

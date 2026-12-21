@@ -1,0 +1,10 @@
+{:itonami.blueprint/schema "itonami.blueprint.v1"
+ :itonami.blueprint/id "network.itonami.soudan"
+ :itonami.blueprint/slug "soudan"
+ :itonami.blueprint/name "Soudan — 自己整理メモツール"
+ :itonami.blueprint/name-en "Soudan — Self-organization consultation memo tool"
+ :itonami.blueprint/description "相談前のメモを端末内で整理し、公的な相談窓口を案内する無料ツール"
+ :itonami.blueprint/isic-rev5 "6910"
+ :itonami.blueprint/license "Apache-2.0"
+ :itonami.blueprint/runtime-profile "restricted-wasm-v1"
+ :itonami.blueprint/static-host "https://soudan.itonami.app"}

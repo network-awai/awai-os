@@ -67,8 +67,8 @@ class KernelFragment(unittest.TestCase):
 
 
 class ApplyWiring(unittest.TestCase):
-    def test_apply_sh_applies_after_awai_pc(self):
-        text = (HERE / "apply.sh").read_text()
+    def test_apply_py_applies_after_awai_pc(self):
+        text = (HERE / "apply.py").read_text()
         self.assertIn("virtio-common-rtw89-8851be.patch", text)
         self.assertLess(
             text.index("virtio-common-awai-pc.patch"),

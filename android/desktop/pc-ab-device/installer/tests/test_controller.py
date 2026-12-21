@@ -277,6 +277,33 @@ class CardsAndSteps(Base):
         self.assertEqual([c["tag"] for c in self.c.cards()], ["使えません", "使えません"])
         self.assertIn("すでに使われています", self.c.cards()[0]["sub"])
 
+    def test_used_disk_cannot_be_chosen_without_the_setting(self):
+        self.w.edit_disk("nvme0n1", children=[{}])
+        self.c.refresh()
+        self.c.select("nvme0n1")
+        self.assertIsNone(self.c.selected)
+        self.c.selected = "nvme0n1"
+        self.assertFalse(self.c.review())
+        self.assertFalse(self.c.start(True))
+        self.assertFalse(self.c.view()["overwriteEnabled"])
+        self.assertTrue(self.w.target_untouched())
+
+    def test_partitioned_disk_requires_explicit_selection_and_confirmation(self):
+        self.w.allow_overwrite()
+        self.w.edit_disk("nvme0n1", children=[{}])
+        self.c.selected = None
+        self.c.refresh()
+        self.assertEqual(self.c.screen, "pick")
+        self.assertIsNone(self.c.selected)
+        self.assertTrue(self.c.cards()[0]["overwrite"])
+        self.c.select("nvme0n1")
+        self.assertTrue(self.c.review())
+        self.assertTrue(self.c.ticket["identity"]["overwrite"])
+        self.assertTrue(self.c.ask())
+        self.c.cancel()
+        self.assertFalse(self.c.start(True))
+        self.assertTrue(self.w.target_untouched())
+
     def test_rail_follows_the_screen(self):
         want = {"pick": 0, "none": 0, "review": 1, "progress": 2, "failed": 2, "done": 3}
         for screen, idx in want.items():
@@ -343,6 +370,21 @@ class CrashSafety(Base):
 class Power(Base):
     def calls(self):
         return json.loads(self.w.world_file.read_text()).get("power_calls", [])
+
+    def test_reboot_from_disk_selection_is_idempotent(self):
+        self.assertIn(self.c.screen, ("pick", "none"))
+        self.assertEqual(self.c.reboot(), "done")
+        self.assertEqual(self.c.reboot(), "done")
+        self.assertTrue(self.c.busy())
+        self.assertEqual(self.calls(), [["reboot"]])
+
+    def test_reboot_refuses_an_open_install_confirmation(self):
+        self.c.select("nvme0n1")
+        self.assertEqual(self.c.selected, "nvme0n1")
+        self.assertTrue(self.c.review())
+        self.assertTrue(self.c.ask())
+        self.assertEqual(self.c.reboot(), "refused")
+        self.assertEqual(self.calls(), [])
 
     def test_power_off_asks_once_then_acts(self):
         self.assertEqual(self.c.power_press(), "armed")

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The host's only network destination is the configured mailbox origin.  Cleartext is
+     refused globally and the domain is pinned to the public production mailbox host. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">mailbox.awai.network</domain>
+    </domain-config>
+</network-security-config>

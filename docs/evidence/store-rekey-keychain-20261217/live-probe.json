@@ -1,0 +1,157 @@
+{
+  "schema": "awai-store-rekey-live-probe.v1",
+  "probedAt": "2026-12-16T16:44:08.192Z",
+  "rootSha256": "90e7742dee3d656ce4dbbd479089d5e2332c08894c65c8707e586dcf03803e29",
+  "keyListSequence": 3,
+  "pointerSequence": 6,
+  "pointerRevision": "2590326abdb850a4b2764c9825126afe0a8061a1",
+  "catalogRevision": 115,
+  "pointerSignatureOk": true,
+  "catalogSignatureOk": true,
+  "filesChecked": 24,
+  "filesOk": 24,
+  "failures": [],
+  "checks": [
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/main/store/keys/store-root.der",
+      "ok": true,
+      "sha256": "90e7742dee3d656ce4dbbd479089d5e2332c08894c65c8707e586dcf03803e29"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/main/store/latest/keys-envelope.json",
+      "ok": true,
+      "sha256": "58690bda6d90519c54c1f4f9a874eb0f1e3cf53d9f2b8ea75ed614c9b2ba6568"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/main/store/latest/pointer-envelope.json",
+      "ok": true,
+      "sha256": "a9d2f0a65e153269675c9f18da6765f5a60bf6169e3bb9dc9e4c040d92d818da"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261217-r115/catalog-envelope.json",
+      "ok": true,
+      "sha256": "7bdb0d1a5e1285fb2e2dc7afdb72a3dc5dd6304ff6f7b35e6fbbff32123be437",
+      "detail": "catalog"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261217-r115/awai-yotei.apk",
+      "ok": true,
+      "sha256": "2127f38f613ea96cf3002cfc561a1791ea33e429fc396085619767ec1e6f5b8d",
+      "detail": "network.awai.yotei"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261217-r115/yotei.apk",
+      "ok": true,
+      "sha256": "bdd8d01dba52af852372b8cb3424419efd772cf9e00fd700887e3fe464df71cd",
+      "detail": "network.itonami.yotei"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261217-r115/awai-hozon.apk",
+      "ok": true,
+      "sha256": "bb5dd5cb9de713e0eb4b3ef82a4806d70d3bf2f4be1cf22586dd9ee9130ef2d6",
+      "detail": "network.awai.hozon"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261217-r115/awai-drive.apk",
+      "ok": true,
+      "sha256": "4f41f56a95ee73cc7d7dc1b51ce5c655f065c91016005510742fea19f0b8322c",
+      "detail": "network.awai.drive"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261120-r106/itonami.apk",
+      "ok": true,
+      "sha256": "b1a5f7f73a0bc37dfdf924e92889136670feac1772ce02e8ddc4b76e87771dab",
+      "detail": "network.itonami.app"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261118/torihiki-bot.apk",
+      "ok": true,
+      "sha256": "797013c7abbd395eb09a75551838018a90211864b7012d0d7ccba1326556f99c",
+      "detail": "network.itonami.torihiki.bot"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261118-r103/torihiki.apk",
+      "ok": true,
+      "sha256": "0717795a3c05934d70a7791edaa2848d8264210ba1af6e2b2d01f0429a7cf86f",
+      "detail": "network.itonami.torihiki"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261118-r104/deai.apk",
+      "ok": true,
+      "sha256": "c34527953fe95ddfe1c43c061b39be9b15db9a653116146942d4ed07cb50cffe",
+      "detail": "network.itonami.deai"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261119-r105/registry-assoc.apk",
+      "ok": true,
+      "sha256": "c731003027201adc5cd5b5c0da9972f9541cfae3785d48258069586bb69239f8",
+      "detail": "network.itonami.registry.assoc"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261120-r107/hiring.apk",
+      "ok": true,
+      "sha256": "2003428177fedbf812a45ece64f3062e42bd5051a1c944e84126aeef28c0e5d4",
+      "detail": "network.itonami.hiring"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261121-r109/shirohan.apk",
+      "ok": true,
+      "sha256": "cbe5122d22b050360a2f22e7a3e3573f35311e33b3d0b8b0583c1e8a2767494c",
+      "detail": "network.itonami.shirohan"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261123-r111/paymentdrafts.apk",
+      "ok": true,
+      "sha256": "2637069876b59e9ac8e6cfc7138e3a6a7885d3b26e3727e007e697bf9acaaa28",
+      "detail": "network.itonami.paymentdrafts"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261123-r111/securitiesdrafts.apk",
+      "ok": true,
+      "sha256": "b246bf08434302c8f8a6f793d8bb97f63cea35dbd19a1fd46f829e4929446062",
+      "detail": "network.itonami.securitiesdrafts"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261123-r112/animeka.apk",
+      "ok": true,
+      "sha256": "ab1398625a682e256cbcf4c129cc3d0624eb3cea50b7df6be410c7f3280899ef",
+      "detail": "network.itonami.animeka"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261123-r113/dougaka.apk",
+      "ok": true,
+      "sha256": "0d5a08ac015140085b88e7e76145a08d5e0fc94cc42c16fd2c0ae22006379f73",
+      "detail": "network.itonami.dougaka"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261123-r112/gaka.apk",
+      "ok": true,
+      "sha256": "29df849813a9acdc60b96e03872c01474be5f9d87e592dc9868964ab00d51421",
+      "detail": "network.awai.gaka"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261123-r112/gameka.apk",
+      "ok": true,
+      "sha256": "98cc34e8e4bdee8861319e2dac34dccd6f89da2ed5c8b68fabaa2ae2272837b9",
+      "detail": "network.itonami.gameka"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261123-r112/isco2641.apk",
+      "ok": true,
+      "sha256": "e50b41fe057f5067b276c529fc752939a8ed1c7a8f68baddfd5fb8114c179675",
+      "detail": "network.itonami.isco2641"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261123-r112/mangaka.apk",
+      "ok": true,
+      "sha256": "25ed2f70c38ed5c51335f92d028b187b521ef3493191c79e7bf5016b1eafbbcf",
+      "detail": "network.itonami.mangaka"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261123-r112/ongakuka.apk",
+      "ok": true,
+      "sha256": "4fb20e8c4d9493d03f8fe507d8f733198fcd09b117144883b44cfb021b2fadfb",
+      "detail": "network.itonami.ongakuka"
+    }
+  ]
+}

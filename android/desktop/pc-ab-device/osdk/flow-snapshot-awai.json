@@ -1,0 +1,982 @@
+{
+  "input": {
+    "measuredAt": "2026-12-07T16:46:30.066Z",
+    "windowDays": 7,
+    "targetLeadDays": 3,
+    "drum": "AWAI-4349",
+    "completedInWindow": 85,
+    "inProgress": 317,
+    "todo": 158,
+    "backlog": 2328,
+    "openPrs": 226,
+    "openPrsOlder7d": 167
+  },
+  "flow": {
+    "measuredAt": "2026-12-07T16:46:30.066Z",
+    "drum": "AWAI-4349",
+    "wip": 317,
+    "throughputPerDay": 12.14,
+    "leadTimeDays": 26.1,
+    "targetLeadDays": 3,
+    "wipLimit": 36,
+    "excessWip": 281,
+    "staleOver7d": 213,
+    "staleOver14d": 168,
+    "stock": {
+      "todo": 158,
+      "backlog": 2328,
+      "openPrs": 226,
+      "openPrsOlder7d": 167
+    },
+    "putBack": [
+      {
+        "key": "AWAI-13",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-329",
+        "idleDays": 26,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-457",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-11",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-470",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-395",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-472",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-316",
+        "idleDays": 26,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-311",
+        "idleDays": 26,
+        "project": "AWAI Network — 分散型 dapps と経済圏（anatomy）"
+      },
+      {
+        "key": "AWAI-8",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-7",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-9",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-475",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-28",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-326",
+        "idleDays": 26,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-67",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-410",
+        "idleDays": 26,
+        "project": "AWAI Network — 分散型 dapps と経済圏（anatomy）"
+      },
+      {
+        "key": "AWAI-239",
+        "idleDays": 26,
+        "project": "AWAI Network — 分散型 dapps と経済圏（anatomy）"
+      },
+      {
+        "key": "AWAI-299",
+        "idleDays": 26,
+        "project": "AWAI Network — 分散型 dapps と経済圏（anatomy）"
+      },
+      {
+        "key": "AWAI-429",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-360",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-427",
+        "idleDays": 26,
+        "project": "AWAI Network — 分散型 dapps と経済圏（anatomy）"
+      },
+      {
+        "key": "AWAI-369",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-442",
+        "idleDays": 26,
+        "project": "AWAI Network — 分散型 dapps と経済圏（anatomy）"
+      },
+      {
+        "key": "AWAI-485",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-509",
+        "idleDays": 26,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-468",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-448",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-100",
+        "idleDays": 26,
+        "project": "Awai Network — Foundation統合・workspace可搬実行"
+      },
+      {
+        "key": "AWAI-106",
+        "idleDays": 26,
+        "project": "Awai Network — Foundation統合・workspace可搬実行"
+      },
+      {
+        "key": "AWAI-414",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-441",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-434",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-432",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-428",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-419",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-315",
+        "idleDays": 26,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-484",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-119",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-121",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-122",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-141",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-443",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-497",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-355",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-193",
+        "idleDays": 26,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-462",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-185",
+        "idleDays": 26,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-218",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-541",
+        "idleDays": 26
+      },
+      {
+        "key": "AWAI-483",
+        "idleDays": 25
+      },
+      {
+        "key": "AWAI-2793",
+        "idleDays": 25
+      },
+      {
+        "key": "AWAI-476",
+        "idleDays": 25
+      },
+      {
+        "key": "AWAI-164",
+        "idleDays": 24
+      },
+      {
+        "key": "AWAI-2862",
+        "idleDays": 24,
+        "project": "cloud-itonami/ao-bot-fleet"
+      },
+      {
+        "key": "AWAI-2797",
+        "idleDays": 24,
+        "project": "Awai FS — Encrypted Distributed Filesystem"
+      },
+      {
+        "key": "AWAI-2792",
+        "idleDays": 24
+      },
+      {
+        "key": "AWAI-2839",
+        "idleDays": 24,
+        "project": "cloud-itonami/app-itonami-dynamics"
+      },
+      {
+        "key": "AWAI-2840",
+        "idleDays": 24,
+        "project": "cloud-itonami/cloud-itonami-isic-8411-electoral"
+      },
+      {
+        "key": "AWAI-2843",
+        "idleDays": 24,
+        "project": "Awai FS — Encrypted Distributed Filesystem"
+      },
+      {
+        "key": "AWAI-109",
+        "idleDays": 24
+      },
+      {
+        "key": "AWAI-166",
+        "idleDays": 23
+      },
+      {
+        "key": "AWAI-2865",
+        "idleDays": 22,
+        "project": "Awai FS — Encrypted Distributed Filesystem"
+      },
+      {
+        "key": "AWAI-2906",
+        "idleDays": 22
+      },
+      {
+        "key": "AWAI-2922",
+        "idleDays": 22
+      },
+      {
+        "key": "AWAI-422",
+        "idleDays": 22
+      },
+      {
+        "key": "AWAI-6",
+        "idleDays": 22
+      },
+      {
+        "key": "AWAI-467",
+        "idleDays": 22
+      },
+      {
+        "key": "AWAI-416",
+        "idleDays": 21
+      },
+      {
+        "key": "AWAI-2999",
+        "idleDays": 21
+      },
+      {
+        "key": "AWAI-2928",
+        "idleDays": 21
+      },
+      {
+        "key": "AWAI-2979",
+        "idleDays": 21
+      },
+      {
+        "key": "AWAI-199",
+        "idleDays": 21
+      },
+      {
+        "key": "AWAI-167",
+        "idleDays": 21
+      },
+      {
+        "key": "AWAI-2976",
+        "idleDays": 21
+      },
+      {
+        "key": "AWAI-2900",
+        "idleDays": 21
+      },
+      {
+        "key": "AWAI-2968",
+        "idleDays": 21,
+        "project": "Awai FS — Encrypted Distributed Filesystem"
+      },
+      {
+        "key": "AWAI-2960",
+        "idleDays": 21,
+        "project": "Awai FS — Encrypted Distributed Filesystem"
+      },
+      {
+        "key": "AWAI-433",
+        "idleDays": 21,
+        "project": "AWAI Network — 分散型 dapps と経済圏（anatomy）"
+      },
+      {
+        "key": "AWAI-496",
+        "idleDays": 20
+      },
+      {
+        "key": "AWAI-412",
+        "idleDays": 20
+      },
+      {
+        "key": "AWAI-361",
+        "idleDays": 20
+      },
+      {
+        "key": "AWAI-415",
+        "idleDays": 20,
+        "project": "Awai FS — Encrypted Distributed Filesystem"
+      },
+      {
+        "key": "AWAI-431",
+        "idleDays": 20
+      },
+      {
+        "key": "AWAI-503",
+        "idleDays": 20,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-2938",
+        "idleDays": 20
+      },
+      {
+        "key": "AWAI-92",
+        "idleDays": 20,
+        "project": "Awai Network — Foundation統合・workspace可搬実行"
+      },
+      {
+        "key": "AWAI-399",
+        "idleDays": 20
+      },
+      {
+        "key": "AWAI-178",
+        "idleDays": 20
+      },
+      {
+        "key": "AWAI-500",
+        "idleDays": 20,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-542",
+        "idleDays": 20
+      },
+      {
+        "key": "AWAI-508",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-120",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-172",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-176",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-494",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-507",
+        "idleDays": 19,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-463",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-3000",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-180",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-328",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-94",
+        "idleDays": 19,
+        "project": "Awai Network — Foundation統合・workspace可搬実行"
+      },
+      {
+        "key": "AWAI-2924",
+        "idleDays": 19,
+        "project": "Awai FS — Encrypted Distributed Filesystem"
+      },
+      {
+        "key": "AWAI-430",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-3088",
+        "idleDays": 19,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-488",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-2841",
+        "idleDays": 19,
+        "project": "cloud-itonami/app-itonami-dynamics"
+      },
+      {
+        "key": "AWAI-303",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-2988",
+        "idleDays": 19,
+        "project": "Awai FS — Encrypted Distributed Filesystem"
+      },
+      {
+        "key": "AWAI-338",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-401",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-534",
+        "idleDays": 19,
+        "project": "Awai FS — Encrypted Distributed Filesystem"
+      },
+      {
+        "key": "AWAI-313",
+        "idleDays": 19,
+        "project": "AWAI Network — 分散型 dapps と経済圏（anatomy）"
+      },
+      {
+        "key": "AWAI-397",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-473",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-88",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-160",
+        "idleDays": 19
+      },
+      {
+        "key": "AWAI-182",
+        "idleDays": 18
+      },
+      {
+        "key": "AWAI-3567",
+        "idleDays": 18,
+        "project": "wellbecoming self-replication (governed spawn)"
+      },
+      {
+        "key": "AWAI-163",
+        "idleDays": 18
+      },
+      {
+        "key": "AWAI-3562",
+        "idleDays": 18
+      },
+      {
+        "key": "AWAI-3299",
+        "idleDays": 18,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-438",
+        "idleDays": 18,
+        "project": "wellbecoming self-replication (governed spawn)"
+      },
+      {
+        "key": "AWAI-3259",
+        "idleDays": 18,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-3369",
+        "idleDays": 18,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-2781",
+        "idleDays": 18,
+        "project": "AWAI Network — 分散型 dapps と経済圏（anatomy）"
+      },
+      {
+        "key": "AWAI-2868",
+        "idleDays": 17,
+        "project": "cloud-itonami/app-itonami-kotobase"
+      },
+      {
+        "key": "AWAI-2885",
+        "idleDays": 17,
+        "project": "cloud-itonami/cloud-itonami-app"
+      },
+      {
+        "key": "AWAI-2895",
+        "idleDays": 17,
+        "project": "cloud-itonami/cloud-itonami-app"
+      },
+      {
+        "key": "AWAI-2870",
+        "idleDays": 17,
+        "project": "cloud-itonami/ao-repo-steward"
+      },
+      {
+        "key": "AWAI-2871",
+        "idleDays": 17,
+        "project": "cloud-itonami/ao-repo-steward"
+      },
+      {
+        "key": "AWAI-2894",
+        "idleDays": 17,
+        "project": "cloud-itonami/cloud-itonami-app"
+      },
+      {
+        "key": "AWAI-2893",
+        "idleDays": 17,
+        "project": "cloud-itonami/ao-repo-steward"
+      },
+      {
+        "key": "AWAI-2886",
+        "idleDays": 17,
+        "project": "cloud-itonami/cloud-itonami-app"
+      },
+      {
+        "key": "AWAI-3533",
+        "idleDays": 17,
+        "project": "cloud-itonami/cloud-itonami-isic-2620"
+      },
+      {
+        "key": "AWAI-2892",
+        "idleDays": 17,
+        "project": "cloud-itonami/cloud-itonami-isic-2610"
+      },
+      {
+        "key": "AWAI-2891",
+        "idleDays": 17,
+        "project": "cloud-itonami/ao-bot-fleet"
+      },
+      {
+        "key": "AWAI-2866",
+        "idleDays": 17,
+        "project": "cloud-itonami/ao-bot-fleet"
+      },
+      {
+        "key": "AWAI-2890",
+        "idleDays": 17,
+        "project": "cloud-itonami/cloud-itonami-isic-2219"
+      },
+      {
+        "key": "AWAI-2888",
+        "idleDays": 17,
+        "project": "cloud-itonami/ao-bot-fleet"
+      },
+      {
+        "key": "AWAI-3610",
+        "idleDays": 17,
+        "project": "cloud-itonami/cloud-itonami-isco-1349"
+      },
+      {
+        "key": "AWAI-3071",
+        "idleDays": 17
+      },
+      {
+        "key": "AWAI-536",
+        "idleDays": 17
+      },
+      {
+        "key": "AWAI-436",
+        "idleDays": 17,
+        "project": "network-awai/app-aozora"
+      },
+      {
+        "key": "AWAI-3389",
+        "idleDays": 16,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-3070",
+        "idleDays": 16
+      },
+      {
+        "key": "AWAI-320",
+        "idleDays": 16,
+        "project": "AWAI Network — 分散型 dapps と経済圏（anatomy）"
+      },
+      {
+        "key": "AWAI-3401",
+        "idleDays": 16,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-2898",
+        "idleDays": 16
+      },
+      {
+        "key": "AWAI-423",
+        "idleDays": 16
+      },
+      {
+        "key": "AWAI-2975",
+        "idleDays": 16
+      },
+      {
+        "key": "AWAI-128",
+        "idleDays": 16,
+        "project": "AWAI Network — 分散型 dapps と経済圏（anatomy）"
+      },
+      {
+        "key": "AWAI-3558",
+        "idleDays": 16
+      },
+      {
+        "key": "AWAI-2878",
+        "idleDays": 16,
+        "project": "cloud-itonami/app-itonami-mail-relay"
+      },
+      {
+        "key": "AWAI-2876",
+        "idleDays": 16,
+        "project": "cloud-itonami/loop-data-source"
+      },
+      {
+        "key": "AWAI-2877",
+        "idleDays": 16,
+        "project": "cloud-itonami/app-itonami-mail-relay"
+      },
+      {
+        "key": "AWAI-2869",
+        "idleDays": 16,
+        "project": "cloud-itonami/app-itonami-vmm"
+      },
+      {
+        "key": "AWAI-3828",
+        "idleDays": 15
+      },
+      {
+        "key": "AWAI-3565",
+        "idleDays": 15
+      },
+      {
+        "key": "AWAI-3615",
+        "idleDays": 15
+      },
+      {
+        "key": "AWAI-3847",
+        "idleDays": 15
+      },
+      {
+        "key": "AWAI-3846",
+        "idleDays": 15
+      },
+      {
+        "key": "AWAI-3844",
+        "idleDays": 15
+      },
+      {
+        "key": "AWAI-3797",
+        "idleDays": 15,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-3843",
+        "idleDays": 15
+      },
+      {
+        "key": "AWAI-3836",
+        "idleDays": 15
+      },
+      {
+        "key": "AWAI-3003",
+        "idleDays": 15,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-3603",
+        "idleDays": 15,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-155",
+        "idleDays": 14,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-426",
+        "idleDays": 14
+      },
+      {
+        "key": "AWAI-420",
+        "idleDays": 14
+      },
+      {
+        "key": "AWAI-3719",
+        "idleDays": 14
+      },
+      {
+        "key": "AWAI-3783",
+        "idleDays": 14,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-535",
+        "idleDays": 14,
+        "project": "Awai FS — Encrypted Distributed Filesystem"
+      },
+      {
+        "key": "AWAI-533",
+        "idleDays": 14,
+        "project": "Awai FS — Encrypted Distributed Filesystem"
+      },
+      {
+        "key": "AWAI-89",
+        "idleDays": 14,
+        "project": "Awai Network — Foundation統合・workspace可搬実行"
+      },
+      {
+        "key": "AWAI-2772",
+        "idleDays": 14,
+        "project": "AWAI Network — 分散型 dapps と経済圏（anatomy）"
+      },
+      {
+        "key": "AWAI-30",
+        "idleDays": 14,
+        "project": "Awai Network — Foundation統合・workspace可搬実行"
+      },
+      {
+        "key": "AWAI-3860",
+        "idleDays": 14,
+        "project": "AWAI Network — 分散型 dapps と経済圏（anatomy）"
+      },
+      {
+        "key": "AWAI-4074",
+        "idleDays": 11,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-129",
+        "idleDays": 11,
+        "project": "AWAI Network — 分散型 dapps と経済圏（anatomy）"
+      },
+      {
+        "key": "AWAI-247",
+        "idleDays": 11
+      },
+      {
+        "key": "AWAI-124",
+        "idleDays": 10,
+        "project": "Awai Network — Foundation統合・workspace可搬実行"
+      },
+      {
+        "key": "AWAI-217",
+        "idleDays": 10
+      },
+      {
+        "key": "AWAI-170",
+        "idleDays": 10
+      },
+      {
+        "key": "AWAI-161",
+        "idleDays": 10,
+        "project": "Awai FS — Encrypted Distributed Filesystem"
+      },
+      {
+        "key": "AWAI-324",
+        "idleDays": 10,
+        "project": "AWAI Network — 分散型 dapps と経済圏（anatomy）"
+      },
+      {
+        "key": "AWAI-236",
+        "idleDays": 10,
+        "project": "Awai FS — Encrypted Distributed Filesystem"
+      },
+      {
+        "key": "AWAI-499",
+        "idleDays": 10
+      },
+      {
+        "key": "AWAI-3890",
+        "idleDays": 9
+      },
+      {
+        "key": "AWAI-153",
+        "idleDays": 9,
+        "project": "Awai Network — Foundation統合・workspace可搬実行"
+      },
+      {
+        "key": "AWAI-3400",
+        "idleDays": 9,
+        "project": "network-awai/app-aozora"
+      },
+      {
+        "key": "AWAI-81",
+        "idleDays": 9
+      },
+      {
+        "key": "AWAI-4118",
+        "idleDays": 9,
+        "project": "Awai FS — Encrypted Distributed Filesystem"
+      },
+      {
+        "key": "AWAI-4154",
+        "idleDays": 9,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-3470",
+        "idleDays": 9
+      },
+      {
+        "key": "AWAI-506",
+        "idleDays": 9,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-3595",
+        "idleDays": 9,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-3275",
+        "idleDays": 9,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-2916",
+        "idleDays": 9,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-3848",
+        "idleDays": 9
+      },
+      {
+        "key": "AWAI-3062",
+        "idleDays": 8,
+        "project": "network-awai/awai-os"
+      },
+      {
+        "key": "AWAI-4160",
+        "idleDays": 8,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-4227",
+        "idleDays": 8
+      },
+      {
+        "key": "AWAI-3404",
+        "idleDays": 8
+      },
+      {
+        "key": "AWAI-181",
+        "idleDays": 8
+      },
+      {
+        "key": "AWAI-3765",
+        "idleDays": 8
+      },
+      {
+        "key": "AWAI-3899",
+        "idleDays": 8
+      },
+      {
+        "key": "AWAI-168",
+        "idleDays": 8
+      },
+      {
+        "key": "AWAI-3557",
+        "idleDays": 8,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-3599",
+        "idleDays": 8
+      },
+      {
+        "key": "AWAI-4152",
+        "idleDays": 8,
+        "project": "Awai Network — Itonami dapps 実利用・配布・公開アプリ移行"
+      },
+      {
+        "key": "AWAI-3110",
+        "idleDays": 8,
+        "project": "Awai FS — Encrypted Distributed Filesystem"
+      }
+    ]
+  }
+}

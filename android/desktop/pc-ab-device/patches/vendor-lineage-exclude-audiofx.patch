@@ -1,0 +1,16 @@
+diff --git a/config/common_mobile_full.mk b/config/common_mobile_full.mk
+--- a/config/common_mobile_full.mk
++++ b/config/common_mobile_full.mk
+@@ -19,11 +19,7 @@ ifneq ($(PRODUCT_NO_CAMERA),true)
+ PRODUCT_PACKAGES += \
+     Aperture
+ endif
+-
+-ifneq ($(TARGET_EXCLUDES_AUDIOFX),true)
+-PRODUCT_PACKAGES += \
+-    AudioFX
+-endif
++# AWAI-3595: AudioFX excluded from Awai OS image (owner decision 2026-12-21).
+ 
+ # Extra cmdline tools
+ PRODUCT_PACKAGES += \

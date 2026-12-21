@@ -1,3 +1,7 @@
+// RETIRING (AWAI-4280): the live mailbox.awai.network Worker runs from this file until the cutover to the
+// node service (mailbox.mts). It uses a Durable Object, which ADR 0031 decision 1 rules out; do not
+// deploy it again. The node service keeps the same routes and limits.
+
 // mailbox.awai.network: carries sealed compute orders to an Android provider, and sealed results back
 // to the buyer (ADR 0051 D2, AWAI-3766). The phone and the buyer only ever connect out to it.
 //
