@@ -242,13 +242,14 @@ export const PROCEDURES: Record<string, Procedure> = {
   },
   "updater-diagnostics": {
     effect: "read-only", targets: ANY_ADB,
-    purpose: "Read-only diagnostics of org.lineageos.updater (package state, boot_count, process/exit-info, and full-buffer filtered Updater/DirectBoot/crash logcat)",
+    purpose: "Read-only diagnostics of org.lineageos.updater (package state, boot_count, process/exit-info/services, and full-buffer filtered Updater/DirectBoot/update_engine/crash logcat)",
     steps: (_p, t) => [
       adbS(t, "shell", "pm", "path", "org.lineageos.updater"),
       adbS(t, "shell", "settings", "get", "global", "boot_count"),
       adbS(t, "shell", "dumpsys", "activity", "exit-info", "org.lineageos.updater"),
       adbS(t, "shell", "dumpsys", "activity", "processes", "org.lineageos.updater"),
-      adbS(t, "logcat", "-d", "-s", "AndroidRuntime:E", "AwaiDirectBoot:*", "AwaiBootReport:*", "UpdaterReceiver:*", "UpdatesCheckWorker:*", "WM-DiagnosticsWrkr:*", "WM-WorkerWrapper:*", "WM-SystemJobService:*"),
+      adbS(t, "shell", "dumpsys", "activity", "services", "org.lineageos.updater"),
+      adbS(t, "logcat", "-d", "-s", "AndroidRuntime:E", "AwaiDirectBoot:*", "AwaiBootReport:*", "UpdaterReceiver:*", "UpdatesCheckWorker:*", "WM-DiagnosticsWrkr:*", "WM-WorkerWrapper:*", "WM-SystemJobService:*", "ABUpdateInstaller:*", "UpdaterController:*", "UpdaterService:*", "UpdatesActivity:*", "UpdatesFeed:*", "PcMaintenance:*", "update_engine:*"),
     ],
   },
   "audio-input-state": {

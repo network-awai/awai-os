@@ -1059,8 +1059,8 @@ test("summarizeUpdaterUi reports redacted Updater screen state and refuses sensi
     n("", 500, 220, "その他のオプション"),
   ], win);
   assert.equal(normal.ok, true);
-  assert.deepEqual(normal.decision, { kind: "tap", why: "action インストール", label: "インストール" });
-  assert.deepEqual(normal.rows, [{ install: "インストール", size: "アップデートのサイズ: 1.3 GB", hasMore: true }]);
+  assert.deepEqual(normal.decision, { kind: "tap", why: "action インストール", label: "インストール", x: 200, y: 220 });
+  assert.deepEqual(normal.rows, [{ install: "インストール", size: "アップデートのサイズ: 1.3 GB", hasMore: true, x: 200, y: 220 }]);
   assert.ok(normal.texts.includes("LineageOS 24.0"));
 
   const pending = summarizeUpdaterUi([
@@ -1068,7 +1068,7 @@ test("summarizeUpdaterUi reports redacted Updater screen state and refuses sensi
     n("再起動", 300, 200),
   ], win);
   assert.equal(pending.ok, true);
-  assert.deepEqual(pending.decision, { kind: "tap", why: "reboot (Updater button)", label: "再起動" });
+  assert.deepEqual(pending.decision, { kind: "tap", why: "reboot (Updater button)", label: "再起動", x: 300, y: 200 });
 
   const longTok = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
   const redacted = summarizeUpdaterUi([
@@ -1101,7 +1101,54 @@ test("summarizeUpdaterUi reports redacted Updater screen state and refuses sensi
     windowState: () => win,
   };
   const out = await deviceOpsCli(["function", "updater-ui", "--device", DEVICE], { writer: w, runner: pxeRunner([]), port: fakePort, now: () => at(1) });
-  assert.deepEqual((out as { decision: { kind: string; why: string; label?: string } }).decision, { kind: "tap", why: "reboot (Updater button)", label: "再起動" });
+  assert.deepEqual((out as { decision: { kind: string; why: string; label?: string; x?: number; y?: number } }).decision, { kind: "tap", why: "reboot (Updater button)", label: "再起動", x: 300, y: 200 });
+});
+
+test("parseUiNodes and summarizeUpdaterUi preserve optional enabled/clickable attrs, and updaterInstall skips expanding open rows and refuses disabled Install", () => {
+  const xml = `<hierarchy><node text="インストール" content-desc="" enabled="false" clickable="true" bounds="[100,200][300,260]" /><node text="LineageOS 24.0" content-desc="" enabled="true" bounds="[0,0][100,40]" /><node enabled="false" bounds="[980,360][1122,430]"><node text="インストール" enabled="true" clickable="false" bounds="[1000,375][1102,415]" /></node><node text="アップデートを確認" enabled="true" clickable="true" bounds="[100,500][300,560]" /></hierarchy>`;
+  const parsed = parseUiNodes(xml);
+  assert.deepEqual(parsed, [
+    { text: "インストール", desc: "", x: 200, y: 230, enabled: false, clickable: true },
+    { text: "LineageOS 24.0", desc: "", x: 50, y: 20, enabled: true },
+    { text: "インストール", desc: "", x: 1051, y: 395, enabled: false, clickable: false },
+    { text: "アップデートを確認", desc: "", x: 200, y: 530, enabled: true, clickable: true },
+  ]);
+  const win = { ok: true, keyguardShowing: false as const, screenOn: true as const, detail: "keyguard false screen true" };
+  const s = summarizeUpdaterUi([
+    { text: "LineageOS 24.0", desc: "", x: 200, y: 100 },
+    { text: "アップデートのサイズ: 1.3 GB", desc: "", x: 200, y: 160 },
+    { text: "インストール", desc: "", x: 200, y: 220, enabled: false, clickable: true },
+    { text: "", desc: "その他のオプション", x: 500, y: 220 },
+  ], win);
+  assert.equal(s.rows[0].installEnabled, false);
+  assert.equal(s.rows[0].installClickable, true);
+  assert.equal(s.rows[0].x, 200);
+  assert.equal(s.rows[0].y, 220);
+
+  const remoteMenu: UiNode[] = [{ text: "LineageOS ダウンロードで表示", desc: "", x: 400, y: 300 }];
+  const expandedDisabled: UiNode[] = [
+    { text: "LineageOS 24.0", desc: "", x: 200, y: 100 },
+    { text: "アップデートのサイズ: 1.3 GB", desc: "", x: 200, y: 160 },
+    { text: "インストール", desc: "", x: 200, y: 220, enabled: false, clickable: true },
+    { text: "", desc: "その他のオプション", x: 500, y: 220 },
+  ];
+  const taps: string[] = [];
+  let inMenu = false;
+  const fake: DevicePort = {
+    updaterOpen: () => ({ ok: true, detail: "open" }),
+    uiNodes: () => (inMenu ? remoteMenu : expandedDisabled),
+    sleep: () => {},
+    back: () => { inMenu = false; },
+    tap: (_e, x, y) => {
+      taps.push(`${x},${y}`);
+      if (x === 500) inMenu = true;
+    },
+  } as unknown as DevicePort;
+  const r = updaterInstall(fake, "10.0.0.1:5555", 1318897820, { taps: 24, steps: 5, stepMs: 0, settleMs: 0 });
+  assert.equal(r.ok, false);
+  assert.match(r.summary, /install button is disabled \(enabled=false\)/);
+  assert.match(r.summary, /tap read source of row 1/);
+  assert.deepEqual(taps, ["500,220"]);
 });
 
 test("updaterInstall retries a dropped single matching Install tap once and fails fast if still stuck", () => {
