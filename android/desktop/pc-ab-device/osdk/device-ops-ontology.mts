@@ -41,11 +41,13 @@ export const DEVICE_ACTION_NAMES = [
   "updater-reboot",
   "verify-agent-access-pairing",
   "verify-agent-access-lease-window",
+  "enroll-controller",
+  "forget-enrolled-controller",
   "install-updater-apk",
   "uninstall-updater-update",
 ];
 /** The read-only Functions. */
-export const DEVICE_FUNCTION_NAMES = ["device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns", "updater-jobs", "updater-ui", "boot-reports", "agent-access-state", "screen-nav-state"];
+export const DEVICE_FUNCTION_NAMES = ["device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns", "updater-jobs", "updater-ui", "boot-reports", "agent-access-state", "screen-nav-state", "enrolled-controllers"];
 
 /**
  * The named device procedures (device-procedures.mts, codex:osdk-device-ops): runbook and README device steps as one
@@ -65,6 +67,8 @@ export const DEVICE_PROCEDURE_NAMES = [
   "installer-autorun",
   "store-scheduler-instrumentation",
   "store-install-permission",
+  "grant-agent-access-overlay",
+  "migrate-home-role",
   "enable-accessibility-service",
   "grant-record-audio",
   "device-ontology-sdk-fetch",
@@ -241,6 +245,29 @@ export const testCredential = defineObject({
   },
 });
 
+export const enrolledController = defineObject({
+  apiName: "EnrolledController",
+  displayName: "Enrolled Controller",
+  pluralDisplayName: "Enrolled Controllers",
+  description: "Owner-enrolled fleet controller key fingerprint pinned with dango/caveat-wire-v1 scope metadata. Never holds private keys or pairing codes.",
+  primaryKeyPropertyApiName: "controllerId",
+  titlePropertyApiName: "controllerId",
+  properties: {
+    controllerId: string,
+    deviceId: string,
+    keyFingerprintSha256: string,
+    dangoWire: string,
+    dangoScopeDigest: string,
+    dangoCaveatDigest: string,
+    enrolledAt: timestamp,
+    expiresAt: timestamp,
+    revokedAt: timestamp,
+    /** active | revoked | expired */
+    state: string,
+    lastAuditReceiptSha256: string,
+  },
+});
+
 export const registerDevice = defineCreateObjectAction({ objectType: device, apiName: "register-device", displayName: "Register device", primaryKeyOption: "userInput" });
 export const updateDevice = defineModifyObjectAction({ objectType: device, apiName: "update-device", displayName: "Update device" });
 export const recordControlPath = defineCreateObjectAction({ objectType: controlPath, apiName: "record-control-path", displayName: "Record control path", primaryKeyOption: "userInput" });
@@ -250,3 +277,5 @@ export const advanceHumanStep = defineModifyObjectAction({ objectType: humanStep
 export const recordDeviceActionRun = defineCreateObjectAction({ objectType: deviceActionRun, apiName: "record-device-action-run", displayName: "Record device action run", primaryKeyOption: "userInput" });
 export const completeDeviceActionRun = defineModifyObjectAction({ objectType: deviceActionRun, apiName: "complete-device-action-run", displayName: "Complete device action run" });
 export const recordTestCredential = defineCreateObjectAction({ objectType: testCredential, apiName: "record-test-credential", displayName: "Record test credential", primaryKeyOption: "userInput" });
+export const registerEnrolledController = defineCreateObjectAction({ objectType: enrolledController, apiName: "register-enrolled-controller", displayName: "Register enrolled controller", primaryKeyOption: "userInput" });
+export const revokeEnrolledController = defineModifyObjectAction({ objectType: enrolledController, apiName: "revoke-enrolled-controller", displayName: "Revoke enrolled controller" });

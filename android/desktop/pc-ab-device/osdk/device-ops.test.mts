@@ -10,7 +10,7 @@ import { test } from "node:test";
 import {
   CONTROL_PATH_KINDS, DEVICE_ACTION_NAMES, DEVICE_FUNCTION_NAMES, HUMAN_STEP_SIGNALS, RELOCATE_DONE_STEP,
   UPDATER_CHECK_WORKER, UPDATER_PLATFORM_CERT_SHA256, computeOtaWindow, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, updaterServiceForeground, deviceState, execute, factsOf, humanNext,
-  findWifiConsentAllowButton, hasAgentAccessLeaseNotification, isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAapt2Badging, parseAccessibilityBinding, parseAgentAccessPackage, parseAgentAccessUi, parseApksignerCerts, parseDfKib, parseInstalledUpdaterPackage, parseJobDurationMs, parseLeaseOverlayBar, parseLeaseOverlayDump, parsePackagePermissionAudit, parseRedactedHierarchySummary, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, summarizeUpdaterUi, updaterInstall, updaterReboot, updaterUiStep, verifyAgentAccessLeaseWindow, verifyAgentAccessPairing, verifyUpdaterLedger, workDelayed, cli as deviceOpsCli, type AgentAccessState, type InstalledUpdaterInfo, type LocalApkInfo, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
+  findWifiConsentAllowButton, hasAgentAccessLeaseNotification, isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAapt2Badging, parseAccessibilityBinding, parseAgentAccessPackage, parseAgentAccessUi, parseApksignerCerts, parseDfKib, parseInstalledUpdaterPackage, parseJobDurationMs, parseLeaseOverlayBar, parseLeaseOverlayDump, parsePackagePermissionAudit, parseRedactedHierarchySummary, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, summarizeUpdaterUi, updaterInstall, updaterReboot, updaterUiStep, verifyAgentAccessLeaseWindow, verifyAgentAccessPairing, verifyUpdaterLedger, workDelayed, cli as deviceOpsCli, enrolledControllers, planControllerRevocation, ENROLLED_CONTROLLER_DANGO_WIRE, dangoControllerScopeDigest, renderControllerDangoCaveats, type AgentAccessState, type EnrolledControllerRecord, type InstalledUpdaterInfo, type LocalApkInfo, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
 } from "./device-ops.mts";
 import { FleetError, Journal, PXE_PROGRAM, act, main as fleetMain, runOperation, type Gate, type HostRunner, type Writer } from "./fleet-ops.mts";
@@ -1742,4 +1742,94 @@ test("verify-agent-access-lease-window: owner-approval gate, extended lease pars
     assert.match(ex.summary, /item1317Stop=true/);
     assert.equal(deviceState(wOff, DEVICE).controlPaths.find((c) => c.kind === "wifi-adb")?.availability, "unavailable", offlineMode);
   }
+});
+
+test("AWAI-4581: enroll-controller, forget-enrolled-controller, enrolled-controllers, and fail-closed revocation", async () => {
+  const w = await setup({ "wifi-adb": "confirmed" });
+  const ctx = { writer: w, runner: pxeRunner([]), port: port([]), now: () => at(0), sleep: () => {} };
+  const fp = "c".repeat(64);
+  const eph = "d".repeat(64);
+
+  // Fails closed without owner gate flag or approvalRef.
+  const denied = await validate(ctx, "enroll-controller", DEVICE, {
+    runId: "enroll-denied",
+    params: { controllerId: "gad-ctl", keyFingerprintSha256: fp, expiresHours: 24 },
+  });
+  assert.equal(denied.decision, "fail-closed-block");
+  assert.equal(denied.requiresOwner, true);
+  assert.ok(denied.reasons.includes("allow-enroll-controller-required"));
+  assert.ok(denied.reasons.includes("owner-approval-ref-required"));
+
+  // Validated enroll -> execute -> enrolled-controllers readback.
+  const val = await validate(ctx, "enroll-controller", DEVICE, {
+    runId: "enroll-ok",
+    params: {
+      controllerId: "gad-ctl",
+      keyFingerprintSha256: fp,
+      expiresHours: 24,
+      allowEnrollController: true,
+      approvalRef: "owner:awai-4581",
+    },
+  });
+  assert.equal(val.decision, "allow-validate-only");
+  assert.equal(val.requiresOwner, true);
+  const ex = await execute(ctx, "enroll-ok", val.receipt, "owner:awai-4581");
+  assert.equal(ex.state, "done");
+
+  const list = enrolledControllers(w, DEVICE);
+  assert.equal(list.dangoWire, ENROLLED_CONTROLLER_DANGO_WIRE);
+  assert.equal(list.controllers.length, 1);
+  const rec = list.controllers[0] as unknown as EnrolledControllerRecord;
+  assert.equal(rec.state, "active");
+
+  // Revocation plan preserves active enrolled controller on ephemeral lease stop, fails closed otherwise.
+  const keep = planControllerRevocation([fp, eph], [rec], at(1), "ephemeral-lease-only");
+  assert.deepEqual(keep.preservedEnrolledFingerprints, [fp]);
+  assert.deepEqual(keep.fingerprintsToUnpair, [eph]);
+  assert.equal(keep.clearAllDebuggingKeys, false);
+  assert.equal(keep.preserveWirelessDebugging, true);
+
+  const wipe = planControllerRevocation([eph], [], at(1), "ephemeral-lease-only");
+  assert.equal(wipe.clearAllDebuggingKeys, true);
+  assert.equal(wipe.preserveWirelessDebugging, false);
+
+  const scopeDigest = dangoControllerScopeDigest({ deviceId: DEVICE, controllerId: "gad-ctl", keyFingerprintSha256: fp, expiresAt: rec.expiresAt });
+  assert.match(renderControllerDangoCaveats("gad-ctl", scopeDigest, at(0)), /gad-ctl/);
+
+  // Explicit narrowing forget-enrolled-controller revokes immediately without owner gate.
+  const fv = await validate(ctx, "forget-enrolled-controller", DEVICE, {
+    runId: "forget-ok",
+    params: { controllerId: "gad-ctl" },
+  });
+  assert.equal(fv.decision, "allow-validate-only");
+  assert.equal(fv.requiresOwner, false);
+  const fex = await execute(ctx, "forget-ok", fv.receipt, "agent:awai-4581");
+  assert.equal(fex.state, "done");
+  assert.equal((enrolledControllers(w, DEVICE).controllers[0] as { state: string }).state, "revoked");
+});
+
+test("AWAI-4581: parseLeaseOverlayDump reads audit/escX2/enrolled fields and parseAgentAccessUi accepts full-width colon", () => {
+  const hash = "e".repeat(64);
+  const parsed = parseLeaseOverlayDump([
+    "ServiceRecord{1 u0 network.awai.agentaccess/.LeaseOverlayService}",
+    "schema=awai.agent-lease-readback.v1",
+    "leaseActive=true",
+    "overlay=shown",
+    "enrolledControllerCount=2",
+    "escX2Armed=true",
+    "auditEntryCount=5",
+    `lastAuditReceiptSha256=${hash}`,
+  ].join("\n"));
+  assert.equal(parsed.enrolledControllerCount, 2);
+  assert.equal(parsed.escX2Armed, true);
+  assert.equal(parsed.auditEntryCount, 5);
+  assert.equal(parsed.lastAuditReceiptSha256, hash);
+
+  const ui = parseAgentAccessUi([
+    { text: "エージェントのアクセス", desc: "", x: 100, y: 50 },
+    { text: "ペア設定のアドレス：192.0.2.10:41234", desc: "", x: 100, y: 200 },
+    { text: "接続のアドレス：192.0.2.10:39999", desc: "", x: 100, y: 250 },
+  ]);
+  assert.equal(ui.summary.pairingAddressFormatValid, true);
+  assert.equal(ui.summary.connectAddressFormatValid, true);
 });

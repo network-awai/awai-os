@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "awai-device-ops",
+  "version": "0.1.0",
+  "profile": "AWAI-4143",
+  "description": "Awai OS shipping-image device operations plugin: exposes OSDK-backed read-only diagnostics and two-phase (VALIDATE_ONLY -> VALIDATE_AND_EXECUTE) actions for AwaiAgentAccess, ScreenNavigationService, Updater, audio input, HOME role, and dango-scoped enrolled controllers.",
+  "author": { "name": "network-awai", "url": "https://github.com/network-awai" },
+  "repository": "https://github.com/network-awai/awai-os",
+  "license": "Apache-2.0",
+  "keywords": ["awai", "awai-os", "device-ops", "osdk", "mcp", "dango", "shipping"],
+  "skills": ["skills/awai-device-ops/SKILL.md"],
+  "mcp": "mcp.json",
+  "toolRegistry": "tools-registry.json",
+  "invariants": {
+    "policy": "codex:device-ops-ontology",
+    "security": "ADR-2608130100",
+    "redaction": "ADR-0093",
+    "delegationWire": "dango/caveat-wire-v1",
+    "twoPhaseRequired": true,
+    "unauthenticatedTcp5555Forbidden": true,
+    "zeroPlaintextSecretsOrPairingCodes": true,
+    "adHocAdbSshKvmForbidden": true
+  }
+}

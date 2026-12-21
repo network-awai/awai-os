@@ -1,16 +1,18 @@
 /*
- * AWAI-4477 (ADR-0016 Phase 3): Layer B indicator while an agent lease is open.
+ * AWAI-4477 (ADR-0016 Phase 3) / AWAI-4581: Layer B indicator while an agent lease is open.
  *
- * Two surfaces, both with a Stop control that revokes the lease at once:
+ * Two surfaces, both with a Stop control that revokes the ephemeral lease at once:
  *  - an ongoing notification (always), and
  *  - a slim overlay bar at the top of the screen when the overlay app-op is granted.
- * The bar is not focusable and does not take input outside its own Stop button. It is hidden
- * while the consent screen is visible: the consent window also calls setHideOverlayWindows(true),
- * so the system hides every non-system overlay there, and its buttons keep
- * setFilterTouchesWhenObscured(true) (tapjacking defense). System consent dialogs hide
- * non-system overlays on their own.
+ * The bar stays FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCH_MODAL so background typing/focus is never
+ * disrupted; global Esc x2 safe stop is dispatched from network.itonami.app/.ScreenNavigationService
+ * (flagRequestFilterKeyEvents) via EscStopReceiver, and AgentAccessActivity also listens directly.
  *
- * Readback without UI: adb shell dumpsys activity service network.awai.agentaccess/.LeaseOverlayService
+ * It is hidden while the consent screen is visible: the consent window also calls
+ * setHideOverlayWindows(true), and its buttons keep setFilterTouchesWhenObscured(true)
+ * (tapjacking defense). System consent dialogs hide non-system overlays on their own.
+ *
+ * Readback without UI: dumpsys activity service network.awai.agentaccess/.LeaseOverlayService
  */
 package network.awai.agentaccess;
 
@@ -40,6 +42,7 @@ import java.io.PrintWriter;
 public class LeaseOverlayService extends Service {
     static final String ACTION_SHOW = "network.awai.agentaccess.action.OVERLAY_SHOW";
     static final String ACTION_STOP = "network.awai.agentaccess.action.LEASE_STOP";
+    static final String ACTION_ESC_X2_STOP = EscStopReceiver.ACTION_ESC_X2_STOP;
     static final String ACTION_CONSENT = "network.awai.agentaccess.action.CONSENT_VISIBLE";
     static final String EXTRA_VISIBLE = "visible";
     private static final String CHANNEL = "agent_lease";
@@ -59,7 +62,7 @@ public class LeaseOverlayService extends Service {
             if (!AgentLease.active(LeaseOverlayService.this)) {
                 // The alarm normally ends the lease; this is a second, independent check.
                 if (AgentLease.marked(LeaseOverlayService.this)) {
-                    AgentLease.revoke(LeaseOverlayService.this, "expired");
+                    AgentLease.revokeEphemeral(LeaseOverlayService.this, "expired", "overlay-tick");
                 }
                 stopSelf();
                 return;
@@ -89,8 +92,13 @@ public class LeaseOverlayService extends Service {
         startForeground(NOTIFICATION_ID, notification(),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         String action = intent == null ? null : intent.getAction();
-        if (ACTION_STOP.equals(action) || !AgentLease.active(this)) {
-            if (AgentLease.marked(this)) AgentLease.revoke(this, ACTION_STOP.equals(action) ? "stopped" : "expired");
+        boolean isEscStop = ACTION_ESC_X2_STOP.equals(action);
+        if (ACTION_STOP.equals(action) || isEscStop || !AgentLease.active(this)) {
+            if (AgentLease.marked(this) || (isEscStop && AgentLease.active(this))) {
+                String reason = isEscStop ? "esc-x2" : (ACTION_STOP.equals(action) ? "stopped" : "expired");
+                String trigger = isEscStop ? "accessibility-esc-x2" : (ACTION_STOP.equals(action) ? "layer-b-stop" : "overlay-start-check");
+                AgentLease.revokeEphemeral(this, reason, trigger);
+            }
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -115,7 +123,7 @@ public class LeaseOverlayService extends Service {
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_sys_warning)
                 .setContentTitle(getString(R.string.lease_on))
-                .setContentText(remainingText())
+                .setContentText(remainingText() + " · " + getString(R.string.lease_esc_hint))
                 .setOngoing(true)
                 .setContentIntent(open)
                 .addAction(new Notification.Action.Builder(null, getString(R.string.lease_stop), stop).build())
@@ -146,7 +154,7 @@ public class LeaseOverlayService extends Service {
         Button stop = new Button(this);
         stop.setText(R.string.lease_stop);
         stop.setFilterTouchesWhenObscured(true);
-        stop.setOnClickListener(v -> AgentLease.revoke(this, "stopped"));
+        stop.setOnClickListener(v -> AgentLease.revokeEphemeral(this, "stopped", "layer-b-overlay-stop"));
         mBar.addView(stop);
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
@@ -168,7 +176,8 @@ public class LeaseOverlayService extends Service {
     private void update() {
         getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, notification());
         if (mBar == null) return;
-        mBarText.setText(getString(R.string.lease_on) + " · " + remainingText());
+        mBarText.setText(getString(R.string.lease_on) + " · " + remainingText()
+                + " · " + getString(R.string.lease_esc_hint));
         mBar.setVisibility(mConsentVisible ? View.GONE : View.VISIBLE);
         mOverlayState = mConsentVisible ? "hidden-consent-visible" : "shown";
     }
@@ -191,8 +200,9 @@ public class LeaseOverlayService extends Service {
 
     @Override
     protected void dump(FileDescriptor fd, PrintWriter out, String[] args) {
+        boolean leaseActive = AgentLease.active(this);
         out.println("schema=awai.agent-lease-readback.v1");
-        out.println("leaseActive=" + AgentLease.active(this));
+        out.println("leaseActive=" + leaseActive);
         out.println("remainingMs=" + AgentLease.remainingMs(this));
         out.println("leaseMs=" + AgentLease.LEASE_MS);
         out.println("lastEndReason=" + AgentLease.lastEndReason(this));
@@ -201,6 +211,10 @@ public class LeaseOverlayService extends Service {
         out.println("canDrawOverlays=" + Settings.canDrawOverlays(this));
         out.println("wirelessDebugging=" + Settings.Global.getInt(getContentResolver(),
                 AgentAccessActivity.ADB_WIFI_ENABLED, 0));
+        out.println("enrolledControllerCount=" + AgentLease.enrolledCount(this));
+        out.println("escX2Armed=" + leaseActive);
+        out.println("auditEntryCount=" + AgentLease.auditEntryCount(this));
+        out.println("lastAuditReceiptSha256=" + AgentLease.lastAuditReceiptSha256(this));
         out.println("egressPermitted=false");
     }
 }

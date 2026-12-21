@@ -54,13 +54,117 @@ export type HumanStepSignal = (typeof HUMAN_STEP_SIGNALS)[number];
 export const DEVICE_ACTION_NAMES = [
   "arm-pxe-relocate", "disarm-pxe", "reboot-device", "relocate-userdata", "readback-device", "trigger-ota-check", "adb-connect",
   "comet-wake", "comet-key", "comet-type", "adb-key", "adb-type", "unlock-device", "enable-wireless-debugging",
-  "updater-install", "updater-reboot", "verify-agent-access-pairing", "verify-agent-access-lease-window", "install-updater-apk", "uninstall-updater-update",
+  "updater-install", "updater-reboot", "verify-agent-access-pairing", "verify-agent-access-lease-window",
+  "enroll-controller", "forget-enrolled-controller", "install-updater-apk", "uninstall-updater-update",
 ] as const;
 export type DeviceActionName = (typeof DEVICE_ACTION_NAMES)[number];
 export const DEVICE_FUNCTION_NAMES = [
   "device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns",
-  "updater-jobs", "updater-ui", "boot-reports", "agent-access-state", "screen-nav-state",
+  "updater-jobs", "updater-ui", "boot-reports", "agent-access-state", "screen-nav-state", "enrolled-controllers",
 ] as const;
+
+/** Canonical dango wire used for enrolled fleet controller delegation metadata (AWAI-4581). */
+export const ENROLLED_CONTROLLER_DANGO_WIRE = "dango/caveat-wire-v1" as const;
+export const MAX_CONTROLLER_TTL_HOURS = 30 * 24;
+
+export type EnrolledControllerRecord = {
+  controllerId: string;
+  deviceId: string;
+  keyFingerprintSha256: string;
+  dangoWire: typeof ENROLLED_CONTROLLER_DANGO_WIRE;
+  dangoScopeDigest: string;
+  dangoCaveatDigest: string;
+  enrolledAt: string;
+  expiresAt: string;
+  revokedAt?: string;
+  state: "active" | "revoked" | "expired";
+  lastAuditReceiptSha256: string;
+};
+
+export function dangoControllerScopeDigest(scope: {
+  deviceId: string;
+  controllerId: string;
+  keyFingerprintSha256: string;
+  expiresAt: string;
+}): string {
+  return sha256({
+    schema: "awai-enrolled-controller-scope.v1",
+    wire: ENROLLED_CONTROLLER_DANGO_WIRE,
+    deviceId: scope.deviceId,
+    controllerId: scope.controllerId,
+    keyFingerprintSha256: scope.keyFingerprintSha256.toLowerCase(),
+    expiresAt: scope.expiresAt,
+  });
+}
+
+export function renderControllerDangoCaveats(controllerId: string, scopeDigest: string, enrolledAt: string): string {
+  const iatSec = Math.floor(Date.parse(enrolledAt) / 1000);
+  return `[[:= :req/holder "${controllerId}"] [:= :req/resource "awai://device/controller/${scopeDigest}"] [:>= :req/now ${iatSec}]]`;
+}
+
+/** Fail-closed dual-tier revocation planner matching EnrolledControllerPolicy.java. */
+export function planControllerRevocation(
+  pairedFingerprints: string[],
+  enrolled: EnrolledControllerRecord[],
+  nowIso: string,
+  mode: "ephemeral-lease-only" | "forget-all" | "forget-single",
+  targetControllerId?: string,
+): {
+  fingerprintsToUnpair: string[];
+  preservedEnrolledFingerprints: string[];
+  clearAllDebuggingKeys: boolean;
+  preserveWirelessDebugging: boolean;
+} {
+  if (mode === "forget-all") {
+    return {
+      fingerprintsToUnpair: [...pairedFingerprints],
+      preservedEnrolledFingerprints: [],
+      clearAllDebuggingKeys: true,
+      preserveWirelessDebugging: false,
+    };
+  }
+  const nowMs = Date.parse(nowIso);
+  const activeFps = new Set<string>();
+  for (const r of enrolled) {
+    if (r.state !== "active" || r.revokedAt) continue;
+    if (!RE.sha256.test(r.keyFingerprintSha256.toLowerCase())) continue;
+    if (!RE.sha256.test(r.dangoScopeDigest) || !RE.sha256.test(r.dangoCaveatDigest)) continue;
+    const iat = Date.parse(r.enrolledAt);
+    const exp = Date.parse(r.expiresAt);
+    if (!Number.isFinite(iat) || !Number.isFinite(exp) || !Number.isFinite(nowMs)) continue;
+    if (nowMs < iat || nowMs >= exp) continue;
+    if (mode === "forget-single" && targetControllerId && r.controllerId === targetControllerId) continue;
+    activeFps.add(r.keyFingerprintSha256.toLowerCase());
+  }
+  const toUnpair: string[] = [];
+  const preserved: string[] = [];
+  for (const fp of pairedFingerprints) {
+    const norm = fp.trim().toLowerCase();
+    if (activeFps.has(norm)) preserved.push(fp);
+    else toUnpair.push(fp);
+  }
+  if (preserved.length === 0) {
+    return {
+      fingerprintsToUnpair: [...pairedFingerprints],
+      preservedEnrolledFingerprints: [],
+      clearAllDebuggingKeys: true,
+      preserveWirelessDebugging: false,
+    };
+  }
+  return {
+    fingerprintsToUnpair: toUnpair,
+    preservedEnrolledFingerprints: preserved,
+    clearAllDebuggingKeys: false,
+    preserveWirelessDebugging: true,
+  };
+}
+
+/** Function enrolled-controllers: lists owner-enrolled controller metadata (zero private keys). */
+export function enrolledControllers(writer: Writer, deviceId: string) {
+  const rows = [...(writer.journal.objects().get("EnrolledController")?.values() ?? [])]
+    .filter((r) => r.deviceId === deviceId);
+  return { deviceId, dangoWire: ENROLLED_CONTROLLER_DANGO_WIRE, controllers: rows };
+}
 
 /**
  * Owner-approved test credentials, referenced by id. Records, receipts and logs carry the reference only; the value is
@@ -107,6 +211,7 @@ export type ActionParams = {
   procedure?: string; keys?: string; text?: string; credentialRef?: string; parentRunId?: string; via?: "adb" | "comet"; expectBytes?: number;
   apk?: string; apkSha256?: string; expectedCertSha256?: string; ledgerPath?: string;
   allowLeaseWindow?: boolean; approvalRef?: string; stopAfterVerify?: boolean;
+  allowEnrollController?: boolean; controllerId?: string; keyFingerprintSha256?: string; expiresHours?: number;
 };
 
 type Spec = {
@@ -206,6 +311,10 @@ export const DEVICE_ACTIONS: Record<DeviceActionName, Spec> = {
   "verify-agent-access-pairing": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "idle", otaWindow: "any" },
   // Owner-approval-gated single Turn on -> pairing code/mDNS + Layer B overlay -> Stop/revoke window (AWAI-4349 / AWAI-4477, item 1328 + 1317).
   "verify-agent-access-lease-window": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: ["wifi-adb"], updateEngine: "idle", otaWindow: "any", plan: leaseRevokeRestorePlan },
+  // Owner-gated enrolled fleet controller pin with dango/caveat-wire-v1 metadata (AWAI-4581).
+  "enroll-controller": { effect: "state-changing", needs: [], removes: [], updateEngine: "any", otaWindow: "any" },
+  // Narrowing revocation of one enrolled controller (always agent-decided, never widens authority).
+  "forget-enrolled-controller": { effect: "state-changing", needs: [], removes: [], updateEngine: "any", otaWindow: "any" },
   // Option A recovery (AWAI-4332): replace org.lineageos.updater in-place with a verified higher-versionCode platform APK, or remove its /data overlay.
   "install-updater-apk": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "idle", otaWindow: "any" },
   "uninstall-updater-update": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "idle", otaWindow: "any" },
@@ -350,7 +459,7 @@ export function validateAction(
   // Only the paths this action needs count: adb-connect, which refreshes a stale wifi-adb path, needs none (2026-12-19).
   for (const k of paths.stale) if (spec.needs.includes(k)) reasons.push(`stale-control-path:${k}`);
   if (spec.needs.length && !spec.needs.some((k) => paths.available.includes(k))) reasons.push(`no-control-path:${spec.needs.join("|")}`);
-  if (spec.effect === "state-changing" && !spec.comet && !spec.adb && !fresh(f.readbackAt, now)) reasons.push("stale-or-missing-readback");
+  if (spec.effect === "state-changing" && !spec.comet && !spec.adb && action !== "enroll-controller" && action !== "forget-enrolled-controller" && !fresh(f.readbackAt, now)) reasons.push("stale-or-missing-readback");
   if (spec.comet) reasons.push(...cometProblems(action, spec, f, params));
   if (spec.adb) reasons.push(...adbProblems(spec, f, params));
   if (action === "updater-install" && !(Number.isSafeInteger(params.expectBytes) && Number(params.expectBytes) > 0)) reasons.push("expect-bytes-required");
@@ -364,14 +473,38 @@ export function validateAction(
   } else if (params.apk !== undefined || params.apkSha256 !== undefined || params.expectedCertSha256 !== undefined || params.ledgerPath !== undefined) {
     reasons.push("updater-apk-params-not-allowed");
   }
-  const requiresOwner = action === "verify-agent-access-lease-window";
+  const requiresOwner = action === "verify-agent-access-lease-window" || action === "enroll-controller";
   if (action === "verify-agent-access-lease-window") {
     if (params.allowLeaseWindow !== true) reasons.push("allow-lease-window-required");
     if (typeof params.approvalRef !== "string" || !params.approvalRef.trim() || !RE.text.test(params.approvalRef.trim())) {
       reasons.push("owner-approval-ref-required");
     }
-  } else if (params.allowLeaseWindow !== undefined || params.approvalRef !== undefined || params.stopAfterVerify !== undefined) {
+  } else if (params.allowLeaseWindow !== undefined || params.stopAfterVerify !== undefined) {
     reasons.push("lease-window-params-not-allowed");
+  }
+  if (action === "enroll-controller") {
+    if (params.allowEnrollController !== true) reasons.push("allow-enroll-controller-required");
+    if (typeof params.approvalRef !== "string" || !params.approvalRef.trim() || !RE.text.test(params.approvalRef.trim())) {
+      reasons.push("owner-approval-ref-required");
+    }
+    if (!params.controllerId || !RE.id.test(params.controllerId)) reasons.push("controller-id-invalid");
+    if (!params.keyFingerprintSha256 || !RE.sha256.test(params.keyFingerprintSha256.toLowerCase())) {
+      reasons.push("key-fingerprint-sha256-invalid");
+    }
+    const hrs = params.expiresHours;
+    if (typeof hrs !== "number" || !Number.isInteger(hrs) || hrs < 1 || hrs > MAX_CONTROLLER_TTL_HOURS) {
+      reasons.push("expires-hours-invalid");
+    }
+  } else if (action === "forget-enrolled-controller") {
+    if (!params.controllerId || !RE.id.test(params.controllerId)) reasons.push("controller-id-invalid");
+    if (params.allowEnrollController !== undefined || params.keyFingerprintSha256 !== undefined || params.expiresHours !== undefined) {
+      reasons.push("enroll-controller-params-not-allowed");
+    }
+  } else if (params.allowEnrollController !== undefined || params.controllerId !== undefined || params.keyFingerprintSha256 !== undefined || params.expiresHours !== undefined) {
+    reasons.push("enroll-controller-params-not-allowed");
+  }
+  if (action !== "verify-agent-access-lease-window" && action !== "enroll-controller" && params.approvalRef !== undefined) {
+    reasons.push("approval-ref-not-allowed");
   }
   if (spec.updateEngine === "idle" && f.updateEngineStatus !== "UPDATE_STATUS_IDLE") reasons.push(`update-engine-not-idle:${f.updateEngineStatus}`);
   if (spec.updateEngine === "idle-or-need-reboot" && !["UPDATE_STATUS_IDLE", "UPDATE_STATUS_UPDATED_NEED_REBOOT"].includes(f.updateEngineStatus)) {
@@ -388,7 +521,7 @@ export function validateAction(
   const agentPathRemains = remaining.some((k) => k !== "pxe");
   const steps = spec.plan && !agentPathRemains ? spec.plan(f, runId) : [];
   reasons.push(...humanStepProblems(steps));
-  if (spec.effect === "state-changing" && !agentPathRemains && !steps.some((s) => s.restoresControl)) reasons.push("control-path-loss-without-restore-step");
+  if (spec.effect === "state-changing" && !agentPathRemains && action !== "enroll-controller" && action !== "forget-enrolled-controller" && !steps.some((s) => s.restoresControl)) reasons.push("control-path-loss-without-restore-step");
 
   const digest = receiptDigest(action as DeviceActionName, runId, f, steps, params, extraBound);
   if (mode === "VALIDATE_AND_EXECUTE" && receipt !== digest) reasons.push("validate-receipt-missing-or-stale");
@@ -952,6 +1085,10 @@ export type AgentAccessState = {
   consentVisible?: boolean;
   canDrawOverlays?: boolean;
   leaseNotificationPresent?: boolean;
+  enrolledControllerCount?: number;
+  escX2Armed?: boolean;
+  auditEntryCount?: number;
+  lastAuditReceiptSha256?: string;
   mdnsConnectPresent: boolean;
   mdnsPairingPresent: boolean;
   detail: string;
@@ -1050,6 +1187,7 @@ export function parseAgentAccessPackage(pkgDump: string, pmPath: string, queryOu
 export function parseLeaseOverlayDump(dump: string): {
   serviceRunning: boolean; leaseActive: boolean; overlayState?: string; wirelessDebugging?: boolean;
   remainingMs?: number; lastEndReason?: string; consentVisible?: boolean; canDrawOverlays?: boolean;
+  enrolledControllerCount?: number; escX2Armed?: boolean; auditEntryCount?: number; lastAuditReceiptSha256?: string;
 } {
   if (!dump.trim() || /No services match:/i.test(dump)) return { serviceRunning: false, leaseActive: false };
   const serviceRunning = /ServiceRecord\{[^}]*LeaseOverlayService/.test(dump) || /schema=awai\.agent-lease-readback\.v1/.test(dump);
@@ -1060,6 +1198,10 @@ export function parseLeaseOverlayDump(dump: string): {
   const lastEndReason = /^\s*lastEndReason=([a-z0-9_-]+)\s*$/m.exec(dump)?.[1];
   const consent = /^\s*consentVisible=(true|false)\s*$/m.exec(dump)?.[1];
   const canDraw = /^\s*canDrawOverlays=(true|false)\s*$/m.exec(dump)?.[1];
+  const enrolledCount = /^\s*enrolledControllerCount=(\d+)\s*$/m.exec(dump)?.[1];
+  const escX2Armed = /^\s*escX2Armed=(true|false)\s*$/m.exec(dump)?.[1];
+  const auditCount = /^\s*auditEntryCount=(\d+)\s*$/m.exec(dump)?.[1];
+  const lastAuditHash = /^\s*lastAuditReceiptSha256=([0-9a-f]{64})\s*$/m.exec(dump)?.[1];
   return {
     serviceRunning,
     leaseActive,
@@ -1069,6 +1211,10 @@ export function parseLeaseOverlayDump(dump: string): {
     ...(lastEndReason ? { lastEndReason } : {}),
     ...(consent !== undefined ? { consentVisible: consent === "true" } : {}),
     ...(canDraw !== undefined ? { canDrawOverlays: canDraw === "true" } : {}),
+    ...(enrolledCount !== undefined ? { enrolledControllerCount: Number(enrolledCount) } : {}),
+    ...(escX2Armed !== undefined ? { escX2Armed: escX2Armed === "true" } : {}),
+    ...(auditCount !== undefined ? { auditEntryCount: Number(auditCount) } : {}),
+    ...(lastAuditHash ? { lastAuditReceiptSha256: lastAuditHash } : {}),
   };
 }
 
@@ -1132,12 +1278,12 @@ export function parseAgentAccessUi(nodes: UiNode[]): ParsedAgentAccessUi {
   let rawPairingPort: string | undefined;
 
   for (const line of lines) {
-    const pm = /^(?:Pairing address|ペア設定のアドレス):\s*(\S+)$/.exec(line);
+    const pm = /^(?:Pairing address|ペア設定のアドレス)[:：]\s*(\S+)$/.exec(line);
     if (pm && isValidIpv4Port(pm[1])) {
       pairingAddressFormatValid = true;
       rawPairingPort = pm[1].split(":")[1];
     }
-    const cm = /^(?:Connect address|接続のアドレス):\s*(\S+)$/.exec(line);
+    const cm = /^(?:Connect address|接続のアドレス)[:：]\s*(\S+)$/.exec(line);
     if (cm && isValidIpv4Port(cm[1])) connectAddressFormatValid = true;
     const pairCmd = /^adb pair (\S+) (\S+)$/.exec(line);
     if (pairCmd && isValidIpv4Port(pairCmd[1]) && /^\d{6}$/.test(pairCmd[2])) {
@@ -1470,6 +1616,10 @@ export const adbPort: DevicePort = {
       ...(lease.lastEndReason ? { lastEndReason: lease.lastEndReason } : {}),
       ...(lease.consentVisible !== undefined ? { consentVisible: lease.consentVisible } : {}),
       ...(lease.canDrawOverlays !== undefined ? { canDrawOverlays: lease.canDrawOverlays } : {}),
+      ...(lease.enrolledControllerCount !== undefined ? { enrolledControllerCount: lease.enrolledControllerCount } : {}),
+      ...(lease.escX2Armed !== undefined ? { escX2Armed: lease.escX2Armed } : {}),
+      ...(lease.auditEntryCount !== undefined ? { auditEntryCount: lease.auditEntryCount } : {}),
+      ...(lease.lastAuditReceiptSha256 ? { lastAuditReceiptSha256: lease.lastAuditReceiptSha256 } : {}),
       leaseNotificationPresent,
       mdnsConnectPresent,
       mdnsPairingPresent,
@@ -1802,7 +1952,7 @@ export async function execute(ctx: DeviceOpsContext, runId: string, receipt: str
   const pf = (action === "install-updater-apk" || action === "uninstall-updater-update") && !base.reasons.length
     ? updaterActionPreflight(ctx, action, facts, params)
     : undefined;
-  const extraReasons = action === "verify-agent-access-lease-window" && params.approvalRef && approvalRef !== params.approvalRef
+  const extraReasons = (action === "verify-agent-access-lease-window" || action === "enroll-controller") && params.approvalRef && approvalRef !== params.approvalRef
     ? ["approval-ref-mismatch"]
     : [];
   const v = pf
@@ -1877,6 +2027,40 @@ async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: Devic
     case "verify-agent-access-pairing": {
       const endpoint = endpointOf(f, ["wired-adb", "wifi-adb"]);
       return verifyAgentAccessPairing(ctx.port, endpoint, f.serialSha256);
+    }
+    case "enroll-controller": {
+      const controllerId = String(params.controllerId);
+      const keyFingerprintSha256 = String(params.keyFingerprintSha256).toLowerCase();
+      const expiresAt = new Date(Date.parse(now) + Number(params.expiresHours) * 3600_000).toISOString();
+      const dangoScopeDigest = dangoControllerScopeDigest({ deviceId: f.deviceId, controllerId, keyFingerprintSha256, expiresAt });
+      const dangoCaveats = renderControllerDangoCaveats(controllerId, dangoScopeDigest, now);
+      const dangoCaveatDigest = sha256(dangoCaveats);
+      const lastAuditReceiptSha256 = sha256({ runId, action, controllerId, dangoScopeDigest, dangoCaveatDigest, approvalRef, at: now });
+      await act(ctx.writer, "register-enrolled-controller", {
+        controllerId, deviceId: f.deviceId, keyFingerprintSha256, dangoWire: ENROLLED_CONTROLLER_DANGO_WIRE,
+        dangoScopeDigest, dangoCaveatDigest, enrolledAt: now, expiresAt, state: "active", lastAuditReceiptSha256,
+      });
+      return {
+        ok: true,
+        summary: `enroll-controller: ${controllerId} enrolled for ${f.deviceId} (wire=${ENROLLED_CONTROLLER_DANGO_WIRE}, expiresAt=${expiresAt})`,
+        evidence: { controllerId, deviceId: f.deviceId, keyFingerprintSha256, dangoWire: ENROLLED_CONTROLLER_DANGO_WIRE, dangoScopeDigest, dangoCaveatDigest, enrolledAt: now, expiresAt, lastAuditReceiptSha256 },
+      };
+    }
+    case "forget-enrolled-controller": {
+      const controllerId = String(params.controllerId);
+      const existing = ctx.writer.journal.objects().get("EnrolledController")?.get(controllerId);
+      if (!existing || existing.deviceId !== f.deviceId) {
+        return { ok: false, summary: `forget-enrolled-controller: unknown controller ${controllerId} for ${f.deviceId}`, evidence: { controllerId, deviceId: f.deviceId } };
+      }
+      const lastAuditReceiptSha256 = sha256({ runId, action, controllerId, revokedAt: now, approvalRef });
+      await act(ctx.writer, "revoke-enrolled-controller", {
+        controllerId, revokedAt: now, state: "revoked", lastAuditReceiptSha256,
+      });
+      return {
+        ok: true,
+        summary: `forget-enrolled-controller: ${controllerId} revoked for ${f.deviceId}`,
+        evidence: { controllerId, deviceId: f.deviceId, revokedAt: now, lastAuditReceiptSha256 },
+      };
     }
     case "verify-agent-access-lease-window": {
       const endpoint = endpointOf(f, ["wired-adb", "wifi-adb"]);
@@ -2966,6 +3150,10 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
       if (flags["allow-lease-window"] !== undefined) params.allowLeaseWindow = flags["allow-lease-window"] === "true";
       if (flags.approval !== undefined) params.approvalRef = flags.approval;
       if (flags["stop-after-verify"] !== undefined) params.stopAfterVerify = flags["stop-after-verify"] === "true";
+      if (flags["allow-enroll-controller"] !== undefined) params.allowEnrollController = flags["allow-enroll-controller"] === "true";
+      if (flags["controller-id"] !== undefined) params.controllerId = flags["controller-id"];
+      if (flags["key-fingerprint-sha256"] !== undefined) params.keyFingerprintSha256 = flags["key-fingerprint-sha256"];
+      if (flags["expires-hours"] !== undefined) params.expiresHours = /^\d{1,4}$/.test(flags["expires-hours"]) ? Number(flags["expires-hours"]) : -1;
       return validate(ctx, id(flags.action, "--action"), id(flags.device, "--device"), { issueKey: flags.issue, runId: flags.run, params });
     }
     case "execute": return execute(ctx, id(flags.run, "--run"), String(flags.receipt ?? ""), String(flags.approval ?? ""));
@@ -3003,6 +3191,9 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
       if (name === "screen-nav-state") {
         const f = factsOf(writer, deviceId);
         return ctx.port.screenNavState(endpointOf(f, ["wired-adb", "wifi-adb"]));
+      }
+      if (name === "enrolled-controllers") {
+        return enrolledControllers(writer, deviceId);
       }
       throw new FleetError("UNKNOWN_FUNCTION", String(name));
     }
