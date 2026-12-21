@@ -834,7 +834,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const r = await graphqlAudit(cands);
     mkdirSync(state(), { recursive: true });
     const out = join(state(), 'graphql-audit-' + r.at.slice(0, 10).replace(/-/g, '') + '.json');
-    writeFileSync(out + '.tmp', JSON.stringify(r, null, 1), { mode: 0o600 }); renameSync(out + '.tmp', out);
+    writeFileSync(out + '.tmp', JSON.stringify({ at: r.at, candidates: cands.length, counts: r.counts, simpleCounts: r.simpleCounts, digest: r.digest, rows: [] }, null, 1), { mode: 0o600 }); renameSync(out + '.tmp', out);
+    writeFileSync(out + '.rows.jsonl.tmp', r.rows.map((row) => JSON.stringify(row)).join(String.fromCharCode(10)) + String.fromCharCode(10), { mode: 0o600 }); renameSync(out + '.rows.jsonl.tmp', out + '.rows.jsonl');
     console.log(JSON.stringify({ at: r.at, catalog: out, candidates: cands.length, counts: r.counts, simpleCounts: r.simpleCounts, digest: r.digest }, null, 1));
   }
   else if (cmd === 'evidence-clean') {
