@@ -16,6 +16,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { classifyPlacement, isTaskFolder } from "./placement.mts";
+import { isHardProtected, hardProtectedReason } from "./evidence-ontology.mts";
 
 export type Kind = "worktree" | "stash" | "branch" | "cache" | "build" | "vm" | "model" | "cas" | "evidence" | "session" | "database" | "user" | "system" | "other";
 export type Volume = { id: string; host: string; mount: string; sizeGiB: number; freeGiB: number };
@@ -37,6 +38,7 @@ const GiB = 1024 ** 3;
 
 /** The path rules, first match wins. A protected kind always scores 0 and is never safe. */
 export const RULES: { re: { test(path: string): boolean }; kind: Kind; regenerable: boolean; protectedBy?: string; basis: string }[] = [
+  { re: { test: (p: string) => isHardProtected(p) }, kind: "session", regenerable: false, protectedBy: "hard-protected live directory (2026-12-21): ~/.Trash never emptied; claude signing/fleet ledgers untouched", basis: "hard-protected live directory" },
   { re: /\/\.agent-output(\/|$)/, kind: "evidence", regenerable: false, protectedBy: "AGENTS.md: preserve evidence in .agent-output", basis: "evidence" },
   { re: /(\/\.lima|\/\.orbstack|\/\.android\/avd|\/Library\/Android|\/cuttlefish|\/vm[-._]|\/vm-qa|\/awai-pxe|\/\.awaivol|\/run\/qemu|\.(qcow2|img|raw|vmdk|iso)$)/i, kind: "vm", regenerable: false, protectedBy: "owner: VM images and disks stay", basis: "VM image or disk" },
   { re: /(MurakumoInference|\/\.ollama|\/huggingface|\/models?(\/|$)|\.(gguf|safetensors)$|\/ComfyUI|\/cpt-clj|lora)/i, kind: "model", regenerable: false, protectedBy: "owner: model weights stay", basis: "model weights" },
@@ -53,6 +55,7 @@ export const RULES: { re: { test(path: string): boolean }; kind: Kind; regenerab
 ];
 
 export function classify(path: string): { kind: Kind; regenerable: boolean; protectedBy: string | null; basis: string } {
+  if (isHardProtected(path)) return { kind: "session", regenerable: false, protectedBy: hardProtectedReason(path) ?? "hard-protected live directory", basis: "hard-protected live directory" };
   const r = RULES.find((x) => x.re.test(path));
   return r ? { kind: r.kind, regenerable: r.regenerable, protectedBy: r.protectedBy ?? null, basis: r.basis } : { kind: "other", regenerable: false, protectedBy: null, basis: "no rule" };
 }
@@ -209,8 +212,9 @@ export function diff(prev: Snapshot | null, next: Snapshot) {
 }
 
 /** Where to look on each kind of host: "depth|glob". Depth 0 is the entry itself. Globs are expanded by the host's shell. */
+/** Probe roots are never widened into hard-protected live directories: the depth-2 workspaces walk stops above them by rule, and score/decide never remove them. */
 export const PROBES: Record<string, string[]> = {
-  mac: ["2|~/github/wt", "2|~/github/workspaces", "0|~/github/*", "0|~/.[!.]*", "0|~/*", "1|~/Library", "1|~/Library/Application Support", "1|~/Library/Caches", "0|~/.gitlibs/libs", "0|~/.gitlibs/_repos", "0|/opt/homebrew"],
+  mac: ["2|~/github/wt", "2|~/github/workspaces", "0|~/github/workspaces/worktree-evidence/*", "0|~/github/workspaces/workspace-cleanup/archive/*", "0|~/github/*", "0|~/.[!.]*", "0|~/*", "1|~/Library", "1|~/Library/Application Support", "1|~/Library/Caches", "0|~/.gitlibs/libs", "0|~/.gitlibs/_repos", "0|/opt/homebrew"],
   extreme: ["2|/Volumes/Extreme SSD"],
   /** Images on the Mac and its external SSD, by glob only: quick, unlike a walk of the whole SSD. */
   macImages: ["i|/Volumes/Extreme SSD/*", "i|/Volumes/Extreme SSD/*/*", "i|/Volumes/Extreme SSD/*/*/*", "i|/Volumes/Extreme SSD/*/*/*/*", "i|~/*", "i|~/*/*", "i|~/github/workspaces/*/*/*", "i|~/github/wt/*/*/*"],

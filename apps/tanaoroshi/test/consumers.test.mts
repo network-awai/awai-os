@@ -25,6 +25,15 @@ test("the path rules: protected kinds come before caches, evidence before everyt
 });
 
 test("score: protected, live or unique work is 0; unknown work needs a look (30 at most); shipped and regenerable count", () => {
+test('hard-protected consumers: ~/.Trash and the four live claude ledgers score 0 and decide keep', () => {
+  for (const p of ['/Users/a/.Trash/claude/x', '/Users/a/github/workspaces/claude/awai-sign-publish-audit', '/Users/a/github/workspaces/claude/awai-signing-ledger/deep/x.rlib', '/Users/a/github/workspaces/claude/awai-fleet-ops/actions.jsonl', '/Users/a/github/workspaces/claude/awai-comet-kvm-pilot/comet.mts']) {
+    const c = classify(p);
+    assert.equal(c.regenerable, false, p);
+    assert.ok(c.protectedBy && c.protectedBy.includes('hard-protected'), p + ' -> ' + String(c.protectedBy));
+    assert.equal(score({ bytes: 50 * G, ageHours: 9999, shipped: true, liveAgent: false, uniqueWip: false, regenerable: true, protectedBy: c.protectedBy }), 0, p);
+  }
+  assert.equal(classify('/Users/a/github/workspaces/claude/awai-fleet-ops-backup/x').protectedBy?.includes('hard-protected') ?? false, false);
+});
   assert.equal(score({ ...base, protectedBy: "x" }), 0);
   assert.equal(score({ ...base, liveAgent: true, regenerable: true }), 0);
   assert.equal(score({ ...base, uniqueWip: true, shipped: true }), 0);

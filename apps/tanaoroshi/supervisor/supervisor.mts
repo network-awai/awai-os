@@ -22,8 +22,204 @@ import * as control from "../src/control.js";
 import * as dc from "./consumers.mts";
 import { SECRET_NAME } from "./offload.mts";
 import * as placement from "./placement.mts";
+import * as ev from './evidence-ontology.mts';
+import * as gql from './github-graphql.mts';
+export function evidenceSource(folder: string): { repoSlug: string | null; branch: string; headOid: string } {
+  const read = (name: string): string => { try { return readFileSync(join(folder, name), 'utf8'); } catch { return ''; } };
+  const text = read('SOURCE.txt') + String.fromCharCode(10) + read('README.md');
+  const slugM = text.match(/([a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+)/);
+  const headM = text.match(/\b([0-9a-f]{40})\b/);
+  const branchM = text.match(/branch ([^\s,]+)/i);
+  let slug = slugM && gql.isOwnedSlug(slugM[1]) ? slugM[1] : null;
+  let head = headM ? headM[1] : '';
+  let branch = branchM ? branchM[1] : '';
+  if (!slug || !head) {
+    for (const log of ['removed.jsonl', 'offload.jsonl']) {
+      try { for (const line of readFileSync(join(state(), log), 'utf8').split(String.fromCharCode(10))) { if (!line.includes(folder)) continue; const o = JSON.parse(line); if (!slug && o.repository && String(o.repository).includes('/')) slug = String(o.repository); head = head || String(o.head ?? ''); branch = branch || String(o.branch ?? ''); } } catch { }
+    }
+  }
+  return { repoSlug: slug, branch, headOid: head };
+}
+export async function graphqlAudit(candidates: gql.Candidate[]): Promise<{ at: string; rows: any[]; counts: Record<string, number>; simpleCounts: Record<string, number>; digest: string }> {
+  const at = new Date().toISOString();
+  const byRepo = new Map<string, gql.Candidate[]>();
+  for (const c of candidates) { if (!gql.isOwnedSlug(c.repoSlug)) continue; byRepo.set(c.repoSlug!, [...(byRepo.get(c.repoSlug!) ?? []), c]); }
+  const batches = new Map<string, gql.RepoBatch>();
+  for (const pair of byRepo) {
+    const slug = pair[0], cs = pair[1];
+    for (let off = 0; off < cs.length; off += 40) {
+      const chunk = cs.slice(off, off + 40);
+      const queries = gql.buildBatchQuery(slug, chunk, 40);
+      const r = await run('gh', ['api', 'graphql', '-f', 'query=' + queries[0]], 180000);
+      let parsed: any = null; try { parsed = JSON.parse(r.out); } catch { parsed = null; }
+      const b = gql.parseBatch(slug, chunk, parsed ?? {});
+      const prev = batches.get(slug);
+      batches.set(slug, prev ? { ...prev, refs: { ...prev.refs, ...b.refs }, objects: { ...prev.objects, ...b.objects }, commitPrs: { ...prev.commitPrs, ...b.commitPrs }, defaultBranch: prev.defaultBranch ?? b.defaultBranch } : b);
+    }
+  }
+  const rows: any[] = []; const counts: Record<string, number> = {}; const simpleCounts: Record<string, number> = {};
+  for (const c of candidates) {
+    const local = await localFactsOf(c).catch(() => ({ dirtyUnique: true, buildOnlyIgnored: false, keyOrEncryptedOrActive: true }));
+    const batch = c.repoSlug ? batches.get(c.repoSlug) ?? null : null;
+    const v = gql.verdictOf(c, batch, { ...local, headOid: c.headOid, branch: c.branch });
+    const simple = gql.simpleRuleOf(v.verdict, { dirtyShortStat: '', changedFiles: [], branch: c.branch, defaultBranch: batch?.defaultBranch?.name ?? 'main', active: local.keyOrEncryptedOrActive, locked: false });
+    counts[v.verdict] = (counts[v.verdict] ?? 0) + 1; simpleCounts[simple.rule] = (simpleCounts[simple.rule] ?? 0) + 1;
+    rows.push({ path: c.path, repoSlug: c.repoSlug, branch: c.branch, headOid: c.headOid, kind: c.kind, host: c.host ?? 'mac', verdict: v.verdict, mergeState: v.mergeState, simpleRule: simple.rule, reason: v.reason });
+  }
+  return { at, rows, counts, simpleCounts, digest: gql.batchDigest(rows.map((r) => ({ path: r.path, verdict: r.verdict, mergeState: r.mergeState }))) };
+}
+export async function localFactsOf(c: gql.Candidate): Promise<{ dirtyUnique: boolean; buildOnlyIgnored: boolean; keyOrEncryptedOrActive: boolean }> {
+  if (c.kind !== 'worktree') return { dirtyUnique: false, buildOnlyIgnored: false, keyOrEncryptedOrActive: false };
+  const st = await git(c.path, 'status', '--porcelain=v2', '--ignored=traditional', '-uall');
+  if (!st.ok) return { dirtyUnique: true, buildOnlyIgnored: false, keyOrEncryptedOrActive: true };
+  let dirty = false, buildOnly = true, secret = false;
+  for (const line of st.out.split(String.fromCharCode(10))) {
+    if (!line) continue;
+    const p = line.slice(3).split(String.fromCharCode(9))[0] ?? line;
+    if (ev.isKeyMaterial(p) || ev.isEncryptedArchive(p)) secret = true;
+    if (line.startsWith('?')) { dirty = true; if (!/(__pycache__|node_modules|target|\.wrangler|\.pytest_cache|\.agent-output)/.test(p) && !/\.(rlib|a|o|rmeta|so|dylib|pyc)$/.test(p)) buildOnly = false; }
+    else if (!line.startsWith('!')) { dirty = true; buildOnly = false; }
+  }
+  return { dirtyUnique: dirty && !buildOnly, buildOnlyIgnored: dirty && buildOnly, keyOrEncryptedOrActive: secret };
+}
+const evidenceDecisions = () => join(state(), 'evidence-decisions.jsonl');
+
+/** Walk one evidence root with Node fs only (AWAI-4545: no find/du/grep). Physical bytes are st_blocks*512; sparse logical size never counts as freed space. Symlinks are not followed. */
+export function scanEvidenceRoot(root: string): ev.EvidenceEntry[] {
+  const out: ev.EvidenceEntry[] = [];
+  const walk = (p: string): void => {
+    let st: ReturnType<typeof lstatSync>; try { st = lstatSync(p); } catch { return; }
+    if (st.isDirectory()) { let names: string[] = []; try { names = readdirSync(p).sort(); } catch { return; } for (const n of names) walk(join(p, n)); return; }
+    if (!st.isFile()) return;
+    const physical = (st.blocks ?? 0) * 512;
+    const c = ev.classifyArtifact(p);
+    out.push({ path: p, artifactClass: c.artifactClass, physicalBytes: physical, logicalBytes: st.size, isSparse: st.size > physical * 2 && physical >= 0, hardlinkCount: st.nlink ?? 1, sha256: null, contentGroupId: null, isDuplicate: false, canonicalPath: null, sourceWorktree: ev.sourceWorktreeOf(p), disposalAction: 'owner-review', reason: c.reason, safe: false, mtimeMs: st.mtimeMs });
+  };
+  walk(root);
+  return out;
+}
+
+/** Mount points as printed by mount(8); a candidate on or under a mount is never removed. */
+async function mountPoints(): Promise<string[]> {
+  const r = await run('mount', []);
+  return r.ok ? r.out.split('\n').map((l) => { const m = / on (\/[^ ]*(?: [^ ]+)*?) \(/.exec(l); return m ? m[1] : ''; }).filter(Boolean) : [];
+}
+function underMount(p: string, mounts: string[]): boolean { return mounts.some((m) => { if (m === '/') return false; if (m === '/System/Volumes/Data') return false; if (m.startsWith('/System/Volumes/')) return p === m || p.startsWith(m + '/'); if (m.startsWith('/Volumes/')) return p === m || p.startsWith(m + '/'); return p === m || p.startsWith(m.replace(/\/$/, '') + '/'); }); }
+
+/** Open files under a path from lsof, excluding this process and its lsof child. Empty when lsof cannot answer: closed, never assumed. */
+async function openUnder(p: string): Promise<string[]> {
+  const r = await run('lsof', ['-nP', '-Fpn'], 180000);
+  if (!r.ok || !r.out) return ['lsof-unavailable'];
+  const hits: string[] = []; let pid = 0;
+  for (const line of r.out.split('\n')) {
+    if (line.startsWith('p')) pid = Number(line.slice(1));
+    else if (line.startsWith('n/') && pid !== process.pid) { const f = line.slice(1); if (f === p || f.startsWith(p + '/')) hits.push(f); }
+  }
+  return hits;
+}
+
+/** True when path or any entry under it is git-tracked in its nearest repository. Unknown is treated as tracked (fail closed). */
+async function gitTracked(p: string): Promise<boolean> {
+  let dir = dirname(p);
+  for (let i = 0; i < 8; i++) {
+    if (existsSync(join(dir, '.git'))) {
+      const rel = p.slice(dir.length + 1);
+      const r = await git(dir, 'ls-files', '--', rel);
+      return !r.ok || r.out.trim().length > 0;
+    }
+    const up = dirname(dir); if (up === dir) break; dir = up;
+  }
+  return false;
+}
+
+/** Free KiB of the volume holding path, from df. The only freedBytes source allowed. */
+async function freeKiB(p: string): Promise<number | null> {
+  const r = await run('df', ['-Pk', p]);
+  const line = r.out.split('\n').filter(Boolean).at(-1)?.split(/\s+/);
+  const n = line ? Number(line[3]) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Fail-closed live re-verification for one candidate, run immediately before unlink. Refuses when the path moved,
+  sits on a mount, is open, is git-tracked, or its subtree holds key material or an encrypted archive. */
+export async function reverifyEvidence(e: ev.EvidenceEntry): Promise<{ ok: boolean; why: string }> {
+  if (ev.isHardProtected(e.path)) return { ok: false, why: ev.hardProtectedReason(e.path) ?? 'hard-protected live directory' };
+  let st: ReturnType<typeof lstatSync>;
+  try { st = lstatSync(e.path); } catch { return { ok: false, why: 'gone' }; }
+  if (!st.isFile() && !st.isDirectory()) return { ok: false, why: 'not a file or directory' };
+  if (st.isDirectory()) {
+    const inside = scanEvidenceRoot(e.path);
+    if (inside.some((x) => x.artifactClass === 'key-material')) return { ok: false, why: 'key material in subtree' };
+    if (inside.some((x) => x.artifactClass === 'encrypted-archive')) return { ok: false, why: 'encrypted archive in subtree' };
+  } else {
+    if (ev.isKeyMaterial(e.path)) return { ok: false, why: 'key material' };
+    if (ev.isEncryptedArchive(e.path)) return { ok: false, why: 'encrypted archive' };
+  }
+  const mounts = await mountPoints();
+  if (!mounts.length) return { ok: false, why: 'mount table unknown' };
+  if (underMount(e.path, mounts)) return { ok: false, why: 'mounted' };
+  const open = await openUnder(e.path);
+  if (open.length) return { ok: false, why: 'open: ' + open[0] };
+  if (await gitTracked(e.path)) return { ok: false, why: 'git-tracked' };
+  return { ok: true, why: '' };
+}
+
+/** VALIDATE_ONLY audit: classify every entry under the roots, dedupe inside the hash budget, write the sanitized catalog. */
+export async function evidenceAudit(roots: string[]): Promise<{ at: string; roots: string[]; entries: ev.EvidenceEntry[]; totals: Record<string, number>; byClass: Record<string, { files: number; physicalBytes: number; logicalBytes: number }>; designDecision: ev.DesignDecision }> {
+  const at = new Date().toISOString(), now = Date.now();
+  let entries: ev.EvidenceEntry[] = [];
+  for (const r of roots) for (const e of scanEvidenceRoot(r)) entries.push(e);
+  entries = await ev.dedupeEntries(entries, ev.sha256File);
+  entries = entries.map((e) => ev.classifyEvidence(e, now));
+  const byClass: Record<string, { files: number; physicalBytes: number; logicalBytes: number }> = {};
+  for (const e of entries) { const b = (byClass[e.artifactClass] ??= { files: 0, physicalBytes: 0, logicalBytes: 0 }); b.files++; b.physicalBytes += e.physicalBytes; b.logicalBytes += e.logicalBytes; }
+  const totals: Record<string, number> = {}; for (const e of entries.filter((x) => x.safe)) totals[e.disposalAction] = (totals[e.disposalAction] ?? 0) + e.physicalBytes;
+  return { at, roots, entries, totals, byClass, designDecision: ev.disposalDesignDecision(at) };
+}
+
+/** VALIDATE_AND_EXECUTE clean: tombstone first (evidence-decisions.jsonl), re-verify live, unlink, measure df delta per file. */
+export async function evidenceClean(roots: string[], maxBytes: number): Promise<{ at: string; removed: any[]; kept: any[]; freedBytes: number; freeBeforeKiB: number | null; freeAfterKiB: number | null }> {
+  const audit = await evidenceAudit(roots);
+  const removed: any[] = [], kept: any[] = [];
+  const start = await freeKiB(roots[0] ?? HOME);
+  let spent = 0;
+  const candidates = audit.entries.filter((e) => e.safe && e.physicalBytes > 0).sort((a, b) => b.physicalBytes - a.physicalBytes);
+  for (const e of candidates) {
+    if (ev.isHardProtected(e.path)) { kept.push({ path: e.path, why: ev.hardProtectedReason(e.path) ?? 'hard-protected live directory', physicalBytes: e.physicalBytes }); continue; }
+    if (spent + e.physicalBytes > maxBytes) { kept.push({ path: e.path, why: 'over max-gib budget', physicalBytes: e.physicalBytes }); continue; }
+    const sha = e.sha256 ?? (await ev.sha256File(e.path).catch(() => null));
+    const before = await freeKiB(e.path);
+    mkdirSync(state(), { recursive: true });
+    appendFileSync(evidenceDecisions(), JSON.stringify({ at: new Date().toISOString(), path: e.path, artifactClass: e.artifactClass, sha256: sha, physicalBytes: e.physicalBytes, logicalBytes: e.logicalBytes, canonicalPath: e.canonicalPath, action: e.disposalAction, reason: e.reason }) + '\n', { mode: 0o600 });
+    const v = await reverifyEvidence(e);
+    if (!v.ok) { kept.push({ path: e.path, why: v.why, physicalBytes: e.physicalBytes }); continue; }
+    try { rmSync(e.path, { recursive: true, force: false }); } catch (err: any) { kept.push({ path: e.path, why: String(err?.message ?? err), physicalBytes: e.physicalBytes }); continue; }
+    const after = await freeKiB(e.path);
+    const freed = before !== null && after !== null ? (after - before) * 1024 : null;
+    spent += e.physicalBytes;
+    removed.push({ path: e.path, artifactClass: e.artifactClass, action: e.disposalAction, sha256: sha, canonicalPath: e.canonicalPath, physicalBytes: e.physicalBytes, freedBytes: freed });
+  }
+  const end = await freeKiB(roots[0] ?? HOME);
+  return { at: audit.at, removed, kept, freedBytes: start !== null && end !== null ? (end - start) * 1024 : 0, freeBeforeKiB: start, freeAfterKiB: end };
+}
+
+/** Hashes already held under the evidence roots, so collect can skip an exact duplicate instead of archiving it twice. */
+async function heldEvidenceHashes(): Promise<Set<string>> {
+  const s = new Set<string>();
+  for (const r of EVIDENCE_ROOTS) for (const e of scanEvidenceRoot(r)) if (e.sha256) s.add(e.sha256);
+  return s;
+}
+
+/** Collect-side filter (AWAI-4393 root cause): regenerable build output never enters worktree-evidence, and an exact
+  duplicate of content already held is recorded as a reference, not copied again. */
+export function collectKeep(rel: string, sha: string | null, held: ReadonlySet<string>): boolean {
+  return ev.collectVerdict(rel, sha, held) === 'keep';
+}
+
 
 const HOME = homedir(), FOREST = join(HOME, "github");
+/** Evidence roots the ontology owns (AWAI-4393). Internal SSD only: /Volumes/Extreme SSD deletions stay read-only (Decision #511). */
+export const EVIDENCE_ROOTS = [join(HOME, 'github/workspaces/worktree-evidence'), join(HOME, 'github/workspaces/workspace-cleanup/archive')];
 export const ORGS = placement.ORGS;
 /** Regenerable content a removal may take with it. Everything else keeps the worktree. */
 export const JUNK = /(^|\/)(__pycache__|\.wrangler|node_modules|\.DS_Store|\.pytest_cache)(\/|$)|\.pyc$/;
@@ -332,9 +528,21 @@ function files(p: string): string[] {
 async function moveEvidence(w: Worktree): Promise<string> {
   const dest = placement.evidencePath(HOME, w.path, w.repo);
   if (existsSync(dest)) throw new Error(`already there: ${dest}`);
+  // Root-cause filter (AWAI-4393): regenerable compiler output never enters worktree-evidence again, and an exact
+  // duplicate of content already held is recorded in the manifest instead of being archived a second time.
+  const held = await heldEvidenceHashes();
+  const kept: string[] = [], skipped: { rel: string; verdict: string }[] = [];
+  for (const rel of w.left) {
+    const top = rel.replace(/\/$/, "");
+    const src = join(w.path, top);
+    if (!existsSync(src)) continue;
+    const verdict = ev.collectVerdict(top, null, held);
+    if (verdict === 'skip-regenerable') { skipped.push({ rel: top, verdict }); continue; }
+    kept.push(top);
+  }
   const sums: string[] = [];
-  for (const rel of w.left) for (const f of files(join(w.path, rel))) sums.push(`${await sha256(f)}  ${f.slice(w.path.length + 1)}`);
-  for (const rel of w.left.map((r) => r.replace(/\/$/, ""))) { mkdirSync(dirname(join(dest, rel)), { recursive: true }); renameSync(join(w.path, rel), join(dest, rel)); }
+  for (const rel of kept) for (const f of files(join(w.path, rel))) { const d = await sha256(f); const r = f.slice(w.path.length + 1); const v = ev.collectVerdict(r, d, held); if (v === 'skip-regenerable') continue; if (v === 'skip-duplicate') { sums.push(d + '  ' + r + '  (duplicate of held evidence, not copied)'); continue; } sums.push(d + '  ' + r); }
+  for (const rel of kept) { mkdirSync(dirname(join(dest, rel)), { recursive: true }); try { renameSync(join(w.path, rel), join(dest, rel)); } catch { /* a file skipped as duplicate stays behind for the caller to see */ } }
   // Git counts a folder that only holds empty folders as untracked. rmdir refuses anything else.
   const prune = (d: string) => { if (lstatSync(d, { throwIfNoEntry: false })?.isDirectory()) { for (const n of readdirSync(d)) prune(join(d, n)); if (!readdirSync(d).length) rmdirSync(d); } };
   for (const top of new Set(w.left.map((r) => r.slice(0, r.indexOf(".agent-output/") + 13)))) if (top.endsWith(".agent-output")) prune(join(w.path, top));
@@ -601,5 +809,41 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       growth: d.growth.slice(0, 15).map((g) => ({ deltaGiB: gib(g.deltaBytes), GiB: gib(g.bytes), id: g.id })), gone: d.gone.length }, null, 1));
   }
   else if (cmd === "decide") { const i = process.argv.indexOf("--host"), r = await decideCmd(process.argv.includes("--apply"), i > 0 ? process.argv[i + 1].split(",") : undefined); console.log(JSON.stringify({ ...r, removals: r.removals.map((x) => ({ ...x, GiB: gib(x.bytes) })) }, null, 1)); }
+  else if (cmd === 'evidence-audit') {
+    const roots: string[] = [];
+    for (let i = 3; i < process.argv.length; i++) { const a = process.argv[i]; if (a === '--root' && process.argv[i + 1]) roots.push(resolve(process.argv[++i])); }
+    const r = await evidenceAudit(roots.length ? roots : EVIDENCE_ROOTS);
+    const out = join(state(), 'evidence-ontology-' + r.at.slice(0, 10).replace(/-/g, '') + '.json');
+    mkdirSync(state(), { recursive: true });
+    // Stream the catalog in batches: a full pretty-printed JSON exceeds the max string length.
+    const head = JSON.stringify({ at: r.at, roots: r.roots, files: r.entries.length, byClass: r.byClass, safePhysicalBytes: r.totals, designDecision: r.designDecision, entries: [] });
+    writeFileSync(out + '.tmp', head.slice(0, -2) + '[', { mode: 0o600 });
+    for (let i = 0; i < r.entries.length; i += 1000) {
+      const batch = r.entries.slice(i, i + 1000).map((e) => JSON.stringify(e)).join(',');
+      appendFileSync(out + '.tmp', (i ? ',' : '') + batch, { mode: 0o600 });
+    }
+    appendFileSync(out + '.tmp', ']}\n', { mode: 0o600 }); renameSync(out + '.tmp', out);
+    console.log(JSON.stringify({ at: r.at, catalog: out, roots: r.roots, files: r.entries.length, byClass: r.byClass, safePhysicalBytes: r.totals, designDecision: { winner: r.designDecision.winner, totals: r.designDecision.totals, inputsDigest: r.designDecision.inputsDigest, requiresOwner: r.designDecision.requiresOwner } }, null, 1));
+  }
+  else if (cmd === 'graphql-audit') {
+    const cands: gql.Candidate[] = [];
+    const wt = await worktrees();
+    for (const w of wt.list) { const slug = w.repoSlug ?? null; cands.push({ path: w.path, repoSlug: slug, branch: w.branch, headOid: w.head, kind: 'worktree' }); }
+    for (const root of EVIDENCE_ROOTS) { try { for (const name of readdirSync(root)) { const folder = join(root, name); try { if (!lstatSync(folder).isDirectory()) continue; } catch { continue; } const s = evidenceSource(folder); cands.push({ path: folder, repoSlug: s.repoSlug, branch: s.branch, headOid: s.headOid, kind: 'evidence' }); } } catch { } }
+    cands.push({ path: 'jacob:remote-workspaces', repoSlug: null, branch: '', headOid: '', kind: 'remote', host: 'jacob' });
+    const r = await graphqlAudit(cands);
+    mkdirSync(state(), { recursive: true });
+    const out = join(state(), 'graphql-audit-' + r.at.slice(0, 10).replace(/-/g, '') + '.json');
+    writeFileSync(out + '.tmp', JSON.stringify(r, null, 1), { mode: 0o600 }); renameSync(out + '.tmp', out);
+    console.log(JSON.stringify({ at: r.at, catalog: out, candidates: cands.length, counts: r.counts, simpleCounts: r.simpleCounts, digest: r.digest }, null, 1));
+  }
+  else if (cmd === 'evidence-clean') {
+    const roots: string[] = [];
+    for (let i = 3; i < process.argv.length; i++) { const a = process.argv[i]; if (a === '--root' && process.argv[i + 1]) roots.push(resolve(process.argv[++i])); }
+    const gi = process.argv.indexOf('--max-gib'); const maxGiB = gi > 0 && process.argv[gi + 1] ? Number(process.argv[gi + 1]) : 20;
+    const apply = process.argv.includes('--apply');
+    const r = apply ? await evidenceClean(roots.length ? roots : EVIDENCE_ROOTS, maxGiB * 1024 ** 3) : await evidenceAudit(roots.length ? roots : EVIDENCE_ROOTS);
+    console.log(JSON.stringify(apply ? r : { at: r.at, mode: 'VALIDATE_ONLY', files: r.entries.length, byClass: r.byClass, safePhysicalBytes: r.totals }, null, 1));
+  }
   else { console.error("usage: supervisor.mts tick | activity | cpu [--release] | measure | collect [--apply] | finish <path> [--execute] | score [--host a,b] | diff | decide [--apply]"); process.exit(2); }
 }

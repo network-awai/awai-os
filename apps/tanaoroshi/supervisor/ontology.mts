@@ -202,6 +202,31 @@ export const diskConsumer = defineObject({
     rebuildCost: string },
 });
 
+export const evidenceArtifact = defineObject({
+  apiName: 'EvidenceArtifact', displayName: 'Evidence Artifact', pluralDisplayName: 'Evidence Artifacts',
+  description: 'One inventoried path inside an evidence root (evidence-ontology.mts, AWAI-4393), classed by physical bytes. Recording never removes anything; removal is evidence-clean VALIDATE_AND_EXECUTE only.',
+  primaryKeyPropertyApiName: 'artifactId', titlePropertyApiName: 'path',
+  properties: { artifactId: string, catalogAt: timestamp, path: string,
+    artifactClass: string, physicalBytes: double, logicalBytes: double, isSparse: boolean, hardlinkCount: integer,
+    sha256: { ...string, nullability: nullable }, contentGroupId: { ...string, nullability: nullable }, isDuplicate: boolean, canonicalPath: { ...string, nullability: nullable }, sourceWorktree: { ...string, nullability: nullable },
+    disposalAction: string, reason: string, safe: boolean, mtimeMs: double },
+});
+export const evidenceDecision = defineObject({
+  apiName: 'EvidenceDecision', displayName: 'Evidence Decision', pluralDisplayName: 'Evidence Decisions',
+  description: 'One evidence-clean removal tombstone from evidence-decisions.jsonl (AWAI-4393): SHA-256, physical and logical bytes, canonical path when duplicate, action and reason, written before unlink. Freed space is the df delta in freedBytes, never sparse logical size.',
+  primaryKeyPropertyApiName: 'decisionId', titlePropertyApiName: 'path',
+  properties: { decisionId: string, at: timestamp, path: string, artifactClass: string,
+    sha256: { ...string, nullability: nullable }, physicalBytes: double, logicalBytes: double,
+    canonicalPath: { ...string, nullability: nullable }, action: string, reason: string, freedBytes: { ...double, nullability: nullable } },
+});
+export const evidenceArtifacts = defineLink({
+  apiName: 'evidence-decision-artifacts', one: { object: evidenceDecision, metadata: { apiName: 'decision', displayName: 'Decision', pluralDisplayName: 'Decisions', visibility: 'NORMAL' } },
+  toMany: { object: evidenceArtifact, metadata: { apiName: 'artifacts', displayName: 'Artifacts', pluralDisplayName: 'Artifacts', visibility: 'NORMAL' } }, manyForeignKeyProperty: 'artifactId' } as never);
+export const recordEvidenceArtifact = record(evidenceArtifact, 'record-evidence-artifact', 'Record Evidence Artifact');
+export const recordEvidenceDecision = record(evidenceDecision, 'record-evidence-decision', 'Record Evidence Decision');
+/** evidence-clean (supervisor.mts). VALIDATE_ONLY by default (evidence-audit): classifies every entry, dedupes inside the hash budget, writes the catalog. VALIDATE_AND_EXECUTE (evidence-clean --apply) re-verifies each candidate live, writes the tombstone first, unlinks, and records df-measured freedBytes. */
+export const cleanEvidence = defineCreateObjectAction({ objectType: evidenceDecision, apiName: 'clean-evidence', displayName: 'Clean Evidence', primaryKeyOption: 'userInput',
+  description: 'cleanEvidence (evidence-ontology.mts + supervisor.mts evidence-clean). Removes only regenerable build output, exact SHA-256 duplicates and idle superseded fixtures behind tombstones; key material, encrypted archives, audit evidence and unknown classes are protected or owner-review and never removed.' });
 export const evidenceSecondCopy = defineObject({
   apiName: "EvidenceSecondCopy", displayName: "Evidence Second Copy", pluralDisplayName: "Evidence Second Copies",
   description: "Local evidence copied to the owned Backblaze B2 evidence bucket as content-addressed objects (cas/sha256/<aa>/<sha256>), each read back before it counts. Kept for records made before 2026-12-18: the owner then dropped B2 as a release prerequisite, and evidence now stays on the host. Key material is held back and stays on the host.",
