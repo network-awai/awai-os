@@ -204,8 +204,23 @@ test("generated Worker customer index agrees with the audit JSON", async () => {
   assert.deepEqual(CUSTOMER_INDEXES, JSON.parse(audit));
 });
 
-test("customer feed serves 1796450145 for Generic_x86_64/1796450143, 200 [] for 1796450145, and 404 otherwise", async () => {
-  const promotedUrl = `${customerBase}Generic_x86_64/1796450143/builds.json`;
+test("customer feed serves 1796450143->1796450145, 1796450145->1796450146, 200 [] for 1796450146, and 404 otherwise", async () => {
+  const hop143Url = `${customerBase}Generic_x86_64/1796450143/builds.json`;
+  const hop143Response = await worker.fetch(new Request(hop143Url));
+  assert.equal(hop143Response.status, 200);
+  assert.equal(hop143Response.headers.get("content-type"), "application/json");
+  assert.equal(hop143Response.headers.get("cache-control"), "no-store");
+  assert.equal(hop143Response.headers.get("x-content-type-options"), "nosniff");
+  const hop143Offers = await hop143Response.json();
+  assert.equal(hop143Offers.length, 1);
+  assert.equal(hop143Offers[0].datetime, 1796450145);
+  assert.equal(hop143Offers[0].files.length, 1);
+  assert.equal(hop143Offers[0].files[0].sha256, "c369078cd9f7d64b589daf3aae2c5657cbf26a1ee5291ac81b024e5e77523b5f");
+  assert.equal(hop143Offers[0].files[0].size, 1318897820);
+  assert.ok(hop143Offers[0].awai_manifest);
+  assert.ok(hop143Offers[0].awai_manifest_signature);
+
+  const promotedUrl = `${customerBase}Generic_x86_64/1796450145/builds.json`;
   const response = await worker.fetch(new Request(promotedUrl));
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("content-type"), "application/json");
@@ -213,10 +228,10 @@ test("customer feed serves 1796450145 for Generic_x86_64/1796450143, 200 [] for 
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   const offers = await response.json();
   assert.equal(offers.length, 1);
-  assert.equal(offers[0].datetime, 1796450145);
+  assert.equal(offers[0].datetime, 1796450146);
   assert.equal(offers[0].files.length, 1);
-  assert.equal(offers[0].files[0].sha256, "c369078cd9f7d64b589daf3aae2c5657cbf26a1ee5291ac81b024e5e77523b5f");
-  assert.equal(offers[0].files[0].size, 1318897820);
+  assert.equal(offers[0].files[0].sha256, "f75eade90991b1797dd5e711b575cc6acb8403304e928d9f6eb5346c0ca7b6f7");
+  assert.equal(offers[0].files[0].size, 1318959594);
   assert.ok(offers[0].awai_manifest);
   assert.ok(offers[0].awai_manifest_signature);
 
@@ -227,7 +242,7 @@ test("customer feed serves 1796450145 for Generic_x86_64/1796450143, 200 [] for 
   assert.equal(headResponse.headers.get("x-content-type-options"), "nosniff");
   assert.equal(await headResponse.text(), "");
 
-  const currentResponse = await worker.fetch(new Request(`${customerBase}Generic_x86_64/1796450145/builds.json`));
+  const currentResponse = await worker.fetch(new Request(`${customerBase}Generic_x86_64/1796450146/builds.json`));
   assert.equal(currentResponse.status, 200);
   assert.equal(currentResponse.headers.get("content-type"), "application/json");
   assert.equal(currentResponse.headers.get("cache-control"), "no-store");
@@ -236,8 +251,11 @@ test("customer feed serves 1796450145 for Generic_x86_64/1796450143, 200 [] for 
 
   for (const url of [
     `${customerBase}unknown_device/1796450143/builds.json`,
+    `${customerBase}Generic_x86_64/1796450138/builds.json`,
+    `${customerBase}Generic_x86_64/1796450142/builds.json`,
     `${customerBase}Generic_x86_64/1796450144/builds.json`,
     `${customerBase}Generic_x86_64/9999999999/builds.json`,
+    `${hop143Url}?x=1`,
     `${promotedUrl}?x=1`,
     `${customerBase}Generic_x86_64/iso.json`,
     `${customerBase}pilot/1796450143/builds.json`,
