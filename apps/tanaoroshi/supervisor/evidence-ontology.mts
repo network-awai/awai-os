@@ -119,6 +119,21 @@ export async function dedupeEntries(entries: EvidenceEntry[], hash: (p: string) 
 export function sha256File(file: string): Promise<string> {
   return new Promise((ok, no) => { const h = createHash('sha256'); createReadStream(file).on('data', (d) => h.update(d)).on('end', () => ok(h.digest('hex'))).on('error', no); });
 }
+export async function boundedDigest(file: string, logicalBytes: number): Promise<{ sha256: string | null; digestMethod: string }> {
+  if (logicalBytes <= 64 * 1024 * 1024) return { sha256: await sha256File(file).catch(() => null), digestMethod: 'full-sha256' };
+  const { openSync, readSync, closeSync } = await import('node:fs');
+  const WINDOW = 1024 * 1024;
+  const starts = [0, Math.max(0, Math.floor(logicalBytes / 2) - WINDOW / 2), Math.max(0, logicalBytes - WINDOW)];
+  const h = createHash('sha256');
+  h.update('bounded-size:' + logicalBytes + ':');
+  let fd: number | null = null;
+  try {
+    fd = openSync(file, 'r');
+    const buf = Buffer.alloc(WINDOW);
+    for (const off of starts) { const n = readSync(fd, buf, 0, WINDOW, off); h.update(String(off) + ':'); h.update(buf.subarray(0, n)); }
+    return { sha256: h.digest('hex'), digestMethod: 'sampled-head-mid-tail-1MiB' };
+  } catch { return { sha256: null, digestMethod: 'sampled-head-mid-tail-1MiB' }; } finally { if (fd !== null) try { closeSync(fd); } catch { } }
+}
 
 export const DESIGN_CRITERIA_SET_ID = 'design-default@2026-12-18.2' as const;
 export const DESIGN_CRITERIA = [
