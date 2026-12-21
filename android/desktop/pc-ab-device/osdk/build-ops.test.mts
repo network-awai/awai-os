@@ -234,6 +234,73 @@ open(os.path.join(t, "IMAGES/system.img"), "w").write(open(os.path.join(t, "PROD
   assert.match(String(repack.error), /already exists/);
 });
 
+test("stage-target-files previousTree preserves symlinks, empty dirs, boot images, and pack-target-files preserves symlinks", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "rctree-"));
+  const donor = path.join(dir, "donor");
+  mkdirSync(path.join(donor, "SYSTEM/bin"), { recursive: true });
+  mkdirSync(path.join(donor, "SYSTEM/system_ext/priv-app/Updater"), { recursive: true });
+  mkdirSync(path.join(donor, "BOOT/RAMDISK/dev"), { recursive: true });
+  mkdirSync(path.join(donor, "META"), { recursive: true });
+  mkdirSync(path.join(donor, "IMAGES"), { recursive: true });
+  writeFileSync(path.join(donor, "SYSTEM/bin/toybox"), "tb");
+  execFileSync("ln", ["-s", "toybox", path.join(donor, "SYSTEM/bin/sh")]);
+  writeFileSync(path.join(donor, "SYSTEM/system_ext/priv-app/Updater/Updater.apk"), "old-upd");
+  writeFileSync(path.join(donor, "SYSTEM/build.prop"), "ro.build.version.incremental=1796450143\nro.build.fingerprint=a/b/c:17/X/1796450143:user/release-keys\n");
+  writeFileSync(path.join(donor, "META/misc_info.txt"), "avb_system_add_hashtree_footer_args=--prop f:a/b/c:17/X/1796450143:user/release-keys\n");
+  writeFileSync(path.join(donor, "IMAGES/boot.img"), "boot-bytes");
+  writeFileSync(path.join(donor, "IMAGES/vendor_boot.img"), "vboot-bytes");
+  writeFileSync(path.join(donor, "IMAGES/system.img"), "stale-sys");
+  const newApk = path.join(dir, "Updater-new.apk");
+  writeFileSync(newApk, "new-upd");
+  const tree = path.join(dir, "staged");
+  const staged = runStep(STAGE_TARGET_FILES_STEP, {
+    previousTree: donor, previousBootSha256: hex("boot-bytes"), tree, incremental: "1796450904",
+    replacements: [{ entry: "SYSTEM/system_ext/priv-app/Updater/Updater.apk", source: newApk, sha256: hex("new-upd") }],
+  });
+  assert.equal(staged.ok, true, String(staged.error));
+  assert.equal(staged.symlinks, 1);
+  assert.deepEqual(staged.imagesPreserved, ["boot.img", "vendor_boot.img"]);
+  assert.equal(staged.imagesDropped, 1);
+  assert.equal(existsSync(path.join(tree, "BOOT/RAMDISK/dev")), true);
+  assert.equal(existsSync(path.join(tree, "IMAGES/system.img")), false);
+  assert.equal(readFileSync(path.join(tree, "IMAGES/boot.img"), "utf8"), "boot-bytes");
+  assert.match(readFileSync(path.join(tree, "META/misc_info.txt"), "utf8"), /1796450904:user\/release-keys/);
+
+  const otatools = path.join(dir, "otatools");
+  mkdirSync(path.join(otatools, "bin"), { recursive: true });
+  const tool = path.join(otatools, "bin/add_img_to_target_files");
+  writeFileSync(tool, `#!/usr/bin/env python3
+import os, sys
+assert sys.argv[1] == "--add_missing", sys.argv
+t = sys.argv[2]
+open(os.path.join(t, "IMAGES/system.img"), "w").write("new-sys")
+`);
+  chmodSync(tool, 0o755);
+  const outZip = path.join(dir, "out.zip");
+  const packed = runStep(ADD_IMG_STEP, { tree, otatools, outZip });
+  assert.equal(packed.ok, true, String(packed.error ?? packed.logTail));
+  const check = execFileSync("python3", ["-I", "-c", `
+import stat, zipfile, sys
+with zipfile.ZipFile(sys.argv[1]) as z:
+    info = z.getinfo("SYSTEM/bin/sh")
+    assert stat.S_ISLNK(info.external_attr >> 16), oct(info.external_attr >> 16)
+    assert z.read("SYSTEM/bin/sh") == b"toybox"
+    assert "BOOT/RAMDISK/dev/" in z.namelist()
+print("ok")
+`, outZip], { encoding: "utf8" }).trim();
+  assert.equal(check, "ok");
+  const c = ctx();
+  assert.equal((await validate(c, "stage-target-files", {
+    previousTree: "/home/gad/github/workspaces/x/donor", previousBootSha256: "a".repeat(64),
+    tree: "/home/gad/github/workspaces/x/new",
+  }, { runId: "st-tree" })).decision, "allow-execute");
+  assert.equal((await validate(c, "stage-target-files", {
+    previousTargetFiles: "/home/gad/github/workspaces/x/a.zip", previousSha256: "a".repeat(64),
+    previousTree: "/home/gad/github/workspaces/x/donor", previousBootSha256: "a".repeat(64),
+    tree: "/home/gad/github/workspaces/x/new",
+  }, { runId: "st-both" })).decision, "fail-closed-block");
+});
+
 test("cuttlefish-boot-check: boots, stops and removes its runtime directory", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "cvd-"));
   const host = path.join(dir, "host");
@@ -443,9 +510,50 @@ open(os.path.join(d, os.environ["TARGET_PRODUCT"] + "-target_files.zip"), "w").w
   const base = { lowerSource: "/home/gad/awai-desktop-e0b6e768/src", layerRoot: "/home/gad/github/workspaces/x/layer",
     lowerLayers: "/home/gad/github/workspaces/a/upper", hide: "vendor/motorola", binds: ".awai-qa-inputs=/home/gad/github/workspaces/a/inputs" };
   assert.equal((await validate(c, "source-build-overlay", base)).decision, "allow-execute");
-  for (const bad of [{ lowerSource: "/home/gad/github/workspaces/x/src" }, { hide: "vendor/../etc" }, { binds: ".awai-qa-inputs=/etc" }, { lowerLayers: "/srv/x" }]) {
+  for (const bad of [{ lowerSource: "/home/gad/github/workspaces/x/src" }, { hide: "vendor/../etc" }, { binds: ".awai-qa-inputs=/etc" }, { lowerLayers: "/srv/x" }, { targets: "m shell" }]) {
     assert.equal((await validate(c, "source-build-overlay", { ...base, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
   }
+  assert.equal((await validate(c, "source-build-overlay", { ...base, targets: "Updater sysconfig_awai_updater" })).decision, "allow-execute");
+  // Updater target copies built APK/XML artifacts into layerRoot/out and sets TMPDIR inside layerRoot.
+  writeFileSync(path.join(src, "build/soong/soong_ui.bash"), `#!/usr/bin/env python3
+import os, sys
+assert sys.argv[3:] == ["Updater", "sysconfig_awai_updater"], sys.argv
+assert os.environ["TMPDIR"].endswith("/tmp"), os.environ["TMPDIR"]
+out = os.environ["OUT_DIR"]
+for rel, body in [
+    ("soong/.intermediates/packages/apps/Updater/app/Updater/android_common/Updater-unsigned.apk", "u"),
+    ("soong/.intermediates/packages/apps/Updater/app/Updater/android_common/Updater.apk", "s"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/permissions/Updater.xml", "p"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/sysconfig/sysconfig_awai_updater.xml", "c"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/default-permissions/default-permissions_org.lineageos.updater.xml", "d"),
+]:
+    full = os.path.join(out, rel); os.makedirs(os.path.dirname(full), exist_ok=True); open(full, "w").write(body)
+`);
+  chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
+  const upd = runStep(SOURCE_BUILD_OVERLAY_STEP, { ...input, layerRoot: path.join(dir, "l-upd"), targets: "Updater sysconfig_awai_updater" });
+  assert.equal(upd.ok, true, JSON.stringify(upd));
+  assert.equal(upd.tmpDir, path.join(dir, "l-upd", "tmp"));
+  assert.equal(((upd.artifacts as Record<string, { sha256: string }>)["Updater-unsigned.apk"]).sha256, hex("u"));
+  assert.equal(((upd.artifacts as Record<string, { sha256: string }>)["Updater.xml"]).sha256, hex("p"));
+  // stage-target-files accepts SYSTEM/system_ext/priv-app/Updater/Updater.apk, and qemu-boot-check accepts compose+scratch.
+  const stageOk = await validate(c, "stage-target-files", {
+    previousTargetFiles: "/home/gad/github/workspaces/x/prev.zip",
+    previousSha256: "a".repeat(64),
+    tree: "/home/gad/github/workspaces/x/tree",
+    replacements: JSON.stringify([{ entry: "SYSTEM/system_ext/priv-app/Updater/Updater.apk", source: "/home/gad/github/workspaces/x/Updater.apk", sha256: "b".repeat(64) }]),
+    incremental: "1796450903",
+  }, { runId: "stage-sys-ext" });
+  assert.equal(stageOk.decision, "allow-execute", stageOk.reasons.join());
+  const qbc = await validate(c, "qemu-boot-check", {
+    raw: "/home/gad/github/workspaces/x/rc117.raw",
+    sequence: "android",
+    targetFiles: "/home/gad/github/workspaces/x/tf.zip",
+    targetSha256: "a".repeat(64),
+    vbmeta: "/home/gad/github/workspaces/x/vb.img",
+    vbmetaSha256: "b".repeat(64),
+    scratch: "/home/gad/github/workspaces/x/vmboot",
+  }, { runId: "qbc-scratch" });
+  assert.equal(qbc.decision, "allow-execute", qbc.reasons.join());
 });
 
 // ---------------------------------------------------------------- codex:rehearsal-signing (item 1341)
@@ -623,4 +731,132 @@ test("Agent Home inspection functions constrain role and ABI and never stage", a
   await assert.rejects(cli([...args,"role=agent","--param","abi=any"],c),/invalid-param:abi/);
   assert.equal(seen.length,5);
   assert.equal(c.writer.journal.runs().size,0);
+});
+
+test("stage-build-candidate accepts pilot feed template placeholders and requires updaterFeed for otaLayout stage (AWAI-4297)", async () => {
+  const c = ctx();
+  const base = {
+    repoRev: REV,
+    source: "/home/gad/github/workspaces/x/src",
+    config: "/home/gad/github/workspaces/x/c.mk",
+  };
+  const ok = await validate(c, "stage-build-candidate", {
+    ...base,
+    mode: "stage",
+    otaLayout: "true",
+    updaterFeed: "https://ota.awai.network/v1/pc/pilot/{device}/{incr}/builds.json",
+  }, { runId: "sbc-ok" });
+  assert.equal(ok.decision, "allow-execute", ok.reasons.join());
+
+  const badPlaceholder = await validate(c, "stage-build-candidate", {
+    ...base,
+    mode: "stage",
+    otaLayout: "true",
+    updaterFeed: "https://ota.awai.network/v1/pc/pilot/{unknown}/builds.json",
+  }, { runId: "sbc-bad-ph" });
+  assert.equal(badPlaceholder.decision, "fail-closed-block");
+  assert.ok(badPlaceholder.reasons.includes("invalid-param:updaterFeed"), badPlaceholder.reasons.join());
+
+  const missingFeed = await validate(c, "stage-build-candidate", {
+    ...base,
+    mode: "stage",
+    otaLayout: "true",
+  }, { runId: "sbc-no-feed" });
+  assert.equal(missingFeed.decision, "fail-closed-block");
+  assert.ok(missingFeed.reasons.includes("ota-layout-stage-needs-updaterFeed"), missingFeed.reasons.join());
+
+  const checkOk = await validate(c, "stage-build-candidate", {
+    ...base,
+    mode: "check",
+    otaLayout: "true",
+  }, { runId: "sbc-check" });
+  assert.equal(checkOk.decision, "allow-execute", checkOk.reasons.join());
+});
+
+test("updater-checks suite runs all five plain-JVM Updater policy checks (AWAI-4294/4295/4296/4297)", async () => {
+  const { TEST_SUITES } = await import("./build-recipes.mts");
+  const joined = TEST_SUITES["updater-checks"].steps.map((s) => s.argv.join(" ")).join("\n");
+  for (const cls of [
+    "org.lineageos.updater.controller.AbResumePolicyCheck",
+    "org.lineageos.updater.misc.ReleaseManifestVerifierCheck",
+    "org.lineageos.updater.controller.RebootScheduleCheck",
+    "org.lineageos.updater.controller.PcPackagePolicyTest",
+    "org.lineageos.updater.misc.DirectBootPolicyCheck",
+  ]) {
+    assert.ok(joined.includes(cls), `missing ${cls}`);
+  }
+});
+
+test("source-build-overlay accepts AwaiAgentAccess targets and stage-target-files installs etcFiles without duplicating filesystem_config", async () => {
+  const aaTargets = "AwaiAgentAccess privapp_allowlist_network.awai.agentaccess.xml hiddenapi_allowlist_network.awai.agentaccess.xml default-permissions_network.awai.agentaccess.xml";
+  const c = ctx();
+  const base = { lowerSource: "/home/gad/awai-desktop-e0b6e768/src", layerRoot: "/home/gad/github/workspaces/x/layer-aa",
+    lowerLayers: "/home/gad/github/workspaces/a/upper", hide: "vendor/motorola", binds: ".awai-qa-inputs=/home/gad/github/workspaces/a/inputs" };
+  const valOv = await validate(c, "source-build-overlay", { ...base, targets: aaTargets }, { runId: "ov-aa" });
+  assert.equal(valOv.decision, "allow-execute", valOv.reasons.join());
+
+  const dir = mkdtempSync(path.join(tmpdir(), "aa-etc-"));
+  const src = path.join(dir, "src");
+  mkdirSync(path.join(src, "build/soong"), { recursive: true });
+  writeFileSync(path.join(src, "build/soong/soong_ui.bash"), `#!/usr/bin/env python3
+import os, sys
+assert sys.argv[3:] == ${JSON.stringify(aaTargets.split(" "))}, sys.argv
+out = os.environ["OUT_DIR"]
+for rel, body in [
+    ("soong/.intermediates/packages/apps/AwaiAgentAccess/AwaiAgentAccess/android_common/AwaiAgentAccess-unsigned.apk", "aa-u"),
+    ("soong/.intermediates/packages/apps/AwaiAgentAccess/AwaiAgentAccess/android_common/AwaiAgentAccess.apk", "aa-s"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml", "aa-p"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/sysconfig/hiddenapi_allowlist_network.awai.agentaccess.xml", "aa-h"),
+    ("target/product/Generic_x86_64/system/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml", "aa-d"),
+]:
+    full = os.path.join(out, rel); os.makedirs(os.path.dirname(full), exist_ok=True); open(full, "w").write(body)
+`);
+  chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
+  const aaRes = runStep(SOURCE_BUILD_OVERLAY_STEP, {
+    lowerSource: src, lowerLayers: [], layerRoot: path.join(dir, "l-aa"), hide: [], binds: [],
+    product: "lineage_Generic_x86_64_awai_ab", variant: "user", jobs: 4, outDirName: "out_awai_ab",
+    targets: aaTargets, minFreeGiB: 0, stopBelowGiB: 0,
+  });
+  assert.equal(aaRes.ok, true, JSON.stringify(aaRes));
+  assert.equal(((aaRes.artifacts as Record<string, { sha256: string }>)["AwaiAgentAccess-unsigned.apk"]).sha256, hex("aa-u"));
+  assert.equal(((aaRes.artifacts as Record<string, { sha256: string }>)["default-permissions_network.awai.agentaccess.xml"]).sha256, hex("aa-d"));
+
+  const donor = path.join(dir, "donor");
+  mkdirSync(path.join(donor, "SYSTEM/system_ext/etc/permissions"), { recursive: true });
+  mkdirSync(path.join(donor, "META"), { recursive: true });
+  mkdirSync(path.join(donor, "IMAGES"), { recursive: true });
+  writeFileSync(path.join(donor, "IMAGES/boot.img"), "boot");
+  writeFileSync(path.join(donor, "META/misc_info.txt"), "x=1\n");
+  writeFileSync(path.join(donor, "SYSTEM/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml"), "old-priv");
+  writeFileSync(path.join(donor, "META/filesystem_config.txt"), "system/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml 0 0 644 capabilities=0x0");
+  const newDef = path.join(dir, "def.xml");
+  const newPriv = path.join(dir, "priv.xml");
+  writeFileSync(newDef, "def-xml");
+  writeFileSync(newPriv, "new-priv");
+  const staged = runStep(STAGE_TARGET_FILES_STEP, {
+    previousTree: donor, previousBootSha256: hex("boot"), tree: path.join(dir, "staged"),
+    etcFiles: [
+      { entry: "SYSTEM/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml", source: newDef, sha256: hex("def-xml") },
+      { entry: "SYSTEM/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml", source: newPriv, sha256: hex("new-priv") },
+    ],
+  });
+  assert.equal(staged.ok, true, String(staged.error));
+  assert.deepEqual(staged.etcInstalled, [
+    { entry: "SYSTEM/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml", existed: false, before: null, after: hex("def-xml"), fsConfigAdded: true },
+    { entry: "SYSTEM/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml", existed: true, before: hex("old-priv"), after: hex("new-priv"), fsConfigAdded: false },
+  ]);
+  assert.equal(readFileSync(path.join(dir, "staged/SYSTEM/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml"), "utf8"), "def-xml");
+  assert.equal(readFileSync(path.join(dir, "staged/SYSTEM/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml"), "utf8"), "new-priv");
+  const fsCfg = readFileSync(path.join(dir, "staged/META/filesystem_config.txt"), "utf8").trim().split("\n");
+  assert.deepEqual(fsCfg, [
+    "system/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml 0 0 644 capabilities=0x0",
+    "system/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml 0 0 644 capabilities=0x0",
+  ]);
+  const badEtc = await validate(c, "stage-target-files", {
+    previousTree: "/home/gad/github/workspaces/x/donor", previousBootSha256: "a".repeat(64),
+    tree: "/home/gad/github/workspaces/x/new-etc",
+    etcFiles: JSON.stringify([{ entry: "SYSTEM/bin/evil.xml", source: "/home/gad/github/workspaces/x/a.xml", sha256: "b".repeat(64) }]),
+  }, { runId: "etc-bad" });
+  assert.equal(badEtc.decision, "fail-closed-block");
+  assert.ok(badEtc.reasons.includes("invalid-param:etcFiles"), badEtc.reasons.join());
 });

@@ -1,0 +1,2823 @@
+{
+  "actionTypes": {
+    "archive-note": {
+      "apiName": "archive-note",
+      "description": "Transitions a note from active state to archived state, removing it from the default view.",
+      "displayName": "Archive Note",
+      "operations": [
+        {
+          "objectTypeApiName": "Note",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "body": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Body",
+          "required": true,
+          "typeClasses": []
+        },
+        "canonicalTargetId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CanonicalTargetId",
+          "required": false,
+          "typeClasses": []
+        },
+        "color": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Color",
+          "required": true,
+          "typeClasses": []
+        },
+        "createdAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "CreatedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "egressPermitted": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "EgressPermitted",
+          "required": true,
+          "typeClasses": []
+        },
+        "executionMode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExecutionMode",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "VALIDATE_ONLY",
+                    "value": "VALIDATE_ONLY"
+                  },
+                  {
+                    "displayName": "VALIDATE_AND_EXECUTE",
+                    "value": "VALIDATE_AND_EXECUTE"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "governanceStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GovernanceStatus",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "admitted",
+                    "value": "admitted"
+                  },
+                  {
+                    "displayName": "passed",
+                    "value": "passed"
+                  },
+                  {
+                    "displayName": "recorded",
+                    "value": "recorded"
+                  },
+                  {
+                    "displayName": "blocked",
+                    "value": "blocked"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "isPinned": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "IsPinned",
+          "required": false,
+          "typeClasses": []
+        },
+        "kind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Kind",
+          "required": true,
+          "typeClasses": []
+        },
+        "noteId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "NoteId",
+          "required": true,
+          "typeClasses": []
+        },
+        "ontologyVerificationState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OntologyVerificationState",
+          "required": false,
+          "typeClasses": []
+        },
+        "ownerActorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OwnerActorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "repositoryAnchorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepositoryAnchorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "state": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "State",
+          "required": false,
+          "typeClasses": []
+        },
+        "updatedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "UpdatedAt",
+          "required": false,
+          "typeClasses": []
+        },
+        "validationDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ValidationDigest",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.archive-note",
+      "status": "ACTIVE"
+    },
+    "create-note": {
+      "apiName": "create-note",
+      "description": "Creates a new note with body, color, and kind. Title is derived from the first non-blank line of body.",
+      "displayName": "Create Note",
+      "operations": [
+        {
+          "objectTypeApiName": "Note",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "body": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Body",
+          "required": true,
+          "typeClasses": []
+        },
+        "canonicalTargetId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CanonicalTargetId",
+          "required": false,
+          "typeClasses": []
+        },
+        "color": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Color",
+          "required": true,
+          "typeClasses": []
+        },
+        "createdAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "CreatedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "egressPermitted": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "EgressPermitted",
+          "required": true,
+          "typeClasses": []
+        },
+        "executionMode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExecutionMode",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "VALIDATE_ONLY",
+                    "value": "VALIDATE_ONLY"
+                  },
+                  {
+                    "displayName": "VALIDATE_AND_EXECUTE",
+                    "value": "VALIDATE_AND_EXECUTE"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "governanceStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GovernanceStatus",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "admitted",
+                    "value": "admitted"
+                  },
+                  {
+                    "displayName": "passed",
+                    "value": "passed"
+                  },
+                  {
+                    "displayName": "recorded",
+                    "value": "recorded"
+                  },
+                  {
+                    "displayName": "blocked",
+                    "value": "blocked"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "isPinned": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "IsPinned",
+          "required": false,
+          "typeClasses": []
+        },
+        "kind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Kind",
+          "required": true,
+          "typeClasses": []
+        },
+        "noteId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "NoteId",
+          "required": true,
+          "typeClasses": []
+        },
+        "ontologyVerificationState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OntologyVerificationState",
+          "required": false,
+          "typeClasses": []
+        },
+        "ownerActorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OwnerActorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "repositoryAnchorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepositoryAnchorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "state": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "State",
+          "required": false,
+          "typeClasses": []
+        },
+        "updatedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "UpdatedAt",
+          "required": false,
+          "typeClasses": []
+        },
+        "validationDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ValidationDigest",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.create-note",
+      "status": "ACTIVE"
+    },
+    "pin-note": {
+      "apiName": "pin-note",
+      "description": "Marks a note as pinned. Pinning is a view decision, not a sort decision — it does not override user-chosen sort order.",
+      "displayName": "Pin Note",
+      "operations": [
+        {
+          "objectTypeApiName": "Note",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "body": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Body",
+          "required": true,
+          "typeClasses": []
+        },
+        "canonicalTargetId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CanonicalTargetId",
+          "required": false,
+          "typeClasses": []
+        },
+        "color": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Color",
+          "required": true,
+          "typeClasses": []
+        },
+        "createdAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "CreatedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "egressPermitted": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "EgressPermitted",
+          "required": true,
+          "typeClasses": []
+        },
+        "executionMode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExecutionMode",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "VALIDATE_ONLY",
+                    "value": "VALIDATE_ONLY"
+                  },
+                  {
+                    "displayName": "VALIDATE_AND_EXECUTE",
+                    "value": "VALIDATE_AND_EXECUTE"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "governanceStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GovernanceStatus",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "admitted",
+                    "value": "admitted"
+                  },
+                  {
+                    "displayName": "passed",
+                    "value": "passed"
+                  },
+                  {
+                    "displayName": "recorded",
+                    "value": "recorded"
+                  },
+                  {
+                    "displayName": "blocked",
+                    "value": "blocked"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "isPinned": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "IsPinned",
+          "required": false,
+          "typeClasses": []
+        },
+        "kind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Kind",
+          "required": true,
+          "typeClasses": []
+        },
+        "noteId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "NoteId",
+          "required": true,
+          "typeClasses": []
+        },
+        "ontologyVerificationState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OntologyVerificationState",
+          "required": false,
+          "typeClasses": []
+        },
+        "ownerActorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OwnerActorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "repositoryAnchorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepositoryAnchorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "state": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "State",
+          "required": false,
+          "typeClasses": []
+        },
+        "updatedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "UpdatedAt",
+          "required": false,
+          "typeClasses": []
+        },
+        "validationDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ValidationDigest",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.pin-note",
+      "status": "ACTIVE"
+    },
+    "set-reminder": {
+      "apiName": "set-reminder",
+      "description": "Creates or updates a reminder on a note with a trigger time and optional recurrence pattern.",
+      "displayName": "Set Reminder",
+      "operations": [
+        {
+          "objectTypeApiName": "Reminder",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "canonicalTargetId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CanonicalTargetId",
+          "required": false,
+          "typeClasses": []
+        },
+        "createdAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "CreatedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "egressPermitted": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "EgressPermitted",
+          "required": true,
+          "typeClasses": []
+        },
+        "executionMode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExecutionMode",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "VALIDATE_ONLY",
+                    "value": "VALIDATE_ONLY"
+                  },
+                  {
+                    "displayName": "VALIDATE_AND_EXECUTE",
+                    "value": "VALIDATE_AND_EXECUTE"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "governanceStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GovernanceStatus",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "admitted",
+                    "value": "admitted"
+                  },
+                  {
+                    "displayName": "passed",
+                    "value": "passed"
+                  },
+                  {
+                    "displayName": "recorded",
+                    "value": "recorded"
+                  },
+                  {
+                    "displayName": "blocked",
+                    "value": "blocked"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "noteId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "NoteId",
+          "required": true,
+          "typeClasses": []
+        },
+        "ontologyVerificationState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OntologyVerificationState",
+          "required": false,
+          "typeClasses": []
+        },
+        "recurrence": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Recurrence",
+          "required": false,
+          "typeClasses": []
+        },
+        "reminderId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ReminderId",
+          "required": true,
+          "typeClasses": []
+        },
+        "repositoryAnchorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepositoryAnchorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "state": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "State",
+          "required": false,
+          "typeClasses": []
+        },
+        "triggerAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "TriggerAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "updatedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "UpdatedAt",
+          "required": false,
+          "typeClasses": []
+        },
+        "validationDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ValidationDigest",
+          "required": true,
+          "typeClasses": []
+        },
+        "yoteiEventId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "YoteiEventId",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.set-reminder",
+      "status": "ACTIVE"
+    },
+    "share-note": {
+      "apiName": "share-note",
+      "description": "Creates a share record granting access to a note with a specified audience type.",
+      "displayName": "Share Note",
+      "operations": [
+        {
+          "objectTypeApiName": "NoteShare",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "audience": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Audience",
+          "required": true,
+          "typeClasses": []
+        },
+        "canonicalTargetId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CanonicalTargetId",
+          "required": false,
+          "typeClasses": []
+        },
+        "createdAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "CreatedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "egressPermitted": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "EgressPermitted",
+          "required": true,
+          "typeClasses": []
+        },
+        "executionMode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExecutionMode",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "VALIDATE_ONLY",
+                    "value": "VALIDATE_ONLY"
+                  },
+                  {
+                    "displayName": "VALIDATE_AND_EXECUTE",
+                    "value": "VALIDATE_AND_EXECUTE"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "governanceStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GovernanceStatus",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "admitted",
+                    "value": "admitted"
+                  },
+                  {
+                    "displayName": "passed",
+                    "value": "passed"
+                  },
+                  {
+                    "displayName": "recorded",
+                    "value": "recorded"
+                  },
+                  {
+                    "displayName": "blocked",
+                    "value": "blocked"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "granteePersonId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GranteePersonId",
+          "required": true,
+          "typeClasses": []
+        },
+        "noteId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "NoteId",
+          "required": true,
+          "typeClasses": []
+        },
+        "ontologyVerificationState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OntologyVerificationState",
+          "required": false,
+          "typeClasses": []
+        },
+        "repositoryAnchorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepositoryAnchorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "revokedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "RevokedAt",
+          "required": false,
+          "typeClasses": []
+        },
+        "shareId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ShareId",
+          "required": true,
+          "typeClasses": []
+        },
+        "state": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "State",
+          "required": false,
+          "typeClasses": []
+        },
+        "updatedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "UpdatedAt",
+          "required": false,
+          "typeClasses": []
+        },
+        "validationDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ValidationDigest",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.share-note",
+      "status": "ACTIVE"
+    },
+    "update-note": {
+      "apiName": "update-note",
+      "description": "Modifies the body, color, or kind of an existing note. Derived title is recomputed automatically.",
+      "displayName": "Update Note",
+      "operations": [
+        {
+          "objectTypeApiName": "Note",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "body": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Body",
+          "required": true,
+          "typeClasses": []
+        },
+        "canonicalTargetId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CanonicalTargetId",
+          "required": false,
+          "typeClasses": []
+        },
+        "color": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Color",
+          "required": true,
+          "typeClasses": []
+        },
+        "createdAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "CreatedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "egressPermitted": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "EgressPermitted",
+          "required": true,
+          "typeClasses": []
+        },
+        "executionMode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExecutionMode",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "VALIDATE_ONLY",
+                    "value": "VALIDATE_ONLY"
+                  },
+                  {
+                    "displayName": "VALIDATE_AND_EXECUTE",
+                    "value": "VALIDATE_AND_EXECUTE"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "governanceStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GovernanceStatus",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "admitted",
+                    "value": "admitted"
+                  },
+                  {
+                    "displayName": "passed",
+                    "value": "passed"
+                  },
+                  {
+                    "displayName": "recorded",
+                    "value": "recorded"
+                  },
+                  {
+                    "displayName": "blocked",
+                    "value": "blocked"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "isPinned": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "IsPinned",
+          "required": false,
+          "typeClasses": []
+        },
+        "kind": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Kind",
+          "required": true,
+          "typeClasses": []
+        },
+        "noteId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "NoteId",
+          "required": true,
+          "typeClasses": []
+        },
+        "ontologyVerificationState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OntologyVerificationState",
+          "required": false,
+          "typeClasses": []
+        },
+        "ownerActorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OwnerActorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "repositoryAnchorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepositoryAnchorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "state": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "State",
+          "required": false,
+          "typeClasses": []
+        },
+        "updatedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "UpdatedAt",
+          "required": false,
+          "typeClasses": []
+        },
+        "validationDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ValidationDigest",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.update-note",
+      "status": "ACTIVE"
+    }
+  },
+  "actionTypesFullMetadata": {},
+  "interfaceTypes": {
+    "gov.DomainGovernedArtifact": {
+      "allExtendsInterfaces": [],
+      "allLinks": {},
+      "allProperties": {
+        "gov.egressPermitted": {
+          "apiName": "gov.egressPermitted",
+          "dataType": {
+            "type": "boolean"
+          },
+          "displayName": "gov.egressPermitted",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.egressPermitted",
+          "typeClasses": []
+        },
+        "gov.executionMode": {
+          "apiName": "gov.executionMode",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.executionMode",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.executionMode",
+          "typeClasses": []
+        },
+        "gov.governanceStatus": {
+          "apiName": "gov.governanceStatus",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.governanceStatus",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.governanceStatus",
+          "typeClasses": []
+        },
+        "gov.validationDigest": {
+          "apiName": "gov.validationDigest",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.validationDigest",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.validationDigest",
+          "typeClasses": []
+        }
+      },
+      "allPropertiesV2": {},
+      "apiName": "gov.DomainGovernedArtifact",
+      "description": "Canonical governed artifact interface imported from west-manifest governance-core.",
+      "displayName": "DomainGovernedArtifact",
+      "extendsInterfaces": [],
+      "implementedByObjectTypes": [],
+      "links": {},
+      "properties": {
+        "gov.egressPermitted": {
+          "apiName": "gov.egressPermitted",
+          "dataType": {
+            "type": "boolean"
+          },
+          "displayName": "gov.egressPermitted",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.egressPermitted",
+          "typeClasses": []
+        },
+        "gov.executionMode": {
+          "apiName": "gov.executionMode",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.executionMode",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.executionMode",
+          "typeClasses": []
+        },
+        "gov.governanceStatus": {
+          "apiName": "gov.governanceStatus",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.governanceStatus",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.governanceStatus",
+          "typeClasses": []
+        },
+        "gov.validationDigest": {
+          "apiName": "gov.validationDigest",
+          "dataType": {
+            "type": "string"
+          },
+          "displayName": "gov.validationDigest",
+          "required": false,
+          "rid": "ri.interface.gov.DomainGovernedArtifact.gov.validationDigest",
+          "typeClasses": []
+        }
+      },
+      "propertiesV2": {},
+      "rid": "ri.interface.gov.DomainGovernedArtifact"
+    }
+  },
+  "objectTypes": {
+    "Checklist": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "parentNote",
+          "cardinality": "ONE",
+          "displayName": "parentNote",
+          "foreignKeyPropertyApiName": "noteId",
+          "linkTypeRid": "ri.Note.note-has-checklist.Checklist",
+          "objectTypeApiName": "Note",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "items",
+          "cardinality": "MANY",
+          "displayName": "items",
+          "linkTypeRid": "ri.Checklist.checklist-has-item.ChecklistItem",
+          "objectTypeApiName": "ChecklistItem",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "Checklist",
+        "datasources": [],
+        "description": "A checklist container attached to a checklist-kind note, holding ordered checklist items.",
+        "displayName": "Checklist",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "checklistId",
+        "properties": {
+          "canonicalTargetId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CanonicalTargetId",
+            "rid": "ri.Checklist.canonicalTargetId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "checklistId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ChecklistId",
+            "rid": "ri.Checklist.checklistId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.Checklist.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "domainRef": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "DomainRef",
+            "rid": "ri.Checklist.domainRef",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.Checklist.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.Checklist.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.Checklist.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "noteId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "NoteId",
+            "rid": "ri.Checklist.noteId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ontologyVerificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OntologyVerificationState",
+            "rid": "ri.Checklist.ontologyVerificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repositoryAnchorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepositoryAnchorId",
+            "rid": "ri.Checklist.repositoryAnchorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "statusLabel": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "StatusLabel",
+            "rid": "ri.Checklist.statusLabel",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.Checklist.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.Checklist.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.Checklist",
+        "status": "ACTIVE",
+        "titleProperty": "checklistId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "ChecklistItem": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "parentChecklist",
+          "cardinality": "ONE",
+          "displayName": "parentChecklist",
+          "foreignKeyPropertyApiName": "checklistId",
+          "linkTypeRid": "ri.Checklist.checklist-has-item.ChecklistItem",
+          "objectTypeApiName": "Checklist",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "ChecklistItem",
+        "datasources": [],
+        "description": "A single item within a checklist, with a checked/unchecked state.",
+        "displayName": "Checklist Item",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "checklistItemId",
+        "properties": {
+          "canonicalTargetId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CanonicalTargetId",
+            "rid": "ri.ChecklistItem.canonicalTargetId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "checklistId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ChecklistId",
+            "rid": "ri.ChecklistItem.checklistId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "checklistItemId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ChecklistItemId",
+            "rid": "ri.ChecklistItem.checklistItemId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.ChecklistItem.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.ChecklistItem.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.ChecklistItem.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.ChecklistItem.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "isCompleted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "IsCompleted",
+            "rid": "ri.ChecklistItem.isCompleted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ontologyVerificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OntologyVerificationState",
+            "rid": "ri.ChecklistItem.ontologyVerificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repositoryAnchorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepositoryAnchorId",
+            "rid": "ri.ChecklistItem.repositoryAnchorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "sortOrder": {
+            "dataType": {
+              "type": "integer"
+            },
+            "displayName": "SortOrder",
+            "rid": "ri.ChecklistItem.sortOrder",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "text": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Text",
+            "rid": "ri.ChecklistItem.text",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.ChecklistItem.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.ChecklistItem.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.ChecklistItem",
+        "status": "ACTIVE",
+        "titleProperty": "checklistItemId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "Label": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "taggedNotes",
+          "cardinality": "ONE",
+          "displayName": "taggedNotes",
+          "foreignKeyPropertyApiName": "noteId",
+          "linkTypeRid": "ri.Note.note-carries-label.Label",
+          "objectTypeApiName": "Note",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "Label",
+        "datasources": [],
+        "description": "A user-defined tag that can be applied to notes for categorization and filtering.",
+        "displayName": "Label",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "labelId",
+        "properties": {
+          "canonicalTargetId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CanonicalTargetId",
+            "rid": "ri.Label.canonicalTargetId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "color": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Color",
+            "rid": "ri.Label.color",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.Label.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.Label.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.Label.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.Label.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "labelId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "LabelId",
+            "rid": "ri.Label.labelId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "name": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Name",
+            "rid": "ri.Label.name",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "noteId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "NoteId",
+            "rid": "ri.Label.noteId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ontologyVerificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OntologyVerificationState",
+            "rid": "ri.Label.ontologyVerificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repositoryAnchorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepositoryAnchorId",
+            "rid": "ri.Label.repositoryAnchorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "statusLabel": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "StatusLabel",
+            "rid": "ri.Label.statusLabel",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.Label.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.Label.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.Label",
+        "status": "ACTIVE",
+        "titleProperty": "labelId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "Note": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "checklists",
+          "cardinality": "MANY",
+          "displayName": "checklists",
+          "linkTypeRid": "ri.Note.note-has-checklist.Checklist",
+          "objectTypeApiName": "Checklist",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "labels",
+          "cardinality": "MANY",
+          "displayName": "labels",
+          "linkTypeRid": "ri.Note.note-carries-label.Label",
+          "objectTypeApiName": "Label",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "shares",
+          "cardinality": "MANY",
+          "displayName": "shares",
+          "linkTypeRid": "ri.Note.note-has-share.NoteShare",
+          "objectTypeApiName": "NoteShare",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "reminders",
+          "cardinality": "MANY",
+          "displayName": "reminders",
+          "linkTypeRid": "ri.Note.note-has-reminder.Reminder",
+          "objectTypeApiName": "Reminder",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "repositoryAnchor",
+          "cardinality": "ONE",
+          "displayName": "repositoryAnchor",
+          "foreignKeyPropertyApiName": "repositoryAnchorId",
+          "linkTypeRid": "ri.gov.RepositoryAnchor.app-memo-notes-to-repository-anchor.Note",
+          "objectTypeApiName": "gov.RepositoryAnchor",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "canonicalDomain",
+          "cardinality": "ONE",
+          "displayName": "canonicalDomain",
+          "foreignKeyPropertyApiName": "canonicalTargetId",
+          "linkTypeRid": "ri.oac.SekaiShushuDomain.app-memo-notes-to-canonical-parent.Note",
+          "objectTypeApiName": "oac.SekaiShushuDomain",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "Note",
+        "datasources": [],
+        "description": "A user-authored note of kind text or checklist. Title is derived from the first non-blank line of body, never stored. Lifecycle states: active, archived, trashed.",
+        "displayName": "Note",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "noteId",
+        "properties": {
+          "body": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Body",
+            "rid": "ri.Note.body",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "canonicalTargetId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CanonicalTargetId",
+            "rid": "ri.Note.canonicalTargetId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "color": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Color",
+            "rid": "ri.Note.color",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.Note.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.Note.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.Note.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.Note.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "isPinned": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "IsPinned",
+            "rid": "ri.Note.isPinned",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "kind": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Kind",
+            "rid": "ri.Note.kind",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "noteId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "NoteId",
+            "rid": "ri.Note.noteId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ontologyVerificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OntologyVerificationState",
+            "rid": "ri.Note.ontologyVerificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ownerActorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OwnerActorId",
+            "rid": "ri.Note.ownerActorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repositoryAnchorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepositoryAnchorId",
+            "rid": "ri.Note.repositoryAnchorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "state": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "State",
+            "rid": "ri.Note.state",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.Note.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.Note.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.Note",
+        "status": "ACTIVE",
+        "titleProperty": "noteId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "NoteShare": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "sharedNote",
+          "cardinality": "ONE",
+          "displayName": "sharedNote",
+          "foreignKeyPropertyApiName": "noteId",
+          "linkTypeRid": "ri.Note.note-has-share.NoteShare",
+          "objectTypeApiName": "Note",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "NoteShare",
+        "datasources": [],
+        "description": "A sharing record granting access to a note. Audience types: owned-org, external-link, external-send. States: active, revoked.",
+        "displayName": "Note Share",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "shareId",
+        "properties": {
+          "audience": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Audience",
+            "rid": "ri.NoteShare.audience",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "canonicalTargetId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CanonicalTargetId",
+            "rid": "ri.NoteShare.canonicalTargetId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.NoteShare.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.NoteShare.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.NoteShare.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.NoteShare.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "granteePersonId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GranteePersonId",
+            "rid": "ri.NoteShare.granteePersonId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "noteId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "NoteId",
+            "rid": "ri.NoteShare.noteId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ontologyVerificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OntologyVerificationState",
+            "rid": "ri.NoteShare.ontologyVerificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repositoryAnchorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepositoryAnchorId",
+            "rid": "ri.NoteShare.repositoryAnchorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "revokedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "RevokedAt",
+            "rid": "ri.NoteShare.revokedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "shareId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ShareId",
+            "rid": "ri.NoteShare.shareId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "state": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "State",
+            "rid": "ri.NoteShare.state",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.NoteShare.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.NoteShare.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.NoteShare",
+        "status": "ACTIVE",
+        "titleProperty": "shareId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "Reminder": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "remindedNote",
+          "cardinality": "ONE",
+          "displayName": "remindedNote",
+          "foreignKeyPropertyApiName": "noteId",
+          "linkTypeRid": "ri.Note.note-has-reminder.Reminder",
+          "objectTypeApiName": "Note",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "Reminder",
+        "datasources": [],
+        "description": "A time-based reminder attached to a note. Supports recurrence patterns: none, daily, weekly, monthly, yearly. States: scheduled, dismissed.",
+        "displayName": "Reminder",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "reminderId",
+        "properties": {
+          "canonicalTargetId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CanonicalTargetId",
+            "rid": "ri.Reminder.canonicalTargetId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.Reminder.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.Reminder.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.Reminder.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.Reminder.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "noteId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "NoteId",
+            "rid": "ri.Reminder.noteId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ontologyVerificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OntologyVerificationState",
+            "rid": "ri.Reminder.ontologyVerificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "recurrence": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Recurrence",
+            "rid": "ri.Reminder.recurrence",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "reminderId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ReminderId",
+            "rid": "ri.Reminder.reminderId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repositoryAnchorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepositoryAnchorId",
+            "rid": "ri.Reminder.repositoryAnchorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "state": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "State",
+            "rid": "ri.Reminder.state",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "triggerAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "TriggerAt",
+            "rid": "ri.Reminder.triggerAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.Reminder.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.Reminder.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "yoteiEventId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "YoteiEventId",
+            "rid": "ri.Reminder.yoteiEventId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.Reminder",
+        "status": "ACTIVE",
+        "titleProperty": "reminderId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "gov.RepositoryAnchor": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {},
+      "linkTypes": [
+        {
+          "apiName": "appMemoNotesGovernedRecords",
+          "cardinality": "MANY",
+          "displayName": "appMemoNotesGovernedRecords",
+          "linkTypeRid": "ri.gov.RepositoryAnchor.app-memo-notes-to-repository-anchor.Note",
+          "objectTypeApiName": "Note",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "gov.RepositoryAnchor",
+        "datasources": [],
+        "displayName": "Repository Anchor",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "repoId",
+        "properties": {
+          "org": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Owned Organization",
+            "rid": "ri.gov.RepositoryAnchor.org",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repoId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Repository ID",
+            "rid": "ri.gov.RepositoryAnchor.repoId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "verificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Verification State",
+            "rid": "ri.gov.RepositoryAnchor.verificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.gov.RepositoryAnchor",
+        "status": "ACTIVE",
+        "titleProperty": "repoId"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "oac.SekaiShushuDomain": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {},
+      "linkTypes": [
+        {
+          "apiName": "appMemoNotesDomainItems",
+          "cardinality": "MANY",
+          "displayName": "appMemoNotesDomainItems",
+          "linkTypeRid": "ri.oac.SekaiShushuDomain.app-memo-notes-to-canonical-parent.Note",
+          "objectTypeApiName": "Note",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "oac.SekaiShushuDomain",
+        "datasources": [],
+        "displayName": "Sekai Shushu Domain",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "domainId",
+        "properties": {
+          "canonicalCode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Canonical Code",
+            "rid": "ri.oac.SekaiShushuDomain.canonicalCode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "domainId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Canonical Parent ID",
+            "rid": "ri.oac.SekaiShushuDomain.domainId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.oac.SekaiShushuDomain",
+        "status": "ACTIVE",
+        "titleProperty": "domainId"
+      },
+      "sharedPropertyTypeMapping": {}
+    }
+  },
+  "ontology": {
+    "apiName": "networkAwaiAppMemo",
+    "description": "A personal notes domain ontology covering notes, checklists, labels, sharing, reminders, and pinning, modeled after the app-memo repository's OSDK object types.",
+    "displayName": "Memo Notes Ontology",
+    "rid": "ri.ontology.main.ontology.network-awai-app-memo-v1"
+  },
+  "queryTypes": {},
+  "sharedPropertyTypes": {
+    "gov.egressPermitted": {
+      "apiName": "gov.egressPermitted",
+      "dataType": {
+        "type": "boolean"
+      },
+      "displayName": "gov.egressPermitted",
+      "rid": "ri.spt.gov.egressPermitted",
+      "typeClasses": []
+    },
+    "gov.executionMode": {
+      "apiName": "gov.executionMode",
+      "dataType": {
+        "type": "string"
+      },
+      "displayName": "gov.executionMode",
+      "rid": "ri.spt.gov.executionMode",
+      "typeClasses": []
+    },
+    "gov.governanceStatus": {
+      "apiName": "gov.governanceStatus",
+      "dataType": {
+        "type": "string"
+      },
+      "displayName": "gov.governanceStatus",
+      "rid": "ri.spt.gov.governanceStatus",
+      "typeClasses": []
+    },
+    "gov.validationDigest": {
+      "apiName": "gov.validationDigest",
+      "dataType": {
+        "type": "string"
+      },
+      "displayName": "gov.validationDigest",
+      "rid": "ri.spt.gov.validationDigest",
+      "typeClasses": []
+    }
+  },
+  "valueTypes": {}
+}

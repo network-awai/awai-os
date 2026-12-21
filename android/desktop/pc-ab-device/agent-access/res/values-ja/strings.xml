@@ -27,4 +27,8 @@
     <string name="lease_remaining">あと %1$d 分で終了</string>
     <string name="lease_stop">停止</string>
     <string name="lease_channel">エージェントのアクセス</string>
+    <string name="enrolled_controllers_active">登録済みコントローラ: %1$d</string>
+    <string name="end_session">セッションを終了</string>
+    <string name="forget_enrolled">登録済みコントローラを削除</string>
+    <string name="lease_esc_hint">Esc×2 で停止</string>
 </resources>

@@ -1,0 +1,733 @@
+{
+  "schema": "awai.app.operations-catalog.v1",
+  "appId": "network.awai.chosei",
+  "ontology": {
+    "rid": "ri.ontology.main.ontology.network-awai-app-chosei-v1",
+    "apiName": "networkAwaiAppChosei",
+    "source": "osdk/ontology.json",
+    "metadataSource": "osdk/ontology-metadata.json"
+  },
+  "objects": [
+    {
+      "apiName": "Availability",
+      "key": "Availability",
+      "displayName": "Availability Answer",
+      "pluralDisplayName": "",
+      "primaryKey": "availabilityId",
+      "titleProperty": "slotId",
+      "properties": [
+        "availabilityId",
+        "participantId",
+        "slotId",
+        "answer",
+        "answeredAt",
+        "actorKind",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "apiName": "CandidateSlot",
+      "key": "CandidateSlot",
+      "displayName": "Candidate Slot",
+      "pluralDisplayName": "",
+      "primaryKey": "slotId",
+      "titleProperty": "requestId",
+      "properties": [
+        "slotId",
+        "requestId",
+        "startsAt",
+        "durationMinutes",
+        "status",
+        "actorKind",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "apiName": "ChoseiDecision",
+      "key": "ChoseiDecision",
+      "displayName": "Chosei Decision",
+      "pluralDisplayName": "",
+      "primaryKey": "decisionId",
+      "titleProperty": "requestId",
+      "properties": [
+        "decisionId",
+        "requestId",
+        "slotId",
+        "calendarEventId",
+        "decidedAt",
+        "actorKind",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "apiName": "ChoseiInvitation",
+      "key": "ChoseiInvitation",
+      "displayName": "Chosei Invitation",
+      "pluralDisplayName": "",
+      "primaryKey": "invitationId",
+      "titleProperty": "requestId",
+      "properties": [
+        "invitationId",
+        "requestId",
+        "shareToken",
+        "sentAt",
+        "revokedAt",
+        "actorKind",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "apiName": "ChoseiParticipant",
+      "key": "ChoseiParticipant",
+      "displayName": "Chosei Participant",
+      "pluralDisplayName": "",
+      "primaryKey": "participantId",
+      "titleProperty": "requestId",
+      "properties": [
+        "participantId",
+        "requestId",
+        "personId",
+        "handle",
+        "invitedAt",
+        "actorKind",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "apiName": "ChoseiRequest",
+      "key": "ChoseiRequest",
+      "displayName": "Chosei Request",
+      "pluralDisplayName": "",
+      "primaryKey": "requestId",
+      "titleProperty": "title",
+      "properties": [
+        "requestId",
+        "title",
+        "organizerHandle",
+        "durationMinutes",
+        "status",
+        "answerDeadlineAt",
+        "actorKind",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "apiName": "add-candidate-slot",
+      "key": "add-candidate-slot",
+      "displayName": "Add Candidate Slot",
+      "description": "Adds a new candidate time slot to an existing scheduling request.",
+      "objectType": "CandidateSlot",
+      "parameters": {
+        "actorKind": {
+          "type": "string",
+          "description": "ActorKind"
+        },
+        "canonicalTargetId": {
+          "type": "string",
+          "description": "CanonicalTargetId"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CreatedAt"
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "DurationMinutes"
+        },
+        "egressPermitted": {
+          "type": "boolean",
+          "description": "EgressPermitted"
+        },
+        "executionMode": {
+          "type": "string",
+          "enum": [
+            "VALIDATE_ONLY",
+            "VALIDATE_AND_EXECUTE"
+          ],
+          "description": "ExecutionMode"
+        },
+        "governanceStatus": {
+          "type": "string",
+          "enum": [
+            "admitted",
+            "passed",
+            "recorded",
+            "blocked"
+          ],
+          "description": "GovernanceStatus"
+        },
+        "ontologyVerificationState": {
+          "type": "string",
+          "description": "OntologyVerificationState"
+        },
+        "repositoryAnchorId": {
+          "type": "string",
+          "description": "RepositoryAnchorId"
+        },
+        "requestId": {
+          "type": "string",
+          "description": "RequestId"
+        },
+        "slotId": {
+          "type": "string",
+          "description": "SlotId"
+        },
+        "startsAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "StartsAt"
+        },
+        "status": {
+          "type": "string",
+          "description": "Status"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UpdatedAt"
+        },
+        "validationDigest": {
+          "type": "string",
+          "description": "ValidationDigest"
+        }
+      },
+      "required": [
+        "createdAt",
+        "durationMinutes",
+        "egressPermitted",
+        "executionMode",
+        "governanceStatus",
+        "requestId",
+        "slotId",
+        "startsAt",
+        "validationDigest"
+      ]
+    },
+    {
+      "apiName": "answer-availability",
+      "key": "answer-availability",
+      "displayName": "Answer Availability",
+      "description": "Records a participant's yes, maybe, or no answer for a specific candidate slot.",
+      "objectType": "Availability",
+      "parameters": {
+        "actorKind": {
+          "type": "string",
+          "description": "ActorKind"
+        },
+        "answer": {
+          "type": "string",
+          "description": "Answer"
+        },
+        "answeredAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "AnsweredAt"
+        },
+        "availabilityId": {
+          "type": "string",
+          "description": "AvailabilityId"
+        },
+        "canonicalTargetId": {
+          "type": "string",
+          "description": "CanonicalTargetId"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CreatedAt"
+        },
+        "egressPermitted": {
+          "type": "boolean",
+          "description": "EgressPermitted"
+        },
+        "executionMode": {
+          "type": "string",
+          "enum": [
+            "VALIDATE_ONLY",
+            "VALIDATE_AND_EXECUTE"
+          ],
+          "description": "ExecutionMode"
+        },
+        "governanceStatus": {
+          "type": "string",
+          "enum": [
+            "admitted",
+            "passed",
+            "recorded",
+            "blocked"
+          ],
+          "description": "GovernanceStatus"
+        },
+        "ontologyVerificationState": {
+          "type": "string",
+          "description": "OntologyVerificationState"
+        },
+        "participantId": {
+          "type": "string",
+          "description": "ParticipantId"
+        },
+        "repositoryAnchorId": {
+          "type": "string",
+          "description": "RepositoryAnchorId"
+        },
+        "slotId": {
+          "type": "string",
+          "description": "SlotId"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UpdatedAt"
+        },
+        "validationDigest": {
+          "type": "string",
+          "description": "ValidationDigest"
+        }
+      },
+      "required": [
+        "answer",
+        "availabilityId",
+        "createdAt",
+        "egressPermitted",
+        "executionMode",
+        "governanceStatus",
+        "participantId",
+        "slotId",
+        "validationDigest"
+      ]
+    },
+    {
+      "apiName": "cancel-chosei-request",
+      "key": "cancel-chosei-request",
+      "displayName": "Cancel Chosei Request",
+      "description": "Cancels an open scheduling request, preventing further availability answers.",
+      "objectType": "ChoseiRequest",
+      "parameters": {
+        "actorKind": {
+          "type": "string",
+          "description": "ActorKind"
+        },
+        "answerDeadlineAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "AnswerDeadlineAt"
+        },
+        "canonicalTargetId": {
+          "type": "string",
+          "description": "CanonicalTargetId"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CreatedAt"
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "DurationMinutes"
+        },
+        "egressPermitted": {
+          "type": "boolean",
+          "description": "EgressPermitted"
+        },
+        "executionMode": {
+          "type": "string",
+          "enum": [
+            "VALIDATE_ONLY",
+            "VALIDATE_AND_EXECUTE"
+          ],
+          "description": "ExecutionMode"
+        },
+        "governanceStatus": {
+          "type": "string",
+          "enum": [
+            "admitted",
+            "passed",
+            "recorded",
+            "blocked"
+          ],
+          "description": "GovernanceStatus"
+        },
+        "ontologyVerificationState": {
+          "type": "string",
+          "description": "OntologyVerificationState"
+        },
+        "organizerHandle": {
+          "type": "string",
+          "description": "OrganizerHandle"
+        },
+        "repositoryAnchorId": {
+          "type": "string",
+          "description": "RepositoryAnchorId"
+        },
+        "requestId": {
+          "type": "string",
+          "description": "RequestId"
+        },
+        "status": {
+          "type": "string",
+          "description": "Status"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UpdatedAt"
+        },
+        "validationDigest": {
+          "type": "string",
+          "description": "ValidationDigest"
+        }
+      },
+      "required": [
+        "createdAt",
+        "durationMinutes",
+        "egressPermitted",
+        "executionMode",
+        "governanceStatus",
+        "organizerHandle",
+        "requestId",
+        "title",
+        "validationDigest"
+      ]
+    },
+    {
+      "apiName": "create-chosei-request",
+      "key": "create-chosei-request",
+      "displayName": "Create Chosei Request",
+      "description": "Creates a new scheduling request with title, organizer handle, duration, answer deadline, and optional recurrence settings.",
+      "objectType": "ChoseiRequest",
+      "parameters": {
+        "actorKind": {
+          "type": "string",
+          "description": "ActorKind"
+        },
+        "answerDeadlineAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "AnswerDeadlineAt"
+        },
+        "canonicalTargetId": {
+          "type": "string",
+          "description": "CanonicalTargetId"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CreatedAt"
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "DurationMinutes"
+        },
+        "egressPermitted": {
+          "type": "boolean",
+          "description": "EgressPermitted"
+        },
+        "executionMode": {
+          "type": "string",
+          "enum": [
+            "VALIDATE_ONLY",
+            "VALIDATE_AND_EXECUTE"
+          ],
+          "description": "ExecutionMode"
+        },
+        "governanceStatus": {
+          "type": "string",
+          "enum": [
+            "admitted",
+            "passed",
+            "recorded",
+            "blocked"
+          ],
+          "description": "GovernanceStatus"
+        },
+        "ontologyVerificationState": {
+          "type": "string",
+          "description": "OntologyVerificationState"
+        },
+        "organizerHandle": {
+          "type": "string",
+          "description": "OrganizerHandle"
+        },
+        "repositoryAnchorId": {
+          "type": "string",
+          "description": "RepositoryAnchorId"
+        },
+        "requestId": {
+          "type": "string",
+          "description": "RequestId"
+        },
+        "status": {
+          "type": "string",
+          "description": "Status"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UpdatedAt"
+        },
+        "validationDigest": {
+          "type": "string",
+          "description": "ValidationDigest"
+        }
+      },
+      "required": [
+        "createdAt",
+        "durationMinutes",
+        "egressPermitted",
+        "executionMode",
+        "governanceStatus",
+        "organizerHandle",
+        "requestId",
+        "title",
+        "validationDigest"
+      ]
+    },
+    {
+      "apiName": "decide-chosei-slot",
+      "key": "decide-chosei-slot",
+      "displayName": "Decide Chosei Slot",
+      "description": "Confirms a candidate slot as the chosen time and triggers creation of a Yotei CalendarEvent.",
+      "objectType": "ChoseiDecision",
+      "parameters": {
+        "actorKind": {
+          "type": "string",
+          "description": "ActorKind"
+        },
+        "calendarEventId": {
+          "type": "string",
+          "description": "CalendarEventId"
+        },
+        "canonicalTargetId": {
+          "type": "string",
+          "description": "CanonicalTargetId"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CreatedAt"
+        },
+        "decidedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "DecidedAt"
+        },
+        "decisionId": {
+          "type": "string",
+          "description": "DecisionId"
+        },
+        "egressPermitted": {
+          "type": "boolean",
+          "description": "EgressPermitted"
+        },
+        "executionMode": {
+          "type": "string",
+          "enum": [
+            "VALIDATE_ONLY",
+            "VALIDATE_AND_EXECUTE"
+          ],
+          "description": "ExecutionMode"
+        },
+        "governanceStatus": {
+          "type": "string",
+          "enum": [
+            "admitted",
+            "passed",
+            "recorded",
+            "blocked"
+          ],
+          "description": "GovernanceStatus"
+        },
+        "ontologyVerificationState": {
+          "type": "string",
+          "description": "OntologyVerificationState"
+        },
+        "repositoryAnchorId": {
+          "type": "string",
+          "description": "RepositoryAnchorId"
+        },
+        "requestId": {
+          "type": "string",
+          "description": "RequestId"
+        },
+        "slotId": {
+          "type": "string",
+          "description": "SlotId"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UpdatedAt"
+        },
+        "validationDigest": {
+          "type": "string",
+          "description": "ValidationDigest"
+        }
+      },
+      "required": [
+        "calendarEventId",
+        "createdAt",
+        "decisionId",
+        "egressPermitted",
+        "executionMode",
+        "governanceStatus",
+        "requestId",
+        "slotId",
+        "validationDigest"
+      ]
+    },
+    {
+      "apiName": "send-chosei-invitation",
+      "key": "send-chosei-invitation",
+      "displayName": "Send Chosei Invitation",
+      "description": "Sends a consent-gated invitation link to a person for a scheduling request.",
+      "objectType": "ChoseiInvitation",
+      "parameters": {
+        "actorKind": {
+          "type": "string",
+          "description": "ActorKind"
+        },
+        "canonicalTargetId": {
+          "type": "string",
+          "description": "CanonicalTargetId"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CreatedAt"
+        },
+        "egressPermitted": {
+          "type": "boolean",
+          "description": "EgressPermitted"
+        },
+        "executionMode": {
+          "type": "string",
+          "enum": [
+            "VALIDATE_ONLY",
+            "VALIDATE_AND_EXECUTE"
+          ],
+          "description": "ExecutionMode"
+        },
+        "governanceStatus": {
+          "type": "string",
+          "enum": [
+            "admitted",
+            "passed",
+            "recorded",
+            "blocked"
+          ],
+          "description": "GovernanceStatus"
+        },
+        "invitationId": {
+          "type": "string",
+          "description": "InvitationId"
+        },
+        "ontologyVerificationState": {
+          "type": "string",
+          "description": "OntologyVerificationState"
+        },
+        "repositoryAnchorId": {
+          "type": "string",
+          "description": "RepositoryAnchorId"
+        },
+        "requestId": {
+          "type": "string",
+          "description": "RequestId"
+        },
+        "revokedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RevokedAt"
+        },
+        "sentAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "SentAt"
+        },
+        "shareToken": {
+          "type": "string",
+          "description": "ShareToken"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UpdatedAt"
+        },
+        "validationDigest": {
+          "type": "string",
+          "description": "ValidationDigest"
+        }
+      },
+      "required": [
+        "createdAt",
+        "egressPermitted",
+        "executionMode",
+        "governanceStatus",
+        "invitationId",
+        "requestId",
+        "sentAt",
+        "shareToken",
+        "validationDigest"
+      ]
+    }
+  ],
+  "functions": []
+}

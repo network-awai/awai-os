@@ -36,7 +36,8 @@
    "route": "adb-tls (mDNS _adb-tls-connect); also on gad adb",
    "address": "192.168.1.35",
    "reachable": true,
-   "note": "RC 1796450132. Reuse x86_64 b5e68af8 installed; the arm64 APK is refused (INSTALL_FAILED_NO_MATCHING_ABIS)."
+   "note": "RC 1796450132. Reuse x86_64 b5e68af8 installed; the arm64 APK is refused (INSTALL_FAILED_NO_MATCHING_ABIS). AWAI-4571: pc-7735hs-awai-os pool node; unreachable stays fail-closed (unreachable reason), never guessed capacity.",
+   "poolAdmissionTier": "tier-1-awai-vm-android"
   },
   {
    "serialSha256": "8fe3a3c55d625609ddad7fe69b30b5a7a543c101c4b1d64fe52aec15b59257bd",
@@ -70,7 +71,9 @@
    "route": "ssh (tailnet)",
    "address": "100.82.98.110",
    "reachable": true,
-   "note": "/dev/kvm present. Runs the Cuttlefish VM and the TOC store (itonami-toc.mts)."
+   "note": "/dev/kvm present. Runs the Cuttlefish VM and the TOC store (itonami-toc.mts). AWAI-4571 tier-1 bare-metal KVM host for Awai OS Android VM sandbox; docker root on gad /var/lib/docker.",
+   "poolAdmissionTier": "tier-1-awai-vm-android",
+   "isolationBackend": "rootless-sandbox"
   },
   {
    "serialSha256": "",
@@ -104,7 +107,10 @@
    "route": "ssh joseph-lan (Lab LAN); joseph (tailnet)",
    "address": "10.10.10.201",
    "reachable": true,
-   "note": "Lab LAN host. Android VM host candidate; no Android device attached was read here."
+   "note": "Lab LAN host. Android VM host candidate; no Android device attached was read here. AWAI-4571: reserved Murakumo headroom node (>=2, Splash >=1.0GiB); excluded from general worker dispatch.",
+   "murakumoHeadroomReserved": true,
+   "poolAdmissionTier": "tier-2-macos-seatbelt",
+   "isolationBackend": "macos-seatbelt"
   },
   {
    "serialSha256": "",
@@ -189,7 +195,10 @@
    "route": "ssh levi-lan (Lab LAN); levi (tailnet)",
    "address": "10.10.10.207",
    "reachable": true,
-   "note": "Lab LAN host. Android VM host candidate; no Android device attached was read here."
+   "note": "Lab LAN host. Android VM host candidate; no Android device attached was read here. AWAI-4571: reserved Murakumo headroom node (>=2, Splash >=1.0GiB); excluded from general worker dispatch.",
+   "murakumoHeadroomReserved": true,
+   "poolAdmissionTier": "tier-2-macos-seatbelt",
+   "isolationBackend": "macos-seatbelt"
   },
   {
    "serialSha256": "",

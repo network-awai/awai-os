@@ -511,19 +511,25 @@ def sign_apk_command(args, state, out, now, key_loader):
         request["package"] = package
     decide(request, entries, now, (state / "STOP").exists(), effective_limit(state, now))
     pending = state / "pending.apk"
+    staged = out.parent / f".{out.name}.pending.{os.getpid()}"
     pending.unlink(missing_ok=True)
+    staged.unlink(missing_ok=True)
     try:
         private_key = key_loader(args.key)
         sign_apk(args.key, apk, args.cert, private_key, pending)
         del private_key
-        signed_sha256 = sha256(pending.read_bytes()).hexdigest()
-        # The ledger line is written first: a signed APK never appears without its record.
+        signed_bytes = pending.read_bytes()
+        signed_sha256 = sha256(signed_bytes).hexdigest()
+        # Stage in out.parent before appending to the ledger so EXDEV/ENOSPC/permission errors
+        # cannot burn a ledger entry and discard the signed APK.
+        staged.write_bytes(signed_bytes)
         entry = append_ledger(state, entries, {
             **request, "time": now.isoformat(timespec="seconds"), "session": args.session or "unknown",
             "artifact_sha256": apk_sha256, "signature_sha256": signed_sha256})
-        pending.replace(out)
+        staged.replace(out)
     finally:
         pending.unlink(missing_ok=True)
+        staged.unlink(missing_ok=True)
     print(f"signed #{entry['n']} {args.key} apk versionCode {args.build} {args.issue} {signed_sha256[:16]}")
 
 

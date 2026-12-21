@@ -41,8 +41,11 @@ export function loadOnlineCatalogAssets() {
     .map(match => [match[1], match[2]]));
   const registry = src.match(/String REGISTRY_ASSOC = "([^"]+)";/)?.[1];
   const registryAsset = body.match(/REGISTRY_ASSOC\.equals\(id\)\) return "([^"]+)";/)?.[1];
-  if (!registry || !registryAsset) throw Error('online-pins: missing Registry Assoc artifact');
+  const storePackage = src.match(/String STORE_PACKAGE = "([^"]+)";/)?.[1];
+  const storeAsset = body.match(/STORE_PACKAGE\.equals\(id\)\) return "([^"]+)";/)?.[1];
+  if (!registry || !registryAsset || !storePackage || !storeAsset) throw Error('online-pins: missing Registry Assoc artifact');
   assets.set(registry, registryAsset);
+  assets.set(storePackage, storeAsset);
   return id => assets.get(id) ?? (CATALOG_APP_RE.test(id) ? `packages/${id.slice('network.itonami.'.length)}.apk` : null);
 }
 
@@ -51,8 +54,9 @@ export function loadOnlineCatalogApkLimits() {
   const src = readCatalogSource();
   const body = src.match(/public static int maxApkBytes\(String id\) throws SecurityException \{([\s\S]*?)^    \}/m)?.[1];
   const registry = src.match(/String REGISTRY_ASSOC = "([^"]+)";/)?.[1];
+  const storePackage = src.match(/String STORE_PACKAGE = "([^"]+)";/)?.[1];
   const local = src.match(/List<String> LOCAL_APPS = [^\n]*\.asList\(([\s\S]*?)\)\);/)?.[1];
-  if (!body || !registry || !local) throw Error('online-pins: unable to read Catalog APK limits');
+  if (!body || !registry || !storePackage || !local) throw Error('online-pins: unable to read Catalog APK limits');
 
   const limits = new Map();
   let catalogLimit;
@@ -76,6 +80,7 @@ export function loadOnlineCatalogApkLimits() {
     }
     let ids;
     if (condition === 'REGISTRY_ASSOC.equals(id)') ids = [registry];
+    else if (condition === 'STORE_PACKAGE.equals(id)') ids = [storePackage];
     else if (condition === 'localSuffix(id) != null') {
       ids = JSON.parse(`[${local}]`).map(suffix => `network.itonami.${suffix}`);
     } else {

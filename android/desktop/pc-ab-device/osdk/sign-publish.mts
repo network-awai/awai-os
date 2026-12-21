@@ -34,8 +34,10 @@ import { basename, dirname, join, resolve } from "node:path";
 import { pilot143 } from "../../../agent-home/design/session-versions.mts";
 import { publishers } from "../../../agent-home/design/session-publishers.mts";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { guardBinding, guardEnv } from "./run-guard.mts";
 import { SCRIPT_SPECS, SECRET_MARKERS, fixedFlags, flagsFromHelp, parseArgs, programArgv, refValue, specById, type ParsedArgs, type ScriptSpec } from "./script-actions.mts";
+import { rank, type ShipProfile } from "./ship-os.mts";
 
 export const SIGN_PUBLISH_POLICY = {
   scope: "codex:osdk-sign-publish",
@@ -60,7 +62,7 @@ export const PATHS = {
   feedTests: "deploy/ota-feed/test",
 } as const;
 
-/** The pilot feed: the only feed these Actions publish to. */
+/** The pilot feed: the only feed the publish Actions write to directly. */
 export const PILOT = {
   repo: "network-awai/awai-os",
   devices: ["Generic_x86_64"],
@@ -73,6 +75,13 @@ export const PILOT = {
   /** cloud-kotoba (deploy/ota-feed/README.md deploy record). */
   cloudflareAccount: "4da88288dc30d9ee257f319d3c33ecf0",
 } as const;
+/** The customer feed: strictly isolated from pilot; deploying changes requires customerChange=true and owner approval. */
+export const CUSTOMER = {
+  devices: ["Generic_x86_64"],
+  feedBase: "https://ota.awai.network/v1/pc/",
+  files: ["deploy/ota-feed/indexes/customer-indexes.json", "deploy/ota-feed/src/customer-indexes.js"],
+  shipProfile: "android/desktop/pc-ab-device/osdk/ship-os-7735hs.json",
+} as const;
 const ASSET_MAX_BYTES = 2 * 1024 ** 3 - 1;
 
 /** The delegated keys and their uses, as delegated-sign.py KEYS (a test compares this with `delegated-sign.py check`). */
@@ -84,6 +93,56 @@ export const DELEGATED_KEYS: Record<string, readonly string[]> = {
   "releasekey-apk": ["apk"],
   "home-apk": ["apk"],
 };
+export const OTA_POLICY_KEYS = ["minimumBuild", "deadline", "mandatory", "deferHours"] as const;
+const POLICY_DEADLINE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+
+/** Validate an OTA policy JSON file before signing (AWAI-4294 / AWAI-4295). */
+export function validateOtaPolicy(policyPath: string, targetBuild?: string): { reasons: string[]; policy: Record<string, unknown> | null } {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(policyPath, "utf8"));
+  } catch {
+    return { reasons: ["policy-not-json"], policy: null };
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { reasons: ["policy-not-object"], policy: null };
+  }
+  const policy = raw as Record<string, unknown>;
+  const keys = Object.keys(policy);
+  if (keys.length === 0) {
+    return { reasons: ["policy-empty"], policy: null };
+  }
+  const reasons: string[] = [];
+  for (const key of keys) {
+    if (!(OTA_POLICY_KEYS as readonly string[]).includes(key)) reasons.push(`policy-unknown-field:${key}`);
+  }
+  if ("minimumBuild" in policy) {
+    if (typeof policy.minimumBuild !== "string" || !/^[0-9]{1,20}$/.test(policy.minimumBuild)) {
+      reasons.push("policy-minimum-build-invalid");
+    } else if (targetBuild && /^[0-9]{1,20}$/.test(targetBuild) && BigInt(policy.minimumBuild) > BigInt(targetBuild)) {
+      reasons.push(`policy-minimum-build-above-target:${policy.minimumBuild}>${targetBuild}`);
+    }
+  }
+  if ("deadline" in policy) {
+    if (
+      typeof policy.deadline !== "string" ||
+      !POLICY_DEADLINE_RE.test(policy.deadline) ||
+      Number.isNaN(Date.parse(policy.deadline)) ||
+      new Date(policy.deadline).toISOString().replace(".000Z", "Z") !== policy.deadline
+    ) {
+      reasons.push("policy-deadline-invalid");
+    }
+  }
+  if ("mandatory" in policy && typeof policy.mandatory !== "boolean") {
+    reasons.push("policy-mandatory-invalid");
+  }
+  if ("deferHours" in policy) {
+    if (typeof policy.deferHours !== "number" || !Number.isInteger(policy.deferHours) || policy.deferHours < 1 || policy.deferHours > 720) {
+      reasons.push("policy-defer-hours-invalid");
+    }
+  }
+  return { reasons, policy };
+}
 /**
  * Owner decision 2026-12-19 (codex:rehearsal-signing, item 1341): rehearsal builds are signed with the production AVB
  * key in their own ledger stream, numbered in this reserved range (delegated-sign.py REHEARSAL_BUILDS). The production
@@ -103,10 +162,12 @@ export const SIGN_PUBLISH_ACTIONS = [
   "upload-release-asset", "publish-index", "feed-pr", "deploy-feed-worker", "script", "sign-manifest-owner",
 ] as const;
 export type ActionName = (typeof SIGN_PUBLISH_ACTIONS)[number];
-export const SIGN_PUBLISH_FUNCTIONS = ["ledger-status", "manifest-verify", "release-asset-readback", "feed-readback", "manifest-key-present", "script"] as const;
+export const SIGN_PUBLISH_FUNCTIONS = ["ledger-status", "manifest-verify", "release-asset-readback", "feed-readback", "customer-feed-readback", "manifest-key-present", "script"] as const;
 
 /** A pilot index key: <device>/<incr> or iso:<device>, device in PILOT.devices. */
 export const isPilotKey = (k: string) => PILOT.devices.some((d) => k.startsWith(`${d}/`) || k === `iso:${d}`);
+/** A customer index key: <device>/<incr>, device in CUSTOMER.devices. */
+export const isCustomerKey = (k: string) => CUSTOMER.devices.some((d) => k.startsWith(`${d}/`) && RE.build.test(k.slice(d.length + 1)));
 const RE = {
   id: /^[a-z0-9][a-z0-9._-]{0,119}$/, issue: /^[A-Z]+-\d+$/, sha256: /^[0-9a-f]{64}$/, rev: /^[0-9a-f]{40}$/,
   build: /^\d{1,12}$/, text: /^[^\n\r]{1,300}$/, branch: /^[a-z0-9][a-z0-9._/-]{0,99}$/,
@@ -202,6 +263,11 @@ const PROBE_INTERVAL_MS = 5_000;
 export const WORKER_PROBES: readonly { path: string; status: number; headers: Record<string, string> }[] = [
   { path: "/v1/report", status: 405, headers: { allow: "POST", "cache-control": "no-store" } },
 ];
+/** Negative probes verifying unknown customer paths fail closed with 404. */
+export const CUSTOMER_NEGATIVE_PROBES: readonly { path: string; status: number; headers: Record<string, string> }[] = [
+  { path: "/v1/pc/unknown_device/1796450143/builds.json", status: 404, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } },
+];
+const CUSTOMER_PILOT_HEALTH_KEYS = ["Generic_x86_64/1796450143", "Generic_x86_64/1796450144", "Generic_x86_64/1796450145"] as const;
 export async function workerProbe(ctx: Ctx, probe: (typeof WORKER_PROBES)[number]) {
   const url = `https://${PILOT.route}${probe.path}`;
   const r = await ctx.sys.fetch(url);
@@ -445,15 +511,17 @@ export function bootGateReasons(ctx: Ctx, targetSha256: string): { reasons: stri
 }
 /**
  * Builds that must never get a release manifest, a release asset or a feed offer again (AWAI-4332, coordinator
- * decision 2026-12-19): their Updater requests SCHEDULE_EXACT_ALARM without a privapp allowlist entry, so
- * system_server crash-loops and the unit never finishes booting. Their signatures stay in the chained ledger (ledger
- * lines are never edited); this list is the record that they are unshippable. They may still be an OTA source or be
- * withdrawn.
+ * decision 2026-12-19 / 2026-12-21): 1796450140-1796450142 request SCHEDULE_EXACT_ALARM without a privapp allowlist
+ * entry (system_server crash-loop), and 1796450144 sets defaultToDeviceProtectedStorage + directBootAware on
+ * InitializationProvider so Updater crashes on every start with "Cannot initialize WorkManager in direct boot mode".
+ * Their signatures stay in the chained ledger (ledger lines are never edited); this list is the record that they are
+ * unshippable. They may still be an OTA source or be withdrawn.
  */
 export const UNSHIPPABLE: Record<string, string> = {
   "1796450140": "privapp boot loop (AWAI-4332)",
   "1796450141": "privapp boot loop (AWAI-4332)",
   "1796450142": "privapp boot loop (AWAI-4332)",
+  "1796450144": "Updater WorkManager direct-boot crash (AWAI-4332, AWAI-4296)",
 };
 export const unshippableReasons = (build: string | undefined) => (build && UNSHIPPABLE[build] ? [`build-unshippable:${build}`] : []);
 /** The arguments publish-index.py gets after its path; the guard binding and the run use the same list. */
@@ -619,26 +687,37 @@ export const SPECS: Record<ActionName, Spec> = {
       if (!RE.rev.test(p.revision)) reasons.push("revision-not-40-hex");
       else if (!isAncestor(ctx.sys, ctx.repo, p.revision, "origin/main")) reasons.push("revision-not-on-origin-main");
       if (existsSync(p.out)) reasons.push("out-exists");
-      if (p.policy && !existsSync(p.policy)) reasons.push("policy-missing");
+      let policy: Record<string, unknown> | null = null;
+      if (p.policy) {
+        if (!existsSync(p.policy)) reasons.push("policy-missing");
+        else {
+          const pv = validateOtaPolicy(p.policy, p.build);
+          reasons.push(...pv.reasons);
+          policy = pv.policy;
+        }
+      }
       // item 1341: a rehearsal build's manifest is always marked, and only a rehearsal build's is.
       const rehearsal = isRehearsalBuild(p.build) || p.rehearsal === "true";
       if (rehearsal && !isRehearsalBuild(p.build)) reasons.push("rehearsal-build-out-of-range");
-      return { build: p.build, reasons, bound: { assetSha256, size, rehearsal, policySha256: p.policy && existsSync(p.policy) ? fileSha256(p.policy) : "" }, live: {} };
+      return { build: p.build, reasons, bound: { assetSha256, size, rehearsal, policySha256: p.policy && existsSync(p.policy) ? fileSha256(p.policy) : "", policy }, live: {} };
     },
     execute(ctx, p, g) {
       const rehearsal = g.bound.rehearsal === true;
       const r = ctx.sys.run(process.execPath, [join(REPO_ROOT, PATHS.manifest), rehearsal ? "make-ota-rehearsal" : "make-ota", p.asset, p.revision, p.out, ...(p.policy ? [p.policy] : [])], { cwd: REPO_ROOT });
       let ok = r.status === 0 && existsSync(p.out), manifestSha256 = "";
+      let manifestPolicy: Record<string, unknown> | null = null;
       if (ok) {
         const m = JSON.parse(readFileSync(p.out, "utf8"));
         const f = m.files?.[basename(p.asset)];
+        manifestPolicy = m.policy && typeof m.policy === "object" && !Array.isArray(m.policy) ? (m.policy as Record<string, unknown>) : null;
+        const deferHoursOk = Boolean(manifestPolicy && Number.isInteger(manifestPolicy.deferHours) && (manifestPolicy.deferHours as number) >= 1 && (manifestPolicy.deferHours as number) <= 720);
         ok = m.kind === "pc-ab-ota" && m.keyId === MANIFEST_KEY.keyId && m.sourceRevision === p.revision && f?.sha256 === g.bound.assetSha256 && f?.bytes === g.bound.size
-          && (rehearsal ? m.rehearsal === true : m.rehearsal === undefined);
+          && deferHoursOk && (rehearsal ? m.rehearsal === true : m.rehearsal === undefined);
         manifestSha256 = fileSha256(p.out);
       }
       return {
         ok, summary: ok ? `manifest ${manifestSha256.slice(0, 16)} for ${basename(p.asset)}` : `make-ota failed: ${(r.stderr || "manifest content").trim().slice(0, 300)}`,
-        result: { manifestSha256, rehearsal }, artifacts: ok ? [{ sha256: manifestSha256, name: basename(p.out), size: statSync(p.out).size, kind: "ota-manifest", build: p.build, ...(rehearsal ? { rehearsal: true as const } : {}) }] : [],
+        result: { manifestSha256, rehearsal, policy: manifestPolicy }, artifacts: ok ? [{ sha256: manifestSha256, name: basename(p.out), size: statSync(p.out).size, kind: "ota-manifest", build: p.build, ...(rehearsal ? { rehearsal: true as const } : {}) }] : [],
       };
     },
   },
@@ -807,6 +886,15 @@ export const SPECS: Record<ActionName, Spec> = {
           const v = manifestVerify(ctx.sys, p.manifest, p.manifestSignature);
           if (!v.ok) reasons.push("manifest-signature-does-not-verify");
           bound.manifestSha256 = fileSha256(p.manifest);
+          bound.policy = v.policy ?? null;
+          if (v.ok && v.policy && typeof v.policy.minimumBuild === "string" && /^\d{1,20}$/.test(v.policy.minimumBuild)) {
+            if (/^\d{1,20}$/.test(p.build) && BigInt(v.policy.minimumBuild) > BigInt(p.build)) {
+              reasons.push(`policy-minimum-build-above-target:${v.policy.minimumBuild}>${p.build}`);
+            }
+            if (/^\d{1,20}$/.test(p.incr || "")) {
+              bound.enforcesMinimumBuild = BigInt(p.incr) < BigInt(v.policy.minimumBuild);
+            }
+          }
         } else reasons.push("manifest-or-signature-missing");
         for (const [f, h] of [["targetFiles", "targetSha256"], ["sourceTargetFiles", "sourceSha256"]] as const) {
           if (p[f] && !existsSync(p[f])) reasons.push(`${f}-missing`);
@@ -879,14 +967,17 @@ export const SPECS: Record<ActionName, Spec> = {
     },
   },
 
-  // ---- wrangler deploy of awai-ota-feed from merged main, then live readback of the pilot keys
+  // ---- wrangler deploy of awai-ota-feed from merged main, then live readback of the pilot (and owner-gated customer) keys
   "deploy-feed-worker": {
     requiresOwner: false,
+    ownerFor: (p) => p.customerChange === "true",
     required: ["build"],
     async gather(ctx, p) {
       const reasons: string[] = [];
       const workerChange = p.workerChange === "true";
+      const customerChange = p.customerChange === "true";
       if (p.workerChange && !workerChange) reasons.push("worker-change-takes-true");
+      if (p.customerChange && !customerChange) reasons.push("customer-change-takes-true");
       git(ctx.sys, ctx.repo, "fetch", "-q", "origin", "main");
       const head = gitOut(ctx.sys, ctx.repo, "rev-parse", "HEAD"), main = gitOut(ctx.sys, ctx.repo, "rev-parse", "origin/main");
       if (!head || head !== main) reasons.push("head-not-merged-origin-main");
@@ -895,32 +986,60 @@ export const SPECS: Record<ActionName, Spec> = {
       const lastDeploy = ctx.audit.runs().filter((r) => r.actionName === "deploy-feed-worker" && r.state === "done").at(-1);
       const since = p.since || str((lastDeploy?.facts as { head?: string } | undefined)?.head);
       let changed: string[] = [];
+      let customerChangedFiles: string[] = [];
+      let changedCustomerKeys: string[] = [];
       if (!since || !RE.rev.test(since)) reasons.push("since-unknown:pass --since <commit of the last deploy>");
       else {
         changed = gitOut(ctx.sys, ctx.repo, "diff", "--name-only", `${since}..${head}`, "--", "deploy/ota-feed").split("\n").filter(Boolean);
+        customerChangedFiles = changed.filter((f) => (CUSTOMER.files as readonly string[]).includes(f));
+        changedCustomerKeys = customerKeysBetween(ctx.sys, ctx.repo, since, head);
         const outside = bundleChangesOutsidePilotIndex(changed);
+        const outsideNonCustomer = outside.filter((f) => !(CUSTOMER.files as readonly string[]).includes(f));
         // A merged Worker code change ships only when asked for by name, with the full feed test suite and the
         // live probes of WORKER_PROBES after the deploy (rolled back automatically when one fails).
-        if (outside.length && !workerChange) reasons.push(`deploy-changes-outside-pilot-index:${outside.slice(0, 5).join(",")}`);
-        if (workerChange && !outside.length) reasons.push("worker-change-without-worker-code-change");
+        if (outsideNonCustomer.length && !workerChange) reasons.push(`deploy-changes-outside-pilot-index:${outsideNonCustomer.slice(0, 5).join(",")}`);
+        else if (outside.length && !workerChange && !customerChange) reasons.push(`deploy-changes-outside-pilot-index:${outside.slice(0, 5).join(",")}`);
+        if (workerChange && !outsideNonCustomer.length) reasons.push("worker-change-without-worker-code-change");
+        if ((customerChangedFiles.length || changedCustomerKeys.length) && !customerChange) {
+          reasons.push("customer-feed-change-requires-customer-change-and-owner-approval");
+        }
+        if (customerChange && !customerChangedFiles.length && !changedCustomerKeys.length) {
+          reasons.push("customer-change-without-customer-index-change");
+        }
       }
       const cfg = readFileSync(join(ctx.repo, PATHS.wrangler), "utf8");
       if (!new RegExp(`"name":\\s*"${PILOT.worker}"`).test(cfg) || !cfg.includes(`"pattern": "${PILOT.route}"`)) reasons.push("wrangler-config");
       const account = p.account || process.env.CLOUDFLARE_ACCOUNT_ID || PILOT.cloudflareAccount;
       if (account !== PILOT.cloudflareAccount) reasons.push("cloudflare-account-not-owned-feed-account");
       const syntax = ctx.sys.run(process.execPath, ["--check", "deploy/ota-feed/src/worker.js"], { cwd: ctx.repo });
-      const suite = workerChange
+      const suite = workerChange || customerChange
         ? readdirSync(join(ctx.repo, "deploy/ota-feed/test")).filter((f) => f.endsWith(".test.js")).sort().map((f) => `deploy/ota-feed/test/${f}`)
         : ["deploy/ota-feed/test/worker.test.js", "deploy/ota-feed/test/fdroid.test.js"];
       const tests = ctx.sys.run(process.execPath, ["--test", ...suite], { cwd: ctx.repo, timeoutMs: 300_000 });
       if (syntax.status !== 0) reasons.push("deploy-gate:worker-syntax");
       if (tests.status !== 0) reasons.push("deploy-gate:worker-tests");
       const keys = pilotKeysBetween(ctx.sys, ctx.repo, since, head);
-      if (since && !keys.length) reasons.push("no-pilot-index-change-since-last-deploy");
+      if (since && !keys.length && !customerChange) reasons.push("no-pilot-index-change-since-last-deploy");
       const off = keys.filter((k) => !isPilotKey(k));
       if (off.length) reasons.push(`index-keys-not-pilot:${off.join(",")}`);
+      let customerKeys: string[] = [];
+      let customerIndexSha256 = "";
+      if (customerChange) {
+        const cv = validateCustomerIndex(ctx.repo);
+        reasons.push(...cv.reasons);
+        customerKeys = cv.keys;
+        if (existsSync(join(ctx.repo, CUSTOMER.files[0]))) customerIndexSha256 = fileSha256(join(ctx.repo, CUSTOMER.files[0]));
+        reasons.push(...publishRehearsalReasons(ctx, { builds: cv.offeredBuilds, indexKeys: cv.keys, sha256s: cv.sha256s }));
+      }
       reasons.push(...publishRehearsalReasons(ctx, { builds: [p.build], indexKeys: keys, sha256s: indexSha256s(join(ctx.repo, PILOT.files[0]), keys) }));
-      return { build: p.build, reasons, bound: { head, since, changed, account, keys, workerChange, suite }, live: {} };
+      return {
+        build: p.build, reasons,
+        bound: {
+          head, since, changed, account, keys, workerChange, suite,
+          ...(customerChange ? { customerChange, customerKeys, changedCustomerKeys, customerIndexSha256 } : {}),
+        },
+        live: {},
+      };
     },
     async execute(ctx, _p, g) {
       const env = { CLOUDFLARE_ACCOUNT_ID: String(g.bound.account) };
@@ -930,29 +1049,47 @@ export const SPECS: Record<ActionName, Spec> = {
       if (!rollbackVersion) return { ok: false, summary: "no current version to roll back to; deploy refused", result: { before: before.stderr.slice(0, 200) } };
       const d = wr(["deploy", "-c", PATHS.wrangler]);
       const version = /Current Version ID:\s*([0-9a-f-]{36})/.exec(d.stdout)?.[1] ?? "";
+      const customerChange = g.bound.customerChange === true;
+      const pilotProbeKeys = customerChange
+        ? [...new Set([...(g.bound.keys as string[]), ...CUSTOMER_PILOT_HEALTH_KEYS])]
+        : (g.bound.keys as string[]);
       // A new version takes a few seconds to reach the edge: read back until every probe matches or PROBE_WAIT_MS ends.
-      let probes: Awaited<ReturnType<typeof feedReadback>>[] = [], routeProbes: Awaited<ReturnType<typeof workerProbe>>[] = [], attempts = 0;
+      let probes: Awaited<ReturnType<typeof feedReadback>>[] = [];
+      let customerProbes: Awaited<ReturnType<typeof customerFeedReadback>>[] = [];
+      let routeProbes: Awaited<ReturnType<typeof workerProbe>>[] = [];
+      let attempts = 0;
       const deadline = Date.now() + (d.status === 0 && version ? PROBE_WAIT_MS : 0);
       do {
         if (attempts++) await new Promise((r) => setTimeout(r, PROBE_INTERVAL_MS));
         probes = [];
-        for (const key of g.bound.keys as string[]) probes.push(key.startsWith("iso:") ? await feedReadback(ctx, key.slice(4), "iso") : await feedReadback(ctx, key.split("/")[0], key.split("/")[1]));
+        for (const key of pilotProbeKeys) probes.push(key.startsWith("iso:") ? await feedReadback(ctx, key.slice(4), "iso") : await feedReadback(ctx, key.split("/")[0], key.split("/")[1]));
+        customerProbes = [];
+        if (customerChange) {
+          for (const key of g.bound.customerKeys as string[]) {
+            const [device, incr] = key.split("/");
+            customerProbes.push(await customerFeedReadback(ctx, device, incr));
+          }
+        }
         routeProbes = [];
         if (g.bound.workerChange === true) for (const probe of WORKER_PROBES) routeProbes.push(await workerProbe(ctx, probe));
-      } while (![...probes, ...routeProbes].every((x) => x.matches) && Date.now() < deadline);
-      const ok = d.status === 0 && Boolean(version) && probes.every((x) => x.matches) && routeProbes.every((x) => x.matches);
+        if (customerChange) for (const probe of CUSTOMER_NEGATIVE_PROBES) routeProbes.push(await workerProbe(ctx, probe));
+      } while (![...probes, ...customerProbes, ...routeProbes].every((x) => x.matches) && Date.now() < deadline);
+      const ok = d.status === 0 && Boolean(version) && probes.every((x) => x.matches) && customerProbes.every((x) => x.matches) && routeProbes.every((x) => x.matches);
       let rolledBack: boolean | undefined;
-      if (!ok && version && g.bound.workerChange === true) {
-        // A Worker code change that fails its probes does not stay live.
+      if (!ok && version && (g.bound.workerChange === true || customerChange)) {
+        // A Worker code or customer feed change that fails its probes does not stay live.
         const rb = wr(["rollback", "--name", PILOT.worker, rollbackVersion, "--message", "deploy-feed-worker probe failed", "-y"]);
         rolledBack = rb.status === 0;
       }
       return {
         ok,
-        summary: ok ? `deployed ${PILOT.worker} version ${version}; ${probes.length} pilot keys and ${routeProbes.length} routes read back`
+        summary: ok
+          ? customerChange
+            ? `deployed ${PILOT.worker} version ${version}; ${probes.length} pilot keys, ${customerProbes.length} customer keys and ${routeProbes.length} routes read back`
+            : `deployed ${PILOT.worker} version ${version}; ${probes.length} pilot keys and ${routeProbes.length} routes read back`
           : rolledBack === true ? `deploy or readback failed; rolled back to ${rollbackVersion}`
           : `deploy or readback failed (rollback: wrangler rollback --name ${PILOT.worker} ${rollbackVersion})`,
-        result: { version, rollbackVersion, probes, routeProbes, probeAttempts: attempts, ...(rolledBack === undefined ? {} : { rolledBack }) },
+        result: { version, rollbackVersion, probes, ...(customerChange ? { customerProbes } : {}), routeProbes, probeAttempts: attempts, ...(rolledBack === undefined ? {} : { rolledBack }) },
       };
     },
   },
@@ -1147,12 +1284,21 @@ export function delegatedTokenPresent(sys: Sys): boolean {
 }
 
 /** Function manifest-verify: manifest.mts verify-ota against release-2026-12.pub. */
-export function manifestVerify(sys: Sys, manifest: string, signature: string): { ok: boolean; detail: string } {
+export function manifestVerify(sys: Sys, manifest: string, signature: string): { ok: boolean; detail: string; policy: Record<string, unknown> | null; rehearsal: boolean } {
   const r = sys.run(process.execPath, [join(REPO_ROOT, PATHS.manifest), "verify-ota", manifest, signature, join(REPO_ROOT, PATHS.releasePub)], { cwd: REPO_ROOT });
   // verify-ota exits 0 and prints the verified files, the manifest and the signature as JSON; it exits non-zero otherwise.
   let files: string[] = [];
-  try { const j = JSON.parse(r.stdout); if (j.signature && j.files) files = Object.keys(j.files); } catch { /* not verified */ }
-  return { ok: r.status === 0 && files.length > 0, detail: r.status === 0 ? `verified: ${files.join(",")}` : r.stderr.trim().slice(0, 200) };
+  let policy: Record<string, unknown> | null = null;
+  let rehearsal = false;
+  try {
+    const j = JSON.parse(r.stdout);
+    if (j.signature && j.files) {
+      files = Object.keys(j.files);
+      policy = j.policy && typeof j.policy === "object" && !Array.isArray(j.policy) ? (j.policy as Record<string, unknown>) : null;
+      rehearsal = j.rehearsal === true;
+    }
+  } catch { /* not verified */ }
+  return { ok: r.status === 0 && files.length > 0, detail: r.status === 0 ? `verified: ${files.join(",")}` : r.stderr.trim().slice(0, 200), policy, rehearsal };
 }
 
 type Release = { exists: boolean; isPrerelease: boolean; assets: { name: string; size: number; digest?: string }[] };
@@ -1181,6 +1327,119 @@ function pilotKeysBetween(sys: Sys, repo: string, since: string, head: string): 
   const a = gitOut(sys, repo, "show", `${since}:${PILOT.files[0]}`), b = gitOut(sys, repo, "show", `${head}:${PILOT.files[0]}`);
   return b ? diffKeys(a ? JSON.parse(a) : {}, JSON.parse(b)) : [];
 }
+function customerKeysBetween(sys: Sys, repo: string, since: string, head: string): string[] {
+  if (!since || !head) return [];
+  const a = gitOut(sys, repo, "show", `${since}:${CUSTOMER.files[0]}`), b = gitOut(sys, repo, "show", `${head}:${CUSTOMER.files[0]}`);
+  return b ? diffKeys(a ? JSON.parse(a) : {}, JSON.parse(b)) : [];
+}
+/**
+ * Fail-closed validator for the customer OTA index: verifies JSON/JS parity and guarantees every offered build is
+ * 8/8 ship in ship-os-7735hs.json, not UNSHIPPABLE, not rehearsal, and signed by release-2026-12.
+ */
+export function validateCustomerIndex(repo: string): { reasons: string[]; keys: string[]; offeredBuilds: string[]; sha256s: string[] } {
+  const reasons: string[] = [];
+  const auditPath = join(repo, CUSTOMER.files[0]);
+  const jsPath = join(repo, CUSTOMER.files[1]);
+  const profilePath = join(repo, CUSTOMER.shipProfile);
+  const pubPath = join(repo, PATHS.releasePub);
+  if (!existsSync(auditPath)) return { reasons: ["customer-index-json-missing"], keys: [], offeredBuilds: [], sha256s: [] };
+  if (!existsSync(jsPath)) return { reasons: ["customer-index-js-missing"], keys: [], offeredBuilds: [], sha256s: [] };
+  if (!existsSync(profilePath)) return { reasons: ["ship-profile-missing"], keys: [], offeredBuilds: [], sha256s: [] };
+  if (!existsSync(pubPath)) return { reasons: ["release-public-key-missing"], keys: [], offeredBuilds: [], sha256s: [] };
+
+  let idx: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(readFileSync(auditPath, "utf8"));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { reasons: ["customer-index-not-object"], keys: [], offeredBuilds: [], sha256s: [] };
+    idx = parsed as Record<string, unknown>;
+  } catch {
+    return { reasons: ["customer-index-not-json"], keys: [], offeredBuilds: [], sha256s: [] };
+  }
+  try {
+    const m = /export\s+const\s+CUSTOMER_INDEXES\s*=\s*(\{[\s\S]*\})\s*;\s*$/.exec(readFileSync(jsPath, "utf8"));
+    if (!m) reasons.push("customer-index-js-export-missing");
+    else if (!isDeepStrictEqual(JSON.parse(m[1]), idx)) reasons.push("customer-index-js-drift");
+  } catch {
+    reasons.push("customer-index-js-unparseable");
+  }
+
+  let shipByBuild: Map<string, ReturnType<typeof rank>[number]>;
+  try {
+    const profile = JSON.parse(readFileSync(profilePath, "utf8")) as ShipProfile;
+    shipByBuild = new Map(rank(profile).map((a) => [a.build, a]));
+  } catch {
+    return { reasons: [...reasons, "ship-profile-invalid"], keys: [], offeredBuilds: [], sha256s: [] };
+  }
+
+  const pubRaw = Buffer.from(readFileSync(pubPath, "utf8").trim(), "base64");
+  if (pubRaw.length !== 32) return { reasons: [...reasons, "release-public-key-invalid"], keys: [], offeredBuilds: [], sha256s: [] };
+  const pubKey = createPublicKey({
+    key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), pubRaw]),
+    format: "der",
+    type: "spki",
+  });
+
+  const keys = Object.keys(idx).sort();
+  const offeredBuilds: string[] = [];
+  const sha256s: string[] = [];
+  for (const key of keys) {
+    if (!isCustomerKey(key)) reasons.push(`customer-key-invalid:${key}`);
+    const incr = key.split("/")[1] ?? "";
+    if (incr && isRehearsalBuild(incr)) reasons.push(`customer-source-rehearsal:${key}`);
+    const offers = idx[key];
+    if (!Array.isArray(offers)) { reasons.push(`customer-offers-not-array:${key}`); continue; }
+    for (const rawOffer of offers) {
+      if (!rawOffer || typeof rawOffer !== "object" || Array.isArray(rawOffer)) { reasons.push(`customer-offer-not-object:${key}`); continue; }
+      const offer = rawOffer as Record<string, unknown>;
+      const build = String(offer.datetime ?? "");
+      offeredBuilds.push(build);
+      reasons.push(...unshippableReasons(build));
+      if (isRehearsalBuild(build)) reasons.push(`rehearsal-build-never-published:${build}`);
+      const assessment = shipByBuild.get(build);
+      if (!assessment || assessment.verdict !== "ship" || assessment.passed !== assessment.required) {
+        reasons.push(`customer-build-not-ship:${build}:${assessment?.verdict ?? "missing"}`);
+      }
+      const files = Array.isArray(offer.files) ? offer.files : [];
+      if (files.length !== 1 || !files[0] || typeof files[0] !== "object") {
+        reasons.push(`customer-offer-files-invalid:${key}`);
+        continue;
+      }
+      const f = files[0] as Record<string, unknown>;
+      const filename = str(f.filename), digest = str(f.sha256), size = Number(f.size);
+      if (!RE.sha256.test(digest) || filename !== `${digest}.zip` || !Number.isSafeInteger(size) || size <= 0 || size > ASSET_MAX_BYTES) {
+        reasons.push(`customer-file-pin-invalid:${key}`);
+      } else {
+        sha256s.push(digest);
+      }
+      const u = pilotAssetUrl(str(f.url));
+      const tagBuild = u ? PILOT.tag.exec(u.tag)?.[1] : undefined;
+      if (!u || u.name !== filename || tagBuild !== build) reasons.push(`customer-asset-url-invalid:${key}`);
+      if (typeof offer.awai_manifest !== "string" || typeof offer.awai_manifest_signature !== "string") {
+        reasons.push(`customer-manifest-missing:${key}`);
+        continue;
+      }
+      const manifestBytes = Buffer.from(offer.awai_manifest, "base64");
+      const sigBytes = Buffer.from(offer.awai_manifest_signature, "base64");
+      let sigOk = false;
+      try { sigOk = edVerify(null, manifestBytes, pubKey, sigBytes); } catch { sigOk = false; }
+      if (!sigOk) { reasons.push(`customer-manifest-signature-invalid:${key}`); continue; }
+      let manifest: Record<string, unknown>;
+      try { manifest = JSON.parse(manifestBytes.toString("utf8")) as Record<string, unknown>; } catch { reasons.push(`customer-manifest-not-json:${key}`); continue; }
+      if (manifest.rehearsal !== undefined) reasons.push("manifest-marked-rehearsal");
+      if (manifest.schema !== "awai.os.release-manifest.v1" || manifest.kind !== "pc-ab-ota" || manifest.target !== "pc-x86_64" || manifest.keyId !== MANIFEST_KEY.keyId) {
+        reasons.push(`customer-manifest-metadata-invalid:${key}`);
+      }
+      const mFiles = manifest.files && typeof manifest.files === "object" && !Array.isArray(manifest.files)
+        ? manifest.files as Record<string, { bytes?: unknown; sha256?: unknown }>
+        : {};
+      const mKeys = Object.keys(mFiles);
+      if (mKeys.length !== 1 || mKeys[0] !== filename || mFiles[filename]?.bytes !== size || mFiles[filename]?.sha256 !== digest) {
+        reasons.push(`customer-manifest-file-mismatch:${key}`);
+      }
+    }
+  }
+  return { reasons, keys, offeredBuilds: [...new Set(offeredBuilds)].sort(), sha256s: [...new Set(sha256s)].sort() };
+}
 /** Every 64-hex value under the given keys of an index file (the offered ZIP and target pins). */
 export function indexSha256s(file: string, keys: string[]): string[] {
   if (!existsSync(file)) return [];
@@ -1204,6 +1463,26 @@ export async function feedReadback(ctx: Ctx, device: string, incr: string) {
   return {
     url, status: r.status, cacheControl: r.headers["cache-control"] ?? "", bodySha256: sha256(r.body),
     matches: r.status === 200 && (r.headers["cache-control"] ?? "").includes("no-store") && JSON.stringify(live) === JSON.stringify(expected),
+  };
+}
+
+/** Function customer-feed-readback: the live customer index for device/incr against customer-indexes.json. */
+export async function customerFeedReadback(ctx: Ctx, device: string, incr: string) {
+  const key = `${device}/${incr}`;
+  if (!isCustomerKey(key)) throw new SignPublishError("NOT_CUSTOMER", key);
+  const url = `${CUSTOMER.feedBase}${device}/${incr}/builds.json`;
+  const r = await ctx.sys.fetch(url);
+  const idx = JSON.parse(readFileSync(join(ctx.repo, CUSTOMER.files[0]), "utf8")) as Record<string, unknown>;
+  if (!Object.prototype.hasOwnProperty.call(idx, key)) throw new SignPublishError("NOT_CUSTOMER_KEY", key);
+  const expected = idx[key];
+  let live: unknown = null;
+  try { live = JSON.parse(r.body); } catch { /* not JSON */ }
+  return {
+    url, status: r.status, cacheControl: r.headers["cache-control"] ?? "", contentTypeOptions: r.headers["x-content-type-options"] ?? "", bodySha256: sha256(r.body),
+    matches: r.status === 200
+      && (r.headers["cache-control"] ?? "").includes("no-store")
+      && (r.headers["x-content-type-options"] ?? "").includes("nosniff")
+      && JSON.stringify(live) === JSON.stringify(expected),
   };
 }
 
@@ -1345,6 +1624,7 @@ export async function main(argv: string[], sys: Sys = realSys) {
         : name === "manifest-verify" ? manifestVerify(sys, abs(params.manifest), abs(params.signature || `${params.manifest}.sig`))
         : name === "release-asset-readback" ? releaseAssetReadback(sys, params.tag, params.name)
         : name === "feed-readback" ? await feedReadback(ctx, params.device, params.incr)
+        : name === "customer-feed-readback" ? await customerFeedReadback(ctx, params.device, params.incr)
         : name === "manifest-key-present" ? { keyId: MANIFEST_KEY.keyId, present: manifestKeyPresent(sys) }
         : name === "script" ? scriptFunction(ctx, normalize("script", params))
         : undefined;

@@ -17,6 +17,34 @@ final class ProviderHostPorts {
         InferenceResult infer(String prompt, int maxTokens, String model, String engine);
     }
 
+    /** Local-only bridge to the independently signed Binder inference broker. */
+    interface BrokerBoundary {
+        boolean bind();
+        boolean isTrustedAndInstalled();
+        String statusJson();
+        String generateJson(String requestJson);
+        String generateWithConsent(String prompt, int maxTokens, String model,
+                                   String consentId, String sessionId);
+        void close();
+    }
+
+    /** Explicit broker per-operation consent; no default grant or synthesized token exists. */
+    interface BrokerConsent {
+        BrokerConsentGrant request(String model);
+    }
+
+    static final class BrokerConsentGrant {
+        public final String consentId;
+        public final String vmSessionId;
+        public final String modelId;
+
+        public BrokerConsentGrant(String consentId, String vmSessionId, String modelId) {
+            this.consentId = consentId;
+            this.vmSessionId = vmSessionId;
+            this.modelId = modelId;
+        }
+    }
+
     static final class InferenceResult {
         public final String text;
         public final int outputTokens;

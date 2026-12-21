@@ -1,0 +1,69 @@
+--- a/services/core/java/com/android/server/adb/AdbService.java
++++ b/services/core/java/com/android/server/adb/AdbService.java
+@@ -21,6 +21,8 @@
+ import android.annotation.UserIdInt;
+ import android.content.ContentResolver;
+ import android.content.Context;
++import android.app.AppOpsManager;
++import android.content.pm.ApplicationInfo;
+ import android.content.pm.PackageManager;
+ import android.database.ContentObserver;
+ import android.debug.AdbManagerInternal;
+@@ -272,8 +274,49 @@
+      */
+     public void bootCompleted() {
+         Slog.d(TAG, "boot completed");
++        ensureAgentAccessOverlayOp();
+         mDebuggingManager.setAdbEnabled(mIsAdbUsbEnabled, AdbTransportType.USB);
+         mDebuggingManager.setAdbEnabled(mIsAdbWifiEnabled, AdbTransportType.WIFI);
++    }
++
++    /**
++     * AWAI-4477 / AWAI-4581: allow AwaiAgentAccess (privileged system_ext) to draw its
++     * non-focusable Layer B lease stop indicator by promoting OP_SYSTEM_ALERT_WINDOW from
++     * MODE_DEFAULT to MODE_ALLOWED only. Explicit user revocation (MODE_IGNORED / MODE_ERRORED)
++     * is respected and never overwritten. TCP 5555 is untouched.
++     */
++    private void ensureAgentAccessOverlayOp() {
++        final String pkg = "network.awai.agentaccess";
++        final long token = Binder.clearCallingIdentity();
++        try {
++            PackageManager pm = mContext.getPackageManager();
++            ApplicationInfo info = pm.getApplicationInfo(pkg, PackageManager.MATCH_SYSTEM_ONLY);
++            boolean isPriv = (info.privateFlags & ApplicationInfo.PRIVATE_FLAG_PRIVILEGED) != 0;
++            boolean isSystemExt = (info.privateFlags & ApplicationInfo.PRIVATE_FLAG_SYSTEM_EXT) != 0;
++            if (!isPriv || !isSystemExt) {
++                return;
++            }
++            AppOpsManager appOps = mContext.getSystemService(AppOpsManager.class);
++            if (appOps == null) {
++                return;
++            }
++            int mode = appOps.unsafeCheckOpNoThrow(
++                    AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, info.uid, pkg);
++            if (mode == AppOpsManager.MODE_DEFAULT) {
++                appOps.setMode(
++                        AppOpsManager.OP_SYSTEM_ALERT_WINDOW,
++                        info.uid,
++                        pkg,
++                        AppOpsManager.MODE_ALLOWED);
++                Slog.i(TAG, "Granted SYSTEM_ALERT_WINDOW default app-op to " + pkg);
++            }
++        } catch (PackageManager.NameNotFoundException ignored) {
++            // App not installed on this image.
++        } catch (RuntimeException e) {
++            Slog.w(TAG, "Unable to promote SYSTEM_ALERT_WINDOW app-op for " + pkg, e);
++        } finally {
++            Binder.restoreCallingIdentity(token);
++        }
+     }
+ 
+     @Override
+@@ -359,6 +402,7 @@
+     @Override
+     public void enablePairingByPairingCode() {
+         mContext.enforceCallingOrSelfPermission(android.Manifest.permission.MANAGE_DEBUGGING, null);
++        ensureAgentAccessOverlayOp();
+         mDebuggingManager.enablePairingByPairingCode();
+     }
+ 

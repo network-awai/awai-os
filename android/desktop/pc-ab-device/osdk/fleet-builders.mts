@@ -1575,6 +1575,7 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
     files: [
       "android/desktop/pc-ab-device/apply-agent-access.py",
       "android/desktop/pc-ab-device/patches/frameworks-base-adb-ethernet.patch",
+      "android/desktop/pc-ab-device/patches/frameworks-base-agent-access-overlay.patch",
       "android/desktop/pc-ab-device/agent-access/Android.bp",
       "android/desktop/pc-ab-device/agent-access/AndroidManifest.xml",
       "android/desktop/pc-ab-device/agent-access/README.md",
@@ -1585,8 +1586,13 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
       "android/desktop/pc-ab-device/agent-access/res/values-ja/strings.xml",
       "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/AgentAccessActivity.java",
       "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/AgentLease.java",
+      "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/EnrolledControllerPolicy.java",
+      "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/EscDoubleTapDetector.java",
+      "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/EscStopReceiver.java",
+      "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/LeaseAuditLedger.java",
       "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/LeaseOverlayService.java",
       "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/LeaseReceiver.java",
+      "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/PairingSessionState.java",
     ],
   },
   "pc-avb-build": {

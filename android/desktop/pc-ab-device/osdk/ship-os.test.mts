@@ -51,11 +51,24 @@ test("a measured value needs its source, and criteria must exist", () => {
   assert.throws(() => validate(q), /unknown criterion zz/);
 });
 
-test("the 7735HS profile: no candidate ships yet, RC 132 is closest", () => {
+test("the 7735HS profile: RC 145 reaches 8/8 ship (pilot only), RC 143 is 7/8, RC 144 is not-ship", () => {
   const p: ShipProfile = JSON.parse(readFileSync(new URL("./ship-os-7735hs.json", import.meta.url), "utf8"));
   const r = rank(p);
-  assert.equal(r.filter(a => a.verdict === "ship").length, 0);
-  assert.equal(r[0].build, "1796450132");
-  assert.deepEqual(r[0].failed, ["data-full-disk"]);
-  assert.deepEqual(r[0].unknown, ["ota-from-installed"]);
+  assert.deepEqual(r.filter(a => a.verdict === "ship").map(a => a.build), ["1796450145"]);
+  assert.equal(r[0].build, "1796450145");
+  assert.equal(r[0].passed, 8);
+  assert.deepEqual(r[0].failed, []);
+  assert.deepEqual(r[0].unknown, []);
+  const c143 = r.find(a => a.build === "1796450143")!;
+  assert.deepEqual(c143.failed, []);
+  assert.deepEqual(c143.unknown, ["ota-from-installed"]);
+  assert.equal(c143.passed, 7);
+  const c132 = r.find(a => a.build === "1796450132")!;
+  assert.deepEqual(c132.failed, ["data-full-disk"]);
+  assert.deepEqual(c132.unknown, ["ota-from-installed"]);
+  const c144 = r.find(a => a.build === "1796450144")!;
+  assert.equal(c144.verdict, "not-ship");
+  assert.equal(c144.passed, 7);
+  assert.deepEqual(c144.failed, ["ota-from-installed"]);
+  assert.deepEqual(c144.unknown, []);
 });

@@ -1,0 +1,9 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Agent Access mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M44 49C51.18 49 57 54.82 57 62C57 69.18 51.18 75 44 75C36.82 75 31 69.18 31 62C31 54.82 36.82 49 44 49Z" stroke="#0F172A" stroke-width="5.289999999999999" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M76 49C83.18 49 89 54.82 89 62C89 69.18 83.18 75 76 75C68.82 75 63 69.18 63 62C63 54.82 68.82 49 76 49Z" stroke="#0F172A" stroke-width="5.289999999999999" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M53 62H67" stroke="#0F172A" stroke-width="5.289999999999999" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 57.8C62.32 57.8 64.2 59.68 64.2 62C64.2 64.32 62.32 66.2 60 66.2C57.68 66.2 55.8 64.32 55.8 62C55.8 59.68 57.68 57.8 60 57.8Z" fill="#0F172A"/>
+  </g>
+</svg>

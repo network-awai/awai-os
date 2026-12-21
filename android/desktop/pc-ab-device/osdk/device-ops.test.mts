@@ -9,8 +9,8 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   CONTROL_PATH_KINDS, DEVICE_ACTION_NAMES, DEVICE_FUNCTION_NAMES, HUMAN_STEP_SIGNALS, RELOCATE_DONE_STEP,
-  UPDATER_CHECK_WORKER, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, updaterServiceForeground, deviceState, execute, factsOf, humanNext,
-  mdnsSeesDevice, otaWindowOpenAt, parseDfKib, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, updaterInstall, updaterUiStep, workDelayed, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
+  UPDATER_CHECK_WORKER, UPDATER_PLATFORM_CERT_SHA256, computeOtaWindow, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, updaterServiceForeground, deviceState, execute, factsOf, humanNext,
+  findWifiConsentAllowButton, hasAgentAccessLeaseNotification, isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAapt2Badging, parseAccessibilityBinding, parseAgentAccessPackage, parseAgentAccessUi, parseApksignerCerts, parseDfKib, parseInstalledUpdaterPackage, parseJobDurationMs, parseLeaseOverlayBar, parseLeaseOverlayDump, parsePackagePermissionAudit, parseRedactedHierarchySummary, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, redactSensitiveLogLine, extractPairingCodeFromLines, rowSource, sizeMatches, summarizeUpdaterUi, updaterInstall, updaterReboot, updaterUiStep, verifyAgentAccessLeaseWindow, verifyAgentAccessPairing, verifyUpdaterLedger, workDelayed, cli as deviceOpsCli, enrolledControllers, planControllerRevocation, ENROLLED_CONTROLLER_DANGO_WIRE, dangoControllerScopeDigest, renderControllerDangoCaveats, type AgentAccessState, type EnrolledControllerRecord, type InstalledUpdaterInfo, type LocalApkInfo, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
 } from "./device-ops.mts";
 import { FleetError, Journal, PXE_PROGRAM, act, main as fleetMain, runOperation, type Gate, type HostRunner, type Writer } from "./fleet-ops.mts";
@@ -19,6 +19,19 @@ const SERIAL = "LXYMQR720265220";
 const DEVICE = "7735hs-609cbf";
 const T0 = "2026-12-19T06:00:00.000Z";
 const at = (min: number) => new Date(Date.parse(T0) + min * 60_000).toISOString();
+
+function compiledAction(apiName: string): { parameters: Set<string> } | undefined {
+  const compiled = JSON.parse(readFileSync(new URL("./device-ops-ontology.json", import.meta.url), "utf8"));
+  let found: { parameters: Set<string> } | undefined;
+  const walk = (n: unknown): void => {
+    if (found || Array.isArray(n) || !n || typeof n !== "object") return;
+    const meta = (n as { actionType?: { metadata?: { apiName?: string; parameters?: object } } }).actionType?.metadata;
+    if (meta?.apiName === apiName && meta.parameters) found = { parameters: new Set(Object.keys(meta.parameters)) };
+    else Object.values(n).forEach(walk);
+  };
+  walk(compiled);
+  return found;
+}
 
 const writer = (): Writer & { sent: Array<[string, Record<string, unknown>]> } => {
   const sent: Array<[string, Record<string, unknown>]> = [];
@@ -43,11 +56,34 @@ const port = (log: string[], mdns: string[] = []): DevicePort => ({
   updaterOpen: () => ({ ok: true, detail: "open" }),
   uiNodes: () => [],
   tap: () => {},
+  back: () => {},
+  home: () => {},
   sleep: () => {},
+  agentAccessState: () => ({
+    ok: true, installed: true, hasAgentAccessActivity: true, hasLeaseOverlayService: true, hasLeaseReceiver: true,
+    settingsTileResolves: true, grantedPermissions: { MANAGE_DEBUGGING: true, WRITE_SECURE_SETTINGS: true },
+    adbWifiEnabled: true, developmentSettingsEnabled: true, leaseServiceRunning: false, leaseActive: false,
+    mdnsConnectPresent: true, mdnsPairingPresent: false, detail: "installed=true",
+  }),
+  agentAccessOpen: () => ({ ok: true, detail: "open" }),
   userState: () => ({ ok: true, state: "RUNNING_UNLOCKED", detail: "user 0 RUNNING_UNLOCKED" }),
   windowState: () => ({ ok: true, keyguardShowing: true, screenOn: true, detail: "keyguard true screen true" }),
   inputKey: (e, k) => (log.push(`keyevent ${k}`), { ok: true, detail: `keyevent ${k}` }),
   inputText: (e, v) => (log.push(`input text ${v}`), { ok: true, detail: "input text (credential value withheld)" }),
+  inspectUpdaterApk: () => ({ ok: true, sha256: "f3f6d0238aa8deb1267d25f307f20d1f39f82ad53c7cc920971f7a0cf87050f1", packageName: "org.lineageos.updater", versionCode: 3, verified: true, signerCount: 1, certSha256: UPDATER_PLATFORM_CERT_SHA256, detail: "fake local apk" }),
+  updaterPackageInfo: () => ({ ok: true, installed: true, apkPath: "/system_ext/priv-app/Updater/Updater.apk", versionCode: 1, certSha256: UPDATER_PLATFORM_CERT_SHA256, isUpdatedSystemApp: false, defaultToDeviceProtectedStorage: true, detail: "fake installed updater" }),
+  installUpdaterApk: (e, a) => (log.push(`install ${e} ${a}`), { ok: true, detail: "Success" }),
+  uninstallUpdaterUpdate: (e) => (log.push(`uninstall-system-updates ${e}`), { ok: true, exitCode: 0, detail: "Uninstalling updates to org.lineageos.updater..." }),
+  screenNavState: () => ({
+    ok: true,
+    accessibility: { accessibilityEnabled: true, serviceEnabled: true, serviceBound: true, capabilities: 129 },
+    hierarchy: { hierarchyAvailable: true, sensitiveScreenRedacted: false, nodeCount: 10, clickableCount: 3, packages: ["network.awai.home"], redaction: "ADR-0093" },
+    itonami: { installed: true, versionCode: "1004", postNotificationsRequested: false, recordAudioGranted: true, recordAudioAppOpMode: "allow" },
+    agentAccess: { installed: true, versionCode: "2", postNotificationsRequested: true, postNotificationsGranted: true, systemAlertWindowAppOpMode: "default" },
+    detail: "ok",
+  }),
+  adbPair: (e, c) => (log.push(`pair ${e} digits=${c.length}`), { ok: true, detail: "Successfully paired" }),
+  agentAccessDiagnostics: () => ({ ok: true, totalLines: 1, lines: ["I AwaiAgentAccess: pairing session requested"], detail: "redacted lines=1/1", redaction: "ADR-0093" }),
 });
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -248,7 +284,7 @@ test("Functions: control paths, adb mDNS by serial hash only, readback through t
   assert.equal(d.dataSizeKib, "16337788");
   assert.equal(d.userState, "RUNNING_UNLOCKED");
   assert.match(String(d.updateEngineSource), /^indirect:/);
-  assert.deepEqual(JSON.parse(String(d.otaWindow)), { open: true, blackoutUtc: "23:20-01:20" });
+  assert.deepEqual(JSON.parse(String(d.otaWindow)), { open: true, blackoutUtc: "23:20-01:20", source: "static-fallback" });
 
   const locked = await setup({ "wifi-adb": "confirmed" }, { otaWindow: JSON.stringify({ open: true }), userState: "RUNNING_LOCKED" });
   assert.ok((await validate({ ...ctx, writer: locked }, "trigger-ota-check", DEVICE, { runId: "ota-l" })).reasons.includes("user-not-unlocked:RUNNING_LOCKED"));
@@ -528,10 +564,12 @@ test("unlock-device over adb sends no PIN when the screen is not on with the key
 test("parsers: warm-snapshot report (stream client held; frame or the reason there is none)", () => {
   assert.deepEqual(parseWarmSnapshot('noise\n{"warm": true, "frames": [{"file": "a.jpg", "sha256": "ab", "bytes": 9}]}'), { warm: true, sha256: "ab", error: undefined });
   assert.deepEqual(parseWarmSnapshot('{"warm": true, "frames": [{"file": "a.jpg", "error": "UnavailableError: no video signal"}]}'), { warm: true, sha256: undefined, error: "UnavailableError: no video signal" });
-  // 2026-12-19: GL sends H.264 at 1920x1080; the JPEG snapshot fails and the h264-snapshot mode is used instead
+  // 2026-12-19: GL sends H.264 at 1920x1080; 2026-12-21: RV1126-H264 returns HTTP 503 UnavailableError while a client holds the H.264 stream.
   const h264Error = "SnapshotFormatError: snapshot returned non-JPEG bytes (header 00 00 00 01)";
   assert.ok(H264_SNAPSHOT_ERROR.test(parseWarmSnapshot(`{"warm": true, "frames": [{"file": "a.jpg", "error": "${h264Error}"}]}`).error ?? ""));
-  assert.ok(!H264_SNAPSHOT_ERROR.test("UnavailableError: no video signal"));
+  assert.ok(H264_SNAPSHOT_ERROR.test("UnavailableError: Subsystem unavailable (HTTP 503)"));
+  assert.ok(H264_SNAPSHOT_ERROR.test("HTTP 503 Service Unavailable"));
+  assert.ok(!H264_SNAPSHOT_ERROR.test("TimeoutError: connect timed out"));
   assert.deepEqual(parseWarmSnapshot('{"warm": true, "decoder": "ffmpeg-h264", "frames": [{"file": "a.jpg", "sha256": "cd", "bytes": 13683, "h264Bytes": 4662, "accessUnits": 30}], "messages": 31}'), { warm: true, sha256: "cd", error: undefined });
   assert.equal(parseWarmSnapshot("").error, "no warm-snapshot report");
 });
@@ -669,4 +707,1237 @@ test("boot-reports: newest reports of the unit from BOOT_REPORTS, read only (AWA
   assert.equal(bootReports(kv, "7735hs-609cbf", 1).reports.length, 1);
   assert.equal(bootReports({ list: () => [], get: () => undefined }, "7735hs-609cbf").latest, null);
   assert.throws(() => bootReports(kv, "../x"));
+});
+
+test("device procedures include the generic standard-app local-vm install, launch, status and capture set", () => {
+  const source = readFileSync(new URL("./device-ops-ontology.mts", import.meta.url), "utf8");
+  const procedures = JSON.parse(/export const DEVICE_PROCEDURE_NAMES = (\[[^\]]*\])/.exec(source)![1].replace(/,(\s*\])/g, "$1"));
+  for (const name of ["standard-app-status", "standard-app-install", "standard-app-launch", "standard-app-screenshot", "standard-app-screen-record"]) {
+    assert.ok(procedures.includes(name), name);
+  }
+  const run = compiledAction("record-device-action-run");
+  assert.ok(run?.parameters.has("actionName"));
+  assert.ok(run?.parameters.has("mode"));
+  assert.ok(run?.parameters.has("validateReceiptDigest"));
+});
+
+test("agent-access helpers: IPv4:port, pairing mDNS, package dump and lease overlay dump", () => {
+  assert.equal(isValidIpv4Port("192.0.2.10:38865"), true);
+  assert.equal(isValidIpv4Port("256.0.2.10:38865"), false);
+  assert.equal(isValidIpv4Port("192.0.2.10:0"), false);
+  assert.equal(isValidIpv4Port("192.0.2.10:65536"), false);
+
+  const mdns = [
+    `adb-${SERIAL}-abc _adb-tls-connect._tcp. 192.0.2.10:38865`,
+    `adb-${SERIAL}-xyz _adb-tls-pairing._tcp. 192.0.2.10:41234`,
+  ];
+  assert.equal(mdnsPairingEndpoint(mdns, sha(SERIAL)), "192.0.2.10:41234");
+  assert.equal(mdnsPairingEndpoint(mdns, sha("OTHER")), undefined);
+
+  const pkgDump = `
+    Package [network.awai.agentaccess] (deadbeef):
+      versionCode=37 minSdk=37
+      network.awai.agentaccess/.AgentAccessActivity
+      network.awai.agentaccess/.LeaseOverlayService
+      network.awai.agentaccess/.LeaseReceiver
+      android.permission.MANAGE_DEBUGGING: granted=true
+      android.permission.WRITE_SECURE_SETTINGS: granted=true
+      android.permission.USE_EXACT_ALARM: granted=true
+      android.permission.HIDE_OVERLAY_WINDOWS: granted=true
+      android.permission.POST_NOTIFICATIONS: granted=true, flags=[USER_SET]
+      android.permission.RECEIVE_BOOT_COMPLETED: granted=true
+  `;
+  const pkg = parseAgentAccessPackage(pkgDump, "package:/system_ext/priv-app/AwaiAgentAccess/AwaiAgentAccess.apk\n", "network.awai.agentaccess/.AgentAccessActivity\n");
+  assert.equal(pkg.installed, true);
+  assert.equal(pkg.versionCode, "37");
+  assert.equal(pkg.hasAgentAccessActivity, true);
+  assert.equal(pkg.hasLeaseOverlayService, true);
+  assert.equal(pkg.hasLeaseReceiver, true);
+  assert.equal(pkg.settingsTileResolves, true);
+  assert.equal(pkg.grantedPermissions.MANAGE_DEBUGGING, true);
+  assert.equal(pkg.grantedPermissions.POST_NOTIFICATIONS, true);
+
+  assert.deepEqual(parseLeaseOverlayDump("No services match: network.awai.agentaccess/.LeaseOverlayService\n"), { serviceRunning: false, leaseActive: false });
+  assert.deepEqual(
+    parseLeaseOverlayDump("ServiceRecord{123 u0 network.awai.agentaccess/.LeaseOverlayService}\nschema=awai.agent-lease-readback.v1\nleaseActive=true\noverlay=hidden-consent-visible\nwirelessDebugging=1\n"),
+    { serviceRunning: true, leaseActive: true, overlayState: "hidden-consent-visible", wirelessDebugging: true },
+  );
+});
+
+test("verify-agent-access-pairing validation requires unlocked user, idle update_engine and confirmed adb", async () => {
+  const locked = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_LOCKED" });
+  assert.ok(validateAction("verify-agent-access-pairing", "aa-1", factsOf(locked, DEVICE), at(1), "VALIDATE_ONLY").reasons.includes("user-not-unlocked:RUNNING_LOCKED"));
+  const busy = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED", updateEngineStatus: "UPDATE_STATUS_DOWNLOADING" });
+  assert.ok(validateAction("verify-agent-access-pairing", "aa-2", factsOf(busy, DEVICE), at(1), "VALIDATE_ONLY").reasons.includes("update-engine-not-idle:UPDATE_STATUS_DOWNLOADING"));
+  const stale = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+  assert.ok(validateAction("verify-agent-access-pairing", "aa-3", factsOf(stale, DEVICE), at(45), "VALIDATE_ONLY").reasons.includes("stale-control-path:wifi-adb"));
+  const ok = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+  const v = validateAction("verify-agent-access-pairing", "aa-4", factsOf(ok, DEVICE), at(1), "VALIDATE_ONLY");
+  assert.equal(v.decision, "allow-validate-only");
+  assert.deepEqual(v.remainingControlPaths, ["wifi-adb"]);
+});
+
+test("verify-agent-access-pairing verifies active lease pairing codes in EN & JA and redacts secrets (ADR-0093)", () => {
+  for (const locale of ["en", "ja"] as const) {
+    const code1 = "123456";
+    const code2 = "654321";
+    const ip = "192.0.2.42";
+    const state = (pairing: boolean, leaseActive = true): AgentAccessState => ({
+      ok: true, installed: true, hasAgentAccessActivity: true, hasLeaseOverlayService: true, hasLeaseReceiver: true,
+      settingsTileResolves: true, grantedPermissions: { MANAGE_DEBUGGING: true }, adbWifiEnabled: true, developmentSettingsEnabled: true,
+      leaseServiceRunning: leaseActive, leaseActive, mdnsConnectPresent: true, mdnsPairingPresent: pairing, detail: "ok",
+    });
+    const screen = (code: string, pport: string): UiNode[] => locale === "en" ? [
+      { text: "Agent access", desc: "", x: 100, y: 50 },
+      { text: "On. Agents can pair with the code below.\nEnds in 29 min", desc: "", x: 100, y: 120 },
+      { text: "Pairing code", desc: "", x: 100, y: 180 },
+      { text: code, desc: code.split("").join(" "), x: 100, y: 240 },
+      { text: `Pairing address: ${ip}:${pport}\nConnect address: ${ip}:38865\n\nadb pair ${ip}:${pport} ${code}\nadb connect ${ip}:38865`, desc: "", x: 100, y: 320 },
+      { text: "Close", desc: "", x: 200, y: 400 },
+      { text: "Turn off and forget agents", desc: "", x: 400, y: 400 },
+      { text: "New code", desc: "", x: 600, y: 400 },
+      { text: "Turn on", desc: "", x: 800, y: 400 },
+    ] : [
+      { text: "エージェントのアクセス", desc: "", x: 100, y: 50 },
+      { text: "オン。下のコードでエージェントをペア設定できます。\nあと 29 分で終了", desc: "", x: 100, y: 120 },
+      { text: "ペア設定コード", desc: "", x: 100, y: 180 },
+      { text: code, desc: code.split("").join(" "), x: 100, y: 240 },
+      { text: `ペア設定のアドレス: ${ip}:${pport}\n接続のアドレス: ${ip}:38865\n\nadb pair ${ip}:${pport} ${code}\nadb connect ${ip}:38865`, desc: "", x: 100, y: 320 },
+      { text: "閉じる", desc: "", x: 200, y: 400 },
+      { text: "オフにしてエージェントを削除", desc: "", x: 400, y: 400 },
+      { text: "新しいコード", desc: "", x: 600, y: 400 },
+      { text: "オンにする", desc: "", x: 800, y: 400 },
+    ];
+    let phase = 0;
+    const taps: string[] = [];
+    let homed = false;
+    let pairingOpen = false;
+    const fake: DevicePort = {
+      ...port([]),
+      agentAccessState: () => state(pairingOpen, true),
+      windowState: () => ({ ok: true, keyguardShowing: false, screenOn: true, detail: "keyguard false screen true" }),
+      agentAccessOpen: () => { phase += 1; pairingOpen = true; return { ok: true, detail: "open" }; },
+      uiNodes: () => (!pairingOpen ? [] : phase === 1 ? screen(code1, "40001") : screen(code2, "40002")),
+      tap: (_e, x, y) => { taps.push(`${x},${y}`); if (x === 200) pairingOpen = false; },
+      back: () => { pairingOpen = false; },
+      home: () => { homed = true; },
+      mdnsServices: () => [
+        `adb-${SERIAL}-c _adb-tls-connect._tcp. ${ip}:38865`,
+        ...(pairingOpen ? [`adb-${SERIAL}-p _adb-tls-pairing._tcp. ${ip}:${phase === 1 ? "40001" : "40002"}`] : []),
+      ],
+    };
+    const r = verifyAgentAccessPairing(fake, `${ip}:38865`, sha(SERIAL), { settleMs: 0, pollMs: 0, polls: 3 });
+    assert.equal(r.ok, true, locale);
+    assert.equal(r.evidence.codeChanged, true, locale);
+    assert.equal(r.evidence.pairingPortChanged, true, locale);
+    assert.deepEqual(taps, ["200,400", "200,400"], locale);
+    assert.equal(homed, true, locale);
+    const serialized = JSON.stringify(r);
+    for (const secret of [code1, code2, ip, "40001", "40002", "38865", SERIAL]) {
+      assert.equal(serialized.includes(secret), false, `${locale} leaked ${secret}`);
+    }
+    assert.match(r.summary, /digits=6\/6 pairingAddr=true\/true connectAddr=true\/true codeChanged=true/);
+  }
+});
+
+test("verify-agent-access-pairing handles on-no-lease safely without tapping Turn on or Turn off (EN & JA)", () => {
+  for (const locale of ["en", "ja"] as const) {
+    const ip = "192.0.2.42";
+    const screen = (): UiNode[] => locale === "en" ? [
+      { text: "Agent access", desc: "", x: 100, y: 50 },
+      { text: "On, with no time limit. Press Turn on to start a 30-minute session and show a pairing code.", desc: "", x: 100, y: 120 },
+      { text: `Connect address: ${ip}:38865`, desc: "", x: 100, y: 200 },
+      { text: "Close", desc: "", x: 200, y: 400 },
+      { text: "Turn off and forget agents", desc: "", x: 400, y: 400 },
+      { text: "Turn on", desc: "", x: 800, y: 400 },
+    ] : [
+      { text: "エージェントのアクセス", desc: "", x: 100, y: 50 },
+      { text: "オン (時間制限なし)。オンにする を押すと 30 分のアクセスを始めて、ペア設定コードを表示します。", desc: "", x: 100, y: 120 },
+      { text: `接続のアドレス: ${ip}:38865`, desc: "", x: 100, y: 200 },
+      { text: "閉じる", desc: "", x: 200, y: 400 },
+      { text: "オフにしてエージェントを削除", desc: "", x: 400, y: 400 },
+      { text: "オンにする", desc: "", x: 800, y: 400 },
+    ];
+    let open = false;
+    const taps: string[] = [];
+    const fake: DevicePort = {
+      ...port([]),
+      windowState: () => ({ ok: true, keyguardShowing: false, screenOn: true, detail: "keyguard false screen true" }),
+      agentAccessOpen: () => { open = true; return { ok: true, detail: "open" }; },
+      uiNodes: () => (open ? screen() : []),
+      tap: (_e, x, y) => { taps.push(`${x},${y}`); if (x === 200) open = false; },
+      mdnsServices: () => [`adb-${SERIAL}-c _adb-tls-connect._tcp. ${ip}:38865`],
+    };
+    const r = verifyAgentAccessPairing(fake, `${ip}:38865`, sha(SERIAL), { settleMs: 0, pollMs: 0, polls: 2 });
+    assert.equal(r.ok, true, locale);
+    assert.equal(r.evidence.codeChanged, null, locale);
+    assert.deepEqual(taps, ["200,400", "200,400"], locale);
+    const skipped = r.evidence.skippedForControlPathSafety as string[];
+    assert.ok(skipped.some((s) => s.includes("turn-off")), locale);
+    assert.ok(skipped.some((s) => s.includes("turn-on")), locale);
+    assert.equal(JSON.stringify(r).includes(ip), false, locale);
+    assert.equal(JSON.stringify(r).includes("38865"), false, locale);
+  }
+});
+
+test("verify-agent-access-pairing refuses locked keyguard and fails on legacy pre-#1233 screen", () => {
+  const locked = verifyAgentAccessPairing({
+    ...port([]),
+    windowState: () => ({ ok: true, keyguardShowing: true, screenOn: true, detail: "keyguard true screen true" }),
+  }, "192.0.2.42:38865", sha(SERIAL), { settleMs: 0, pollMs: 0, polls: 1 });
+  assert.equal(locked.ok, false);
+  assert.match(locked.summary, /keyguard true/);
+
+  let open = false;
+  const legacyUi = parseAgentAccessUi([
+    { text: "Agent access", desc: "", x: 100, y: 50 },
+    { text: "On. Agents can pair with the code below.", desc: "", x: 100, y: 120 },
+    { text: "Connect address: 192.0.2.42:38865", desc: "", x: 100, y: 200 },
+    { text: "Close", desc: "", x: 200, y: 400 },
+    { text: "Turn on", desc: "", x: 800, y: 400 },
+  ]);
+  assert.equal(legacyUi.summary.statusKind, "on-legacy-no-lease");
+  const legacy = verifyAgentAccessPairing({
+    ...port([]),
+    windowState: () => ({ ok: true, keyguardShowing: false, screenOn: true, detail: "keyguard false screen true" }),
+    agentAccessOpen: () => { open = true; return { ok: true, detail: "open" }; },
+    uiNodes: () => (open ? [
+      { text: "Agent access", desc: "", x: 100, y: 50 },
+      { text: "On. Agents can pair with the code below.", desc: "", x: 100, y: 120 },
+      { text: "Connect address: 192.0.2.42:38865", desc: "", x: 100, y: 200 },
+      { text: "Close", desc: "", x: 200, y: 400 },
+    ] : []),
+    tap: (_e, x) => { if (x === 200) open = false; },
+    mdnsServices: () => [`adb-${SERIAL}-c _adb-tls-connect._tcp. 192.0.2.42:38865`],
+  }, "192.0.2.42:38865", sha(SERIAL), { settleMs: 0, pollMs: 0, polls: 1 });
+  assert.equal(legacy.ok, false);
+  assert.match(legacy.summary, /status=on-legacy-no-lease\/on-legacy-no-lease/);
+});
+
+test("updater apk parsers and ledger chain verifier", () => {
+  assert.deepEqual(
+    parseAapt2Badging("package: name='org.lineageos.updater' versionCode='3' versionName='17'\n"),
+    { packageName: "org.lineageos.updater", versionCode: 3 },
+  );
+  assert.deepEqual(parseAapt2Badging("invalid"), {});
+
+  const okSig = [
+    "Verifies",
+    "Number of signers: 1",
+    `Signer #1 certificate SHA-256 digest: ${UPDATER_PLATFORM_CERT_SHA256.toUpperCase()}`,
+  ].join("\n");
+  assert.deepEqual(parseApksignerCerts(okSig), { verified: true, signerCount: 1, certSha256: UPDATER_PLATFORM_CERT_SHA256 });
+  assert.equal(parseApksignerCerts(okSig.replace("Number of signers: 1", "Number of signers: 2")).certSha256, undefined);
+  assert.equal(parseApksignerCerts(okSig.replace("Verifies", "DOES NOT VERIFY")).certSha256, undefined);
+
+  const dump = [
+    "Packages:",
+    "  Package [org.lineageos.updater] (abc):",
+    "    versionCode=3 minSdk=37 targetSdk=37",
+    "    pkgFlags=[ SYSTEM UPDATED_SYSTEM_APP ]",
+    "    privateFlags=[ PRIVILEGED ]",
+    "Hidden system packages:",
+    "  Package [org.lineageos.updater] (def):",
+    "    versionCode=1 minSdk=37 targetSdk=37",
+    "    privateFlags=[ DEFAULT_TO_DEVICE_PROTECTED_STORAGE PRIVILEGED ]",
+  ].join("\n");
+  assert.deepEqual(
+    parseInstalledUpdaterPackage(dump, "package:/data/app/~~xyz/org.lineageos.updater-1/base.apk"),
+    { installed: true, apkPath: "/data/app/~~xyz/org.lineageos.updater-1/base.apk", versionCode: 3, isUpdatedSystemApp: true, defaultToDeviceProtectedStorage: false },
+  );
+
+  const l1 = JSON.stringify({ n: 1, previous: "0".repeat(64), key: "avb-release", kind: "vbmeta", build: 1796450144, digest: "a".repeat(64) });
+  const l2 = JSON.stringify({ n: 2, previous: sha(l1), key: "platform-apk", kind: "apk", package: "org.lineageos.updater", build: 3, signature_sha256: "f3f6d0238aa8deb1267d25f307f20d1f39f82ad53c7cc920971f7a0cf87050f1" });
+  const validBuf = Buffer.from(`${l1}\n${l2}\n`);
+  assert.deepEqual(verifyUpdaterLedger(validBuf, { sha256: "f3f6d0238aa8deb1267d25f307f20d1f39f82ad53c7cc920971f7a0cf87050f1", versionCode: 3 }), {
+    ok: true, ledgerLine: 2, detail: "ledger #2 matches org.lineageos.updater vc=3",
+  });
+  assert.equal(verifyUpdaterLedger(validBuf, { sha256: "f3f6d0238aa8deb1267d25f307f20d1f39f82ad53c7cc920971f7a0cf87050f1", versionCode: 2 }).ok, false);
+  const brokenBuf = Buffer.from(`${l1}\n${l2.replace(sha(l1), "b".repeat(64))}\n`);
+  assert.match(verifyUpdaterLedger(brokenBuf, { sha256: "f3f6d0238aa8deb1267d25f307f20d1f39f82ad53c7cc920971f7a0cf87050f1", versionCode: 3 }).detail, /ledger-chain-broken:2/);
+});
+
+test("install-updater-apk: VALIDATE_ONLY -> VALIDATE_AND_EXECUTE (vc 1->3) and fail-closed guards", async () => {
+  const apk = "/Volumes/Extreme SSD/261201-development/awai-145-work/Updater-145-platform.apk";
+  const apkSha = "f3f6d0238aa8deb1267d25f307f20d1f39f82ad53c7cc920971f7a0cf87050f1";
+  const ledgerPath = "/mock/ledger.jsonl";
+  const l1 = JSON.stringify({ n: 1, previous: "0".repeat(64), key: "platform-apk", kind: "apk", package: "org.lineageos.updater", build: 3, signature_sha256: apkSha });
+  const ledgerBuf = Buffer.from(`${l1}\n`);
+  const baseParams = { apk, apkSha256: apkSha, expectedCertSha256: UPDATER_PLATFORM_CERT_SHA256, ledgerPath };
+
+  const makeCtx = async (opts: { local?: Partial<LocalApkInfo>; before?: Partial<InstalledUpdaterInfo>; after?: Partial<InstalledUpdaterInfo>; device?: Record<string, unknown> } = {}) => {
+    const w = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED", ...opts.device });
+    const log: string[] = [];
+    let installedState = false;
+    const basePort = port(log);
+    const p: DevicePort = {
+      ...basePort,
+      inspectUpdaterApk: () => ({ ...basePort.inspectUpdaterApk(apk), ...opts.local }),
+      updaterPackageInfo: () => installedState
+        ? { ok: true, installed: true, apkPath: "/data/app/~~abc/org.lineageos.updater-1/base.apk", versionCode: 3, certSha256: UPDATER_PLATFORM_CERT_SHA256, isUpdatedSystemApp: true, defaultToDeviceProtectedStorage: false, detail: "updated", ...opts.after }
+        : { ...basePort.updaterPackageInfo("10.10.10.31:37123"), ...opts.before },
+      installUpdaterApk: (e, a) => { installedState = true; log.push(`install ${e} ${a}`); return { ok: true, detail: "Success" }; },
+    };
+    return { ctx: { writer: w, runner: pxeRunner([]), port: p, now: () => at(1), readFile: () => ledgerBuf }, log, setBefore: (b: Partial<InstalledUpdaterInfo>) => { opts.before = b; } };
+  };
+
+  // Happy path
+  const okCase = await makeCtx();
+  const v = await validate(okCase.ctx, "install-updater-apk", DEVICE, { runId: "upd-apk-ok", issueKey: "AWAI-4332", params: baseParams });
+  assert.equal(v.decision, "allow-validate-only");
+  assert.equal(v.requiresOwner, false);
+  assert.deepEqual(v.remainingControlPaths, ["wifi-adb"]);
+  assert.equal(v.bound?.ledgerLine, 1);
+  assert.equal(v.bound?.installedVersionCode, 1);
+  assert.equal(v.bound?.apkVersionCode, 3);
+  const r = await execute(okCase.ctx, "upd-apk-ok", v.receipt, "test approval");
+  assert.equal(r.state, "done");
+  assert.match(r.summary, /vc 1 -> 3/);
+  assert.deepEqual(okCase.log, [`install 10.10.10.31:37123 ${apk}`]);
+
+  // Fail-closed cases
+  const cases: Array<[string, Parameters<typeof makeCtx>[0], Partial<typeof baseParams>, RegExp]> = [
+    ["wrong package", { local: { packageName: "com.example.other" } }, {}, /apk-package-mismatch/],
+    ["sha256 mismatch", { local: { sha256: "a".repeat(64) } }, {}, /apk-sha256-mismatch/],
+    ["cert differs from installed", { before: { certSha256: "b".repeat(64) } }, {}, /apk-cert-differs-from-installed/],
+    ["expected cert pin mismatch", {}, { expectedCertSha256: "c".repeat(64) }, /apk-cert-pin-mismatch/],
+    ["multi-signer", { local: { signerCount: 2, certSha256: undefined } }, {}, /apk-signature-invalid/],
+    ["versionCode not greater", { before: { versionCode: 3 } }, {}, /version-code-not-greater:3<=3/],
+    ["ledger mismatch", { local: { versionCode: 4 } }, {}, /no-ledger-entry:org\.lineageos\.updater:vc=4/],
+    ["user locked", { device: { userState: "RUNNING_LOCKED" } }, {}, /user-not-unlocked/],
+    ["update_engine busy", { device: { updateEngineStatus: "UPDATE_STATUS_DOWNLOADING" } }, {}, /update-engine-not-idle/],
+    ["path traversal", {}, { apk: "/tmp/../evil.apk" }, /apk-path-invalid/],
+  ];
+  for (const [label, opt, paramOver, pattern] of cases) {
+    const c = await makeCtx(opt);
+    const bad = await validate(c.ctx, "install-updater-apk", DEVICE, { runId: `upd-bad-${cases.findIndex((x) => x[0] === label)}`, params: { ...baseParams, ...paramOver } });
+    assert.equal(bad.decision, "fail-closed-block", label);
+    assert.match(bad.reasons.join(","), pattern, label);
+    assert.deepEqual(c.log, [], label);
+  }
+
+  // Receipt invalidation if installed version changes between validate and execute
+  const changed = await makeCtx();
+  const vc = await validate(changed.ctx, "install-updater-apk", DEVICE, { runId: "upd-stale", params: baseParams });
+  assert.equal(vc.decision, "allow-validate-only");
+  changed.setBefore({ versionCode: 2 });
+  await assert.rejects(execute(changed.ctx, "upd-stale", vc.receipt, "test approval"), (e: unknown) => e instanceof FleetError && e.code === "DEVICE_ACTION_REFUSED");
+  assert.deepEqual(changed.log, []);
+});
+
+test("uninstall-updater-update: removes /data overlay, is idempotent when clean, and fails if overlay remains", async () => {
+  const runUninstall = async (before: InstalledUpdaterInfo, after: InstalledUpdaterInfo) => {
+    const w = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+    const log: string[] = [];
+    let removed = false;
+    const basePort = port(log);
+    const p: DevicePort = {
+      ...basePort,
+      updaterPackageInfo: () => (removed ? after : before),
+      uninstallUpdaterUpdate: (e) => { removed = true; log.push(`uninstall-system-updates ${e}`); return { ok: true, detail: "ok" }; },
+    };
+    const ctx = { writer: w, runner: pxeRunner([]), port: p, now: () => at(1) };
+    const v = await validate(ctx, "uninstall-updater-update", DEVICE, { runId: "rm-upd-1", issueKey: "AWAI-4332" });
+    assert.equal(v.decision, "allow-validate-only");
+    const r = await execute(ctx, "rm-upd-1", v.receipt, "test approval");
+    return { r, log };
+  };
+
+  const overlay: InstalledUpdaterInfo = { ok: true, installed: true, apkPath: "/data/app/~~xyz/org.lineageos.updater-1/base.apk", versionCode: 3, certSha256: UPDATER_PLATFORM_CERT_SHA256, isUpdatedSystemApp: true, defaultToDeviceProtectedStorage: false, detail: "overlay" };
+  const sysExt: InstalledUpdaterInfo = { ok: true, installed: true, apkPath: "/system_ext/priv-app/Updater/Updater.apk", versionCode: 3, certSha256: UPDATER_PLATFORM_CERT_SHA256, isUpdatedSystemApp: false, defaultToDeviceProtectedStorage: false, detail: "system_ext" };
+
+  const removed = await runUninstall(overlay, sysExt);
+  assert.equal(removed.r.state, "done");
+  assert.match(removed.r.summary, /\/system_ext\/priv-app\/Updater\/Updater\.apk/);
+  assert.deepEqual(removed.log, ["uninstall-system-updates 10.10.10.31:37123"]);
+
+  const clean = await runUninstall(sysExt, sysExt);
+  assert.equal(clean.r.state, "done");
+  assert.match(clean.r.summary, /already clean/);
+  assert.deepEqual(clean.log, []);
+
+  const stuck = await runUninstall(overlay, overlay);
+  assert.equal(stuck.r.state, "failed");
+});
+
+test("summarizeUpdaterUi reports redacted Updater screen state and refuses sensitive screens (ADR-0093)", async () => {
+  const n = (text: string, x = 100, y = 100, desc = ""): UiNode => ({ text, desc, x, y });
+  const win = { ok: true, keyguardShowing: false as const, screenOn: true as const, detail: "keyguard false screen true" };
+
+  const normal = summarizeUpdaterUi([
+    n("LineageOS 24.0", 200, 100),
+    n("アップデートのサイズ: 1.3 GB", 200, 160),
+    n("インストール", 200, 220),
+    n("", 500, 220, "その他のオプション"),
+  ], win);
+  assert.equal(normal.ok, true);
+  assert.deepEqual(normal.decision, { kind: "tap", why: "action インストール", label: "インストール", x: 200, y: 220 });
+  assert.deepEqual(normal.rows, [{ install: "インストール", size: "アップデートのサイズ: 1.3 GB", hasMore: true, x: 200, y: 220 }]);
+  assert.ok(normal.texts.includes("LineageOS 24.0"));
+
+  const pending = summarizeUpdaterUi([
+    n("LineageOS 24.0 • 保留中の再起動を更新", 200, 100),
+    n("再起動", 300, 200),
+  ], win);
+  assert.equal(pending.ok, true);
+  assert.deepEqual(pending.decision, { kind: "tap", why: "reboot (Updater button)", label: "再起動", x: 300, y: 200 });
+
+  const longTok = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
+  const redacted = summarizeUpdaterUi([
+    n("Debug 192.168.1.35:40033 code 123456"),
+    n(`Token ${longTok}`),
+    n("Host 10.0.0.1"),
+  ], win);
+  assert.equal(redacted.ok, true);
+  assert.deepEqual(redacted.texts, [
+    "Debug [REDACTED_ADDR] code [REDACTED_6DIGIT]",
+    "Token [REDACTED_TOKEN]",
+    "Host [REDACTED_ADDR]",
+  ]);
+  const serialized = JSON.stringify(redacted);
+  assert.ok(!serialized.includes("192.168.1.35") && !serialized.includes("123456") && !serialized.includes(longTok));
+
+  for (const marker of ["Agent access", "エージェントアクセス", "Pairing code", "ペア設定コード", "Pairing address", "ペア設定のアドレス", "adb pair 1.2.3.4:5555 654321"]) {
+    const refused = summarizeUpdaterUi([n(marker), n("654321")], win);
+    assert.equal(refused.ok, false, marker);
+    assert.deepEqual(refused.decision, { kind: "fail", why: "non-updater-sensitive-screen" });
+    assert.deepEqual(refused.texts, []);
+    assert.deepEqual(refused.rows, []);
+  }
+
+  const w = await setup({ "wifi-adb": "confirmed" });
+  const basePort = port([]);
+  const fakePort: DevicePort = {
+    ...basePort,
+    uiNodes: () => [n("LineageOS 24.0 • 保留中の再起動を更新", 200, 100), n("再起動", 300, 200)],
+    windowState: () => win,
+  };
+  const out = await deviceOpsCli(["function", "updater-ui", "--device", DEVICE], { writer: w, runner: pxeRunner([]), port: fakePort, now: () => at(1) });
+  assert.deepEqual((out as { decision: { kind: string; why: string; label?: string; x?: number; y?: number } }).decision, { kind: "tap", why: "reboot (Updater button)", label: "再起動", x: 300, y: 200 });
+});
+
+test("parseUiNodes and summarizeUpdaterUi preserve optional enabled/clickable attrs, and updaterInstall skips expanding open rows and refuses disabled Install", () => {
+  const xml = `<hierarchy><node text="インストール" content-desc="" enabled="false" clickable="true" bounds="[100,200][300,260]" /><node text="LineageOS 24.0" content-desc="" enabled="true" bounds="[0,0][100,40]" /><node enabled="false" bounds="[980,360][1122,430]"><node text="インストール" enabled="true" clickable="false" bounds="[1000,375][1102,415]" /></node><node text="アップデートを確認" enabled="true" clickable="true" bounds="[100,500][300,560]" /></hierarchy>`;
+  const parsed = parseUiNodes(xml);
+  assert.deepEqual(parsed, [
+    { text: "インストール", desc: "", x: 200, y: 230, enabled: false, clickable: true },
+    { text: "LineageOS 24.0", desc: "", x: 50, y: 20, enabled: true },
+    { text: "インストール", desc: "", x: 1051, y: 395, enabled: false, clickable: false },
+    { text: "アップデートを確認", desc: "", x: 200, y: 530, enabled: true, clickable: true },
+  ]);
+  const win = { ok: true, keyguardShowing: false as const, screenOn: true as const, detail: "keyguard false screen true" };
+  const s = summarizeUpdaterUi([
+    { text: "LineageOS 24.0", desc: "", x: 200, y: 100 },
+    { text: "アップデートのサイズ: 1.3 GB", desc: "", x: 200, y: 160 },
+    { text: "インストール", desc: "", x: 200, y: 220, enabled: false, clickable: true },
+    { text: "", desc: "その他のオプション", x: 500, y: 220 },
+  ], win);
+  assert.equal(s.rows[0].installEnabled, false);
+  assert.equal(s.rows[0].installClickable, true);
+  assert.equal(s.rows[0].x, 200);
+  assert.equal(s.rows[0].y, 220);
+
+  const remoteMenu: UiNode[] = [{ text: "LineageOS ダウンロードで表示", desc: "", x: 400, y: 300 }];
+  const expandedDisabled: UiNode[] = [
+    { text: "LineageOS 24.0", desc: "", x: 200, y: 100 },
+    { text: "アップデートのサイズ: 1.3 GB", desc: "", x: 200, y: 160 },
+    { text: "インストール", desc: "", x: 200, y: 220, enabled: false, clickable: true },
+    { text: "", desc: "その他のオプション", x: 500, y: 220 },
+  ];
+  const taps: string[] = [];
+  let inMenu = false;
+  const fake: DevicePort = {
+    updaterOpen: () => ({ ok: true, detail: "open" }),
+    uiNodes: () => (inMenu ? remoteMenu : expandedDisabled),
+    sleep: () => {},
+    back: () => { inMenu = false; },
+    tap: (_e, x, y) => {
+      taps.push(`${x},${y}`);
+      if (x === 500) inMenu = true;
+    },
+  } as unknown as DevicePort;
+  const r = updaterInstall(fake, "10.0.0.1:5555", 1318897820, { taps: 24, steps: 5, stepMs: 0, settleMs: 0 });
+  assert.equal(r.ok, false);
+  assert.match(r.summary, /install button is disabled \(enabled=false\)/);
+  assert.match(r.summary, /tap read source of row 1/);
+  assert.deepEqual(taps, ["500,220"]);
+});
+
+test("updaterInstall retries a dropped single matching Install tap once and fails fast if still stuck", () => {
+  const n = (text: string, x = 1, y = 1, desc = ""): UiNode => ({ text, desc, x, y });
+  const collapsed = [n("LineageOS 24.0", 200, 100), n("アップデートのサイズ: 1.3 GB", 200, 160), n("インストール", 200, 220), n("", 500, 220, "その他のオプション")];
+  const remoteMenu = [n("LineageOS ダウンロードで表示", 400, 300)];
+  const dialog = [n("アップデートを適用"), n("OK", 300, 400), n("キャンセル", 100, 400)];
+  const pending = [n("LineageOS 24.0 • 保留中の再起動を更新", 200, 100), n("再起動", 300, 200)];
+
+  // Dropped first Install tap -> retries after wait -> OK -> pending -> Reboot
+  {
+    const taps: string[] = [];
+    let state = "row";
+    let installCount = 0;
+    const fake: DevicePort = {
+      updaterOpen: () => ({ ok: true, detail: "open" }),
+      uiNodes: () => state === "menu" ? remoteMenu : state === "dialog" ? dialog : state === "pending" ? pending : collapsed,
+      sleep: () => {},
+      back: () => { state = "row"; },
+      tap: (_e, x, y) => {
+        taps.push(`${x},${y}`);
+        if (x === 500) state = "menu";
+        else if (x === 200 && y === 220) {
+          installCount += 1;
+          if (installCount === 2) state = "dialog";
+        } else if (x === 300 && y === 400) state = "pending";
+        else if (x === 300 && y === 200) state = "rebooting";
+      },
+    } as unknown as DevicePort;
+    const r = updaterInstall(fake, "10.0.0.1:5555", 1318897820, { taps: 24, steps: 20, stepMs: 0, settleMs: 0 });
+    assert.equal(r.ok, true, r.summary);
+    assert.equal(installCount, 2);
+    assert.ok(taps.includes("300,200"));
+  }
+
+  // Permanently stuck on Install -> bounded 2 retries then fail fast (far fewer than 450 steps)
+  {
+    let polls = 0;
+    let installCount = 0;
+    const fake: DevicePort = {
+      updaterOpen: () => ({ ok: true, detail: "open" }),
+      uiNodes: () => { polls += 1; return state === "menu" ? remoteMenu : collapsed; },
+      sleep: () => {},
+      back: () => { state = "row"; },
+      tap: (_e, x, y) => {
+        if (x === 500) state = "menu";
+        else if (x === 200 && y === 220) installCount += 1;
+      },
+    } as unknown as DevicePort;
+    let state = "row";
+    const r = updaterInstall(fake, "10.0.0.1:5555", 1318897820, { taps: 24, steps: 450, stepMs: 0, settleMs: 0 });
+    assert.equal(r.ok, false);
+    assert.match(r.summary, /stuck on action インストール after 2 retries/);
+    assert.equal(installCount, 3);
+    assert.ok(polls < 30, `expected fast fail, got ${polls} polls`);
+  }
+
+  // Size mismatch in step 3 prevents retry tap
+  {
+    const wrongSizeRow = [n("LineageOS 24.0", 200, 100), n("アップデートのサイズ: 900 MB", 200, 160), n("インストール", 200, 220), n("", 500, 220, "その他のオプション")];
+    let state = "row";
+    let installCount = 0;
+    const fake: DevicePort = {
+      updaterOpen: () => ({ ok: true, detail: "open" }),
+      uiNodes: () => state === "menu" ? remoteMenu : state === "after" ? wrongSizeRow : collapsed,
+      sleep: () => {},
+      back: () => { state = "row"; },
+      tap: (_e, x, y) => {
+        if (x === 500) state = "menu";
+        else if (x === 200 && y === 220) { installCount += 1; state = "after"; }
+      },
+    } as unknown as DevicePort;
+    const r = updaterInstall(fake, "10.0.0.1:5555", 1318897820, { taps: 24, steps: 20, stepMs: 0, settleMs: 0 });
+    assert.equal(r.ok, false);
+    assert.match(r.summary, /stuck on action インストール after 0 retries/);
+    assert.equal(installCount, 1);
+  }
+});
+
+test("updater-reboot validates unlocked/fresh readback, taps enabled pending Reboot, tolerates adb disconnect, and fails closed otherwise", async () => {
+  const locked = await setup({ "wifi-adb": "confirmed" }, { updateEngineStatus: "unknown", userState: "RUNNING_LOCKED" });
+  assert.ok(validateAction("updater-reboot", "ur-locked", factsOf(locked, DEVICE), at(1), "VALIDATE_ONLY").reasons.includes("user-not-unlocked:RUNNING_LOCKED"));
+
+  const stale = await setup({ "wifi-adb": "confirmed" }, { updateEngineStatus: "unknown", userState: "RUNNING_UNLOCKED" });
+  assert.ok(validateAction("updater-reboot", "ur-stale", factsOf(stale, DEVICE), at(45), "VALIDATE_ONLY").reasons.includes("stale-or-missing-readback"));
+
+  const okW = await setup({ "wifi-adb": "confirmed" }, { updateEngineStatus: "unknown", userState: "RUNNING_UNLOCKED" });
+  const v = validateAction("updater-reboot", "ur-ok", factsOf(okW, DEVICE), at(1), "VALIDATE_ONLY");
+  assert.equal(v.decision, "allow-validate-only");
+  assert.deepEqual(v.humanSteps.map((h) => h.stepId), ["ur-ok.wireless-debugging-on"]);
+
+  const pendingEnabled: UiNode[] = [{ text: "LineageOS 24.0 • 保留中の再起動を更新", desc: "", x: 200, y: 100 }, { text: "再起動", desc: "", x: 1030, y: 395, enabled: true }];
+  const pendingDisabled: UiNode[] = [{ text: "LineageOS 24.0 • 保留中の再起動を更新", desc: "", x: 200, y: 100 }, { text: "再起動", desc: "", x: 1030, y: 395, enabled: false }];
+  const installing: UiNode[] = [{ text: "Pause", desc: "", x: 100, y: 100 }, { text: "Cancel", desc: "", x: 200, y: 100 }];
+
+  const taps: string[] = [];
+  const base = port([]);
+  const makePort = (nodes: UiNode[], throwOnTap = false): DevicePort => ({
+    ...base,
+    updaterOpen: () => ({ ok: true, detail: "open" }),
+    uiNodes: () => nodes,
+    sleep: () => {},
+    tap: (_e, x, y) => {
+      taps.push(`${x},${y}`);
+      if (throwOnTap) throw new Error("device offline");
+    },
+  });
+
+  const happy = updaterReboot(makePort(pendingEnabled), "10.0.0.1:5555", { settleMs: 0 });
+  assert.equal(happy.ok, true);
+  assert.deepEqual(taps, ["1030,395"]);
+
+  const ctx = { writer: okW, runner: pxeRunner([]), port: makePort(pendingEnabled, true), now: () => at(1) };
+  const vr = await validate(ctx, "updater-reboot", DEVICE, { runId: "ur-exec" });
+  assert.equal(vr.decision, "allow-validate-only");
+  const er = await execute(ctx, "ur-exec", vr.receipt, "test approval");
+  assert.equal(er.state, "done");
+  assert.match(er.summary, /adb disconnected as device restarted/);
+
+  taps.length = 0;
+  const bad1 = updaterReboot(makePort(installing), "10.0.0.1:5555", { settleMs: 0 });
+  const bad2 = updaterReboot(makePort(pendingDisabled), "10.0.0.1:5555", { settleMs: 0 });
+  assert.equal(bad1.ok, false);
+  assert.equal(bad2.ok, false);
+  assert.match(bad2.summary, /disabled/);
+  assert.deepEqual(taps, []);
+});
+
+test("updaterInstall tolerates transient uiNodes throws during animating progress and finishes on pending reboot", () => {
+  const n = (text: string, x = 1, y = 1, desc = ""): UiNode => ({ text, desc, x, y });
+  const row = [n("LineageOS 24.0", 200, 100), n("アップデートのサイズ: 1.3 GB", 200, 160), n("インストール", 200, 220), n("", 500, 220, "その他のオプション")];
+  const remoteMenu = [n("LineageOS ダウンロードで表示", 400, 300)];
+  const dialog = [n("アップデートを適用"), n("OK", 300, 400), n("キャンセル", 100, 400)];
+  const pending = [n("LineageOS 24.0 • 保留中の再起動を更新", 200, 100), n("再起動", 300, 200)];
+
+  let state = "row";
+  let uiErrs = 0;
+  const fake: DevicePort = {
+    updaterOpen: () => ({ ok: true, detail: "open" }),
+    uiNodes: () => {
+      if (state === "menu") return remoteMenu;
+      if (state === "dialog") return dialog;
+      if (state === "installing") {
+        uiErrs += 1;
+        if (uiErrs <= 3) throw new Error("ERROR: could not get idle state.");
+        state = "pending";
+      }
+      if (state === "pending") return pending;
+      return row;
+    },
+    sleep: () => {},
+    back: () => { state = "row"; },
+    tap: (_e, x, y) => {
+      if (x === 500) state = "menu";
+      else if (x === 200 && y === 220) state = "dialog";
+      else if (x === 300 && y === 400) state = "installing";
+      else if (x === 300 && y === 200) state = "rebooting";
+    },
+  } as unknown as DevicePort;
+
+  const r = updaterInstall(fake, "10.0.0.1:5555", 1318897820, { taps: 24, steps: 20, stepMs: 0, settleMs: 0 });
+  assert.equal(r.ok, true, r.summary);
+  assert.equal(uiErrs, 4);
+  assert.match(r.summary, /wait uiNodes busy/);
+});
+
+test("uninstall-updater-update tolerates Android 17 non-zero pm exit only when post-state is clean and cert matches", async () => {
+  const overlay: InstalledUpdaterInfo = { ok: true, installed: true, apkPath: "/data/app/~~xyz/org.lineageos.updater-1/base.apk", versionCode: 3, certSha256: UPDATER_PLATFORM_CERT_SHA256, isUpdatedSystemApp: true, defaultToDeviceProtectedStorage: false, detail: "overlay" };
+  const sysClean: InstalledUpdaterInfo = { ok: true, installed: true, apkPath: "/system/system_ext/priv-app/Updater/Updater.apk", versionCode: 3, certSha256: UPDATER_PLATFORM_CERT_SHA256, isUpdatedSystemApp: false, defaultToDeviceProtectedStorage: false, detail: "system" };
+  const sysBadCert: InstalledUpdaterInfo = { ...sysClean, certSha256: "b".repeat(64) };
+
+  const runCase = async (pmOk: boolean, afterSeq: InstalledUpdaterInfo[]) => {
+    const w = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+    let called = false;
+    let reads = 0;
+    const basePort = port([]);
+    const p: DevicePort = {
+      ...basePort,
+      updaterPackageInfo: () => {
+        if (!called) return overlay;
+        const idx = Math.min(reads, afterSeq.length - 1);
+        reads += 1;
+        return afterSeq[idx];
+      },
+      uninstallUpdaterUpdate: () => { called = true; return { ok: pmOk, exitCode: pmOk ? 0 : 1, detail: pmOk ? "ok" : "non-zero exit" }; },
+    };
+    const ctx = { writer: w, runner: pxeRunner([]), port: p, now: () => at(1), sleep: () => {} };
+    const v = await validate(ctx, "uninstall-updater-update", DEVICE, { runId: `rm-a17-${pmOk}-${afterSeq.length}` });
+    assert.equal(v.decision, "allow-validate-only");
+    return execute(ctx, v.runId, v.receipt, "test approval");
+  };
+
+  const tolerated = await runCase(false, [sysClean]);
+  assert.equal(tolerated.state, "done");
+  assert.match(tolerated.summary, /tolerated non-zero pm exit; post-state verified/);
+
+  const retryClean = await runCase(false, [overlay, sysClean]);
+  assert.equal(retryClean.state, "done");
+  assert.match(retryClean.summary, /tolerated non-zero pm exit; post-state verified/);
+
+  const stillOverlay = await runCase(false, [overlay, overlay]);
+  assert.equal(stillOverlay.state, "failed");
+
+  const certMismatch = await runCase(false, [sysBadCert, sysBadCert]);
+  assert.equal(certMismatch.state, "failed");
+  assert.match(certMismatch.summary, /cert-mismatch/);
+
+  const okFlagButOverlay = await runCase(true, [overlay, overlay]);
+  assert.equal(okFlagButOverlay.state, "failed");
+});
+
+test("dynamic OTA blackout window: parses TimeUtils durations, computes +/-1h around live job, and falls back fail-closed", async () => {
+  assert.equal(parseJobDurationMs("+15h31m32s796ms"), (((15 * 60 + 31) * 60) + 32) * 1000 + 796);
+  assert.equal(parseJobDurationMs("+9h30m35s"), ((9 * 60 + 30) * 60 + 35) * 1000);
+  assert.equal(parseJobDurationMs("+1d2h"), 26 * 3600_000);
+  assert.equal(parseJobDurationMs("-5m12s"), -(5 * 60 + 12) * 1000);
+  assert.equal(parseJobDurationMs("+0"), 0);
+  assert.equal(parseJobDurationMs("0"), 0);
+  assert.equal(parseJobDurationMs("none"), undefined);
+  assert.equal(parseJobDurationMs("bogus"), undefined);
+
+  const now = "2026-12-21T05:00:00.000Z";
+  const periodicRow = { id: "1bd75a8d-0000-0000-0000-000000000001", className: UPDATER_CHECK_WORKER, jobId: "44", state: "ENQUEUED", uniqueName: "update_check_periodic" };
+  const followUpRow = { id: "2bd75a8d-0000-0000-0000-000000000002", className: UPDATER_CHECK_WORKER, jobId: "45", state: "ENQUEUED", uniqueName: "maintenance_follow_up" };
+
+  // Open when live job is +8h32m away (13:32 UTC; blackout 12:32-14:32)
+  const openDyn = computeOtaWindow(now, { ok: true, rows: [periodicRow, followUpRow], scheduledJobIds: [44, 45], earliest: { "44": "+8h32m", "45": "+10m" } });
+  assert.equal(openDyn.open, true);
+  assert.equal(openDyn.source, "dynamic:updater-jobs");
+  assert.equal(openDyn.blackoutUtc, "12:32-14:32");
+  assert.equal(openDyn.jobId, 44);
+
+  // Closed inside +/-1h: exact -60m boundary is closed, exact +60m boundary (-60m elapsed) is open
+  assert.equal(computeOtaWindow(now, { ok: true, rows: [periodicRow], scheduledJobIds: [44], earliest: { "44": "+60m" } }).open, false);
+  assert.equal(computeOtaWindow(now, { ok: true, rows: [periodicRow], scheduledJobIds: [44], earliest: { "44": "+30m" } }).open, false);
+  assert.equal(computeOtaWindow(now, { ok: true, rows: [periodicRow], scheduledJobIds: [44], earliest: { "44": "-59m" } }).open, false);
+  assert.equal(computeOtaWindow(now, { ok: true, rows: [periodicRow], scheduledJobIds: [44], earliest: { "44": "-60m" } }).open, true);
+
+  // Midnight UTC wraparound
+  const wrap = computeOtaWindow("2026-12-21T23:45:00.000Z", { ok: true, rows: [periodicRow], scheduledJobIds: [44], earliest: { "44": "+30m" } });
+  assert.equal(wrap.open, false);
+  assert.equal(wrap.blackoutUtc, "23:15-01:15");
+  assert.equal(wrap.scheduledAtUtc, "2026-12-22T00:15:00.000Z");
+
+  // Single job without WorkManager rows
+  const single = computeOtaWindow(now, { ok: true, rows: [], scheduledJobIds: [44], earliest: { "44": "+2h" } });
+  assert.equal(single.source, "dynamic:updater-jobs");
+  assert.equal(single.open, true);
+  assert.equal(single.blackoutUtc, "06:00-08:00");
+
+  // Ambiguous jobs with one imminent -> fail closed
+  const ambig = computeOtaWindow(now, { ok: true, rows: [], scheduledJobIds: [44, 45], earliest: { "44": "+20m", "45": "+10h" } });
+  assert.equal(ambig.open, false);
+  assert.equal(ambig.source, "dynamic:any-job-imminent");
+
+  // Empty / unavailable / invalid timestamp fallback
+  assert.deepEqual(computeOtaWindow(now, { ok: false, rows: [], scheduledJobIds: [], earliest: {} }), { open: true, blackoutUtc: "23:20-01:20", source: "static-fallback" });
+  assert.deepEqual(computeOtaWindow("2026-12-21T23:30:00.000Z", undefined), { open: false, blackoutUtc: "23:20-01:20", source: "static-fallback" });
+  assert.deepEqual(computeOtaWindow("not-a-date", undefined), { open: false, blackoutUtc: "23:20-01:20", source: "invalid-now" });
+
+  // readback-device persists dynamic otaWindow when unlocked and updaterJobs succeeds
+  const w = await setup({ "wifi-adb": "confirmed" });
+  const fakePort: DevicePort = {
+    ...port([]),
+    updaterJobs: () => ({ ok: true, rows: [periodicRow], scheduledJobIds: [44], earliest: { "44": "+45m" }, detail: "ok" }),
+  };
+  const ctx = { writer: w, runner: pxeRunner([]), port: fakePort, now: () => at(1) };
+  const vr = await validate(ctx, "readback-device", DEVICE, { runId: "rb-dyn" });
+  const er = await execute(ctx, "rb-dyn", vr.receipt, "test");
+  assert.equal(er.state, "done");
+  assert.match(er.summary, /otaWindow=closed\(05:46-07:46,dynamic:updater-jobs\)/);
+  const stored = JSON.parse(String(deviceState(w, DEVICE).device.otaWindow));
+  assert.equal(stored.open, false);
+  assert.equal(stored.source, "dynamic:updater-jobs");
+});
+
+test("screen-nav-state parsers enforce ADR-0093 redaction and capture binding and permission audits", async () => {
+  const dump = [
+    "User state[attributes:{id=0}]",
+    "     Bound services:{Service[label=Itonami · 画面操作, feedbackType[], capabilities=129, eventTypes=]}",
+    "     Enabled services:{{network.itonami.app/network.itonami.app.ScreenNavigationService}}",
+  ].join("\n");
+  assert.deepEqual(
+    parseAccessibilityBinding("network.itonami.app/.ScreenNavigationService", "1", dump),
+    { accessibilityEnabled: true, serviceEnabled: true, serviceBound: true, capabilities: 129 },
+  );
+  const pre4477 = dump.replace("capabilities=129", "capabilities=0");
+  assert.equal(parseAccessibilityBinding("network.itonami.app/.ScreenNavigationService", "1", pre4477).capabilities, 0);
+
+  // Normal hierarchy: counts and packages only; text/desc/ids/bounds/6-digit codes never appear
+  const normalXml = `<hierarchy><node package="network.awai.home" text="SecretUserEmail user@example.com 654321" content-desc="private-desc" resource-id="network.awai.home:id/pin" clickable="true" bounds="[0,0][100,100]" /><node package="com.android.systemui" text="clock" clickable="false" bounds="[0,0][50,50]" /></hierarchy>`;
+  const summary = parseRedactedHierarchySummary(normalXml);
+  assert.deepEqual(summary, {
+    hierarchyAvailable: true,
+    sensitiveScreenRedacted: false,
+    nodeCount: 2,
+    clickableCount: 1,
+    packages: ["com.android.systemui", "network.awai.home"],
+    redaction: "ADR-0093: node counts and package names only; no text/desc/ids/bounds",
+  });
+  const serialized = JSON.stringify(summary);
+  for (const leaked of ["SecretUserEmail", "user@example.com", "654321", "private-desc", "id/pin", "[0,0]"]) {
+    assert.equal(serialized.includes(leaked), false, `leaked ${leaked}`);
+  }
+
+  // Sensitive screen (Agent access): fully redacted
+  const sensitiveXml = `<hierarchy><node package="network.awai.agentaccess" text="Pairing code" /><node package="network.awai.agentaccess" text="123456" /></hierarchy>`;
+  const redacted = parseRedactedHierarchySummary(sensitiveXml);
+  assert.equal(redacted.sensitiveScreenRedacted, true);
+  assert.equal(redacted.nodeCount, 0);
+  assert.deepEqual(redacted.packages, ["network.awai.agentaccess"]);
+  assert.equal(JSON.stringify(redacted).includes("123456"), false);
+
+  const pkgDump = [
+    "Package [network.awai.agentaccess] (deadbeef):",
+    "  versionCode=2 minSdk=37",
+    "  firstInstallTime=2026-12-21 01:00:00",
+    "  requested permissions:",
+    "    android.permission.POST_NOTIFICATIONS",
+    "  runtime permissions:",
+    "    android.permission.POST_NOTIFICATIONS: granted=true, flags=[ SYSTEM_FIXED ]",
+  ].join("\n");
+  const audit = parsePackagePermissionAudit(
+    "network.awai.agentaccess",
+    pkgDump,
+    "",
+    "Uid mode: POST_NOTIFICATIONS: allow\nPOST_NOTIFICATIONS: allow",
+    "SYSTEM_ALERT_WINDOW: default",
+  );
+  assert.deepEqual(audit, {
+    installed: true,
+    versionCode: "2",
+    firstInstallTime: "2026-12-21 01:00:00",
+    postNotificationsRequested: true,
+    postNotificationsGranted: true,
+    postNotificationsFlags: "SYSTEM_FIXED",
+    postNotificationsAppOpMode: "allow",
+    systemAlertWindowAppOpMode: "default",
+  });
+
+  // CLI wiring
+  const w = await setup({ "wifi-adb": "confirmed" });
+  const out = await deviceOpsCli(["function", "screen-nav-state", "--device", DEVICE], { writer: w, runner: pxeRunner([]), port: port([]), now: () => at(1) });
+  assert.equal((out as { ok: boolean }).ok, true);
+});
+
+test("verify-agent-access-lease-window: owner-approval gate, extended lease parsers, and redaction (ADR-0093)", async () => {
+  // Extended lease dump fields
+  assert.deepEqual(
+    parseLeaseOverlayDump("ServiceRecord{1 u0 network.awai.agentaccess/.LeaseOverlayService}\nschema=awai.agent-lease-readback.v1\nleaseActive=true\nremainingMs=1790000\nlastEndReason=none\noverlay=shown\nconsentVisible=false\ncanDrawOverlays=true\nwirelessDebugging=1\n"),
+    { serviceRunning: true, leaseActive: true, overlayState: "shown", wirelessDebugging: true, remainingMs: 1790000, lastEndReason: "none", consentVisible: false, canDrawOverlays: true },
+  );
+  assert.equal(hasAgentAccessLeaseNotification("NotificationRecord(0x1: pkg=network.awai.agentaccess user=0 id=4477 channel=agent_lease)"), true);
+  assert.equal(hasAgentAccessLeaseNotification("NotificationRecord(0x2: pkg=org.lineageos.updater id=4477 channel=agent_lease)"), false);
+  assert.deepEqual(
+    parseLeaseOverlayBar([
+      { text: "Agent access is on · Ends in 30 min", desc: "", x: 500, y: 20 },
+      { text: "Stop", desc: "", x: 1800, y: 20 },
+      { text: "PrivateHomeIcon", desc: "", x: 200, y: 500 },
+    ]),
+    { barPresent: true, stopButton: { x: 1800, y: 20 } },
+  );
+  assert.equal(JSON.stringify(parseLeaseOverlayBar([{ text: "エージェントのアクセス オン", desc: "", x: 100, y: 20 }, { text: "停止", desc: "", x: 900, y: 20 }, { text: "Secret", desc: "", x: 1, y: 1 }])).includes("Secret"), false);
+  assert.deepEqual(
+    findWifiConsentAllowButton([{ text: "Allow wireless debugging on this network?", desc: "", x: 500, y: 300 }, { text: "Allow", desc: "", x: 700, y: 500 }]),
+    { x: 700, y: 500 },
+  );
+  assert.equal(
+    findWifiConsentAllowButton([{ text: "Agent access", desc: "", x: 100, y: 50 }, { text: "wireless debugging", desc: "", x: 100, y: 100 }, { text: "Allow", desc: "", x: 700, y: 500 }]),
+    undefined,
+  );
+
+  // Fail-closed validation checks
+  const w = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+  const f = factsOf(w, DEVICE);
+  assert.ok(validateAction("verify-agent-access-lease-window", "lw-noflag", f, at(1), "VALIDATE_ONLY").reasons.includes("allow-lease-window-required"));
+  assert.ok(validateAction("verify-agent-access-lease-window", "lw-false", f, at(1), "VALIDATE_ONLY", undefined, { allowLeaseWindow: false, approvalRef: "ref" }).reasons.includes("allow-lease-window-required"));
+  assert.ok(validateAction("verify-agent-access-lease-window", "lw-noappr", f, at(1), "VALIDATE_ONLY", undefined, { allowLeaseWindow: true }).reasons.includes("owner-approval-ref-required"));
+  assert.ok(validateAction("verify-agent-access-pairing", "aa-badp", f, at(1), "VALIDATE_ONLY", undefined, { allowLeaseWindow: true }).reasons.includes("lease-window-params-not-allowed"));
+  const locked = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_LOCKED" });
+  assert.ok(validateAction("verify-agent-access-lease-window", "lw-lock", factsOf(locked, DEVICE), at(1), "VALIDATE_ONLY", undefined, { allowLeaseWindow: true, approvalRef: "ref" }).reasons.includes("user-not-unlocked:RUNNING_LOCKED"));
+  const okV = validateAction("verify-agent-access-lease-window", "lw-ok", f, at(1), "VALIDATE_ONLY", undefined, { allowLeaseWindow: true, approvalRef: "orca:item:1328#test" });
+  assert.equal(okV.decision, "allow-validate-only");
+  assert.equal(okV.requiresOwner, true);
+  assert.deepEqual(okV.humanSteps.map((s) => s.stepId), ["lw-ok.restore-wifi-adb-after-revoke"]);
+
+  // Approval mismatch at execute is refused
+  const ctxMismatch = { writer: w, runner: pxeRunner([]), port: port([]), now: () => at(1), sleep: () => {} };
+  const vM = await validate(ctxMismatch, "verify-agent-access-lease-window", DEVICE, { runId: "lw-mismatch", params: { allowLeaseWindow: true, approvalRef: "appr-A" } });
+  await assert.rejects(execute(ctxMismatch, "lw-mismatch", vM.receipt, "appr-B"), /approval-ref-mismatch/);
+
+  // Happy path EN & JA with overlay bar Stop + wifi-adb revoke disconnect, strict ADR-0093 redaction
+  for (const locale of ["en", "ja"] as const) {
+    const code = "847291";
+    const ip = "192.0.2.77";
+    let screen: "home" | "consent" | "dialog" = "home";
+    let leaseActive = false;
+    let wifiOn = true;
+    let pairing = false;
+    const taps: string[] = [];
+    const wRun = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+    const fakePort: DevicePort = {
+      ...port([]),
+      windowState: () => ({ ok: true, keyguardShowing: false, screenOn: true, detail: "keyguard false screen true" }),
+      agentAccessOpen: () => { screen = "consent"; if (leaseActive) pairing = true; return { ok: true, detail: "open" }; },
+      home: () => { screen = "home"; pairing = false; },
+      back: () => { screen = "home"; pairing = false; },
+      sleep: () => {},
+      tap: (_e, x, y) => {
+        taps.push(`${x},${y}`);
+        if (x === 800 && y === 400) {
+          if (locale === "ja") { screen = "dialog"; } else { leaseActive = true; pairing = true; }
+        } else if (x === 700 && y === 500) {
+          screen = "consent"; leaseActive = true; pairing = true;
+        } else if (x === 200 && y === 400) {
+          screen = "home"; pairing = false;
+        } else if (x === 1800 && y === 20) {
+          leaseActive = false; pairing = false; wifiOn = false;
+          throw new Error("device offline after revoke");
+        }
+      },
+      mdnsServices: () => [
+        ...(wifiOn ? [`adb-${SERIAL}-c _adb-tls-connect._tcp. ${ip}:46395`] : []),
+        ...(pairing ? [`adb-${SERIAL}-p _adb-tls-pairing._tcp. ${ip}:41234`] : []),
+      ],
+      agentAccessState: () => {
+        if (!wifiOn) throw new Error("device offline");
+        return {
+          ok: true, installed: true, hasAgentAccessActivity: true, hasLeaseOverlayService: true, hasLeaseReceiver: true,
+          settingsTileResolves: true, grantedPermissions: { POST_NOTIFICATIONS: true }, adbWifiEnabled: wifiOn,
+          developmentSettingsEnabled: true, leaseServiceRunning: leaseActive, leaseActive,
+          overlayState: leaseActive ? (screen === "consent" ? "hidden-consent-visible" : "shown") : "removed",
+          remainingMs: leaseActive ? 1795000 : 0, consentVisible: screen === "consent", canDrawOverlays: true,
+          leaseNotificationPresent: leaseActive, mdnsConnectPresent: wifiOn, mdnsPairingPresent: pairing, detail: "ok",
+        };
+      },
+      uiNodes: (): UiNode[] => {
+        if (screen === "dialog") return [{ text: "ワイヤレスデバッグを許可しますか？", desc: "", x: 500, y: 300 }, { text: "許可", desc: "", x: 700, y: 500 }];
+        if (screen === "home") {
+          return leaseActive
+            ? [{ text: locale === "en" ? "Agent access is on · Ends in 30 min" : "エージェントのアクセス オン · あと 30 分で終了", desc: "", x: 500, y: 20 }, { text: locale === "en" ? "Stop" : "停止", desc: "", x: 1800, y: 20 }]
+            : [{ text: "Home", desc: "", x: 100, y: 100 }];
+        }
+        return locale === "en" ? [
+          { text: "Agent access", desc: "", x: 100, y: 50 },
+          { text: leaseActive ? "On. Agents can pair with the code below.\nEnds in 30 min" : "On, with no time limit. Press Turn on to start a 30-minute session and show a pairing code.", desc: "", x: 100, y: 120 },
+          ...(leaseActive ? [{ text: "Pairing code", desc: "", x: 100, y: 180 }, { text: code, desc: "", x: 100, y: 240 }, { text: `Pairing address: ${ip}:41234\nConnect address: ${ip}:46395\n\nadb pair ${ip}:41234 ${code}\nadb connect ${ip}:46395`, desc: "", x: 100, y: 320 }] : []),
+          { text: "Close", desc: "", x: 200, y: 400 },
+          { text: "Turn off and forget agents", desc: "", x: 400, y: 400 },
+          { text: "Turn on", desc: "", x: 800, y: 400 },
+        ] : [
+          { text: "エージェントのアクセス", desc: "", x: 100, y: 50 },
+          { text: leaseActive ? "オン。下のコードでエージェントをペア設定できます。\nあと 30 分で終了" : "オン (時間制限なし)。オンにする を押すと 30 分のアクセスを始めて、ペア設定コードを表示します。", desc: "", x: 100, y: 120 },
+          ...(leaseActive ? [{ text: "ペア設定コード", desc: "", x: 100, y: 180 }, { text: code, desc: "", x: 100, y: 240 }, { text: `ペア設定のアドレス: ${ip}:41234\n接続のアドレス: ${ip}:46395\n\nadb pair ${ip}:41234 ${code}\nadb connect ${ip}:46395`, desc: "", x: 100, y: 320 }] : []),
+          { text: "閉じる", desc: "", x: 200, y: 400 },
+          { text: "オフにしてエージェントを削除", desc: "", x: 400, y: 400 },
+          { text: "オンにする", desc: "", x: 800, y: 400 },
+        ];
+      },
+    };
+    const ctx = { writer: wRun, runner: pxeRunner([]), port: fakePort, now: () => at(1), sleep: () => {} };
+    const v = await validate(ctx, "verify-agent-access-lease-window", DEVICE, { runId: `lw-${locale}`, params: { allowLeaseWindow: true, approvalRef: "orca:item:1328#test", stopAfterVerify: true } });
+    assert.equal(v.decision, "allow-validate-only", locale);
+    const ex = await execute(ctx, `lw-${locale}`, v.receipt, "orca:item:1328#test");
+    assert.equal(ex.state, "done", `${locale}: ${ex.summary}`);
+    assert.equal(deviceState(wRun, DEVICE).controlPaths.find((c) => c.kind === "wifi-adb")?.availability, "unavailable", locale);
+    assert.ok(taps.includes("1800,20"), locale);
+    const journalText = readFileSync(wRun.journal.file, "utf8");
+    for (const secret of [code, ip, "41234", SERIAL]) {
+      assert.equal(JSON.stringify(ex).includes(secret), false, `${locale} result leaked ${secret}`);
+      assert.equal(journalText.includes(secret), false, `${locale} journal leaked ${secret}`);
+    }
+  }
+
+  // canDrawOverlays=false falls back to ongoing notification + Turn off and forget agents with reachable post-stop readback
+  {
+    const code = "593827";
+    const ip = "192.0.2.88";
+    let screen: "home" | "consent" = "home";
+    let leaseActive = false;
+    let adbWifi = true;
+    let pairing = false;
+    let lastEndReason = "none";
+    const fakePort: DevicePort = {
+      ...port([]),
+      windowState: () => ({ ok: true, keyguardShowing: false, screenOn: true, detail: "ok" }),
+      agentAccessOpen: () => { screen = "consent"; if (leaseActive) pairing = true; return { ok: true, detail: "open" }; },
+      home: () => { screen = "home"; pairing = false; },
+      back: () => { screen = "home"; pairing = false; },
+      sleep: () => {},
+      tap: (_e, x, y) => {
+        if (x === 800 && y === 400) { leaseActive = true; pairing = true; lastEndReason = "none"; }
+        else if (x === 200 && y === 400) { screen = "home"; pairing = false; }
+        else if (x === 400 && y === 400) { leaseActive = false; pairing = false; adbWifi = false; lastEndReason = "turned-off"; }
+      },
+      mdnsServices: () => [...(pairing ? [`adb-${SERIAL}-p _adb-tls-pairing._tcp. ${ip}:42000`] : [])],
+      agentAccessState: () => ({
+        ok: true, installed: true, hasAgentAccessActivity: true, hasLeaseOverlayService: true, hasLeaseReceiver: true,
+        settingsTileResolves: true, grantedPermissions: { POST_NOTIFICATIONS: true }, adbWifiEnabled: adbWifi,
+        developmentSettingsEnabled: true, leaseServiceRunning: leaseActive, leaseActive,
+        overlayState: leaseActive ? "unavailable-no-overlay-permission" : "removed",
+        lastEndReason, consentVisible: screen === "consent", canDrawOverlays: false,
+        leaseNotificationPresent: leaseActive, mdnsConnectPresent: false, mdnsPairingPresent: pairing, detail: "ok",
+      }),
+      uiNodes: (): UiNode[] => screen === "home" ? [{ text: "Home", desc: "", x: 100, y: 100 }] : [
+        { text: "Agent access", desc: "", x: 100, y: 50 },
+        { text: leaseActive ? "On. Agents can pair with the code below.\nEnds in 30 min" : "On, with no time limit. Press Turn on to start a 30-minute session and show a pairing code.", desc: "", x: 100, y: 120 },
+        ...(leaseActive ? [{ text: "Pairing code", desc: "", x: 100, y: 180 }, { text: code, desc: "", x: 100, y: 240 }, { text: `Pairing address: ${ip}:42000\nadb pair ${ip}:42000 ${code}`, desc: "", x: 100, y: 320 }] : []),
+        { text: "Close", desc: "", x: 200, y: 400 },
+        { text: "Turn off and forget agents", desc: "", x: 400, y: 400 },
+        { text: "Turn on", desc: "", x: 800, y: 400 },
+      ],
+    };
+    const r = verifyAgentAccessLeaseWindow(fakePort, `${ip}:46395`, f, "lw-nonoverlay", { stopAfterVerify: true, settleMs: 0, pollMs: 0, polls: 3, stopPolls: 1 });
+    assert.equal(r.ok, true, r.summary);
+    assert.match(r.summary, /method=agent-access-turn-off/);
+    assert.match(r.summary, /lastEnd=turned-off/);
+    assert.equal(JSON.stringify(r).includes(code), false);
+    assert.equal(JSON.stringify(r).includes(ip), false);
+  }
+
+  // Offline/empty post-stop probe ({ ok: false } or { ok: true, installed: false, adbWifiEnabled: "unknown" }) marks revoked & wifi-adb unavailable
+  for (const offlineMode of ["ok-false", "empty-ok-true"] as const) {
+    const code = "718293";
+    const ip = "192.0.2.91";
+    let screen: "home" | "consent" = "home";
+    let leaseActive = false;
+    let wifiOn = true;
+    let pairing = false;
+    let stateCalls = 0;
+    const wOff = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+    const fakePort: DevicePort = {
+      ...port([]),
+      windowState: () => ({ ok: true, keyguardShowing: false, screenOn: true, detail: "ok" }),
+      agentAccessOpen: () => { screen = "consent"; if (leaseActive) pairing = true; return { ok: true, detail: "open" }; },
+      home: () => { screen = "home"; pairing = false; },
+      back: () => { screen = "home"; pairing = false; },
+      sleep: () => {},
+      tap: (_e, x, y) => {
+        if (x === 800 && y === 400) { leaseActive = true; pairing = true; }
+        else if (x === 200 && y === 400) { screen = "home"; pairing = false; }
+        else if (x === 400 && y === 400) { leaseActive = false; pairing = false; wifiOn = false; }
+      },
+      mdnsServices: () => [
+        ...(wifiOn ? [`adb-${SERIAL}-c _adb-tls-connect._tcp. ${ip}:46395`] : []),
+        ...(pairing ? [`adb-${SERIAL}-p _adb-tls-pairing._tcp. ${ip}:42001`] : []),
+      ],
+      agentAccessState: () => {
+        stateCalls += 1;
+        if (!wifiOn && stateCalls >= 4) {
+          return {
+            ok: offlineMode === "empty-ok-true",
+            installed: false, hasAgentAccessActivity: false, hasLeaseOverlayService: false, hasLeaseReceiver: false,
+            settingsTileResolves: false, grantedPermissions: {}, adbWifiEnabled: "unknown", developmentSettingsEnabled: "unknown",
+            leaseServiceRunning: false, leaseActive: false, leaseNotificationPresent: false,
+            mdnsConnectPresent: false, mdnsPairingPresent: false, detail: "adb-shell-unreachable",
+          };
+        }
+        return {
+          ok: true, installed: true, hasAgentAccessActivity: true, hasLeaseOverlayService: true, hasLeaseReceiver: true,
+          settingsTileResolves: true, grantedPermissions: { POST_NOTIFICATIONS: true }, adbWifiEnabled: wifiOn,
+          developmentSettingsEnabled: true, leaseServiceRunning: leaseActive, leaseActive,
+          overlayState: leaseActive ? "unavailable-no-overlay-permission" : "removed",
+          consentVisible: screen === "consent", canDrawOverlays: false,
+          leaseNotificationPresent: leaseActive, mdnsConnectPresent: wifiOn, mdnsPairingPresent: pairing, detail: "ok",
+        };
+      },
+      uiNodes: (): UiNode[] => screen === "home" ? [{ text: "Home", desc: "", x: 100, y: 100 }] : [
+        { text: "Agent access", desc: "", x: 100, y: 50 },
+        { text: leaseActive ? "On. Agents can pair with the code below.\nEnds in 30 min" : "On, with no time limit. Press Turn on to start a 30-minute session and show a pairing code.", desc: "", x: 100, y: 120 },
+        ...(leaseActive ? [{ text: "Pairing code", desc: "", x: 100, y: 180 }, { text: code, desc: "", x: 100, y: 240 }, { text: `Pairing address: ${ip}:42001\nadb pair ${ip}:42001 ${code}`, desc: "", x: 100, y: 320 }] : []),
+        { text: "Close", desc: "", x: 200, y: 400 },
+        { text: "Turn off and forget agents", desc: "", x: 400, y: 400 },
+        { text: "Turn on", desc: "", x: 800, y: 400 },
+      ],
+    };
+    const ctx = { writer: wOff, runner: pxeRunner([]), port: fakePort, now: () => at(1), sleep: () => {} };
+    const v = await validate(ctx, "verify-agent-access-lease-window", DEVICE, { runId: `lw-off-${offlineMode}`, params: { allowLeaseWindow: true, approvalRef: "orca:item:1328#test", stopAfterVerify: true } });
+    assert.equal(v.decision, "allow-validate-only", offlineMode);
+    const ex = await execute(ctx, `lw-off-${offlineMode}`, v.receipt, "orca:item:1328#test");
+    assert.equal(ex.state, "done", `${offlineMode}: ${ex.summary}`);
+    assert.match(ex.summary, /reachableAfter=false/);
+    assert.match(ex.summary, /item1317Stop=true/);
+    assert.equal(deviceState(wOff, DEVICE).controlPaths.find((c) => c.kind === "wifi-adb")?.availability, "unavailable", offlineMode);
+  }
+});
+
+test("ADR-0093 redaction and pairing-code extraction helpers", () => {
+  const sampleIp = ["192", "168", "1", "35"].join(".");
+  const fakeCode = ["4", "8", "2", "9", "1", "3"].join("");
+  const redacted = redactSensitiveLogLine(`pair ${sampleIp}:42001 code=${fakeCode} port=45591 hash=abcdef0123456789abcdef0123456789 tok=ABCDEFGHIJKLMNOPQRSTUVWXYZ012345`);
+  assert.ok(!redacted.includes(sampleIp));
+  assert.ok(!redacted.includes(fakeCode));
+  assert.ok(!redacted.includes("45591"));
+  assert.ok(!redacted.includes("abcdef0123456789abcdef0123456789"));
+  assert.match(redacted, /\[REDACTED_ADDR\]/);
+  assert.match(redacted, /\[REDACTED_6DIGIT\]/);
+  assert.match(redacted, /port=\[REDACTED_PORT\]/);
+  assert.match(redacted, /\[REDACTED_HEX\]/);
+
+  const standalone = extractPairingCodeFromLines(["Wi-Fi pairing code", fakeCode, "IP address & Port"]);
+  assert.equal(standalone.code, fakeCode);
+  assert.equal(standalone.hasPairingContext, true);
+  assert.equal(standalone.hasWifiConsentDialog, false);
+
+  const spaced = extractPairingCodeFromLines(["ペア設定コード", "4 8 2 9 1 3"]);
+  assert.equal(spaced.code, fakeCode);
+  assert.equal(spaced.hasPairingContext, true);
+
+  const consent = extractPairingCodeFromLines(["Allow wireless debugging on this network?", "このネットワークでワイヤレスデバッグを常に許可する"]);
+  assert.equal(consent.code, undefined);
+  assert.equal(consent.hasWifiConsentDialog, true);
+});
+
+test("adb-pair-from-comet validates allowlists, refuses blind trigger, pairs ephemerally and redacts journal", async () => {
+  const w = await cometSetup();
+  const f = factsOf(w, DEVICE);
+  const ok = (p: object) => validateAction("adb-pair-from-comet", "p1", f, at(1), "VALIDATE_ONLY", undefined, p);
+  assert.equal(ok({ procedure: "enable-wireless-debugging", triggerKey: "Enter" }).decision, "allow-validate-only");
+  assert.ok(ok({ procedure: "unlock-device", triggerKey: "Enter" }).reasons.includes("procedure-not-allowed:unlock-device"));
+  assert.ok(ok({ procedure: "enable-wireless-debugging", triggerKey: "Escape" }).reasons.includes("trigger-key-not-allowed:Escape"));
+  assert.ok(validateAction("comet-key", "k1", f, at(1), "VALIDATE_ONLY", undefined, { procedure: "enable-wireless-debugging", keys: "Enter", triggerKey: "Enter" }).reasons.includes("trigger-key-not-allowed"));
+
+  // Blind refusal sends zero keys
+  const blindLog: string[] = [];
+  const blindCtx = cctx(w, blindLog);
+  blindCtx.comet.snapshot = () => { throw new Error("no frame"); };
+  const vb = await validate(blindCtx, "adb-pair-from-comet", DEVICE, { runId: "pair-blind", params: { procedure: "enable-wireless-debugging", triggerKey: "Enter" } });
+  const rb = await execute(blindCtx, "pair-blind", vb.receipt, "test");
+  assert.equal(rb.state, "failed");
+  assert.match(rb.summary, /no live frame before trigger; nothing sent/);
+  assert.deepEqual(blindLog, []);
+
+  // Happy path: code read ephemerally, passed to adbPair, zero digits in journal/summary, temp dir removed
+  const w2 = await cometSetup();
+  const fakeIp = ["192", "168", "1", "35"].join(".");
+  const fakeCode = ["7", "3", "1", "9", "0", "4"].join("");
+  const seenTmpDirs: string[] = [];
+  const keyLog: string[] = [];
+  const pairCalls: string[] = [];
+  const fakePort: DevicePort = {
+    ...port([]),
+    mdnsServices: () => [
+      `adb-${SERIAL}-p _adb-tls-pairing._tcp. ${fakeIp}:42001`,
+      `adb-${SERIAL}-c _adb-tls-connect._tcp. ${fakeIp}:45591`,
+    ],
+    adbPair: (ep, c) => { pairCalls.push(`${ep}:${c.length}`); return { ok: true, detail: "Successfully paired" }; },
+  };
+  const ctx2 = {
+    ...cctx(w2, keyLog, fakePort),
+    sleep: () => {},
+    ocrLines: (filePath: string) => { seenTmpDirs.push(path.dirname(filePath)); return ["Wi-Fi pairing code", fakeCode]; },
+  };
+  const v2 = await validate(ctx2, "adb-pair-from-comet", DEVICE, { runId: "pair-ok", params: { procedure: "enable-wireless-debugging", triggerKey: "Enter" } });
+  const r2 = await execute(ctx2, "pair-ok", v2.receipt, "test");
+  assert.equal(r2.state, "done", r2.summary);
+  assert.match(r2.summary, /paired=true digitCount=6 mdnsPairingFound=true mdnsConnectSeen=true/);
+  assert.deepEqual(pairCalls, [`${fakeIp}:42001:6`]);
+  assert.ok(seenTmpDirs.length > 0);
+  const { existsSync } = await import("node:fs");
+  for (const dir of seenTmpDirs) assert.equal(existsSync(dir), false);
+  const journal = readFileSync(w2.journal.file, "utf8");
+  assert.ok(!journal.includes(fakeCode));
+  assert.ok(!journal.includes(fakeIp));
+  assert.ok(!r2.summary.includes(fakeCode));
+  assert.ok(!r2.summary.includes(fakeIp));
+
+  // Wi-Fi consent dialog returns early
+  const w3 = await cometSetup();
+  const ctx3 = {
+    ...cctx(w3, [], port([])),
+    sleep: () => {},
+    ocrLines: () => ["Allow wireless debugging?", "このネットワークでワイヤレスデバッグを常に許可する"],
+  };
+  const v3 = await validate(ctx3, "adb-pair-from-comet", DEVICE, { runId: "pair-consent", params: { procedure: "enable-wireless-debugging", triggerKey: "Enter" } });
+  const r3 = await execute(ctx3, "pair-consent", v3.receipt, "test");
+  assert.equal(r3.state, "failed");
+  assert.match(r3.summary, /wifi consent dialog shown/);
+});
+
+test("agent-access-diagnostics CLI function delegates to port and returns redacted result", async () => {
+  const w = await setup({ "wifi-adb": "confirmed" });
+  const res = await deviceOpsCli(
+    ["function", "agent-access-diagnostics", "--device", DEVICE],
+    { writer: w, runner: pxeRunner([]), port: port([]) },
+  ) as { ok: boolean; lines: string[]; redaction: string };
+  assert.equal(res.ok, true);
+  assert.equal(res.lines.length, 1);
+  assert.equal(res.redaction, "ADR-0093");
+});
+
+test("AWAI-4581: enroll-controller, forget-enrolled-controller, enrolled-controllers, and fail-closed revocation", async () => {
+  const w = await setup({ "wifi-adb": "confirmed" });
+  const ctx = { writer: w, runner: pxeRunner([]), port: port([]), now: () => at(0), sleep: () => {} };
+  const fp = "c".repeat(64);
+  const eph = "d".repeat(64);
+
+  // Fails closed without owner gate flag or approvalRef.
+  const denied = await validate(ctx, "enroll-controller", DEVICE, {
+    runId: "enroll-denied",
+    params: { controllerId: "gad-ctl", keyFingerprintSha256: fp, expiresHours: 24 },
+  });
+  assert.equal(denied.decision, "fail-closed-block");
+  assert.equal(denied.requiresOwner, true);
+  assert.ok(denied.reasons.includes("allow-enroll-controller-required"));
+  assert.ok(denied.reasons.includes("owner-approval-ref-required"));
+
+  // Validated enroll -> execute -> enrolled-controllers readback.
+  const val = await validate(ctx, "enroll-controller", DEVICE, {
+    runId: "enroll-ok",
+    params: {
+      controllerId: "gad-ctl",
+      keyFingerprintSha256: fp,
+      expiresHours: 24,
+      allowEnrollController: true,
+      approvalRef: "owner:awai-4581",
+    },
+  });
+  assert.equal(val.decision, "allow-validate-only");
+  assert.equal(val.requiresOwner, true);
+  const ex = await execute(ctx, "enroll-ok", val.receipt, "owner:awai-4581");
+  assert.equal(ex.state, "done");
+
+  const list = enrolledControllers(w, DEVICE);
+  assert.equal(list.dangoWire, ENROLLED_CONTROLLER_DANGO_WIRE);
+  assert.equal(list.controllers.length, 1);
+  const rec = list.controllers[0] as unknown as EnrolledControllerRecord;
+  assert.equal(rec.state, "active");
+
+  // Revocation plan preserves active enrolled controller on ephemeral lease stop, fails closed otherwise.
+  const keep = planControllerRevocation([fp, eph], [rec], at(1), "ephemeral-lease-only");
+  assert.deepEqual(keep.preservedEnrolledFingerprints, [fp]);
+  assert.deepEqual(keep.fingerprintsToUnpair, [eph]);
+  assert.equal(keep.clearAllDebuggingKeys, false);
+  assert.equal(keep.preserveWirelessDebugging, true);
+
+  const wipe = planControllerRevocation([eph], [], at(1), "ephemeral-lease-only");
+  assert.equal(wipe.clearAllDebuggingKeys, true);
+  assert.equal(wipe.preserveWirelessDebugging, false);
+
+  const scopeDigest = dangoControllerScopeDigest({ deviceId: DEVICE, controllerId: "gad-ctl", keyFingerprintSha256: fp, expiresAt: rec.expiresAt });
+  assert.match(renderControllerDangoCaveats("gad-ctl", scopeDigest, at(0)), /gad-ctl/);
+
+  // Explicit narrowing forget-enrolled-controller revokes immediately without owner gate.
+  const fv = await validate(ctx, "forget-enrolled-controller", DEVICE, {
+    runId: "forget-ok",
+    params: { controllerId: "gad-ctl" },
+  });
+  assert.equal(fv.decision, "allow-validate-only");
+  assert.equal(fv.requiresOwner, false);
+  const fex = await execute(ctx, "forget-ok", fv.receipt, "agent:awai-4581");
+  assert.equal(fex.state, "done");
+  assert.equal((enrolledControllers(w, DEVICE).controllers[0] as { state: string }).state, "revoked");
+});
+
+test("AWAI-4581: parseLeaseOverlayDump reads audit/escX2/enrolled fields and parseAgentAccessUi accepts full-width colon", () => {
+  const hash = "e".repeat(64);
+  const parsed = parseLeaseOverlayDump([
+    "ServiceRecord{1 u0 network.awai.agentaccess/.LeaseOverlayService}",
+    "schema=awai.agent-lease-readback.v1",
+    "leaseActive=true",
+    "overlay=shown",
+    "enrolledControllerCount=2",
+    "escX2Armed=true",
+    "auditEntryCount=5",
+    `lastAuditReceiptSha256=${hash}`,
+  ].join("\n"));
+  assert.equal(parsed.enrolledControllerCount, 2);
+  assert.equal(parsed.escX2Armed, true);
+  assert.equal(parsed.auditEntryCount, 5);
+  assert.equal(parsed.lastAuditReceiptSha256, hash);
+
+  const ui = parseAgentAccessUi([
+    { text: "エージェントのアクセス", desc: "", x: 100, y: 50 },
+    { text: "ペア設定のアドレス：192.0.2.10:41234", desc: "", x: 100, y: 200 },
+    { text: "接続のアドレス：192.0.2.10:39999", desc: "", x: 100, y: 250 },
+  ]);
+  assert.equal(ui.summary.pairingAddressFormatValid, true);
+  assert.equal(ui.summary.connectAddressFormatValid, true);
 });

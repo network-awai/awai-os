@@ -10,14 +10,15 @@
  *      address and the connect address on screen (AWAI-4349 item 1328).
  * While a lease is open, opening this screen (Settings or setup) starts a new pairing session, and
  * leaving it cancels the session, like Settings' "Pair device with pairing code" dialog.
- * "Turn off and forget agents" unpairs every paired agent, clears the authorized keys and
- * switches wireless debugging off. adb over TCP 5555 is never touched (it stays closed in user builds).
+ * "End session" revokes only ephemeral task keys (preserving enrolled controllers if paired).
+ * "Turn off and forget agents" / "Forget enrolled controllers" unpairs every paired agent, clears
+ * the authorized keys and switches wireless debugging off. adb over TCP 5555 is never touched.
  *
- * AWAI-4477 (ADR-0016 Phase 3): "Turn on" opens a 30-minute lease (AgentLease). The lease ends on
- * its alarm, on Stop in the Layer B overlay/notification (LeaseOverlayService), or on reboot, and
- * ending it revokes exactly like "Turn off and forget agents". While this consent screen is shown,
- * the system hides every non-system overlay (setHideOverlayWindows) and the buttons still ignore
- * obscured touches.
+ * AWAI-4477 (ADR-0016 Phase 3) / AWAI-4581: "Turn on" opens a 30-minute lease (AgentLease).
+ * Pairing broadcast ordering is handled by PairingSessionState so a pairing port arriving before
+ * the pairing code (or duplicate code broadcasts) never resets mPairingPort to 0.
+ * Esc x2 while a lease is active immediately triggers AgentLease.revokeEphemeral() with an audit
+ * receipt while passing single Esc untouched.
  */
 package network.awai.agentaccess;
 
@@ -45,6 +46,7 @@ import android.text.TextUtils;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -69,27 +71,25 @@ public class AgentAccessActivity extends Activity {
 
     private final Handler mMain = new Handler(Looper.getMainLooper());
     private final Runnable mRetry = this::tryStartPairing;
+    private final PairingSessionState mPairingState = new PairingSessionState();
+    private final EscDoubleTapDetector mEscDetector = new EscDoubleTapDetector();
     private IAdbManager mAdb;
     private TextView mStatus;
     private TextView mCodeLabel;
     private TextView mCode;
     private TextView mPairing;
     private Button mNewCode;
-    private String mPairingCode;
-    private int mPairingPort;
-    /** A pairing session was asked for and is waiting for wireless debugging to be ready. */
-    private boolean mPairingWanted;
-    /** A pairing session was started by this screen and has not ended. */
-    private boolean mPairingActive;
+    private Button mEndSession;
+    private Button mForgetEnrolled;
     private long mReadyDeadline;
-    private int mPairingNote;
     private boolean mVisible;
     private boolean mReceiverRegistered;
 
     /**
-     * AWAI-4349 item 1328: the pairing code, the pairing port and the result arrive here
-     * (AdbManager.WIRELESS_DEBUG_PAIRING_RESULT_ACTION), and the TLS server state arrives with
-     * WIRELESS_DEBUG_STATE_CHANGED_ACTION.
+     * AWAI-4349 item 1328 / AWAI-4581: pairing code, port and result arrive on
+     * AdbManager.WIRELESS_DEBUG_PAIRING_RESULT_ACTION; TLS server state arrives on
+     * WIRELESS_DEBUG_STATE_CHANGED_ACTION. PairingSessionState preserves the port regardless
+     * of broadcast arrival order.
      */
     private final BroadcastReceiver mAdbReceiver = new BroadcastReceiver() {
         @Override
@@ -98,30 +98,25 @@ public class AgentAccessActivity extends Activity {
             if (AdbManager.WIRELESS_DEBUG_STATE_CHANGED_ACTION.equals(intent.getAction())) {
                 if (status == AdbManager.WIRELESS_STATUS_CONNECTED) {
                     // Also after the 20 s wait ran out, e.g. the person answered the Wi-Fi prompt late.
-                    if (mPairingWanted) tryStartPairing(); else startPairingIfIdle();
+                    if (mPairingState.wanted()) tryStartPairing(); else startPairingIfIdle();
                 } else if (status == AdbManager.WIRELESS_STATUS_DISCONNECTED) {
-                    clearPairing();
+                    mPairingState.onDisconnected();
                 }
                 showPairing();
                 return;
             }
             if (status == AdbManager.WIRELESS_STATUS_PAIRING_CODE) {
-                mPairingCode = intent.getStringExtra(AdbManager.WIRELESS_PAIRING_CODE_EXTRA);
-                mPairingPort = 0;
-                mPairingActive = true;
-                if (mPairingNote != R.string.status_paired) mPairingNote = 0;
+                mPairingState.onPairingCode(intent.getStringExtra(AdbManager.WIRELESS_PAIRING_CODE_EXTRA));
             } else if (status == AdbManager.WIRELESS_STATUS_CONNECTED) {
-                mPairingPort = intent.getIntExtra(AdbManager.WIRELESS_DEBUG_PORT_EXTRA, 0);
+                mPairingState.onPairingPort(intent.getIntExtra(AdbManager.WIRELESS_DEBUG_PORT_EXTRA, 0));
             } else if (status == AdbManager.WIRELESS_STATUS_SUCCESS) {
-                clearPairing();
-                mPairingNote = R.string.status_paired;
+                mPairingState.onPairingSuccess();
                 // Keep a fresh code on screen for the next agent while access is on.
                 if (AgentLease.active(AgentAccessActivity.this)) requestPairing();
             } else if (status == AdbManager.WIRELESS_STATUS_FAIL
                     || status == AdbManager.WIRELESS_STATUS_CANCELLED) {
                 // No automatic restart: a cancelled session also reports a failure on some trees.
-                clearPairing();
-                mPairingNote = R.string.pairing_failed;
+                mPairingState.onPairingFailedOrCancelled();
             }
             showPairing();
         }
@@ -180,10 +175,14 @@ public class AgentAccessActivity extends Activity {
         LinearLayout buttons = new LinearLayout(this);
         buttons.setGravity(Gravity.END);
         Button skip = button(isSetup() ? R.string.not_now : R.string.close, v -> done());
+        mForgetEnrolled = button(R.string.forget_enrolled, v -> forgetEnrolled());
+        mEndSession = button(R.string.end_session, v -> endSession());
         Button off = button(R.string.turn_off, v -> turnOff());
         mNewCode = button(R.string.new_code, v -> requestPairing());
         Button on = button(R.string.turn_on, v -> turnOn());
         buttons.addView(skip);
+        buttons.addView(mForgetEnrolled);
+        buttons.addView(mEndSession);
         buttons.addView(off);
         buttons.addView(mNewCode);
         buttons.addView(on);
@@ -221,6 +220,7 @@ public class AgentAccessActivity extends Activity {
     private void refresh() {
         boolean on = wirelessDebuggingOn();
         boolean lease = on && AgentLease.active(this);
+        int enrolled = AgentLease.enrolledCount(this);
         StringBuilder status = new StringBuilder();
         if (!on) {
             status.append(getString(R.string.status_off));
@@ -232,10 +232,25 @@ public class AgentAccessActivity extends Activity {
             // On without a lease (e.g. from Developer options): a code needs the consent above.
             status.append(getString(R.string.status_on_no_lease));
         }
-        if (mPairingNote != 0 && on) status.append('\n').append(getString(mPairingNote));
+        if (enrolled > 0) {
+            status.append('\n').append(getString(R.string.enrolled_controllers_active, enrolled));
+        }
+        int noteRes = noteToStringRes(mPairingState.note());
+        if (noteRes != 0 && on) status.append('\n').append(getString(noteRes));
         mStatus.setText(status.toString());
         mNewCode.setVisibility(lease ? View.VISIBLE : View.GONE);
+        mEndSession.setVisibility(lease && enrolled > 0 ? View.VISIBLE : View.GONE);
+        mForgetEnrolled.setVisibility(enrolled > 0 ? View.VISIBLE : View.GONE);
         showPairing();
+    }
+
+    private static int noteToStringRes(PairingSessionState.Note note) {
+        switch (note) {
+            case PAIRED: return R.string.status_paired;
+            case FAILED: return R.string.pairing_failed;
+            case UNAVAILABLE: return R.string.pairing_unavailable;
+            default: return 0;
+        }
     }
 
     @Override
@@ -248,6 +263,7 @@ public class AgentAccessActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        mEscDetector.reset();
         LeaseOverlayService.consentVisible(this, true);
         // Like Settings' "Pair device with pairing code" dialog: a session runs while this screen is
         // shown. Also when coming back from the system's Wi-Fi prompt.
@@ -257,7 +273,7 @@ public class AgentAccessActivity extends Activity {
 
     /** Starts a session when none runs or waits, inside a lease the person agreed to on this screen. */
     private void startPairingIfIdle() {
-        if (mVisible && !mPairingActive && !mPairingWanted && wirelessDebuggingOn()
+        if (mVisible && !mPairingState.active() && !mPairingState.wanted() && wirelessDebuggingOn()
                 && AgentLease.active(this)) {
             requestPairing();
         }
@@ -272,19 +288,32 @@ public class AgentAccessActivity extends Activity {
     @Override
     protected void onStop() {
         mVisible = false;
-        mPairingWanted = false;
+        mPairingState.setWanted(false);
         mMain.removeCallbacks(mRetry);
         // The code is valid only while it is on screen.
-        if (mPairingActive) {
+        if (mPairingState.active()) {
             try {
                 mAdb.disablePairing();
             } catch (RemoteException | SecurityException e) {
                 Log.w(TAG, "disablePairing failed", e);
             }
         }
-        clearPairing();
+        mPairingState.clearPairing();
         unregisterAdbReceiver();
         super.onStop();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event != null && AgentLease.active(this)) {
+            boolean triggered = mEscDetector.onKeyEvent(
+                    event.getAction(), event.getKeyCode(), event.getRepeatCount(), event.getEventTime());
+            if (triggered) {
+                endSessionWithReason("esc-x2", "esc-x2");
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     private void turnOn() {
@@ -314,12 +343,29 @@ public class AgentAccessActivity extends Activity {
         refresh();
     }
 
-    private void turnOff() {
-        mPairingWanted = false;
+    private void endSession() {
+        endSessionWithReason("session-stopped", "consent-ui");
+    }
+
+    private void endSessionWithReason(String reason, String trigger) {
+        mPairingState.setWanted(false);
         mMain.removeCallbacks(mRetry);
-        AgentLease.revoke(this, "turned-off");
-        clearPairing();
-        mPairingNote = 0;
+        AgentLease.revokeEphemeral(this, reason, trigger);
+        mPairingState.clearPairing();
+        mPairingState.setNote(PairingSessionState.Note.NONE);
+        refresh();
+    }
+
+    private void turnOff() {
+        endSessionWithReason("turned-off", "consent-ui");
+    }
+
+    private void forgetEnrolled() {
+        mPairingState.setWanted(false);
+        mMain.removeCallbacks(mRetry);
+        AgentLease.forgetAll(this, "forgot-enrolled", "consent-ui");
+        mPairingState.clearPairing();
+        mPairingState.setNote(PairingSessionState.Note.NONE);
         refresh();
     }
 
@@ -330,45 +376,40 @@ public class AgentAccessActivity extends Activity {
 
     /** Asks for a new pairing session; it starts when wireless debugging is ready. */
     private void requestPairing() {
-        clearPairing();
-        mPairingWanted = true;
+        mPairingState.requestPairing();
         mReadyDeadline = SystemClock.elapsedRealtime() + READY_TIMEOUT_MS;
         tryStartPairing();
     }
 
     private void tryStartPairing() {
         mMain.removeCallbacks(mRetry);
-        if (!mPairingWanted || !mVisible) return;
+        if (!mPairingState.wanted() || !mVisible) return;
         if (!AgentLease.active(this)) {
-            mPairingWanted = false;
+            mPairingState.setWanted(false);
             return;
         }
         if (wirelessDebuggingOn() && connectPort() > 0) {
-            mPairingWanted = false;
+            mPairingState.setWanted(false);
             try {
                 mAdb.enablePairingByPairingCode();
-                mPairingActive = true;
-                if (mPairingNote != R.string.status_paired) mPairingNote = 0;
+                mPairingState.setActive(true);
+                if (mPairingState.note() != PairingSessionState.Note.PAIRED) {
+                    mPairingState.setNote(PairingSessionState.Note.NONE);
+                }
                 Log.i(TAG, "pairing session requested");
             } catch (RemoteException | SecurityException e) {
                 Log.e(TAG, "pairing start failed", e);
-                mPairingNote = R.string.pairing_unavailable;
+                mPairingState.setNote(PairingSessionState.Note.UNAVAILABLE);
             }
         } else if (SystemClock.elapsedRealtime() < mReadyDeadline) {
             // On an untrusted Wi-Fi the system asks first; WIRELESS_DEBUG_STATE_CHANGED or onStart
             // resumes this after the person answers.
             mMain.postDelayed(mRetry, READY_POLL_MS);
         } else {
-            mPairingWanted = false;
-            mPairingNote = R.string.pairing_unavailable;
+            mPairingState.setWanted(false);
+            mPairingState.setNote(PairingSessionState.Note.UNAVAILABLE);
         }
         refresh();
-    }
-
-    private void clearPairing() {
-        mPairingActive = false;
-        mPairingCode = null;
-        mPairingPort = 0;
     }
 
     private void registerAdbReceiver() {
@@ -392,13 +433,14 @@ public class AgentAccessActivity extends Activity {
         NetworkInfo net = on ? currentNetwork() : null;
         String host = net == null ? "?" : net.ipv4;
         int connect = on ? connectPort() : 0;
-        boolean waiting = on && (mPairingWanted || (mPairingActive && mPairingCode == null));
-        if (mPairingCode != null) {
+        String code = mPairingState.code();
+        boolean waiting = on && (mPairingState.wanted() || (mPairingState.active() && code == null));
+        if (code != null) {
             mCodeLabel.setVisibility(View.VISIBLE);
             mCode.setVisibility(View.VISIBLE);
-            mCode.setText(mPairingCode);
+            mCode.setText(code);
             // Read digit by digit.
-            mCode.setContentDescription(TextUtils.join(" ", mPairingCode.split("")));
+            mCode.setContentDescription(TextUtils.join(" ", code.split("")));
         } else if (waiting) {
             mCodeLabel.setVisibility(View.VISIBLE);
             mCode.setVisibility(View.VISIBLE);
@@ -408,26 +450,25 @@ public class AgentAccessActivity extends Activity {
             mCodeLabel.setVisibility(View.GONE);
             mCode.setVisibility(View.GONE);
         }
-        mPairing.setText(pairingLines(this, host, mPairingCode, mPairingPort, connect, waiting));
+        mPairing.setText(mPairingState.formatPairingLines(host, connect, waiting, pairingLabels(this)));
+    }
+
+    static PairingSessionState.Labels pairingLabels(Context c) {
+        return new PairingSessionState.Labels(
+                c.getString(R.string.pairing_starting),
+                c.getString(R.string.pairing_address, "%1$s"),
+                c.getString(R.string.connect_address, "%1$s"),
+                c.getString(R.string.pair_line, "%1$s", "%2$s"),
+                c.getString(R.string.connect_line, "%1$s"));
     }
 
     /** The lines under the code: pairing address, connect address, then the two adb commands. */
     static String pairingLines(Context c, String host, String code, int pairingPort, int connectPort,
             boolean waiting) {
-        java.util.ArrayList<String> lines = new java.util.ArrayList<>();
-        boolean ready = code != null && pairingPort > 0;
-        if (ready) {
-            lines.add(c.getString(R.string.pairing_address, host + ":" + pairingPort));
-        } else if (code != null || waiting) {
-            lines.add(c.getString(R.string.pairing_starting));
-        }
-        if (connectPort > 0) lines.add(c.getString(R.string.connect_address, host + ":" + connectPort));
-        if (ready) {
-            lines.add("");
-            lines.add(c.getString(R.string.pair_line, host + ":" + pairingPort, code));
-            if (connectPort > 0) lines.add(c.getString(R.string.connect_line, host + ":" + connectPort));
-        }
-        return String.join("\n", lines);
+        PairingSessionState state = new PairingSessionState();
+        if (code != null) state.onPairingCode(code);
+        if (pairingPort > 0) state.onPairingPort(pairingPort);
+        return state.formatPairingLines(host, connectPort, waiting, pairingLabels(c));
     }
 
     /** The active network: Wi-Fi when connected, otherwise the first Ethernet network with IPv4. */
@@ -440,7 +481,9 @@ public class AgentAccessActivity extends Activity {
             if (caps == null || lp == null) continue;
             String ipv4 = null;
             for (LinkAddress a : lp.getLinkAddresses()) {
-                if (a.getAddress() instanceof Inet4Address) ipv4 = a.getAddress().getHostAddress();
+                if (a.getAddress() instanceof Inet4Address && !a.getAddress().isLoopbackAddress()) {
+                    ipv4 = a.getAddress().getHostAddress();
+                }
             }
             if (ipv4 == null) continue;
             if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {

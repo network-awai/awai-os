@@ -233,8 +233,10 @@ public class AwaiInferenceBrokerService extends Service {
      * RELEASE builds).
      */
     protected SignerPinConfig resolveSignerPinConfig() {
-        return SignerPinConfig.fromPackagePinSpec(
-                BrokerBuildConfig.BUILD_PROFILE, BrokerBuildConfig.ALLOWED_CALLER_PIN_SPEC);
+        return SignerPinConfig.forProviderHostSpec(
+                BrokerBuildConfig.BUILD_PROFILE,
+                BrokerBuildConfig.ALLOWED_CALLER_PIN_SPEC,
+                BrokerBuildConfig.PROVIDER_HOST_SIGNER_SHA256);
     }
 
     /**

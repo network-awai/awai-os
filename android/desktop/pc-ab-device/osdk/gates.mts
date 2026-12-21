@@ -30,7 +30,7 @@ export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url
 export type RunsOn = "awai-ci" | "github-runner" | "gad" | "nix-host" | "nix-kvm-host" | "android-sdk-host" | "operator-mac" | "lab-lan-host" | "device-initrd";
 
 export type GateStep =
-  | { argv: string[]; cwd?: string; env?: Record<string, string>; stdin?: string }
+  | { argv: string[]; cwd?: string; env?: Record<string, string>; stdin?: string; guardedChild?: string }
   /** Copy files inside the repository or a parameter directory; `{name}` expands from params. */
   | { copy: [string, string] }
   /** Run argv and fail if it changed the named file (generated-file drift). */
@@ -156,7 +156,7 @@ export const GATES: Gate[] = [
 
 // ---------- validation ----------
 export interface GateRequest { gateId: string; args?: string[]; params?: Record<string, string>; install?: boolean }
-export interface ResolvedStep { argv?: string[]; cwd: string; env?: Record<string, string>; stdin?: string; copy?: [string, string]; drift?: string }
+export interface ResolvedStep { guardedChild?: string; argv?: string[]; cwd: string; env?: Record<string, string>; stdin?: string; copy?: [string, string]; drift?: string }
 export interface GateReceipt {
   schema: typeof GATE_SCHEMA; phase: "VALIDATE_ONLY" | "VALIDATE_AND_EXECUTE"; gateId: string; kind: Gate["kind"]; runsOn: RunsOn;
   steps: ResolvedStep[]; programDigests: Record<string, string>; receiptDigest: string; ok: boolean; reasons: string[];
@@ -209,6 +209,13 @@ export function validateGate(req: GateRequest, root = REPO_ROOT, gates = GATES):
     if ("env" in s && s.env) st.env = Object.fromEntries(Object.entries(s.env).map(([k, v]) => [k, sub(v)]));
     if ("drift" in s) st.drift = s.drift;
     if ("stdin" in s && s.stdin !== undefined) st.stdin = s.stdin;
+    // A bootstrap can extract and start a guarded, zero-argument child. Pin both
+    // the bootstrap argv and the registered child's path and bytes in the receipt.
+    if ("guardedChild" in s && s.guardedChild !== undefined) {
+      if (!g.guarded || !g.programs.includes(s.guardedChild) || argv.some(a => g.programs.includes(a)))
+        reasons.push("ambiguous or unregistered guarded child");
+      st.guardedChild = s.guardedChild;
+    }
     steps.push(st);
   });
   const body = { gateId: g.id, kind: g.kind, runsOn: g.runsOn, steps, programDigests };
@@ -216,7 +223,8 @@ export function validateGate(req: GateRequest, root = REPO_ROOT, gates = GATES):
 }
 
 /** VALIDATE_AND_EXECUTE: re-validates, refuses without the matching VALIDATE_ONLY receipt, then runs every step in order. */
-export function executeGate(req: GateRequest, receiptDigest: string, root = REPO_ROOT, gates = GATES, now = () => new Date()): GateReceipt {
+export interface GateCapture { stdout: string; stderr: string; timeout: number }
+export function executeGate(req: GateRequest, receiptDigest: string, root = REPO_ROOT, gates = GATES, now = () => new Date(), capture?: GateCapture): GateReceipt {
   const v = validateGate(req, root, gates);
   const out: GateReceipt = { ...v, phase: "VALIDATE_AND_EXECUTE" };
   if (!v.ok) return out;
@@ -225,10 +233,10 @@ export function executeGate(req: GateRequest, receiptDigest: string, root = REPO
   // A guarded program checks that this run is executing: one run row per step in a private journal
   // (validateReceiptDigest = this receipt, the program's path, SHA-256 and exact arguments).
   const dir = g.guarded ? mkdtempSync(path.join(tmpdir(), "gate-run-")) : undefined;
-  try { return runSteps(v, out, g, root, receiptDigest, dir, now); } finally { if (dir) rmSync(dir, { recursive: true, force: true }); }
+  try { return runSteps(v, out, g, root, receiptDigest, dir, now, capture); } finally { if (dir) rmSync(dir, { recursive: true, force: true }); }
 }
 
-function runSteps(v: GateReceipt, out: GateReceipt, g: Gate, root: string, receiptDigest: string, dir: string | undefined, now: () => Date): GateReceipt {
+function runSteps(v: GateReceipt, out: GateReceipt, g: Gate, root: string, receiptDigest: string, dir: string | undefined, now: () => Date, capture?: GateCapture): GateReceipt {
   for (let i = 0; i < v.steps.length; i++) {
     const s = v.steps[i];
     const cwd = path.join(root, s.cwd);
@@ -239,13 +247,17 @@ function runSteps(v: GateReceipt, out: GateReceipt, g: Gate, root: string, recei
     const before = s.drift ? sha(readFileSync(path.join(root, s.drift))) : undefined;
     let guard: Record<string, string> = {};
     const at = dir ? s.argv!.findIndex(a => g.programs.includes(a)) : -1;
-    if (dir && at >= 0) {
+    if (dir && (at >= 0 || s.guardedChild)) {
       const journal = path.join(dir, `run-${i}.jsonl`); // one row per journal: the guard matches rows by receipt
-      const row = { runId: `${g.id}.${i}`, gateId: g.id, validateReceiptDigest: receiptDigest, mode: "VALIDATE_AND_EXECUTE", state: "executing", at: now().toISOString(), guard: guardBinding(s.argv![at], s.argv!.slice(at + 1), root) };
+      const row = { runId: `${g.id}.${i}`, gateId: g.id, validateReceiptDigest: receiptDigest, mode: "VALIDATE_AND_EXECUTE", state: "executing", at: now().toISOString(), guard: guardBinding(s.guardedChild ?? s.argv![at], s.guardedChild ? [] : s.argv!.slice(at + 1), root) };
       appendFileSync(journal, JSON.stringify({ action: "record-gate-run", params: row }) + "\n", { mode: 0o600 });
       guard = guardEnv(receiptDigest, journal);
     }
-    const r = spawnSync(s.argv![0], s.argv!.slice(1), { cwd, stdio: [s.stdin === undefined ? "inherit" : "pipe", "inherit", "inherit"], input: s.stdin, env: { ...process.env, ...(s.env ?? {}), ...guard } });
+    const r = spawnSync(s.argv![0], s.argv!.slice(1), { cwd, stdio: capture ? "pipe" : [s.stdin === undefined ? "inherit" : "pipe", "inherit", "inherit"], timeout: capture?.timeout, input: s.stdin, env: { ...process.env, ...(s.env ?? {}), ...guard } });
+    if (capture) {
+      capture.stdout += r.stdout?.toString() ?? "";
+      capture.stderr += r.stderr?.toString() ?? "";
+    }
     const code = r.status ?? 1;
     if (code !== 0) return { ...out, ok: false, failedStep: i, exitCode: code, reasons: [`step ${i} (${s.argv!.join(" ")}) exited ${code}${r.error ? `: ${r.error.message}` : ""}`] };
     if (s.drift && sha(readFileSync(path.join(root, s.drift))) !== before) return { ...out, ok: false, failedStep: i, exitCode: 1, reasons: [`${s.drift} changed: regenerate and commit it`] };

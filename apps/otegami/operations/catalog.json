@@ -1,0 +1,701 @@
+{
+  "schema": "awai.app.operations-catalog.v1",
+  "appId": "network.awai.otegami",
+  "ontology": {
+    "rid": "ri.ontology.main.ontology.network-awai-app-otegami-v1",
+    "apiName": "networkAwaiAppOtegami",
+    "source": "osdk/ontology.json",
+    "metadataSource": "osdk/ontology-metadata.json"
+  },
+  "objects": [
+    {
+      "apiName": "MailBinding",
+      "key": "MailBinding",
+      "displayName": "Mail Binding",
+      "pluralDisplayName": "",
+      "primaryKey": "bindingId",
+      "titleProperty": "bindingId",
+      "properties": [
+        "bindingId",
+        "componentName",
+        "wasmModulePath",
+        "isActive",
+        "boundAt",
+        "ruleId",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "apiName": "MailDraft",
+      "key": "MailDraft",
+      "displayName": "Mail Draft",
+      "pluralDisplayName": "",
+      "primaryKey": "draftId",
+      "titleProperty": "draftId",
+      "properties": [
+        "draftId",
+        "recipientAddress",
+        "bodyPreview",
+        "hasAttachment",
+        "threadId",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "apiName": "MailLabel",
+      "key": "MailLabel",
+      "displayName": "Mail Label",
+      "pluralDisplayName": "",
+      "primaryKey": "labelId",
+      "titleProperty": "labelName",
+      "properties": [
+        "labelId",
+        "labelName",
+        "colorHex",
+        "isSystemLabel",
+        "threadId",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "apiName": "MailRouteRule",
+      "key": "MailRouteRule",
+      "displayName": "Mail Route Rule",
+      "pluralDisplayName": "",
+      "primaryKey": "ruleId",
+      "titleProperty": "ruleId",
+      "properties": [
+        "ruleId",
+        "nsidPrefix",
+        "routeDecision",
+        "failClosed",
+        "draftId",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "apiName": "MailThread",
+      "key": "MailThread",
+      "displayName": "Mail Thread",
+      "pluralDisplayName": "",
+      "primaryKey": "threadId",
+      "titleProperty": "subject",
+      "properties": [
+        "threadId",
+        "subject",
+        "status",
+        "messageCount",
+        "lastActivityAt",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "apiName": "OtehonVerificationRun",
+      "key": "OtehonVerificationRun",
+      "displayName": "Otehon Verification Run",
+      "pluralDisplayName": "",
+      "primaryKey": "runId",
+      "titleProperty": "runId",
+      "properties": [
+        "runId",
+        "operationStatus",
+        "durationSeconds",
+        "checksExecuted",
+        "startedAt",
+        "bindingId",
+        "repositoryAnchorId",
+        "canonicalTargetId",
+        "ontologyVerificationState",
+        "validationDigest",
+        "executionMode",
+        "egressPermitted",
+        "governanceStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "apiName": "archive-mail-thread",
+      "key": "archive-mail-thread",
+      "displayName": "Archive Mail Thread",
+      "description": "Transitions a mail thread to archived status, preventing further message delivery.",
+      "objectType": "MailThread",
+      "parameters": {
+        "canonicalTargetId": {
+          "type": "string",
+          "description": "CanonicalTargetId"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CreatedAt"
+        },
+        "egressPermitted": {
+          "type": "boolean",
+          "description": "EgressPermitted"
+        },
+        "executionMode": {
+          "type": "string",
+          "enum": [
+            "VALIDATE_ONLY",
+            "VALIDATE_AND_EXECUTE"
+          ],
+          "description": "ExecutionMode"
+        },
+        "governanceStatus": {
+          "type": "string",
+          "enum": [
+            "admitted",
+            "passed",
+            "recorded",
+            "blocked"
+          ],
+          "description": "GovernanceStatus"
+        },
+        "lastActivityAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "LastActivityAt"
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "MessageCount"
+        },
+        "ontologyVerificationState": {
+          "type": "string",
+          "description": "OntologyVerificationState"
+        },
+        "repositoryAnchorId": {
+          "type": "string",
+          "description": "RepositoryAnchorId"
+        },
+        "status": {
+          "type": "string",
+          "description": "Status"
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject"
+        },
+        "threadId": {
+          "type": "string",
+          "description": "ThreadId"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UpdatedAt"
+        },
+        "validationDigest": {
+          "type": "string",
+          "description": "ValidationDigest"
+        }
+      },
+      "required": [
+        "createdAt",
+        "egressPermitted",
+        "executionMode",
+        "governanceStatus",
+        "messageCount",
+        "status",
+        "subject",
+        "threadId",
+        "validationDigest"
+      ]
+    },
+    {
+      "apiName": "bind-route-rule-to-component",
+      "key": "bind-route-rule-to-component",
+      "displayName": "Bind Route Rule to Component",
+      "description": "Establishes a binding between a mail route rule and a WASM mailer component.",
+      "objectType": "MailBinding",
+      "parameters": {
+        "bindingId": {
+          "type": "string",
+          "description": "BindingId"
+        },
+        "boundAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "BoundAt"
+        },
+        "canonicalTargetId": {
+          "type": "string",
+          "description": "CanonicalTargetId"
+        },
+        "componentName": {
+          "type": "string",
+          "description": "ComponentName"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CreatedAt"
+        },
+        "egressPermitted": {
+          "type": "boolean",
+          "description": "EgressPermitted"
+        },
+        "executionMode": {
+          "type": "string",
+          "enum": [
+            "VALIDATE_ONLY",
+            "VALIDATE_AND_EXECUTE"
+          ],
+          "description": "ExecutionMode"
+        },
+        "governanceStatus": {
+          "type": "string",
+          "enum": [
+            "admitted",
+            "passed",
+            "recorded",
+            "blocked"
+          ],
+          "description": "GovernanceStatus"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "IsActive"
+        },
+        "ontologyVerificationState": {
+          "type": "string",
+          "description": "OntologyVerificationState"
+        },
+        "repositoryAnchorId": {
+          "type": "string",
+          "description": "RepositoryAnchorId"
+        },
+        "ruleId": {
+          "type": "string",
+          "description": "RuleId"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UpdatedAt"
+        },
+        "validationDigest": {
+          "type": "string",
+          "description": "ValidationDigest"
+        },
+        "wasmModulePath": {
+          "type": "string",
+          "description": "WasmModulePath"
+        }
+      },
+      "required": [
+        "bindingId",
+        "componentName",
+        "createdAt",
+        "egressPermitted",
+        "executionMode",
+        "governanceStatus",
+        "isActive",
+        "validationDigest",
+        "wasmModulePath"
+      ]
+    },
+    {
+      "apiName": "create-mail-draft",
+      "key": "create-mail-draft",
+      "displayName": "Create Mail Draft",
+      "description": "Initiates a new draft message with recipient address and body content.",
+      "objectType": "MailDraft",
+      "parameters": {
+        "bodyPreview": {
+          "type": "string",
+          "description": "BodyPreview"
+        },
+        "canonicalTargetId": {
+          "type": "string",
+          "description": "CanonicalTargetId"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CreatedAt"
+        },
+        "draftId": {
+          "type": "string",
+          "description": "DraftId"
+        },
+        "egressPermitted": {
+          "type": "boolean",
+          "description": "EgressPermitted"
+        },
+        "executionMode": {
+          "type": "string",
+          "enum": [
+            "VALIDATE_ONLY",
+            "VALIDATE_AND_EXECUTE"
+          ],
+          "description": "ExecutionMode"
+        },
+        "governanceStatus": {
+          "type": "string",
+          "enum": [
+            "admitted",
+            "passed",
+            "recorded",
+            "blocked"
+          ],
+          "description": "GovernanceStatus"
+        },
+        "hasAttachment": {
+          "type": "boolean",
+          "description": "HasAttachment"
+        },
+        "ontologyVerificationState": {
+          "type": "string",
+          "description": "OntologyVerificationState"
+        },
+        "recipientAddress": {
+          "type": "string",
+          "description": "RecipientAddress"
+        },
+        "repositoryAnchorId": {
+          "type": "string",
+          "description": "RepositoryAnchorId"
+        },
+        "threadId": {
+          "type": "string",
+          "description": "ThreadId"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UpdatedAt"
+        },
+        "validationDigest": {
+          "type": "string",
+          "description": "ValidationDigest"
+        }
+      },
+      "required": [
+        "bodyPreview",
+        "createdAt",
+        "draftId",
+        "egressPermitted",
+        "executionMode",
+        "governanceStatus",
+        "hasAttachment",
+        "recipientAddress",
+        "validationDigest"
+      ]
+    },
+    {
+      "apiName": "create-mail-label",
+      "key": "create-mail-label",
+      "displayName": "Create Mail Label",
+      "description": "Creates a new user-defined label for categorising mail threads.",
+      "objectType": "MailLabel",
+      "parameters": {
+        "canonicalTargetId": {
+          "type": "string",
+          "description": "CanonicalTargetId"
+        },
+        "colorHex": {
+          "type": "string",
+          "description": "ColorHex"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CreatedAt"
+        },
+        "egressPermitted": {
+          "type": "boolean",
+          "description": "EgressPermitted"
+        },
+        "executionMode": {
+          "type": "string",
+          "enum": [
+            "VALIDATE_ONLY",
+            "VALIDATE_AND_EXECUTE"
+          ],
+          "description": "ExecutionMode"
+        },
+        "governanceStatus": {
+          "type": "string",
+          "enum": [
+            "admitted",
+            "passed",
+            "recorded",
+            "blocked"
+          ],
+          "description": "GovernanceStatus"
+        },
+        "isSystemLabel": {
+          "type": "boolean",
+          "description": "IsSystemLabel"
+        },
+        "labelId": {
+          "type": "string",
+          "description": "LabelId"
+        },
+        "labelName": {
+          "type": "string",
+          "description": "LabelName"
+        },
+        "ontologyVerificationState": {
+          "type": "string",
+          "description": "OntologyVerificationState"
+        },
+        "repositoryAnchorId": {
+          "type": "string",
+          "description": "RepositoryAnchorId"
+        },
+        "threadId": {
+          "type": "string",
+          "description": "ThreadId"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UpdatedAt"
+        },
+        "validationDigest": {
+          "type": "string",
+          "description": "ValidationDigest"
+        }
+      },
+      "required": [
+        "colorHex",
+        "createdAt",
+        "egressPermitted",
+        "executionMode",
+        "governanceStatus",
+        "isSystemLabel",
+        "labelId",
+        "labelName",
+        "validationDigest"
+      ]
+    },
+    {
+      "apiName": "create-mail-route-rule",
+      "key": "create-mail-route-rule",
+      "displayName": "Create Mail Route Rule",
+      "description": "Creates a new fail-closed mail route admission rule with NSID prefix and decision configuration.",
+      "objectType": "MailRouteRule",
+      "parameters": {
+        "canonicalTargetId": {
+          "type": "string",
+          "description": "CanonicalTargetId"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CreatedAt"
+        },
+        "draftId": {
+          "type": "string",
+          "description": "DraftId"
+        },
+        "egressPermitted": {
+          "type": "boolean",
+          "description": "EgressPermitted"
+        },
+        "executionMode": {
+          "type": "string",
+          "enum": [
+            "VALIDATE_ONLY",
+            "VALIDATE_AND_EXECUTE"
+          ],
+          "description": "ExecutionMode"
+        },
+        "failClosed": {
+          "type": "boolean",
+          "description": "FailClosed"
+        },
+        "governanceStatus": {
+          "type": "string",
+          "enum": [
+            "admitted",
+            "passed",
+            "recorded",
+            "blocked"
+          ],
+          "description": "GovernanceStatus"
+        },
+        "nsidPrefix": {
+          "type": "string",
+          "description": "NsidPrefix"
+        },
+        "ontologyVerificationState": {
+          "type": "string",
+          "description": "OntologyVerificationState"
+        },
+        "repositoryAnchorId": {
+          "type": "string",
+          "description": "RepositoryAnchorId"
+        },
+        "routeDecision": {
+          "type": "string",
+          "description": "RouteDecision"
+        },
+        "ruleId": {
+          "type": "string",
+          "description": "RuleId"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UpdatedAt"
+        },
+        "validationDigest": {
+          "type": "string",
+          "description": "ValidationDigest"
+        }
+      },
+      "required": [
+        "createdAt",
+        "egressPermitted",
+        "executionMode",
+        "failClosed",
+        "governanceStatus",
+        "nsidPrefix",
+        "routeDecision",
+        "ruleId",
+        "validationDigest"
+      ]
+    },
+    {
+      "apiName": "record-otehon-verification-run",
+      "key": "record-otehon-verification-run",
+      "displayName": "Record Otehon Verification Run",
+      "description": "Logs a completed otehon verification run with status, duration, and check count.",
+      "objectType": "OtehonVerificationRun",
+      "parameters": {
+        "bindingId": {
+          "type": "string",
+          "description": "BindingId"
+        },
+        "canonicalTargetId": {
+          "type": "string",
+          "description": "CanonicalTargetId"
+        },
+        "checksExecuted": {
+          "type": "integer",
+          "description": "ChecksExecuted"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "CreatedAt"
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "DurationSeconds"
+        },
+        "egressPermitted": {
+          "type": "boolean",
+          "description": "EgressPermitted"
+        },
+        "executionMode": {
+          "type": "string",
+          "enum": [
+            "VALIDATE_ONLY",
+            "VALIDATE_AND_EXECUTE"
+          ],
+          "description": "ExecutionMode"
+        },
+        "governanceStatus": {
+          "type": "string",
+          "enum": [
+            "admitted",
+            "passed",
+            "recorded",
+            "blocked"
+          ],
+          "description": "GovernanceStatus"
+        },
+        "ontologyVerificationState": {
+          "type": "string",
+          "description": "OntologyVerificationState"
+        },
+        "operationStatus": {
+          "type": "string",
+          "description": "OperationStatus"
+        },
+        "repositoryAnchorId": {
+          "type": "string",
+          "description": "RepositoryAnchorId"
+        },
+        "runId": {
+          "type": "string",
+          "description": "RunId"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "StartedAt"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UpdatedAt"
+        },
+        "validationDigest": {
+          "type": "string",
+          "description": "ValidationDigest"
+        }
+      },
+      "required": [
+        "checksExecuted",
+        "createdAt",
+        "durationSeconds",
+        "egressPermitted",
+        "executionMode",
+        "governanceStatus",
+        "operationStatus",
+        "runId",
+        "validationDigest"
+      ]
+    }
+  ],
+  "functions": [],
+  "toolCount": 12
+}

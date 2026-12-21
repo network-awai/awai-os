@@ -244,6 +244,144 @@
           "source": "RC 132 carries no awai_userdata_grow (patch virtio-common-awai-userdata-grow.patch merged after it) and the installed units are still on the 16 GiB p13 at LBA 26877952 (fact userdata-16g); pass needs a build with the patch and the one-time installer move on the unit"
         }
       }
+    },
+    {
+      "build": "1796450143",
+      "label": "RC 1796450143 (awai-meiji-7735hs-1796450143-os-ota; pilot only, ship decision HOLD)",
+      "measurements": {
+        "user-release-keys": {
+          "value": "pass",
+          "at": "2026-12-20T10:00:00Z",
+          "source": "7735hs-609cbf readback DeviceOps fingerprint Generic/lineage_Generic_x86_64_awai_ab/Generic_x86_64:17/CP2A.260605.016/1796450143:user/release-keys via Function device-state (recorded readback 2026-12-19T14:32:19.702Z); live device-state 2026-12-20T11:01Z repeats user/release-keys green RUNNING_UNLOCKED"
+        },
+        "avb-ab": {
+          "value": "pass",
+          "at": "2026-12-20T10:00:00Z",
+          "source": "7735hs-609cbf on slot b 1796450143 vbstate green (Function boot-reports boot/7735hs-609cbf/2026-12-19T14:30:50.949Z and device-state readback); manifest sourceRevision ed3692f8 is ancestor-including the A/B fixes #1288 #1289 #1290 merged 2026-12-19"
+        },
+        "standard-apps": {
+          "value": "pass",
+          "at": "2026-12-20T11:09:52Z",
+          "source": "gad read-only zip listing (no extraction) of pub143/tf-1796450143.zip 5475120110 bytes, 11905 entries: SYSTEM/product/app/AwaiStandard{Murakumo 37029925 sha256 92203413..., Itonami 88803347 sha256 9ae3ae5a..., Gaka 16450264 sha256 c918c565..., Dougaka 11376899 sha256 aaaec712..., Drive 9296578 sha256 714fb49e..., ItonamiStore 13219942 sha256 23dd1e7d...}.apk at probe paths; SYSTEM/build.prop fingerprint 1796450143:user/release-keys"
+        },
+        "agent-access": {
+          "value": "pass",
+          "at": "2026-12-20T11:09:52Z",
+          "source": "gad read-only zip listing of tf-1796450143.zip: SYSTEM/system_ext/priv-app/AwaiAgentAccess/AwaiAgentAccess.apk 24989 sha256 ecdbab0a00c868dfd04c73f5147fb6cc98995a3a2ec368038b43bba0287e8b28 plus SYSTEM/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml granting MANAGE_DEBUGGING and WRITE_SECURE_SETTINGS to network.awai.agentaccess; sourceRevision ed3692f8 includes #1233 (21fa3c51) and #1234 (20ed89c3). Criterion probe is target-files presence; on-unit pairing UI runtime remains a separate unmeasured check and is not claimed by this pass"
+        },
+        "product-signed-ota": {
+          "value": "pass",
+          "at": "2026-12-19T11:50:39Z",
+          "source": "release awai-meiji-7735hs-1796450143-os-ota asset f6775655...zip sha256 f677565555b2de35c0ca83d5d14c21cdd1db1037bf790cd9c1927e76436f3a4e plus ota-manifest.json Ed25519 release-2026-12 signed (sourceRevision ed3692f8, policy deferHours 168); live pilot feed ota.awai.network/v1/pc/pilot/Generic_x86_64/1796450138/ offers 1796450143 signed and /1796450143/ returns [] on 2026-12-20 readback; pilot only, customer feed untouched"
+        },
+        "boots-on-fleet-unit": {
+          "value": "pass",
+          "at": "2026-12-19T14:30:50.949Z",
+          "source": "Function boot-reports live 2026-12-20T11:01Z total 1: boot/7735hs-609cbf/2026-12-19T14:30:50.949Z build 1796450143 slot b vbstate green dataKiB 216198876 bootCount 40; plus QEMU VM boot gate op-2026-12-19-5a459ead AVB green sys.boot_completed within 170s (.agent-output/awai-4332/1796450143/release-notes.md)"
+        },
+        "ota-from-installed": {
+          "value": "unknown",
+          "at": "2026-12-20T11:01:30Z",
+          "source": "138 slot a (1796450138, /data 16337788 KiB) to 143 slot b readback observed, but no independent proof of unattended wake or user-data retention to this build recorded; staged readback 2026-12-20T10:00Z shows UPDATE_STATUS_IDLE, timer earliest about 22:31 JST 2026-12-20, and live wifi-adb 192.168.1.35:38865 unreachable 2026-12-20T11:01Z so updater-jobs is stale/unknown; no manual install/job-force/reboot evidence found after 2026-12-19T12:00Z is absence of evidence, not proof"
+        },
+        "data-full-disk": {
+          "value": "pass",
+          "at": "2026-12-19T14:30:50.949Z",
+          "source": "boot-reports dataKiB 216198876 on nvme0n1p13 (device-state userdataBlock nvme0n1p13, dataSizeKib 216198876, verbatim full-disk size vs 16337788 KiB on 138)"
+        }
+      }
+    },
+    {
+      "build": "1796450144",
+      "label": "RC 1796450144 (awai-meiji-7735hs-1796450144-os-ota; UNSHIPPABLE — Updater WorkManager Direct Boot crash on 7735hs-609cbf)",
+      "measurements": {
+        "user-release-keys": {
+          "value": "pass",
+          "at": "2026-12-20T14:31:00Z",
+          "source": "gad read-only zipfile inspection of tf-1796450144.zip (sha256 f4d9c11cff855d1f5070684cc611d5fb92ab4bc90f01eecb3a374462e1963ffa, 12759 entries): SYSTEM/build.prop ro.build.type=user, ro.build.tags=release-keys, ro.build.version.incremental=1796450144, fingerprint Generic/lineage_Generic_x86_64_awai_ab/Generic_x86_64:17/CP2A.260605.016/1796450144:user/release-keys; Updater.apk bafe6a10... (#1321) platform-signed via ledger #101"
+        },
+        "avb-ab": {
+          "value": "pass",
+          "at": "2026-12-20T14:14:12Z",
+          "source": "tf-1796450144.zip META/misc_info.txt avb_enable=true, ab_update=true, avb_vbmeta_algorithm=SHA256_RSA4096; delegated ledger #106 vbmeta c9a5a4a2dcbf8dd594d40e766e05bf596fd932c9ba05899a2eb0aa4a2e3180f3 (rollback index 5, flags 0); avbtool verify_image --follow_chain_partitions passed all 7 partitions; QEMU gate144prod (op-2026-12-20-bec4d174, rcpt-2026-12-20T14-14-12-544Z-20b0b4831460) AVB green"
+        },
+        "standard-apps": {
+          "value": "pass",
+          "at": "2026-12-20T14:31:00Z",
+          "source": "gad read-only zipfile inspection of tf-1796450144.zip: all six SYSTEM/product/app/AwaiStandard{Murakumo 37029925 sha256 92203413..., Itonami 88803347 sha256 9ae3ae5a..., Gaka 16450264 sha256 c918c565..., Dougaka 11376899 sha256 aaaec712..., Drive 9296578 sha256 714fb49e..., ItonamiStore 13219942 sha256 23dd1e7d...}.apk present at probe paths"
+        },
+        "agent-access": {
+          "value": "pass",
+          "at": "2026-12-21T01:38:43Z",
+          "source": "tf-1796450144.zip: SYSTEM/system_ext/priv-app/AwaiAgentAccess/AwaiAgentAccess.apk 74117 B sha256 169e7345dcfb7274495e6ac2cf175284f1c76b1575c1c1820ed1313fc30f4890 (v2, versionName 1.1, PR #1325 085c70ee, ledger #104), privapp_allowlist_network.awai.agentaccess.xml 505 B (807f7f32...), default-permissions_network.awai.agentaccess.xml 411 B (b65c2a69...), hiddenapi_allowlist_network.awai.agentaccess.xml; check-privapp enforce 0 violations. Live 7735hs-609cbf agent-access-state: versionCode=2, all 6 permissions granted (MANAGE_DEBUGGING, WRITE_SECURE_SETTINGS, USE_EXACT_ALARM, HIDE_OVERLAY_WINDOWS, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED), hasLeaseReceiver=true, settingsTileResolves=true (hasLeaseOverlayService=false in dumpsys package because non-exported service has no intent-filter); redacted verify-agent-access-pairing.7735hs-609cbf.20261221013822562552 (evidenceSha256 53ffd513be1b95f5fd0a01796495de5ccce80c4c08000719c91fad13c7ac2e75) done: status=on-no-lease/on-no-lease, connectAddr=true/true, closeStoppedPairing=true, wifiAdbOk=true, leaseBefore=false, leaseAfter=false, Turn on/off skipped"
+        },
+        "product-signed-ota": {
+          "value": "pass",
+          "at": "2026-12-20T14:32:04Z",
+          "source": "prerelease awai-meiji-7735hs-1796450144-os-ota asset 5ca8c0b21f86957e935d8ce2e9c0a409859093d5411ffea8fff9b711b5ce84a7.zip (1318908620 B, ledger #107/#108 payload, #109 whole-file), ota-manifest.json 046d2f92... (deferHours 168, sourceRevision 085c70ee), Ed25519 release-2026-12 sig 1845b315...; pilot feed PR #1326 (e0015ace), Worker 50a6505f-cb0a-49ea-bf68-9e63b6e4c2c8 (rollback 9da1327a-eca6-450c-852e-ff3e9cc5fc88); live probes 2026-12-20T14:32:04Z confirm pilot 143->144 signed, 144->[], 138->143 intact, customer 143/144 404, /v1/report 405"
+        },
+        "boots-on-fleet-unit": {
+          "value": "pass",
+          "at": "2026-12-21T01:37:56Z",
+          "source": "Live 7735hs-609cbf readback-device.7735hs-609cbf.20261221013754591731 (evidenceSha256 5db6e5c0860d56013d40043aca956eb1150a77982a2be6620f7e560a0c76dc3f) and pre-unlock readback-device.7735hs-609cbf.20261221013728475386 (879b9c750f82dd3d15a1b9c9b463c902cdae64e05974010e3e419f01622e2225): 1796450144:user/release-keys, slot a, vbstate green, boot_count=41 (up from 40), user RUNNING_UNLOCKED, home-role network.awai.home/.HomeActivity, wifi-adb survived reboot (192.168.1.35:40033); plus QEMU gate144prod (op-2026-12-20-bec4d174, AVB green, sys.boot_completed=1 in 113s). Note: no boot-reports entry arrived for bootCount=41 because org.lineageos.updater crashes on launch (recorded under ota-from-installed)"
+        },
+        "ota-from-installed": {
+          "value": "fail",
+          "at": "2026-12-21T01:41:00Z",
+          "source": "Pre-update 143 readback-device.7735hs-609cbf.20261221012732878228 (53c3de52ff771e38dcce82f68a3a3da35a79878bbc881f0aee8fb6c82203b1d0) -> updater-install.7735hs-609cbf.20261221013213278518 (20261e23e4455801ae2c11f9dbfacea668c9d6319458484af121e16e17b8296d, adb dropped during reboot tap into 144 slot a) kept /data 216198876 KiB, home-role, network.itonami.app firstInstallTime=2026-12-08 03:15:02, AwaiAgentAccess v1->v2, wifi-adb, and user 0 PIN; HOWEVER, post-OTA updater-diagnostics and updater-jobs show org.lineageos.updater crashes unconditionally on every process start (exit-info reason=4 APP CRASH(EXCEPTION): PID 1644 at 01:35:19Z, PID 1831 at 01:37:30Z, PID 2509 at 01:37:51Z post-unlock) with androidx.startup.StartupException: java.lang.IllegalStateException: Cannot initialize WorkManager in direct boot mode (PR #1321 updater-direct-boot-storage.patch android:defaultToDeviceProtectedStorage=true + WorkManager InitializationProvider). Consequently updater-jobs returns 0 work rows / scheduled updater jobs none, boot-reports has no 1796450144/bootCount=41 entry, and 144 cannot check or receive future OTAs (UNSHIPPABLE)"
+        },
+        "data-full-disk": {
+          "value": "pass",
+          "at": "2026-12-21T01:37:56Z",
+          "source": "Live 1796450144 readback-device.7735hs-609cbf.20261221013754591731: userdataBlock nvme0n1p13, dataSizeKib 216198876 (full 256 GB disk preserved across 143->144, matching 143 precedent; /proc/partitions is shell-denied on user build and vendor.awai.userdata_grow.result is vendor_restricted_prop in awai_userdata_grow.te so shell reads empty)"
+        }
+      }
+    },
+    {
+      "build": "1796450145",
+      "label": "RC 1796450145 (awai-meiji-7735hs-1796450145-os-ota; pilot only, customer feed held on owner gate)",
+      "measurements": {
+        "user-release-keys": {
+          "value": "pass",
+          "at": "2026-12-21T04:06:09Z",
+          "source": "gad read-only zipfile inspection of tf-1796450145.zip (sha256 29489e1799a31189fbdb4d104c7e4619969e7ce0247eebcb5e293c5daf021ee8, 12759 entries): SYSTEM/build.prop (5839 B, bd06a001e8a2d0189ac32dcc4553d4f9d632128555dd1162d09de8afd60a53a7) ro.build.type=user, ro.build.tags=release-keys, ro.build.version.incremental=1796450145, fingerprint Generic/lineage_Generic_x86_64_awai_ab/Generic_x86_64:17/CP2A.260605.016/1796450145:user/release-keys; Updater.apk (5875555 B, f3f6d0238aa8deb1267d25f307f20d1f39f82ad53c7cc920971f7a0cf87050f1, vc=3, PR #1331/#1332) platform-signed via ledger #111; confirmed on live 7735hs-609cbf readback-device.7735hs-609cbf.20261221040609199280 (d6e56567422edb8470f343ea5a5b9f8bec545d1f138c7d5305f236731b4b3a49)"
+        },
+        "avb-ab": {
+          "value": "pass",
+          "at": "2026-12-21T02:36:25Z",
+          "source": "tf-1796450145.zip META/misc_info.txt (5009 B, b4ec306c3ab5b162db5932c20bf85073f13068726d2f51120c1f34bc5e84cc8a) avb_enable=true, ab_update=true, avb_vbmeta_algorithm=SHA256_RSA4096; delegated ledger #113 vbmeta (digest 25fc8048..., product-vbmeta-1796450145.img b94651dbde5036981c24868ada4bd13dc0978b185bfdf22cb3f4092d437c556b); QEMU gate145prod (op-2026-12-21-3b77f783, rcpt-2026-12-21T02-36-25-418Z-efdf51a833a6) commissioned, AVB green, boot_completed <=234s"
+        },
+        "standard-apps": {
+          "value": "pass",
+          "at": "2026-12-21T04:04:00Z",
+          "source": "gad read-only zipfile inspection of tf-1796450145.zip: all six SYSTEM/product/app/AwaiStandard{Murakumo 37029925 sha256 92203413174d7a24aed93cf6471c468936e40d7759ea58e12cff7b3c610fcd36, Itonami 88803347 sha256 9ae3ae5a1ecc07197927fa685b37f9d80f0fd05f89f1882bc8d5a7923a5e9771, Gaka 16450264 sha256 c918c5657fe2f4e64a60c5fe23188d68d4b8a5f5b6d55fe8d47f7f80589d23cc, Dougaka 11376899 sha256 aaaec712f8aa9636e49274e7aa3b29198ed50e2997ecdf8be7a35d5ecd975dff, Drive 9296578 sha256 714fb49e93b1d23b1ffcc86587a853526b734b75086dcff4c88d0b2d0fad8774, ItonamiStore 13219942 sha256 23dd1e7d99372e3526b84610d2f2eeeb1b12df249e65db9fd9c6022fd3bcdb3b}.apk present at probe paths"
+        },
+        "agent-access": {
+          "value": "pass",
+          "at": "2026-12-21T04:06:48Z",
+          "source": "tf-1796450145.zip: SYSTEM/system_ext/priv-app/AwaiAgentAccess/AwaiAgentAccess.apk 74117 B sha256 169e7345dcfb7274495e6ac2cf175284f1c76b1575c1c1820ed1313fc30f4890 (v2), privapp_allowlist_network.awai.agentaccess.xml 505 B (807f7f32...), default-permissions_network.awai.agentaccess.xml 411 B (b65c2a69...), hiddenapi_allowlist_network.awai.agentaccess.xml 413 B (a2568652...). Live 7735hs-609cbf agent-access-state: versionCode=2, all 6 permissions granted (MANAGE_DEBUGGING, WRITE_SECURE_SETTINGS, USE_EXACT_ALARM, HIDE_OVERLAY_WINDOWS, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED), hasLeaseReceiver=true, settingsTileResolves=true, adbWifiEnabled=true; redacted verify-agent-access-pairing.7735hs-609cbf.20261221040648561474 (c24656abfc26d6d15f58e5dbf34a1cba06b9caaba3229b48270329f2f1c177e7) done: status=on-no-lease/on-no-lease, connectAddr=true/true, closeStoppedPairing=true, wifiAdbOk=true, leaseBefore=false, leaseAfter=false, Turn on/off skipped"
+        },
+        "product-signed-ota": {
+          "value": "pass",
+          "at": "2026-12-21T03:03:55Z",
+          "source": "prerelease awai-meiji-7735hs-1796450145-os-ota asset c369078cd9f7d64b589daf3aae2c5657cbf26a1ee5291ac81b024e5e77523b5f.zip (1318897820 B, ledger #114/#115 payload, #116 whole-file), ota-manifest.json 3741393dda6ca3925ad0022368abf56af681fabbd980b2fc43ff42af1346073a (deferHours 168, sourceRevision 3c47a0029b31956dccb3cd43989c81f4799a3185), Ed25519 release-2026-12 sig 9bc5eb837c275e9d1e6f842c2e95209db641e0c36d39040ae3b963bf74cb15d5; pilot feed PR #1335 (ac8b8543, 144->145) & PR #1336 (90b9c798, 143->145), Worker 5abc2c92-27c7-40d6-8da2-a2509f444956 (rollback c4e9ff99-bcad-4479-b563-c856fbd17728); live HTTPS probes confirm pilot 144/143 serve signed 1796450145, customer 143/144/145 HTTP 404"
+        },
+        "boots-on-fleet-unit": {
+          "value": "pass",
+          "at": "2026-12-21T04:06:09Z",
+          "source": "Live 7735hs-609cbf pre-unlock boot-reports boot/7735hs-609cbf/2026-12-21T04:03:28.788Z (build 1796450145, slot b, vbstate green, dataKiB 216198876, bootCount 43, userUnlocked false; AwaiBootReport: HTTP 204), post-unlock readback-device.7735hs-609cbf.20261221040609199280 and final readback-device.7735hs-609cbf.20261221040708203589 (d6e56567422edb8470f343ea5a5b9f8bec545d1f138c7d5305f236731b4b3a49): 1796450145:user/release-keys, slot b, vbstate green, user RUNNING_UNLOCKED, wifi-adb survived reboot (192.168.1.35:46395); plus QEMU gate145prod (op-2026-12-21-3b77f783, AVB green, boot_completed <=234s)"
+        },
+        "ota-from-installed": {
+          "value": "pass",
+          "at": "2026-12-21T04:07:08Z",
+          "source": "Option A in-place install-updater-apk.7735hs-609cbf.20261221025439778557 (9c3eb4951beb8dd621efdf6ef6adc88669db79f919aa4541d4cd55d1afdbc96e, vc 1->3 on 144 slot a, ledger #111) + reboot-device.7735hs-609cbf.20261221034914821671 (35d72142bb49d0465c16af9d08871013b70e11a9420b0910c9bf94e02fd3badb, cleared stale PREF_NEEDS_REBOOT_ID 5ca8c0b2...) -> updater-install.7735hs-609cbf.20261221035524961741 applied 1796450145 to slot b (uiNodes busy during animating progress; verified foreground via readback 035722 and pending-reboot via 035938 + updater-ui) -> updater-reboot.7735hs-609cbf.20261221040243216755 (cfb28ddd3f34e06a599b219b8c07237df89f232651cd2a888c4c284e504cc0bf) booted 1796450145 slot b (bootCount 43). Removed /data/app overlay (uninstall-updater-update.7735hs-609cbf.20261221040643444139: already clean at /system/system_ext/priv-app/Updater/Updater.apk vc=3). Post-boot updater-diagnostics: 0 new crashes (exit-info #0 is deletePackageX kill; #1-#4 are historical 01:35-01:37 vc=1 crashes), UpdaterService cleared post-reboot cleanup c369078c... and stopped, UpdatesCheckWorker job 44 (update_check_periodic) ENQUEUED (+9h30m35s). User/app data preserved: /data 216198876 KiB, network.itonami.app v0.1.4 firstInstallTime=2026-12-08 03:15:02 RECORD_AUDIO granted+allow, accessibility network.itonami.app/.ScreenNavigationService enabled, home MAIN/HOME resolves network.awai.home/.HomeActivity (isDefault=true; role holder com.android.launcher3), AwaiAgentAccess v2 all 6 perms true, wifi-adb healthy"
+        },
+        "data-full-disk": {
+          "value": "pass",
+          "at": "2026-12-21T04:06:09Z",
+          "source": "Live 1796450145 readback-device.7735hs-609cbf.20261221040609199280 and boot-reports boot/7735hs-609cbf/2026-12-21T04:03:28.788Z: userdataBlock nvme0n1p13, dataSizeKib 216198876 (full 256 GB disk preserved across 144->145, matching 143/144 precedent; /proc/partitions is shell-denied on user build and vendor.awai.userdata_grow.result is vendor_restricted_prop in awai_userdata_grow.te)"
+        }
+      }
     }
   ],
   "platformConstraints": [

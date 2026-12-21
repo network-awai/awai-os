@@ -490,9 +490,10 @@ class PcAbDeviceAppliersTest(unittest.TestCase):
 
     def test_apply_agent_access(self):
         script = self.pc / "apply-agent-access.py"
-        patch = self.pc / "patches/frameworks-base-adb-ethernet.patch"
+        patch_eth = self.pc / "patches/frameworks-base-adb-ethernet.patch"
+        patch_overlay = self.pc / "patches/frameworks-base-agent-access-overlay.patch"
         fw = self.src / "frameworks/base"
-        init_git_repo(fw, [patch])
+        init_git_repo(fw, [patch_eth, patch_overlay])
 
         # --check dry-run
         chk = subprocess.run([sys.executable, str(script), "--check", str(self.src)], capture_output=True, text=True)

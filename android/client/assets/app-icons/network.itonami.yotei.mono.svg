@@ -1,0 +1,7 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Calendar mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M33 54H87M46 38V47M74 38V47M42 64H48M42 72H48M56 64H62M56 72H62M36 43H84C86.6667 43 88 44.3333 88 47V77C88 80.3333 86.3333 82 83 82H37C33.6667 82 32 80.3333 32 77V47C32 44.3333 33.3333 43 36 43Z" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M77.0004 60C72.0004 62 70.0004 69 73.0004 73C76.0004 77 82.0004 77 85.0004 73C78.0004 74 75.0004 68 77.0004 60Z" fill="#0F172A"/>
+  </g>
+</svg>

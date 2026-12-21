@@ -86,7 +86,9 @@ export const RE = {
 };
 
 /** An APK entry of a target-files tree that stage-target-files may replace. */
-export const APK_ENTRY = /^(SYSTEM|SYSTEM_EXT|PRODUCT|VENDOR)\/(app|priv-app)\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.apk$/;
+export const APK_ENTRY = /^(SYSTEM(?:\/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)\/(app|priv-app)\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.apk$/;
+/** An etc XML entry of a target-files tree that stage-target-files may install or replace. */
+export const ETC_ENTRY = /^(SYSTEM(?:\/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)\/etc\/(permissions|sysconfig|default-permissions)\/[A-Za-z0-9._-]+\.xml$/;
 /** Values that may never be an Action parameter: key material, vault paths, raw block devices. */
 /** A signing argument (release builds with a keystore are signing Actions, not build recipes). */
 const KEY_ARG = /^--?(keystore|ks|ks-key-alias|key|key-alias|storepass|keypass|store-pass(word)?|key-pass(word)?|sign|signing)(=|$)/i;
@@ -184,7 +186,12 @@ except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
 export const SOURCE_BUILD_OVERLAY_STEP = PRELUDE_PY + String.raw`
 SHARED_SOURCE = r"/home/gad/awai-desktop-[0-9a-f]{8}/src"
 HOST_DIRS = ("/usr/bin", "/usr/lib/x86_64-linux-gnu", "/usr/lib/python3/dist-packages")
-LUNCH_BUILD = 'set -e; source build/envsetup.sh >/dev/null; lunch "$1" $2 "$3"; exec build/soong/soong_ui.bash --make-mode "$4" target-files-package otatools'
+LUNCH_BUILD = 'set -e; jobs="$4"; source build/envsetup.sh >/dev/null; lunch "$1" $2 "$3"; shift 4; exec build/soong/soong_ui.bash --make-mode "$jobs" "$@"'
+ALLOWED_TARGETS = (
+    "target-files-package otatools",
+    "Updater sysconfig_awai_updater",
+    "AwaiAgentAccess privapp_allowlist_network.awai.agentaccess.xml hiddenapi_allowlist_network.awai.agentaccess.xml default-permissions_network.awai.agentaccess.xml",
+)
 def rel_ok(r):
     return isinstance(r, str) and re.fullmatch(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*", r) and not {".", ".."} & set(r.split("/"))
 def mnt(*args):
@@ -220,11 +227,15 @@ try:
         raise ValueError("product not allowlisted")
     if variant not in ("user", "userdebug") or not 1 <= jobs <= 64 or not re.fullmatch(r"out[a-z0-9_]{0,30}", a["outDirName"]):
         raise ValueError("variant, jobs or outDirName out of range")
+    targets_str = a.get("targets") or "target-files-package otatools"
+    if targets_str not in ALLOWED_TARGETS:
+        raise ValueError("targets not allowlisted: " + str(targets_str))
+    targets = targets_str.split()
     free = shutil.disk_usage(os.path.dirname(root)).free
     if free < int(a["minFreeGiB"]) * 2**30:
         raise ValueError("only %d GiB free on the scratch disk" % (free >> 30))
-    upper, work, merged, home, empty = (os.path.join(root, d) for d in ("upper", "work", "source", "home", "empty"))
-    for d in (upper, work, merged, home, empty):
+    upper, work, merged, home, empty, tmp = (os.path.join(root, d) for d in ("upper", "work", "source", "home", "empty", "tmp"))
+    for d in (upper, work, merged, home, empty, tmp):
         os.makedirs(d)
     if a.get("mergedAt"):
         # The earlier build's out/ names its tree by absolute path: mount this tree there, inside the namespace only.
@@ -255,9 +266,9 @@ try:
                 if os.path.isdir(tools + d):
                     mnt("-t", "overlay", "overlay", "-o", "ro,lowerdir=%s%s:%s" % (tools, d, d), d)
         gad = __import__("pwd").getpwnam("gad")
-        for d in (root, upper, work, merged, home, empty, w):
+        for d in (root, upper, work, merged, home, empty, tmp, w):
             os.chown(d, gad.pw_uid, gad.pw_gid)
-    env = dict(PATH="/usr/bin:/bin", HOME=home, USER="gad", TARGET_PRODUCT=product, TARGET_BUILD_VARIANT=variant, OUT_DIR=a["outDirName"],
+    env = dict(PATH="/usr/bin:/bin", HOME=home, TMPDIR=tmp, USER="gad", TARGET_PRODUCT=product, TARGET_BUILD_VARIANT=variant, OUT_DIR=a["outDirName"],
                GOMAXPROCS="8", GOMEMLIMIT="24GiB", PYTHONDONTWRITEBYTECODE="1",
                GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0="*")
     if a.get("targetRelease"):
@@ -275,9 +286,9 @@ try:
     with open(log, "w") as lf:
         # As AWAI-4297 did: envsetup and lunch (Lineage's product setup) before Soong. The script is fixed; the
         # validated product, release, variant and job count are its positional arguments, never interpolated.
-        argv = ["bash", "-c", LUNCH_BUILD, "build", product, a.get("targetRelease") or "", variant, "-j%d" % jobs]
+        argv = ["bash", "-c", LUNCH_BUILD, "build", product, a.get("targetRelease") or "", variant, "-j%d" % jobs, *targets]
         if allow_any:
-            argv = [os.path.join(merged, "build/soong/soong_ui.bash"), "--make-mode", "-j%d" % jobs, "target-files-package", "otatools"]
+            argv = [os.path.join(merged, "build/soong/soong_ui.bash"), "--make-mode", "-j%d" % jobs, *targets]
         proc = subprocess.Popen(argv,
                                 cwd=merged, env=env, stdout=lf, stderr=subprocess.STDOUT, start_new_session=True, **as_gad)
         while proc.poll() is None:
@@ -292,14 +303,79 @@ try:
     rc = proc.returncode
     with open(log, "rb") as f:
         f.seek(max(0, os.path.getsize(log) - 2000)); tail = f.read().decode("utf-8", "replace")
-    out = {"ok": rc == 0 and not stopped, "soongRc": rc, "stoppedForSpace": stopped, "seconds": int(time.time() - started), "logTail": tail[-800:]}
-    found = sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/obj/PACKAGING/target_files_intermediates/" + product + "-target_files*.zip")), key=os.path.getmtime)
-    if rc == 0 and found:
-        tf = found[-1]
-        out.update({"targetFiles": os.path.relpath(tf, merged), "targetFilesSha256": sha256_file(tf), "targetFilesBytes": os.path.getsize(tf),
-                    "targetFilesWritten": os.path.exists(os.path.join(upper, os.path.relpath(tf, merged)))})
-    elif rc == 0:
-        out.update({"ok": False, "error": "no target-files zip"})
+    out = {"ok": rc == 0 and not stopped, "soongRc": rc, "stoppedForSpace": stopped, "seconds": int(time.time() - started), "targets": targets_str, "tmpDir": tmp, "logTail": tail[-800:]}
+    if rc == 0 and targets_str == "Updater sysconfig_awai_updater":
+        out_dir = os.path.join(root, "out")
+        os.makedirs(out_dir, exist_ok=True)
+        want = [
+            ("Updater-unsigned.apk", os.path.join(merged, a["outDirName"], "soong/.intermediates/packages/apps/Updater/app/Updater/android_common/Updater-unsigned.apk")),
+            ("Updater.apk", os.path.join(merged, a["outDirName"], "soong/.intermediates/packages/apps/Updater/app/Updater/android_common/Updater.apk")),
+        ]
+        for name, rel in (
+            ("Updater.xml", "target/product/*/system/system_ext/etc/permissions/Updater.xml"),
+            ("sysconfig_awai_updater.xml", "target/product/*/system/system_ext/etc/sysconfig/sysconfig_awai_updater.xml"),
+            ("default-permissions_org.lineageos.updater.xml", "target/product/*/system/system_ext/etc/default-permissions/default-permissions_org.lineageos.updater.xml"),
+        ):
+            matches = sorted(glob.glob(os.path.join(merged, a["outDirName"], rel)))
+            want.append((name, matches[-1] if matches else os.path.join(merged, a["outDirName"], rel)))
+        artifacts = {}
+        missing = []
+        gad = None if allow_any else __import__("pwd").getpwnam("gad")
+        for name, src_path in want:
+            if not os.path.isfile(src_path):
+                missing.append(name)
+                continue
+            dst_path = os.path.join(out_dir, name)
+            shutil.copyfile(src_path, dst_path)
+            os.chmod(dst_path, 0o644)
+            if gad:
+                os.chown(dst_path, gad.pw_uid, gad.pw_gid)
+            artifacts[name] = {"path": dst_path, "sha256": sha256_file(dst_path), "bytes": os.path.getsize(dst_path)}
+        if gad:
+            os.chown(out_dir, gad.pw_uid, gad.pw_gid)
+        out["artifacts"] = artifacts
+        if missing:
+            out.update({"ok": False, "error": "missing built Updater artifacts: " + ", ".join(missing)})
+    elif rc == 0 and targets_str == "AwaiAgentAccess privapp_allowlist_network.awai.agentaccess.xml hiddenapi_allowlist_network.awai.agentaccess.xml default-permissions_network.awai.agentaccess.xml":
+        out_dir = os.path.join(root, "out")
+        os.makedirs(out_dir, exist_ok=True)
+        want = [
+            ("AwaiAgentAccess-unsigned.apk", os.path.join(merged, a["outDirName"], "soong/.intermediates/packages/apps/AwaiAgentAccess/AwaiAgentAccess/android_common/AwaiAgentAccess-unsigned.apk")),
+            ("AwaiAgentAccess.apk", os.path.join(merged, a["outDirName"], "soong/.intermediates/packages/apps/AwaiAgentAccess/AwaiAgentAccess/android_common/AwaiAgentAccess.apk")),
+        ]
+        for name, rel in (
+            ("privapp_allowlist_network.awai.agentaccess.xml", "target/product/*/system/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml"),
+            ("hiddenapi_allowlist_network.awai.agentaccess.xml", "target/product/*/system/system_ext/etc/sysconfig/hiddenapi_allowlist_network.awai.agentaccess.xml"),
+            ("default-permissions_network.awai.agentaccess.xml", "target/product/*/system/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml"),
+        ):
+            matches = sorted(glob.glob(os.path.join(merged, a["outDirName"], rel)))
+            want.append((name, matches[-1] if matches else os.path.join(merged, a["outDirName"], rel)))
+        artifacts = {}
+        missing = []
+        gad = None if allow_any else __import__("pwd").getpwnam("gad")
+        for name, src_path in want:
+            if not os.path.isfile(src_path):
+                missing.append(name)
+                continue
+            dst_path = os.path.join(out_dir, name)
+            shutil.copyfile(src_path, dst_path)
+            os.chmod(dst_path, 0o644)
+            if gad:
+                os.chown(dst_path, gad.pw_uid, gad.pw_gid)
+            artifacts[name] = {"path": dst_path, "sha256": sha256_file(dst_path), "bytes": os.path.getsize(dst_path)}
+        if gad:
+            os.chown(out_dir, gad.pw_uid, gad.pw_gid)
+        out["artifacts"] = artifacts
+        if missing:
+            out.update({"ok": False, "error": "missing built AwaiAgentAccess artifacts: " + ", ".join(missing)})
+    else:
+        found = sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/obj/PACKAGING/target_files_intermediates/" + product + "-target_files*.zip")), key=os.path.getmtime)
+        if rc == 0 and found:
+            tf = found[-1]
+            out.update({"targetFiles": os.path.relpath(tf, merged), "targetFilesSha256": sha256_file(tf), "targetFilesBytes": os.path.getsize(tf),
+                        "targetFilesWritten": os.path.exists(os.path.join(upper, os.path.relpath(tf, merged)))})
+        elif rc == 0:
+            out.update({"ok": False, "error": "no target-files zip"})
     out["upperBytes"] = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(upper) for f in fs if os.path.isfile(os.path.join(r, f)))
     finish(out)
 except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
@@ -314,12 +390,16 @@ except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
  * that already has IMAGES/).
  */
 export const STAGE_TARGET_FILES_STEP = PRELUDE_PY + String.raw`
-ENTRY = r"(SYSTEM|SYSTEM_EXT|PRODUCT|VENDOR)/(app|priv-app)/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.apk"
-PROP_KEY = r"ro\.([a-z_]+\.)?build\.(version\.incremental|fingerprint|description|display\.id)"
+import stat
+ENTRY = r"(SYSTEM(?:/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)/(app|priv-app)/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.apk"
+ETC_ENTRY = r"(SYSTEM(?:/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)/etc/(permissions|sysconfig|default-permissions)/[A-Za-z0-9._-]+\.xml"
+PROP_KEY = r"ro\.([a-z_]+\.)?build\.(version\.incremental|fingerprint|description|display\.id|date\.utc)"
+PRESERVED_IMAGES = ("boot.img", "vendor_boot.img", "super_empty.img", "unsparse_super_empty.img")
 try:
-    prev = host_path(a["previousTargetFiles"], "previousTargetFiles")
-    if sha256_file(prev) != a["previousSha256"]:
-        raise ValueError("previous target-files digest mismatch")
+    has_zip = bool(a.get("previousTargetFiles"))
+    has_tree = bool(a.get("previousTree"))
+    if has_zip == has_tree:
+        raise ValueError("give exactly one of previousTargetFiles or previousTree")
     tree = host_path(a["tree"], "tree")
     if os.path.exists(tree):
         raise ValueError("tree already exists")
@@ -331,23 +411,110 @@ try:
             raise ValueError("invalid replacement " + str(r.get("entry")))
         if sha256_file(host_path(r["source"], "replacement source")) != r["sha256"]:
             raise ValueError("replacement digest mismatch: " + r["entry"])
-    with zipfile.ZipFile(prev) as z:
-        for name in z.namelist():
-            if name.startswith("/") or ".." in name.split("/"):
-                raise ValueError("unsafe entry in previous target-files: " + name)
-        kept = [n for n in z.namelist() if not n.startswith("IMAGES/")]
-        z.extractall(tree, members=kept)
-        images_dropped = len(z.namelist()) - len(kept)
+    etc_files = a.get("etcFiles", [])
+    for e in etc_files:
+        if not re.fullmatch(ETC_ENTRY, e["entry"]) or not re.fullmatch(r"[0-9a-f]{64}", e["sha256"]):
+            raise ValueError("invalid etcFile " + str(e.get("entry")))
+        if sha256_file(host_path(e["source"], "etcFile source")) != e["sha256"]:
+            raise ValueError("etcFile digest mismatch: " + e["entry"])
+    images_preserved = []
+    if has_tree:
+        prev_tree = host_path(a["previousTree"], "previousTree")
+        if not os.path.isdir(prev_tree) or not os.path.isfile(os.path.join(prev_tree, "META/misc_info.txt")):
+            raise ValueError("previousTree is not a target-files tree")
+        boot_img = os.path.join(prev_tree, "IMAGES/boot.img")
+        if not os.path.isfile(boot_img) or sha256_file(boot_img) != a["previousBootSha256"]:
+            raise ValueError("previousTree boot.img digest mismatch")
+        os.makedirs(tree)
+        for name in sorted(os.listdir(prev_tree)):
+            if name == "IMAGES":
+                continue
+            src_entry = os.path.join(prev_tree, name)
+            dst_entry = os.path.join(tree, name)
+            if os.path.islink(src_entry):
+                os.symlink(os.readlink(src_entry), dst_entry)
+            elif os.path.isdir(src_entry):
+                shutil.copytree(src_entry, dst_entry, symlinks=True)
+            else:
+                shutil.copy2(src_entry, dst_entry)
+        prev_images = os.path.join(prev_tree, "IMAGES")
+        images_dropped = 0
+        if os.path.isdir(prev_images):
+            dst_images = os.path.join(tree, "IMAGES")
+            os.makedirs(dst_images)
+            for name in sorted(os.listdir(prev_images)):
+                src_img = os.path.join(prev_images, name)
+                if name in PRESERVED_IMAGES and os.path.isfile(src_img):
+                    shutil.copy2(src_img, os.path.join(dst_images, name))
+                    images_preserved.append(name)
+                else:
+                    images_dropped += 1
+    else:
+        prev = host_path(a["previousTargetFiles"], "previousTargetFiles")
+        if sha256_file(prev) != a["previousSha256"]:
+            raise ValueError("previous target-files digest mismatch")
+        os.makedirs(tree)
+        images_dropped = 0
+        with zipfile.ZipFile(prev) as z:
+            for info in z.infolist():
+                name = info.filename
+                if name.startswith("/") or ".." in name.split("/"):
+                    raise ValueError("unsafe entry in previous target-files: " + name)
+                if name.startswith("IMAGES/"):
+                    images_dropped += 1
+                    continue
+                target = os.path.join(tree, name)
+                mode = info.external_attr >> 16
+                if stat.S_ISLNK(mode):
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                    if os.path.lexists(target):
+                        os.unlink(target)
+                    os.symlink(z.read(info).decode("utf-8"), target)
+                elif info.is_dir():
+                    os.makedirs(target, exist_ok=True)
+                else:
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                    with z.open(info) as src, open(target, "wb") as dst:
+                        shutil.copyfileobj(src, dst, 1 << 20)
+                    if mode & 0o777:
+                        os.chmod(target, mode & 0o777)
     replaced = []
     for r in reps:
         dst = os.path.join(tree, r["entry"])
         if not os.path.isfile(dst):
             raise ValueError("entry not in previous target-files: " + r["entry"])
         before = sha256_file(dst)
+        if os.path.islink(dst):
+            os.unlink(dst)
         shutil.copyfile(r["source"], dst)
         if sha256_file(dst) != r["sha256"]:
             raise ValueError("copy digest mismatch: " + r["entry"])
         replaced.append({"entry": r["entry"], "before": before, "after": r["sha256"]})
+    etc_installed = []
+    fs_config_path = os.path.join(tree, "META/filesystem_config.txt")
+    for e in etc_files:
+        dst = os.path.join(tree, e["entry"])
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        existed = os.path.lexists(dst)
+        before = sha256_file(dst) if os.path.isfile(dst) else None
+        if existed:
+            os.unlink(dst)
+        shutil.copyfile(e["source"], dst)
+        os.chmod(dst, 0o644)
+        if sha256_file(dst) != e["sha256"]:
+            raise ValueError("etcFile copy digest mismatch: " + e["entry"])
+        head, tail = e["entry"].split("/", 1)
+        fs_path = head.lower() + "/" + tail
+        added = False
+        if os.path.isfile(fs_config_path):
+            content = open(fs_config_path, encoding="utf-8").read()
+            if not any(line.startswith(fs_path + " ") for line in content.splitlines()):
+                if content and not content.endswith("\n"):
+                    content += "\n"
+                content += fs_path + " 0 0 644 capabilities=0x0\n"
+                open(fs_config_path, "w", encoding="utf-8").write(content)
+                added = True
+        etc_installed.append({"entry": e["entry"], "existed": existed, "before": before, "after": e["sha256"], "fsConfigAdded": added})
     incremental = None
     if a.get("incremental"):
         new = a["incremental"]
@@ -357,32 +524,102 @@ try:
                 old = line.strip().split("=", 1)[1]
         if not (old and old.isdigit() and new.isdigit() and int(new) > int(old)):
             raise ValueError("the new incremental must be a larger number than %s" % old)
+        prop_candidates = sorted(set(
+            glob.glob(os.path.join(tree, "*/build.prop"))
+            + glob.glob(os.path.join(tree, "*/etc/build.prop"))
+            + [os.path.join(tree, p) for p in (
+                "SYSTEM/product/etc/build.prop",
+                "SYSTEM/system_ext/etc/build.prop",
+                "VENDOR/odm/etc/build.prop",
+                "VENDOR/odm_dlkm/etc/build.prop",
+            ) if os.path.isfile(os.path.join(tree, p))]
+        ))
         changed = []
-        for prop in sorted(glob.glob(os.path.join(tree, "*/build.prop")) + glob.glob(os.path.join(tree, "*/etc/build.prop"))):
+        for prop in prop_candidates:
             lines = open(prop, encoding="utf-8").read().split("\n")
             out = [l.replace(old, new) if re.match(PROP_KEY + "=", l) else l for l in lines]
             if out != lines:
                 open(prop, "w", encoding="utf-8").write("\n".join(out)); changed.append(os.path.relpath(prop, tree))
+        misc = os.path.join(tree, "META/misc_info.txt")
+        if os.path.isfile(misc):
+            m_lines = open(misc, encoding="utf-8").read().split("\n")
+            avb_keys = {"avb_%s_add_hashtree_footer_args" % p for p in ("system", "system_dlkm", "vendor", "vendor_dlkm")}
+            m_out = []
+            for l in m_lines:
+                if "=" in l:
+                    k, v = l.split("=", 1)
+                    if k in avb_keys:
+                        l = k + "=" + v.replace("/%s:user/release-keys" % old, "/%s:user/release-keys" % new)
+                m_out.append(l)
+            if m_out != m_lines:
+                open(misc, "w", encoding="utf-8").write("\n".join(m_out))
+        for derived in ("META/care_map.pb", "META/vbmeta_digest.txt"):
+            dp = os.path.join(tree, derived)
+            if os.path.lexists(dp):
+                os.unlink(dp)
         incremental = {"from": old, "to": new, "propFiles": changed}
-    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "imagesDropped": images_dropped, "replaced": replaced, "incremental": incremental})
+    symlinks = 0
+    for root, dirs, files in os.walk(tree, followlinks=False):
+        for n in dirs + files:
+            p = os.path.join(root, n)
+            if os.path.islink(p):
+                symlinks += 1
+    if not allow_any:
+        gad = __import__("pwd").getpwnam("gad")
+        os.lchown(tree, gad.pw_uid, gad.pw_gid)
+        os.chmod(tree, os.lstat(tree).st_mode | 0o700)
+        for root, dirs, files in os.walk(tree, followlinks=False):
+            for n in dirs:
+                p = os.path.join(root, n)
+                os.lchown(p, gad.pw_uid, gad.pw_gid)
+                if not os.path.islink(p):
+                    os.chmod(p, (os.lstat(p).st_mode & 0o7777) | 0o700)
+            for n in files:
+                p = os.path.join(root, n)
+                os.lchown(p, gad.pw_uid, gad.pw_gid)
+                if not os.path.islink(p):
+                    os.chmod(p, (os.lstat(p).st_mode & 0o7777) | 0o600)
+    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "symlinks": symlinks, "imagesPreserved": images_preserved, "imagesDropped": images_dropped, "replaced": replaced, "etcInstalled": etc_installed, "incremental": incremental})
 except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
 
-/** Packs a target-files tree into a zip (sorted, fixed timestamps; images stored), through a .partial file. */
+/** Packs a target-files tree into a zip (sorted, fixed timestamps; images stored; symlinks and empty dirs preserved), through a .partial file. */
 const PACK_TREE_PY = String.raw`
 def pack_tree(tree, out_zip):
+    import stat
     tmp = out_zip + ".partial"
     with zipfile.ZipFile(tmp, "w", allowZip64=True) as z:
-        for root, dirs, files in os.walk(tree):
+        for root, dirs, files in os.walk(tree, followlinks=False):
             dirs.sort()
-            for name in sorted(files):
+            files.sort()
+            rel_root = os.path.relpath(root, tree)
+            if rel_root != "." and not dirs and not files:
+                info = zipfile.ZipInfo(rel_root + "/", date_time=(2009, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_STORED
+                info.external_attr = (stat.S_IFDIR | (os.lstat(root).st_mode & 0o777)) << 16
+                z.writestr(info, b"")
+            for name in list(dirs):
+                full = os.path.join(root, name)
+                if os.path.islink(full):
+                    rel = os.path.relpath(full, tree)
+                    info = zipfile.ZipInfo(rel, date_time=(2009, 1, 1, 0, 0, 0))
+                    info.compress_type = zipfile.ZIP_STORED
+                    info.external_attr = (stat.S_IFLNK | 0o777) << 16
+                    z.writestr(info, os.readlink(full).encode("utf-8"))
+                    dirs.remove(name)
+            for name in files:
                 full = os.path.join(root, name); rel = os.path.relpath(full, tree)
                 info = zipfile.ZipInfo(rel, date_time=(2009, 1, 1, 0, 0, 0))
-                info.compress_type = zipfile.ZIP_STORED if rel.startswith("IMAGES/") else zipfile.ZIP_DEFLATED
-                info.external_attr = (os.stat(full).st_mode & 0xFFFF) << 16
-                with open(full, "rb") as src, z.open(info, "w", force_zip64=True) as dst:
-                    shutil.copyfileobj(src, dst, 1 << 20)
+                if os.path.islink(full):
+                    info.compress_type = zipfile.ZIP_STORED
+                    info.external_attr = (stat.S_IFLNK | 0o777) << 16
+                    z.writestr(info, os.readlink(full).encode("utf-8"))
+                else:
+                    info.compress_type = zipfile.ZIP_STORED if rel.startswith("IMAGES/") else zipfile.ZIP_DEFLATED
+                    info.external_attr = (os.lstat(full).st_mode & 0xFFFF) << 16
+                    with open(full, "rb") as src, z.open(info, "w", force_zip64=True) as dst:
+                        shutil.copyfileobj(src, dst, 1 << 20)
     os.replace(tmp, out_zip)
 def avb_blocks(data):
     """(header, auxiliary block, hash offset, signature offset, rollback index) of a SHA256_RSA4096 vbmeta image."""
@@ -439,7 +676,9 @@ try:
     out_zip = host_path(a["outZip"], "outZip")
     if os.path.exists(out_zip):
         raise ValueError("outZip already exists")
-    env = dict(os.environ, PATH=os.path.join(otatools, "bin") + ":" + os.environ.get("PATH", "/usr/bin:/bin"))
+    tmp_dir = os.path.join(os.path.dirname(out_zip), ".add-img-tmp-" + os.path.basename(w))
+    os.makedirs(tmp_dir, exist_ok=True)
+    env = dict(os.environ, PATH=os.path.join(otatools, "bin") + ":" + os.environ.get("PATH", "/usr/bin:/bin"), TMPDIR=tmp_dir)
     misc = os.path.join(tree, "META/misc_info.txt")
     original = open(misc).read()
     avb_lines = [l for l in original.split("\n") if l.startswith("avb_") and ("key_path" in l or l.startswith("avb_vbmeta_args"))]
@@ -454,13 +693,29 @@ try:
         open(pub, "w").write(pem)
         open(helper, "w").write(PLACEHOLDER_SIGNER); os.chmod(helper, 0o755)
         rehearsal_misc_info(misc, original, pub, helper, int(a["rollbackIndex"]))
+    images_dir = os.path.join(tree, "IMAGES")
+    add_missing = os.path.isdir(images_dir)
+    preserved = {}
+    if add_missing:
+        stale = [n for n in ("system.img", "system_dlkm.img", "vendor.img", "vendor_dlkm.img", "vbmeta.img") if os.path.exists(os.path.join(images_dir, n))]
+        if stale:
+            raise ValueError("IMAGES/ already contains generated images: " + ", ".join(stale))
+        for n in ("boot.img", "vendor_boot.img"):
+            p = os.path.join(images_dir, n)
+            if os.path.isfile(p):
+                preserved[n] = sha256_file(p)
     try:
-        rc, tail = logged([tool, tree], os.path.join(w, "add_img.log"), env=env)
+        cmd = [tool, "--add_missing", tree] if add_missing else [tool, tree]
+        rc, tail = logged(cmd, os.path.join(w, "add_img.log"), env=env)
     finally:
         if rehearsal:
             open(misc, "w").write(original)
+        shutil.rmtree(tmp_dir, ignore_errors=True)
     if rc:
         finish({"ok": False, "error": "add_img_to_target_files exited %d" % rc, "logTail": tail, "avbMiscInfo": avb_lines})
+    for n, want in preserved.items():
+        if sha256_file(os.path.join(images_dir, n)) != want:
+            raise ValueError("preserved image changed during add_img_to_target_files: " + n)
     images = {os.path.basename(p): sha256_file(p) for p in sorted(glob.glob(os.path.join(tree, "IMAGES/*.img")))}
     if rehearsal:
         data = open(os.path.join(tree, "IMAGES/vbmeta.img"), "rb").read()
@@ -665,6 +920,8 @@ try:
     for flag in ("otaLayout", "standardApps", "updateInstaller", "protectedBoot"):
         if a.get(flag):
             argv.append("--" + re.sub(r"([A-Z])", lambda m: "-" + m.group(1).lower(), flag))
+    if a["mode"] == "stage" and a.get("otaLayout") and not a.get("updaterFeed"):
+        raise ValueError("otaLayout stage requires updaterFeed")
     if a.get("updaterFeed"):
         if not a["updaterFeed"].startswith("https://ota.awai.network/v1/pc/pilot/"):
             raise ValueError("only the pilot feed")
@@ -758,7 +1015,7 @@ export const FLEET_BUILD_ACTIONS: Record<string, BuildActionSpec> = {
   "create-persistence-images": fleetAction("create-persistence-images", "image", "state-changing", ["sourceDir", "outDir"], ["userdataBytes", "metadataBytes", "cacheBytes", "minFreeKb"], ["persistence/create-images.sh (retired, AWAI-4377)"]),
   "gbl-build": fleetAction("gbl-build", "image", "state-changing", ["efiRev"], ["profile", "profileSha256"], ["bazel product build of the GBL (typed in a shell on gad)"], "required"),
   "ab-packaging-check": fleetAction("ab-packaging-check", "boot-check", "read-only", ["profile", "check"], ["lineageRoot", "hardwareRoot", "out", "sharedPersistHeader"], ["ab/check-*.sh (retired, AWAI-4377)"]),
-  "qemu-boot-check": fleetAction("vm-boot-test", "boot-check", "read-only", ["raw"], ["cert", "sequence", "label", "secs", "swapArtifact"], ["qemu-system-x86_64 boots of a disk copy (typed in a shell on gad)"], "optional"),
+  "qemu-boot-check": fleetAction("vm-boot-test", "boot-check", "read-only", ["raw"], ["cert", "sequence", "label", "secs", "swapArtifact", "targetFiles", "targetSha256", "vbmeta", "vbmetaSha256", "scratch"], ["qemu-system-x86_64 boots of a disk copy (typed in a shell on gad)"], "optional"),
   "installer-vm-check": fleetAction("vm-installer-test", "boot-check", "read-only", ["installerRev"], ["iso", "overlay", "actions", "compare", "secs", "size", "vga"], ["installer/tests/vm/qmp.py and cmp.py (run by hand)"]),
   "live-iso-check": fleetAction("vm-live-iso-check", "boot-check", "read-only", ["dir"], ["gpu", "secs"], ["QEMU live ISO boot (typed in a shell on gad)"]),
   "misc-recovery-vm-check": fleetAction("vm-misc-recovery-test", "boot-check", "read-only", [], ["minFreeGb"], ["lab/misc-recovery VM rehearsal (typed in a shell on gad)"]),
@@ -775,7 +1032,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       mode: { re: /^(stage|check|unstage)$/, required: true },
       otaLayout: flag("A/B OTA layout"), standardApps: flag("standard apps"), updateInstaller: flag("update installer"),
       protectedBoot: flag("protected boot"),
-      updaterFeed: { re: /^https:\/\/ota\.awai\.network\/v1\/pc\/pilot\/[A-Za-z0-9._/-]*$/, doc: "pilot feed only" },
+      updaterFeed: { re: /^https:\/\/ota\.awai\.network\/v1\/pc\/pilot\/(?:[A-Za-z0-9._/-]|\{(?:device|type|incr)\})+$/, doc: "pilot feed only ({device}, {type}, {incr} placeholders allowed)" },
       pcFirmware: host("Linux firmware source", false), gpuPciPath: { re: /^\/devices\/pci[0-9a-f:./]+$/ },
     },
     impl: {
@@ -815,6 +1072,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
       targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
+      targets: { re: /^(target-files-package otatools|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\.awai\.agentaccess\.xml hiddenapi_allowlist_network\.awai\.agentaccess\.xml default-permissions_network\.awai\.agentaccess\.xml)$/, default: "target-files-package otatools", doc: "allowlisted Soong targets" },
       minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
     },
     impl: {
@@ -823,7 +1081,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
         lowerSource: p.lowerSource, lowerLayers: split(p.lowerLayers), layerRoot: p.layerRoot, hide: split(p.hide),
         binds: split(p.binds).map((b) => ({ target: b.slice(0, b.indexOf("=")), source: b.slice(b.indexOf("=") + 1) })),
         hostTools: p.hostTools, mergedAt: p.mergedAt, soongNinja: truthy(p.soongNinja), ccache: truthy(p.ccache), product: p.product, variant: p.variant, jobs: Number(p.jobs), targetRelease: p.targetRelease,
-        outDirName: p.outDirName, minFreeGiB: Number(p.minFreeGiB), stopBelowGiB: Number(p.stopBelowGiB),
+        outDirName: p.outDirName, targets: p.targets, minFreeGiB: Number(p.minFreeGiB), stopBelowGiB: Number(p.stopBelowGiB),
       }),
     },
     replaces: ["build_full.py / build_updater139.py (AWAI-4297 root overlay builds on gad, run by hand)"],
@@ -831,14 +1089,21 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
   "stage-target-files": {
     effect: "state-changing", stage: "target-files",
     params: {
-      previousTargetFiles: host("the previous RC's unsigned target-files zip"), previousSha256: digest("its SHA-256"),
+      previousTargetFiles: host("the previous RC's unsigned target-files zip", false), previousSha256: digest("its SHA-256", false),
+      previousTree: host("the previous RC's extracted target-files tree on disk (preserves symlinks and boot images)", false),
+      previousBootSha256: digest("previousTree IMAGES/boot.img SHA-256", false),
       tree: host("new staging tree (must not exist)"),
       replacements: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"PRODUCT/app/X/X.apk","source":"/home/gad/...","sha256":"..."}]' },
+      etcFiles: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/system_ext/etc/default-permissions/X.xml","source":"/home/gad/...","sha256":"..."}]' },
       incremental: { re: /^[0-9]{1,12}$/, doc: "new ro.build.version.incremental (larger than the previous)" },
     },
     impl: {
-      kind: "hosted", step: STAGE_TARGET_FILES_STEP, user: "gad", timeoutMs: 2 * 3600_000,
-      input: (p) => ({ previousTargetFiles: p.previousTargetFiles, previousSha256: p.previousSha256, tree: p.tree, replacements: JSON.parse(p.replacements), incremental: p.incremental }),
+      kind: "hosted", step: STAGE_TARGET_FILES_STEP, user: "root", timeoutMs: 2 * 3600_000,
+      input: (p) => ({
+        previousTargetFiles: p.previousTargetFiles, previousSha256: p.previousSha256,
+        previousTree: p.previousTree, previousBootSha256: p.previousBootSha256,
+        tree: p.tree, replacements: JSON.parse(p.replacements), etcFiles: JSON.parse(p.etcFiles), incremental: p.incremental,
+      }),
     },
     replaces: ["stage1NN.py (per-RC scratch scripts on gad, RC 129-140)"],
   },
@@ -1122,6 +1387,17 @@ export function checkParams(specs: Record<string, ParamSpec>, given: Params): { 
       }
     } catch { reasons.push("invalid-param:replacements"); }
   }
+  if (params.etcFiles) {
+    try {
+      const files = JSON.parse(params.etcFiles) as Array<Record<string, string>>;
+      if (!Array.isArray(files) || files.length > 32) reasons.push("invalid-param:etcFiles");
+      else for (const e of files) {
+        if (!e || !ETC_ENTRY.test(String(e.entry)) || !RE.hostPath.test(String(e.source)) || !RE.sha256.test(String(e.sha256)) || FORBIDDEN_VALUE.test(String(e.source))) {
+          reasons.push("invalid-param:etcFiles"); break;
+        }
+      }
+    } catch { reasons.push("invalid-param:etcFiles"); }
+  }
   return { params, reasons };
 }
 
@@ -1159,6 +1435,17 @@ export function validateBuildAction(action: string, runId: string, given: Params
   const spec = BUILD_ACTIONS[action];
   if (!spec) return { decision: "fail-closed-block", reasons: [`unknown-action:${action}`], receipt: "", params: {}, implementationSha256: {} };
   const { params, reasons } = checkParams(spec.params, given);
+  if (action === "stage-build-candidate" && params.mode === "stage" && params.otaLayout === "true" && !params.updaterFeed) {
+    reasons.push("ota-layout-stage-needs-updaterFeed");
+  }
+  if (action === "stage-target-files") {
+    const hasZip = Boolean(params.previousTargetFiles || params.previousSha256);
+    const hasTree = Boolean(params.previousTree || params.previousBootSha256);
+    if (hasZip && hasTree) reasons.push("give-only-one-of-previousTargetFiles-or-previousTree");
+    else if (hasZip && (!params.previousTargetFiles || !params.previousSha256)) reasons.push("previousTargetFiles-needs-previousSha256");
+    else if (hasTree && (!params.previousTree || !params.previousBootSha256)) reasons.push("previousTree-needs-previousBootSha256");
+    else if (!hasZip && !hasTree) reasons.push("missing-previousTargetFiles-or-previousTree");
+  }
   if (action === "add-img-to-target-files") {
     const rehearsal = params.vbmeta === "rehearsal-placeholder";
     if (rehearsal && (!params.rollbackIndex || !params.vbmetaOut)) reasons.push("rehearsal-placeholder-needs-rollbackIndex-and-vbmetaOut");

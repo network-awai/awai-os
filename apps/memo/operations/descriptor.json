@@ -1,0 +1,1129 @@
+{
+  "schema": "awai.app.operations.v1",
+  "appId": "network.awai.memo",
+  "packageId": "network.awai.memo",
+  "app": {
+    "appId": "network.awai.memo",
+    "title": "Memo",
+    "version": "0.1.0",
+    "description": "Memo is a local notes app. Its operations stay on this device and writes ask for operation-specific consent."
+  },
+  "screen": {
+    "id": "app",
+    "title": "Memo",
+    "resourceUri": "ui://network.awai.memo/app",
+    "mimeType": "text/html;profile=mcp-app",
+    "displayModes": [
+      "inline",
+      "fullscreen"
+    ],
+    "connectDomains": [],
+    "source": "ui/src/App.tsx",
+    "screenSource": "ui/src/MemoScreen.tsx",
+    "sameAsAppBody": true
+  },
+  "operationsModule": "operations/memo.mts",
+  "bridgeRegistration": {
+    "schema": "itonami.mcp-app.apps.v1",
+    "file": "packages/itonami-mcp-app/apps.json",
+    "registry": "packages/itonami-mcp-app/apps.json",
+    "entry": {
+      "appId": "network.awai.memo",
+      "prefix": "memo",
+      "operations": "../../apps/memo/operations/memo.mts"
+    }
+  },
+  "operations": [
+    {
+      "name": "list_note",
+      "title": "Note を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "Note",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_checklist",
+      "title": "Checklist を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "Checklist",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_checklistitem",
+      "title": "ChecklistItem を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "ChecklistItem",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_label",
+      "title": "Label を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "Label",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_noteshare",
+      "title": "NoteShare を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "NoteShare",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_reminder",
+      "title": "Reminder を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "Reminder",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_note",
+      "title": "Create Note",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "create-note",
+      "input": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "isPinned": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "noteId": {
+            "type": "string"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "ownerActorId": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "color",
+          "createdAt",
+          "egressPermitted",
+          "executionMode",
+          "governanceStatus",
+          "kind",
+          "noteId",
+          "validationDigest"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_note",
+      "title": "Update Note",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "update-note",
+      "input": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "isPinned": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "noteId": {
+            "type": "string"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "ownerActorId": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "color",
+          "createdAt",
+          "egressPermitted",
+          "executionMode",
+          "governanceStatus",
+          "kind",
+          "noteId",
+          "validationDigest"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "archive_note",
+      "title": "Archive Note",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "archive-note",
+      "input": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "isPinned": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "noteId": {
+            "type": "string"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "ownerActorId": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "color",
+          "createdAt",
+          "egressPermitted",
+          "executionMode",
+          "governanceStatus",
+          "kind",
+          "noteId",
+          "validationDigest"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "share_note",
+      "title": "Share Note",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": true,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "share-note",
+      "input": {
+        "type": "object",
+        "properties": {
+          "audience": {
+            "type": "string"
+          },
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "granteePersonId": {
+            "type": "string"
+          },
+          "noteId": {
+            "type": "string"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "shareId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "audience",
+          "createdAt",
+          "egressPermitted",
+          "executionMode",
+          "governanceStatus",
+          "granteePersonId",
+          "noteId",
+          "shareId",
+          "validationDigest"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_reminder",
+      "title": "Set Reminder",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "set-reminder",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "noteId": {
+            "type": "string"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "recurrence": {
+            "type": "string"
+          },
+          "reminderId": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "triggerAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          },
+          "yoteiEventId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "egressPermitted",
+          "executionMode",
+          "governanceStatus",
+          "noteId",
+          "reminderId",
+          "triggerAt",
+          "validationDigest",
+          "yoteiEventId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pin_note",
+      "title": "Pin Note",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "pin-note",
+      "input": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "isPinned": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "noteId": {
+            "type": "string"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "ownerActorId": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "color",
+          "createdAt",
+          "egressPermitted",
+          "executionMode",
+          "governanceStatus",
+          "kind",
+          "noteId",
+          "validationDigest"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "screenTools": [
+    {
+      "name": "get_state",
+      "title": "Memo の画面が状態を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "screen": "app"
+    },
+    {
+      "name": "put_state",
+      "title": "Memo の画面が状態を保存する",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "screen": "app"
+    }
+  ],
+  "mcpTools": [
+    {
+      "toolName": "memo_list_note",
+      "operationId": "list_note",
+      "sourceKind": "object",
+      "sourceApiName": "Note",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.memo/app",
+      "screenId": "app",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/memo.mts"
+    },
+    {
+      "toolName": "memo_list_checklist",
+      "operationId": "list_checklist",
+      "sourceKind": "object",
+      "sourceApiName": "Checklist",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.memo/app",
+      "screenId": "app",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/memo.mts"
+    },
+    {
+      "toolName": "memo_list_checklistitem",
+      "operationId": "list_checklistitem",
+      "sourceKind": "object",
+      "sourceApiName": "ChecklistItem",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.memo/app",
+      "screenId": "app",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/memo.mts"
+    },
+    {
+      "toolName": "memo_list_label",
+      "operationId": "list_label",
+      "sourceKind": "object",
+      "sourceApiName": "Label",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.memo/app",
+      "screenId": "app",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/memo.mts"
+    },
+    {
+      "toolName": "memo_list_noteshare",
+      "operationId": "list_noteshare",
+      "sourceKind": "object",
+      "sourceApiName": "NoteShare",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.memo/app",
+      "screenId": "app",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/memo.mts"
+    },
+    {
+      "toolName": "memo_list_reminder",
+      "operationId": "list_reminder",
+      "sourceKind": "object",
+      "sourceApiName": "Reminder",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.memo/app",
+      "screenId": "app",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/memo.mts"
+    },
+    {
+      "toolName": "memo_create_note",
+      "operationId": "create_note",
+      "sourceKind": "action",
+      "sourceApiName": "create-note",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.memo/app",
+      "screenId": "app",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/memo.mts"
+    },
+    {
+      "toolName": "memo_update_note",
+      "operationId": "update_note",
+      "sourceKind": "action",
+      "sourceApiName": "update-note",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.memo/app",
+      "screenId": "app",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/memo.mts"
+    },
+    {
+      "toolName": "memo_archive_note",
+      "operationId": "archive_note",
+      "sourceKind": "action",
+      "sourceApiName": "archive-note",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.memo/app",
+      "screenId": "app",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/memo.mts"
+    },
+    {
+      "toolName": "memo_share_note",
+      "operationId": "share_note",
+      "sourceKind": "action",
+      "sourceApiName": "share-note",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": true,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.memo/app",
+      "screenId": "app",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/memo.mts"
+    },
+    {
+      "toolName": "memo_set_reminder",
+      "operationId": "set_reminder",
+      "sourceKind": "action",
+      "sourceApiName": "set-reminder",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.memo/app",
+      "screenId": "app",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/memo.mts"
+    },
+    {
+      "toolName": "memo_pin_note",
+      "operationId": "pin_note",
+      "sourceKind": "action",
+      "sourceApiName": "pin-note",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.memo/app",
+      "screenId": "app",
+      "mappingStatus": "implemented",
+      "evidencePath": "operations/memo.mts"
+    }
+  ],
+  "agUiMappings": [
+    {
+      "operationId": "list_note",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "Note",
+      "sourceKind": "object",
+      "sourceApiName": "Note",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_checklist",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "Checklist",
+      "sourceKind": "object",
+      "sourceApiName": "Checklist",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_checklistitem",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "ChecklistItem",
+      "sourceKind": "object",
+      "sourceApiName": "ChecklistItem",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_label",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "Label",
+      "sourceKind": "object",
+      "sourceApiName": "Label",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_noteshare",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "NoteShare",
+      "sourceKind": "object",
+      "sourceApiName": "NoteShare",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_reminder",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "Reminder",
+      "sourceKind": "object",
+      "sourceApiName": "Reminder",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_note",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "create-note",
+      "sourceKind": "action",
+      "sourceApiName": "create-note",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "update_note",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "update-note",
+      "sourceKind": "action",
+      "sourceApiName": "update-note",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "archive_note",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "archive-note",
+      "sourceKind": "action",
+      "sourceApiName": "archive-note",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "share_note",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "share-note",
+      "sourceKind": "action",
+      "sourceApiName": "share-note",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "set_reminder",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "set-reminder",
+      "sourceKind": "action",
+      "sourceApiName": "set-reminder",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "pin_note",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "pin-note",
+      "sourceKind": "action",
+      "sourceApiName": "pin-note",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    }
+  ],
+  "a2UiMappings": [
+    {
+      "operationId": "list_note",
+      "surfaceId": "memo-note",
+      "componentType": "List",
+      "dataField": "Note",
+      "sourceKind": "object",
+      "sourceApiName": "Note",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_checklist",
+      "surfaceId": "memo-checklist",
+      "componentType": "List",
+      "dataField": "Checklist",
+      "sourceKind": "object",
+      "sourceApiName": "Checklist",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_checklistitem",
+      "surfaceId": "memo-checklistitem",
+      "componentType": "List",
+      "dataField": "ChecklistItem",
+      "sourceKind": "object",
+      "sourceApiName": "ChecklistItem",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_label",
+      "surfaceId": "memo-label",
+      "componentType": "List",
+      "dataField": "Label",
+      "sourceKind": "object",
+      "sourceApiName": "Label",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_noteshare",
+      "surfaceId": "memo-noteshare",
+      "componentType": "List",
+      "dataField": "NoteShare",
+      "sourceKind": "object",
+      "sourceApiName": "NoteShare",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_reminder",
+      "surfaceId": "memo-reminder",
+      "componentType": "List",
+      "dataField": "Reminder",
+      "sourceKind": "object",
+      "sourceApiName": "Reminder",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_note",
+      "surfaceId": "memo-actions",
+      "componentType": "Button",
+      "dataField": "create_note",
+      "actionName": "create-note",
+      "sourceKind": "action",
+      "sourceApiName": "create-note",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "update_note",
+      "surfaceId": "memo-actions",
+      "componentType": "Button",
+      "dataField": "update_note",
+      "actionName": "update-note",
+      "sourceKind": "action",
+      "sourceApiName": "update-note",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "archive_note",
+      "surfaceId": "memo-actions",
+      "componentType": "Button",
+      "dataField": "archive_note",
+      "actionName": "archive-note",
+      "sourceKind": "action",
+      "sourceApiName": "archive-note",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "share_note",
+      "surfaceId": "memo-actions",
+      "componentType": "Button",
+      "dataField": "share_note",
+      "actionName": "share-note",
+      "sourceKind": "action",
+      "sourceApiName": "share-note",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "set_reminder",
+      "surfaceId": "memo-actions",
+      "componentType": "Button",
+      "dataField": "set_reminder",
+      "actionName": "set-reminder",
+      "sourceKind": "action",
+      "sourceApiName": "set-reminder",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "pin_note",
+      "surfaceId": "memo-actions",
+      "componentType": "Button",
+      "dataField": "pin_note",
+      "actionName": "pin-note",
+      "sourceKind": "action",
+      "sourceApiName": "pin-note",
+      "mappingStatus": "implemented"
+    }
+  ],
+  "catalog": {
+    "source": "osdk/ontology.json",
+    "objects": [
+      "Note",
+      "Checklist",
+      "ChecklistItem",
+      "Label",
+      "NoteShare",
+      "Reminder"
+    ],
+    "actions": [
+      "create-note",
+      "update-note",
+      "archive-note",
+      "share-note",
+      "set-reminder",
+      "pin-note"
+    ],
+    "functions": [],
+    "toolCount": 12
+  }
+}

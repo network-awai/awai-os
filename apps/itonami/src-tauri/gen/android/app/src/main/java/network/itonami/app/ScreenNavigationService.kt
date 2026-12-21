@@ -1,9 +1,11 @@
 package network.itonami.app
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -19,16 +21,55 @@ import java.util.concurrent.Executor
 class ScreenNavigationService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private val mainExecutor = Executor { main.post(it) }
+    private var lastEscDownEventTimeMs = -1L
 
     override fun onServiceConnected() {
         connected = this
+        lastEscDownEventTimeMs = -1L
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
 
+    /**
+     * AWAI-4477 / AWAI-4581: global Esc x2 safe stop trigger.
+     * Single Esc and all other keys always return false so foreground apps remain unaffected.
+     */
+    override fun onKeyEvent(event: KeyEvent?): Boolean {
+        if (event == null || event.action != KeyEvent.ACTION_DOWN) {
+            return false
+        }
+        if (event.keyCode != KeyEvent.KEYCODE_ESCAPE) {
+            lastEscDownEventTimeMs = -1L
+            return false
+        }
+        if (event.repeatCount > 0) {
+            return false
+        }
+        val now = event.eventTime
+        if (lastEscDownEventTimeMs >= 0L && now >= lastEscDownEventTimeMs
+            && now - lastEscDownEventTimeMs <= ESC_DOUBLE_TAP_WINDOW_MS
+        ) {
+            lastEscDownEventTimeMs = -1L
+            dispatchEscStop()
+            return false
+        }
+        lastEscDownEventTimeMs = now
+        return false
+    }
+
+    private fun dispatchEscStop() {
+        try {
+            val stopIntent = Intent(ACTION_ESC_X2_STOP).setPackage(AGENT_ACCESS_PACKAGE)
+            sendBroadcast(stopIntent)
+        } catch (_: Exception) {
+            // Best-effort fail-safe signal; never interrupt foreground input.
+        }
+    }
+
     override fun onDestroy() {
         if (connected === this) connected = null
+        lastEscDownEventTimeMs = -1L
         super.onDestroy()
     }
 
@@ -134,6 +175,9 @@ class ScreenNavigationService : AccessibilityService() {
 
     companion object {
         private const val PROBE_TIMEOUT_MS = 3000L
+        private const val ESC_DOUBLE_TAP_WINDOW_MS = 600L
+        private const val ACTION_ESC_X2_STOP = "network.awai.agentaccess.action.ESC_X2_STOP"
+        private const val AGENT_ACCESS_PACKAGE = "network.awai.agentaccess"
 
         // Accessed only on the Android main thread.
         private var connected: ScreenNavigationService? = null

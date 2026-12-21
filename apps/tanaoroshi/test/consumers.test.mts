@@ -20,6 +20,8 @@ test("the path rules: protected kinds come before caches, evidence before everyt
   assert.equal(classify("/home/gad/awai-desktop-e0b6e768/src/out").kind, "build");
   assert.equal(classify("/Users/a/github/wt/codex/task").kind, "worktree");
   assert.equal(classify("/Users/a/somewhere").kind, "other");
+  assert.equal(classify("/Volumes/Extreme SSD").kind, "other");
+  assert.equal(zoneOf({ kind: "worktree", path: "/Volumes/Extreme SSD/261201-development/worktrees/t", host: "mac" }), "workspace");
 });
 
 test("score: protected, live or unique work is 0; unknown work needs a look (30 at most); shipped and regenerable count", () => {

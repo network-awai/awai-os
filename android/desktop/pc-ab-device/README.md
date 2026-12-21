@@ -105,7 +105,14 @@ order: setup wizard 9 (Organizer's 6600H observation) > Awai Home 0 > Launcher3 
 ranking it remains a Store review/policy question, not a security boundary. Evidence, the
 Launcher3 fallback and the unrun checks are in
 [home-default-20261125.md](home-default-20261125.md). `Launcher3QuickStep` still comes from
-`build/make` `handheld_system_ext.mk:27`.
+`build/make` `handheld_system_ext.mk:27`. On upgraded units carrying a pre-patch
+`/data/system/users/0/roles.xml` (observed on `7735hs-609cbf` upgraded across `1796450132`→`1796450145`),
+`android.app.role.HOME` can retain `com.android.launcher3` while `MAIN/HOME` resolves
+`network.awai.home/.HomeActivity` (`isDefault=true`), because
+`RoleControllerServiceImpl.onGrantDefaultRoles()` does not overwrite an existing qualified holder
+and a boot-time role-holder override is intentionally rejected so user choice is preserved.
+Use the read-only `home-role` OSDK procedure to inspect both the resolved activity, role holder,
+all HOME candidates, and the installed `network.awai.home` path.
 
 ## Shipping debug lockdown (AWAI-3682)
 

@@ -260,6 +260,78 @@ ${completed ? "" : "BOOT_FAILURE=privileged permissions not in privileged permis
   const refused = await main(["run", "--operation", bare, "--approval", "x"], { writer: w, runner: () => { throw new Error("must not run"); }, gate: gate([]) });
   assert.equal((refused as { state: string }).state, "failed");
   assert.match((refused as { summary: string }).summary, /targetFiles/);
+
+  // Optional scratch param passes through and UPDATER_CRASH fails an android boot even if BOOT_COMPLETED=yes.
+  const withScratch = String(await main(["plan", "--kind", "vm-boot-test", "--issue", "AWAI-4296", ...params,
+    "--param", "scratch=/home/gad/github/workspaces/claude/x/scratch"], { writer: w }));
+  const crashOut = `COMPOSED target-files ${"a".repeat(64)} vbmeta ${"b".repeat(64)}
+== 1-android
+[1.4619] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.
+[1.5009] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd1b018
+GBL_STARTS=1
+BOOT_COMPLETED=yes
+BOOT_SECONDS=170
+UPDATER_CRASH=Process: org.lineageos.updater IllegalStateException: credential encrypted storage
+DIRECT_BOOT_CLUE=AwaiBootReport wrote report
+`;
+  const crashRun = await import("./fleet-ops.mts").then((m) => m.runOperation({
+    writer: w,
+    runner: (_program, input) => {
+      assert.equal((input.input as { scratch?: string }).scratch, "/home/gad/github/workspaces/claude/x/scratch");
+      return { ok: true, output: crashOut, log: "/home/gad/github/workspaces/claude/awai-fleet-ops/x.log" };
+    },
+    gate: gate([]),
+  }, withScratch, "vm only"));
+  assert.equal(crashRun.state, "failed");
+  const crashObs = w.journal.objects().get("BootObservation")?.get(`${withScratch}.boot1`);
+  assert.match(String(crashObs?.bootFailure), /org\.lineageos\.updater/);
+  const badScratch = String(await main(["plan", "--kind", "vm-boot-test", ...params, "--param", "scratch=/tmp/nope"], { writer: w }));
+  const badScratchRun = await main(["run", "--operation", badScratch, "--approval", "x"], { writer: w, runner: () => { throw new Error("must not run"); }, gate: gate([]) });
+  assert.equal((badScratchRun as { state: string }).state, "failed");
+  assert.match((badScratchRun as { summary: string }).summary, /param scratch/);
+});
+
+test("VM_STEP UPDATER_CRASH catches NUL-delimited logd crashes and ignores raw dex pools (AWAI-4296)", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const script = `
+import json, re, sys
+src = sys.stdin.read()
+ns = {"re": re}
+for name in ("UPDATER_CRASH", "UPDATER_HEALTH"):
+    m = re.search(rf"{name} = re\\.compile\\(([\\s\\S]*?)\\n\\)", src)
+    assert m, name
+    ns[name] = eval("re.compile(" + m.group(1) + ")", {"re": re})
+def clean(raw):
+    return " ".join(re.sub(r"[\\x00-\\x1f\\x7f-\\x9f]+", " ", raw[:300].decode("latin-1")).split())
+logd_crash = (
+    b"AndroidRuntime\\x00FATAL EXCEPTION: main\\x00"
+    b"Process: org.lineageos.updater, PID: 1644\\x00"
+    b"java.lang.RuntimeException: Unable to get provider androidx.startup.InitializationProvider: "
+    b"androidx.startup.StartupException: java.lang.IllegalStateException: Cannot initialize WorkManager in direct boot mode\\x00"
+)
+am_died = b"ActivityManager\\x00Process org.lineageos.updater (pid 1644) has died: fg  RCVR\\x00"
+dex_pool = (
+    b"\\x001Cannot initialize WorkManager in direct boot mode\\x00"
+    b"\\x1dandroidx.startup.StartupException\\x00"
+    b"\\x1cScheduled periodic check (policy=\\x00"
+    b"\\x12boot report: HTTP \\x00"
+)
+healthy_log = (
+    b"ActivityManager\\x00Start proc 1412:org.lineageos.updater/u0a88 for broadcast\\x00"
+    b"UpdatesCheckWorker\\x00Scheduled periodic check (policy=KEEP, interval=1d)\\x00"
+    b"AwaiBootReport\\x00boot report: HTTP 200\\x00"
+)
+assert ns["UPDATER_CRASH"].search(logd_crash), "missed logd crash"
+assert ns["UPDATER_CRASH"].search(am_died), "missed am died"
+assert not ns["UPDATER_CRASH"].search(dex_pool), "false positive crash on dex pool"
+assert not ns["UPDATER_CRASH"].search(healthy_log), "false positive crash on healthy log"
+assert not ns["UPDATER_HEALTH"].search(dex_pool), "false positive health on dex pool"
+hits = [clean(m.group(0)) for m in ns["UPDATER_HEALTH"].finditer(healthy_log)]
+assert len(hits) == 3, hits
+print("REGEX_OK")
+`;
+  const out = execFileSync("python3", ["-c", script], { input: VM_STEP, encoding: "utf8" });
+  assert.equal(out.trim(), "REGEX_OK");
 });
 
 test("the executor's state machine is the ontology's", () => {

@@ -13,6 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import network.awai.inference.broker.InferenceRequest;
+import network.awai.inference.broker.SignerPinConfig;
 
 /** Pure-JVM checks for the concrete host-side mailbox and local inference adapters. */
 public final class HostAdapterTest {
@@ -158,6 +160,141 @@ public final class HostAdapterTest {
         expectRefused("local adapter bounds tokens", new Runnable() { public void run() {
             local.infer("prompt", 257, "qwen3", "llama.cpp");
         }});
+
+        final String pin = repeat("a", 64);
+        final AtomicInteger generateCalls = new AtomicInteger();
+        final AtomicInteger bindCalls = new AtomicInteger();
+        final AtomicInteger closeCalls = new AtomicInteger();
+        final AtomicReference<String> seenConsent = new AtomicReference<String>();
+        final MurakumoBrokerBoundary.Client healthy = new MurakumoBrokerBoundary.Client() {
+            @Override public boolean isBrokerTrustedAndInstalled() { return true; }
+            @Override public boolean bind(long timeoutMillis) {
+                bindCalls.incrementAndGet(); return true;
+            }
+            @Override public String getBrokerStatusJson() {
+                return "{\"ok\":true,\"remote\":false,\"runtimeReachable\":true,\"activeSessionId\":\"session-1\"}";
+            }
+            @Override public String generateJson(InferenceRequest request) {
+                generateCalls.incrementAndGet();
+                seenConsent.set(request.getConsentId());
+                return "{\"ok\":true,\"remote\":false,\"text\":\"Three meetings.\",\"outputTokens\":4}";
+            }
+            @Override public void close() { closeCalls.incrementAndGet(); }
+        };
+        final AtomicInteger factoryCalls = new AtomicInteger();
+        final ProviderHostPorts.BrokerBoundary broker = MurakumoLocalInference.brokerBoundary(
+                SignerPinConfig.BuildProfile.RELEASE, pin,
+                new MurakumoBrokerBoundary.ClientFactory() {
+                    @Override public MurakumoBrokerBoundary.Client open(
+                            SignerPinConfig.BuildProfile profile, String expectedPin) {
+                        factoryCalls.incrementAndGet(); return healthy;
+                    }
+                });
+        final ProviderHostPorts.BrokerConsent consent = new ProviderHostPorts.BrokerConsent() {
+            @Override public ProviderHostPorts.BrokerConsentGrant request(String model) {
+                return new ProviderHostPorts.BrokerConsentGrant("consent-1", "session-1", model);
+            }
+        };
+        MurakumoLocalInference brokered = new MurakumoLocalInference(
+                MurakumoLocalInference.fromBroker(broker, consent));
+        ProviderHostPorts.InferenceResult viaBroker = brokered.infer(
+                "Summarise the week.", 16, "qwen3", "llama.cpp");
+        check("broker boundary makes one model call", generateCalls.get() == 1);
+        check("broker boundary binds once and carries explicit consent", bindCalls.get() == 1
+                && "consent-1".equals(seenConsent.get()));
+        check("broker boundary returns the local result", "Three meetings.".equals(viaBroker.text));
+        check("broker boundary closes after one call", closeCalls.get() == 1);
+
+        final AtomicInteger refusedCalls = new AtomicInteger();
+        MurakumoLocalInference missingConsent = new MurakumoLocalInference(
+                MurakumoLocalInference.fromBroker(broker, new ProviderHostPorts.BrokerConsent() {
+                    @Override public ProviderHostPorts.BrokerConsentGrant request(String model) {
+                        return null;
+                    }
+                }));
+        expectRefused("missing broker consent refuses before model call", new Runnable() {
+            public void run() { missingConsent.infer("prompt", 16, "qwen3", "llama.cpp"); }
+        });
+        check("missing consent made zero additional model calls", generateCalls.get() == 1);
+
+        final AtomicInteger staleCalls = new AtomicInteger();
+        final ProviderHostPorts.BrokerBoundary stale = MurakumoLocalInference.brokerBoundary(
+                SignerPinConfig.BuildProfile.RELEASE, pin,
+                new MurakumoBrokerBoundary.ClientFactory() {
+                    @Override public MurakumoBrokerBoundary.Client open(
+                            SignerPinConfig.BuildProfile profile, String expectedPin) {
+                        return new MurakumoBrokerBoundary.Client() {
+                            @Override public boolean isBrokerTrustedAndInstalled() { return true; }
+                            @Override public boolean bind(long timeoutMillis) { return true; }
+                            @Override public String getBrokerStatusJson() {
+                                return "{\"ok\":true,\"remote\":false,\"runtimeReachable\":true,\"activeSessionId\":\"new-session\"}";
+                            }
+                            @Override public String generateJson(InferenceRequest request) {
+                                staleCalls.incrementAndGet(); return null;
+                            }
+                            @Override public void close() { }
+                        };
+                    }
+                });
+        MurakumoLocalInference staleConsent = new MurakumoLocalInference(
+                MurakumoLocalInference.fromBroker(stale, new ProviderHostPorts.BrokerConsent() {
+                    @Override public ProviderHostPorts.BrokerConsentGrant request(String model) {
+                        return new ProviderHostPorts.BrokerConsentGrant("old-consent", "old-session", model);
+                    }
+                }));
+        expectRefused("stale broker session is refused before model call", new Runnable() {
+            public void run() { staleConsent.infer("prompt", 16, "qwen3", "llama.cpp"); }
+        });
+        check("stale session made zero model calls", staleCalls.get() == 0);
+
+        final AtomicInteger untrustedCalls = new AtomicInteger();
+        final ProviderHostPorts.BrokerBoundary untrusted = MurakumoLocalInference.brokerBoundary(
+                SignerPinConfig.BuildProfile.RELEASE, "",
+                new MurakumoBrokerBoundary.ClientFactory() {
+                    @Override public MurakumoBrokerBoundary.Client open(
+                            SignerPinConfig.BuildProfile profile, String expectedPin) {
+                        untrustedCalls.incrementAndGet(); return healthy;
+                    }
+                });
+        check("missing broker pin refuses before bind or model call", !untrusted.bind());
+        check("missing broker pin opens no client and makes zero model calls",
+                untrustedCalls.get() == 0 && generateCalls.get() == 1);
+
+        check("remote broker response is refused", MurakumoBrokerBoundary.readStatus(
+                "{\"ok\":true,\"remote\":true,\"runtimeReachable\":true,\"activeSessionId\":\"s\"}").available == false);
+        check("broker error maps to fixed code", "broker-consent-required".equals(
+                MurakumoBrokerBoundary.fixedBrokerError(
+                        "{\"ok\":false,\"error\":{\"code\":\"CONSENT_REQUIRED\"}}")));
+
+        final AtomicInteger wrongModelCalls = new AtomicInteger();
+        final ProviderHostPorts.BrokerBoundary wrongModel = MurakumoLocalInference.brokerBoundary(
+                SignerPinConfig.BuildProfile.RELEASE, pin,
+                new MurakumoBrokerBoundary.ClientFactory() {
+                    @Override public MurakumoBrokerBoundary.Client open(
+                            SignerPinConfig.BuildProfile profile, String expectedPin) {
+                        return new MurakumoBrokerBoundary.Client() {
+                            @Override public boolean isBrokerTrustedAndInstalled() { return true; }
+                            @Override public boolean bind(long timeoutMillis) { return true; }
+                            @Override public String getBrokerStatusJson() {
+                                return "{\"ok\":true,\"remote\":false,\"runtimeReachable\":true,\"activeSessionId\":\"session-1\"}";
+                            }
+                            @Override public String generateJson(InferenceRequest request) {
+                                wrongModelCalls.incrementAndGet(); return null;
+                            }
+                            @Override public void close() { }
+                        };
+                    }
+                });
+        MurakumoLocalInference mismatchedGrant = new MurakumoLocalInference(
+                MurakumoLocalInference.fromBroker(wrongModel, new ProviderHostPorts.BrokerConsent() {
+                    @Override public ProviderHostPorts.BrokerConsentGrant request(String model) {
+                        return new ProviderHostPorts.BrokerConsentGrant("consent-1", "session-1", "other-model");
+                    }
+                }));
+        expectRefused("consent grant for a different model is refused before model call", new Runnable() {
+            public void run() { mismatchedGrant.infer("prompt", 16, "qwen3", "llama.cpp"); }
+        });
+        check("model-mismatched consent made zero model calls", wrongModelCalls.get() == 0);
 
         expectRefused("closed transport refuses polling", new Runnable() { public void run() {
             failing.subscribe(ORIGIN, TOPIC, new ProviderHostPorts.MessageCallback() {
