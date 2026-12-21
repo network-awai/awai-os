@@ -31,7 +31,7 @@ import { createHash, createPrivateKey, randomBytes, createPublicKey, sign as edS
 import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { guardBinding, guardEnv } from "./run-guard.mts";
 import { SCRIPT_SPECS, SECRET_MARKERS, fixedFlags, flagsFromHelp, parseArgs, programArgv, refValue, specById, type ParsedArgs, type ScriptSpec } from "./script-actions.mts";
@@ -1628,6 +1628,6 @@ export async function main(argv: string[], sys: Sys = realSys) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   main(process.argv.slice(2)).catch((e) => { console.error((e as Error).message); process.exitCode = 1; });
 }
