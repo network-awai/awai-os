@@ -7,7 +7,7 @@ index 52d96e4..499f008 100644
  <manifest xmlns:android="http://schemas.android.com/apk/res/android"
      package="org.lineageos.updater"
 -    android:versionCode="1">
-+    android:versionCode="2">
++    android:versionCode="3">
  
      <uses-permission android:name="android.permission.ACCESS_CACHE_FILESYSTEM" />
      <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
