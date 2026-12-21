@@ -9,8 +9,8 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   CONTROL_PATH_KINDS, DEVICE_ACTION_NAMES, DEVICE_FUNCTION_NAMES, HUMAN_STEP_SIGNALS, RELOCATE_DONE_STEP,
-  UPDATER_CHECK_WORKER, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, updaterServiceForeground, deviceState, execute, factsOf, humanNext,
-  isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAgentAccessPackage, parseAgentAccessUi, parseDfKib, parseLeaseOverlayDump, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, updaterInstall, updaterUiStep, verifyAgentAccessPairing, workDelayed, type AgentAccessState, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
+  UPDATER_CHECK_WORKER, UPDATER_PLATFORM_CERT_SHA256, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, updaterServiceForeground, deviceState, execute, factsOf, humanNext,
+  isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAapt2Badging, parseAgentAccessPackage, parseAgentAccessUi, parseApksignerCerts, parseDfKib, parseInstalledUpdaterPackage, parseLeaseOverlayDump, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, updaterInstall, updaterUiStep, verifyAgentAccessPairing, verifyUpdaterLedger, workDelayed, type AgentAccessState, type InstalledUpdaterInfo, type LocalApkInfo, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
 } from "./device-ops.mts";
 import { FleetError, Journal, PXE_PROGRAM, act, main as fleetMain, runOperation, type Gate, type HostRunner, type Writer } from "./fleet-ops.mts";
@@ -70,6 +70,10 @@ const port = (log: string[], mdns: string[] = []): DevicePort => ({
   windowState: () => ({ ok: true, keyguardShowing: true, screenOn: true, detail: "keyguard true screen true" }),
   inputKey: (e, k) => (log.push(`keyevent ${k}`), { ok: true, detail: `keyevent ${k}` }),
   inputText: (e, v) => (log.push(`input text ${v}`), { ok: true, detail: "input text (credential value withheld)" }),
+  inspectUpdaterApk: () => ({ ok: true, sha256: "f3f6d0238aa8deb1267d25f307f20d1f39f82ad53c7cc920971f7a0cf87050f1", packageName: "org.lineageos.updater", versionCode: 3, verified: true, signerCount: 1, certSha256: UPDATER_PLATFORM_CERT_SHA256, detail: "fake local apk" }),
+  updaterPackageInfo: () => ({ ok: true, installed: true, apkPath: "/system_ext/priv-app/Updater/Updater.apk", versionCode: 1, certSha256: UPDATER_PLATFORM_CERT_SHA256, isUpdatedSystemApp: false, defaultToDeviceProtectedStorage: true, detail: "fake installed updater" }),
+  installUpdaterApk: (e, a) => (log.push(`install ${e} ${a}`), { ok: true, detail: "Success" }),
+  uninstallUpdaterUpdate: (e) => (log.push(`uninstall-system-updates ${e}`), { ok: true, detail: "Uninstalling updates to org.lineageos.updater..." }),
 });
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -896,4 +900,150 @@ test("verify-agent-access-pairing refuses locked keyguard and fails on legacy pr
   }, "192.0.2.42:38865", sha(SERIAL), { settleMs: 0, pollMs: 0, polls: 1 });
   assert.equal(legacy.ok, false);
   assert.match(legacy.summary, /status=on-legacy-no-lease\/on-legacy-no-lease/);
+});
+
+test("updater apk parsers and ledger chain verifier", () => {
+  assert.deepEqual(
+    parseAapt2Badging("package: name='org.lineageos.updater' versionCode='3' versionName='17'\n"),
+    { packageName: "org.lineageos.updater", versionCode: 3 },
+  );
+  assert.deepEqual(parseAapt2Badging("invalid"), {});
+
+  const okSig = [
+    "Verifies",
+    "Number of signers: 1",
+    `Signer #1 certificate SHA-256 digest: ${UPDATER_PLATFORM_CERT_SHA256.toUpperCase()}`,
+  ].join("\n");
+  assert.deepEqual(parseApksignerCerts(okSig), { verified: true, signerCount: 1, certSha256: UPDATER_PLATFORM_CERT_SHA256 });
+  assert.equal(parseApksignerCerts(okSig.replace("Number of signers: 1", "Number of signers: 2")).certSha256, undefined);
+  assert.equal(parseApksignerCerts(okSig.replace("Verifies", "DOES NOT VERIFY")).certSha256, undefined);
+
+  const dump = [
+    "Packages:",
+    "  Package [org.lineageos.updater] (abc):",
+    "    versionCode=3 minSdk=37 targetSdk=37",
+    "    pkgFlags=[ SYSTEM UPDATED_SYSTEM_APP ]",
+    "    privateFlags=[ PRIVILEGED ]",
+    "Hidden system packages:",
+    "  Package [org.lineageos.updater] (def):",
+    "    versionCode=1 minSdk=37 targetSdk=37",
+    "    privateFlags=[ DEFAULT_TO_DEVICE_PROTECTED_STORAGE PRIVILEGED ]",
+  ].join("\n");
+  assert.deepEqual(
+    parseInstalledUpdaterPackage(dump, "package:/data/app/~~xyz/org.lineageos.updater-1/base.apk"),
+    { installed: true, apkPath: "/data/app/~~xyz/org.lineageos.updater-1/base.apk", versionCode: 3, isUpdatedSystemApp: true, defaultToDeviceProtectedStorage: false },
+  );
+
+  const l1 = JSON.stringify({ n: 1, previous: "0".repeat(64), key: "avb-release", kind: "vbmeta", build: 1796450144, digest: "a".repeat(64) });
+  const l2 = JSON.stringify({ n: 2, previous: sha(l1), key: "platform-apk", kind: "apk", package: "org.lineageos.updater", build: 3, signature_sha256: "f3f6d0238aa8deb1267d25f307f20d1f39f82ad53c7cc920971f7a0cf87050f1" });
+  const validBuf = Buffer.from(`${l1}\n${l2}\n`);
+  assert.deepEqual(verifyUpdaterLedger(validBuf, { sha256: "f3f6d0238aa8deb1267d25f307f20d1f39f82ad53c7cc920971f7a0cf87050f1", versionCode: 3 }), {
+    ok: true, ledgerLine: 2, detail: "ledger #2 matches org.lineageos.updater vc=3",
+  });
+  assert.equal(verifyUpdaterLedger(validBuf, { sha256: "f3f6d0238aa8deb1267d25f307f20d1f39f82ad53c7cc920971f7a0cf87050f1", versionCode: 2 }).ok, false);
+  const brokenBuf = Buffer.from(`${l1}\n${l2.replace(sha(l1), "b".repeat(64))}\n`);
+  assert.match(verifyUpdaterLedger(brokenBuf, { sha256: "f3f6d0238aa8deb1267d25f307f20d1f39f82ad53c7cc920971f7a0cf87050f1", versionCode: 3 }).detail, /ledger-chain-broken:2/);
+});
+
+test("install-updater-apk: VALIDATE_ONLY -> VALIDATE_AND_EXECUTE (vc 1->3) and fail-closed guards", async () => {
+  const apk = "/Volumes/Extreme SSD/261201-development/awai-145-work/Updater-145-platform.apk";
+  const apkSha = "f3f6d0238aa8deb1267d25f307f20d1f39f82ad53c7cc920971f7a0cf87050f1";
+  const ledgerPath = "/mock/ledger.jsonl";
+  const l1 = JSON.stringify({ n: 1, previous: "0".repeat(64), key: "platform-apk", kind: "apk", package: "org.lineageos.updater", build: 3, signature_sha256: apkSha });
+  const ledgerBuf = Buffer.from(`${l1}\n`);
+  const baseParams = { apk, apkSha256: apkSha, expectedCertSha256: UPDATER_PLATFORM_CERT_SHA256, ledgerPath };
+
+  const makeCtx = async (opts: { local?: Partial<LocalApkInfo>; before?: Partial<InstalledUpdaterInfo>; after?: Partial<InstalledUpdaterInfo>; device?: Record<string, unknown> } = {}) => {
+    const w = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED", ...opts.device });
+    const log: string[] = [];
+    let installedState = false;
+    const basePort = port(log);
+    const p: DevicePort = {
+      ...basePort,
+      inspectUpdaterApk: () => ({ ...basePort.inspectUpdaterApk(apk), ...opts.local }),
+      updaterPackageInfo: () => installedState
+        ? { ok: true, installed: true, apkPath: "/data/app/~~abc/org.lineageos.updater-1/base.apk", versionCode: 3, certSha256: UPDATER_PLATFORM_CERT_SHA256, isUpdatedSystemApp: true, defaultToDeviceProtectedStorage: false, detail: "updated", ...opts.after }
+        : { ...basePort.updaterPackageInfo("10.10.10.31:37123"), ...opts.before },
+      installUpdaterApk: (e, a) => { installedState = true; log.push(`install ${e} ${a}`); return { ok: true, detail: "Success" }; },
+    };
+    return { ctx: { writer: w, runner: pxeRunner([]), port: p, now: () => at(1), readFile: () => ledgerBuf }, log, setBefore: (b: Partial<InstalledUpdaterInfo>) => { opts.before = b; } };
+  };
+
+  // Happy path
+  const okCase = await makeCtx();
+  const v = await validate(okCase.ctx, "install-updater-apk", DEVICE, { runId: "upd-apk-ok", issueKey: "AWAI-4332", params: baseParams });
+  assert.equal(v.decision, "allow-validate-only");
+  assert.equal(v.requiresOwner, false);
+  assert.deepEqual(v.remainingControlPaths, ["wifi-adb"]);
+  assert.equal(v.bound?.ledgerLine, 1);
+  assert.equal(v.bound?.installedVersionCode, 1);
+  assert.equal(v.bound?.apkVersionCode, 3);
+  const r = await execute(okCase.ctx, "upd-apk-ok", v.receipt, "test approval");
+  assert.equal(r.state, "done");
+  assert.match(r.summary, /vc 1 -> 3/);
+  assert.deepEqual(okCase.log, [`install 10.10.10.31:37123 ${apk}`]);
+
+  // Fail-closed cases
+  const cases: Array<[string, Parameters<typeof makeCtx>[0], Partial<typeof baseParams>, RegExp]> = [
+    ["wrong package", { local: { packageName: "com.example.other" } }, {}, /apk-package-mismatch/],
+    ["sha256 mismatch", { local: { sha256: "a".repeat(64) } }, {}, /apk-sha256-mismatch/],
+    ["cert differs from installed", { before: { certSha256: "b".repeat(64) } }, {}, /apk-cert-differs-from-installed/],
+    ["expected cert pin mismatch", {}, { expectedCertSha256: "c".repeat(64) }, /apk-cert-pin-mismatch/],
+    ["multi-signer", { local: { signerCount: 2, certSha256: undefined } }, {}, /apk-signature-invalid/],
+    ["versionCode not greater", { before: { versionCode: 3 } }, {}, /version-code-not-greater:3<=3/],
+    ["ledger mismatch", { local: { versionCode: 4 } }, {}, /no-ledger-entry:org\.lineageos\.updater:vc=4/],
+    ["user locked", { device: { userState: "RUNNING_LOCKED" } }, {}, /user-not-unlocked/],
+    ["update_engine busy", { device: { updateEngineStatus: "UPDATE_STATUS_DOWNLOADING" } }, {}, /update-engine-not-idle/],
+    ["path traversal", {}, { apk: "/tmp/../evil.apk" }, /apk-path-invalid/],
+  ];
+  for (const [label, opt, paramOver, pattern] of cases) {
+    const c = await makeCtx(opt);
+    const bad = await validate(c.ctx, "install-updater-apk", DEVICE, { runId: `upd-bad-${cases.findIndex((x) => x[0] === label)}`, params: { ...baseParams, ...paramOver } });
+    assert.equal(bad.decision, "fail-closed-block", label);
+    assert.match(bad.reasons.join(","), pattern, label);
+    assert.deepEqual(c.log, [], label);
+  }
+
+  // Receipt invalidation if installed version changes between validate and execute
+  const changed = await makeCtx();
+  const vc = await validate(changed.ctx, "install-updater-apk", DEVICE, { runId: "upd-stale", params: baseParams });
+  assert.equal(vc.decision, "allow-validate-only");
+  changed.setBefore({ versionCode: 2 });
+  await assert.rejects(execute(changed.ctx, "upd-stale", vc.receipt, "test approval"), (e: unknown) => e instanceof FleetError && e.code === "DEVICE_ACTION_REFUSED");
+  assert.deepEqual(changed.log, []);
+});
+
+test("uninstall-updater-update: removes /data overlay, is idempotent when clean, and fails if overlay remains", async () => {
+  const runUninstall = async (before: InstalledUpdaterInfo, after: InstalledUpdaterInfo) => {
+    const w = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+    const log: string[] = [];
+    let removed = false;
+    const basePort = port(log);
+    const p: DevicePort = {
+      ...basePort,
+      updaterPackageInfo: () => (removed ? after : before),
+      uninstallUpdaterUpdate: (e) => { removed = true; log.push(`uninstall-system-updates ${e}`); return { ok: true, detail: "ok" }; },
+    };
+    const ctx = { writer: w, runner: pxeRunner([]), port: p, now: () => at(1) };
+    const v = await validate(ctx, "uninstall-updater-update", DEVICE, { runId: "rm-upd-1", issueKey: "AWAI-4332" });
+    assert.equal(v.decision, "allow-validate-only");
+    const r = await execute(ctx, "rm-upd-1", v.receipt, "test approval");
+    return { r, log };
+  };
+
+  const overlay: InstalledUpdaterInfo = { ok: true, installed: true, apkPath: "/data/app/~~xyz/org.lineageos.updater-1/base.apk", versionCode: 3, certSha256: UPDATER_PLATFORM_CERT_SHA256, isUpdatedSystemApp: true, defaultToDeviceProtectedStorage: false, detail: "overlay" };
+  const sysExt: InstalledUpdaterInfo = { ok: true, installed: true, apkPath: "/system_ext/priv-app/Updater/Updater.apk", versionCode: 3, certSha256: UPDATER_PLATFORM_CERT_SHA256, isUpdatedSystemApp: false, defaultToDeviceProtectedStorage: false, detail: "system_ext" };
+
+  const removed = await runUninstall(overlay, sysExt);
+  assert.equal(removed.r.state, "done");
+  assert.match(removed.r.summary, /\/system_ext\/priv-app\/Updater\/Updater\.apk/);
+  assert.deepEqual(removed.log, ["uninstall-system-updates 10.10.10.31:37123"]);
+
+  const clean = await runUninstall(sysExt, sysExt);
+  assert.equal(clean.r.state, "done");
+  assert.match(clean.r.summary, /already clean/);
+  assert.deepEqual(clean.log, []);
+
+  const stuck = await runUninstall(overlay, overlay);
+  assert.equal(stuck.r.state, "failed");
 });
