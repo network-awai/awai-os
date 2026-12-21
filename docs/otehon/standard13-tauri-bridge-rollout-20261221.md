@@ -15,7 +15,7 @@ allowed), no port 8788, zero secrets (ADR-0093), egress-off by default.
 
 | Piece | Path | Role |
 | --- | --- | --- |
-| Rust plugin crate | packages/tauri-plugin-awai-bridge/ | bridge_read, bridge_write (expectedRevision CAS), bridge_status; atomic store at app-local-data/awai-bridge-state.json with .tmp rename, 128 KiB bound, preserve-bytes fail-closed on malformed or foreign state. |
+| Rust plugin crate | packages/tauri-plugin-awai-bridge/ | bridge_read, bridge_write (expectedRevision CAS), bridge_status; atomic store at app-local-data/awai-bridge-state.json (on Android app_local_data_dir() == ctx.filesDir, so Rust and Kotlin share the canonical File(ctx.filesDir, "awai-bridge-state.json")) with .tmp rename, 128 KiB bound, preserve-bytes fail-closed on malformed or foreign state. |
 | Android provider | android/src/main/java/network/awai/bridge/AwaiBridgeProvider.kt | Per-app appId.bridge ContentProvider; query returns full journal plus revision; call performs CAS write; signature permission plus explicit checkSignatures guard; SecurityException on mismatch or shell caller. |
 | Manifest fragment | android/AndroidManifest.xml | appId.permission.BRIDGE_READ / BRIDGE_WRITE, both protectionLevel=signature. |
 | TS adapter | packages/awai-shell/bridge.js | Routes through native when awai.bridge.v1 is advertised; Web stays pilot-local; a detected native host without the advertisement fails closed. |

@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import java.io.File
+import java.io.FileOutputStream
 import java.security.MessageDigest
 import org.json.JSONObject
 
@@ -26,6 +27,14 @@ import org.json.JSONObject
  * SecurityException. Malformed JSON is preserved byte-for-byte and writes
  * are refused, matching app-yotei#30. No paths, URLs, commands or egress.
  * Holds no secrets (ADR-0093).
+ *
+ * State file: Tauri on Android resolves app_local_data_dir() to
+ * ctx.filesDir, so Rust (BridgeStore in app_local_data_dir) and this
+ * provider (File(ctx.filesDir, "awai-bridge-state.json")) share exactly
+ * one file. The Rust store serializes its own writes with a Mutex and the
+ * provider serializes with STATE_LOCK; cross-language write contention is
+ * still bounded by the revision CAS, and a losing writer sees
+ * state-conflict instead of overwriting.
  */
 class AwaiBridgeProvider : ContentProvider() {
 
@@ -42,7 +51,9 @@ class AwaiBridgeProvider : ContentProvider() {
 
     private fun stateFile(): File {
         val ctx = context ?: throw SecurityException("bridge-context-unavailable")
-        return File(ctx.filesDir, "../awai-bridge-state.json").canonicalFile
+        // Tauri app_local_data_dir() == ctx.filesDir on Android. Keep this
+        // in lockstep with store.rs STATE_FILE in the same directory.
+        return File(ctx.filesDir, "awai-bridge-state.json").canonicalFile
     }
 
     private fun readEnvelope(): JSONObject {
@@ -57,9 +68,14 @@ class AwaiBridgeProvider : ContentProvider() {
         val parsed = try { JSONObject(raw) } catch (e: Exception) {
             throw SecurityException("bridge-state-unreadable")
         }
+        // Revision must be a strictly positive JSON integer, not a string
+        // or a fractional number that optLong would silently coerce.
+        val revisionValue = parsed.opt("revision")
+        val revisionOk = revisionValue is Number &&
+            revisionValue.toDouble() == revisionValue.toLong().toDouble() &&
+            revisionValue.toLong() > 0
         if (parsed.optString("schema") != "awai.shell.host.v1" ||
-            !parsed.has("revision") || !parsed.has("data") ||
-            parsed.optLong("revision", 0) <= 0
+            !parsed.has("revision") || !parsed.has("data") || !revisionOk
         ) { throw SecurityException("bridge-state-unreadable") }
         return parsed
     }
@@ -75,7 +91,7 @@ class AwaiBridgeProvider : ContentProvider() {
         if (uri.path != "/journal" || uri.query != null ||
             selection != null || selectionArgs != null || sortOrder != null
         ) { throw IllegalArgumentException("unsupported-uri") }
-        val journal = readEnvelope()
+        val journal = synchronized(STATE_LOCK) { readEnvelope() }
         val cursor = MatrixCursor(arrayOf("journal", "revision"))
         val data = if (journal.has("data")) journal.opt("data") else JSONObject.NULL
         val envelope = JSONObject()
@@ -94,7 +110,7 @@ class AwaiBridgeProvider : ContentProvider() {
         requireSameSigner(Binder.getCallingUid())
         return when (method) {
             "read" -> {
-                val journal = readEnvelope()
+                val journal = synchronized(STATE_LOCK) { readEnvelope() }
                 Bundle().apply {
                     putString("schema", journal.optString("schema"))
                     putLong("revision", journal.optLong("revision", 0))
@@ -106,7 +122,9 @@ class AwaiBridgeProvider : ContentProvider() {
                 val expected = extras?.getLong("expectedRevision", -1L) ?: -1L
                 val dataJson = extras?.getString("dataJson")
                     ?: throw SecurityException("bridge-write-payload-invalid")
-                if (expected < 0) throw SecurityException("bridge-write-revision-invalid")
+                if (expected < 0 || expected >= Long.MAX_VALUE) {
+                    throw SecurityException("bridge-write-revision-invalid")
+                }
                 if (dataJson.toByteArray(Charsets.UTF_8).size > MAX_BYTES) {
                     throw SecurityException("bridge-write-too-large")
                 }
@@ -115,23 +133,28 @@ class AwaiBridgeProvider : ContentProvider() {
                         throw SecurityException("bridge-write-payload-invalid")
                     }
                 }
-                val currentRevision = readEnvelope().optLong("revision", 0)
-                if (currentRevision != expected) {
-                    throw SecurityException("bridge-state-conflict")
-                }
-                val next = JSONObject()
-                    .put("schema", "awai.shell.host.v1")
-                    .put("revision", expected + 1)
-                    .put("data", dataValue)
-                val raw = next.toString()
-                if (raw.toByteArray(Charsets.UTF_8).size > MAX_BYTES) {
-                    throw SecurityException("bridge-write-too-large")
-                }
-                writeAtomically(raw)
-                Bundle().apply {
-                    putString("schema", "awai.shell.host.v1")
-                    putLong("revision", expected + 1)
-                    putString("journal", raw)
+                // Binder threads can race: the revision check and the atomic
+                // write must be one synchronized unit so two writers cannot
+                // both pass expectedRevision and overwrite each other.
+                synchronized(STATE_LOCK) {
+                    val currentRevision = readEnvelope().optLong("revision", 0)
+                    if (currentRevision != expected) {
+                        throw SecurityException("bridge-state-conflict")
+                    }
+                    val next = JSONObject()
+                        .put("schema", "awai.shell.host.v1")
+                        .put("revision", expected + 1)
+                        .put("data", dataValue)
+                    val raw = next.toString()
+                    if (raw.toByteArray(Charsets.UTF_8).size > MAX_BYTES) {
+                        throw SecurityException("bridge-write-too-large")
+                    }
+                    writeAtomically(raw)
+                    Bundle().apply {
+                        putString("schema", "awai.shell.host.v1")
+                        putLong("revision", expected + 1)
+                        putString("journal", raw)
+                    }
                 }
             }
             else -> throw IllegalArgumentException("unsupported-method")
@@ -142,12 +165,18 @@ class AwaiBridgeProvider : ContentProvider() {
         val target = stateFile()
         val tmp = File(target.parentFile, "awai-bridge-state.json.tmp")
         target.parentFile?.mkdirs()
-        tmp.writeText(raw, Charsets.UTF_8)
+        // Write + flush + fsync the temp FILE, close, then rename. A previous
+        // directory fsync attempt threw EISDIR and left the temp file
+        // un-fsynced; the temp-file sync is the durability commit.
+        FileOutputStream(tmp).use { fos ->
+            fos.write(raw.toByteArray(Charsets.UTF_8))
+            fos.flush()
+            fos.fd.sync()
+        }
         if (!tmp.renameTo(target)) {
             tmp.delete()
             throw SecurityException("bridge-write-failed")
         }
-        try { java.io.FileOutputStream(target.parentFile).use { it.fd.sync() } } catch (_: Exception) {}
     }
 
     override fun insert(uri: Uri, values: ContentValues?): Uri {
@@ -165,11 +194,17 @@ class AwaiBridgeProvider : ContentProvider() {
     companion object {
         const val MAX_BYTES = 131_072
 
+        /** Serializes provider reads and the read-check-write CAS unit. */
+        val STATE_LOCK = Any()
+
         fun signerSha256(ctx: Context): String {
             val info = ctx.packageManager.getPackageInfo(
                 ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-            val sigs: Array<Signature> = info.signingInfo?.apkContentsSigners
-                ?: @Suppress("DEPRECATION") info.signatures.clone()
+            val sigs: Array<Signature>? = info.signingInfo?.apkContentsSigners
+                ?: @Suppress("DEPRECATION") info.signatures
+            if (sigs.isNullOrEmpty()) {
+                throw SecurityException("bridge-signer-unavailable")
+            }
             val digest = MessageDigest.getInstance("SHA-256")
             digest.update(sigs.first().toByteArray())
             return digest.digest().joinToString("") { "%02x".format(it) }

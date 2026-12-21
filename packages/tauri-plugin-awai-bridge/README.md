@@ -1,6 +1,6 @@
 # tauri-plugin-awai-bridge (AWAI-4599)
 
-Shared Tauri v3 plugin giving every Awai standard app one native journal store instead of thirteen copies. State lives in the app own app-local data dir as awai-bridge-state.json, written atomically (.tmp plus rename) with monotonic revision CAS and a 128 KiB bound. Malformed JSON or a foreign schema is preserved byte-for-byte and writes are refused fail-closed.
+Shared Tauri v3 plugin giving every Awai standard app one native journal store instead of thirteen copies. State lives in the app own app-local data dir as awai-bridge-state.json. On Android Tauri app_local_data_dir() resolves to ctx.filesDir, so the Rust store (app_local_data_dir/awai-bridge-state.json) and AwaiBridgeProvider (File(ctx.filesDir, "awai-bridge-state.json")) share exactly one canonical file; store.rs STATE_FILE is the same name, written atomically (.tmp plus rename) with monotonic revision CAS and a 128 KiB bound. Malformed JSON or a foreign schema is preserved byte-for-byte and writes are refused fail-closed.
 
 ## Commands
 
