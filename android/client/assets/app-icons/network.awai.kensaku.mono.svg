@@ -1,0 +1,8 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Search mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M54 39C63.39 39 71 46.61 71 56C71 65.39 63.39 73 54 73C44.61 73 37 65.39 37 56C37 46.61 44.61 39 54 39Z" stroke="#0F172A" stroke-width="5.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M66.5 68.5L83 84" stroke="#0F172A" stroke-width="7.13" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M47 49C49.5 46.5 53 45.5 56 46" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

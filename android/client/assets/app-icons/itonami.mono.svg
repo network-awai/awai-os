@@ -1,0 +1,7 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Itonami mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M31 53C40.5 38 50.5 38 60 53C69.5 68 79.5 68 89 53" stroke="#0F172A" stroke-width="9.66" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M31 73C40.5 58 50.5 58 60 73C69.5 88 79.5 88 89 73" stroke="#0F172A" stroke-width="9.66" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

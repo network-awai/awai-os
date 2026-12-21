@@ -1,0 +1,8 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Files mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M31 46C31 43.2 33.2 41 36 41H53L59 48H84C86.8 48 89 50.2 89 53V77C89 79.8 86.8 82 84 82H36C33.2 82 31 79.8 31 77Z" stroke="#0F172A" stroke-width="5.175" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M33 56H87" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M39 48H52" stroke="#0F172A" stroke-width="4.83" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

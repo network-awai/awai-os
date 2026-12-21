@@ -1,0 +1,8 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Photos mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M38 40H82C85.31 40 88 42.69 88 46V78C88 81.31 85.31 84 82 84H38C34.69 84 32 81.31 32 78V46C32 42.69 34.69 40 38 40Z" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M35 76L51 56L62 69L70 60L85 76" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M71 45.8C73.87 45.8 76.2 48.13 76.2 51C76.2 53.87 73.87 56.2 71 56.2C68.13 56.2 65.8 53.87 65.8 51C65.8 48.13 68.13 45.8 71 45.8Z" fill="#0F172A"/>
+  </g>
+</svg>

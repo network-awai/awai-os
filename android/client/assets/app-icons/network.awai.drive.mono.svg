@@ -1,0 +1,8 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Drive mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M26 53L39 44L52 53L65 44L78 53L91 44L98 49" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M29 59H91M34 59V82H85V59M51 60V82M68 60V82" stroke="#0F172A" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M40 70H45M57 70H62M73 70H78" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

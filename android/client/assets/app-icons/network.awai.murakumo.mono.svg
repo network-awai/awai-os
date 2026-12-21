@@ -1,0 +1,7 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Murakumo mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M34 69H83C87.4 69 91 65.4 91 61C91 56.9 87.9 53.5 83.9 53.1C82.4 45.7 75.8 40 68 40C62.2 40 57.1 43.1 54.2 47.8C52.7 47.1 51 46.7 49.2 46.7C42.9 46.7 37.8 51.4 37.1 57.5C32.5 58.3 29 62.3 29 67C29 68.1 31.2 69 34 69Z" stroke="#0F172A" stroke-width="5.175" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M37 78H78" stroke="#0F172A" stroke-width="4.83" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
