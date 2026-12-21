@@ -8,6 +8,8 @@ import {
   deviceBridgeManifest,
   guardDeviceBridgeRead,
   guardDeviceBridgeWrite,
+  verifyProviderBinding,
+  bindVerifiedProvider,
   type DeviceBridgeBinding,
 } from "../device-bridge.mts";
 
@@ -112,3 +114,66 @@ test("every standard app can reach device-backed only with its own verified bind
     assert.notEqual(classifyAppDataSource(app.appId, verified(other.appId), NOW).dataSource, "device-backed", app.appId);
   }
 });
+
+test("AWAI-4599 verifyProviderBinding accepts only full-journal bridge bindings", () => {
+  const candidate = {
+    appId: "network.awai.memo",
+    authority: "network.awai.memo.bridge",
+    signerSha256: "a".repeat(64),
+    receiptDigest: "b".repeat(64),
+    verifiedAt: "2026-12-21T06:50:00.000Z",
+    expiresAt: "2026-12-21T07:30:00.000Z",
+    coverage: "full-journal" as const,
+    coverageSchema: "awai.bridge.v1",
+    receiptSchema: "awai.bridge.v1",
+    validateReceiptDigest: "c".repeat(64),
+    signerMatchesApp: true,
+  };
+  const verdict = verifyProviderBinding(candidate, NOW);
+  assert.equal(verdict.ok, true);
+  if (verdict.ok) assert.equal(verdict.status.dataSource, "device-backed");
+  const rejected: Array<[string, unknown]> = [
+    ["agenda authority", { ...candidate, authority: "network.itonami.yotei.agenda" }],
+    ["partial coverage", { ...candidate, coverage: "partial-projection-only" as const }],
+    ["wrong coverage schema", { ...candidate, coverageSchema: "awai.shell.host.v1" }],
+    ["wrong receipt schema", { ...candidate, receiptSchema: "other.v1" }],
+    ["signer mismatch", { ...candidate, signerMatchesApp: false }],
+    ["bad validate digest", { ...candidate, validateReceiptDigest: "nope" }],
+    ["expired receipt", { ...candidate, expiresAt: "2026-12-21T06:59:00.000Z" }],
+    ["bad signer digest", { ...candidate, signerSha256: "XYZ" }],
+  ];
+  for (const [name, changed] of rejected) {
+    const result = verifyProviderBinding(changed as never, NOW);
+    assert.equal(result.ok, false, name);
+    assert.equal(result.status.dataSource === "device-backed", false, name);
+  }
+  assert.equal(verifyProviderBinding(undefined, NOW).ok, false);
+});
+
+test("AWAI-4599 bindVerifiedProvider requires execute guard with consent and egress-off", () => {
+  const candidate = {
+    appId: "network.awai.yotei",
+    authority: "network.awai.yotei.bridge",
+    signerSha256: "d".repeat(64),
+    receiptDigest: "e".repeat(64),
+    verifiedAt: "2026-12-21T06:50:00.000Z",
+    expiresAt: "2026-12-21T07:30:00.000Z",
+    coverage: "full-journal" as const,
+    coverageSchema: "awai.bridge.v1",
+    receiptSchema: "awai.bridge.v1",
+    validateReceiptDigest: "f".repeat(64),
+    signerMatchesApp: true,
+  };
+  const bound = bindVerifiedProvider(candidate, writeGuard, NOW);
+  assert.equal(bound.ok, true);
+  assert.equal(bound.binding?.authority, "network.awai.yotei.bridge");
+  const validateOnly = bindVerifiedProvider(candidate, { ...writeGuard, mode: "VALIDATE_ONLY" as const }, NOW);
+  assert.equal(validateOnly.ok, false);
+  assert.equal(validateOnly.code, "validate-only-cannot-write");
+  const noConsent = bindVerifiedProvider(candidate, { ...writeGuard, consent: false }, NOW);
+  assert.equal(noConsent.ok, false);
+  assert.equal(noConsent.code, "consent-required");
+  // The checked-in manifest stays honest: no candidate means nothing binds.
+  assert.match(deviceBridgeManifest.groundTruth, /0\/13/);
+});
+

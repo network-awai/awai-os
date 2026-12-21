@@ -162,3 +162,121 @@ export function guardDeviceBridgeWrite(
 export function bridgeStatusForTool(appId: string, binding?: DeviceBridgeBinding, now?: string): DeviceBridgeStatus {
   return classifyAppDataSource(appId, binding, now);
 }
+
+// ---------------------------------------------------------------------------
+// AWAI-4599 Phase 2: shared Tauri v3 bridge plugin bindings.
+//
+// A binding counts only when it is a full-journal binding whose authority
+// is the per-app ${applicationId}.bridge provider (or the Phase 1
+// partial authority explicitly rejected below), whose signer SHA-256 and
+// receipt digest are well-formed, whose receipt is fresh and non-expired,
+// and whose caller verified under VALIDATE_ONLY -> VALIDATE_AND_EXECUTE.
+// The checked-in standard-13 manifest stays honestly at 0/13 device-backed
+// until real APKs are built, installed and verified on gad; nothing here
+// performs device I/O or grants authority by itself.
+
+export const BRIDGE_PLUGIN_SCHEMA = "awai.bridge.v1" as const;
+
+export interface VerifiedProviderCandidate {
+  readonly appId: string;
+  readonly authority: string;
+  readonly signerSha256: string;
+  readonly receiptDigest: string;
+  readonly verifiedAt: string;
+  readonly expiresAt: string;
+  readonly coverage: DeviceBridgeCoverage;
+  readonly coverageSchema: string;
+  readonly receiptSchema: string;
+  readonly validateReceiptDigest: string;
+  readonly signerMatchesApp: boolean;
+}
+
+export type ProviderBindingVerdict =
+  | { readonly ok: true; readonly binding: DeviceBridgeBinding; readonly status: DeviceBridgeStatus }
+  | { readonly ok: false; readonly code: string; readonly reasons: readonly string[]; readonly status: DeviceBridgeStatus };
+
+function expectedBridgeAuthority(appId: string): string {
+  return `${appId}.bridge`;
+}
+
+/**
+ * Verify a candidate provider binding for one standard app. Accepts ONLY
+ * a full-journal binding with matching signer SHA-256, a fresh
+ * non-expired receipt digest, the awai.bridge.v1 coverage schema and a
+ * VALIDATE_ONLY -> VALIDATE_AND_EXECUTE receipt chain. Partial projections
+ * (for example Yotei AgendaProvider), foreign authorities, stale or
+ * malformed receipts, and signer mismatches all fail closed.
+ */
+export function verifyProviderBinding(
+  candidate: VerifiedProviderCandidate | undefined,
+  now: string = new Date().toISOString(),
+): ProviderBindingVerdict {
+  const appId = candidate?.appId ?? "unknown";
+  const descriptor = byAppId.get(appId);
+  const reject = (code: string, reasons: string[]): ProviderBindingVerdict => ({
+    ok: false,
+    code,
+    reasons,
+    status: classifyAppDataSource(appId, undefined, now),
+  });
+  if (!candidate) return reject("binding-absent", ["binding-absent"]);
+  if (!descriptor) return reject("unknown-app", ["unknown-app"]);
+  const reasons: string[] = [];
+  if (candidate.coverage !== "full-journal") reasons.push("coverage-not-full-journal");
+  if (candidate.authority !== expectedBridgeAuthority(candidate.appId)) {
+    reasons.push("authority-not-app-bridge");
+  }
+  if (candidate.coverageSchema !== BRIDGE_PLUGIN_SCHEMA) reasons.push("coverage-schema-mismatch");
+  if (candidate.receiptSchema !== BRIDGE_PLUGIN_SCHEMA) reasons.push("receipt-schema-mismatch");
+  if (!SHA256.test(candidate.signerSha256)) reasons.push("binding-signer-digest-invalid");
+  if (!SHA256.test(candidate.receiptDigest)) reasons.push("binding-receipt-digest-invalid");
+  if (!SHA256.test(candidate.validateReceiptDigest)) reasons.push("validate-receipt-digest-invalid");
+  if (candidate.signerMatchesApp !== true) reasons.push("signer-mismatch");
+  const verified = Date.parse(candidate.verifiedAt);
+  const expires = Date.parse(candidate.expiresAt);
+  const at = Date.parse(now);
+  if (!Number.isFinite(verified) || !Number.isFinite(expires) || !Number.isFinite(at)) {
+    reasons.push("binding-time-invalid");
+  } else {
+    if (verified > at) reasons.push("binding-from-future");
+    if (expires <= at) reasons.push("binding-expired");
+    if (expires <= verified) reasons.push("binding-window-invalid");
+  }
+  if (reasons.length > 0) return reject("provider-binding-rejected", reasons);
+  const binding: DeviceBridgeBinding = {
+    appId: candidate.appId,
+    authority: candidate.authority,
+    signerSha256: candidate.signerSha256,
+    receiptDigest: candidate.receiptDigest,
+    verifiedAt: candidate.verifiedAt,
+    expiresAt: candidate.expiresAt,
+    coverage: "full-journal",
+  };
+  const status = classifyAppDataSource(candidate.appId, binding, now);
+  if (status.dataSource !== "device-backed") {
+    return { ok: false, code: "provider-binding-rejected", reasons: status.reasons, status };
+  }
+  return { ok: true, binding, status };
+}
+
+/**
+ * Bind a verified provider candidate. Returns the DeviceBridgeBinding only
+ * when verifyProviderBinding accepts AND the guard allows execution
+ * (VALIDATE_AND_EXECUTE, consent, egress-off, caller verified). A
+ * VALIDATE_ONLY verdict can be recorded but never bound for writes.
+ */
+export function bindVerifiedProvider(
+  candidate: VerifiedProviderCandidate | undefined,
+  guard: DeviceBridgeGuard,
+  now: string = new Date().toISOString(),
+): { readonly ok: boolean; readonly code: string; readonly binding: DeviceBridgeBinding | null; readonly status: DeviceBridgeStatus } {
+  const verdict = verifyProviderBinding(candidate, now);
+  if (!verdict.ok) {
+    return { ok: false, code: verdict.code, binding: null, status: verdict.status };
+  }
+  const write = guardDeviceBridgeWrite(candidate!.appId, verdict.binding, guard, now);
+  if (!write.ok) {
+    return { ok: false, code: write.code, binding: null, status: write.status };
+  }
+  return { ok: true, code: "allowed", binding: verdict.binding, status: write.status };
+}

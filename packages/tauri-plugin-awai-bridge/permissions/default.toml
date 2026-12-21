@@ -1,0 +1,12 @@
+# Awai bridge plugin permissions (AWAI-4599).
+# Generated allow-* permissions come from build.rs COMMANDS.
+# An app capability must explicitly allow bridge-read and bridge-write;
+# the native store still enforces size, CAS and fail-closed parsing.
+[[set]]
+identifier = "default"
+description = "Awai bridge v1: scoped native journal read, CAS write and status. No paths, URLs, network or shell."
+permissions = [
+    "allow-bridge-read",
+    "allow-bridge-write",
+    "allow-bridge-status",
+]
