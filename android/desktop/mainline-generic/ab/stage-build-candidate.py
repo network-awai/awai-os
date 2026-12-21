@@ -173,6 +173,8 @@ PRODUCT_MAKEFILES += $(LOCAL_DIR)/Generic_x86_64/{PRODUCT}.mk
 COMMON_LUNCH_CHOICES += {PRODUCT}-userdebug
 """.encode()
     yield product_file, None, f"""# SPDX-License-Identifier: Apache-2.0
+# AWAI-3595: must be set before inheriting vendor/lineage/config/common_mobile_full.mk.
+TARGET_EXCLUDES_AUDIOFX := true
 $(call inherit-product, {DEVICE}/Generic_x86_64/lineage_Generic_x86_64.mk)
 
 AWAI_GENERIC_AB_BOOT_PACKAGING := true

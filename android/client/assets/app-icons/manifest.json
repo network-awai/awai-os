@@ -20,12 +20,12 @@
     "accentSky": "#0284C7"
   },
   "counts": {
-    "total": 29,
-    "reusedExisting": 4,
-    "newlyGenerated": 25,
-    "monoGenerated": 29,
-    "vectorDrawableSets": 29,
-    "rroOverlayCount": 14
+    "total": 33,
+    "reusedExisting": 5,
+    "newlyGenerated": 28,
+    "monoGenerated": 33,
+    "vectorDrawableSets": 33,
+    "rroOverlayCount": 22
   },
   "apps": [
     {
@@ -136,28 +136,26 @@
       "reusedExisting": false,
       "shippedInRc145": true,
       "consumerKind": "awai-app-asset",
-      "consumerNote": "android/store（既存 launcher-icons.py 互換維持のため android/store/res は無変更、次期版で展開）",
+      "consumerNote": "android/store（vc=18 は @android:drawable/ic_menu_today を参照するため RRO 非適用、Awai Home タイルは agent-home.css で直接描画）",
       "rroOverlay": null,
       "sha256": {
-        "svg": "ff7b140bca72e785686c1983bd58355141315183f3c39d214e5015ef3ff9947b",
-        "monoSvg": "5975240a60c79814b689b08dad01766dea63370780dcec5c1a019bab41456239",
+        "svg": "c81c2a5646bb383d53a1f737fa6e4a4c155103b246c2d1941bce05eb750b6b57",
+        "monoSvg": "c162c1309b8b252d1843f7195af1492adb25a18659cdd7f8845a25953c7d1429",
         "vectorBackground": "b47d549690718ccb787b569acd5316d9141efe8c5a641c52a31f4188ff8c4353",
-        "vectorForeground": "4899fadede36f23c0bfbe18a04263aeaa513b1108bc0a934cbc0106f54beb2c5",
-        "vectorMonochrome": "e80ae1a8fa98cc7497867b785cb789d44a95582f5e042963b37ad060bf6a7666"
+        "vectorForeground": "b069fe05612d9352def15e95524283afeaa285a936fb59983176f6604e0a0c93",
+        "vectorMonochrome": "ce7a7013f3426fd3ccfc880b11d316d1f4ffb1eb9de87f0a12249e1a2c78457a"
       }
     },
     {
       "appId": "murakumo",
       "packageName": "network.awai.murakumo",
-      "aliasPackages": [
-        "network.awai.murakumo.net"
-      ],
+      "aliasPackages": [],
       "displayNameJa": "Murakumo",
       "displayNameEn": "Murakumo",
       "family": "core",
       "wagaraPattern": "seigaiha",
       "wagaraLabelJa": "青海波",
-      "monSymbol": "瑞雲・層雲紋",
+      "monSymbol": "瑞雲推論節点紋",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -175,15 +173,161 @@
       },
       "reusedExisting": false,
       "shippedInRc145": true,
-      "consumerKind": "awai-app-asset",
-      "consumerNote": "apps/murakumo（既存 launcher-icons.py 互換維持のため res 無変更、次期版で VectorDrawable 採用）",
-      "rroOverlay": null,
+      "consumerKind": "rro-overlay",
+      "consumerNote": "RRO AwaiWagaraIconOverlayMurakumo（mipmap-anydpi-v26/ic_launcher.xml 単一 VectorDrawable、apps/murakumo 既存 res は launcher-icons.py 互換で無変更）",
+      "rroOverlay": {
+        "moduleName": "AwaiWagaraIconOverlayMurakumo",
+        "targetPackage": "network.awai.murakumo",
+        "overlayPackage": "network.awai.overlay.wagara.murakumo",
+        "mode": "mipmap-vector",
+        "hasMonochrome": false,
+        "hasRoundIcon": false,
+        "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumo"
+      },
       "sha256": {
-        "svg": "e8cebc5aae79de337d153a5b60bfb2f04fb35f42c6baca57bbc84a6bd7193632",
-        "monoSvg": "9977d2cc6f2717e13ba204b197210d163475c60e11403a8241bf0b1ebed088f6",
+        "svg": "70bae2030b08c81c5a090c251b98b3e75acb69fea9b31fa60aed733db61b68e5",
+        "monoSvg": "b98859ed138dff26c671628f0201f7636b60920b5396ae9b2eff99081c63e712",
         "vectorBackground": "b704f82216704e437c9c3880959d21f5045ff354f15261e74329e5f8b09b1377",
-        "vectorForeground": "5e79863d9bdcc0fbefd8f4d52ee0ec16862e5bd29894c6ceddec8e358f6da6a9",
-        "vectorMonochrome": "1987717f578c4d85b6d754729df802471a353dcf5916b8a5e84063301b0595dc"
+        "vectorForeground": "2e948a764ec0c3e2a832e1fe23fd011823e9da9690e7507c1a4a2ab9a91eb2d9",
+        "vectorMonochrome": "1860f24e3585847831d66b8865487a9dfa31e6008c0d800e0160a06cbc05eaa8"
+      }
+    },
+    {
+      "appId": "murakumo-net",
+      "packageName": "network.awai.murakumo.net",
+      "aliasPackages": [],
+      "displayNameJa": "Murakumo Net",
+      "displayNameEn": "Murakumo Net",
+      "family": "core",
+      "wagaraPattern": "yagasuri",
+      "wagaraLabelJa": "矢絣",
+      "monSymbol": "瑞雲配信矢紋",
+      "palette": {
+        "base": "#F7F7F7",
+        "indigo": "#1E50A2",
+        "crimson": "#BC002D",
+        "sumi": "#0F172A"
+      },
+      "svgPath": "android/client/assets/app-icons/network.awai.murakumo.net.svg",
+      "monoSvgPath": "android/client/assets/app-icons/network.awai.murakumo.net.mono.svg",
+      "vectorDrawablePaths": {
+        "background": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/murakumo-net/drawable/ic_launcher_background.xml",
+        "foreground": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/murakumo-net/drawable/ic_launcher_foreground.xml",
+        "monochrome": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/murakumo-net/drawable/ic_launcher_monochrome.xml",
+        "adaptiveIcon": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/murakumo-net/mipmap-anydpi-v26/ic_launcher.xml",
+        "adaptiveIconRound": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/murakumo-net/mipmap-anydpi-v26/ic_launcher_round.xml"
+      },
+      "reusedExisting": false,
+      "shippedInRc145": false,
+      "consumerKind": "rro-overlay",
+      "consumerNote": "RRO AwaiWagaraIconOverlayMurakumoNet（mipmap-anydpi-v26/ic_launcher.xml 単一 VectorDrawable、apps/murakumo-net 向け）",
+      "rroOverlay": {
+        "moduleName": "AwaiWagaraIconOverlayMurakumoNet",
+        "targetPackage": "network.awai.murakumo.net",
+        "overlayPackage": "network.awai.overlay.wagara.murakumo_net",
+        "mode": "mipmap-vector",
+        "hasMonochrome": false,
+        "hasRoundIcon": false,
+        "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumoNet"
+      },
+      "sha256": {
+        "svg": "a21672b6245e2ba58a527157fde5e0c077ec4bcf8a016c0d01d1957ff8ded2f0",
+        "monoSvg": "d8a70b8d5d2e3b748628111c7b3f2a8cab4f77503f0fb3512cb33f444d9c76f9",
+        "vectorBackground": "3d805cdfd187f4db7711d3c041873a70dbdc7f88dd43ec960acb8c004730b79a",
+        "vectorForeground": "668b52a8a83854eab58707bd6cdaadb4709fc3f767cfa4b0a371149872824b41",
+        "vectorMonochrome": "a33465c7b7d193e96a10075f1d90b0a9475abd9c49e4f3ecec7014d96b5e40cd"
+      }
+    },
+    {
+      "appId": "kaisha",
+      "packageName": "network.itonami.kaisha",
+      "aliasPackages": [],
+      "displayNameJa": "Kaisha",
+      "displayNameEn": "Kaisha",
+      "family": "core",
+      "wagaraPattern": "koushi",
+      "wagaraLabelJa": "格子",
+      "monSymbol": "四菱組織紋",
+      "palette": {
+        "base": "#F4F4F3",
+        "indigo": "#1E50A2",
+        "crimson": "#BC002D",
+        "sumi": "#0F172A"
+      },
+      "svgPath": "android/client/assets/app-icons/network.itonami.kaisha.svg",
+      "monoSvgPath": "android/client/assets/app-icons/network.itonami.kaisha.mono.svg",
+      "vectorDrawablePaths": {
+        "background": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/kaisha/drawable/ic_launcher_background.xml",
+        "foreground": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/kaisha/drawable/ic_launcher_foreground.xml",
+        "monochrome": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/kaisha/drawable/ic_launcher_monochrome.xml",
+        "adaptiveIcon": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/kaisha/mipmap-anydpi-v26/ic_launcher.xml",
+        "adaptiveIconRound": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/kaisha/mipmap-anydpi-v26/ic_launcher_round.xml"
+      },
+      "reusedExisting": true,
+      "shippedInRc145": false,
+      "consumerKind": "rro-overlay",
+      "consumerNote": "既存承認済 kaisha SVG を無変更で再利用 + RRO AwaiWagaraIconOverlayKaisha（mipmap-anydpi-v26/ic_launcher.xml）",
+      "rroOverlay": {
+        "moduleName": "AwaiWagaraIconOverlayKaisha",
+        "targetPackage": "network.itonami.kaisha",
+        "overlayPackage": "network.awai.overlay.wagara.kaisha",
+        "mode": "mipmap-vector",
+        "hasMonochrome": false,
+        "hasRoundIcon": false,
+        "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayKaisha"
+      },
+      "sha256": {
+        "svg": "1ad45e0de2062c3577102e34547ab0a761338b9ff6f951869020215c86f76281",
+        "monoSvg": "e806f28a6a7c53f7871c22322a9fb60672ade736177dd06deaa254b59d858615",
+        "vectorBackground": "8faf50e7bbebd441da9691f95a12ed580cb05987ff12f172223e0d131ab8c935",
+        "vectorForeground": "353751ec85724e0a3e1777d0adf15cbd252d5cf6760f7d8bd0566b25e11828f9",
+        "vectorMonochrome": "c922082382fcb58e56571e4f40bb8cbc59b4e6fea337b86f0ad8df59a0bc6057"
+      }
+    },
+    {
+      "appId": "reuse",
+      "packageName": "network.itonami.reuse",
+      "aliasPackages": [],
+      "displayNameJa": "Reuse",
+      "displayNameEn": "Reuse",
+      "family": "core",
+      "wagaraPattern": "asanoha",
+      "wagaraLabelJa": "麻の葉",
+      "monSymbol": "三弧循環紋",
+      "palette": {
+        "base": "#F7F7F7",
+        "indigo": "#1E50A2",
+        "crimson": "#BC002D",
+        "sumi": "#0F172A"
+      },
+      "svgPath": "android/client/assets/app-icons/network.itonami.reuse.svg",
+      "monoSvgPath": "android/client/assets/app-icons/network.itonami.reuse.mono.svg",
+      "vectorDrawablePaths": {
+        "background": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/reuse/drawable/ic_launcher_background.xml",
+        "foreground": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/reuse/drawable/ic_launcher_foreground.xml",
+        "monochrome": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/reuse/drawable/ic_launcher_monochrome.xml",
+        "adaptiveIcon": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/reuse/mipmap-anydpi-v26/ic_launcher.xml",
+        "adaptiveIconRound": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/reuse/mipmap-anydpi-v26/ic_launcher_round.xml"
+      },
+      "reusedExisting": false,
+      "shippedInRc145": false,
+      "consumerKind": "rro-overlay",
+      "consumerNote": "RRO AwaiWagaraIconOverlayReuse（mipmap-anydpi-v26/ic_launcher{,_round}.xml 単一 VectorDrawable）",
+      "rroOverlay": {
+        "moduleName": "AwaiWagaraIconOverlayReuse",
+        "targetPackage": "network.itonami.reuse",
+        "overlayPackage": "network.awai.overlay.wagara.reuse",
+        "mode": "mipmap-vector",
+        "hasMonochrome": false,
+        "hasRoundIcon": true,
+        "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayReuse"
+      },
+      "sha256": {
+        "svg": "7caa97d5c14eb48a4a5fc82fa782162aa28a7dccb305bbf3dd133ab519f91cc7",
+        "monoSvg": "3aae974de7aa6e7f3a7687de9d6f24b92d3a6ef6bf80d672ec530d0861a7f67c",
+        "vectorBackground": "657a42130417aed5644201920aa110b383b101de46ca02a788bf2dd0f68371c6",
+        "vectorForeground": "093e013378a03066cd936b0d1f4ffdde709636e983f1bfa7517096911891f56a",
+        "vectorMonochrome": "0bb3dabd1312c8a7d5ecc19acf3127cf646e24b362daea3509a27ce50d1f42e0"
       }
     },
     {
@@ -225,6 +369,53 @@
       }
     },
     {
+      "appId": "appearance",
+      "packageName": "com.android.wallpaper",
+      "aliasPackages": [
+        "org.lineageos.customization"
+      ],
+      "displayNameJa": "外観",
+      "displayNameEn": "Appearance",
+      "family": "system",
+      "wagaraPattern": "hishi",
+      "wagaraLabelJa": "菱",
+      "monSymbol": "重色見本紋",
+      "palette": {
+        "base": "#F7F7F7",
+        "indigo": "#1E50A2",
+        "crimson": "#BC002D",
+        "sumi": "#0F172A"
+      },
+      "svgPath": "android/client/assets/app-icons/com.android.wallpaper.svg",
+      "monoSvgPath": "android/client/assets/app-icons/com.android.wallpaper.mono.svg",
+      "vectorDrawablePaths": {
+        "background": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/appearance/drawable/ic_launcher_background.xml",
+        "foreground": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/appearance/drawable/ic_launcher_foreground.xml",
+        "monochrome": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/appearance/drawable/ic_launcher_monochrome.xml",
+        "adaptiveIcon": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/appearance/mipmap-anydpi-v26/ic_launcher.xml",
+        "adaptiveIconRound": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/appearance/mipmap-anydpi-v26/ic_launcher_round.xml"
+      },
+      "reusedExisting": false,
+      "shippedInRc145": true,
+      "consumerKind": "rro-overlay",
+      "consumerNote": "RRO AwaiWagaraIconOverlayThemePicker（ThemePicker mipmap-anydpi-v21/ic_launcher.xml bg/fg）+ Awai Home 外観タイル",
+      "rroOverlay": {
+        "moduleName": "AwaiWagaraIconOverlayThemePicker",
+        "targetPackage": "com.android.wallpaper",
+        "overlayPackage": "network.awai.overlay.wagara.appearance",
+        "mode": "adaptive-layers",
+        "hasMonochrome": false,
+        "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayThemePicker"
+      },
+      "sha256": {
+        "svg": "283c6ea26cb1c4e69ae332f08c520ed63cbd8609b286766e45f5a7f1bdef730c",
+        "monoSvg": "5fd9fa68239feb5d497d454adc037b07a8ea7bb143b5dddfaa93c082d45fbc3c",
+        "vectorBackground": "086430864c4c34e128a55e3197360fc7429888664ef873b1ba8cdaf076f702f4",
+        "vectorForeground": "c241ffc4e6fdbd59000b1ded8c343ca8e52ae94218ac43c895ea951212b96a85",
+        "vectorMonochrome": "1a4f7f84741739c7959a46a36f42881f34c7969210efca0c3456cf2a3cfb97cb"
+      }
+    },
+    {
       "appId": "settings",
       "packageName": "com.android.settings",
       "aliasPackages": [],
@@ -257,6 +448,7 @@
         "moduleName": "AwaiWagaraIconOverlaySettings",
         "targetPackage": "com.android.settings",
         "overlayPackage": "network.awai.overlay.wagara.settings",
+        "mode": "adaptive-layers",
         "hasMonochrome": true,
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlaySettings"
       },
@@ -301,6 +493,7 @@
         "moduleName": "AwaiWagaraIconOverlayUpdater",
         "targetPackage": "org.lineageos.updater",
         "overlayPackage": "network.awai.overlay.wagara.updater",
+        "mode": "adaptive-layers",
         "hasMonochrome": false,
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayUpdater"
       },
@@ -345,6 +538,7 @@
         "moduleName": "AwaiWagaraIconOverlayDeskClock",
         "targetPackage": "com.android.deskclock",
         "overlayPackage": "network.awai.overlay.wagara.clock",
+        "mode": "adaptive-layers",
         "hasMonochrome": true,
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDeskClock"
       },
@@ -389,6 +583,7 @@
         "moduleName": "AwaiWagaraIconOverlayExactCalculator",
         "targetPackage": "com.android.calculator2",
         "overlayPackage": "network.awai.overlay.wagara.calculator",
+        "mode": "adaptive-layers",
         "hasMonochrome": true,
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayExactCalculator"
       },
@@ -512,6 +707,7 @@
         "moduleName": "AwaiWagaraIconOverlayJelly",
         "targetPackage": "org.lineageos.jelly",
         "overlayPackage": "network.awai.overlay.wagara.browser",
+        "mode": "adaptive-layers",
         "hasMonochrome": true,
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayJelly"
       },
@@ -634,6 +830,7 @@
         "moduleName": "AwaiWagaraIconOverlayMessaging",
         "targetPackage": "com.android.messaging",
         "overlayPackage": "network.awai.overlay.wagara.chat",
+        "mode": "adaptive-layers",
         "hasMonochrome": true,
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayMessaging"
       },
@@ -680,6 +877,7 @@
         "moduleName": "AwaiWagaraIconOverlayContacts",
         "targetPackage": "com.android.contacts",
         "overlayPackage": "network.awai.overlay.wagara.contacts",
+        "mode": "adaptive-layers",
         "hasMonochrome": true,
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayContacts"
       },
@@ -724,6 +922,7 @@
         "moduleName": "AwaiWagaraIconOverlayDialer",
         "targetPackage": "com.android.dialer",
         "overlayPackage": "network.awai.overlay.wagara.phone",
+        "mode": "adaptive-layers",
         "hasMonochrome": true,
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDialer"
       },
@@ -771,6 +970,7 @@
         "moduleName": "AwaiWagaraIconOverlayTwelve",
         "targetPackage": "org.lineageos.twelve",
         "overlayPackage": "network.awai.overlay.wagara.music",
+        "mode": "adaptive-layers",
         "hasMonochrome": true,
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayTwelve"
       },
@@ -817,6 +1017,7 @@
         "moduleName": "AwaiWagaraIconOverlayAperture",
         "targetPackage": "org.lineageos.aperture",
         "overlayPackage": "network.awai.overlay.wagara.camera",
+        "mode": "adaptive-layers",
         "hasMonochrome": true,
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayAperture"
       },
@@ -864,6 +1065,7 @@
         "moduleName": "AwaiWagaraIconOverlayGlimpse",
         "targetPackage": "org.lineageos.glimpse",
         "overlayPackage": "network.awai.overlay.wagara.photos",
+        "mode": "adaptive-layers",
         "hasMonochrome": true,
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayGlimpse"
       },
@@ -908,6 +1110,7 @@
         "moduleName": "AwaiWagaraIconOverlayRecorder",
         "targetPackage": "org.lineageos.recorder",
         "overlayPackage": "network.awai.overlay.wagara.recorder",
+        "mode": "adaptive-layers",
         "hasMonochrome": true,
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayRecorder"
       },
@@ -946,9 +1149,17 @@
       },
       "reusedExisting": false,
       "shippedInRc145": true,
-      "consumerKind": "independent-repo",
-      "consumerNote": "network-awai/app-gaka（RC 145 同梱標準アプリ、VectorDrawable 出力済）",
-      "rroOverlay": null,
+      "consumerKind": "rro-overlay",
+      "consumerNote": "RRO AwaiWagaraIconOverlayGaka（res/drawable/gaka_icon.xml 単一 VectorDrawable、AwaiStandardGaka.apk 対応）",
+      "rroOverlay": {
+        "moduleName": "AwaiWagaraIconOverlayGaka",
+        "targetPackage": "network.awai.gaka",
+        "overlayPackage": "network.awai.overlay.wagara.gaka",
+        "mode": "drawable-vector",
+        "hasMonochrome": false,
+        "drawableName": "gaka_icon",
+        "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayGaka"
+      },
       "sha256": {
         "svg": "39e66aab090ed69c0a858f845c9e158361b4916b20d5dbac9ca3524f1333673c",
         "monoSvg": "ae24f29dabd07e96d2e6647dd1434106483d2360499dd34765e77aef25355bae",
@@ -963,7 +1174,7 @@
       "aliasPackages": [
         "network.itonami.dougaka.preview"
       ],
-      "displayNameJa": "Dougaka",
+      "displayNameJa": "Dougaka / dougaka Studio",
       "displayNameEn": "Dougaka",
       "family": "media",
       "wagaraPattern": "ichimatsu",
@@ -986,9 +1197,17 @@
       },
       "reusedExisting": true,
       "shippedInRc145": true,
-      "consumerKind": "independent-repo",
-      "consumerNote": "network-awai/app-dougaka（既存承認済 SVG を無変更で再利用）",
-      "rroOverlay": null,
+      "consumerKind": "rro-overlay",
+      "consumerNote": "既存承認済 SVG を再利用 + RRO AwaiWagaraIconOverlayDougaka / DougakaPreview（mipmap-anydpi-v26/ic_launcher.xml）",
+      "rroOverlay": {
+        "moduleName": "AwaiWagaraIconOverlayDougaka",
+        "targetPackage": "network.itonami.dougaka",
+        "overlayPackage": "network.awai.overlay.wagara.dougaka",
+        "mode": "mipmap-vector",
+        "hasMonochrome": false,
+        "hasRoundIcon": false,
+        "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDougaka"
+      },
       "sha256": {
         "svg": "57bddfce6743e8575402cc5f2b665cd22e1f805bc637f8a09ef2c34a37dffee2",
         "monoSvg": "b0c0a9bfc7ddeddba0fc46a6eba582f13cd6b1b3540225f38b1cb6acf326ba1d",
@@ -1027,12 +1246,14 @@
       "reusedExisting": false,
       "shippedInRc145": true,
       "consumerKind": "rro-overlay",
-      "consumerNote": "RRO AwaiWagaraIconOverlayDocumentsUI（mipmap-anydpi/ic_launcher.xml bg/fg/mono、apps/fairu 共通）",
+      "consumerNote": "RRO AwaiWagaraIconOverlayDocumentsUI（targetName=DocumentsUICustomization + overlayable.xml パッチで STATE_NO_IDMAP 解消）",
       "rroOverlay": {
         "moduleName": "AwaiWagaraIconOverlayDocumentsUI",
         "targetPackage": "com.android.documentsui",
         "overlayPackage": "network.awai.overlay.wagara.files",
+        "mode": "adaptive-layers",
         "hasMonochrome": true,
+        "targetName": "DocumentsUICustomization",
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDocumentsUI"
       },
       "sha256": {
@@ -1195,6 +1416,7 @@
         "moduleName": "AwaiWagaraIconOverlayEtar",
         "targetPackage": "org.lineageos.etar",
         "overlayPackage": "network.awai.overlay.wagara.calendar",
+        "mode": "adaptive-layers",
         "hasMonochrome": false,
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayEtar"
       },
