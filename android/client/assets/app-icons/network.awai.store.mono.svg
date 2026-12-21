@@ -1,9 +1,7 @@
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
   <title>Itonami Store mono (&lt;=24px)</title>
   <g transform="scale(0.3125) translate(-21.6 -22.6)">
-    <path d="M48 48V42C48 35.37 53.37 30 60 30C66.63 30 72 35.37 72 42V48" stroke="#0F172A" stroke-width="5.289999999999999" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M36 48H84L80 84H40Z" stroke="#0F172A" stroke-width="5.289999999999999" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M48 48V56M72 48V56" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M60 56L69 65L60 74L51 65Z" fill="#0F172A"/>
+    <path d="M43 44H77C71 54 71 70 77 82H43C49 70 49 54 43 44Z" stroke="#0F172A" stroke-width="5.289999999999999" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 55L67 63L60 71L53 63Z" fill="#0F172A"/>
   </g>
 </svg>

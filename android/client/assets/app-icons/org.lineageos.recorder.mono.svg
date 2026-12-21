@@ -1,9 +1,9 @@
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
   <title>Recorder mono (&lt;=24px)</title>
   <g transform="scale(0.3125) translate(-21.6 -22.6)">
-    <path d="M60 36H60C64.97 36 69 40.03 69 45V57C69 61.97 64.97 66 60 66H60C55.03 66 51 61.97 51 57V45C51 40.03 55.03 36 60 36Z" stroke="#0F172A" stroke-width="5.175" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M41 58C41 68.5 49.5 75 60 75C70.5 75 79 68.5 79 58" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M60 75V85M49 85H71" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M60 47.4C61.99 47.4 63.6 49.01 63.6 51C63.6 52.99 61.99 54.6 60 54.6C58.01 54.6 56.4 52.99 56.4 51C56.4 49.01 58.01 47.4 60 47.4Z" fill="#0F172A"/>
+    <path d="M43 39H77L82 69H38Z" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M55.5 69V86H64.5V69" stroke="#0F172A" stroke-width="4.83" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M49 46V63M60 46V63M71 46V63" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 45.2C62.1 45.2 63.8 46.9 63.8 49C63.8 51.1 62.1 52.8 60 52.8C57.9 52.8 56.2 51.1 56.2 49C56.2 46.9 57.9 45.2 60 45.2Z" fill="#0F172A"/>
   </g>
 </svg>

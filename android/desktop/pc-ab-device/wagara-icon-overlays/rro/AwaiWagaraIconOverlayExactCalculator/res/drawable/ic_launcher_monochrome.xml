@@ -12,27 +12,15 @@
         android:scaleX="0.6"
         android:scaleY="0.6">
         <path
-        android:pathData="M43 37H77C81.42 37 85 40.58 85 45V77C85 81.42 81.42 85 77 85H43C38.58 85 35 81.42 35 77V45C35 40.58 38.58 37 43 37Z"
+        android:pathData="M37 44H83M37 61H53M67 61H83M37 78H83"
         android:strokeColor="#0F172A"
-        android:strokeWidth="4.83"
+        android:strokeWidth="6.4399999999999995"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
         <path
-        android:pathData="M60 39V83M37 61H83"
+        android:pathData="M60 51V71"
         android:strokeColor="#0F172A"
-        android:strokeWidth="4.4"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-        <path
-        android:pathData="M48 44V54M43 49H53M67 49H76M44 68L52 76M52 68L44 76"
-        android:strokeColor="#0F172A"
-        android:strokeWidth="4.4"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-        <path
-        android:pathData="M67 69H76M67 75H76"
-        android:strokeColor="#0F172A"
-        android:strokeWidth="4.4"
+        android:strokeWidth="6.4399999999999995"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     </group>

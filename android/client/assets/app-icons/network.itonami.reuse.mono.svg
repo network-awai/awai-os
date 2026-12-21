@@ -1,9 +1,8 @@
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
   <title>Reuse mono (&lt;=24px)</title>
   <g transform="scale(0.3125) translate(-21.6 -22.6)">
-    <path d="M49 41C58 36.5 70 39.5 76.5 48.5L78 52M70 50L78 52L79 44" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M80 65C78 75 68.5 82.5 57.5 82.5L53 82M58 76L53 82L59 87" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M42 74C36 65.5 36.5 53.5 43.5 45.5L46 43M38 45L46 43L46 51" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M60 52L67 61L60 70L53 61Z" fill="#0F172A"/>
+    <path d="M59.11 35.52C66.33 35.26 73.32 38.09 78.34 43.29C83.36 48.48 85.94 55.57 85.44 62.78C81.52 52.31 68.79 49.75 61.43 54.27C54.33 55.13 48.88 44.51 59.11 35.52Z" fill="#0F172A"/>
+    <path d="M82.52 72.97C79.12 79.35 73.18 83.99 66.17 85.74C59.16 87.49 51.73 86.18 45.74 82.14C56.77 83.98 65.35 74.24 65.12 65.61C67.92 59.03 79.84 59.61 82.52 72.97Z" fill="#0F172A"/>
+    <path d="M38.37 74.51C34.55 68.38 33.5 60.92 35.49 53.97C37.48 47.02 42.33 41.25 48.82 38.08C41.71 46.71 45.86 59.01 53.45 63.13C57.75 68.84 51.28 78.88 38.37 74.51Z" fill="#0F172A"/>
   </g>
 </svg>

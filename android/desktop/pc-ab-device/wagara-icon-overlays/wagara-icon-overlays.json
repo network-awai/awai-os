@@ -1,7 +1,7 @@
 {
   "schema": "awai.wagara-icon-rro-overlays.v1",
   "issueKey": "AWAI-3595",
-  "targetBuild": "RC 147+",
+  "targetBuild": "RC 148+",
   "makefilePath": "android/desktop/pc-ab-device/wagara-icon-overlays/wagara-icon-overlays.mk",
   "count": 22,
   "overlays": [
@@ -62,7 +62,7 @@
         "mipmap-anydpi-v26/ic_launcher.xml"
       ],
       "sha256": {
-        "compositeXml": "1060511d8109d2af216e8692004f64b2db2d512dc74c92d25cfabcf44ccc5cdd"
+        "compositeXml": "a42d378c948a3515b0253a45c6d09a3cf548202c9fa09d3ad082c93630da069f"
       }
     },
     {
@@ -83,7 +83,7 @@
         "mipmap-anydpi-v26/ic_launcher_round.xml"
       ],
       "sha256": {
-        "compositeXml": "4954a18fff04931290c0b5e43437af39aed8e03cd69e58deb9e400fae9560fd0"
+        "compositeXml": "27a3c018a7f6175853c993614ab1b3e680b157150e5a3f0b3b789b46a7812855"
       }
     },
     {
@@ -104,7 +104,7 @@
       ],
       "sha256": {
         "backgroundXml": "086430864c4c34e128a55e3197360fc7429888664ef873b1ba8cdaf076f702f4",
-        "foregroundXml": "c241ffc4e6fdbd59000b1ded8c343ca8e52ae94218ac43c895ea951212b96a85"
+        "foregroundXml": "7739348669c722873d1af5175aca1835f6dbdfc2b0c2b8e83764398bbccd6866"
       }
     },
     {
@@ -126,8 +126,8 @@
       ],
       "sha256": {
         "backgroundXml": "dd51896af7ffb4efdd0bfc1dbc98ca8fc880179d263b9701bec1a565748ad0c6",
-        "foregroundXml": "cf4ddb8c7ce70c6c82e1c28985b9c019026853257015d124bc11eae773e8d619",
-        "monochromeXml": "19a181be80eb62589ea10b22873112d8e468d10267f8842f2e9a010324decd52"
+        "foregroundXml": "bc73d0548db42aeb10790d1d2e8ba081484eb59a752ed81b738b35b97aa94581",
+        "monochromeXml": "e6807066fcf214d22315ff783a0ba2483ca7a450e1898c33e3b69bbb608df8f1"
       }
     },
     {
@@ -148,7 +148,7 @@
       ],
       "sha256": {
         "backgroundXml": "3d805cdfd187f4db7711d3c041873a70dbdc7f88dd43ec960acb8c004730b79a",
-        "foregroundXml": "1ce5674d9c694eb61bb64039d64796116410690b488c6320490e9dbd53f0c54b"
+        "foregroundXml": "2d1bcb7dff4f415c855d91db73fa0e8784c46fce258524e35725a87fda7bf152"
       }
     },
     {
@@ -170,8 +170,8 @@
       ],
       "sha256": {
         "backgroundXml": "b47d549690718ccb787b569acd5316d9141efe8c5a641c52a31f4188ff8c4353",
-        "foregroundXml": "cb4750674e73bfc3fe4225c0aacf2c2b605b99eb2944147da6623cad9d702870",
-        "monochromeXml": "6423327d7eb8ca7834fce8f5d6d5e8bb56ea5c9f07fbe86556f5737eb4466024"
+        "foregroundXml": "500bf2c1856529d799fce7961a770ce16b7b136b1b5d7cfb6ffef15750581906",
+        "monochromeXml": "d73d40e83778585ef3d00d319ce916eeb90ba22a625450648c5c1aac338d9040"
       }
     },
     {
@@ -193,8 +193,8 @@
       ],
       "sha256": {
         "backgroundXml": "f682ed216e8ab226072c975cf764f3d43bedcdc9122fc6f892e81fbc9105fe15",
-        "foregroundXml": "b86ee4ba3f25c3c013bc24140791f982723caa6bb52c2fd36e560b54d8611ac4",
-        "monochromeXml": "18595cea46acf81d80e16276782eb39aa28ef72849ce3482738a9d86fdad6263"
+        "foregroundXml": "54ac5e495cf01353bbeb5fa21bee3bd3d3e34df584a5c9bc9e95db50d125a596",
+        "monochromeXml": "4f51ade4f2a947c2936d5c1c60f1d5699325fc91db1f3490cbe0bf9835a3ba4d"
       }
     },
     {
@@ -216,8 +216,8 @@
       ],
       "sha256": {
         "backgroundXml": "b704f82216704e437c9c3880959d21f5045ff354f15261e74329e5f8b09b1377",
-        "foregroundXml": "e138756ee3aa53af4820a80aeabc62625fe12ad5f5c2d4417925d5863c4540b7",
-        "monochromeXml": "728d5ae8a49c94af93fb4d44695b8e14de9350858cc2b186aad7ed04682563da"
+        "foregroundXml": "9c66a7d342e547ff9af616b09ad820371410360c2690070fbc271885dd5d8593",
+        "monochromeXml": "28e2e6aef46e4121e8bb5f3d0877f5e169434b71ef3ff6ccd7143713885e4130"
       }
     },
     {
@@ -239,8 +239,8 @@
       ],
       "sha256": {
         "backgroundXml": "b47d549690718ccb787b569acd5316d9141efe8c5a641c52a31f4188ff8c4353",
-        "foregroundXml": "7f6937adc48687b73f6a37be80d50440e0ad5787d8b9554796a16d34b028ffb4",
-        "monochromeXml": "39a09ea6d32703bc6b4fb290ff2a7b629a0118e97d2a9192a1c7110af6cc1608"
+        "foregroundXml": "f38991ca7805a5b4b3671b8b80a0afb5f810fc0d024d397085744087064eecc4",
+        "monochromeXml": "010113d11afc72772141dfea8df481dff2345fd173967c852684d23fff3e0de8"
       }
     },
     {
@@ -262,8 +262,8 @@
       ],
       "sha256": {
         "backgroundXml": "b47d549690718ccb787b569acd5316d9141efe8c5a641c52a31f4188ff8c4353",
-        "foregroundXml": "13205c6cacbc4a09acb3fa15c8ce194a9cde9b7a73e0387b9d026cbdaa8fe1df",
-        "monochromeXml": "08c0c041aa28ef332b1065dfe99981347c1e7ed9951aefd61f76f1f99dc0325d"
+        "foregroundXml": "0cf434e1007b56a7fcee18c49bb8c4ff55b0dd6f1fc25a4304fd256856ab5a0d",
+        "monochromeXml": "03baf9bd4d73e0bf44787a5464477ea3e12903867e4535b5ac0491ce120f4ec2"
       }
     },
     {
@@ -285,8 +285,8 @@
       ],
       "sha256": {
         "backgroundXml": "b704f82216704e437c9c3880959d21f5045ff354f15261e74329e5f8b09b1377",
-        "foregroundXml": "4eabf9b73748000b160ec8cc1f52c9c749404ea58609274db9a484008c81b504",
-        "monochromeXml": "473de01cbc1b29da6cbd5dffcb66c92c55d6a9cdd7fe1322ee9fc49acd93cce6"
+        "foregroundXml": "016680bbb85525601c3c147b779ca5f333b3efdde923f668bebe737c31d2bdf0",
+        "monochromeXml": "4df9d045d5a90cf829403f340632996c4c377efb92aaf485c695d60575283146"
       }
     },
     {
@@ -308,8 +308,8 @@
       ],
       "sha256": {
         "backgroundXml": "b704f82216704e437c9c3880959d21f5045ff354f15261e74329e5f8b09b1377",
-        "foregroundXml": "fb20f4049df119b783279d55dfc193c1366972ce536b5e0b19171a7807c28908",
-        "monochromeXml": "bedcbe988d0ef6318eb15d4fb2b2bce2dbdcba28600a74b090fbef2796a9ef7b"
+        "foregroundXml": "6af18a145a673d313b20bdd50ad7be9e897e10553f104508a70e3eb8508feeed",
+        "monochromeXml": "e807efc122c95400ecc86b629f9bb588c44e57368fd2886f24683b863477c28e"
       }
     },
     {
@@ -331,8 +331,8 @@
       ],
       "sha256": {
         "backgroundXml": "657a42130417aed5644201920aa110b383b101de46ca02a788bf2dd0f68371c6",
-        "foregroundXml": "863a6f7d53e5da7d828a174b71a050dbabad4a3e3db532f34846c9b5fa24097f",
-        "monochromeXml": "06612752da74df04490c013f5a7be2e300094609651235b5733764db71e07666"
+        "foregroundXml": "4c8d29ec495f0662a8cb1ed00ddf8eef53f1864c559f0bf4528d5c4bce77b1d8",
+        "monochromeXml": "a781cc7e5c4cd5f1f58a035b5b9f9de69ff1cda53ff6ddafde5899307cb1b061"
       }
     },
     {
@@ -354,8 +354,8 @@
       ],
       "sha256": {
         "backgroundXml": "086430864c4c34e128a55e3197360fc7429888664ef873b1ba8cdaf076f702f4",
-        "foregroundXml": "5cdb7590fb0b3280ca005dbc8232bfbdea0154b35938e96f2ca9dee6c458600e",
-        "monochromeXml": "085772515e18133dee0b3a64abb6172d8043a965ab12f732d8acf63351348d1c"
+        "foregroundXml": "06bc16819a228ad34433bff32a25100ef7b7586eae60be5733f065d040e9c50c",
+        "monochromeXml": "a93d4cb2e318b4a06474653a764ca77f00355733f111eb22b6ab015dea4c728b"
       }
     },
     {
@@ -377,8 +377,8 @@
       ],
       "sha256": {
         "backgroundXml": "b704f82216704e437c9c3880959d21f5045ff354f15261e74329e5f8b09b1377",
-        "foregroundXml": "8b0d8dc1da5a3ec400c12212a9edd052c73beb6e7b932c4748c5f48c97d4a055",
-        "monochromeXml": "ca42fc7d5bd27db54817bdfa4578faffa3a938b9a05a3be5d97cc620f9bd2774"
+        "foregroundXml": "5533099e23d2a822fbff74753e5a642aa79cab08a69acd3625e71376891297d6",
+        "monochromeXml": "cd5ddd19c504ddec6956bd558754ca845ec8feeb41e04a35db430ab669425c1f"
       }
     },
     {
@@ -398,7 +398,7 @@
         "drawable/gaka_icon.xml"
       ],
       "sha256": {
-        "compositeXml": "32b1e3e2a1d68432f63474a58998f7164db39da92584e6c1dd9c8105c9956cd9"
+        "compositeXml": "34d0a00d3833ed9dd2bf01a2d1474d34c534a1bb14d55971d671c508fa90b663"
       }
     },
     {
@@ -418,7 +418,7 @@
         "mipmap-anydpi-v26/ic_launcher.xml"
       ],
       "sha256": {
-        "compositeXml": "1f76f7c2836ff57f8a4b2e4840cd34491d904a1f28b5adb52ae4d3e53133d32d"
+        "compositeXml": "455083336454f5feefdd5468ea68337cfc008303f74c4957daf23d74fa3384d3"
       }
     },
     {
@@ -438,7 +438,7 @@
         "mipmap-anydpi-v26/ic_launcher.xml"
       ],
       "sha256": {
-        "compositeXml": "1f76f7c2836ff57f8a4b2e4840cd34491d904a1f28b5adb52ae4d3e53133d32d"
+        "compositeXml": "455083336454f5feefdd5468ea68337cfc008303f74c4957daf23d74fa3384d3"
       }
     },
     {
@@ -461,8 +461,8 @@
       ],
       "sha256": {
         "backgroundXml": "1786813699eaa84051806be1afef64c13499fb60b6db89472336032a5ba492ee",
-        "foregroundXml": "3f8a79d9670c7a13d006885b8daff49f2842e86f6a033fecdad56330e73a3cfc",
-        "monochromeXml": "c5d444ba2af31ac5fee4718fb32f3cfbfe65dae6401ecb09b438ea9c8434b142"
+        "foregroundXml": "b1f4ed94539e62f942c64e2d70fed9fa0c34d31907184b57c547f81635dada66",
+        "monochromeXml": "b4f83ea580ea3c3e6482963d49ef7f78cdf394b9a3cdebe108daac12ca7446dc"
       }
     },
     {
@@ -482,8 +482,8 @@
         "drawable/ic_launcher_foreground.xml"
       ],
       "sha256": {
-        "backgroundXml": "ddb420c98eec444d1f11437440c4cd36df570d7a9ee6fcf0114be1c57fe45056",
-        "foregroundXml": "c62499e9980b992f6f67ec956d9e0dbdd31be6f2b78dacd1214c684930f3e07c"
+        "backgroundXml": "f682ed216e8ab226072c975cf764f3d43bedcdc9122fc6f892e81fbc9105fe15",
+        "foregroundXml": "ab4b763a05fa0367fe1b921094809d1d1501d7927c73a4db1cdb8e1bc681f104"
       }
     }
   ]

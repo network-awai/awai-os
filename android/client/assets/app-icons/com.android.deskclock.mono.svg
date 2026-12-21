@@ -1,8 +1,8 @@
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
   <title>Clock mono (&lt;=24px)</title>
   <g transform="scale(0.3125) translate(-21.6 -22.6)">
-    <path d="M60 37C73.25 37 84 47.75 84 61C84 74.25 73.25 85 60 85C46.75 85 36 74.25 36 61C36 47.75 46.75 37 60 37Z" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M60 46V61L71 67" stroke="#0F172A" stroke-width="5.289999999999999" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M60 57.4C61.99 57.4 63.6 59.01 63.6 61C63.6 62.99 61.99 64.6 60 64.6C58.01 64.6 56.4 62.99 56.4 61C56.4 59.01 58.01 57.4 60 57.4Z" fill="#0F172A"/>
+    <path d="M60 37.5C72.98 37.5 83.5 48.02 83.5 61C83.5 73.98 72.98 84.5 60 84.5C47.02 84.5 36.5 73.98 36.5 61C36.5 48.02 47.02 37.5 60 37.5Z" stroke="#0F172A" stroke-width="4.83" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 45V61L72 67" stroke="#0F172A" stroke-width="5.289999999999999" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 57C62.21 57 64 58.79 64 61C64 63.21 62.21 65 60 65C57.79 65 56 63.21 56 61C56 58.79 57.79 57 60 57Z" fill="#0F172A"/>
   </g>
 </svg>

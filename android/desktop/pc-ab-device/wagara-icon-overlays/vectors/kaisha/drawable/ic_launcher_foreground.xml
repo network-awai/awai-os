@@ -16,19 +16,20 @@
             android:strokeColor="#1E50A2"
             android:strokeWidth="3.1" />
         <path
-        android:pathData="M60 27L72 39L60 51L48 39L60 27Z"
-        android:fillColor="#1E50A2" />
+            android:fillColor="#BC002D"
+            android:pathData="M60 22.3C61.49 22.3 62.7 23.51 62.7 25C62.7 26.49 61.49 27.7 60 27.7C58.51 27.7 57.3 26.49 57.3 25C57.3 23.51 58.51 22.3 60 22.3Z" />
         <path
-        android:pathData="M81 48L93 60L81 72L69 60L81 48Z"
-        android:fillColor="#1E50A2" />
+        android:pathData="M47 36V86M73 36V86"
+        android:strokeColor="#1E50A2"
+        android:strokeWidth="5.4"
+        android:strokeLineCap="butt" />
         <path
-        android:pathData="M39 48L51 60L39 72L27 60L39 48Z"
-        android:fillColor="#1E50A2" />
+        android:pathData="M35 48H85M35 74H85"
+        android:strokeColor="#1E50A2"
+        android:strokeWidth="5.4"
+        android:strokeLineCap="butt" />
         <path
-        android:pathData="M60 69L72 81L60 93L48 81L60 69Z"
+        android:pathData="M55 56H65V66H55Z"
         android:fillColor="#BC002D" />
-        <path
-        android:pathData="M60 31L68 39L60 47L52 39L60 31ZM81 52L89 60L81 68L73 60L81 52ZM39 52L47 60L39 68L31 60L39 52ZM60 73L68 81L60 89L52 81L60 73Z"
-        android:fillColor="#F4F4F3" />
     </group>
 </vector>

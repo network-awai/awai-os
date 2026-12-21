@@ -6,7 +6,7 @@
     android:viewportWidth="120"
     android:viewportHeight="120">
     <path
-        android:fillColor="#FCF4F6"
+        android:fillColor="#F7F7F7"
         android:pathData="M0,0H120V120H0Z" />
     <group android:name="wagara_ichimatsu">
         <clip-path android:pathData="M0,0H120V120H0Z" />

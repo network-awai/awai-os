@@ -1,16 +1,17 @@
 <svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <title>Notes (network.awai.memo) — 格子 × 手帖と紅栞</title>
+  <title>Notes (network.awai.memo) — 格子 × 短冊</title>
   <g clip-path="url(#clip0_notes)">
     <rect width="120" height="120" fill="#F7F7F7"/>
     <g clip-path="url(#clip1_notes)">
       <path d="M15 0V120M0 15H120M30 0V120M0 30H120M45 0V120M0 45H120M60 0V120M0 60H120M75 0V120M0 75H120M90 0V120M0 90H120M105 0V120M0 105H120" stroke="#1E50A2" stroke-width="1.4" stroke-opacity="0.09" stroke-linecap="round"/>
     </g>
     <path d="M60 105C84.8528 105 105 84.8528 105 60C105 35.1472 84.8528 15 60 15C35.1472 15 15 35.1472 15 60C15 84.8528 35.1472 105 60 105Z" stroke="#1E50A2" stroke-width="3.1"/>
-    <path d="M60 23.1C61.6 23.1 62.9 24.4 62.9 26C62.9 27.6 61.6 28.9 60 28.9C58.4 28.9 57.1 27.6 57.1 26C57.1 24.4 58.4 23.1 60 23.1Z" fill="#BC002D"/>
-    <path d="M39 36H81V72L69 84H39Z" stroke="#1E50A2" stroke-width="4.4" stroke-linejoin="round"/>
-    <path d="M69 84V72H81" stroke="#1E50A2" stroke-width="3.8" stroke-linejoin="round"/>
-    <path d="M48 50H72M48 60H72M48 70H61" stroke="#0F172A" stroke-width="3.8" stroke-linecap="round"/>
-    <path d="M46 36V44" stroke="#BC002D" stroke-width="5" stroke-linecap="round"/>
+    <path d="M60 22.3C61.49 22.3 62.7 23.51 62.7 25C62.7 26.49 61.49 27.7 60 27.7C58.51 27.7 57.3 26.49 57.3 25C57.3 23.51 58.51 22.3 60 22.3Z" fill="#BC002D"/>
+    <path d="M48.5 36H71.5C72.88 36 74 37.12 74 38.5V83.5C74 84.88 72.88 86 71.5 86H48.5C47.12 86 46 84.88 46 83.5V38.5C46 37.12 47.12 36 48.5 36Z" stroke="#1E50A2" stroke-width="4.4"/>
+    <path d="M74 42H80V82H74" stroke="#1E50A2" stroke-width="2.8" stroke-linejoin="round"/>
+    <path d="M48 47H72M48 75H72" stroke="#0F172A" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M56 53V69M64 51V66" stroke="#0F172A" stroke-width="3.8" stroke-linecap="round"/>
+    <path d="M60 38.1C61.88 38.1 63.4 39.62 63.4 41.5C63.4 43.38 61.88 44.9 60 44.9C58.12 44.9 56.6 43.38 56.6 41.5C56.6 39.62 58.12 38.1 60 38.1Z" fill="#BC002D"/>
   </g>
   <defs>
     <clipPath id="clip0_notes">

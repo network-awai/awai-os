@@ -1,8 +1,10 @@
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
   <title>Music mono (&lt;=24px)</title>
   <g transform="scale(0.3125) translate(-21.6 -22.6)">
-    <path d="M50 74V43L79 37V69" stroke="#0F172A" stroke-width="5.52" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M42 66C46.42 66 50 69.58 50 74C50 78.42 46.42 82 42 82C37.58 82 34 78.42 34 74C34 69.58 37.58 66 42 66Z" fill="#0F172A"/>
-    <path d="M71 61C75.42 61 79 64.58 79 69C79 73.42 75.42 77 71 77C66.58 77 63 73.42 63 69C63 64.58 66.58 61 71 61Z" fill="#0F172A"/>
+    <path d="M44.2 38H75.8C77.57 38 79 39.43 79 41.2V41.3C79 43.07 77.57 44.5 75.8 44.5H44.2C42.43 44.5 41 43.07 41 41.3V41.2C41 39.43 42.43 38 44.2 38Z" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M44.2 78.5H75.8C77.57 78.5 79 79.93 79 81.7V81.8C79 83.57 77.57 85 75.8 85H44.2C42.43 85 41 83.57 41 81.8V81.7C41 79.93 42.43 78.5 44.2 78.5Z" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M45 45C53 55 53 68 45 78M75 45C67 55 67 68 75 78" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M47 61.5H73" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 56.9C62.54 56.9 64.6 58.96 64.6 61.5C64.6 64.04 62.54 66.1 60 66.1C57.46 66.1 55.4 64.04 55.4 61.5C55.4 58.96 57.46 56.9 60 56.9Z" fill="#0F172A"/>
   </g>
 </svg>

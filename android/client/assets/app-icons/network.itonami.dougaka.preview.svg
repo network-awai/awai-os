@@ -1,51 +1,24 @@
 <svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g clip-path="url(#clip0_14_6415)">
-<rect width="120" height="120" fill="#F4F4F3"/>
-<g opacity="0.057" clip-path="url(#clip1_14_6415)">
-<path d="M16 0H0V16H16V0Z" fill="#1E50A2"/>
-<path d="M16 32H0V48H16V32Z" fill="#1E50A2"/>
-<path d="M16 64H0V80H16V64Z" fill="#1E50A2"/>
-<path d="M16 96H0V112H16V96Z" fill="#1E50A2"/>
-<path d="M32 16H16V32H32V16Z" fill="#1E50A2"/>
-<path d="M32 48H16V64H32V48Z" fill="#1E50A2"/>
-<path d="M32 80H16V96H32V80Z" fill="#1E50A2"/>
-<path d="M32 112H16V128H32V112Z" fill="#1E50A2"/>
-<path d="M48 0H32V16H48V0Z" fill="#1E50A2"/>
-<path d="M48 32H32V48H48V32Z" fill="#1E50A2"/>
-<path d="M48 64H32V80H48V64Z" fill="#1E50A2"/>
-<path d="M48 96H32V112H48V96Z" fill="#1E50A2"/>
-<path d="M64 16H48V32H64V16Z" fill="#1E50A2"/>
-<path d="M64 48H48V64H64V48Z" fill="#1E50A2"/>
-<path d="M64 80H48V96H64V80Z" fill="#1E50A2"/>
-<path d="M64 112H48V128H64V112Z" fill="#1E50A2"/>
-<path d="M80 0H64V16H80V0Z" fill="#1E50A2"/>
-<path d="M80 32H64V48H80V32Z" fill="#1E50A2"/>
-<path d="M80 64H64V80H80V64Z" fill="#1E50A2"/>
-<path d="M80 96H64V112H80V96Z" fill="#1E50A2"/>
-<path d="M96 16H80V32H96V16Z" fill="#1E50A2"/>
-<path d="M96 48H80V64H96V48Z" fill="#1E50A2"/>
-<path d="M96 80H80V96H96V80Z" fill="#1E50A2"/>
-<path d="M96 112H80V128H96V112Z" fill="#1E50A2"/>
-<path d="M112 0H96V16H112V0Z" fill="#1E50A2"/>
-<path d="M112 32H96V48H112V32Z" fill="#1E50A2"/>
-<path d="M112 64H96V80H112V64Z" fill="#1E50A2"/>
-<path d="M112 96H96V112H112V96Z" fill="#1E50A2"/>
-<path d="M128 16H112V32H128V16Z" fill="#1E50A2"/>
-<path d="M128 48H112V64H128V48Z" fill="#1E50A2"/>
-<path d="M128 80H112V96H128V80Z" fill="#1E50A2"/>
-<path d="M128 112H112V128H128V112Z" fill="#1E50A2"/>
-</g>
-<path d="M60 105C84.8528 105 105 84.8528 105 60C105 35.1472 84.8528 15 60 15C35.1472 15 15 35.1472 15 60C15 84.8528 35.1472 105 60 105Z" stroke="#1E50A2" stroke-width="3.1"/>
-<path d="M31 54H90M41 46V54M54 46V54M67 46V54M80 46V54M31 46H82L90 55V80H31V46Z" stroke="#1E50A2" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M53 61L66 68L53 75V61Z" fill="#BC002D"/>
-<path d="M43 35H73" stroke="#1E50A2" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-<defs>
-<clipPath id="clip0_14_6415">
-<rect width="120" height="120" fill="white"/>
-</clipPath>
-<clipPath id="clip1_14_6415">
-<rect width="120" height="120" fill="white"/>
-</clipPath>
-</defs>
+  <title>Dougaka (network.itonami.dougaka) — 市松 × 風車紋</title>
+  <g clip-path="url(#clip0_dougaka)">
+    <rect width="120" height="120" fill="#F7F7F7"/>
+    <g clip-path="url(#clip1_dougaka)">
+      <path d="M0 0H16V16H0ZM32 0H48V16H32ZM64 0H80V16H64ZM96 0H112V16H96ZM16 16H32V32H16ZM48 16H64V32H48ZM80 16H96V32H80ZM112 16H128V32H112ZM0 32H16V48H0ZM32 32H48V48H32ZM64 32H80V48H64ZM96 32H112V48H96ZM16 48H32V64H16ZM48 48H64V64H48ZM80 48H96V64H80ZM112 48H128V64H112ZM0 64H16V80H0ZM32 64H48V80H32ZM64 64H80V80H64ZM96 64H112V80H96ZM16 80H32V96H16ZM48 80H64V96H48ZM80 80H96V96H80ZM112 80H128V96H112ZM0 96H16V112H0ZM32 96H48V112H32ZM64 96H80V112H64ZM96 96H112V112H96ZM16 112H32V128H16ZM48 112H64V128H48ZM80 112H96V128H80ZM112 112H128V128H112Z" fill="#1E50A2" fill-opacity="0.08"/>
+    </g>
+    <path d="M60 105C84.8528 105 105 84.8528 105 60C105 35.1472 84.8528 15 60 15C35.1472 15 15 35.1472 15 60C15 84.8528 35.1472 105 60 105Z" stroke="#1E50A2" stroke-width="3.1"/>
+    <path d="M60 22.3C61.49 22.3 62.7 23.51 62.7 25C62.7 26.49 61.49 27.7 60 27.7C58.51 27.7 57.3 26.49 57.3 25C57.3 23.51 58.51 22.3 60 22.3Z" fill="#BC002D"/>
+    <path d="M60 52.8L62.77 34.65L79.77 47.66C73.27 55.64 71.19 57.79 67.88 58.74C66.87 55.22 63.66 52.8 60 52.8Z" fill="#1E50A2"/>
+    <path d="M68.2 61L86.35 63.77L73.34 80.77C65.36 74.27 63.21 72.19 62.26 68.88C65.78 67.87 68.2 64.66 68.2 61Z" fill="#1E50A2"/>
+    <path d="M60 69.2L57.23 87.35L40.23 74.34C46.73 66.36 48.81 64.21 52.12 63.26C53.13 66.78 56.34 69.2 60 69.2Z" fill="#1E50A2"/>
+    <path d="M51.8 61L33.65 58.23L46.66 41.23C54.64 47.73 56.79 49.81 57.74 53.12C54.22 54.13 51.8 57.34 51.8 61Z" fill="#1E50A2"/>
+    <path d="M60 56.2C62.65 56.2 64.8 58.35 64.8 61C64.8 63.65 62.65 65.8 60 65.8C57.35 65.8 55.2 63.65 55.2 61C55.2 58.35 57.35 56.2 60 56.2Z" fill="#BC002D"/>
+  </g>
+  <defs>
+    <clipPath id="clip0_dougaka">
+      <rect width="120" height="120" fill="white"/>
+    </clipPath>
+    <clipPath id="clip1_dougaka">
+      <rect width="120" height="120" fill="white"/>
+    </clipPath>
+  </defs>
 </svg>

@@ -21,8 +21,8 @@
   },
   "counts": {
     "total": 33,
-    "reusedExisting": 5,
-    "newlyGenerated": 28,
+    "reusedExisting": 2,
+    "newlyGenerated": 31,
     "monoGenerated": 33,
     "vectorDrawableSets": 33,
     "rroOverlayCount": 22
@@ -39,7 +39,7 @@
       "family": "core",
       "wagaraPattern": "seigaiha",
       "wagaraLabelJa": "青海波",
-      "monSymbol": "二重波（Candidate H 公式紋）",
+      "monSymbol": "青海波二重波（Candidate H 公式紋・独占）",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -60,7 +60,7 @@
       "reusedExisting": true,
       "shippedInRc145": true,
       "consumerKind": "independent-repo",
-      "consumerNote": "cloud-itonami/itonami（公式承認済 Candidate H 原画を無変更で再利用）",
+      "consumerNote": "cloud-itonami/itonami（公式承認済 Candidate H 原画を無変更で継続）",
       "rroOverlay": null,
       "sha256": {
         "svg": "d87147466b7fb3d1adbda7f8bb341c5bc5d9f5323f553793e9ab08c049d497d3",
@@ -79,7 +79,7 @@
       "family": "core",
       "wagaraPattern": "asanoha",
       "wagaraLabelJa": "麻の葉",
-      "monSymbol": "合掌屋根と囲炉裏",
+      "monSymbol": "丸に庵（いおり）",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -101,11 +101,11 @@
       "consumerNote": "android/home（既存 launcher-icons.py 互換維持のため RRO 非適用、次期更新で VectorDrawable 採用）",
       "rroOverlay": null,
       "sha256": {
-        "svg": "6250d49b358bfae713ea2cf57f1cf7a3f359625bb3a3aad2653a6bbc0dcd67cf",
-        "monoSvg": "fa3e79cf060ffbc518b0251bd8de6667fdcdaac94b9e647e5a8a69b125a0a664",
+        "svg": "966cc1436e4a7923404e9f4ddbad137433d64ad5a447c4b44027c232744a9751",
+        "monoSvg": "86aaf8a0b05d1c726fb4d496856271a61e902ed8d38d99da02466247d9c08a4d",
         "vectorBackground": "657a42130417aed5644201920aa110b383b101de46ca02a788bf2dd0f68371c6",
-        "vectorForeground": "19e5110a419539e6644c676bf7d43bb2645adda69c66b2b7345fa4be47b1a98c",
-        "vectorMonochrome": "6b62c561e1c6bf4b52461631922b1a975f90d8894f0e48d1235a3b650ab528ac"
+        "vectorForeground": "f33b005cf004204c243bbebcbfa930a89c05cb0fa8048d8388380b35dcb49e9f",
+        "vectorMonochrome": "24a9e9115fcf34bd72302f7fcc43e24bafde8d9ba95873ec1f66161ad4fe8b2a"
       }
     },
     {
@@ -117,7 +117,7 @@
       "family": "core",
       "wagaraPattern": "shippo",
       "wagaraLabelJa": "七宝",
-      "monSymbol": "暖簾手提げ紋",
+      "monSymbol": "分銅・暖簾",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -139,11 +139,11 @@
       "consumerNote": "android/store（vc=18 は @android:drawable/ic_menu_today を参照するため RRO 非適用、Awai Home タイルは agent-home.css で直接描画）",
       "rroOverlay": null,
       "sha256": {
-        "svg": "c81c2a5646bb383d53a1f737fa6e4a4c155103b246c2d1941bce05eb750b6b57",
-        "monoSvg": "c162c1309b8b252d1843f7195af1492adb25a18659cdd7f8845a25953c7d1429",
+        "svg": "7818a19adfc3efb823f5ca6039f823d50dc0d2823f53bb1c651724305702cfbc",
+        "monoSvg": "658dc71a6dc5bc797c6e4bb266322f0f509fee67620f22094c809dfc4232b505",
         "vectorBackground": "b47d549690718ccb787b569acd5316d9141efe8c5a641c52a31f4188ff8c4353",
-        "vectorForeground": "b069fe05612d9352def15e95524283afeaa285a936fb59983176f6604e0a0c93",
-        "vectorMonochrome": "ce7a7013f3426fd3ccfc880b11d316d1f4ffb1eb9de87f0a12249e1a2c78457a"
+        "vectorForeground": "e5d0c2eb148927e864c3e00588eb85b26015e708cc57e1f4adb6286180ae3eaf",
+        "vectorMonochrome": "5eb2989b6a64514ba4dd4cebd18e650daad2f329c46601906a36ab9e527c044c"
       }
     },
     {
@@ -155,7 +155,7 @@
       "family": "core",
       "wagaraPattern": "seigaiha",
       "wagaraLabelJa": "青海波",
-      "monSymbol": "瑞雲推論節点紋",
+      "monSymbol": "瑞雲・叢雲（継続）",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -185,7 +185,7 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumo"
       },
       "sha256": {
-        "svg": "70bae2030b08c81c5a090c251b98b3e75acb69fea9b31fa60aed733db61b68e5",
+        "svg": "2d41e17a417fd2964016655c326e044fa2b0944dd1cf844af557212e354cdbfa",
         "monoSvg": "b98859ed138dff26c671628f0201f7636b60920b5396ae9b2eff99081c63e712",
         "vectorBackground": "b704f82216704e437c9c3880959d21f5045ff354f15261e74329e5f8b09b1377",
         "vectorForeground": "2e948a764ec0c3e2a832e1fe23fd011823e9da9690e7507c1a4a2ab9a91eb2d9",
@@ -201,7 +201,7 @@
       "family": "core",
       "wagaraPattern": "yagasuri",
       "wagaraLabelJa": "矢絣",
-      "monSymbol": "瑞雲配信矢紋",
+      "monSymbol": "矢絣・瑞雲（継続）",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -231,7 +231,7 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumoNet"
       },
       "sha256": {
-        "svg": "a21672b6245e2ba58a527157fde5e0c077ec4bcf8a016c0d01d1957ff8ded2f0",
+        "svg": "d7dbe0f761bc647c0001ee2d4ea61423cfd42bc129bd11d729722f9b30f08e98",
         "monoSvg": "d8a70b8d5d2e3b748628111c7b3f2a8cab4f77503f0fb3512cb33f444d9c76f9",
         "vectorBackground": "3d805cdfd187f4db7711d3c041873a70dbdc7f88dd43ec960acb8c004730b79a",
         "vectorForeground": "668b52a8a83854eab58707bd6cdaadb4709fc3f767cfa4b0a371149872824b41",
@@ -247,9 +247,9 @@
       "family": "core",
       "wagaraPattern": "koushi",
       "wagaraLabelJa": "格子",
-      "monSymbol": "四菱組織紋",
+      "monSymbol": "角井桁",
       "palette": {
-        "base": "#F4F4F3",
+        "base": "#F7F7F7",
         "indigo": "#1E50A2",
         "crimson": "#BC002D",
         "sumi": "#0F172A"
@@ -263,10 +263,10 @@
         "adaptiveIcon": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/kaisha/mipmap-anydpi-v26/ic_launcher.xml",
         "adaptiveIconRound": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/kaisha/mipmap-anydpi-v26/ic_launcher_round.xml"
       },
-      "reusedExisting": true,
+      "reusedExisting": false,
       "shippedInRc145": false,
       "consumerKind": "rro-overlay",
-      "consumerNote": "既存承認済 kaisha SVG を無変更で再利用 + RRO AwaiWagaraIconOverlayKaisha（mipmap-anydpi-v26/ic_launcher.xml）",
+      "consumerNote": "RC 148+ で旧 四菱 SVG から角井桁へ更新 + RRO AwaiWagaraIconOverlayKaisha（mipmap-anydpi-v26/ic_launcher.xml）",
       "rroOverlay": {
         "moduleName": "AwaiWagaraIconOverlayKaisha",
         "targetPackage": "network.itonami.kaisha",
@@ -277,11 +277,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayKaisha"
       },
       "sha256": {
-        "svg": "1ad45e0de2062c3577102e34547ab0a761338b9ff6f951869020215c86f76281",
-        "monoSvg": "e806f28a6a7c53f7871c22322a9fb60672ade736177dd06deaa254b59d858615",
-        "vectorBackground": "8faf50e7bbebd441da9691f95a12ed580cb05987ff12f172223e0d131ab8c935",
-        "vectorForeground": "353751ec85724e0a3e1777d0adf15cbd252d5cf6760f7d8bd0566b25e11828f9",
-        "vectorMonochrome": "c922082382fcb58e56571e4f40bb8cbc59b4e6fea337b86f0ad8df59a0bc6057"
+        "svg": "6eacdc644bc4e24cd3e4ef635aebc90e21342318926ce15488ab8351cdcf2bb4",
+        "monoSvg": "8f3a64019b9d5bcb04a096d74b32da320d94cffbd6d9d4419c6591d26f5fcc70",
+        "vectorBackground": "1786813699eaa84051806be1afef64c13499fb60b6db89472336032a5ba492ee",
+        "vectorForeground": "99282f5d3e1111ff696aeb09fb8e4dc8136da24b788e8bf70497f47be9de081e",
+        "vectorMonochrome": "c888340f360003ca68e5bb9f3bda60caaf624a0410ae99af95adfa17eaec1ffe"
       }
     },
     {
@@ -293,7 +293,7 @@
       "family": "core",
       "wagaraPattern": "asanoha",
       "wagaraLabelJa": "麻の葉",
-      "monSymbol": "三弧循環紋",
+      "monSymbol": "三つ巴",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -323,11 +323,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayReuse"
       },
       "sha256": {
-        "svg": "7caa97d5c14eb48a4a5fc82fa782162aa28a7dccb305bbf3dd133ab519f91cc7",
-        "monoSvg": "3aae974de7aa6e7f3a7687de9d6f24b92d3a6ef6bf80d672ec530d0861a7f67c",
+        "svg": "2b62b1d4c91da2dfe77a0c6757f04f65ee0057204b9aef6a60d1fb2a68cb90f7",
+        "monoSvg": "6f27723d2bfef56b2bf3e9d53b63992934c4f4dd1beb61ab3ac0436a92da046f",
         "vectorBackground": "657a42130417aed5644201920aa110b383b101de46ca02a788bf2dd0f68371c6",
-        "vectorForeground": "093e013378a03066cd936b0d1f4ffdde709636e983f1bfa7517096911891f56a",
-        "vectorMonochrome": "0bb3dabd1312c8a7d5ecc19acf3127cf646e24b362daea3509a27ce50d1f42e0"
+        "vectorForeground": "36349fc56c6d3d1c9f73c58344dc80c958b7b6da22c5cbca8a382e26e949cdca",
+        "vectorMonochrome": "d762dac9dc630c87e575f6747435987463060dc279ac2fdba53d98133477e5df"
       }
     },
     {
@@ -339,7 +339,7 @@
       "family": "core",
       "wagaraPattern": "kikkou",
       "wagaraLabelJa": "亀甲",
-      "monSymbol": "双環同意鍵紋",
+      "monSymbol": "鍵紋",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -361,11 +361,11 @@
       "consumerNote": "android/desktop/pc-ab-device/agent-access（system_ext priv-app、次期 RC で VectorDrawable 組み込み）",
       "rroOverlay": null,
       "sha256": {
-        "svg": "f61b6232155cfac4ce01f3569277f7a8f66c43198aa4bc38bac0d474971b388f",
-        "monoSvg": "386bef4830f5a12b61c9f2c8aba651e4c2167d80767f5a1508cfa46ffa083ac5",
+        "svg": "5c7bb0d75fd20abbbe4e1b4a3e5b2a3857296a8a0f46b55abadb76b376710bca",
+        "monoSvg": "b18172a92f34c3b4de776914fe1384a6e1f1833f4b2d0e453df3b291911da583",
         "vectorBackground": "dd51896af7ffb4efdd0bfc1dbc98ca8fc880179d263b9701bec1a565748ad0c6",
-        "vectorForeground": "6d5272a1e666bf7ba02c7e663925d144fd4a3e1c1686e91157f62677e2f68233",
-        "vectorMonochrome": "431b7b7bce873c664a0e0c6e214af7196c4ff3f7d39d758bb5a71d69138a48d0"
+        "vectorForeground": "3ba1d31820dd3efbf38f545696370f196cffaba8edc849dc6d48e0b4edb4c897",
+        "vectorMonochrome": "5ed0685512298d3ef74cf706a22b551a27eca00495ee2035a30f730ec3daca90"
       }
     },
     {
@@ -379,7 +379,7 @@
       "family": "system",
       "wagaraPattern": "hishi",
       "wagaraLabelJa": "菱",
-      "monSymbol": "重色見本紋",
+      "monSymbol": "撫子・紅葉",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -408,11 +408,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayThemePicker"
       },
       "sha256": {
-        "svg": "283c6ea26cb1c4e69ae332f08c520ed63cbd8609b286766e45f5a7f1bdef730c",
-        "monoSvg": "5fd9fa68239feb5d497d454adc037b07a8ea7bb143b5dddfaa93c082d45fbc3c",
+        "svg": "5c3cdc614cc17bb4e2a91e0322c9028636f2628b9cf87a32faecb80c3881188a",
+        "monoSvg": "a9ab4618328b2cb2566ebbbf3921bcb7ee88c77df62aea9f78ef1e04ecfb5bb4",
         "vectorBackground": "086430864c4c34e128a55e3197360fc7429888664ef873b1ba8cdaf076f702f4",
-        "vectorForeground": "c241ffc4e6fdbd59000b1ded8c343ca8e52ae94218ac43c895ea951212b96a85",
-        "vectorMonochrome": "1a4f7f84741739c7959a46a36f42881f34c7969210efca0c3456cf2a3cfb97cb"
+        "vectorForeground": "7739348669c722873d1af5175aca1835f6dbdfc2b0c2b8e83764398bbccd6866",
+        "vectorMonochrome": "dc1a8b006fa6e2dc0a0928ef4686091cff9c1782fd8fb71a87cbfa3140f52d83"
       }
     },
     {
@@ -424,7 +424,7 @@
       "family": "system",
       "wagaraPattern": "kikkou",
       "wagaraLabelJa": "亀甲",
-      "monSymbol": "八葉歯車紋",
+      "monSymbol": "源氏車（御所車）",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -453,11 +453,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlaySettings"
       },
       "sha256": {
-        "svg": "f035e867a5abf2d998ac5e6ec4b53d55657913a94142dafc3bcea2cc68dd3e9d",
-        "monoSvg": "6712952d41600d14bc218eee484ff1f7de5f894f9320794c3c8e8d705e1a1978",
+        "svg": "fbbd9ac9824be3ff152b56409e9c73fd0aa9d7ec0d04b442259d9c33fba203a7",
+        "monoSvg": "2e5fa4915b3b83063c24fe5f146a3e9d482953de20efbb72535339e9f30e26d7",
         "vectorBackground": "dd51896af7ffb4efdd0bfc1dbc98ca8fc880179d263b9701bec1a565748ad0c6",
-        "vectorForeground": "cf4ddb8c7ce70c6c82e1c28985b9c019026853257015d124bc11eae773e8d619",
-        "vectorMonochrome": "19a181be80eb62589ea10b22873112d8e468d10267f8842f2e9a010324decd52"
+        "vectorForeground": "bc73d0548db42aeb10790d1d2e8ba081484eb59a752ed81b738b35b97aa94581",
+        "vectorMonochrome": "e6807066fcf214d22315ff783a0ba2483ca7a450e1898c33e3b69bbb608df8f1"
       }
     },
     {
@@ -469,7 +469,7 @@
       "family": "system",
       "wagaraPattern": "yagasuri",
       "wagaraLabelJa": "矢絣",
-      "monSymbol": "循環上昇矢紋",
+      "monSymbol": "回り矢車",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -498,11 +498,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayUpdater"
       },
       "sha256": {
-        "svg": "205fca0313541009e6057762a1cfe0e29e769bd5cd61502ae6fbbe73a7bc84cf",
-        "monoSvg": "fcc9d4962a47b2d49a5ad64cbdbc62fccc05f4680e7f6a2dc2f0d9d0495c9b7b",
+        "svg": "0657b8415101bcdfaad46001c2f614bdc9130d880e8b6e46c27478cbe8421d0c",
+        "monoSvg": "abd9b4185c5322079504704f200172251bd2a1455a0cadb7ed3f614be729c74c",
         "vectorBackground": "3d805cdfd187f4db7711d3c041873a70dbdc7f88dd43ec960acb8c004730b79a",
-        "vectorForeground": "1ce5674d9c694eb61bb64039d64796116410690b488c6320490e9dbd53f0c54b",
-        "vectorMonochrome": "75909e92c8fe97c0576b03b05ec18d9f32537ac8b607f5d53eae82d2284f6cad"
+        "vectorForeground": "2d1bcb7dff4f415c855d91db73fa0e8784c46fce258524e35725a87fda7bf152",
+        "vectorMonochrome": "709f7b72b741cd43c85e7feec3d60c6ef1d2d89e3d770d64f0050a639717b32d"
       }
     },
     {
@@ -514,7 +514,7 @@
       "family": "system",
       "wagaraPattern": "shippo",
       "wagaraLabelJa": "七宝",
-      "monSymbol": "子午卯酉文字盤",
+      "monSymbol": "矢車時計環",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -543,11 +543,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDeskClock"
       },
       "sha256": {
-        "svg": "038de7ab94989c566145004e0f5231364fad24c63c98443a2530d8f12ce66167",
-        "monoSvg": "d91e544d785824a25331d42d1f41ac07bf80e52c57229442d442a662f803d3f4",
+        "svg": "233e6eabb68f8e2805f9c7d26edd00f1080860fb3bef4d5c315cc4fd5ed592af",
+        "monoSvg": "47223d8cfeb0eacf04576d325b4b22ab8e7e2d999c0bc15f70ef20c23f7fb7a7",
         "vectorBackground": "b47d549690718ccb787b569acd5316d9141efe8c5a641c52a31f4188ff8c4353",
-        "vectorForeground": "cb4750674e73bfc3fe4225c0aacf2c2b605b99eb2944147da6623cad9d702870",
-        "vectorMonochrome": "6423327d7eb8ca7834fce8f5d6d5e8bb56ea5c9f07fbe86556f5737eb4466024"
+        "vectorForeground": "500bf2c1856529d799fce7961a770ce16b7b136b1b5d7cfb6ffef15750581906",
+        "vectorMonochrome": "d73d40e83778585ef3d00d319ce916eeb90ba22a625450648c5c1aac338d9040"
       }
     },
     {
@@ -559,7 +559,7 @@
       "family": "system",
       "wagaraPattern": "ichimatsu",
       "wagaraLabelJa": "市松",
-      "monSymbol": "四象限算術紋",
+      "monSymbol": "算木紋",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -588,11 +588,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayExactCalculator"
       },
       "sha256": {
-        "svg": "adbce36e184c0c06f17479dc2844b4ac97506df85c9c22103db27a2c516aa3f9",
-        "monoSvg": "f1999094bce8dbf4520fd356d53de5c78d47372a286b10180d595ddaed11a15b",
+        "svg": "11a572cc437b0d1e470092e92473202cf5cbd1941ad1b45971f391616bdf06ab",
+        "monoSvg": "933fe17690579581b0ca9e975232b4f0ab804e312a35750fcfd1d0838049b795",
         "vectorBackground": "f682ed216e8ab226072c975cf764f3d43bedcdc9122fc6f892e81fbc9105fe15",
-        "vectorForeground": "b86ee4ba3f25c3c013bc24140791f982723caa6bb52c2fd36e560b54d8611ac4",
-        "vectorMonochrome": "18595cea46acf81d80e16276782eb39aa28ef72849ce3482738a9d86fdad6263"
+        "vectorForeground": "54ac5e495cf01353bbeb5fa21bee3bd3d3e34df584a5c9bc9e95db50d125a596",
+        "vectorMonochrome": "4f51ade4f2a947c2936d5c1c60f1d5699325fc91db1f3490cbe0bf9835a3ba4d"
       }
     },
     {
@@ -604,7 +604,7 @@
       "family": "system",
       "wagaraPattern": "koushi",
       "wagaraLabelJa": "格子",
-      "monSymbol": "山括弧命令紋",
+      "monSymbol": "折れ松葉",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -626,11 +626,11 @@
       "consumerNote": "RC 145 未同梱（同梱時に RRO 追加可能な VectorDrawable 一式を先行生成）",
       "rroOverlay": null,
       "sha256": {
-        "svg": "c5b4db6cf7ba3b75a4f61a116d38825e2b26601108fdece964f169cccc135fec",
-        "monoSvg": "3d897a820c5b0b2a0a7c899aaa9f9f40bb1c18bb0ea603caf0ec2341b00fb1a1",
+        "svg": "b098338f9fd4b8e232a73107a587498f039992b8f0d6cd1f9d42331166af8d41",
+        "monoSvg": "87708203d0efac2bedb2a86bcdfe1d37afefdf6578a62a4d65a286d148353334",
         "vectorBackground": "1786813699eaa84051806be1afef64c13499fb60b6db89472336032a5ba492ee",
-        "vectorForeground": "47be1e09d63ad58f9670606bfe0d4bdb792e7fe28487c03365de62a0f04d8853",
-        "vectorMonochrome": "b5e2703470b048383adb47196dba3a2a2ef0c119d5d8cb15746d75f6d7cb5987"
+        "vectorForeground": "032d548573692a78c9bdfd57b4136d9bc1468b16f3a5fcf600163207e4a3242f",
+        "vectorMonochrome": "d91096ed5d11f3dbce21d8671c71143feb390ef875988da2de6869a9d733bf35"
       }
     },
     {
@@ -642,7 +642,7 @@
       "family": "system",
       "wagaraPattern": "kikkou",
       "wagaraLabelJa": "亀甲",
-      "monSymbol": "八角結界印",
+      "monSymbol": "亀甲",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -664,11 +664,11 @@
       "consumerNote": "RC 145 未同梱（将来アプリ向け SVG/VectorDrawable 先行生成）",
       "rroOverlay": null,
       "sha256": {
-        "svg": "78e28d5d23b6fd42367923b9aefaf9a16f24fb4e9473d9e50253d696292dfa98",
-        "monoSvg": "0e7e71fbb469b7fae8c1efe98c8d1bab8d1181e544dd66b3461f08cda7586dfe",
+        "svg": "7b48cc3c2f79a73de1e74bbac1c1aba8514fca84dbf32e1315141d3a801d8b15",
+        "monoSvg": "0c7f3e3a6c36d3b98f950d0d231ca475fb975a15f6ff66120f7fdb2c48df7109",
         "vectorBackground": "dd51896af7ffb4efdd0bfc1dbc98ca8fc880179d263b9701bec1a565748ad0c6",
-        "vectorForeground": "4a5540b12dc2e788897fb6ccc73453cb4bdfd3263408cb989fcc4161884b8525",
-        "vectorMonochrome": "aa46acfecfb92228d1049951a83cc1ac0dd815a6df3d27ee45f631c0c2b54309"
+        "vectorForeground": "39fde059261b1d39319fb0ddd17fa827365fb981b36f8d1be7a45826e3c19f40",
+        "vectorMonochrome": "80331e3ac77e84f3ff8d7bf5e44ca0e2720971569754d94bc702257021674db1"
       }
     },
     {
@@ -683,7 +683,7 @@
       "family": "comms",
       "wagaraPattern": "seigaiha",
       "wagaraLabelJa": "青海波",
-      "monSymbol": "羅針盤紋（紅北針）",
+      "monSymbol": "波丸・七宝",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -712,11 +712,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayJelly"
       },
       "sha256": {
-        "svg": "b2773ea64ea93c4c8f4f9c874fc42ae6fce51279876b58a526cd07cf7468c924",
-        "monoSvg": "d6ee9c8ce4170206ca34e912e72437e433cf9f1187207d5ba1482195bbc847a8",
+        "svg": "b9224847d838e3e53c2f34ee2982abf08a4e38e00a54b0a129161f85a57037d1",
+        "monoSvg": "864e35f7069f760cb97e5f544f76584a7a71df17b2fd93967f56c0057807fa5c",
         "vectorBackground": "b704f82216704e437c9c3880959d21f5045ff354f15261e74329e5f8b09b1377",
-        "vectorForeground": "e138756ee3aa53af4820a80aeabc62625fe12ad5f5c2d4417925d5863c4540b7",
-        "vectorMonochrome": "728d5ae8a49c94af93fb4d44695b8e14de9350858cc2b186aad7ed04682563da"
+        "vectorForeground": "9c66a7d342e547ff9af616b09ad820371410360c2690070fbc271885dd5d8593",
+        "vectorMonochrome": "28e2e6aef46e4121e8bb5f3d0877f5e169434b71ef3ff6ccd7143713885e4130"
       }
     },
     {
@@ -728,7 +728,7 @@
       "family": "comms",
       "wagaraPattern": "asanoha",
       "wagaraLabelJa": "麻の葉",
-      "monSymbol": "虫眼鏡紋",
+      "monSymbol": "鷹の羽",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -750,11 +750,11 @@
       "consumerNote": "apps/kensaku（標準13アプリ、assets/app-icons 連携済み）",
       "rroOverlay": null,
       "sha256": {
-        "svg": "01b223cef4aad6d27547754ef7b6a17dd48ba3d6d66fbeb56c0f0574b89269a0",
-        "monoSvg": "596a5eba6cb7cd12986effe3f7dc2dfc3735e57c063f915ebb0501b99713b800",
+        "svg": "2dd9973587e516d6ef7aadc99b6e9ab5decb1c277fa9820a3be1875e3fa29c5b",
+        "monoSvg": "844df2473deb4e1ea3b5abe26d1e868d6c59996da47ab43b51e4d83149ee6cae",
         "vectorBackground": "657a42130417aed5644201920aa110b383b101de46ca02a788bf2dd0f68371c6",
-        "vectorForeground": "337bbdb544b4600a80df3d1cc8e189423a3168fcaae547c94605b1759d05376a",
-        "vectorMonochrome": "6c9e1ffcce6bd0fb9d7003fd2fb5831922e795b4006d69292933a2a70e8ca9cf"
+        "vectorForeground": "67a1a15e465a70432847dc6df6c42b8e7165bde90b346ebb200c12d0121c55e9",
+        "vectorMonochrome": "52bea0488c60d74efb58715e88b8c5c9682d4ee12cd366e873c1d440558d041d"
       }
     },
     {
@@ -766,7 +766,7 @@
       "family": "comms",
       "wagaraPattern": "yagasuri",
       "wagaraLabelJa": "矢絣",
-      "monSymbol": "封書と紅封蝋",
+      "monSymbol": "結び文",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -788,11 +788,11 @@
       "consumerNote": "apps/otegami（標準13アプリ、assets/app-icons 連携済み）",
       "rroOverlay": null,
       "sha256": {
-        "svg": "36183679a1f160441a7b9c51ba5afc5aa599201fb0822ecc7ef099e9bae3ed6e",
-        "monoSvg": "ea1052570a6cff06d91ee34c31df74b98b819e0e3fccd5caf15b03c5cc30bbad",
+        "svg": "d0df055ee79f6e79f059bf0371b5c5d302ef5f7a2e7ef90b05a85fdb356b4bb2",
+        "monoSvg": "d61bc01c3bc4e1dc7cd9cc03516d30318c45b21b2cf2f6cf34a8f22a384309f5",
         "vectorBackground": "3d805cdfd187f4db7711d3c041873a70dbdc7f88dd43ec960acb8c004730b79a",
-        "vectorForeground": "af21cb704422a2fbf1e3f22617fa6b18a9283e5fa61abf9de2ed96eb6b039abd",
-        "vectorMonochrome": "8269f72455c8513422f6c63b5ab2587f6dc9b3c2feaa0348d5864a1cdc094ede"
+        "vectorForeground": "02b62b5a2df564aff407be3a8e9adc4235261f923a222c010b0a88a98fdca1b7",
+        "vectorMonochrome": "bb04a23f282728087557b84015a82061aeca1a51797032d85c20ae6ea31cc9f8"
       }
     },
     {
@@ -806,7 +806,7 @@
       "family": "comms",
       "wagaraPattern": "shippo",
       "wagaraLabelJa": "七宝",
-      "monSymbol": "双吹出対話紋",
+      "monSymbol": "合わせ貝",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -835,11 +835,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayMessaging"
       },
       "sha256": {
-        "svg": "13eeb13bb03cdab6a956bc4e829abfc39197ba88e1775062351686f65f63b0a5",
-        "monoSvg": "0b1fc3f8dfc8c0ecba282d9023f0664fd8a88b9e8deaca5de5102b566fdba992",
+        "svg": "52feb51f6e3fffb4103b770e2bdf6da4d473d520ebf51dd053e5c275ebfe2810",
+        "monoSvg": "e8174875032c69425fd2663e6f8fccc3e69d7e6402a47b0bd71093a336c14121",
         "vectorBackground": "b47d549690718ccb787b569acd5316d9141efe8c5a641c52a31f4188ff8c4353",
-        "vectorForeground": "7f6937adc48687b73f6a37be80d50440e0ad5787d8b9554796a16d34b028ffb4",
-        "vectorMonochrome": "39a09ea6d32703bc6b4fb290ff2a7b629a0118e97d2a9192a1c7110af6cc1608"
+        "vectorForeground": "f38991ca7805a5b4b3671b8b80a0afb5f810fc0d024d397085744087064eecc4",
+        "vectorMonochrome": "010113d11afc72772141dfea8df481dff2345fd173967c852684d23fff3e0de8"
       }
     },
     {
@@ -853,7 +853,7 @@
       "family": "comms",
       "wagaraPattern": "shippo",
       "wagaraLabelJa": "七宝",
-      "monSymbol": "人縁紋と紅見出",
+      "monSymbol": "結び雁金",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -882,11 +882,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayContacts"
       },
       "sha256": {
-        "svg": "b6e63525013e97a3d8550e21354525c56f9f936dbf752ae3dcaf8c0978d07d8b",
-        "monoSvg": "78465a484fa5c038f6e73aca06b83a24a0aa8996d31af25a1735fee56c41785f",
+        "svg": "d29a1e96c0baea0f3f352d5039d42efcccbb2cb5b8979099ccaa99010ddec9a3",
+        "monoSvg": "78885070abfcb504e5c07f9f78988f2dc0969674a65fa1ac24f20b1c69ec9fb2",
         "vectorBackground": "b47d549690718ccb787b569acd5316d9141efe8c5a641c52a31f4188ff8c4353",
-        "vectorForeground": "13205c6cacbc4a09acb3fa15c8ce194a9cde9b7a73e0387b9d026cbdaa8fe1df",
-        "vectorMonochrome": "08c0c041aa28ef332b1065dfe99981347c1e7ed9951aefd61f76f1f99dc0325d"
+        "vectorForeground": "0cf434e1007b56a7fcee18c49bb8c4ff55b0dd6f1fc25a4304fd256856ab5a0d",
+        "vectorMonochrome": "03baf9bd4d73e0bf44787a5464477ea3e12903867e4535b5ac0491ce120f4ec2"
       }
     },
     {
@@ -898,7 +898,7 @@
       "family": "comms",
       "wagaraPattern": "seigaiha",
       "wagaraLabelJa": "青海波",
-      "monSymbol": "受話器紋と響波",
+      "monSymbol": "法螺貝・対丸",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -927,11 +927,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDialer"
       },
       "sha256": {
-        "svg": "0d918efcd50ff4327bdd178e0c80431b8b046af1bed5deb37ebd1033c172b21f",
-        "monoSvg": "e052e91c67c5845da81d3eb71787ca52c0104464dbcb30b6a9dfa9413e148e4f",
+        "svg": "41e5ffb3ee7c77d53456723e9d3f42987715ddec8f527072b9078989e18771ec",
+        "monoSvg": "9524e2abd69dc9748e6726e731c5d572c3deec69f50f0763c71e5c8e36514609",
         "vectorBackground": "b704f82216704e437c9c3880959d21f5045ff354f15261e74329e5f8b09b1377",
-        "vectorForeground": "4eabf9b73748000b160ec8cc1f52c9c749404ea58609274db9a484008c81b504",
-        "vectorMonochrome": "473de01cbc1b29da6cbd5dffcb66c92c55d6a9cdd7fe1322ee9fc49acd93cce6"
+        "vectorForeground": "016680bbb85525601c3c147b779ca5f333b3efdde923f668bebe737c31d2bdf0",
+        "vectorMonochrome": "4df9d045d5a90cf829403f340632996c4c377efb92aaf485c695d60575283146"
       }
     },
     {
@@ -946,7 +946,7 @@
       "family": "media",
       "wagaraPattern": "seigaiha",
       "wagaraLabelJa": "青海波",
-      "monSymbol": "連桁音符紋",
+      "monSymbol": "鼓（つづみ）・鈴",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -975,11 +975,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayTwelve"
       },
       "sha256": {
-        "svg": "2ad0e46490e95d23838dd73d88411199d309a98e4ffc01df4d8959de8a1e8db7",
-        "monoSvg": "51184d0a07a7f1218dda0313280e1f157a02a94a8bcfe149f1d189c9755ec157",
+        "svg": "c6e8e8e8dc38cc501b1a82fa4d22c45355586c6e9f2c616e2484c344c3b732a1",
+        "monoSvg": "404557a80a16acfc179fb50802bcf55980a0f0dd3fbc32c63601be9a86f252f3",
         "vectorBackground": "b704f82216704e437c9c3880959d21f5045ff354f15261e74329e5f8b09b1377",
-        "vectorForeground": "fb20f4049df119b783279d55dfc193c1366972ce536b5e0b19171a7807c28908",
-        "vectorMonochrome": "bedcbe988d0ef6318eb15d4fb2b2bce2dbdcba28600a74b090fbef2796a9ef7b"
+        "vectorForeground": "6af18a145a673d313b20bdd50ad7be9e897e10553f104508a70e3eb8508feeed",
+        "vectorMonochrome": "e807efc122c95400ecc86b629f9bb588c44e57368fd2886f24683b863477c28e"
       }
     },
     {
@@ -993,7 +993,7 @@
       "family": "media",
       "wagaraPattern": "asanoha",
       "wagaraLabelJa": "麻の葉",
-      "monSymbol": "六枚絞り紋",
+      "monSymbol": "八重菊（絞り菊）",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -1022,11 +1022,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayAperture"
       },
       "sha256": {
-        "svg": "a71a18c98f35f38909bcc25704413d41f0797aaeec3fe343168140e44d890f48",
-        "monoSvg": "6d7d47a259cc614e7d77f99954cff6406278da3b27b1ee659a53283b4246ab83",
+        "svg": "b9c5c983af7085a06f057d8e6d21f80198547cb7263c6ef8e1f0de4394bcd132",
+        "monoSvg": "3d277b0861558d050074fd86e7f590e52cbd3a6f0008c6bee8203426143b2e0a",
         "vectorBackground": "657a42130417aed5644201920aa110b383b101de46ca02a788bf2dd0f68371c6",
-        "vectorForeground": "863a6f7d53e5da7d828a174b71a050dbabad4a3e3db532f34846c9b5fa24097f",
-        "vectorMonochrome": "06612752da74df04490c013f5a7be2e300094609651235b5733764db71e07666"
+        "vectorForeground": "4c8d29ec495f0662a8cb1ed00ddf8eef53f1864c559f0bf4528d5c4bce77b1d8",
+        "vectorMonochrome": "a781cc7e5c4cd5f1f58a035b5b9f9de69ff1cda53ff6ddafde5899307cb1b061"
       }
     },
     {
@@ -1041,7 +1041,7 @@
       "family": "media",
       "wagaraPattern": "hishi",
       "wagaraLabelJa": "菱",
-      "monSymbol": "額縁富士と日輪",
+      "monSymbol": "菱花・月見富士",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -1070,11 +1070,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayGlimpse"
       },
       "sha256": {
-        "svg": "0585ff7df3f726ffea08831838d2572e8a96a48725628a7d01330b626f429d5a",
-        "monoSvg": "9cfc1ffe75c454faa214df4a85722042a4ee033e708b26c06bbd664d9fb4f714",
+        "svg": "d8282f05f59b3096cc0fc24b9b1e98d2df09e32651cf97ba7b7fa5832f0835e3",
+        "monoSvg": "1e0c31b560b52ba311e660bca2cf16184df57211a71feb7f0b98efc57e86ceb3",
         "vectorBackground": "086430864c4c34e128a55e3197360fc7429888664ef873b1ba8cdaf076f702f4",
-        "vectorForeground": "5cdb7590fb0b3280ca005dbc8232bfbdea0154b35938e96f2ca9dee6c458600e",
-        "vectorMonochrome": "085772515e18133dee0b3a64abb6172d8043a965ab12f732d8acf63351348d1c"
+        "vectorForeground": "06bc16819a228ad34433bff32a25100ef7b7586eae60be5733f065d040e9c50c",
+        "vectorMonochrome": "a93d4cb2e318b4a06474653a764ca77f00355733f111eb22b6ab015dea4c728b"
       }
     },
     {
@@ -1086,7 +1086,7 @@
       "family": "media",
       "wagaraPattern": "seigaiha",
       "wagaraLabelJa": "青海波",
-      "monSymbol": "収音筒と紅録音点",
+      "monSymbol": "鳴子",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -1115,11 +1115,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayRecorder"
       },
       "sha256": {
-        "svg": "3fbba2979a1ec1e6200c04b3546b23953a8a2e8fe64001aecb3db636b20e5279",
-        "monoSvg": "1966392f02e3920446055564d59d7f1bda46d199b0d3c15a8a76d8da632788ab",
+        "svg": "8d3713d1e951e5da76247a39f04d941ec9fdc445f87f80acbfb4a7c23583a09b",
+        "monoSvg": "ada4448637995092d8302e1f649756f9df7714e0fa4bf210d935ba39c8ec38b3",
         "vectorBackground": "b704f82216704e437c9c3880959d21f5045ff354f15261e74329e5f8b09b1377",
-        "vectorForeground": "8b0d8dc1da5a3ec400c12212a9edd052c73beb6e7b932c4748c5f48c97d4a055",
-        "vectorMonochrome": "ca42fc7d5bd27db54817bdfa4578faffa3a938b9a05a3be5d97cc620f9bd2774"
+        "vectorForeground": "5533099e23d2a822fbff74753e5a642aa79cab08a69acd3625e71376891297d6",
+        "vectorMonochrome": "cd5ddd19c504ddec6956bd558754ca845ec8feeb41e04a35db430ab669425c1f"
       }
     },
     {
@@ -1131,7 +1131,7 @@
       "family": "media",
       "wagaraPattern": "hishi",
       "wagaraLabelJa": "菱",
-      "monSymbol": "画筆と朱穂先紋",
+      "monSymbol": "梅鉢・彩筆",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -1161,11 +1161,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayGaka"
       },
       "sha256": {
-        "svg": "39e66aab090ed69c0a858f845c9e158361b4916b20d5dbac9ca3524f1333673c",
-        "monoSvg": "ae24f29dabd07e96d2e6647dd1434106483d2360499dd34765e77aef25355bae",
+        "svg": "df5b58d6db99c76bc2dbbe795dfc2259e34877a4a7d6c2e241b4d8731867dea9",
+        "monoSvg": "0bd157284235535f9109f96f67ec1a0725951ce1a360f245a5e595945489316b",
         "vectorBackground": "086430864c4c34e128a55e3197360fc7429888664ef873b1ba8cdaf076f702f4",
-        "vectorForeground": "26dd7f7e744b2dc42c72e382c00ecb1b1ff68beb5afe9028045b914def6b2b4f",
-        "vectorMonochrome": "5f1ae807c70094c93c90e350557bbf282593559bc710702d990a0b6ed9d896ca"
+        "vectorForeground": "8feb7446e38bd426d5ac02d1ceb410a6a3f5c7ebc47ec35bbc101bb3bc25e281",
+        "vectorMonochrome": "e83cf09aa986bc9cc90f248aac108ffd7e0728763047a7ecf9044914a364951a"
       }
     },
     {
@@ -1179,9 +1179,9 @@
       "family": "media",
       "wagaraPattern": "ichimatsu",
       "wagaraLabelJa": "市松",
-      "monSymbol": "カチンコと紅再生三角",
+      "monSymbol": "風車紋",
       "palette": {
-        "base": "#F4F4F3",
+        "base": "#F7F7F7",
         "indigo": "#1E50A2",
         "crimson": "#BC002D",
         "sumi": "#0F172A"
@@ -1195,10 +1195,10 @@
         "adaptiveIcon": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/dougaka/mipmap-anydpi-v26/ic_launcher.xml",
         "adaptiveIconRound": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/dougaka/mipmap-anydpi-v26/ic_launcher_round.xml"
       },
-      "reusedExisting": true,
+      "reusedExisting": false,
       "shippedInRc145": true,
       "consumerKind": "rro-overlay",
-      "consumerNote": "既存承認済 SVG を再利用 + RRO AwaiWagaraIconOverlayDougaka / DougakaPreview（mipmap-anydpi-v26/ic_launcher.xml）",
+      "consumerNote": "RC 148+ で旧カチンコ SVG から風車紋へ更新 + RRO AwaiWagaraIconOverlayDougaka / DougakaPreview（mipmap-anydpi-v26/ic_launcher.xml）",
       "rroOverlay": {
         "moduleName": "AwaiWagaraIconOverlayDougaka",
         "targetPackage": "network.itonami.dougaka",
@@ -1209,11 +1209,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDougaka"
       },
       "sha256": {
-        "svg": "57bddfce6743e8575402cc5f2b665cd22e1f805bc637f8a09ef2c34a37dffee2",
-        "monoSvg": "b0c0a9bfc7ddeddba0fc46a6eba582f13cd6b1b3540225f38b1cb6acf326ba1d",
-        "vectorBackground": "9c3a1d8ce923497621cb9cc2745040be36e5f1f46568b80aec2dfc527f35019b",
-        "vectorForeground": "1d86785e1a45d5f14278ea11b8fb6dc0c3c19943f16757b4117267f87b9fd390",
-        "vectorMonochrome": "c1f55ed76ad734a3d20c8db8d78f2f1132adfca5294af1723670e059dff6c411"
+        "svg": "2bb0993c15b83d81d4c9a52e846d08378d4de4f9c235b5fbc8ef04d5f05e9089",
+        "monoSvg": "f22c085097113f39733c6eaaf640f12014b829113f14ea70bba8d5924e85b84a",
+        "vectorBackground": "f682ed216e8ab226072c975cf764f3d43bedcdc9122fc6f892e81fbc9105fe15",
+        "vectorForeground": "89374e0af8dcb57aeac85dfdc80133893a486efb17b9fefd1bc694a8fd84e6b9",
+        "vectorMonochrome": "6c92272ef401c8dbfd665180e29b24041fee9de7b7a5ad7d9554b844fe47114f"
       }
     },
     {
@@ -1227,7 +1227,7 @@
       "family": "files",
       "wagaraPattern": "koushi",
       "wagaraLabelJa": "格子",
-      "monSymbol": "紙挟み紋と紅見出",
+      "monSymbol": "三つ入れ枡",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -1257,11 +1257,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDocumentsUI"
       },
       "sha256": {
-        "svg": "ae0a59fd237e2ceec7e47159521e2c5b8b749638423fbd8f33ba4c57bb4f3994",
-        "monoSvg": "6ae0882c3b09ca40248ad28bb0485488ce668b0ee8eff38dc9e10c4f86965e96",
+        "svg": "52c9761b696e17dc985104b4b1d220c20640c8e00088a807701e648f39de538a",
+        "monoSvg": "2a7a21be30bd20d6b6a295a7cc6c39886d4388198aa5051ead9818ad9b36fb4f",
         "vectorBackground": "1786813699eaa84051806be1afef64c13499fb60b6db89472336032a5ba492ee",
-        "vectorForeground": "3f8a79d9670c7a13d006885b8daff49f2842e86f6a033fecdad56330e73a3cfc",
-        "vectorMonochrome": "c5d444ba2af31ac5fee4718fb32f3cfbfe65dae6401ecb09b438ea9c8434b142"
+        "vectorForeground": "b1f4ed94539e62f942c64e2d70fed9fa0c34d31907184b57c547f81635dada66",
+        "vectorMonochrome": "b4f83ea580ea3c3e6482963d49ef7f78cdf394b9a3cdebe108daac12ca7446dc"
       }
     },
     {
@@ -1275,7 +1275,7 @@
       "family": "files",
       "wagaraPattern": "koushi",
       "wagaraLabelJa": "格子",
-      "monSymbol": "三連蔵紋",
+      "monSymbol": "三連蔵紋（継続）",
       "palette": {
         "base": "#FCF4F6",
         "indigo": "#1E50A2",
@@ -1294,7 +1294,7 @@
       "reusedExisting": true,
       "shippedInRc145": true,
       "consumerKind": "independent-repo",
-      "consumerNote": "network-awai/app-hozon（既存承認済 SVG を無変更で再利用）",
+      "consumerNote": "network-awai/app-hozon（既存承認済 SVG を無変更で継続）",
       "rroOverlay": null,
       "sha256": {
         "svg": "22ac7cfb18889d431a96979e30e2efbbd806b1149854613c4f7b40769190f142",
@@ -1313,7 +1313,7 @@
       "family": "files",
       "wagaraPattern": "koushi",
       "wagaraLabelJa": "格子",
-      "monSymbol": "手帖と紅栞",
+      "monSymbol": "短冊",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -1335,11 +1335,11 @@
       "consumerNote": "apps/memo（標準13アプリ、assets/app-icons 連携済み）",
       "rroOverlay": null,
       "sha256": {
-        "svg": "4be1160ee55c5b8d98c007a0f868a4c460c98db82c189c91ee611f54acbfe9bd",
-        "monoSvg": "edaecb250bd45c2d9c477ab741511e8ddf4282a375c315ac6c83ed44cbc72b20",
+        "svg": "21e893e27e94cb658b2412b9c76f005b3ee6077a9a6817446e87fbb3e5288a70",
+        "monoSvg": "2edad1fd1f16dd5a2f126f3b7be5ba327644d27be01d5cb0a720ccc6f84d2bb4",
         "vectorBackground": "1786813699eaa84051806be1afef64c13499fb60b6db89472336032a5ba492ee",
-        "vectorForeground": "641a6e0d1075f5a8e9745cc1adbd27c650afe6283b69511a34406edd3cf43e02",
-        "vectorMonochrome": "e437e0ad5e4b3a7fdbb56b4af6a742b7d696316df093cdd2a29cdb8be6c18f28"
+        "vectorForeground": "096df1e42a2a6f1e291ad83d1fbb7a01cb44267f35fb7c67ed815014a179a678",
+        "vectorMonochrome": "34d5d1969d937a14307b99b67fceeaf037d93878affdda73b545dc89001d4d1e"
       }
     },
     {
@@ -1351,7 +1351,7 @@
       "family": "files",
       "wagaraPattern": "yagasuri",
       "wagaraLabelJa": "矢絣",
-      "monSymbol": "巻物文書と紅落款",
+      "monSymbol": "扇",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -1373,11 +1373,11 @@
       "consumerNote": "apps/bunsho（標準13アプリ、assets/app-icons 連携済み）",
       "rroOverlay": null,
       "sha256": {
-        "svg": "d04f493f997ffc5c20f5ae8ffe08642dc73b0236354d5b6776504e55369a75b6",
-        "monoSvg": "c68e6d5dacc57326f4e2deaaf9fb032295b72f27669343b3a72a0d7ce6da3dab",
+        "svg": "a54752e85da2e0d2609f4acdca15d120d3738cb722cb6334d52841f81dffe1ac",
+        "monoSvg": "787888928fcc651b368ca3598fb504d02935605e9644b2c20eb7c58e593a6f35",
         "vectorBackground": "3d805cdfd187f4db7711d3c041873a70dbdc7f88dd43ec960acb8c004730b79a",
-        "vectorForeground": "427d9644969f7401d803cc3f213e6c3d3cba7af2cf4e8357a26b66347f9fff1a",
-        "vectorMonochrome": "45e27b2b4e27bd3c004d8887b60ee4b3e7dc39aa424b82e098514e4b41be9b74"
+        "vectorForeground": "8a399a4896b6b155fbdbe6ec3c6e5ecc2fcad9cd16390bb9b4d69ee5f689db64",
+        "vectorMonochrome": "16d2fed9ad59a8df0cb95fb76320305be6cc2a53abb57884b9fc934c3ca3c9b6"
       }
     },
     {
@@ -1392,9 +1392,9 @@
       "family": "calendar",
       "wagaraPattern": "ichimatsu",
       "wagaraLabelJa": "市松",
-      "monSymbol": "暦紋と紅三日月",
+      "monSymbol": "三日月・朔望",
       "palette": {
-        "base": "#FCF4F6",
+        "base": "#F7F7F7",
         "indigo": "#1E50A2",
         "crimson": "#BC002D",
         "sumi": "#0F172A"
@@ -1408,10 +1408,10 @@
         "adaptiveIcon": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/calendar/mipmap-anydpi-v26/ic_launcher.xml",
         "adaptiveIconRound": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/calendar/mipmap-anydpi-v26/ic_launcher_round.xml"
       },
-      "reusedExisting": true,
+      "reusedExisting": false,
       "shippedInRc145": true,
       "consumerKind": "rro-overlay",
-      "consumerNote": "既存承認済 yotei SVG を無変更で再利用 + RRO AwaiWagaraIconOverlayEtar（upstream Etar は bg/fg のみ）",
+      "consumerNote": "RC 148+ で旧暦紋 SVG から三日月・朔望へ更新 + RRO AwaiWagaraIconOverlayEtar（upstream Etar は bg/fg のみ）",
       "rroOverlay": {
         "moduleName": "AwaiWagaraIconOverlayEtar",
         "targetPackage": "org.lineageos.etar",
@@ -1421,11 +1421,11 @@
         "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayEtar"
       },
       "sha256": {
-        "svg": "45d64cb01bb333604e3ccfe8ee44c0dfcd501112b064ef839eaa52bb1559ad59",
-        "monoSvg": "a7728e8cc6dfc88a2133ccb713ef41e139633f4e2af2b6eb237da96ead6da7db",
-        "vectorBackground": "ddb420c98eec444d1f11437440c4cd36df570d7a9ee6fcf0114be1c57fe45056",
-        "vectorForeground": "c62499e9980b992f6f67ec956d9e0dbdd31be6f2b78dacd1214c684930f3e07c",
-        "vectorMonochrome": "8188bb257407823b55ddb364f4132bc3252f5b9c4256214032d7b4fb538938e0"
+        "svg": "d4a6168ec28652e9992ee541baae2280665f8181fcfb790316b6c072c1e7abff",
+        "monoSvg": "11f72bc8d2695cd4bf88509c61e5294d4529d6d247f01723853fbc6ed19204d0",
+        "vectorBackground": "f682ed216e8ab226072c975cf764f3d43bedcdc9122fc6f892e81fbc9105fe15",
+        "vectorForeground": "ab4b763a05fa0367fe1b921094809d1d1501d7927c73a4db1cdb8e1bc681f104",
+        "vectorMonochrome": "05be0792ae7af5c3718d3aca454c6e076b73859a84f0e2c80babe8773191dad1"
       }
     },
     {
@@ -1437,7 +1437,7 @@
       "family": "calendar",
       "wagaraPattern": "hishi",
       "wagaraLabelJa": "菱",
-      "monSymbol": "三段日程棒と紅菱印",
+      "monSymbol": "輪違い",
       "palette": {
         "base": "#F7F7F7",
         "indigo": "#1E50A2",
@@ -1459,11 +1459,11 @@
       "consumerNote": "apps/chosei（標準13アプリ、assets/app-icons 連携済み）",
       "rroOverlay": null,
       "sha256": {
-        "svg": "bd3a198f3a3cb60958810d391da7b8f8383db2bb7484021f92fe6f106c3150f3",
-        "monoSvg": "f76c325529645f6c0ab8b2ba66d382f7a14ac87bd6d27f9487a77324c730fca0",
+        "svg": "45726c34fc034e54b66eff3149f6ffaff86cd19510d9f5fd9bbd2c799c17db17",
+        "monoSvg": "214091cfa2d6fa9e9261b0dfbe7d07ee613d71ebe3e7bc342f50b238313a0fbb",
         "vectorBackground": "086430864c4c34e128a55e3197360fc7429888664ef873b1ba8cdaf076f702f4",
-        "vectorForeground": "a675f204e633049c8f40077a521b12bd83ff1baf911565a84acdad65e8152c87",
-        "vectorMonochrome": "ddef81aab25af2c021e3fe6a0dd6f836b1a2d515f0c17fd5269774d5054cccb1"
+        "vectorForeground": "7d9a94b4927c35da36515f81b2fd72add44a65920b209023b3eaae19677bf262",
+        "vectorMonochrome": "7117290e4329291e47157171611cd9851e637c84d1f4e77a0b6e4eda5bdb5839"
       }
     }
   ]

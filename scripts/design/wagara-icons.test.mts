@@ -7,7 +7,6 @@ import {
   ALLOWED_NEW_SVG_HEX,
   APP_ICONS_DIR,
   APP_INVENTORY,
-  COMPACT_FEATURED_APP_IDS,
   MANIFEST_PATH,
   OVERLAYS_ROOT,
   REPO_ROOT,
@@ -37,12 +36,9 @@ const EXISTING_14_SVGS = [
   "network.itonami.yotei.svg",
 ] as const;
 
-const REUSED_5_SVGS = new Set([
+const REUSED_2_SVGS = new Set([
   "itonami.svg",
-  "network.itonami.yotei.svg",
   "network.awai.drive.svg",
-  "network.itonami.dougaka.preview.svg",
-  "network.itonami.kaisha.svg",
 ]);
 
 function sha256(text: string): string {
@@ -82,8 +78,8 @@ test("manifest covers all 33 inventoried apps with valid counts and digests", ()
   assert.equal(manifest.schema, "awai.wagara-app-icons.v1");
   assert.equal(manifest.issueKey, "AWAI-3595");
   assert.equal(manifest.counts.total, 33);
-  assert.equal(manifest.counts.reusedExisting, 5);
-  assert.equal(manifest.counts.newlyGenerated, 28);
+  assert.equal(manifest.counts.reusedExisting, 2);
+  assert.equal(manifest.counts.newlyGenerated, 31);
   assert.equal(manifest.counts.monoGenerated, 33);
   assert.equal(manifest.counts.vectorDrawableSets, 33);
   assert.equal(manifest.counts.rroOverlayCount, 22);
@@ -109,15 +105,15 @@ test("manifest covers all 33 inventoried apps with valid counts and digests", ()
   }
 });
 
-test("all 14 pre-existing app icons remain present and reused 5 are preserved", () => {
+test("all 14 pre-existing app icons remain present and reused 2 (itonami, drive) are preserved", () => {
   for (const file of EXISTING_14_SVGS) {
     const p = path.join(APP_ICONS_DIR, file);
     assert.ok(existsSync(p), `missing pre-existing SVG: ${file}`);
   }
   const reused = APP_INVENTORY.filter((s) => s.reusedExisting).map((s) => s.svgFile);
-  assert.deepEqual(new Set(reused), REUSED_5_SVGS);
+  assert.deepEqual(new Set(reused), REUSED_2_SVGS);
   const { files } = buildOutputs();
-  for (const file of REUSED_5_SVGS) {
+  for (const file of REUSED_2_SVGS) {
     assert.ok(
       !files.has(`android/client/assets/app-icons/${file}`),
       `generator must never overwrite reused approved SVG ${file}`,
@@ -223,12 +219,33 @@ test("all 33 Android Adaptive Icon VectorDrawable XML sets obey VectorDrawable c
   }
 });
 
+test("all generated kamon glyphPaths and VectorDrawables use pure cubic Beziers (zero SVG A/a arc commands)", () => {
+  for (const spec of APP_INVENTORY) {
+    for (const gp of spec.glyphPaths) {
+      assert.ok(!/[Aa]/.test(gp.d), `${spec.appId}: glyphPaths contains disallowed arc command in ${gp.d}`);
+    }
+    const base = path.join(OVERLAYS_ROOT, "vectors", spec.appId, "drawable");
+    for (const layer of ["ic_launcher_background.xml", "ic_launcher_foreground.xml", "ic_launcher_monochrome.xml"]) {
+      const xml = readFileSync(path.join(base, layer), "utf8");
+      for (const m of xml.matchAll(/android:pathData="([^"]+)"/g)) {
+        assert.ok(!/[Aa]/.test(m[1]), `${spec.appId}/${layer}: pathData contains disallowed arc command`);
+      }
+    }
+    if (!spec.reusedExisting) {
+      const svg = readFileSync(path.join(APP_ICONS_DIR, spec.svgFile), "utf8");
+      for (const m of svg.matchAll(/\bd="([^"]+)"/g)) {
+        assert.ok(!/[Aa]/.test(m[1]), `${spec.svgFile}: SVG path contains disallowed arc command`);
+      }
+    }
+  }
+});
+
 test("all 22 Soong RRO overlay modules match wagara-icon-overlays.json, .mk, and build-ops.mts", () => {
   const index = JSON.parse(readFileSync(RRO_INDEX_PATH, "utf8"));
   const mk = readFileSync(RRO_MK_PATH, "utf8");
   assert.equal(index.count, 22);
   assert.equal(index.overlays.length, 22);
-  assert.equal(index.targetBuild, "RC 147+");
+  assert.equal(index.targetBuild, "RC 148+");
 
   const disallowedShapes = /<(circle|rect|line|polyline|polygon|ellipse|filter|text|script|image)\b/i;
   const seenOverlayPkgs = new Set<string>();
@@ -334,7 +351,7 @@ test("standalone contact sheet HTML renders all 33 apps with zero external CDNs"
   assert.ok(html.includes("Dark + 24"));
 });
 
-test("compact contact sheet HTML is < 512 KB, uses <defs><symbol> + <use href>, Orca theme vars, and all 11 featured apps", () => {
+test("compact contact sheet HTML is < 512 KB, uses <defs><symbol> + <use href>, Orca theme vars, and all 33 kamon apps", () => {
   const html = renderCompactContactSheetHtml();
   const bytes = Buffer.byteLength(html, "utf8");
   assert.ok(bytes < 512 * 1024, `compact contact sheet too large: ${bytes} bytes`);
@@ -343,13 +360,15 @@ test("compact contact sheet HTML is < 512 KB, uses <defs><symbol> + <use href>, 
   assert.ok(html.includes('<use href="#ic-'), "missing <use href=\"#ic-");
   assert.ok(html.includes("--orca-bg"), "missing Orca theme var --orca-bg");
   assert.ok(html.includes("--orca-surface"), "missing Orca theme var --orca-surface");
-  assert.ok(html.includes("AudioFX"), "missing AudioFX removal badge");
+  for (const label of ["120px", "Circle", "Squircle", "Dark", "24px"]) {
+    assert.ok(html.includes(label), `compact sheet missing preview label ${label}`);
+  }
   const externalUrls = [...html.matchAll(/https?:\/\/[^\s"'<>]+/g)].map((m) => m[0]);
   assert.equal(externalUrls.length, 0, `compact sheet must have zero external URLs: ${externalUrls.join(", ")}`);
-  for (const id of COMPACT_FEATURED_APP_IDS) {
-    const spec = APP_INVENTORY.find((s) => s.appId === id);
-    assert.ok(spec, `missing spec for ${id}`);
+  for (const spec of APP_INVENTORY) {
+    assert.ok(html.includes(spec.appId), `compact sheet missing appId ${spec.appId}`);
     assert.ok(html.includes(spec.packageName), `compact sheet missing ${spec.packageName}`);
+    assert.ok(html.includes(spec.monSymbol), `compact sheet missing kamon name ${spec.monSymbol}`);
   }
   assert.equal(APP_INVENTORY.reduce((n, s) => n + allRrosForSpec(s).length, 0), 22);
 });

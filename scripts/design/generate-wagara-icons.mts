@@ -165,6 +165,238 @@ function roundRectPath(x: number, y: number, w: number, h: number, r: number): s
   );
 }
 
+/** Convert polar coordinates (angleDeg=0 at 12 o'clock, clockwise) to Cartesian. */
+function polar(cx: number, cy: number, r: number, angleDeg: number): [number, number] {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+}
+
+/** Rotate local offset (lx, ly) clockwise by angleDeg around (cx, cy). */
+function rotPt(cx: number, cy: number, lx: number, ly: number, angleDeg: number): [number, number] {
+  const rad = (angleDeg * Math.PI) / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  return [cx + lx * c - ly * s, cy + lx * s + ly * c];
+}
+
+/** Exact pure cubic Bezier circular arc (zero SVG A commands; splits into <=90 deg segments). */
+function arcPath(
+  cx: number,
+  cy: number,
+  r: number,
+  startDeg: number,
+  endDeg: number,
+  move = true,
+): string {
+  const total = endDeg - startDeg;
+  const steps = Math.max(1, Math.ceil(Math.abs(total) / 90));
+  const stepDeg = total / steps;
+  const stepRad = (stepDeg * Math.PI) / 180;
+  const k = (4 / 3) * Math.tan(stepRad / 4);
+  const parts: string[] = [];
+  for (let i = 0; i < steps; i++) {
+    const d0 = startDeg + i * stepDeg;
+    const d1 = startDeg + (i + 1) * stepDeg;
+    const a0 = ((d0 - 90) * Math.PI) / 180;
+    const a1 = ((d1 - 90) * Math.PI) / 180;
+    const x0 = cx + r * Math.cos(a0);
+    const y0 = cy + r * Math.sin(a0);
+    const x1 = cx + r * Math.cos(a1);
+    const y1 = cy + r * Math.sin(a1);
+    if (i === 0 && move) {
+      parts.push(`M${f(x0)} ${f(y0)}`);
+    }
+    const c1x = x0 - k * r * Math.sin(a0);
+    const c1y = y0 + k * r * Math.cos(a0);
+    const c2x = x1 + k * r * Math.sin(a1);
+    const c2y = y1 - k * r * Math.cos(a1);
+    parts.push(`C${f(c1x)} ${f(c1y)} ${f(c2x)} ${f(c2y)} ${f(x1)} ${f(y1)}`);
+  }
+  return parts.join("");
+}
+
+/** Evenly spaced radial spokes from r1 to r2 around (cx, cy). */
+function radialLines(
+  cx: number,
+  cy: number,
+  r1: number,
+  r2: number,
+  count: number,
+  offsetDeg = 0,
+): string {
+  const parts: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const deg = offsetDeg + (360 / count) * i;
+    const [x1, y1] = polar(cx, cy, r1, deg);
+    const [x2, y2] = polar(cx, cy, r2, deg);
+    parts.push(`M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}`);
+  }
+  return parts.join("");
+}
+
+/** Symmetric closed cubic Bezier petal radiating along angleDeg. */
+function petalPath(
+  cx: number,
+  cy: number,
+  rBase: number,
+  rTip: number,
+  halfSpanDeg: number,
+  angleDeg: number,
+  tipSpread = 0.55,
+): string {
+  const [bLx, bLy] = polar(cx, cy, rBase, angleDeg - halfSpanDeg * 0.45);
+  const [bRx, bRy] = polar(cx, cy, rBase, angleDeg + halfSpanDeg * 0.45);
+  const [tx, ty] = polar(cx, cy, rTip, angleDeg);
+  const rMid = rBase + (rTip - rBase) * 0.55;
+  const [l1x, l1y] = polar(cx, cy, rMid, angleDeg - halfSpanDeg);
+  const [l2x, l2y] = polar(cx, cy, rTip * 0.96, angleDeg - halfSpanDeg * tipSpread);
+  const [r1x, r1y] = polar(cx, cy, rTip * 0.96, angleDeg + halfSpanDeg * tipSpread);
+  const [r2x, r2y] = polar(cx, cy, rMid, angleDeg + halfSpanDeg);
+  return (
+    `M${f(bLx)} ${f(bLy)}` +
+    `C${f(l1x)} ${f(l1y)} ${f(l2x)} ${f(l2y)} ${f(tx)} ${f(ty)}` +
+    `C${f(r1x)} ${f(r1y)} ${f(r2x)} ${f(r2y)} ${f(bRx)} ${f(bRy)}Z`
+  );
+}
+
+/** Fringed nadeshiko (fringed pink) blossom petal with 3-lobe scalloped outer rim. */
+function nadeshikoPetalPath(
+  cx: number,
+  cy: number,
+  rBase: number,
+  rOuter: number,
+  angleDeg: number,
+): string {
+  const [bLx, bLy] = polar(cx, cy, rBase, angleDeg - 13);
+  const [bRx, bRy] = polar(cx, cy, rBase, angleDeg + 13);
+  const [oLx, oLy] = polar(cx, cy, rOuter * 0.94, angleDeg - 26);
+  const [n1x, n1y] = polar(cx, cy, rOuter * 0.80, angleDeg - 11);
+  const [pMx, pMy] = polar(cx, cy, rOuter, angleDeg);
+  const [n2x, n2y] = polar(cx, cy, rOuter * 0.80, angleDeg + 11);
+  const [oRx, oRy] = polar(cx, cy, rOuter * 0.94, angleDeg + 26);
+  const [lMx, lMy] = polar(cx, cy, rOuter * 0.99, angleDeg - 20);
+  const [rMx, rMy] = polar(cx, cy, rOuter * 0.99, angleDeg + 20);
+  const [cLx, cLy] = polar(cx, cy, rOuter * 0.62, angleDeg - 26);
+  const [cRx, cRy] = polar(cx, cy, rOuter * 0.62, angleDeg + 26);
+  return (
+    `M${f(bLx)} ${f(bLy)}` +
+    `C${f(cLx)} ${f(cLy)} ${f(oLx)} ${f(oLy)} ${f(lMx)} ${f(lMy)}` +
+    `L${f(n1x)} ${f(n1y)}L${f(pMx)} ${f(pMy)}L${f(n2x)} ${f(n2y)}` +
+    `L${f(rMx)} ${f(rMy)}` +
+    `C${f(oRx)} ${f(oRy)} ${f(cRx)} ${f(cRy)} ${f(bRx)} ${f(bRy)}Z`
+  );
+}
+
+/** Closed mathematically symmetric single tomoe comma (rotated 0/120/240 for 三つ巴). */
+function tomoeCommaPath(cx: number, cy: number, rOuter: number, angleDeg: number): string {
+  const [sx, sy] = polar(cx, cy, rOuter, angleDeg - 2);
+  const [cp1x, cp1y] = polar(cx, cy, rOuter * 0.91, angleDeg + 68);
+  const [cp2x, cp2y] = polar(cx, cy, rOuter * 0.56, angleDeg + 38);
+  const [ix, iy] = polar(cx, cy, rOuter * 0.27, angleDeg + 12);
+  const [cp3x, cp3y] = polar(cx, cy, rOuter * 0.32, angleDeg - 44);
+  const [cp4x, cp4y] = polar(cx, cy, rOuter * 0.78, angleDeg - 34);
+  return (
+    `M${f(sx)} ${f(sy)}` +
+    arcPath(cx, cy, rOuter, angleDeg - 2, angleDeg + 94, false) +
+    `C${f(cp1x)} ${f(cp1y)} ${f(cp2x)} ${f(cp2y)} ${f(ix)} ${f(iy)}` +
+    `C${f(cp3x)} ${f(cp3y)} ${f(cp4x)} ${f(cp4y)} ${f(sx)} ${f(sy)}Z`
+  );
+}
+
+/** Single folded Japanese kazaguruma pinwheel blade starting at rInner (zero knockout needed). */
+function pinwheelBladePath(
+  cx: number,
+  cy: number,
+  rInner: number,
+  rOuter: number,
+  angleDeg: number,
+): string {
+  const [p0x, p0y] = polar(cx, cy, rInner, angleDeg);
+  const [p1x, p1y] = polar(cx, cy, rOuter, angleDeg + 6);
+  const [p2x, p2y] = polar(cx, cy, rOuter * 0.90, angleDeg + 56);
+  const [p3x, p3y] = polar(cx, cy, rInner, angleDeg + 74);
+  const [c1x, c1y] = polar(cx, cy, rOuter * 0.54, angleDeg + 68);
+  const [c2x, c2y] = polar(cx, cy, rInner * 1.42, angleDeg + 74);
+  return (
+    `M${f(p0x)} ${f(p0y)}` +
+    `L${f(p1x)} ${f(p1y)}` +
+    `L${f(p2x)} ${f(p2y)}` +
+    `C${f(c1x)} ${f(c1y)} ${f(c2x)} ${f(c2y)} ${f(p3x)} ${f(p3y)}` +
+    arcPath(cx, cy, rInner, angleDeg + 74, angleDeg, false) +
+    `Z`
+  );
+}
+
+/** Exact closed cubic Bezier crescent formed by outer circle minus inner offset circle. */
+function crescentMoonPath(
+  cx: number,
+  cy: number,
+  rOuter: number,
+  rInner: number,
+  innerOffsetX: number,
+  innerOffsetY: number,
+): string {
+  const d = Math.hypot(innerOffsetX, innerOffsetY);
+  const a = (rOuter * rOuter - rInner * rInner + d * d) / (2 * d);
+  const h = Math.sqrt(Math.max(0, rOuter * rOuter - a * a));
+  const ux = innerOffsetX / d;
+  const uy = innerOffsetY / d;
+  const px = cx + a * ux;
+  const py = cy + a * uy;
+  const x1 = px - h * uy;
+  const y1 = py + h * ux;
+  const x2 = px + h * uy;
+  const y2 = py - h * ux;
+  const degAt = (ox: number, oy: number, x: number, y: number) =>
+    (Math.atan2(x - ox, -(y - oy)) * 180) / Math.PI;
+  const normPos = (deg: number) => ((deg % 360) + 360) % 360;
+  const oDeg1 = normPos(degAt(cx, cy, x1, y1));
+  const oDeg2 = normPos(degAt(cx, cy, x2, y2));
+  const biteDeg = normPos(degAt(cx, cy, cx + innerOffsetX, cy + innerOffsetY));
+  // Pick outer arc that stays away from biteDeg (the thicker crescent body, sweep > 180 deg).
+  const cw12 = normPos(oDeg2 - oDeg1);
+  const mid12 = normPos(oDeg1 + cw12 / 2);
+  const distToBite = Math.min(normPos(mid12 - biteDeg), normPos(biteDeg - mid12));
+  const [oStart, oEnd] = distToBite > 90 ? [oDeg1, oDeg1 + cw12] : [oDeg2, oDeg2 + (360 - cw12)];
+  const [endX, endY] = polar(cx, cy, rOuter, oEnd);
+  const [startX, startY] = polar(cx, cy, rOuter, oStart);
+  const icx = cx + innerOffsetX;
+  const icy = cy + innerOffsetY;
+  const iStart = normPos(degAt(icx, icy, endX, endY));
+  const iEnd = normPos(degAt(icx, icy, startX, startY));
+  const ccwSweep = normPos(iStart - iEnd);
+  const cwSweep = 360 - ccwSweep;
+  // Take shorter inner concave arc between the two horns.
+  const iTarget = ccwSweep <= cwSweep ? iStart - ccwSweep : iStart + cwSweep;
+  return arcPath(cx, cy, rOuter, oStart, oEnd, true) + arcPath(icx, icy, rInner, iStart, iTarget, false) + "Z";
+}
+
+/** Stylized classical hawk feather (鷹の羽) with paired V-notches, rotated around (cx, cy). */
+function crossedFeatherPath(
+  cx: number,
+  cy: number,
+  len: number,
+  width: number,
+  angleDeg: number,
+): string {
+  const hw = width / 2;
+  const pt = (lx: number, ly: number) => {
+    const [x, y] = rotPt(cx, cy, lx, ly, angleDeg);
+    return `${f(x)} ${f(y)}`;
+  };
+  return (
+    `M${pt(0, -len * 0.50)}` +
+    `C${pt(-hw * 0.65, -len * 0.44)} ${pt(-hw, -len * 0.30)} ${pt(-hw, -len * 0.16)}` +
+    `L${pt(-hw * 0.34, -len * 0.08)}` +
+    `L${pt(-hw * 0.96, 0.0)}` +
+    `C${pt(-hw * 0.88, len * 0.18)} ${pt(-hw * 0.52, len * 0.34)} ${pt(0, len * 0.46)}` +
+    `C${pt(hw * 0.52, len * 0.34)} ${pt(hw * 0.88, len * 0.18)} ${pt(hw * 0.96, 0.0)}` +
+    `L${pt(hw * 0.34, -len * 0.08)}` +
+    `L${pt(hw, -len * 0.16)}` +
+    `C${pt(hw, -len * 0.30)} ${pt(hw * 0.65, -len * 0.44)} ${pt(0, -len * 0.50)}Z`
+  );
+}
+
 /** Build subtle traditional Japanese wagara ground pattern paths (#1E50A2, opacity 0.08–0.11). */
 export function buildWagaraGround(pattern: WagaraPattern): VectorPath[] {
   const paths: VectorPath[] = [];
@@ -328,26 +560,8 @@ export function buildWagaraGround(pattern: WagaraPattern): VectorPath[] {
   return paths;
 }
 
-/** Build an 8-tooth crest gear path centered at (cx, cy). */
-function gearPath(cx: number, cy: number, rOuter: number, rInner: number, teeth = 8): string {
-  const pts: string[] = [];
-  const step = (2 * Math.PI) / teeth;
-  for (let i = 0; i < teeth; i++) {
-    const a0 = i * step - Math.PI / 2 - step * 0.22;
-    const a1 = i * step - Math.PI / 2 - step * 0.14;
-    const a2 = i * step - Math.PI / 2 + step * 0.14;
-    const a3 = i * step - Math.PI / 2 + step * 0.22;
-    const a4 = i * step - Math.PI / 2 + step * 0.5;
-    pts.push(`${i === 0 ? "M" : "L"}${f(cx + rInner * Math.cos(a0))} ${f(cy + rInner * Math.sin(a0))}`);
-    pts.push(`L${f(cx + rOuter * Math.cos(a1))} ${f(cy + rOuter * Math.sin(a1))}`);
-    pts.push(`L${f(cx + rOuter * Math.cos(a2))} ${f(cy + rOuter * Math.sin(a2))}`);
-    pts.push(`L${f(cx + rInner * Math.cos(a3))} ${f(cy + rInner * Math.sin(a3))}`);
-    pts.push(`L${f(cx + rInner * Math.cos(a4))} ${f(cy + rInner * Math.sin(a4))}`);
-  }
-  return pts.join("") + "Z";
-}
-
 // Complete 33-app canonical Awai OS default / initial / standard app inventory.
+// Owner-approved classical 家紋 (kamon) & 和柄 mapping (2026-12-21T17:27 JST, RC 148+).
 export const APP_INVENTORY: AppIconSpec[] = [
   // ---------- CORE (8) ----------
   {
@@ -359,14 +573,14 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "core",
     wagaraPattern: "seigaiha",
     wagaraLabelJa: "青海波",
-    monSymbol: "二重波（Candidate H 公式紋）",
+    monSymbol: "青海波二重波（Candidate H 公式紋・独占）",
     svgFile: "itonami.svg",
     monoSvgFile: "itonami.mono.svg",
     baseBgHex: PALETTE.washi,
     reusedExisting: true,
     shippedInRc145: true,
     consumerKind: "independent-repo",
-    consumerNote: "cloud-itonami/itonami（公式承認済 Candidate H 原画を無変更で再利用）",
+    consumerNote: "cloud-itonami/itonami（公式承認済 Candidate H 原画を無変更で継続）",
     rroOverlay: null,
     dot: { cx: 60, cy: 30, r: 2.9 },
     glyphPaths: [
@@ -395,7 +609,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "core",
     wagaraPattern: "asanoha",
     wagaraLabelJa: "麻の葉",
-    monSymbol: "合掌屋根と囲炉裏",
+    monSymbol: "丸に庵（いおり）",
     svgFile: "network.awai.home.svg",
     monoSvgFile: "network.awai.home.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -404,30 +618,28 @@ export const APP_INVENTORY: AppIconSpec[] = [
     consumerKind: "awai-app-asset",
     consumerNote: "android/home（既存 launcher-icons.py 互換維持のため RRO 非適用、次期更新で VectorDrawable 採用）",
     rroOverlay: null,
-    dot: { cx: 60, cy: 27, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: "M31 59L60 36L89 59",
+        d: "M32 62C44 55 53 46 60 38C67 46 76 55 88 62",
         stroke: PALETTE.indigo,
-        strokeWidth: 5.2,
+        strokeWidth: 5.0,
         lineCap: "round",
         lineJoin: "round",
       },
       {
-        d: "M39 55V83H81V55",
+        d: "M36 62H84",
         stroke: PALETTE.indigo,
+        strokeWidth: 4.2,
+        lineCap: "round",
+      },
+      {
+        d: "M43 62V83M77 62V83",
+        stroke: PALETTE.sumi,
         strokeWidth: 4.4,
         lineCap: "round",
-        lineJoin: "round",
       },
-      {
-        d: "M53 83V66H67V83",
-        stroke: PALETTE.sumi,
-        strokeWidth: 3.8,
-        lineCap: "round",
-        lineJoin: "round",
-      },
-      { d: "M57 55H63V61H57Z", fill: PALETTE.crimson, monoFill: true },
+      { d: "M60 66L67 74L60 82L53 74Z", fill: PALETTE.crimson, monoFill: true },
     ],
   },
   {
@@ -439,7 +651,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "core",
     wagaraPattern: "shippo",
     wagaraLabelJa: "七宝",
-    monSymbol: "暖簾手提げ紋",
+    monSymbol: "分銅・暖簾",
     svgFile: "network.awai.store.svg",
     monoSvgFile: "network.awai.store.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -448,28 +660,30 @@ export const APP_INVENTORY: AppIconSpec[] = [
     consumerKind: "awai-app-asset",
     consumerNote: "android/store（vc=18 は @android:drawable/ic_menu_today を参照するため RRO 非適用、Awai Home タイルは agent-home.css で直接描画）",
     rroOverlay: null,
-    dot: { cx: 60, cy: 26, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: "M48 48V42C48 35.37 53.37 30 60 30C66.63 30 72 35.37 72 42V48",
-        stroke: PALETTE.indigo,
-        strokeWidth: 4.6,
+        d: "M35 38H85",
+        stroke: PALETTE.sumi,
+        strokeWidth: 3.6,
         lineCap: "round",
+        mono: false,
       },
       {
-        d: "M36 48H84L80 84H40Z",
+        d: "M43 44H77C71 54 71 70 77 82H43C49 70 49 54 43 44Z",
         stroke: PALETTE.indigo,
         strokeWidth: 4.6,
         lineJoin: "round",
       },
       {
-        d: "M48 48V56M72 48V56",
-        stroke: PALETTE.sumi,
-        strokeWidth: 3.6,
+        d: "M49 51H71M49 75H71",
+        stroke: PALETTE.indigo,
+        strokeWidth: 2.6,
         lineCap: "round",
+        mono: false,
       },
       {
-        d: "M60 56L69 65L60 74L51 65Z",
+        d: "M60 55L67 63L60 71L53 63Z",
         fill: PALETTE.crimson,
         monoFill: true,
       },
@@ -484,7 +698,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "core",
     wagaraPattern: "seigaiha",
     wagaraLabelJa: "青海波",
-    monSymbol: "瑞雲推論節点紋",
+    monSymbol: "瑞雲・叢雲（継続）",
     svgFile: "network.awai.murakumo.svg",
     monoSvgFile: "network.awai.murakumo.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -540,7 +754,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "core",
     wagaraPattern: "yagasuri",
     wagaraLabelJa: "矢絣",
-    monSymbol: "瑞雲配信矢紋",
+    monSymbol: "矢絣・瑞雲（継続）",
     svgFile: "network.awai.murakumo.net.svg",
     monoSvgFile: "network.awai.murakumo.net.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -588,14 +802,14 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "core",
     wagaraPattern: "koushi",
     wagaraLabelJa: "格子",
-    monSymbol: "四菱組織紋",
+    monSymbol: "角井桁",
     svgFile: "network.itonami.kaisha.svg",
     monoSvgFile: "network.itonami.kaisha.mono.svg",
-    baseBgHex: "#F4F4F3",
-    reusedExisting: true,
+    baseBgHex: PALETTE.washi,
+    reusedExisting: false,
     shippedInRc145: false,
     consumerKind: "rro-overlay",
-    consumerNote: "既存承認済 kaisha SVG を無変更で再利用 + RRO AwaiWagaraIconOverlayKaisha（mipmap-anydpi-v26/ic_launcher.xml）",
+    consumerNote: "RC 148+ で旧 四菱 SVG から角井桁へ更新 + RRO AwaiWagaraIconOverlayKaisha（mipmap-anydpi-v26/ic_launcher.xml）",
     rroOverlay: {
       moduleName: "AwaiWagaraIconOverlayKaisha",
       targetPackage: "network.itonami.kaisha",
@@ -603,16 +817,24 @@ export const APP_INVENTORY: AppIconSpec[] = [
       mode: "mipmap-vector",
       hasRoundIcon: false,
     },
-    dot: null,
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
-      { d: "M60 27L72 39L60 51L48 39L60 27Z", fill: PALETTE.indigo, monoFill: true },
-      { d: "M81 48L93 60L81 72L69 60L81 48Z", fill: PALETTE.indigo, monoFill: true },
-      { d: "M39 48L51 60L39 72L27 60L39 48Z", fill: PALETTE.indigo, monoFill: true },
-      { d: "M60 69L72 81L60 93L48 81L60 69Z", fill: PALETTE.crimson, monoFill: true },
       {
-        d: "M60 31L68 39L60 47L52 39L60 31ZM81 52L89 60L81 68L73 60L81 52ZM39 52L47 60L39 68L31 60L39 52ZM60 73L68 81L60 89L52 81L60 73Z",
-        fill: "#F4F4F3",
-        mono: false,
+        d: "M47 36V86M73 36V86",
+        stroke: PALETTE.indigo,
+        strokeWidth: 5.4,
+        lineCap: "butt",
+      },
+      {
+        d: "M35 48H85M35 74H85",
+        stroke: PALETTE.indigo,
+        strokeWidth: 5.4,
+        lineCap: "butt",
+      },
+      {
+        d: "M55 56H65V66H55Z",
+        fill: PALETTE.crimson,
+        monoFill: true,
       },
     ],
   },
@@ -625,7 +847,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "core",
     wagaraPattern: "asanoha",
     wagaraLabelJa: "麻の葉",
-    monSymbol: "三弧循環紋",
+    monSymbol: "三つ巴",
     svgFile: "network.itonami.reuse.svg",
     monoSvgFile: "network.itonami.reuse.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -640,34 +862,12 @@ export const APP_INVENTORY: AppIconSpec[] = [
       mode: "mipmap-vector",
       hasRoundIcon: true,
     },
-    dot: { cx: 60, cy: 26, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
-      {
-        d: "M49 41C58 36.5 70 39.5 76.5 48.5L78 52M70 50L78 52L79 44",
-        stroke: PALETTE.indigo,
-        strokeWidth: 4.4,
-        lineCap: "round",
-        lineJoin: "round",
-      },
-      {
-        d: "M80 65C78 75 68.5 82.5 57.5 82.5L53 82M58 76L53 82L59 87",
-        stroke: PALETTE.indigo,
-        strokeWidth: 4.4,
-        lineCap: "round",
-        lineJoin: "round",
-      },
-      {
-        d: "M42 74C36 65.5 36.5 53.5 43.5 45.5L46 43M38 45L46 43L46 51",
-        stroke: PALETTE.sumi,
-        strokeWidth: 4.4,
-        lineCap: "round",
-        lineJoin: "round",
-      },
-      {
-        d: "M60 52L67 61L60 70L53 61Z",
-        fill: PALETTE.crimson,
-        monoFill: true,
-      },
+      { d: tomoeCommaPath(60, 61, 25.5, 0), fill: PALETTE.indigo, monoFill: true },
+      { d: tomoeCommaPath(60, 61, 25.5, 120), fill: PALETTE.indigo, monoFill: true },
+      { d: tomoeCommaPath(60, 61, 25.5, 240), fill: PALETTE.indigo, monoFill: true },
+      { d: circlePath(60, 61, 3.0), fill: PALETTE.crimson, mono: false },
     ],
   },
   {
@@ -679,7 +879,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "core",
     wagaraPattern: "kikkou",
     wagaraLabelJa: "亀甲",
-    monSymbol: "双環同意鍵紋",
+    monSymbol: "鍵紋",
     svgFile: "network.awai.agentaccess.svg",
     monoSvgFile: "network.awai.agentaccess.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -688,25 +888,31 @@ export const APP_INVENTORY: AppIconSpec[] = [
     consumerKind: "system-priv-app",
     consumerNote: "android/desktop/pc-ab-device/agent-access（system_ext priv-app、次期 RC で VectorDrawable 組み込み）",
     rroOverlay: null,
-    dot: { cx: 60, cy: 28, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: circlePath(44, 62, 13),
+        d: circlePath(45, 61, 11.5),
         stroke: PALETTE.indigo,
-        strokeWidth: 4.6,
+        strokeWidth: 4.8,
       },
       {
-        d: circlePath(76, 62, 13),
-        stroke: PALETTE.sumi,
-        strokeWidth: 4.6,
+        d: circlePath(45, 61, 4.0),
+        fill: PALETTE.crimson,
+        monoFill: true,
       },
       {
-        d: "M53 62H67",
+        d: "M56.5 61H85",
         stroke: PALETTE.indigo,
-        strokeWidth: 4.6,
+        strokeWidth: 4.8,
         lineCap: "round",
       },
-      { d: circlePath(60, 62, 4.2), fill: PALETTE.crimson, monoFill: true },
+      {
+        d: "M73 61V73M83 61V76H77",
+        stroke: PALETTE.sumi,
+        strokeWidth: 4.4,
+        lineCap: "round",
+        lineJoin: "round",
+      },
     ],
   },
 
@@ -720,7 +926,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "system",
     wagaraPattern: "hishi",
     wagaraLabelJa: "菱",
-    monSymbol: "重色見本紋",
+    monSymbol: "撫子・紅葉",
     svgFile: "com.android.wallpaper.svg",
     monoSvgFile: "com.android.wallpaper.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -735,28 +941,23 @@ export const APP_INVENTORY: AppIconSpec[] = [
       mode: "adaptive-layers",
       hasMonochrome: false,
     },
-    dot: { cx: 60, cy: 26, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: roundRectPath(37, 36, 24, 48, 5),
+        d: [0, 72, 144, 216, 288].map((deg) => nadeshikoPetalPath(60, 62, 8.8, 26.5, deg)).join(""),
         stroke: PALETTE.indigo,
-        strokeWidth: 4.4,
-      },
-      {
-        d: "M61 45L79 49C81.6 49.6 83.2 52.2 82.6 54.8L76.6 80.2C76 82.8 73.4 84.4 70.8 83.8L54 80",
-        stroke: PALETTE.sumi,
-        strokeWidth: 4.2,
+        strokeWidth: 3.4,
         lineCap: "round",
         lineJoin: "round",
       },
       {
-        d: "M39 50H59M39 62H59",
-        stroke: PALETTE.indigo,
+        d: circlePath(60, 62, 8.2),
+        stroke: PALETTE.sumi,
         strokeWidth: 3.0,
         mono: false,
       },
       {
-        d: circlePath(49, 73, 4.4),
+        d: circlePath(60, 62, 4.5),
         fill: PALETTE.crimson,
         monoFill: true,
       },
@@ -771,7 +972,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "system",
     wagaraPattern: "kikkou",
     wagaraLabelJa: "亀甲",
-    monSymbol: "八葉歯車紋",
+    monSymbol: "源氏車（御所車）",
     svgFile: "com.android.settings.svg",
     monoSvgFile: "com.android.settings.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -785,21 +986,33 @@ export const APP_INVENTORY: AppIconSpec[] = [
       overlayPackage: "network.awai.overlay.wagara.settings",
       hasMonochrome: true,
     },
-    dot: { cx: 60, cy: 26, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: gearPath(60, 61, 25, 18.5, 8),
+        d: circlePath(60, 61, 26),
         stroke: PALETTE.indigo,
-        strokeWidth: 4.2,
-        lineJoin: "round",
+        strokeWidth: 4.4,
       },
       {
-        d: circlePath(60, 61, 9.2),
+        d: radialLines(60, 61, 9.5, 26, 8, 0),
+        stroke: PALETTE.indigo,
+        strokeWidth: 3.4,
+        lineCap: "round",
+      },
+      {
+        d: radialLines(60, 61, 26, 29.5, 8, 22.5),
+        stroke: PALETTE.sumi,
+        strokeWidth: 2.4,
+        lineCap: "round",
+        mono: false,
+      },
+      {
+        d: circlePath(60, 61, 9.5),
         stroke: PALETTE.sumi,
         strokeWidth: 3.8,
       },
       {
-        d: circlePath(60, 61, 4.0),
+        d: circlePath(60, 61, 4.2),
         fill: PALETTE.crimson,
         monoFill: true,
       },
@@ -814,7 +1027,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "system",
     wagaraPattern: "yagasuri",
     wagaraLabelJa: "矢絣",
-    monSymbol: "循環上昇矢紋",
+    monSymbol: "回り矢車",
     svgFile: "org.lineageos.updater.svg",
     monoSvgFile: "org.lineageos.updater.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -828,23 +1041,28 @@ export const APP_INVENTORY: AppIconSpec[] = [
       overlayPackage: "network.awai.overlay.wagara.updater",
       hasMonochrome: false,
     },
-    dot: { cx: 60, cy: 27, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: "M38 56C40.5 46 49.4 39 60 39C72.7 39 83 49.3 83 62C83 74.7 72.7 85 60 85C50.4 85 42.2 79.1 38.7 70.7",
+        d: [0, 120, 240]
+          .map((deg) => {
+            const end = deg + 78;
+            const [tipX, tipY] = polar(60, 61, 23, end);
+            const [outX, outY] = polar(60, 61, 29, end - 14);
+            const [inX, inY] = polar(60, 61, 17, end - 14);
+            return (
+              arcPath(60, 61, 23, deg, end, true) +
+              `M${f(outX)} ${f(outY)}L${f(tipX)} ${f(tipY)}L${f(inX)} ${f(inY)}`
+            );
+          })
+          .join(""),
         stroke: PALETTE.indigo,
-        strokeWidth: 4.5,
-        lineCap: "round",
-      },
-      {
-        d: "M60 73V51M51 59L60 50L69 59",
-        stroke: PALETTE.sumi,
-        strokeWidth: 4.6,
+        strokeWidth: 4.2,
         lineCap: "round",
         lineJoin: "round",
       },
       {
-        d: circlePath(60, 74, 3.3),
+        d: circlePath(60, 61, 4.6),
         fill: PALETTE.crimson,
         monoFill: true,
       },
@@ -859,7 +1077,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "system",
     wagaraPattern: "shippo",
     wagaraLabelJa: "七宝",
-    monSymbol: "子午卯酉文字盤",
+    monSymbol: "矢車時計環",
     svgFile: "com.android.deskclock.svg",
     monoSvgFile: "com.android.deskclock.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -873,29 +1091,38 @@ export const APP_INVENTORY: AppIconSpec[] = [
       overlayPackage: "network.awai.overlay.wagara.clock",
       hasMonochrome: true,
     },
-    dot: { cx: 60, cy: 26, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: circlePath(60, 61, 24),
+        d: circlePath(60, 61, 23.5),
         stroke: PALETTE.indigo,
-        strokeWidth: 4.4,
+        strokeWidth: 4.2,
       },
       {
-        d: "M60 41V45M60 77V81M40 61H44M76 61H80",
+        d: [0, 90, 180, 270]
+          .map((deg) => {
+            const [bx, by] = polar(60, 61, 23.5, deg);
+            const [tx, ty] = polar(60, 61, 29.5, deg);
+            const [lx, ly] = polar(60, 61, 27.5, deg - 8);
+            const [rx, ry] = polar(60, 61, 27.5, deg + 8);
+            return `M${f(bx)} ${f(by)}L${f(tx)} ${f(ty)}M${f(lx)} ${f(ly)}L${f(tx)} ${f(ty)}L${f(rx)} ${f(ry)}`;
+          })
+          .join(""),
         stroke: PALETTE.indigo,
         strokeWidth: 3.2,
         lineCap: "round",
+        lineJoin: "round",
         mono: false,
       },
       {
-        d: "M60 46V61L71 67",
+        d: "M60 45V61L72 67",
         stroke: PALETTE.sumi,
         strokeWidth: 4.6,
         lineCap: "round",
         lineJoin: "round",
       },
       {
-        d: circlePath(60, 61, 3.6),
+        d: circlePath(60, 61, 4.0),
         fill: PALETTE.crimson,
         monoFill: true,
       },
@@ -910,7 +1137,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "system",
     wagaraPattern: "ichimatsu",
     wagaraLabelJa: "市松",
-    monSymbol: "四象限算術紋",
+    monSymbol: "算木紋",
     svgFile: "com.android.calculator2.svg",
     monoSvgFile: "com.android.calculator2.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -924,28 +1151,25 @@ export const APP_INVENTORY: AppIconSpec[] = [
       overlayPackage: "network.awai.overlay.wagara.calculator",
       hasMonochrome: true,
     },
-    dot: { cx: 60, cy: 26, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: roundRectPath(35, 37, 50, 48, 8),
+        d: "M37 44H83M37 61H53M67 61H83M37 78H83",
         stroke: PALETTE.indigo,
-        strokeWidth: 4.2,
-      },
-      {
-        d: "M60 39V83M37 61H83",
-        stroke: PALETTE.indigo,
-        strokeWidth: 2.8,
-      },
-      {
-        d: "M48 44V54M43 49H53M67 49H76M44 68L52 76M52 68L44 76",
-        stroke: PALETTE.sumi,
-        strokeWidth: 3.4,
+        strokeWidth: 5.6,
         lineCap: "round",
       },
       {
-        d: "M67 69H76M67 75H76",
+        d: "M46 50V55M74 67V72",
+        stroke: PALETTE.sumi,
+        strokeWidth: 3.8,
+        lineCap: "round",
+        mono: false,
+      },
+      {
+        d: "M60 51V71",
         stroke: PALETTE.crimson,
-        strokeWidth: 3.6,
+        strokeWidth: 5.6,
         lineCap: "round",
       },
     ],
@@ -959,7 +1183,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "system",
     wagaraPattern: "koushi",
     wagaraLabelJa: "格子",
-    monSymbol: "山括弧命令紋",
+    monSymbol: "折れ松葉",
     svgFile: "com.android.terminal.svg",
     monoSvgFile: "com.android.terminal.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -968,25 +1192,33 @@ export const APP_INVENTORY: AppIconSpec[] = [
     consumerKind: "awai-app-asset",
     consumerNote: "RC 145 未同梱（同梱時に RRO 追加可能な VectorDrawable 一式を先行生成）",
     rroOverlay: null,
-    dot: { cx: 60, cy: 27, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: roundRectPath(32, 39, 56, 44, 7),
+        d: "M36 45L58 61L36 77",
         stroke: PALETTE.indigo,
-        strokeWidth: 4.4,
-      },
-      {
-        d: "M43 53L54 61L43 69",
-        stroke: PALETTE.sumi,
-        strokeWidth: 5.0,
+        strokeWidth: 4.8,
         lineCap: "round",
         lineJoin: "round",
       },
       {
-        d: "M60 69H76",
-        stroke: PALETTE.crimson,
-        strokeWidth: 5.0,
+        d: "M44 49L60 61L44 73",
+        stroke: PALETTE.sumi,
+        strokeWidth: 3.6,
         lineCap: "round",
+        lineJoin: "round",
+        mono: false,
+      },
+      {
+        d: "M62 74H84",
+        stroke: PALETTE.crimson,
+        strokeWidth: 5.2,
+        lineCap: "round",
+      },
+      {
+        d: circlePath(66, 51, 3.6),
+        fill: PALETTE.crimson,
+        monoFill: true,
       },
     ],
   },
@@ -999,7 +1231,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "system",
     wagaraPattern: "kikkou",
     wagaraLabelJa: "亀甲",
-    monSymbol: "八角結界印",
+    monSymbol: "亀甲",
     svgFile: "network.awai.kekkai.svg",
     monoSvgFile: "network.awai.kekkai.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -1008,22 +1240,22 @@ export const APP_INVENTORY: AppIconSpec[] = [
     consumerKind: "awai-app-asset",
     consumerNote: "RC 145 未同梱（将来アプリ向け SVG/VectorDrawable 先行生成）",
     rroOverlay: null,
-    dot: { cx: 60, cy: 26, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: polygonPath(60, 61, 25, 8, 22.5),
+        d: polygonPath(60, 61, 27, 6, 0),
         stroke: PALETTE.indigo,
-        strokeWidth: 4.6,
-        lineJoin: "round",
+        strokeWidth: 4.8,
+        lineJoin: "miter",
       },
       {
-        d: polygonPath(60, 61, 14, 4, 0),
+        d: polygonPath(60, 61, 18, 6, 0),
         stroke: PALETTE.sumi,
         strokeWidth: 3.6,
-        lineJoin: "round",
+        lineJoin: "miter",
       },
       {
-        d: circlePath(60, 61, 4.4),
+        d: "M60 51.5L68 61L60 70.5L52 61Z",
         fill: PALETTE.crimson,
         monoFill: true,
       },
@@ -1040,7 +1272,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "comms",
     wagaraPattern: "seigaiha",
     wagaraLabelJa: "青海波",
-    monSymbol: "羅針盤紋（紅北針）",
+    monSymbol: "波丸・七宝",
     svgFile: "org.lineageos.jelly.svg",
     monoSvgFile: "org.lineageos.jelly.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -1054,28 +1286,32 @@ export const APP_INVENTORY: AppIconSpec[] = [
       overlayPackage: "network.awai.overlay.wagara.browser",
       hasMonochrome: true,
     },
-    dot: { cx: 60, cy: 26, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: circlePath(60, 61, 24),
+        d: circlePath(60, 61, 24.5),
         stroke: PALETTE.indigo,
         strokeWidth: 4.4,
       },
       {
-        d: "M60 41L67 61H53Z",
-        fill: PALETTE.crimson,
-        monoFill: true,
-      },
-      {
-        d: "M60 81L53 61H67Z",
+        d:
+          "M60 36.5C60 50.03 70.97 61 84.5 61C70.97 61 60 71.97 60 85.5" +
+          "C60 71.97 49.03 61 35.5 61C49.03 61 60 50.03 60 36.5Z",
         stroke: PALETTE.indigo,
-        strokeWidth: 3.4,
+        strokeWidth: 3.8,
         lineJoin: "round",
       },
       {
-        d: circlePath(60, 61, 2.8),
-        fill: PALETTE.washi,
+        d: "M36.5 61H83.5M60 37.5V84.5",
+        stroke: PALETTE.sumi,
+        strokeWidth: 2.2,
+        strokeOpacity: 0.45,
         mono: false,
+      },
+      {
+        d: circlePath(60, 61, 4.6),
+        fill: PALETTE.crimson,
+        monoFill: true,
       },
     ],
   },
@@ -1088,7 +1324,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "comms",
     wagaraPattern: "asanoha",
     wagaraLabelJa: "麻の葉",
-    monSymbol: "虫眼鏡紋",
+    monSymbol: "鷹の羽",
     svgFile: "network.awai.kensaku.svg",
     monoSvgFile: "network.awai.kensaku.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -1097,24 +1333,31 @@ export const APP_INVENTORY: AppIconSpec[] = [
     consumerKind: "awai-app-asset",
     consumerNote: "apps/kensaku（標準13アプリ、assets/app-icons 連携済み）",
     rroOverlay: null,
-    dot: { cx: 60, cy: 27, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: circlePath(54, 56, 17),
+        d: crossedFeatherPath(60, 62, 50, 15, -38),
         stroke: PALETTE.indigo,
-        strokeWidth: 5.0,
+        strokeWidth: 3.8,
+        lineJoin: "round",
       },
       {
-        d: "M66.5 68.5L83 84",
+        d: crossedFeatherPath(60, 62, 50, 15, 38),
         stroke: PALETTE.sumi,
-        strokeWidth: 6.2,
-        lineCap: "round",
+        strokeWidth: 3.8,
+        lineJoin: "round",
       },
       {
-        d: "M47 49C49.5 46.5 53 45.5 56 46",
-        stroke: PALETTE.crimson,
-        strokeWidth: 3.6,
+        d: "M46 44L74 80M74 44L46 80",
+        stroke: PALETTE.indigo,
+        strokeWidth: 2.2,
         lineCap: "round",
+        mono: false,
+      },
+      {
+        d: circlePath(60, 62, 4.2),
+        fill: PALETTE.crimson,
+        monoFill: true,
       },
     ],
   },
@@ -1127,7 +1370,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "comms",
     wagaraPattern: "yagasuri",
     wagaraLabelJa: "矢絣",
-    monSymbol: "封書と紅封蝋",
+    monSymbol: "結び文",
     svgFile: "network.awai.otegami.svg",
     monoSvgFile: "network.awai.otegami.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -1136,22 +1379,28 @@ export const APP_INVENTORY: AppIconSpec[] = [
     consumerKind: "awai-app-asset",
     consumerNote: "apps/otegami（標準13アプリ、assets/app-icons 連携済み）",
     rroOverlay: null,
-    dot: { cx: 60, cy: 29, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: roundRectPath(31, 42, 58, 40, 5),
+        d: "M35 47L45 37L62 54L52 64L38 56L41 51Z",
         stroke: PALETTE.indigo,
-        strokeWidth: 4.5,
-      },
-      {
-        d: "M33 45L60 66L87 45",
-        stroke: PALETTE.indigo,
-        strokeWidth: 4.2,
-        lineCap: "round",
+        strokeWidth: 4.0,
         lineJoin: "round",
       },
       {
-        d: circlePath(60, 66, 5.2),
+        d: "M58 58L68 48L85 65L75 75L79 70L65 65Z",
+        stroke: PALETTE.indigo,
+        strokeWidth: 4.0,
+        lineJoin: "round",
+      },
+      {
+        d: "M42 75L78 41",
+        stroke: PALETTE.sumi,
+        strokeWidth: 4.0,
+        lineCap: "round",
+      },
+      {
+        d: circlePath(60, 58, 4.4),
         fill: PALETTE.crimson,
         monoFill: true,
       },
@@ -1166,7 +1415,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "comms",
     wagaraPattern: "shippo",
     wagaraLabelJa: "七宝",
-    monSymbol: "双吹出対話紋",
+    monSymbol: "合わせ貝",
     svgFile: "network.awai.yoro.svg",
     monoSvgFile: "network.awai.yoro.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -1180,17 +1429,32 @@ export const APP_INVENTORY: AppIconSpec[] = [
       overlayPackage: "network.awai.overlay.wagara.chat",
       hasMonochrome: true,
     },
-    dot: { cx: 60, cy: 27, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: "M36 42H80C83.3 42 86 44.7 86 48V68C86 71.3 83.3 74 80 74H52L39 85V74H36C32.7 74 30 71.3 30 68V48C30 44.7 32.7 42 36 42Z",
+        d: "M42 79C33 74 30 59 37 49C43 41 53 43 56 54C58 63 54 74 42 79Z",
         stroke: PALETTE.indigo,
-        strokeWidth: 4.5,
+        strokeWidth: 4.2,
         lineJoin: "round",
       },
-      { d: circlePath(47, 58, 3.2), fill: PALETTE.indigo, monoFill: true },
-      { d: circlePath(58, 58, 3.5), fill: PALETTE.crimson, monoFill: true },
-      { d: circlePath(69, 58, 3.2), fill: PALETTE.indigo, monoFill: true },
+      {
+        d: "M78 79C87 74 90 59 83 49C77 41 67 43 64 54C62 63 66 74 78 79Z",
+        stroke: PALETTE.sumi,
+        strokeWidth: 4.2,
+        lineJoin: "round",
+      },
+      {
+        d: "M42 76L38 56M42 76L48 53M78 76L82 56M78 76L72 53",
+        stroke: PALETTE.indigo,
+        strokeWidth: 2.2,
+        lineCap: "round",
+        mono: false,
+      },
+      {
+        d: circlePath(60, 65, 4.4),
+        fill: PALETTE.crimson,
+        monoFill: true,
+      },
     ],
   },
   {
@@ -1202,7 +1466,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "comms",
     wagaraPattern: "shippo",
     wagaraLabelJa: "七宝",
-    monSymbol: "人縁紋と紅見出",
+    monSymbol: "結び雁金",
     svgFile: "com.android.contacts.svg",
     monoSvgFile: "com.android.contacts.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -1216,24 +1480,32 @@ export const APP_INVENTORY: AppIconSpec[] = [
       overlayPackage: "network.awai.overlay.wagara.contacts",
       hasMonochrome: true,
     },
-    dot: { cx: 60, cy: 26, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: circlePath(58, 50, 10.5),
+        d: "M60 56C52 40 34 40 34 55C34 68 46 75 58 72",
         stroke: PALETTE.indigo,
-        strokeWidth: 4.6,
+        strokeWidth: 4.4,
+        lineCap: "round",
+        lineJoin: "round",
       },
       {
-        d: "M37 81C37 69.5 46.4 63 58 63C69.6 63 79 69.5 79 81",
+        d: "M60 56C68 40 86 40 86 55C86 68 74 75 62 72",
         stroke: PALETTE.indigo,
-        strokeWidth: 4.6,
+        strokeWidth: 4.4,
+        lineCap: "round",
+        lineJoin: "round",
+      },
+      {
+        d: "M49 74C54 85 66 85 71 74M60 56C60 47 63.5 41.5 69.5 41.5",
+        stroke: PALETTE.sumi,
+        strokeWidth: 4.0,
         lineCap: "round",
       },
       {
-        d: "M82 47V57M82 63V70",
-        stroke: PALETTE.crimson,
-        strokeWidth: 4.2,
-        lineCap: "round",
+        d: circlePath(60, 63, 4.0),
+        fill: PALETTE.crimson,
+        monoFill: true,
       },
     ],
   },
@@ -1246,7 +1518,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "comms",
     wagaraPattern: "seigaiha",
     wagaraLabelJa: "青海波",
-    monSymbol: "受話器紋と響波",
+    monSymbol: "法螺貝・対丸",
     svgFile: "com.android.dialer.svg",
     monoSvgFile: "com.android.dialer.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -1260,24 +1532,30 @@ export const APP_INVENTORY: AppIconSpec[] = [
       overlayPackage: "network.awai.overlay.wagara.phone",
       hasMonochrome: true,
     },
-    dot: { cx: 60, cy: 27, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: "M42 39L50 47L44 55C48 63 55 70 63 74L71 68L79 76C78 82 72 86 66 85C49 82 36 69 33 52C32 46 36 40 42 39Z",
+        d: "M78 44C66 44 49 52 40 65C36 71 39 80 47 82C56 84 68 74 73 61C76 54 78 49 78 44Z",
         stroke: PALETTE.indigo,
-        strokeWidth: 4.5,
+        strokeWidth: 4.4,
         lineJoin: "round",
       },
       {
-        d: "M63 45C70 45 75 50 75 57",
+        d: "M67 48C68 55 64 62 58 67M58 51C59 58 54 67 47 72M49 57C49 63 46 69 41 73",
+        stroke: PALETTE.sumi,
+        strokeWidth: 3.4,
+        lineCap: "round",
+      },
+      {
+        d: arcPath(77, 45, 9.5, -15, 78),
         stroke: PALETTE.crimson,
         strokeWidth: 3.8,
         lineCap: "round",
       },
       {
-        d: "M64 36C76 36 84 44 84 56",
-        stroke: PALETTE.accentSky,
-        strokeWidth: 3.4,
+        d: arcPath(77, 45, 15.5, -20, 82),
+        stroke: PALETTE.crimson,
+        strokeWidth: 2.8,
         lineCap: "round",
         mono: false,
       },
@@ -1294,7 +1572,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "media",
     wagaraPattern: "seigaiha",
     wagaraLabelJa: "青海波",
-    monSymbol: "連桁音符紋",
+    monSymbol: "鼓（つづみ）・鈴",
     svgFile: "org.lineageos.twelve.svg",
     monoSvgFile: "org.lineageos.twelve.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -1308,29 +1586,39 @@ export const APP_INVENTORY: AppIconSpec[] = [
       overlayPackage: "network.awai.overlay.wagara.music",
       hasMonochrome: true,
     },
-    dot: { cx: 60, cy: 26, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: "M50 74V43L79 37V69",
-        stroke: PALETTE.indigo,
-        strokeWidth: 4.8,
-        lineCap: "round",
-        lineJoin: "round",
-      },
-      {
-        d: "M50 53L79 47",
+        d: roundRectPath(41, 38, 38, 6.5, 3.2),
         stroke: PALETTE.indigo,
         strokeWidth: 3.8,
+      },
+      {
+        d: roundRectPath(41, 78.5, 38, 6.5, 3.2),
+        stroke: PALETTE.indigo,
+        strokeWidth: 3.8,
+      },
+      {
+        d: "M45 45C53 55 53 68 45 78M75 45C67 55 67 68 75 78",
+        stroke: PALETTE.indigo,
+        strokeWidth: 4.4,
+        lineCap: "round",
+      },
+      {
+        d: "M49 45V78M71 45V78",
+        stroke: PALETTE.sumi,
+        strokeWidth: 2.8,
         lineCap: "round",
         mono: false,
       },
       {
-        d: circlePath(42, 74, 8),
-        fill: PALETTE.indigo,
-        monoFill: true,
+        d: "M47 61.5H73",
+        stroke: PALETTE.crimson,
+        strokeWidth: 3.8,
+        lineCap: "round",
       },
       {
-        d: circlePath(71, 69, 8),
+        d: circlePath(60, 61.5, 4.6),
         fill: PALETTE.crimson,
         monoFill: true,
       },
@@ -1345,7 +1633,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "media",
     wagaraPattern: "asanoha",
     wagaraLabelJa: "麻の葉",
-    monSymbol: "六枚絞り紋",
+    monSymbol: "八重菊（絞り菊）",
     svgFile: "org.lineageos.aperture.svg",
     monoSvgFile: "org.lineageos.aperture.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -1359,27 +1647,30 @@ export const APP_INVENTORY: AppIconSpec[] = [
       overlayPackage: "network.awai.overlay.wagara.camera",
       hasMonochrome: true,
     },
-    dot: { cx: 60, cy: 27, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: "M31 49H43L48 41H72L77 49H89V81H31Z",
+        d: Array.from({ length: 8 }, (_, i) => petalPath(60, 61, 10.5, 27, 14, i * 45)).join(""),
         stroke: PALETTE.indigo,
-        strokeWidth: 4.4,
+        strokeWidth: 3.5,
         lineJoin: "round",
       },
       {
-        d: circlePath(60, 64, 12.5),
-        stroke: PALETTE.sumi,
-        strokeWidth: 4.2,
-      },
-      {
-        d: polygonPath(60, 64, 6.2, 6, 30),
+        d: Array.from({ length: 8 }, (_, i) => petalPath(60, 61, 11.5, 24.5, 11, i * 45 + 22.5)).join(""),
         stroke: PALETTE.indigo,
         strokeWidth: 2.2,
+        lineJoin: "round",
         mono: false,
       },
       {
-        d: circlePath(80, 56, 3.2),
+        d: polygonPath(60, 61, 10.5, 6, 30),
+        stroke: PALETTE.sumi,
+        strokeWidth: 3.2,
+        lineJoin: "round",
+        mono: false,
+      },
+      {
+        d: circlePath(60, 61, 4.8),
         fill: PALETTE.crimson,
         monoFill: true,
       },
@@ -1394,7 +1685,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "media",
     wagaraPattern: "hishi",
     wagaraLabelJa: "菱",
-    monSymbol: "額縁富士と日輪",
+    monSymbol: "菱花・月見富士",
     svgFile: "org.lineageos.glimpse.svg",
     monoSvgFile: "org.lineageos.glimpse.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -1408,22 +1699,31 @@ export const APP_INVENTORY: AppIconSpec[] = [
       overlayPackage: "network.awai.overlay.wagara.photos",
       hasMonochrome: true,
     },
-    dot: { cx: 60, cy: 27, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: roundRectPath(32, 40, 56, 44, 6),
+        d: "M60 35C69 47 77 54 89 61C77 68 69 75 60 87C51 75 43 68 31 61C43 54 51 47 60 35Z",
         stroke: PALETTE.indigo,
-        strokeWidth: 4.4,
+        strokeWidth: 4.2,
+        lineJoin: "round",
       },
       {
-        d: "M35 76L51 56L62 69L70 60L85 76",
-        stroke: PALETTE.indigo,
-        strokeWidth: 4.4,
+        d: "M40 71C49 67 54 57 56.5 52H63.5C66 57 71 67 80 71",
+        stroke: PALETTE.sumi,
+        strokeWidth: 4.2,
         lineCap: "round",
         lineJoin: "round",
       },
       {
-        d: circlePath(71, 51, 5.2),
+        d: "M54 58L57.5 60L60 57.5L62.5 60L66 58",
+        stroke: PALETTE.indigo,
+        strokeWidth: 2.6,
+        lineCap: "round",
+        lineJoin: "round",
+        mono: false,
+      },
+      {
+        d: circlePath(60, 44.5, 4.2),
         fill: PALETTE.crimson,
         monoFill: true,
       },
@@ -1438,7 +1738,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "media",
     wagaraPattern: "seigaiha",
     wagaraLabelJa: "青海波",
-    monSymbol: "収音筒と紅録音点",
+    monSymbol: "鳴子",
     svgFile: "org.lineageos.recorder.svg",
     monoSvgFile: "org.lineageos.recorder.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -1452,29 +1752,38 @@ export const APP_INVENTORY: AppIconSpec[] = [
       overlayPackage: "network.awai.overlay.wagara.recorder",
       hasMonochrome: true,
     },
-    dot: { cx: 60, cy: 26, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: roundRectPath(51, 36, 18, 30, 9),
+        d: "M43 39H77L82 69H38Z",
         stroke: PALETTE.indigo,
-        strokeWidth: 4.5,
+        strokeWidth: 4.4,
+        lineJoin: "round",
       },
       {
-        d: "M41 58C41 68.5 49.5 75 60 75C70.5 75 79 68.5 79 58",
+        d: "M55.5 69V86H64.5V69",
+        stroke: PALETTE.indigo,
+        strokeWidth: 4.2,
+        lineCap: "round",
+        lineJoin: "round",
+      },
+      {
+        d: "M49 46V63M60 46V63M71 46V63",
         stroke: PALETTE.sumi,
-        strokeWidth: 4.4,
+        strokeWidth: 3.8,
         lineCap: "round",
       },
       {
-        d: "M60 75V85M49 85H71",
-        stroke: PALETTE.indigo,
-        strokeWidth: 4.4,
-        lineCap: "round",
-      },
-      {
-        d: circlePath(60, 51, 3.6),
+        d: circlePath(60, 49, 3.8),
         fill: PALETTE.crimson,
         monoFill: true,
+      },
+      {
+        d: arcPath(60, 56, 28, -112, -68) + arcPath(60, 56, 28, 68, 112),
+        stroke: PALETTE.crimson,
+        strokeWidth: 2.8,
+        lineCap: "round",
+        mono: false,
       },
     ],
   },
@@ -1487,7 +1796,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "media",
     wagaraPattern: "hishi",
     wagaraLabelJa: "菱",
-    monSymbol: "画筆と朱穂先紋",
+    monSymbol: "梅鉢・彩筆",
     svgFile: "network.awai.gaka.svg",
     monoSvgFile: "network.awai.gaka.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -1502,26 +1811,35 @@ export const APP_INVENTORY: AppIconSpec[] = [
       mode: "drawable-vector",
       drawableName: "gaka_icon",
     },
-    dot: { cx: 60, cy: 27, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: "M53 69L79 39C81.2 36.5 85 36.5 87 39C89 41.2 88.8 45 86.2 47L59 74",
+        d: [0, 72, 144, 216, 288]
+          .map((deg) => {
+            const [px, py] = polar(60, 60, 16.5, deg);
+            return circlePath(px, py, 7.4);
+          })
+          .join(""),
         stroke: PALETTE.indigo,
-        strokeWidth: 4.5,
-        lineCap: "round",
-        lineJoin: "round",
+        strokeWidth: 3.6,
       },
       {
-        d: "M54 68C46 66 40 72 39 81C48 82 56 79 59 73",
-        fill: PALETTE.crimson,
-        monoFill: true,
-      },
-      {
-        d: "M35 55C35 45 43 38 53 38",
-        stroke: PALETTE.accentIndigo,
-        strokeWidth: 3.8,
+        d: radialLines(60, 60, 5.5, 11, 5, 36),
+        stroke: PALETTE.sumi,
+        strokeWidth: 2.4,
         lineCap: "round",
         mono: false,
+      },
+      {
+        d: "M42 84C54 89 67 89 79 82",
+        stroke: PALETTE.sumi,
+        strokeWidth: 4.0,
+        lineCap: "round",
+      },
+      {
+        d: circlePath(60, 60, 5.0),
+        fill: PALETTE.crimson,
+        monoFill: true,
       },
     ],
   },
@@ -1534,14 +1852,14 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "media",
     wagaraPattern: "ichimatsu",
     wagaraLabelJa: "市松",
-    monSymbol: "カチンコと紅再生三角",
+    monSymbol: "風車紋",
     svgFile: "network.itonami.dougaka.preview.svg",
     monoSvgFile: "network.itonami.dougaka.preview.mono.svg",
-    baseBgHex: "#F4F4F3",
-    reusedExisting: true,
+    baseBgHex: PALETTE.washi,
+    reusedExisting: false,
     shippedInRc145: true,
     consumerKind: "rro-overlay",
-    consumerNote: "既存承認済 SVG を再利用 + RRO AwaiWagaraIconOverlayDougaka / DougakaPreview（mipmap-anydpi-v26/ic_launcher.xml）",
+    consumerNote: "RC 148+ で旧カチンコ SVG から風車紋へ更新 + RRO AwaiWagaraIconOverlayDougaka / DougakaPreview（mipmap-anydpi-v26/ic_launcher.xml）",
     rroOverlay: {
       moduleName: "AwaiWagaraIconOverlayDougaka",
       targetPackage: "network.itonami.dougaka",
@@ -1558,27 +1876,13 @@ export const APP_INVENTORY: AppIconSpec[] = [
         hasRoundIcon: false,
       },
     ],
-    dot: null,
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
-      {
-        d: "M31 54H90M41 46V54M54 46V54M67 46V54M80 46V54M31 46H82L90 55V80H31V46Z",
-        stroke: PALETTE.indigo,
-        strokeWidth: 3.7,
-        lineCap: "round",
-        lineJoin: "round",
-      },
-      {
-        d: "M53 61L66 68L53 75V61Z",
-        fill: PALETTE.crimson,
-        monoFill: true,
-      },
-      {
-        d: "M43 35H73",
-        stroke: PALETTE.indigo,
-        strokeWidth: 2.9,
-        lineCap: "round",
-        mono: false,
-      },
+      { d: pinwheelBladePath(60, 61, 8.2, 26.5, 0), fill: PALETTE.indigo, monoFill: true },
+      { d: pinwheelBladePath(60, 61, 8.2, 26.5, 90), fill: PALETTE.indigo, monoFill: true },
+      { d: pinwheelBladePath(60, 61, 8.2, 26.5, 180), fill: PALETTE.indigo, monoFill: true },
+      { d: pinwheelBladePath(60, 61, 8.2, 26.5, 270), fill: PALETTE.indigo, monoFill: true },
+      { d: circlePath(60, 61, 4.8), fill: PALETTE.crimson, monoFill: true },
     ],
   },
 
@@ -1592,7 +1896,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "files",
     wagaraPattern: "koushi",
     wagaraLabelJa: "格子",
-    monSymbol: "紙挟み紋と紅見出",
+    monSymbol: "三つ入れ枡",
     svgFile: "com.android.documentsui.svg",
     monoSvgFile: "com.android.documentsui.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -1607,24 +1911,24 @@ export const APP_INVENTORY: AppIconSpec[] = [
       hasMonochrome: true,
       targetName: "DocumentsUICustomization",
     },
-    dot: { cx: 60, cy: 27, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: "M31 46C31 43.2 33.2 41 36 41H53L59 48H84C86.8 48 89 50.2 89 53V77C89 79.8 86.8 82 84 82H36C33.2 82 31 79.8 31 77Z",
+        d: "M36 37H84V85H36Z",
         stroke: PALETTE.indigo,
-        strokeWidth: 4.5,
-        lineJoin: "round",
+        strokeWidth: 4.6,
+        lineJoin: "miter",
       },
       {
-        d: "M33 56H87",
+        d: "M44 45H76V77H44Z",
         stroke: PALETTE.indigo,
-        strokeWidth: 3.4,
+        strokeWidth: 3.8,
+        lineJoin: "miter",
       },
       {
-        d: "M39 48H52",
-        stroke: PALETTE.crimson,
-        strokeWidth: 4.2,
-        lineCap: "round",
+        d: "M53 54H67V68H53Z",
+        fill: PALETTE.crimson,
+        monoFill: true,
       },
     ],
   },
@@ -1637,14 +1941,14 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "files",
     wagaraPattern: "koushi",
     wagaraLabelJa: "格子",
-    monSymbol: "三連蔵紋",
+    monSymbol: "三連蔵紋（継続）",
     svgFile: "network.awai.drive.svg",
     monoSvgFile: "network.awai.drive.mono.svg",
     baseBgHex: "#FCF4F6",
     reusedExisting: true,
     shippedInRc145: true,
     consumerKind: "independent-repo",
-    consumerNote: "network-awai/app-hozon（既存承認済 SVG を無変更で再利用）",
+    consumerNote: "network-awai/app-hozon（既存承認済 SVG を無変更で継続）",
     rroOverlay: null,
     dot: null,
     glyphPaths: [
@@ -1686,7 +1990,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "files",
     wagaraPattern: "koushi",
     wagaraLabelJa: "格子",
-    monSymbol: "手帖と紅栞",
+    monSymbol: "短冊",
     svgFile: "network.awai.memo.svg",
     monoSvgFile: "network.awai.memo.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -1695,31 +1999,37 @@ export const APP_INVENTORY: AppIconSpec[] = [
     consumerKind: "awai-app-asset",
     consumerNote: "apps/memo（標準13アプリ、assets/app-icons 連携済み）",
     rroOverlay: null,
-    dot: { cx: 60, cy: 26, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: "M39 36H81V72L69 84H39Z",
+        d: roundRectPath(46, 36, 28, 50, 2.5),
         stroke: PALETTE.indigo,
         strokeWidth: 4.4,
-        lineJoin: "round",
       },
       {
-        d: "M69 84V72H81",
+        d: "M74 42H80V82H74",
         stroke: PALETTE.indigo,
-        strokeWidth: 3.8,
+        strokeWidth: 2.8,
         lineJoin: "round",
+        mono: false,
       },
       {
-        d: "M48 50H72M48 60H72M48 70H61",
+        d: "M48 47H72M48 75H72",
+        stroke: PALETTE.sumi,
+        strokeWidth: 2.8,
+        lineCap: "round",
+        mono: false,
+      },
+      {
+        d: "M56 53V69M64 51V66",
         stroke: PALETTE.sumi,
         strokeWidth: 3.8,
         lineCap: "round",
       },
       {
-        d: "M46 36V44",
-        stroke: PALETTE.crimson,
-        strokeWidth: 5.0,
-        lineCap: "round",
+        d: circlePath(60, 41.5, 3.4),
+        fill: PALETTE.crimson,
+        monoFill: true,
       },
     ],
   },
@@ -1732,7 +2042,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "files",
     wagaraPattern: "yagasuri",
     wagaraLabelJa: "矢絣",
-    monSymbol: "巻物文書と紅落款",
+    monSymbol: "扇",
     svgFile: "network.awai.bunsho.svg",
     monoSvgFile: "network.awai.bunsho.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -1741,21 +2051,36 @@ export const APP_INVENTORY: AppIconSpec[] = [
     consumerKind: "awai-app-asset",
     consumerNote: "apps/bunsho（標準13アプリ、assets/app-icons 連携済み）",
     rroOverlay: null,
-    dot: { cx: 60, cy: 26, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: roundRectPath(37, 36, 46, 49, 4),
+        d: (() => {
+          const [lx, ly] = polar(60, 84, 46, -56);
+          return `M60 84L${f(lx)} ${f(ly)}` + arcPath(60, 84, 46, -56, 56, false) + "L60 84Z";
+        })(),
         stroke: PALETTE.indigo,
         strokeWidth: 4.4,
+        lineJoin: "round",
       },
       {
-        d: "M46 49H74M46 59H74M46 69H60",
+        d: arcPath(60, 84, 21, -54, 54),
+        stroke: PALETTE.indigo,
+        strokeWidth: 3.0,
+        mono: false,
+      },
+      {
+        d: [-28, 0, 28]
+          .map((deg) => {
+            const [tx, ty] = polar(60, 84, 44, deg);
+            return `M60 84L${f(tx)} ${f(ty)}`;
+          })
+          .join(""),
         stroke: PALETTE.sumi,
-        strokeWidth: 3.6,
+        strokeWidth: 3.0,
         lineCap: "round",
       },
       {
-        d: "M65 66H75V76H65Z",
+        d: circlePath(60, 54, 5.8),
         fill: PALETTE.crimson,
         monoFill: true,
       },
@@ -1772,14 +2097,14 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "calendar",
     wagaraPattern: "ichimatsu",
     wagaraLabelJa: "市松",
-    monSymbol: "暦紋と紅三日月",
+    monSymbol: "三日月・朔望",
     svgFile: "network.itonami.yotei.svg",
     monoSvgFile: "network.itonami.yotei.mono.svg",
-    baseBgHex: "#FCF4F6",
-    reusedExisting: true,
+    baseBgHex: PALETTE.washi,
+    reusedExisting: false,
     shippedInRc145: true,
     consumerKind: "rro-overlay",
-    consumerNote: "既存承認済 yotei SVG を無変更で再利用 + RRO AwaiWagaraIconOverlayEtar（upstream Etar は bg/fg のみ）",
+    consumerNote: "RC 148+ で旧暦紋 SVG から三日月・朔望へ更新 + RRO AwaiWagaraIconOverlayEtar（upstream Etar は bg/fg のみ）",
     rroOverlay: {
       moduleName: "AwaiWagaraIconOverlayEtar",
       targetPackage: "org.lineageos.etar",
@@ -1789,14 +2114,26 @@ export const APP_INVENTORY: AppIconSpec[] = [
     dot: null,
     glyphPaths: [
       {
-        d: "M33 54H87M46 38V47M74 38V47M42 64H48M42 72H48M56 64H62M56 72H62M36 43H84C86.6667 43 88 44.3333 88 47V77C88 80.3333 86.3333 82 83 82H37C33.6667 82 32 80.3333 32 77V47C32 44.3333 33.3333 43 36 43Z",
-        stroke: PALETTE.indigo,
-        strokeWidth: 3.6,
-        lineCap: "round",
-        lineJoin: "round",
+        d: crescentMoonPath(60, 61, 25.5, 19.5, 7.5, -7.5),
+        fill: PALETTE.indigo,
+        monoFill: true,
       },
       {
-        d: "M77.0004 60C72.0004 62 70.0004 69 73.0004 73C76.0004 77 82.0004 77 85.0004 73C78.0004 74 75.0004 68 77.0004 60Z",
+        d: arcPath(60, 61, 28.5, -45, 130),
+        stroke: PALETTE.indigo,
+        strokeWidth: 2.2,
+        strokeOpacity: 0.55,
+        lineCap: "round",
+        mono: false,
+      },
+      {
+        d: circlePath(73, 71, 3.0),
+        stroke: PALETTE.sumi,
+        strokeWidth: 2.6,
+        mono: false,
+      },
+      {
+        d: circlePath(68.5, 52.5, 6.2),
         fill: PALETTE.crimson,
         monoFill: true,
       },
@@ -1811,7 +2148,7 @@ export const APP_INVENTORY: AppIconSpec[] = [
     family: "calendar",
     wagaraPattern: "hishi",
     wagaraLabelJa: "菱",
-    monSymbol: "三段日程棒と紅菱印",
+    monSymbol: "輪違い",
     svgFile: "network.awai.chosei.svg",
     monoSvgFile: "network.awai.chosei.mono.svg",
     baseBgHex: PALETTE.washi,
@@ -1820,16 +2157,20 @@ export const APP_INVENTORY: AppIconSpec[] = [
     consumerKind: "awai-app-asset",
     consumerNote: "apps/chosei（標準13アプリ、assets/app-icons 連携済み）",
     rroOverlay: null,
-    dot: { cx: 60, cy: 28, r: 2.9 },
+    dot: { cx: 60, cy: 25, r: 2.7 },
     glyphPaths: [
       {
-        d: "M34 46H82M34 61H66M34 76H76",
+        d: circlePath(49, 61, 17.5),
         stroke: PALETTE.indigo,
-        strokeWidth: 5.2,
-        lineCap: "round",
+        strokeWidth: 4.8,
       },
       {
-        d: "M76 54L84 61L76 68L68 61Z",
+        d: circlePath(71, 61, 17.5),
+        stroke: PALETTE.sumi,
+        strokeWidth: 4.8,
+      },
+      {
+        d: "M60 50.5C64.8 55.5 64.8 66.5 60 71.5C55.2 66.5 55.2 55.5 60 50.5Z",
         fill: PALETTE.crimson,
         monoFill: true,
       },
@@ -2157,7 +2498,7 @@ function renderVirtioCommonPatch(mkContent: string, rroFiles: Map<string, string
     `     fstab.virtio.gsi.sda.vendor_ramdisk \\\n` +
     `     fstab.virtio.gsi.vdc.vendor_ramdisk\n` +
     ` \n` +
-    `+# AWAI-3595: Awai OS RC 146+ wagara mon launcher icon RRO overlays\n` +
+    `+# AWAI-3595: Awai OS RC 148+ wagara mon launcher icon RRO overlays\n` +
     `+include $(COMMON_PATH)/wagara-icon-overlays/wagara-icon-overlays.mk\n` +
     `+\n` +
     ` # VINTF\n` +
@@ -2363,7 +2704,7 @@ export function buildOutputs(): { files: Map<string, string>; manifest: Record<s
   const rroIndex = {
     schema: "awai.wagara-icon-rro-overlays.v1",
     issueKey: "AWAI-3595",
-    targetBuild: "RC 147+",
+    targetBuild: "RC 148+",
     makefilePath: "android/desktop/pc-ab-device/wagara-icon-overlays/wagara-icon-overlays.mk",
     count: rroEntries.length,
     overlays: rroEntries,
@@ -2372,7 +2713,7 @@ export function buildOutputs(): { files: Map<string, string>; manifest: Record<s
   const sortedModules = [...rroModules].sort();
   const mkContent =
     `# Generated by scripts/design/generate-wagara-icons.mts (AWAI-3595). Do not hand-edit.\n` +
-    `# Include from device-common.mk for Awai OS RC 147+ to apply wagara mon launcher icon RROs.\n\n` +
+    `# Include from device-common.mk for Awai OS RC 148+ to apply wagara mon launcher icon RROs.\n\n` +
     `PRODUCT_PACKAGES += \\\n` +
     sortedModules.map((m, i) => `    ${m}${i < sortedModules.length - 1 ? " \\" : ""}`).join("\n") +
     `\n`;
@@ -2628,78 +2969,81 @@ function svgInnerContent(svg: string): string {
     .replace(/<\/svg>\s*$/, "");
 }
 
-/** Compact (< 512 KB) standalone HTML contact sheet using <defs><symbol> + <use href> and Orca theme vars. */
+/** Compact (< 512 KB) standalone HTML contact sheet showing all 33 classical kamon icons. */
 export function renderCompactContactSheetHtml(): string {
-  const byId = new Map(APP_INVENTORY.map((s) => [s.appId, s]));
-  const featured = COMPACT_FEATURED_APP_IDS.map((id) => {
-    const spec = byId.get(id);
-    if (!spec) throw new Error(`Missing featured appId in APP_INVENTORY: ${id}`);
-    return spec;
+  const reusedCount = APP_INVENTORY.filter((s) => s.reusedExisting).length;
+  const newCount = APP_INVENTORY.length - reusedCount;
+  const rroCount = APP_INVENTORY.reduce((n, s) => n + allRrosForSpec(s).length, 0);
+
+  // Share the 8 wagara ground patterns once inside <defs> so all 33 cards stay well under 512 KB.
+  const usedPatterns = new Set<WagaraPattern>(
+    APP_INVENTORY.filter((s) => !s.reusedExisting).map((s) => s.wagaraPattern),
+  );
+  const groundDefs = [...usedPatterns].sort().map((pat) => {
+    const paths = buildWagaraGround(pat).map((p) => `<path ${svgPathAttrs(p)}/>`).join("");
+    return `    <g id="wg-${pat}">${paths}</g>`;
   });
 
   const symbols: string[] = [];
   const cards: string[] = [];
-  for (const spec of featured) {
+  for (const spec of APP_INVENTORY) {
     const symSafe = spec.appId.replace(/[^a-z0-9-]/g, "_");
-    const svgPath = path.join(APP_ICONS_DIR, spec.svgFile);
-    const rawSvg = spec.reusedExisting ? readFileSync(svgPath, "utf8") : renderFullSvg(spec);
-    const namespacedInner = svgInnerContent(rawSvg)
-      .replaceAll(/id="(clip[^"]+)"/g, `id="$1_${symSafe}"`)
-      .replaceAll(/url\(#(clip[^)]+)\)/g, `url(#$1_${symSafe})`);
-    const monoInner = svgInnerContent(renderMonoSvg(spec, "currentColor"));
-    symbols.push(
-      `    <symbol id="ic-${symSafe}" viewBox="0 0 120 120">${namespacedInner}</symbol>\n` +
-      `    <symbol id="mono-${symSafe}" viewBox="0 0 24 24">${monoInner}</symbol>`,
-    );
+    if (spec.reusedExisting) {
+      const rawSvg = readFileSync(path.join(APP_ICONS_DIR, spec.svgFile), "utf8");
+      const namespacedInner = svgInnerContent(rawSvg)
+        .replaceAll(/id="(clip[^"]+)"/g, `id="$1_${symSafe}"`)
+        .replaceAll(/url\(#(clip[^)]+)\)/g, `url(#$1_${symSafe})`)
+        .replaceAll(/\n\s+/g, "");
+      symbols.push(`    <symbol id="ic-${symSafe}" viewBox="0 0 120 120">${namespacedInner}</symbol>`);
+    } else {
+      const dotXml = spec.dot
+        ? `<path d="${circlePath(spec.dot.cx, spec.dot.cy, spec.dot.r)}" fill="${PALETTE.crimson}"/>`
+        : "";
+      const glyphXml = spec.glyphPaths.map((p) => `<path ${svgPathAttrs(p)}/>`).join("");
+      symbols.push(
+        `    <symbol id="ic-${symSafe}" viewBox="0 0 120 120">` +
+        `<rect width="120" height="120" fill="${spec.baseBgHex}"/>` +
+        `<use href="#wg-${spec.wagaraPattern}"/>` +
+        `<path d="${OUTER_RING_PATH}" stroke="${PALETTE.indigo}" stroke-width="3.1"/>` +
+        dotXml + glyphXml +
+        `</symbol>`,
+      );
+    }
+    const monoInner = svgInnerContent(renderMonoSvg(spec, "currentColor")).replaceAll(/\n\s+/g, "");
+    symbols.push(`    <symbol id="mono-${symSafe}" viewBox="0 0 24 24">${monoInner}</symbol>`);
 
     const badges: string[] = [];
     if (spec.appId === "itonami") {
-      badges.push(`<span class="badge exclusive">Candidate H 専用</span>`);
+      badges.push(`<span class="badge exclusive">Candidate H</span>`);
     } else if (spec.reusedExisting) {
-      badges.push(`<span class="badge reused">再利用 / Approved</span>`);
+      badges.push(`<span class="badge reused">継続</span>`);
     } else {
-      badges.push(`<span class="badge new">固有新規紋</span>`);
-    }
-    if (spec.rroOverlay) {
-      const extraCount = spec.extraRroOverlays?.length ?? 0;
-      const label = spec.rroOverlay.targetName
-        ? `RRO: overlayable fix`
-        : extraCount > 0
-          ? `RRO ×${1 + extraCount} (studio + preview)`
-          : `RRO: ${spec.rroOverlay.mode ?? "adaptive-layers"}`;
-      badges.push(`<span class="badge rro">${escapeXml(label)}</span>`);
-    } else if (spec.appId === "store") {
-      badges.push(`<span class="badge home">Home tile CSS</span>`);
+      badges.push(`<span class="badge new">家紋紋</span>`);
     }
     const rros = allRrosForSpec(spec);
-    const rroText = rros.length
-      ? rros.map((r) => `${r.moduleName} → ${r.targetPackage}${r.targetName ? ` (${r.targetName})` : ""}`).join(" / ")
-      : spec.appId === "store"
-        ? "Awai Home tile (agent-home.css); Store vc=18 は @android:drawable/ic_menu_today"
-        : "所有リポジトリ原画そのまま";
+    if (rros.length > 0) {
+      badges.push(`<span class="badge rro">RRO${rros.length > 1 ? ` ×${rros.length}` : ""}</span>`);
+    } else if (spec.appId === "store") {
+      badges.push(`<span class="badge home">Home CSS</span>`);
+    }
 
     cards.push(
-      `      <article class="card" data-app="${symSafe}">\n` +
-      `        <header class="card-head">\n` +
-      `          <div>\n` +
-      `            <h2 class="name">${escapeXml(spec.displayNameJa)}</h2>\n` +
-      `            <p class="pkg">${escapeXml(spec.packageName)}</p>\n` +
-      `          </div>\n` +
-      `          <div class="badges">${badges.join("")}</div>\n` +
-      `        </header>\n` +
-      `        <div class="previews">\n` +
-      `          <div class="cell"><div class="frame light lg"><svg width="96" height="96"><use href="#ic-${symSafe}"/></svg></div><span>96px</span></div>\n` +
-      `          <div class="cell"><div class="frame light sm"><svg width="48" height="48"><use href="#ic-${symSafe}"/></svg></div><span>48px</span></div>\n` +
-      `          <div class="cell"><div class="frame circle"><svg width="48" height="48"><use href="#ic-${symSafe}"/></svg></div><span>Circle</span></div>\n` +
-      `          <div class="cell"><div class="frame squircle"><svg width="48" height="48"><use href="#ic-${symSafe}"/></svg></div><span>Squircle</span></div>\n` +
-      `          <div class="cell"><div class="frame dark"><svg width="40" height="40"><use href="#ic-${symSafe}"/></svg><svg class="mono-inv" width="20" height="20"><use href="#mono-${symSafe}"/></svg></div><span>Dark</span></div>\n` +
-      `          <div class="cell"><div class="frame mono-box"><svg class="mono-ink" width="24" height="24"><use href="#mono-${symSafe}"/></svg></div><span>24px</span></div>\n` +
-      `        </div>\n` +
-      `        <dl class="meta">\n` +
-      `          <div><dt>和柄 / 紋</dt><dd>${escapeXml(spec.wagaraLabelJa)} (<code>${spec.wagaraPattern}</code>) ・ ${escapeXml(spec.monSymbol)}</dd></div>\n` +
-      `          <div><dt>適用経路</dt><dd class="mono-text">${escapeXml(rroText)}</dd></div>\n` +
-      `        </dl>\n` +
-      `      </article>`,
+      `      <article class="card" data-family="${spec.family}" data-rro="${rros.length > 0 ? "yes" : "no"}">` +
+      `<header class="card-head"><div>` +
+      `<h2 class="name">${escapeXml(spec.displayNameJa)} <code class="aid">${escapeXml(spec.appId)}</code></h2>` +
+      `<p class="pkg">${escapeXml(spec.packageName)}</p>` +
+      `</div><div class="badges">${badges.join("")}</div></header>` +
+      `<div class="previews">` +
+      `<div class="cell"><div class="frame light lg"><svg width="120" height="120"><use href="#ic-${symSafe}"/></svg></div><span>120px</span></div>` +
+      `<div class="cell"><div class="frame circle"><svg width="46" height="46"><use href="#ic-${symSafe}"/></svg></div><span>Circle</span></div>` +
+      `<div class="cell"><div class="frame squircle"><svg width="46" height="46"><use href="#ic-${symSafe}"/></svg></div><span>Squircle</span></div>` +
+      `<div class="cell"><div class="frame dark"><svg width="36" height="36"><use href="#ic-${symSafe}"/></svg><svg class="mono-inv" width="18" height="18"><use href="#mono-${symSafe}"/></svg></div><span>Dark</span></div>` +
+      `<div class="cell"><div class="frame mono-box"><svg class="mono-ink" width="24" height="24"><use href="#mono-${symSafe}"/></svg></div><span>24px</span></div>` +
+      `</div>` +
+      `<dl class="meta">` +
+      `<div><dt>家紋名</dt><dd><strong>${escapeXml(spec.monSymbol)}</strong></dd></div>` +
+      `<div><dt>和柄地</dt><dd>${escapeXml(spec.wagaraLabelJa)} (<code>${spec.wagaraPattern}</code>)</dd></div>` +
+      `</dl></article>`,
     );
   }
 
@@ -2708,103 +3052,90 @@ export function renderCompactContactSheetHtml(): string {
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Awai OS RC 147+ アプリ別固有 和柄紋ロゴ 確認シート（AWAI-3595）</title>
+<title>Awai OS RC 148+ 全33アプリ 古典家紋・和柄アイコン確認シート（AWAI-3595）</title>
 <style>
-  :root {
-    --bg: var(--orca-bg, #F7F7F7);
-    --surface: var(--orca-surface, #FFFFFF);
-    --text: var(--orca-text, #0F172A);
-    --muted: var(--orca-muted, #475569);
-    --border: var(--orca-border, rgba(30, 80, 162, 0.16));
-    --accent: var(--orca-accent, #1E50A2);
-    --crimson: #BC002D;
-    --dark-chip: #0F172A;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: var(--orca-bg, #0B1220);
-      --surface: var(--orca-surface, #131D30);
-      --text: var(--orca-text, #F1F5F9);
-      --muted: var(--orca-muted, #94A3B8);
-      --border: var(--orca-border, rgba(148, 163, 184, 0.24));
-      --accent: var(--orca-accent, #7AA2F7);
-    }
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; padding: 20px 18px 40px;
-    background: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
-    line-height: 1.4;
-  }
-  .wrap { max-width: 1280px; margin: 0 auto; }
-  .hero {
-    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px;
-    padding-bottom: 14px; margin-bottom: 16px; border-bottom: 2px solid var(--accent);
-  }
-  .hero h1 { margin: 0 0 4px; font-size: 20px; }
-  .hero p { margin: 0; font-size: 12.5px; color: var(--muted); }
-  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
-  .pill {
-    font-size: 11px; padding: 4px 10px; border-radius: 999px;
-    border: 1px solid var(--border); background: var(--surface); color: var(--text);
-  }
-  .pill.removed { border-color: rgba(188, 0, 45, 0.4); color: var(--crimson); font-weight: 600; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; }
-  .card {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-    padding: 12px; display: flex; flex-direction: column; gap: 10px;
-  }
-  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-  .name { margin: 0; font-size: 15px; }
-  .pkg { margin: 2px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: var(--accent); }
-  .badges { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
-  .badge { font-size: 9.5px; padding: 2px 6px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; }
-  .badge.exclusive { background: #E0E7FF; color: #312E81; border-color: #6366F1; font-weight: 600; }
-  .badge.reused { background: #E8EEF9; color: #1E50A2; border-color: #1E50A2; font-weight: 600; }
-  .badge.new { background: #FCE8EC; color: var(--crimson); border-color: rgba(188, 0, 45, 0.4); font-weight: 600; }
-  .badge.rro { background: var(--dark-chip); color: #F7F7F7; border-color: var(--dark-chip); }
-  .badge.home { background: #E2E8F0; color: #0F172A; }
-  .previews { display: grid; grid-template-columns: 100px repeat(5, 1fr); gap: 6px; align-items: end; }
-  .cell { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: var(--muted); }
-  .frame { display: flex; align-items: center; justify-content: center; gap: 4px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #FFFFFF; }
-  .frame.light.lg { width: 100px; height: 100px; padding: 2px; }
-  .frame.light.sm { width: 52px; height: 52px; }
-  .frame.circle { width: 52px; height: 52px; border-radius: 50%; }
-  .frame.squircle { width: 52px; height: 52px; border-radius: 26%; }
-  .frame.dark { width: 70px; height: 52px; background: var(--dark-chip); border-color: var(--dark-chip); }
-  .frame.mono-box { width: 42px; height: 52px; }
-  .mono-ink { color: #0F172A; }
-  .mono-inv { color: #F7F7F7; }
-  .meta { display: grid; gap: 2px; margin: 0; font-size: 10.5px; border-top: 1px dashed var(--border); padding-top: 6px; }
-  .meta div { display: grid; grid-template-columns: 58px 1fr; gap: 6px; }
-  .meta dt { color: var(--muted); font-weight: 600; }
-  .meta dd { margin: 0; word-break: break-word; }
-  .mono-text, code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
+  :root{--bg:var(--orca-bg,#F7F7F7);--surface:var(--orca-surface,#FFFFFF);--text:var(--orca-text,#0F172A);--muted:var(--orca-muted,#475569);--border:var(--orca-border,rgba(30,80,162,0.16));--accent:var(--orca-accent,#1E50A2);--crimson:#BC002D;--dark-chip:#0F172A;}
+  @media (prefers-color-scheme:dark){:root{--bg:var(--orca-bg,#0B1220);--surface:var(--orca-surface,#131D30);--text:var(--orca-text,#F1F5F9);--muted:var(--orca-muted,#94A3B8);--border:var(--orca-border,rgba(148,163,184,0.24));--accent:var(--orca-accent,#7AA2F7);}}
+  *{box-sizing:border-box;}
+  body{margin:0;padding:20px 18px 40px;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.4;}
+  .wrap{max-width:1380px;margin:0 auto;}
+  .hero{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;padding-bottom:14px;margin-bottom:14px;border-bottom:2px solid var(--accent);}
+  .hero h1{margin:0 0 4px;font-size:20px;}
+  .hero p{margin:0;font-size:12.5px;color:var(--muted);}
+  .pills{display:flex;flex-wrap:wrap;gap:6px;}
+  .pill{font-size:11px;padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);}
+  .pill.ok{border-color:rgba(188,0,45,0.4);color:var(--crimson);font-weight:600;}
+  .filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;}
+  .filters button{border:1px solid var(--border);background:var(--surface);color:var(--text);padding:5px 11px;border-radius:999px;font-size:11.5px;cursor:pointer;}
+  .filters button.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(390px,1fr));gap:12px;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:9px;}
+  .card[hidden]{display:none;}
+  .card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+  .name{margin:0;font-size:14.5px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;}
+  .aid{font-size:10.5px;color:var(--muted);font-weight:500;}
+  .pkg{margin:2px 0 0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;color:var(--accent);}
+  .badges{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;}
+  .badge{font-size:9.5px;padding:2px 6px;border-radius:999px;border:1px solid var(--border);white-space:nowrap;}
+  .badge.exclusive{background:#E0E7FF;color:#312E81;border-color:#6366F1;font-weight:600;}
+  .badge.reused{background:#E8EEF9;color:#1E50A2;border-color:#1E50A2;font-weight:600;}
+  .badge.new{background:#FCE8EC;color:var(--crimson);border-color:rgba(188,0,45,0.4);font-weight:600;}
+  .badge.rro{background:var(--dark-chip);color:#F7F7F7;border-color:var(--dark-chip);}
+  .badge.home{background:#E2E8F0;color:#0F172A;}
+  .previews{display:grid;grid-template-columns:124px repeat(4,1fr);gap:6px;align-items:end;}
+  .cell{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted);}
+  .frame{display:flex;align-items:center;justify-content:center;gap:4px;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#FFFFFF;}
+  .frame.light.lg{width:124px;height:124px;padding:2px;}
+  .frame.circle{width:50px;height:50px;border-radius:50%;}
+  .frame.squircle{width:50px;height:50px;border-radius:26%;}
+  .frame.dark{width:64px;height:50px;background:var(--dark-chip);border-color:var(--dark-chip);}
+  .frame.mono-box{width:40px;height:50px;}
+  .mono-ink{color:#0F172A;}
+  .mono-inv{color:#F7F7F7;}
+  .meta{display:grid;gap:2px;margin:0;font-size:11px;border-top:1px dashed var(--border);padding-top:6px;}
+  .meta div{display:grid;grid-template-columns:50px 1fr;gap:6px;}
+  .meta dt{color:var(--muted);font-weight:600;}
+  .meta dd{margin:0;word-break:break-word;}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;}
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
   <defs>
+${groundDefs.join("\n")}
 ${symbols.join("\n")}
   </defs>
 </svg>
 <div class="wrap">
   <header class="hero">
     <div>
-      <h1>Awai OS RC 147+ アプリ別固有 和柄紋ロゴ 確認シート（AWAI-3595）</h1>
-      <p>Candidate H 二重波（≈）は <code>network.itonami.app</code> 専用・全 ${APP_INVENTORY.length} アプリ一意 SVG / VectorDrawable・RRO ${APP_INVENTORY.reduce((n, s) => n + allRrosForSpec(s).length, 0)} モジュール</p>
+      <h1>Awai OS RC 148+ 全 ${APP_INVENTORY.length} アプリ 古典家紋・和柄アイコン確認シート（AWAI-3595）</h1>
+      <p>オーナー承認済（2026-12-21T17:27 JST）・継続 ${reusedCount}（Itonami / Drive）・家紋新規生成 ${newCount}・RRO ${rroCount} モジュール・純三次ベジェ &lt;path&gt;</p>
     </div>
     <div class="pills">
-      <span class="pill removed">AudioFX (org.lineageos.audiofx) 除去済</span>
-      <span class="pill">DocumentsUI STATE_NO_IDMAP 解消</span>
-      <span class="pill">外部CDNゼロ / &lt;defs&gt;&lt;symbol&gt; + &lt;use&gt;</span>
+      <span class="pill ok">Candidate H 独占: network.itonami.app</span>
+      <span class="pill">厳格一意性 33/33</span>
+      <span class="pill">外部CDNゼロ / &lt;defs&gt;&lt;symbol&gt;</span>
     </div>
   </header>
+  <nav class="filters" aria-label="Filter icons">
+    <button type="button" class="active" data-filter="all">すべて (${APP_INVENTORY.length})</button>
+    <button type="button" data-filter="core">Core</button>
+    <button type="button" data-filter="system">System</button>
+    <button type="button" data-filter="comms">Comms</button>
+    <button type="button" data-filter="media">Media</button>
+    <button type="button" data-filter="files">Files</button>
+    <button type="button" data-filter="calendar">Calendar</button>
+    <button type="button" data-filter="rro">RRO (${rroCount})</button>
+  </nav>
   <main class="grid">
 ${cards.join("\n")}
   </main>
 </div>
+<script>
+  const btns=document.querySelectorAll('.filters button'),cards=document.querySelectorAll('.card');
+  btns.forEach(b=>b.addEventListener('click',()=>{btns.forEach(x=>x.classList.remove('active'));b.classList.add('active');const f=b.dataset.filter;cards.forEach(c=>{c.hidden=!(f==='all'||(f==='rro'&&c.dataset.rro==='yes')||c.dataset.family===f);});}));
+</script>
 </body>
 </html>
 `;
@@ -2865,7 +3196,7 @@ function main(argv: string[]): number {
     const html = renderCompactContactSheetHtml();
     mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true });
     writeFileSync(outPath, html, "utf8");
-    console.log(JSON.stringify({ mode: "compact-contact-sheet", outPath, bytes: Buffer.byteLength(html), featured: COMPACT_FEATURED_APP_IDS.length }));
+    console.log(JSON.stringify({ mode: "compact-contact-sheet", outPath, bytes: Buffer.byteLength(html), apps: APP_INVENTORY.length }));
     return 0;
   }
   console.error("usage: generate-wagara-icons.mts --write | --check | --contact-sheet <path> | --compact-contact-sheet <path>");
