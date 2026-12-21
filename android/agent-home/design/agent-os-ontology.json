@@ -53,7 +53,7 @@
             "displayName": {
               "apiName": "displayName",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "DisplayName",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -83,7 +83,7 @@
             "appId": {
               "apiName": "appId",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "AppId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -113,7 +113,7 @@
             "provider": {
               "apiName": "provider",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Provider",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -143,7 +143,7 @@
             "availability": {
               "apiName": "availability",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Availability",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -173,7 +173,7 @@
             "activity": {
               "apiName": "activity",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Activity",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -283,7 +283,7 @@
             "appId": {
               "apiName": "appId",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "AppId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -313,7 +313,7 @@
             "label": {
               "apiName": "label",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Label",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -343,7 +343,7 @@
             "icon": {
               "apiName": "icon",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Icon",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -373,7 +373,37 @@
             "role": {
               "apiName": "role",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Role",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "paused": {
+              "apiName": "paused",
+              "displayMetadata": {
+                "displayName": "Paused",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -434,6 +464,10 @@
                   "role": {
                     "type": "column",
                     "column": "role"
+                  },
+                  "paused": {
+                    "type": "column",
+                    "column": "paused"
                   }
                 }
               }
@@ -475,7 +509,7 @@
             "deviceId": {
               "apiName": "deviceId",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "DeviceId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -505,7 +539,7 @@
             "platform": {
               "apiName": "platform",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Platform",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -535,7 +569,7 @@
             "locale": {
               "apiName": "locale",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Locale",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -565,7 +599,7 @@
             "isPC": {
               "apiName": "isPC",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "IsPC",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -595,7 +629,7 @@
             "isDefaultHome": {
               "apiName": "isDefaultHome",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "IsDefaultHome",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -625,7 +659,7 @@
             "hasEthernet": {
               "apiName": "hasEthernet",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "HasEthernet",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -655,7 +689,7 @@
             "hasWifi": {
               "apiName": "hasWifi",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "HasWifi",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -685,7 +719,7 @@
             "storageKind": {
               "apiName": "storageKind",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "StorageKind",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -715,7 +749,7 @@
             "motionReduced": {
               "apiName": "motionReduced",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "MotionReduced",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -745,7 +779,7 @@
             "is24Hour": {
               "apiName": "is24Hour",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Is24Hour",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -871,7 +905,7 @@
             "eventId": {
               "apiName": "eventId",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "EventId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -901,7 +935,7 @@
             "title": {
               "apiName": "title",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Title",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1055,7 +1089,7 @@
             "layout": {
               "apiName": "layout",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "Layout",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1085,7 +1119,7 @@
             "title": {
               "apiName": "title",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "Title",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1141,7 +1175,7 @@
             "isDefault": {
               "apiName": "isDefault",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "IsDefault",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1171,7 +1205,7 @@
             "providerAppId": {
               "apiName": "providerAppId",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "ProviderAppId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1201,7 +1235,7 @@
             "surface": {
               "apiName": "surface",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "Surface",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1231,7 +1265,7 @@
             "status": {
               "apiName": "status",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "Status",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1349,7 +1383,7 @@
             "viewId": {
               "apiName": "viewId",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "ViewId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1379,7 +1413,7 @@
             "layout": {
               "apiName": "layout",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "Layout",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1409,7 +1443,7 @@
             "widthDp": {
               "apiName": "widthDp",
               "displayMetadata": {
-                "displayName": "Position",
+                "displayName": "WidthDp",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1435,7 +1469,7 @@
             "currentBotId": {
               "apiName": "currentBotId",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "CurrentBotId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1465,7 +1499,7 @@
             "needsYouCount": {
               "apiName": "needsYouCount",
               "displayMetadata": {
-                "displayName": "Position",
+                "displayName": "NeedsYouCount",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1491,7 +1525,7 @@
             "currentPageId": {
               "apiName": "currentPageId",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "CurrentPageId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1631,7 +1665,7 @@
             "requestId": {
               "apiName": "requestId",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "RequestId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1661,7 +1695,7 @@
             "kind": {
               "apiName": "kind",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "Kind",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1691,7 +1725,7 @@
             "target": {
               "apiName": "target",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "Target",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1721,7 +1755,7 @@
             "result": {
               "apiName": "result",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "Result",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1751,7 +1785,7 @@
             "requestedAt": {
               "apiName": "requestedAt",
               "displayMetadata": {
-                "displayName": "UpdatedAt",
+                "displayName": "RequestedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1853,7 +1887,7 @@
             "readId": {
               "apiName": "readId",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "ReadId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1883,7 +1917,7 @@
             "artifactDigest": {
               "apiName": "artifactDigest",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "ArtifactDigest",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1913,7 +1947,7 @@
             "result": {
               "apiName": "result",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "Result",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1943,7 +1977,7 @@
             "readAt": {
               "apiName": "readAt",
               "displayMetadata": {
-                "displayName": "UpdatedAt",
+                "displayName": "ReadAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2041,7 +2075,7 @@
             "statusId": {
               "apiName": "statusId",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "StatusId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2071,7 +2105,7 @@
             "readId": {
               "apiName": "readId",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "ReadId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2101,7 +2135,7 @@
             "botId": {
               "apiName": "botId",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "BotId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2131,7 +2165,7 @@
             "botName": {
               "apiName": "botName",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "BotName",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2161,7 +2195,7 @@
             "state": {
               "apiName": "state",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "State",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2191,7 +2225,7 @@
             "hostAgentId": {
               "apiName": "hostAgentId",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "HostAgentId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2301,7 +2335,7 @@
             "endpointId": {
               "apiName": "endpointId",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "EndpointId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2331,7 +2365,7 @@
             "agentId": {
               "apiName": "agentId",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "AgentId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2361,7 +2395,7 @@
             "origin": {
               "apiName": "origin",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "Origin",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2391,7 +2425,7 @@
             "setBy": {
               "apiName": "setBy",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "SetBy",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2523,7 +2557,7 @@
             "requestId": {
               "apiName": "requestId",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "RequestId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2553,7 +2587,7 @@
             "requesterAgentId": {
               "apiName": "requesterAgentId",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "RequesterAgentId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2583,7 +2617,7 @@
             "operation": {
               "apiName": "operation",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "Operation",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2613,7 +2647,7 @@
             "target": {
               "apiName": "target",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "Target",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2643,7 +2677,7 @@
             "endpoint": {
               "apiName": "endpoint",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "Endpoint",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2673,7 +2707,7 @@
             "dataCategories": {
               "apiName": "dataCategories",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "DataCategories",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2703,7 +2737,7 @@
             "scope": {
               "apiName": "scope",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "Scope",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2733,7 +2767,7 @@
             "status": {
               "apiName": "status",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "Status",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2763,7 +2797,7 @@
             "createdAt": {
               "apiName": "createdAt",
               "displayMetadata": {
-                "displayName": "UpdatedAt",
+                "displayName": "CreatedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2789,7 +2823,7 @@
             "expiresAt": {
               "apiName": "expiresAt",
               "displayMetadata": {
-                "displayName": "UpdatedAt",
+                "displayName": "ExpiresAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2911,7 +2945,7 @@
             "toolId": {
               "apiName": "toolId",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "ToolId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2941,7 +2975,7 @@
             "appId": {
               "apiName": "appId",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "AppId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2971,7 +3005,7 @@
             "name": {
               "apiName": "name",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "Name",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3001,7 +3035,7 @@
             "effect": {
               "apiName": "effect",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "Effect",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3031,7 +3065,37 @@
             "asksUser": {
               "apiName": "asksUser",
               "displayMetadata": {
-                "displayName": "PageId",
+                "displayName": "AsksUser",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "screenLaunch": {
+              "apiName": "screenLaunch",
+              "displayMetadata": {
+                "displayName": "ScreenLaunch",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3096,6 +3160,10 @@
                   "asksUser": {
                     "type": "column",
                     "column": "asksUser"
+                  },
+                  "screenLaunch": {
+                    "type": "column",
+                    "column": "screenLaunch"
                   }
                 }
               }
@@ -3590,7 +3658,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "CurrentPageId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3823,7 +3891,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "CurrentBotId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4110,7 +4178,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Kind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4122,7 +4190,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Target",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4134,7 +4202,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Result",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4146,7 +4214,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "RequestedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4421,7 +4489,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Kind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4433,7 +4501,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Target",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4445,7 +4513,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Result",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4457,7 +4525,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "RequestedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4732,7 +4800,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Kind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4744,7 +4812,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Target",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4756,7 +4824,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Result",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4768,7 +4836,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "RequestedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5043,7 +5111,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Kind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5055,7 +5123,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Target",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5067,7 +5135,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Result",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5079,7 +5147,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "RequestedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5354,7 +5422,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Kind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5366,7 +5434,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Target",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5378,7 +5446,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Result",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5390,7 +5458,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "RequestedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5665,7 +5733,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Kind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5677,7 +5745,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Target",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5689,7 +5757,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Result",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5701,7 +5769,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "RequestedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5976,7 +6044,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Kind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5988,7 +6056,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Target",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6000,7 +6068,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Result",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6012,7 +6080,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "RequestedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6287,7 +6355,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Kind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6299,7 +6367,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Target",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6311,7 +6379,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Result",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6323,7 +6391,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "RequestedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6598,7 +6666,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Kind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6610,7 +6678,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Target",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6622,7 +6690,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Result",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6634,7 +6702,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "RequestedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -7040,7 +7108,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "AgentId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -7052,7 +7120,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Origin",
                   "description": "",
                   "typeClasses": []
                 }
@@ -7064,7 +7132,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "SetBy",
                   "description": "",
                   "typeClasses": []
                 }
@@ -7257,7 +7325,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "PageId",
+                  "displayName": "Status",
                   "description": "",
                   "typeClasses": []
                 }

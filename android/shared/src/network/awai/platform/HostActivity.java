@@ -51,6 +51,58 @@ public abstract class HostActivity extends Activity {
     private final Set<String> onlineUrls=new HashSet<>();
     private JSONArray cachedApps;
     private boolean ready;
+    private android.os.ResultReceiver launchReceipt;
+    private StoreScrollReview storeReview;
+    private boolean offerStoreReview;
+    private void endStoreReview() {
+        if (storeReview != null) { storeReview.close(); storeReview = null; }
+    }
+    private boolean sessionResumed;
+    private boolean fixedLaunchReceiver() { return "store".equals(mode()) || "yotei".equals(mode()); }
+    private void takeLaunchReceipt(Intent intent, boolean reuse) {
+        endStoreReview();
+        if ("home".equals(mode())) return;
+        launchReceipt = fixedLaunchReceiver() ? SessionLaunch.take(this, intent, reuse)
+            : ScreenVisibility.take(this, intent, reuse);
+        offerStoreReview = launchReceipt != null && "store".equals(mode())
+            && intent.getBooleanExtra(SessionLaunch.STORE_REVIEW, false);
+        if (offerStoreReview) intent.removeExtra(SessionLaunch.STORE_REVIEW);
+    }
+    private void receiptIfVisible() {
+        if (launchReceipt == null || !sessionResumed || !ready || !pageVisible || !pageDrawn
+            || !SessionLaunch.visible(this, web)) return;
+        if (!fixedLaunchReceiver()) {
+            if (ScreenVisibility.report(this, web, launchReceipt)) launchReceipt = null;
+            return;
+        }
+        android.os.ResultReceiver receiver = launchReceipt;
+        launchReceipt = null;
+        if (offerStoreReview) {
+            offerStoreReview = false;
+            storeReview = new StoreScrollReview(this, web);
+            receiver.send(Activity.RESULT_OK, storeReview.channel());
+        } else receiver.send(Activity.RESULT_OK, null);
+    }
+    // Removing Stop on DOWN must not let the same gesture select the item underneath.
+    private boolean consumingStoreStop;
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            consumingStoreStop = storeReview != null && storeReview.takeOver();
+        }
+        if (!consumingStoreStop) return super.dispatchTouchEvent(event);
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) consumingStoreStop = false;
+        return true;
+    }
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_SCROLL && storeReview != null && storeReview.takeOver()) return true;
+        return super.dispatchGenericMotionEvent(event);
+    }
+    @Override public void onWindowFocusChanged(boolean focused) {
+        if (!focused && storeReview != null) storeReview.takeOver();
+        super.onWindowFocusChanged(focused);
+        if (focused && launchReceipt != null && web != null) web.post(this::receiptIfVisible);
+    }
     // AWAI-4358 D38: a system color palette (Material You) or other assets-path change relaunches the activity; the
     // page then started over on Home and lost an open All apps and its search. The page reports its route and query
     // (keepView); they go through onSaveInstanceState and are handed back once after the relaunch (takeRestoredView).
@@ -74,10 +126,13 @@ public abstract class HostActivity extends Activity {
     private android.os.LocaleList shownLocales;
     protected volatile boolean installing;
     protected abstract String mode();
+    protected void attachSessionInterface(WebView view) {}
+    protected boolean isSessionDocument(Uri url) { return false; }
     protected boolean requiresAccountPreferences(String action, int stage, boolean pc) { return false; }
     protected void showAccountPreferences(Runnable afterSave) {}
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        if (saved == null) takeLaunchReceipt(getIntent(), false);
         if("yotei".equals(mode())||"torihiki".equals(mode()))getSplashScreen().setOnExitAnimationListener(v->{splashView=v;if(pageDrawn)dropSplash();else v.postDelayed(this::dropSplash,SPLASH_HOLD_MAX_MS);});
         shownLocales=getResources().getConfiguration().getLocales();
         // AWAI-4358 D62: carry the saved view forward until the page reports again, so a second relaunch that comes before
@@ -167,6 +222,7 @@ public abstract class HostActivity extends Activity {
         }
         startKikenSaitoDeltaPull();
         web.addJavascriptInterface(new Bridge(), "AwaiHost");
+        attachSessionInterface(web);
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
@@ -202,6 +258,7 @@ public abstract class HostActivity extends Activity {
                         return KikenSaitoWebViewKanshi.blocked403Response();
                     }
                 }
+                if(!req.isForMainFrame() && "GET".equals(req.getMethod()) && isSessionDocument(u))return null;
                 if("GET".equals(req.getMethod()) && onlineUrls.contains(u.toString()))return null;
                 if("torihiki".equals(mode())&&(("GET".equals(req.getMethod())&&torihikiRead(u))||("POST".equals(req.getMethod())&&torihikiTx(u))))
                     return AccountGate.useTorihiki(HostActivity.this) ? null : denied();
@@ -223,10 +280,10 @@ public abstract class HostActivity extends Activity {
                     return new WebResourceResponse(mime,"UTF-8",200,"OK",Collections.singletonMap("Cache-Control","no-store"),getAssets().open(file));
                 } catch (IOException e) { return denied(); }
             }
-            @Override public void onPageCommitVisible(WebView view,String url) { pageVisible=true; }
+            @Override public void onPageCommitVisible(WebView view,String url) { pageVisible=true; receiptIfVisible(); }
             @Override public void onPageFinished(WebView view,String url) {
                 ready=true;
-                view.postVisualStateCallback(0,new WebView.VisualStateCallback() { @Override public void onComplete(long id) { pageDrawn=true; dropSplash(); } });
+                view.postVisualStateCallback(0,new WebView.VisualStateCallback() { @Override public void onComplete(long id) { pageDrawn=true; dropSplash(); receiptIfVisible(); } });
             }
             // AWAI-4358 D23: without this, a renderer killed for memory (or crashed) took the whole app process down;
             // Home vanished and the system fell back to another launcher. Drop the dead WebView and rebuild the
@@ -268,12 +325,14 @@ public abstract class HostActivity extends Activity {
     private final BroadcastReceiver packagesChanged = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { cachedApps=null; if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
     };
-    @Override protected void onPause() { if(timeChangedRegistered){unregisterReceiver(timeChanged);unregisterReceiver(packagesChanged);unregisterReceiver(powerSaveChanged);getContentResolver().unregisterContentObserver(animatorScaleChanged);timeChangedRegistered=false;} if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(true)",null); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); IntentFilter tf=new IntentFilter(Intent.ACTION_TIMEZONE_CHANGED);tf.addAction(Intent.ACTION_TIME_CHANGED);registerReceiver(timeChanged,tf,Context.RECEIVER_NOT_EXPORTED);timeChangedRegistered=true;IntentFilter pf=new IntentFilter(Intent.ACTION_PACKAGE_ADDED);pf.addAction(Intent.ACTION_PACKAGE_REMOVED);pf.addAction(Intent.ACTION_PACKAGE_CHANGED);pf.addAction(Intent.ACTION_PACKAGE_REPLACED);pf.addDataScheme("package");registerReceiver(packagesChanged,pf,Context.RECEIVER_NOT_EXPORTED);IntentFilter sf=new IntentFilter(Intent.ACTION_PACKAGES_SUSPENDED);sf.addAction(Intent.ACTION_PACKAGES_UNSUSPENDED);registerReceiver(packagesChanged,sf,Context.RECEIVER_NOT_EXPORTED);registerReceiver(powerSaveChanged,new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),Context.RECEIVER_NOT_EXPORTED);getContentResolver().registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),false,animatorScaleChanged);if(ready&&web!=null)web.evaluateJavascript("window.dispatchEvent(new Event('awai:time'))",null); if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(false)",null); cachedApps=null; if (ready) web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
+    @Override protected void onPause() { sessionResumed=false; launchReceipt=null; endStoreReview(); if("store".equals(mode()))ScreenProvider.detach(web); if(timeChangedRegistered){unregisterReceiver(timeChanged);unregisterReceiver(packagesChanged);unregisterReceiver(powerSaveChanged);getContentResolver().unregisterContentObserver(animatorScaleChanged);timeChangedRegistered=false;} if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(true)",null); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); sessionResumed=true; if (launchReceipt!=null && web!=null) web.post(this::receiptIfVisible); if("store".equals(mode()))ScreenProvider.attach(web); IntentFilter tf=new IntentFilter(Intent.ACTION_TIMEZONE_CHANGED);tf.addAction(Intent.ACTION_TIME_CHANGED);registerReceiver(timeChanged,tf,Context.RECEIVER_NOT_EXPORTED);timeChangedRegistered=true;IntentFilter pf=new IntentFilter(Intent.ACTION_PACKAGE_ADDED);pf.addAction(Intent.ACTION_PACKAGE_REMOVED);pf.addAction(Intent.ACTION_PACKAGE_CHANGED);pf.addAction(Intent.ACTION_PACKAGE_REPLACED);pf.addDataScheme("package");registerReceiver(packagesChanged,pf,Context.RECEIVER_NOT_EXPORTED);IntentFilter sf=new IntentFilter(Intent.ACTION_PACKAGES_SUSPENDED);sf.addAction(Intent.ACTION_PACKAGES_UNSUSPENDED);registerReceiver(packagesChanged,sf,Context.RECEIVER_NOT_EXPORTED);registerReceiver(powerSaveChanged,new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),Context.RECEIVER_NOT_EXPORTED);getContentResolver().registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),false,animatorScaleChanged);if(ready&&web!=null)web.evaluateJavascript("window.dispatchEvent(new Event('awai:time'))",null); if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(false)",null); cachedApps=null; if (ready) web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
     // AWAI-4358 D93: a pinch or Ctrl and + enlarges the page (kept for low vision), and the size stayed through every page
     // and the Home button: at 3x nothing on Home could be read. Home returns to normal size; zoomBy stops at the minimum.
     private void resetZoom(){if(web!=null)web.zoomBy(0.02f);}
-    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent);setIntent(intent);if("home".equals(mode()))resetZoom();if(ready&&"home".equals(mode()))web.evaluateJavascript("window.awaiGoHome && window.awaiGoHome()",null); }
+    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent);
+        takeLaunchReceipt(intent, true);
+        setIntent(intent);if("home".equals(mode()))resetZoom();if(ready&&"home".equals(mode()))web.evaluateJavascript("window.awaiGoHome && window.awaiGoHome()",null); }
     /** Host apps declare configChanges (AWAI-4358 D20/D21): keep the page and re-render so the layout and data follow the new size. */
     // AWAI-4358 D61: uiMode is handled too, so a dark-theme switch keeps the page; re-apply what onCreate read from it.
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); if(!c.getLocales().equals(shownLocales)){shownLocales=c.getLocales();cachedApps=null;} int night=c.uiMode&Configuration.UI_MODE_NIGHT_MASK; if(night!=nightMode){nightMode=night;SystemBars.applyForUiMode(this,c);if(frame!=null)frame.setBackgroundColor(getColor(getResources().getIdentifier("awai_background","color",getPackageName())));} if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
@@ -339,6 +398,10 @@ public abstract class HostActivity extends Activity {
     }
     private String storageKind(){
         try{return StorageProfile.kind(getFilesDir().getCanonicalPath(),new String(Integrity.read(new FileInputStream("/proc/self/mounts"),1048576),StandardCharsets.UTF_8));}catch(Exception unavailable){return "unknown";}
+    }
+    private void requireInstallEligibility(Catalog catalog, String id) {
+        if (AccountGate.store(this, catalog, id, AccountGate.Action.INSTALL) != AccountGate.Decision.ALLOW)
+            throw new SecurityException("install-eligibility");
     }
     private Catalog trustedCatalog() throws Exception { return new Catalog(this); }
     protected final void message(String msg) { getSharedPreferences("host",0).edit().putString("message",msg).apply();runOnUiThread(()->{if(ready)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null);}); }
@@ -820,6 +883,7 @@ public abstract class HostActivity extends Activity {
     }
 
     protected final void commitConfirmedApk(Catalog catalog, String id, File verified) throws Exception {
+        requireInstallEligibility(catalog, id);
         PackageInstaller installer = getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(id);
@@ -832,7 +896,8 @@ public abstract class HostActivity extends Activity {
                 for (int n; (n = input.read(buffer)) != -1;) output.write(buffer, 0, n);
                 session.fsync(output);
             }
-            getSharedPreferences("host", 0).edit().putInt("install-session", sessionId).apply();
+            getSharedPreferences("host", 0).edit().putInt("install-session", sessionId)
+                    .putString("install-digest", catalog.artifact(id).getString("sha256")).apply();
             AutoInstall.rememberPending(this, sessionId, catalog.app(id), verified);
             Intent callback = new Intent(this, InstallReceiver.class).setAction(getPackageName() + ".INSTALL_RESULT").putExtra("package", id);
             PendingIntent status = PendingIntent.getBroadcast(this, sessionId, callback,

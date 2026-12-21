@@ -88,6 +88,12 @@ export const SCRIPT_SPECS: ScriptSpec[] = [
   { id: "render-product-profile", script: "android/desktop/mainline-generic/efi/render-product-profile.py", run: "python3", effect: "action", flags: "help", inputs: ["--qualification", "--nv-plan", "--vbmeta-info", "--factory-seed"], hashes: [["--qualification", "--qualification-sha256"]], outputs: ["--output"], note: "Render the product boot profile" },
 
   // ---- Store builds, key list, catalog and pointer
+  // build.py even guards --help. This fixed unsigned Home subset never probes it outside a run.
+  { id: "home.build-unsigned", script: "android/build.py", run: "python3", effect: "action",
+    flags: ["--unsigned-home", "--skip-cljs", "--version="], require: ["--unsigned-home", "--version"],
+    positional: [0, 0], values: { "--version": /^[1-9][0-9]{0,8}$/ }, guarded: true,
+    runs: ["android/build-identity.mts", "android/agent-home/build.mts", "android/online-csp.mts"],
+    note: "Unsigned local Home verification only. No signing, publishing or custom program paths." },
   { id: "store.build", script: "android/build.py", run: "python3", effect: "action", flags: "help", hashes: [["--unsigned-store-update", "--store-base-sha256"]], guarded: true,
     runs: ["android/build-identity.mts", "android/agent-home/build.mts", "android/online-csp.mts"], note: "Build Store / Home APKs (keystore passwords only by env name)" },
   { id: "store.build-tests", script: "android/build-tests.py", run: "python3", effect: "action", flags: "help", note: "Build the Store instrumentation tests" },

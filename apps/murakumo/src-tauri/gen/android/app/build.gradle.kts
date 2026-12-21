@@ -14,6 +14,14 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// Use the same local request presentation as Home without linking any launcher code.
+val reviewGenDir = file("build/generated/source/manimaniReview")
+val syncManimaniReview = tasks.register<Sync>("syncManimaniReview") {
+    from(file("../../../../../../android/home/src"))
+    include("network/awai/review/ManimaniReview.java", "network/awai/review/ManimaniTemplates.java")
+    into(reviewGenDir)
+}
+
 val brokerClientGenDir = file("build/generated/source/brokerClient")
 val syncBrokerClientSources = tasks.register<Sync>("syncBrokerClientSources") {
     from(file("../../../../../../packages/awai-inference-broker/android/src"))
@@ -93,6 +101,7 @@ android {
     sourceSets.getByName("main").java.srcDir("../../../../../../packages/awai-system-bars/android")
     sourceSets.getByName("main").aidl.srcDir("../../../../../../packages/awai-inference-broker/android/aidl")
     sourceSets.getByName("main").java.srcDir(brokerClientGenDir)
+    sourceSets.getByName("main").java.srcDir(reviewGenDir)
     buildTypes {
         getByName("debug") {
             manifestPlaceholders["usesCleartextTraffic"] = "false"
@@ -157,7 +166,7 @@ dependencies {
 }
 
 tasks.matching { it.name.startsWith("compile") && (it.name.endsWith("JavaWithJavac") || it.name.endsWith("Kotlin")) }.configureEach {
-    dependsOn(syncBrokerClientSources)
+    dependsOn(syncBrokerClientSources, syncManimaniReview)
 }
 tasks.matching { it.name.contains("Release") && (it.name.startsWith("compile") || it.name.startsWith("assemble") || it.name.startsWith("bundle")) }.configureEach {
     dependsOn(verifyReleaseBrokerSignerPin)

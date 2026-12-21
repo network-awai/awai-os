@@ -3,11 +3,18 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.17.1",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "compile": "maker -i home-ontology.mts -o home-ontology.json",
     "build": "node build.mts",
-    "test": "node --test test/engine.test.mts test/setup.test.mts"
+    "test": "node --test \"test/*.test.mts\"",
+    "compile:planner": "node design/planner-role.mts",
+    "test:planner-jvm": "node test/planner-jvm.mts",
+    "compile:experience": "maker -i design/experience-ontology.mts -o design/experience-ontology.json",
+    "compare:experience": "node design/experience-matrix.mts",
+    "compile:sessions": "maker -i session-ontology.mts -o session-ontology.json"
   },
   "dependencies": {
     "@osdk/api": "2.96.0",

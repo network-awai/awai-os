@@ -7,15 +7,26 @@ import { test } from "node:test";
 
 const src = fs.readFileSync(new URL("../src/AgentHome.tsx", import.meta.url), "utf8");
 const entry = fs.readFileSync(new URL("../src/entry.tsx", import.meta.url), "utf8");
+const session = fs.readFileSync(new URL("../src/SessionHome.tsx", import.meta.url), "utf8");
 const css = fs.readFileSync(new URL("../agent-home.css", import.meta.url), "utf8");
 
 const loading = src.slice(src.indexOf("function HomeLoading("), src.indexOf("function useNow("));
+
+test("AWAI-4534: the phone overlay stays out of the way of the sequence stop control",()=>{
+  assert.match(session,/!running && \(log \|\| \(asset && !folded && !reviewing\)\) && \(\s*<article>/);
+  assert.match(session,/ref=\{stopButton\}[\s\S]*?>停止<\/button>/);
+  const helper=session.slice(session.indexOf("{example && tab && app &&"),session.indexOf("{folded && source && !citation"));
+  assert.match(helper,/<button type="button"/);
+  assert.match(helper,/setDraft\(s\.draft\)/);
+  assert.doesNotMatch(helper,/submitMessage\(|native\(|launchOnce\(|runSequence\(/);
+});
 
 test("the loading branch renders the Home layout, not a bare muted line", () => {
   assert.match(src, /if \(!d \|\| waiting\) return <HomeLoading /);
   // D86: every query must have returned; D85: the placeholder's clock follows the 12/24-hour setting.
   for (const q of ["agents", "apps", "events"]) assert.ok(src.includes(`(${q}Data === undefined && ${q}.isLoading)`), q);
-  assert.match(entry, /is24HourHint=\{/);
+  assert.match(entry, /<SessionHome actions=\{actions\} snapshot=\{snapshot\}/);
+  assert.match(session, /is24HourHint=\{snapshot\.is24Hour===undefined \? undefined : String\(snapshot\.is24Hour\)\}/);
   assert.doesNotMatch(src, /aria-busy="true"><p className="ah-muted">\{t\.loading\}/);
 });
 
@@ -29,7 +40,7 @@ test("the loading layout keeps clock, dock, a status for screen readers and busy
 });
 
 test("the host's PC hint picks the layout before the device loads", () => {
-  assert.match(entry, /pcHint=\{Boolean\(snapshot\.isPC\)\}/);
+  assert.match(session, /pcHint=\{Boolean\(snapshot\.isPC\)\}/);
   assert.match(loading, /isPC \? " ah-pc" : ""/);
 });
 

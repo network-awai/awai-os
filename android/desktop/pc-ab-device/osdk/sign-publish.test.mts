@@ -11,6 +11,8 @@ import {
   parseFlags, parseVbmeta, pilotAssetUrl, readLedger, realSys, validate, wholeFileDigest, type Sys,
 } from "./sign-publish.mts";
 import { flagsFromHelp } from "./script-actions.mts";
+import { pilot143 } from "../../../agent-home/design/session-versions.mts";
+import { publishers } from "../../../agent-home/design/session-publishers.mts";
 
 const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
 const tmp = () => mkdtempSync(join(tmpdir(), "sign-publish-"));
@@ -232,6 +234,40 @@ test("store.build: android/build.py runs only inside the run; the receipt pins t
   const file = (f: string) => createHash("sha256").update(readFileSync(join(REPO_ROOT, f))).digest("hex");
   assert.deepEqual(v.facts.guard, { program: "android/build.py", programSha256: file("android/build.py"), argv: [] });
   assert.deepEqual(v.facts.runs, Object.fromEntries(["android/build-identity.mts", "android/agent-home/build.mts", "android/online-csp.mts"].map((f) => [f, file(f)])));
+});
+
+test("store.build checks the guarded pilot update without a help probe or a signing path", async () => {
+  const sys = fakeSys(), dir = tmp(), ctx = { sys, audit: new Audit(tmp()), repo: REPO_ROOT };
+  const file = join(dir, "Store.apk"), out = join(dir, "update");
+  writeFileSync(file, "substitute");
+  const check = (args: string[]) => validate(ctx, "script", {
+    spec: "store.build", build: "1796450143", args: JSON.stringify(args),
+  });
+  const args = ["--version", "19", "--out", out, "--unsigned-store-update", file,
+    "--store-base-sha256", pilot143.packages.store.sha256, "--store-base-signer-sha256", publishers.store[2]];
+  // This fixture is deliberately not the signed APK. Its hash must be the
+  // only failure, including when the base pin uses the inline flag form.
+  for (const flags of [args, [...args.slice(0, 6), args[6]+"="+args[7], ...args.slice(8), "--skip-cljs"]]) {
+    const result = await check(flags);
+    assert.equal(result.decision, "fail-closed-block");
+    assert.deepEqual(result.reasons, ["sha256-mismatch:--unsigned-store-update"]);
+    assert.deepEqual((result.facts.guard as {argv:string[]}).argv, flags);
+  }
+  for (const [flags, reason] of [
+    [args.slice(0, -2), "flag-required:--store-base-signer-sha256"],
+    [[...args.slice(0,-1), publishers.home[2]], "value-not-allowed:--store-base-signer-sha256"],
+    [[...args, "--unsigned-store-update", file], "duplicate-flag:--unsigned-store-update"],
+    [[...args, "--out", join(dir,"other")], "duplicate-flag:--out"],
+    [[...args, "--release"], "flag-not-declared:--release"],
+    [[...args, "--java", dir], "flag-not-declared:--java"],
+    [args.map(a => a === "19" ? "18" : a), "store-version-not-newer"],
+    [args.map(a => a === out ? dir : a), "output-exists:--out"],
+  ] as [string[],string][]) {
+    const result = await check(flags);
+    assert.ok(result.reasons.includes(reason), result.reasons.join(","));
+  }
+  assert.equal(sys.calls.some(call => call.includes("--help")), false);
+  assert.equal(existsSync(out), false);
 });
 
 test("script Action: execute runs the fixed program with the validated arguments once", async () => {
@@ -503,6 +539,20 @@ test("workerProbe: the boot report route must answer a GET with 405 and allow: P
   const old = { sys: { ...fakeSys(), async fetch() { return { status: 404, headers: { "cache-control": "no-store" }, body: "" }; } } } as never;
   assert.equal((await workerProbe(old, probe)).matches, false);
   assert.equal((await workerProbe(live, probe)).url, "https://ota.awai.network/v1/report");
+});
+
+test("home.build-unsigned fixes the guarded Home arguments without invoking help outside the action", async () => {
+  const sys = fakeSys();
+  const ctx = {sys, audit:new Audit(tmp()), repo:REPO_ROOT};
+  const check = (args:string[])=>validate(ctx,"script",{spec:"home.build-unsigned",build:"1796450143",args:JSON.stringify(args)});
+  const args=["--unsigned-home","--skip-cljs","--version","26"];
+  const valid=await check(args);
+  assert.equal(valid.decision,"allow-validate-only",valid.reasons.join(","));
+  assert.deepEqual((valid.facts.guard as {argv:string[]}).argv,args);
+  for(const bad of [args.slice(1),[...args,"--release"],[...args,"--java","/tmp"],[...args,"--out","/tmp"],[...args,"extra"],[...args.slice(0,-1),"-1"]]){
+    assert.equal((await check(bad)).decision,"fail-closed-block");
+  }
+  assert.equal(sys.calls.some(c=>c.includes("--help")),false);
 });
 
 test("validateOtaPolicy and make-ota-manifest enforce policy schema and minimumBuild <= build (AWAI-4294)", async () => {

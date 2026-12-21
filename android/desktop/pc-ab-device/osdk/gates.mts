@@ -86,6 +86,8 @@ export const GATES: Gate[] = [
     install: [{ argv: ["pnpm", "install", "--frozen-lockfile"], cwd: "android/agent-home" }],
     steps: [
       { drift: "android/agent-home/home-ontology.json", argv: ["pnpm", "run", "compile"], cwd: "android/agent-home" },
+      { drift: "android/agent-home/session-ontology.json", argv: ["pnpm", "run", "compile:sessions"], cwd: "android/agent-home" },
+      { drift: "android/agent-home/design/experience-ontology.json", argv: ["pnpm", "run", "compile:experience"], cwd: "android/agent-home" },
       { argv: node("android/desktop/pc-ab-device/osdk/polyglot/generate.mts", "--check") },
       { argv: ["pnpm", "test"], cwd: "android/agent-home" },
       { argv: ["pnpm", "run", "build"], cwd: "android/agent-home" },

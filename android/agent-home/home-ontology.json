@@ -53,7 +53,7 @@
             "displayName": {
               "apiName": "displayName",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "DisplayName",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -83,7 +83,7 @@
             "appId": {
               "apiName": "appId",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "AppId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -113,7 +113,7 @@
             "provider": {
               "apiName": "provider",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Provider",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -143,7 +143,7 @@
             "availability": {
               "apiName": "availability",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Availability",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -173,7 +173,7 @@
             "activity": {
               "apiName": "activity",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Activity",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -283,7 +283,7 @@
             "appId": {
               "apiName": "appId",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "AppId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -313,7 +313,7 @@
             "label": {
               "apiName": "label",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Label",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -343,7 +343,7 @@
             "icon": {
               "apiName": "icon",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Icon",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -373,7 +373,7 @@
             "role": {
               "apiName": "role",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Role",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -403,7 +403,7 @@
             "paused": {
               "apiName": "paused",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Paused",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -509,7 +509,7 @@
             "deviceId": {
               "apiName": "deviceId",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "DeviceId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -539,7 +539,7 @@
             "platform": {
               "apiName": "platform",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Platform",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -569,7 +569,7 @@
             "locale": {
               "apiName": "locale",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Locale",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -599,7 +599,7 @@
             "isPC": {
               "apiName": "isPC",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "IsPC",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -629,7 +629,7 @@
             "isDefaultHome": {
               "apiName": "isDefaultHome",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "IsDefaultHome",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -659,7 +659,7 @@
             "hasEthernet": {
               "apiName": "hasEthernet",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "HasEthernet",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -689,7 +689,7 @@
             "hasWifi": {
               "apiName": "hasWifi",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "HasWifi",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -719,7 +719,7 @@
             "storageKind": {
               "apiName": "storageKind",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "StorageKind",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -749,7 +749,7 @@
             "motionReduced": {
               "apiName": "motionReduced",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "MotionReduced",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -779,7 +779,7 @@
             "is24Hour": {
               "apiName": "is24Hour",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Is24Hour",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -905,7 +905,7 @@
             "eventId": {
               "apiName": "eventId",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "EventId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -935,7 +935,7 @@
             "title": {
               "apiName": "title",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Title",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,

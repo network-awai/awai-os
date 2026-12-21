@@ -4,17 +4,18 @@ import { once } from "node:events";
 import { createServer } from "node:net";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
   ADD_IMG_STEP, AVB_RELEASE_PUBLIC_KEY, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
-  STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, cli, coverage, execute, loadCatalog, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
+  STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
 import { cli as guardCli } from "./run-guard.mts";
 import { TARGET_FILES_ENTRY_PY } from "./build-recipes.mts";
+import { pilot143 } from "../../../agent-home/design/session-versions.mts";
 
 const hex = (b: string | Buffer) => createHash("sha256").update(b).digest("hex");
 const REV = "0".repeat(40);
@@ -359,13 +360,25 @@ test("recipe Actions: fixed argv steps, no shell; the receipt binds the steps an
 test("a guarded recipe step gets the run receipt, and run-guard accepts only that run's program and argv", async () => {
   const steps: RecipeStepRun[] = [];
   const c = ctx({ runStep: (s) => { steps.push(s); return "ok\n"; } });
-  const v = await validate(c, "stage-standard-apps", { source: "/w/src", buildTools: "/w/bt", lock: "/w/lock.json" });
+  const lock=path.join(mkdtempSync(path.join(tmpdir(),"staging-")),"lock.json");
+  writeFileSync(lock,"{}");
+  const v = await validate(c, "stage-standard-apps", { source: "/w/src", buildTools: "/w/bt", lock });
+  assert.equal(v.implementationSha256["standard-apps.lock"],hex("{}"));
+  for(const f of ["session-apk.mts","session-publishers.mts","session-versions.mts"])
+    assert.ok(v.implementationSha256["android/agent-home/design/"+f]);
+  for(const file of ["apps/murakumo/scripts/verify-native-pins.py","apps/murakumo/native-pins.json"])
+    assert.equal(v.implementationSha256[file],hex(readFileSync(path.join(REPO_ROOT,file),"utf8")));
   assert.equal(v.decision, "allow-execute");
   const r = await execute(c, v.runId, v.receipt, "AWAI-1336");
   assert.equal(r.state, "done");
-  assert.equal(steps.length, 3);
-  assert.equal(steps[0].env?.AWAI_OSDK_RUN_RECEIPT, undefined, "only the guarded step gets the receipt");
-  const g = steps[1];
+  assert.equal(steps.length, 4);
+  assert.deepEqual(steps[0].argv,["node","android/agent-home/design/session-apk.mts","stage","/w/bt","x86_64",lock]);
+  for (const i of [0,1,3]) assert.equal(steps[i].env?.AWAI_OSDK_RUN_RECEIPT, undefined);
+  for (const i of [1,3]) {
+    assert.equal(path.isAbsolute(steps[i].argv[4]),true);
+    assert.ok(existsSync(steps[i].argv[4]));
+  }
+  const g = steps[2];
   const program = "android/desktop/mainline-standard-apps/stage-standard-apps.py";
   assert.deepEqual(g.argv.slice(0, 2), ["python3", program]);
   assert.equal(g.env?.AWAI_OSDK_RUN_RECEIPT, v.receipt);
@@ -400,6 +413,53 @@ test("run-tests and recipe Functions run read-only steps and record nothing", as
   await assert.rejects(cli(["function", "run-tests", "--param", "suite=installer-shots"], deps), /missing-param:out/);
   assert.deepEqual(await cli(["function", "target-files-entry", "--param", "targetFiles=/w/tf.zip", "--param", "entry=SYSTEM/build.prop"], deps), { sha256: "x" });
   assert.equal(c.writer.journal.lines().length, 0);
+});
+
+test("pilot Store read pins both layers, never writes or prints the APK and rejects transfer substitution", async () => {
+  const tf="/home/gad/github/workspaces/test/tf-1796450143.zip";
+  const sha256=pilot143.packages.store.sha256;
+  const c=ctx({runner:(_program,input)=>{
+    assert.equal(input.targetFiles,tf);
+    assert.equal(input.archiveSha256,pilot143.targetFilesSha256);
+    assert.equal(input.apkSha256,sha256);
+    assert.equal(input.entry,"SYSTEM/product/app/AwaiStandardItonamiStore/AwaiStandardItonamiStore.apk");
+    return {sha256,bytes:3,data:input.payload?"YWJj":""};
+  }});
+  const args=["function","pilot-store-base","--param","targetFiles="+tf];
+  assert.deepEqual(JSON.parse(JSON.stringify(await cli(args,c))),{sha256,bytes:3,transferable:true});
+  await assert.rejects(cli([...args,"--param","entry=other"],c),/unknown-param/);
+  for(const path of [tf.replace("143","142"),tf.replace("test",".."),"/tmp/tf-1796450143.zip"])
+    assert.throws(()=>readPilotStore(c.runner,path),/expected pilot/);
+  assert.throws(()=>readPilotStore(c.runner,tf,true),/transfer mismatch/);
+  for(const reply of [{sha256:REV,bytes:3,data:""},{sha256,bytes:3,data:"YWJj"},{sha256,bytes:0,data:""}])
+    assert.throws(()=>readPilotStore(()=>reply,tf),/invalid pilot/);
+  assert.throws(()=>readPilotStore(()=>({sha256,bytes:64*1024*1024,data:""}),tf,true),/invalid pilot/);
+  assert.equal(c.writer.journal.lines().length,0);
+});
+
+test("pilot Store host reader rejects changed ZIP, duplicate entry, wrong digest and excessive transfers",()=>{
+  const dir=mkdtempSync(path.join(tmpdir(),"tf-store-"));
+  const file=path.join(dir,"tf.zip");
+  const make=(count:number)=>execFileSync("python3",["-I","-c",
+    "import sys,zipfile,warnings\nwarnings.simplefilter('ignore',UserWarning)\nwith zipfile.ZipFile(sys.argv[1],'w') as z:\n for i in range(int(sys.argv[2])): z.writestr('sample.apk',b'abc')",file,String(count)]);
+  const probe=(change:Record<string,unknown>={})=>{
+    let response:Record<string,unknown>={};
+    const runner=(program:string,input:Record<string,unknown>)=>{
+      const request={...input,targetFiles:realpathSync(file),entry:"sample.apk",archiveSha256:hex(readFileSync(file)),
+        apkSha256:hex("abc"),...change};
+      response=JSON.parse(execFileSync("python3",["-I","-c",program],{input:JSON.stringify(request),encoding:"utf8"}));
+      return response;
+    };
+    assert.throws(()=>readPilotStore(runner,"/home/gad/github/workspaces/test/tf-1796450143.zip",true),/pilot/i);
+    return response;
+  };
+  make(1);
+  assert.deepEqual(probe(),{sha256:hex("abc"),bytes:3,data:"YWJj"});
+  assert.deepEqual(probe({archiveSha256:REV}),{error:"archive-mismatch"});
+  assert.deepEqual(probe({apkSha256:REV}),{error:"apk-mismatch"});
+  assert.deepEqual(probe({limit:2}),{error:"transfer-limit"});
+  make(2);
+  assert.deepEqual(probe(),{error:"invalid-entry"});
 });
 
 test("target-files-entry program reads one entry", () => {
@@ -641,6 +701,39 @@ test("remove-build-output: deletes a test tree or zip only when a done run produ
   assert.ok(wrong.reasons.includes("path-not-an-output-of-source-run"));
   const ok = await validate(c, "remove-build-output", { path: `${host}/tree`, sourceRun: "stage-x" }, { runId: "rm-2" });
   assert.equal(ok.decision, "allow-execute", ok.reasons.join());
+});
+
+test("Agent Home staging stops before Launcher3 on changed lock or failed APK inspection", async()=>{
+  const lock=path.join(mkdtempSync(path.join(tmpdir(),"agent-stage-")),"lock.json");
+  const p={source:"/w/src",buildTools:"/w/bt",lock};
+  writeFileSync(lock,"{}");
+  const steps:RecipeStepRun[]=[];
+  const c=ctx({runStep:s=>{steps.push(s);throw Error("incompatible");}});
+  const before=await validate(c,"stage-standard-apps",p);
+  assert.equal(before.decision,"allow-execute");
+  writeFileSync(lock,'{"different":true}');
+  await assert.rejects(execute(c,before.runId,before.receipt,"AWAI-4534"),/missing-or-stale/);
+  assert.equal(steps.length,0);
+  const after=await validate(c,"stage-standard-apps",p);
+  const result=await execute(c,after.runId,after.receipt,"AWAI-4534");
+  assert.equal(result.state,"failed");
+  assert.equal(steps.length,1);
+  assert.equal(steps[0].argv[2],"stage");
+  assert.equal(steps[0].env?.AWAI_OSDK_RUN_RECEIPT,undefined);
+});
+
+test("Agent Home inspection functions constrain role and ABI and never stage", async()=>{
+  const seen:RecipeStepRun[]=[];
+  const c=ctx({runStep:s=>{seen.push(s);return '{"compatible":false}';}});
+  const args=["function","inspect-agent-apk","--param","buildTools=/w/bt","--param","apk=/w/a.apk","--param"];
+  for (const [role,abi] of [["agent","x86_64"],["home","arm64-v8a"],["model","arm64-v8a"],["store","x86_64"],["store","arm64-v8a"]]) {
+    assert.deepEqual(await cli([...args,"role="+role,"--param","abi="+abi],c),{compatible:false});
+    assert.deepEqual(seen.at(-1)?.argv.slice(2),["apk","/w/bt",abi,"/w/a.apk",role]);
+  }
+  await assert.rejects(cli([...args,"role=other","--param","abi=x86_64"],c),/invalid-param:role/);
+  await assert.rejects(cli([...args,"role=agent","--param","abi=any"],c),/invalid-param:abi/);
+  assert.equal(seen.length,5);
+  assert.equal(c.writer.journal.runs().size,0);
 });
 
 test("stage-build-candidate accepts pilot feed template placeholders and requires updaterFeed for otaLayout stage (AWAI-4297)", async () => {

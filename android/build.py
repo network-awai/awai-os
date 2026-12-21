@@ -265,7 +265,9 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
         perms += ('<uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS"/>'
                   '<permission android:name="network.awai.permission.ACCOUNT_ELIGIBILITY" android:protectionLevel="signature"/>'
                   '<permission android:name="network.awai.permission.HOST_ACCOUNT" android:protectionLevel="signature"/>')
-        extra = ('<activity android:name="network.awai.home.AppearanceActivity" android:exported="false" android:label="@string/home_appearance_title"/>'
+        perms += '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>'
+        extra = ('<service android:name="network.awai.home.LauncherWatchJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>'
+                 '<activity android:name="network.awai.home.AppearanceActivity" android:exported="false" android:label="@string/home_appearance_title"/>'
                  '<activity android:name="network.awai.home.AccountBrokerActivity" android:exported="true" android:excludeFromRecents="true" android:label="@string/home_account_title"/>'
                  '<provider android:name="network.awai.home.HostAccountProvider" android:authorities="network.awai.home.account" android:exported="true" android:permission="network.awai.permission.HOST_ACCOUNT"/>')
         # AWAI-4094: the platform has no default-HOME config (roles.xml gives HOME no
@@ -309,9 +311,13 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
     known={'network.awai.drive','network.awai.hozon','network.awai.yataverse','network.itonami.yotei','network.awai.yotei','network.itonami.torihiki','network.awai.store'}
     if kind == 'store':
         query_packages = (*query_packages, 'network.awai.installer')
+        if pkg == 'network.awai.store':
+            query_packages = (*query_packages, 'network.awai.home')
+            extra += '<provider android:name="network.awai.platform.StorePagesProvider" android:authorities="network.awai.store.mcp" android:exported="true"/>'
+            extra += '<provider android:name="network.awai.platform.ScreenProvider" android:authorities="network.awai.store.mcp.screen" android:exported="true"><meta-data android:name="network.awai.screen.sequence" android:value="1"/><meta-data android:name="network.awai.screen.edge" android:value="1"/></provider>'
     if kind == 'home':
         # AWAI-4349 item 1328: setup's Agent access step and its summary row open the consent screen.
-        query_packages = (*query_packages, 'network.awai.agentaccess')
+        query_packages = (*query_packages, 'network.awai.agentaccess', 'network.itonami.app', 'network.awai.murakumo')
     listed=''.join(f'<package android:name="{p}"/>' for p in query_packages if p not in known)
     application = ' android:name="network.awai.platform.StoreOnlineApplication"' if kind == 'store' and online else ''
     if pkg == CLOSED_QA_PACKAGE:
@@ -700,7 +706,14 @@ def main():
                     raise SystemExit('Home build failed: agent-home.js is missing mountSetup/unmountSetup exports')
             shutil.copyfile(agent_home_bundle,staged_assets/'agent-home.js')
             shutil.copyfile(ROOT/'android/agent-home/agent-home.css',staged_assets/'agent-home.css')
-            html=(staged_assets/'index.html').read_text().replace("connect-src 'none'","connect-src https://relay.awai.network")
+            routes=ROOT/'android/agent-home/web-routes.json'
+            sources=json.loads(routes.read_text())
+            if not sources or not all(re.fullmatch(r'https://[a-z0-9.-]+',s['origin']) and
+                    re.fullmatch(r'/[a-zA-Z0-9_-]+/',s['prefix']) for s in sources):
+                raise SystemExit('invalid Home document routes')
+            shutil.copyfile(routes,staged_assets/'web-routes.json')
+            connect="connect-src https://relay.awai.network "+' '.join(s['origin'] for s in sources)
+            html=(staged_assets/'index.html').read_text().replace("connect-src 'none'",connect)
             html=html.replace('<html lang="en">',f'<html lang="en" data-setup-engine="{args.setup_engine}">',1)
             html=html.replace('<script type="module" src="client.js"></script>','<link rel="stylesheet" href="agent-home.css">\n  <script type="module" src="agent-home.js"></script>\n  <script type="module" src="client.js"></script>')
             if args.setup_engine == 'react':

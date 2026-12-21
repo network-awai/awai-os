@@ -32,6 +32,7 @@ public final class Catalog {
     private byte[] signedOnlineSignature;
     public final boolean online;
     private final boolean bundledAssoc;
+    private final JSONObject bundledCalendar;
     private final boolean bundledCalendarDelivery;
     public Catalog(Context context) throws Exception {
         this(context, false);
@@ -79,6 +80,7 @@ public final class Catalog {
         }
         JSONObject local = bundled != null ? findApp(bundled.getJSONArray("apps"), REGISTRY_ASSOC) : null;
         JSONObject active = findApp(activeApps, REGISTRY_ASSOC);
+        bundledCalendar = bundled == null ? null : findApp(bundled.getJSONArray("apps"), AccountGate.YOTEI);
         JSONObject activeCalendar = findApp(activeApps, AccountGate.YOTEI);
         bundledCalendarDelivery = activeCalendar != null && matchesBundledCalendar(activeCalendar);
         if (online && bundledCalendarDelivery) activeCalendar.put("bundledDelivery", true);

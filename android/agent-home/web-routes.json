@@ -1,0 +1,5 @@
+[
+  {"service":"mcp-apps-docs","origin":"https://apps.extensions.modelcontextprotocol.io","prefix":"/api/","start":"index.html","label":"MCP Apps"},
+  {"service":"rfc-editor","origin":"https://www.rfc-editor.org","prefix":"/rfc/","start":"rfc9110.html","label":"HTTP · RFC 9110"},
+  {"service":"w3c","origin":"https://www.w3.org","prefix":"/TR/","start":"html401/struct/links.html","label":"W3C · HTML"}
+]

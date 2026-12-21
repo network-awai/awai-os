@@ -153,6 +153,20 @@ internal object Models {
   check(ok){"model-load-failed"};loadedId=id;loadedSinceMs=System.currentTimeMillis()
  }finally{loading=null}}
 
+ // Read-only startup hint. Mirror prepareItonamiTextRequest's default and
+ // legacy lookup without migration, mkdirs, digest work or a model load.
+ // File length alone never establishes admission or a successful turn.
+ fun manimaniReadiness(c:Context):String {
+  if (loaded) return "loaded"
+  val id=pins(c).getString("id")
+  val spec=entry(c,id)
+  if (partSpecs(spec).isNotEmpty()) return "unknown"
+  val folder=File(c.filesDir,"models")
+  val target=File(folder,"$id.gguf")
+  val candidate=if (!target.exists() && id=="qwen3-0.6b-q8_0") File(folder,"qwen3.gguf") else target
+  return if (candidate.isFile && candidate.length()==spec.getLong("bytes")) "stored" else "missing"
+ }
+
  // Called on the worker after trusted caller validation and the native per-request confirmation.
  fun prepareItonamiTextRequest(c: Context, requestId: String) {
   running.ensureActive(requestId)

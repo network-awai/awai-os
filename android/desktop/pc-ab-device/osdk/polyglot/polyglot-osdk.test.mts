@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { REPO, TARGETS, camel, check, emitJava, emitPython, generateAll, readModel, snake } from "./generate.mts";
 import { rowsFromSnapshot } from "../../../../agent-home/src/engine.ts";
+import routes from "../../../../agent-home/web-routes.json" with { type: "json" };
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -104,10 +105,32 @@ test("Java runtime and generated classes (javac --release 8, -Werror) and the Ho
     const file = path.join(out, "snapshot.json");
     writeFileSync(file, JSON.stringify(snapshot));
     const java = JSON.parse(execFileSync(path.join(bin, "java"), ["-cp", out, "PolyglotJavaCheck", "--home-rows", file], { encoding: "utf8" }));
-    assert.deepEqual(java, rowsFromSnapshot(snapshot as never));
+    // The APK builds the four home-ontology types. The local session engine
+    // adds three object sets. Check the complete result for both inputs.
+    assert.deepEqual(Object.keys(java).sort(), ["HomeAgendaEvent", "HomeAgent", "HomeApp", "HomeDevice"]);
+    const expected = {
+      ...java,
+      HomeWebSource: routes.map(site => ({ ...site, consent: "each-operation" })),
+      // No native provider probes here. A package alone can never prove screen support.
+      HomeAppTool: (snapshot.apps ? ["network.itonami.app", "org.example"] : []).map(appId => ({
+        appId, toolId: "open." + appId, name: "open." + appId, effect: "open", asksUser: "true", screenLaunch: "unknown"
+      })),
+      HomePage: [
+        ["itonami", "compact", 0, "営", false],
+        ["manimani", "compact", 1, "会話", true],
+        ["classic", "compact", 2, "アプリ", false],
+        ["chat", "expanded", 0, "会話", true],
+        ["apps", "expanded", 1, "アプリ", false],
+      ].map(([pageId, layout, position, title, chat]) => ({
+        pageId, layout, position, title, isDefault: String(chat),
+        providerAppId: chat ? "network.itonami.app" : "network.awai.home",
+        surface: chat ? "embedded" : "home-drawn", status: chat ? "not-connected" : "ready",
+      })),
+    };
+    assert.deepEqual(rowsFromSnapshot(snapshot as never), expected);
     // The host's own snapshot (device fields and agenda through the generated types) reads back as the same rows.
     const wire = JSON.parse(execFileSync(path.join(bin, "java"), ["-cp", out, "PolyglotJavaCheck", "--home-wire", file], { encoding: "utf8" }));
-    assert.deepEqual(rowsFromSnapshot(wire), java);
+    assert.deepEqual(rowsFromSnapshot(wire), expected);
     for (const e of wire.agenda) assert.deepEqual(Object.keys(e), ["id", "title", "at"]);
   }
 });
