@@ -1,0 +1,8 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Kekkai mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M69.57 37.9L83.1 51.43L83.1 70.57L69.57 84.1L50.43 84.1L36.9 70.57L36.9 51.43L50.43 37.9Z" stroke="#0F172A" stroke-width="5.289999999999999" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 47L74 61L60 75L46 61Z" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 56.6C62.43 56.6 64.4 58.57 64.4 61C64.4 63.43 62.43 65.4 60 65.4C57.57 65.4 55.6 63.43 55.6 61C55.6 58.57 57.57 56.6 60 56.6Z" fill="#0F172A"/>
+  </g>
+</svg>

@@ -1,0 +1,23 @@
+<svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Notes (network.awai.memo) — 格子 × 手帖と紅栞</title>
+  <g clip-path="url(#clip0_notes)">
+    <rect width="120" height="120" fill="#F7F7F7"/>
+    <g clip-path="url(#clip1_notes)">
+      <path d="M15 0V120M0 15H120M30 0V120M0 30H120M45 0V120M0 45H120M60 0V120M0 60H120M75 0V120M0 75H120M90 0V120M0 90H120M105 0V120M0 105H120" stroke="#1E50A2" stroke-width="1.4" stroke-opacity="0.09" stroke-linecap="round"/>
+    </g>
+    <path d="M60 105C84.8528 105 105 84.8528 105 60C105 35.1472 84.8528 15 60 15C35.1472 15 15 35.1472 15 60C15 84.8528 35.1472 105 60 105Z" stroke="#1E50A2" stroke-width="3.1"/>
+    <path d="M60 23.1C61.6 23.1 62.9 24.4 62.9 26C62.9 27.6 61.6 28.9 60 28.9C58.4 28.9 57.1 27.6 57.1 26C57.1 24.4 58.4 23.1 60 23.1Z" fill="#BC002D"/>
+    <path d="M39 36H81V72L69 84H39Z" stroke="#1E50A2" stroke-width="4.4" stroke-linejoin="round"/>
+    <path d="M69 84V72H81" stroke="#1E50A2" stroke-width="3.8" stroke-linejoin="round"/>
+    <path d="M48 50H72M48 60H72M48 70H61" stroke="#0F172A" stroke-width="3.8" stroke-linecap="round"/>
+    <path d="M46 36V44" stroke="#BC002D" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <defs>
+    <clipPath id="clip0_notes">
+      <rect width="120" height="120" fill="white"/>
+    </clipPath>
+    <clipPath id="clip1_notes">
+      <rect width="120" height="120" fill="white"/>
+    </clipPath>
+  </defs>
+</svg>

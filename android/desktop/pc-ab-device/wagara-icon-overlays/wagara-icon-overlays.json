@@ -1,0 +1,313 @@
+{
+  "schema": "awai.wagara-icon-rro-overlays.v1",
+  "issueKey": "AWAI-3595",
+  "targetBuild": "RC 146+",
+  "makefilePath": "android/desktop/pc-ab-device/wagara-icon-overlays/wagara-icon-overlays.mk",
+  "count": 14,
+  "overlays": [
+    {
+      "appId": "settings",
+      "displayNameJa": "設定",
+      "moduleName": "AwaiWagaraIconOverlaySettings",
+      "overlayPackage": "network.awai.overlay.wagara.settings",
+      "targetPackage": "com.android.settings",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": true,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlaySettings",
+      "overlaidResources": [
+        "drawable/ic_launcher_background.xml",
+        "drawable/ic_launcher_foreground.xml",
+        "drawable/ic_launcher_monochrome.xml"
+      ],
+      "sha256": {
+        "backgroundXml": "dd51896af7ffb4efdd0bfc1dbc98ca8fc880179d263b9701bec1a565748ad0c6",
+        "foregroundXml": "cf4ddb8c7ce70c6c82e1c28985b9c019026853257015d124bc11eae773e8d619",
+        "monochromeXml": "19a181be80eb62589ea10b22873112d8e468d10267f8842f2e9a010324decd52"
+      }
+    },
+    {
+      "appId": "updater",
+      "displayNameJa": "アップデート",
+      "moduleName": "AwaiWagaraIconOverlayUpdater",
+      "overlayPackage": "network.awai.overlay.wagara.updater",
+      "targetPackage": "org.lineageos.updater",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": false,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayUpdater",
+      "overlaidResources": [
+        "drawable/ic_launcher_background.xml",
+        "drawable/ic_launcher_foreground.xml"
+      ],
+      "sha256": {
+        "backgroundXml": "3d805cdfd187f4db7711d3c041873a70dbdc7f88dd43ec960acb8c004730b79a",
+        "foregroundXml": "1ce5674d9c694eb61bb64039d64796116410690b488c6320490e9dbd53f0c54b"
+      }
+    },
+    {
+      "appId": "clock",
+      "displayNameJa": "時計",
+      "moduleName": "AwaiWagaraIconOverlayDeskClock",
+      "overlayPackage": "network.awai.overlay.wagara.clock",
+      "targetPackage": "com.android.deskclock",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": true,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDeskClock",
+      "overlaidResources": [
+        "drawable/ic_launcher_background.xml",
+        "drawable/ic_launcher_foreground.xml",
+        "drawable/ic_launcher_monochrome.xml"
+      ],
+      "sha256": {
+        "backgroundXml": "b47d549690718ccb787b569acd5316d9141efe8c5a641c52a31f4188ff8c4353",
+        "foregroundXml": "cb4750674e73bfc3fe4225c0aacf2c2b605b99eb2944147da6623cad9d702870",
+        "monochromeXml": "6423327d7eb8ca7834fce8f5d6d5e8bb56ea5c9f07fbe86556f5737eb4466024"
+      }
+    },
+    {
+      "appId": "calculator",
+      "displayNameJa": "電卓",
+      "moduleName": "AwaiWagaraIconOverlayExactCalculator",
+      "overlayPackage": "network.awai.overlay.wagara.calculator",
+      "targetPackage": "com.android.calculator2",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": true,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayExactCalculator",
+      "overlaidResources": [
+        "drawable/ic_launcher_background.xml",
+        "drawable/ic_launcher_foreground.xml",
+        "drawable/ic_launcher_monochrome.xml"
+      ],
+      "sha256": {
+        "backgroundXml": "f682ed216e8ab226072c975cf764f3d43bedcdc9122fc6f892e81fbc9105fe15",
+        "foregroundXml": "b86ee4ba3f25c3c013bc24140791f982723caa6bb52c2fd36e560b54d8611ac4",
+        "monochromeXml": "18595cea46acf81d80e16276782eb39aa28ef72849ce3482738a9d86fdad6263"
+      }
+    },
+    {
+      "appId": "browser",
+      "displayNameJa": "ブラウザ",
+      "moduleName": "AwaiWagaraIconOverlayJelly",
+      "overlayPackage": "network.awai.overlay.wagara.browser",
+      "targetPackage": "org.lineageos.jelly",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": true,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayJelly",
+      "overlaidResources": [
+        "drawable/ic_launcher_background.xml",
+        "drawable/ic_launcher_foreground.xml",
+        "drawable/ic_launcher_monochrome.xml"
+      ],
+      "sha256": {
+        "backgroundXml": "b704f82216704e437c9c3880959d21f5045ff354f15261e74329e5f8b09b1377",
+        "foregroundXml": "e138756ee3aa53af4820a80aeabc62625fe12ad5f5c2d4417925d5863c4540b7",
+        "monochromeXml": "728d5ae8a49c94af93fb4d44695b8e14de9350858cc2b186aad7ed04682563da"
+      }
+    },
+    {
+      "appId": "chat",
+      "displayNameJa": "よろ",
+      "moduleName": "AwaiWagaraIconOverlayMessaging",
+      "overlayPackage": "network.awai.overlay.wagara.chat",
+      "targetPackage": "com.android.messaging",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": true,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayMessaging",
+      "overlaidResources": [
+        "drawable/ic_launcher_background.xml",
+        "drawable/ic_launcher_foreground.xml",
+        "drawable/ic_launcher_monochrome.xml"
+      ],
+      "sha256": {
+        "backgroundXml": "b47d549690718ccb787b569acd5316d9141efe8c5a641c52a31f4188ff8c4353",
+        "foregroundXml": "7f6937adc48687b73f6a37be80d50440e0ad5787d8b9554796a16d34b028ffb4",
+        "monochromeXml": "39a09ea6d32703bc6b4fb290ff2a7b629a0118e97d2a9192a1c7110af6cc1608"
+      }
+    },
+    {
+      "appId": "contacts",
+      "displayNameJa": "連絡先",
+      "moduleName": "AwaiWagaraIconOverlayContacts",
+      "overlayPackage": "network.awai.overlay.wagara.contacts",
+      "targetPackage": "com.android.contacts",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": true,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayContacts",
+      "overlaidResources": [
+        "drawable/ic_launcher_background.xml",
+        "drawable/ic_launcher_foreground.xml",
+        "drawable/ic_launcher_monochrome.xml"
+      ],
+      "sha256": {
+        "backgroundXml": "b47d549690718ccb787b569acd5316d9141efe8c5a641c52a31f4188ff8c4353",
+        "foregroundXml": "13205c6cacbc4a09acb3fa15c8ce194a9cde9b7a73e0387b9d026cbdaa8fe1df",
+        "monochromeXml": "08c0c041aa28ef332b1065dfe99981347c1e7ed9951aefd61f76f1f99dc0325d"
+      }
+    },
+    {
+      "appId": "phone",
+      "displayNameJa": "電話",
+      "moduleName": "AwaiWagaraIconOverlayDialer",
+      "overlayPackage": "network.awai.overlay.wagara.phone",
+      "targetPackage": "com.android.dialer",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": true,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDialer",
+      "overlaidResources": [
+        "drawable/ic_launcher_background.xml",
+        "drawable/ic_launcher_foreground.xml",
+        "drawable/ic_launcher_monochrome.xml"
+      ],
+      "sha256": {
+        "backgroundXml": "b704f82216704e437c9c3880959d21f5045ff354f15261e74329e5f8b09b1377",
+        "foregroundXml": "4eabf9b73748000b160ec8cc1f52c9c749404ea58609274db9a484008c81b504",
+        "monochromeXml": "473de01cbc1b29da6cbd5dffcb66c92c55d6a9cdd7fe1322ee9fc49acd93cce6"
+      }
+    },
+    {
+      "appId": "music",
+      "displayNameJa": "音楽",
+      "moduleName": "AwaiWagaraIconOverlayTwelve",
+      "overlayPackage": "network.awai.overlay.wagara.music",
+      "targetPackage": "org.lineageos.twelve",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": true,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayTwelve",
+      "overlaidResources": [
+        "drawable/ic_launcher_background.xml",
+        "drawable/ic_launcher_foreground.xml",
+        "drawable/ic_launcher_monochrome.xml"
+      ],
+      "sha256": {
+        "backgroundXml": "b704f82216704e437c9c3880959d21f5045ff354f15261e74329e5f8b09b1377",
+        "foregroundXml": "fb20f4049df119b783279d55dfc193c1366972ce536b5e0b19171a7807c28908",
+        "monochromeXml": "bedcbe988d0ef6318eb15d4fb2b2bce2dbdcba28600a74b090fbef2796a9ef7b"
+      }
+    },
+    {
+      "appId": "camera",
+      "displayNameJa": "カメラ",
+      "moduleName": "AwaiWagaraIconOverlayAperture",
+      "overlayPackage": "network.awai.overlay.wagara.camera",
+      "targetPackage": "org.lineageos.aperture",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": true,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayAperture",
+      "overlaidResources": [
+        "drawable/ic_launcher_background.xml",
+        "drawable/ic_launcher_foreground.xml",
+        "drawable/ic_launcher_monochrome.xml"
+      ],
+      "sha256": {
+        "backgroundXml": "657a42130417aed5644201920aa110b383b101de46ca02a788bf2dd0f68371c6",
+        "foregroundXml": "863a6f7d53e5da7d828a174b71a050dbabad4a3e3db532f34846c9b5fa24097f",
+        "monochromeXml": "06612752da74df04490c013f5a7be2e300094609651235b5733764db71e07666"
+      }
+    },
+    {
+      "appId": "photos",
+      "displayNameJa": "写真",
+      "moduleName": "AwaiWagaraIconOverlayGlimpse",
+      "overlayPackage": "network.awai.overlay.wagara.photos",
+      "targetPackage": "org.lineageos.glimpse",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": true,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayGlimpse",
+      "overlaidResources": [
+        "drawable/ic_launcher_background.xml",
+        "drawable/ic_launcher_foreground.xml",
+        "drawable/ic_launcher_monochrome.xml"
+      ],
+      "sha256": {
+        "backgroundXml": "086430864c4c34e128a55e3197360fc7429888664ef873b1ba8cdaf076f702f4",
+        "foregroundXml": "5cdb7590fb0b3280ca005dbc8232bfbdea0154b35938e96f2ca9dee6c458600e",
+        "monochromeXml": "085772515e18133dee0b3a64abb6172d8043a965ab12f732d8acf63351348d1c"
+      }
+    },
+    {
+      "appId": "recorder",
+      "displayNameJa": "録音",
+      "moduleName": "AwaiWagaraIconOverlayRecorder",
+      "overlayPackage": "network.awai.overlay.wagara.recorder",
+      "targetPackage": "org.lineageos.recorder",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": true,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayRecorder",
+      "overlaidResources": [
+        "drawable/ic_launcher_background.xml",
+        "drawable/ic_launcher_foreground.xml",
+        "drawable/ic_launcher_monochrome.xml"
+      ],
+      "sha256": {
+        "backgroundXml": "b704f82216704e437c9c3880959d21f5045ff354f15261e74329e5f8b09b1377",
+        "foregroundXml": "8b0d8dc1da5a3ec400c12212a9edd052c73beb6e7b932c4748c5f48c97d4a055",
+        "monochromeXml": "ca42fc7d5bd27db54817bdfa4578faffa3a938b9a05a3be5d97cc620f9bd2774"
+      }
+    },
+    {
+      "appId": "files",
+      "displayNameJa": "ファイル",
+      "moduleName": "AwaiWagaraIconOverlayDocumentsUI",
+      "overlayPackage": "network.awai.overlay.wagara.files",
+      "targetPackage": "com.android.documentsui",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": true,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDocumentsUI",
+      "overlaidResources": [
+        "drawable/ic_launcher_background.xml",
+        "drawable/ic_launcher_foreground.xml",
+        "drawable/ic_launcher_monochrome.xml"
+      ],
+      "sha256": {
+        "backgroundXml": "1786813699eaa84051806be1afef64c13499fb60b6db89472336032a5ba492ee",
+        "foregroundXml": "3f8a79d9670c7a13d006885b8daff49f2842e86f6a033fecdad56330e73a3cfc",
+        "monochromeXml": "c5d444ba2af31ac5fee4718fb32f3cfbfe65dae6401ecb09b438ea9c8434b142"
+      }
+    },
+    {
+      "appId": "calendar",
+      "displayNameJa": "予定",
+      "moduleName": "AwaiWagaraIconOverlayEtar",
+      "overlayPackage": "network.awai.overlay.wagara.calendar",
+      "targetPackage": "org.lineageos.etar",
+      "priority": 500,
+      "isStatic": true,
+      "productSpecific": true,
+      "hasMonochrome": false,
+      "moduleDir": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayEtar",
+      "overlaidResources": [
+        "drawable/ic_launcher_background.xml",
+        "drawable/ic_launcher_foreground.xml"
+      ],
+      "sha256": {
+        "backgroundXml": "ddb420c98eec444d1f11437440c4cd36df570d7a9ee6fcf0114be1c57fe45056",
+        "foregroundXml": "c62499e9980b992f6f67ec956d9e0dbdd31be6f2b78dacd1214c684930f3e07c"
+      }
+    }
+  ]
+}

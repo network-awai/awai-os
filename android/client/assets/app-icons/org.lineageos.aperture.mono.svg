@@ -1,0 +1,8 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Camera mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M31 49H43L48 41H72L77 49H89V81H31Z" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 51.5C66.9 51.5 72.5 57.1 72.5 64C72.5 70.9 66.9 76.5 60 76.5C53.1 76.5 47.5 70.9 47.5 64C47.5 57.1 53.1 51.5 60 51.5Z" stroke="#0F172A" stroke-width="4.83" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M80 52.8C81.77 52.8 83.2 54.23 83.2 56C83.2 57.77 81.77 59.2 80 59.2C78.23 59.2 76.8 57.77 76.8 56C76.8 54.23 78.23 52.8 80 52.8Z" fill="#0F172A"/>
+  </g>
+</svg>

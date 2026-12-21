@@ -1,0 +1,8 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Updater mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M38 56C40.5 46 49.4 39 60 39C72.7 39 83 49.3 83 62C83 74.7 72.7 85 60 85C50.4 85 42.2 79.1 38.7 70.7" stroke="#0F172A" stroke-width="5.175" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 73V51M51 59L60 50L69 59" stroke="#0F172A" stroke-width="5.289999999999999" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 70.7C61.82 70.7 63.3 72.18 63.3 74C63.3 75.82 61.82 77.3 60 77.3C58.18 77.3 56.7 75.82 56.7 74C56.7 72.18 58.18 70.7 60 70.7Z" fill="#0F172A"/>
+  </g>
+</svg>

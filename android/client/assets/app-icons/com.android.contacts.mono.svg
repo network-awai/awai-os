@@ -1,0 +1,8 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Contacts mono (&lt;=24px)</title>
+  <g transform="scale(0.3125) translate(-21.6 -22.6)">
+    <path d="M58 39.5C63.8 39.5 68.5 44.2 68.5 50C68.5 55.8 63.8 60.5 58 60.5C52.2 60.5 47.5 55.8 47.5 50C47.5 44.2 52.2 39.5 58 39.5Z" stroke="#0F172A" stroke-width="5.289999999999999" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M37 81C37 69.5 46.4 63 58 63C69.6 63 79 69.5 79 81" stroke="#0F172A" stroke-width="5.289999999999999" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M82 47V57M82 63V70" stroke="#0F172A" stroke-width="4.83" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
