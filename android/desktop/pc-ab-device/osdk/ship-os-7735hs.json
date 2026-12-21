@@ -382,6 +382,52 @@
           "source": "Live 1796450145 readback-device.7735hs-609cbf.20261221040609199280 and boot-reports boot/7735hs-609cbf/2026-12-21T04:03:28.788Z: userdataBlock nvme0n1p13, dataSizeKib 216198876 (full 256 GB disk preserved across 144->145, matching 143/144 precedent; /proc/partitions is shell-denied on user build and vendor.awai.userdata_grow.result is vendor_restricted_prop in awai_userdata_grow.te)"
         }
       }
+    },
+    {
+      "build": "1796450146",
+      "label": "RC 1796450146 (awai-meiji-7735hs-1796450146-os-ota; pilot only, customer feed held on owner gate)",
+      "measurements": {
+        "user-release-keys": {
+          "value": "pass",
+          "at": "2026-12-21T07:26:38Z",
+          "source": "gad read-only zipfile inspection of tf-1796450146.zip (sha256 a9a227b9838da58da025de89489b9f63f81db00d73c45b5a6fedb784830c98da, 12773 entries): SYSTEM/build.prop (5839 B, bc598a2d9823091e1aaf5a668044326acbcc0ee651ac8bec65efa21833bf7e33) ro.build.type=user, ro.build.tags=release-keys, ro.build.version.incremental=1796450146, fingerprint Generic/lineage_Generic_x86_64_awai_ab/Generic_x86_64:17/CP2A.260605.016/1796450146:user/release-keys; Updater.apk (5875555 B, f3f6d0238aa8deb1267d25f307f20d1f39f82ad53c7cc920971f7a0cf87050f1, vc=3, preserved from PR #1331/#1332); services.jar (25050651 B, 7e5369964702a70dfa563516c384ea46f1fb88f3a2cf291eba1bbf8c2b547530, awaiEthernet + ensureAgentAccessOverlayOp); 14 AwaiWagaraIconOverlay*.apk staged in SYSTEM/product/overlay/ (AWAI-3595, PR #1353); confirmed on live 7735hs-609cbf readback-device.7735hs-609cbf.20261221072638824050 (fc16a2f44d4c03e00fe55d486005c824dee9909d7959657fe0f8a0fa033d7f76)"
+        },
+        "avb-ab": {
+          "value": "pass",
+          "at": "2026-12-21T06:42:23Z",
+          "source": "tf-1796450146.zip META/misc_info.txt (5009 B, 04ba6604452f36fb0d99159c599c350c8b084a6d3c40c8e8a537d1edcabf961e) avb_enable=true, ab_update=true, avb_vbmeta_algorithm=SHA256_RSA4096; delegated ledger #118 vbmeta (rollback index 5, product-vbmeta-1796450146.img 5b6c14f6015092b6fb037a96ded4178032dd1a30a910794cc2a8efea68457ec6); 7/7 AVB partitions GREEN; check-privapp enforce 0 violations; QEMU gate146prod (op-2026-12-21-9b545012, op-2026-12-21-9b545012.boot1) AVB green, BOOT_COMPLETED=yes (244s), UPDATER_PERIODIC_SCHEDULED=yes, 0 crashes"
+        },
+        "standard-apps": {
+          "value": "pass",
+          "at": "2026-12-21T07:24:00Z",
+          "source": "gad read-only zipfile inspection of tf-1796450146.zip: all six SYSTEM/product/app/AwaiStandard{Murakumo 37029925 sha256 92203413174d7a24aed93cf6471c468936e40d7759ea58e12cff7b3c610fcd36, Itonami 88803347 sha256 9ae3ae5a1ecc07197927fa685b37f9d80f0fd05f89f1882bc8d5a7923a5e9771, Gaka 16450264 sha256 c918c5657fe2f4e64a60c5fe23188d68d4b8a5f5b6d55fe8d47f7f80589d23cc, Dougaka 11376899 sha256 aaaec712f8aa9636e49274e7aa3b29198ed50e2997ecdf8be7a35d5ecd975dff, Drive 9296578 sha256 714fb49e93b1d23b1ffcc86587a853526b734b75086dcff4c88d0b2d0fad8774, ItonamiStore 13219942 sha256 23dd1e7d99372e3526b84610d2f2eeeb1b12df249e65db9fd9c6022fd3bcdb3b}.apk present at probe paths; live overlay-list reports 10/11 installed wagara icon overlay targets enabled [x] (recorder, browser, calendar, camera, music, settings, calculator, updater, photos, clock; 3 missing-target on PC: messaging, contacts, dialer; 1 DocumentsUI overlayable follow-up under AWAI-3595)"
+        },
+        "agent-access": {
+          "value": "pass",
+          "at": "2026-12-21T07:26:18Z",
+          "source": "tf-1796450146.zip: SYSTEM/system_ext/priv-app/AwaiAgentAccess/AwaiAgentAccess.apk 90501 B sha256 c2c5a498bbc3293e1810979719de31ec6526ec27257ebdf0f6db633fcd2b8284 (v3, versionName 1.2, PR #1351, ledger #117), privapp_allowlist_network.awai.agentaccess.xml 505 B (807f7f326b60bccc4b8a77ca8a76186a11208f9edbf0a966f570f3970fcc3855), default-permissions_network.awai.agentaccess.xml 411 B (b65c2a69bbb512631b194315ffeec24aeb1d9bf48eb279f74454176f39d761ee), hiddenapi_allowlist_network.awai.agentaccess.xml 413 B (a2568652332826cb49b703276589df5f8e306a8654a9ae851227999f1b9d5b62). Live 7735hs-609cbf agent-access-state: versionCode=3, all 6 permissions granted, hasLeaseReceiver=true, settingsTileResolves=true, adbWifiEnabled=true, mdnsConnectPresent=true; screen-nav-state: systemAlertWindowAppOpMode=allow (aaOverlay=allow, AdbService OP_SYSTEM_ALERT_WINDOW patch verified live; accessibility serviceBound=true, capabilities=0 pending separate itonami APK rebuild); redacted verify-agent-access-pairing.7735hs-609cbf.20261221072558712237 (ec798457ea28b2a631dc65b3fb7095305b4180c276aee762dd6606a1bc1b7d9c) done: status=on-no-lease/on-no-lease, connectAddr=true/true, closeStoppedPairing=true, wifiAdbOk=true, leaseBefore=false, leaseAfter=false, Turn on/off skipped (verify-agent-access-lease-window remains requiresOwner:true)"
+        },
+        "product-signed-ota": {
+          "value": "pass",
+          "at": "2026-12-21T07:14:35Z",
+          "source": "prerelease awai-meiji-7735hs-1796450146-os-ota asset f75eade90991b1797dd5e711b575cc6acb8403304e928d9f6eb5346c0ca7b6f7.zip (1318959594 B, ledger #119/#120 payload, #121 whole-file, 21/100 in 24h), ota-manifest.json c41011a776de0608ed5230f91b40c5099da2d933fb0e47a68a682466f80a51a4 (deferHours 168, sourceRevision afca1e1308cf5e9eba1d669b45fcf4500d9ad5d6), Ed25519 release-2026-12 sig 0f545a044577abec0fdfce01bd52741b00be3e69a73b5d4aea2bed297dd828db; pilot feed PR #1358 (5da4119d, 145->146) & test PR #1359 (cd47e035), Worker cd9d92e6-0b9b-49b9-9895-6820c54b4630 (rollback 8edd3d91-2317-48b6-b72a-b6a2a5976816); live HTTPS probes confirm pilot 145->146 (200), pilot 146->[] (200), customer 143->145 (200), customer 145->[] (200), customer 144/146 (404)"
+        },
+        "boots-on-fleet-unit": {
+          "value": "pass",
+          "at": "2026-12-21T07:26:38Z",
+          "source": "Live 7735hs-609cbf pre-unlock boot-reports boot/7735hs-609cbf/2026-12-21T07:22:20.658Z (4th report: build 1796450146, slot a, vbstate green, dataKiB 216198876, bootCount 44, userUnlocked false); unlock-device.7735hs-609cbf.20261221072334495302 (3891d41e09805b9f7c103e2bab2b0e7cbaf28e721ee0326898afef0d065985cb), readback-device.7735hs-609cbf.20261221072344888399 (4415ff1e8ac22661df3cd41822210864f05480c8b2436e52d2e3257ed4f1536e), and final readback-device.7735hs-609cbf.20261221072638824050 (fc16a2f44d4c03e00fe55d486005c824dee9909d7959657fe0f8a0fa033d7f76): 1796450146:user/release-keys, slot a, vbstate green, RUNNING_UNLOCKED, wifi-adb survived reboot (192.168.1.35:33465); plus QEMU gate146prod (op-2026-12-21-9b545012, AVB green, BOOT_COMPLETED=yes 244s)"
+        },
+        "ota-from-installed": {
+          "value": "pass",
+          "at": "2026-12-21T07:26:38Z",
+          "source": "Pre-update 145 readback-device.7735hs-609cbf.20261221071505684892 (8513a46304232b3c0d2a094e7c4d60e332d637c30c324af6003480b23d75bdbe) -> updater-install.7735hs-609cbf.20261221071701366288 (20261e23e4455801ae2c11f9dbfacea668c9d6319458484af121e16e17b8296d, adb dropped during reboot tap into 146 slot a, bootCount 43->44). Post-boot updater-diagnostics: 0 new crashes (#0 is historical 04:06:15 deletePackageX kill; #1-#4 are historical 01:35-01:37 vc=1 crashes), updater-jobs: UpdatesCheckWorker job 44 (update_check_periodic) ENQUEUED (+6h13m3s929ms). migrate-home-role.20261221072557960929 (661113abb57201855950c5cc72cbb860be6d84d7f6f6965b56d539663cc06de9) migrated android.app.role.HOME to network.awai.home (com.android.launcher3 retained as fallback). User/app data preserved: /data 216198876 KiB, network.itonami.app v1004 firstInstallTime=2026-12-08 03:15:02 RECORD_AUDIO allow, AwaiAgentAccess v3 all 6 perms true + OP_SYSTEM_ALERT_WINDOW allow, wifi-adb healthy"
+        },
+        "data-full-disk": {
+          "value": "pass",
+          "at": "2026-12-21T07:26:38Z",
+          "source": "Live 1796450146 readback-device.7735hs-609cbf.20261221072638824050 and boot-reports boot/7735hs-609cbf/2026-12-21T07:22:20.658Z: userdataBlock nvme0n1p13, dataSizeKib 216198876 (full 256 GB disk preserved across 145->146, matching 143/144/145 precedent)"
+        }
+      }
     }
   ],
   "platformConstraints": [
