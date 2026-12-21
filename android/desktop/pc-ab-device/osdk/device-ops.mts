@@ -59,7 +59,7 @@ export const DEVICE_ACTION_NAMES = [
 export type DeviceActionName = (typeof DEVICE_ACTION_NAMES)[number];
 export const DEVICE_FUNCTION_NAMES = [
   "device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns",
-  "updater-jobs", "boot-reports", "agent-access-state",
+  "updater-jobs", "updater-ui", "boot-reports", "agent-access-state",
 ] as const;
 
 /**
@@ -635,7 +635,12 @@ export const UPDATER_UI = {
   more: ["More options", "その他のオプション"],
   remote: /^(?:View on .+ Downloads|.+ ダウンロードで表示)$/,
   local: ["Delete", "削除", "Export update", "アップデートのエクスポート"],
-  error: ["Install error", "インストールエラー", "The update check failed. Try again later.", "アップデートの確認に失敗しました。後でもう一度お試しください。"],
+  error: [
+    "Install error", "インストールエラー",
+    "The update check failed. Try again later.", "アップデートの確認に失敗しました。後でもう一度お試しください。",
+    "Download failed", "ダウンロードに失敗しました",
+    "Verification failed", "検証に失敗しました",
+  ],
 } as const;
 
 export type UiDecision = { kind: "tap"; node: UiNode; why: string } | { kind: "wait"; why: string } | { kind: "fail"; why: string };
@@ -1731,6 +1736,50 @@ export function rowSource(menu: UiNode[]): "remote" | "local" | "unknown" {
 
 const screenTexts = (nodes: UiNode[]) => nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 60);
 
+const SENSITIVE_SCREEN_RE = /(?:Agent access|エージェントアクセス|Pairing code|ペア設定コード|Pairing address|ペア設定のアドレス|\badb pair\b)/i;
+
+function redactUpdaterUiText(s: string): string {
+  return s
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?\b/g, "[REDACTED_ADDR]")
+    .replace(/\b\d{6}\b/g, "[REDACTED_6DIGIT]")
+    .replace(/[A-Za-z0-9+/=_-]{32,}/g, "[REDACTED_TOKEN]");
+}
+
+/**
+ * Function updater-ui (read-only): redacted summary of the Updater screen nodes, detected rows and next UI decision.
+ * Fails closed under ADR-0093 if Agent access / pairing markers are visible on screen.
+ */
+export function summarizeUpdaterUi(nodes: UiNode[], window: WindowState) {
+  if (nodes.some((n) => SENSITIVE_SCREEN_RE.test(n.text) || SENSITIVE_SCREEN_RE.test(n.desc))) {
+    return {
+      ok: false,
+      window,
+      texts: [] as string[],
+      rows: [] as Array<{ install: string; size?: string; hasMore: boolean }>,
+      decision: { kind: "fail" as const, why: "non-updater-sensitive-screen" },
+      detail: "refused: sensitive screen",
+    };
+  }
+  const d = updaterUiStep(nodes, { checked: true, reboot: true });
+  const rows = updaterRows(nodes).map((r) => ({
+    install: redactUpdaterUiText(r.install.text || r.install.desc),
+    ...(r.size ? { size: redactUpdaterUiText(r.size) } : {}),
+    hasMore: Boolean(r.more),
+  }));
+  const texts = screenTexts(nodes).map(redactUpdaterUiText);
+  const decision = d.kind === "tap"
+    ? { kind: d.kind, why: redactUpdaterUiText(d.why), label: redactUpdaterUiText(d.node.text || d.node.desc) }
+    : { kind: d.kind, why: redactUpdaterUiText(d.why) };
+  return {
+    ok: true,
+    window,
+    decision,
+    rows,
+    texts,
+    detail: `${texts.length} texts, ${rows.length} rows, decision=${decision.kind}:${decision.why}`,
+  };
+}
+
 /**
  * updater-install: a hand-started install through the Updater's own screen (AWAI-4332).
  *   1. check for updates; open "See N more"; open every row (tap its "LineageOS x" summary once);
@@ -1795,14 +1844,35 @@ export function updaterInstall(port: DevicePort, endpoint: string, expectBytes: 
     if (!chosen || updaterRows(nodes).length !== found.length) return fail("rows moved after reading their sources", nodes);
     tap(chosen.install, `install row ${pick[0].k + 1}`);
     // 3. the Updater's dialog, progress, pending reboot, Reboot
+    let consecutiveActionWaits = 0;
+    let actionRetries = 0;
     for (let i = 0; i < limits.steps; i += 1) {
       nodes = port.uiNodes(endpoint);
       const d = updaterUiStep(nodes, { checked: true, reboot: true });
       if (d.kind === "fail") return fail(d.why, nodes);
       if (d.kind === "tap" && (d.why.startsWith("confirm") || d.why.startsWith("reboot"))) {
+        consecutiveActionWaits = 0;
         tap(d.node, d.why);
         if (d.why.startsWith("reboot")) return { ok: true, summary: `updater-install: installed and restarting (${trail.join(" > ")})`, evidence: { trail } };
         continue;
+      }
+      if (d.kind === "tap" && d.why.startsWith("action ")) {
+        consecutiveActionWaits += 1;
+        const isInstall = d.why === "action Install" || d.why === "action インストール";
+        const isResume = d.why === "action Resume" || d.why === "action 再開";
+        const rows = isInstall ? updaterRows(nodes) : [];
+        const singleMatchingInstall = isInstall && rows.length === 1 && Boolean(rows[0].size && sizeMatches(rows[0].size, expectBytes));
+        if (consecutiveActionWaits >= 2 && actionRetries < 2 && (singleMatchingInstall || isResume)) {
+          actionRetries += 1;
+          consecutiveActionWaits = 0;
+          tap(d.node, `retry ${d.why} (${actionRetries}/2)`);
+          continue;
+        }
+        if (consecutiveActionWaits >= 6) {
+          return fail(`stuck on ${d.why} after ${actionRetries} retries`, nodes);
+        }
+      } else {
+        consecutiveActionWaits = 0;
       }
       const last = trail.at(-1);
       if (last !== `wait ${d.why}`) trail.push(`wait ${d.why}`);
@@ -2110,6 +2180,10 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
         const j = ctx.port.updaterJobs(endpointOf(factsOf(writer, deviceId), ["wired-adb", "wifi-adb"]));
         // work-spec ids are shortened: the report needs the worker, the job id, the state and the unique name only
         return { ...j, rows: j.rows.map((r) => ({ ...r, id: r.id.slice(0, 8) })) };
+      }
+      if (name === "updater-ui") {
+        const ep = endpointOf(factsOf(writer, deviceId), ["wired-adb", "wifi-adb"]);
+        return summarizeUpdaterUi(ctx.port.uiNodes(ep), ctx.port.windowState(ep));
       }
       if (name === "boot-reports") return bootReports(ctx.kv ?? wranglerKv(), deviceId, flags.limit && /^\d{1,2}$/.test(flags.limit) ? Number(flags.limit) : 5);
       if (name === "adb-mdns") {

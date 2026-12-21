@@ -10,7 +10,7 @@ import { test } from "node:test";
 import {
   CONTROL_PATH_KINDS, DEVICE_ACTION_NAMES, DEVICE_FUNCTION_NAMES, HUMAN_STEP_SIGNALS, RELOCATE_DONE_STEP,
   UPDATER_CHECK_WORKER, UPDATER_PLATFORM_CERT_SHA256, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, updaterServiceForeground, deviceState, execute, factsOf, humanNext,
-  isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAapt2Badging, parseAgentAccessPackage, parseAgentAccessUi, parseApksignerCerts, parseDfKib, parseInstalledUpdaterPackage, parseLeaseOverlayDump, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, updaterInstall, updaterUiStep, verifyAgentAccessPairing, verifyUpdaterLedger, workDelayed, type AgentAccessState, type InstalledUpdaterInfo, type LocalApkInfo, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
+  isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAapt2Badging, parseAgentAccessPackage, parseAgentAccessUi, parseApksignerCerts, parseDfKib, parseInstalledUpdaterPackage, parseLeaseOverlayDump, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, summarizeUpdaterUi, updaterInstall, updaterUiStep, verifyAgentAccessPairing, verifyUpdaterLedger, workDelayed, cli as deviceOpsCli, type AgentAccessState, type InstalledUpdaterInfo, type LocalApkInfo, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
 } from "./device-ops.mts";
 import { FleetError, Journal, PXE_PROGRAM, act, main as fleetMain, runOperation, type Gate, type HostRunner, type Writer } from "./fleet-ops.mts";
@@ -1046,4 +1046,137 @@ test("uninstall-updater-update: removes /data overlay, is idempotent when clean,
 
   const stuck = await runUninstall(overlay, overlay);
   assert.equal(stuck.r.state, "failed");
+});
+
+test("summarizeUpdaterUi reports redacted Updater screen state and refuses sensitive screens (ADR-0093)", async () => {
+  const n = (text: string, x = 100, y = 100, desc = ""): UiNode => ({ text, desc, x, y });
+  const win = { ok: true, keyguardShowing: false as const, screenOn: true as const, detail: "keyguard false screen true" };
+
+  const normal = summarizeUpdaterUi([
+    n("LineageOS 24.0", 200, 100),
+    n("アップデートのサイズ: 1.3 GB", 200, 160),
+    n("インストール", 200, 220),
+    n("", 500, 220, "その他のオプション"),
+  ], win);
+  assert.equal(normal.ok, true);
+  assert.deepEqual(normal.decision, { kind: "tap", why: "action インストール", label: "インストール" });
+  assert.deepEqual(normal.rows, [{ install: "インストール", size: "アップデートのサイズ: 1.3 GB", hasMore: true }]);
+  assert.ok(normal.texts.includes("LineageOS 24.0"));
+
+  const pending = summarizeUpdaterUi([
+    n("LineageOS 24.0 • 保留中の再起動を更新", 200, 100),
+    n("再起動", 300, 200),
+  ], win);
+  assert.equal(pending.ok, true);
+  assert.deepEqual(pending.decision, { kind: "tap", why: "reboot (Updater button)", label: "再起動" });
+
+  const longTok = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
+  const redacted = summarizeUpdaterUi([
+    n("Debug 192.168.1.35:40033 code 123456"),
+    n(`Token ${longTok}`),
+    n("Host 10.0.0.1"),
+  ], win);
+  assert.equal(redacted.ok, true);
+  assert.deepEqual(redacted.texts, [
+    "Debug [REDACTED_ADDR] code [REDACTED_6DIGIT]",
+    "Token [REDACTED_TOKEN]",
+    "Host [REDACTED_ADDR]",
+  ]);
+  const serialized = JSON.stringify(redacted);
+  assert.ok(!serialized.includes("192.168.1.35") && !serialized.includes("123456") && !serialized.includes(longTok));
+
+  for (const marker of ["Agent access", "エージェントアクセス", "Pairing code", "ペア設定コード", "Pairing address", "ペア設定のアドレス", "adb pair 1.2.3.4:5555 654321"]) {
+    const refused = summarizeUpdaterUi([n(marker), n("654321")], win);
+    assert.equal(refused.ok, false, marker);
+    assert.deepEqual(refused.decision, { kind: "fail", why: "non-updater-sensitive-screen" });
+    assert.deepEqual(refused.texts, []);
+    assert.deepEqual(refused.rows, []);
+  }
+
+  const w = await setup({ "wifi-adb": "confirmed" });
+  const basePort = port([]);
+  const fakePort: DevicePort = {
+    ...basePort,
+    uiNodes: () => [n("LineageOS 24.0 • 保留中の再起動を更新", 200, 100), n("再起動", 300, 200)],
+    windowState: () => win,
+  };
+  const out = await deviceOpsCli(["function", "updater-ui", "--device", DEVICE], { writer: w, runner: pxeRunner([]), port: fakePort, now: () => at(1) });
+  assert.deepEqual((out as { decision: { kind: string; why: string; label?: string } }).decision, { kind: "tap", why: "reboot (Updater button)", label: "再起動" });
+});
+
+test("updaterInstall retries a dropped single matching Install tap once and fails fast if still stuck", () => {
+  const n = (text: string, x = 1, y = 1, desc = ""): UiNode => ({ text, desc, x, y });
+  const collapsed = [n("LineageOS 24.0", 200, 100), n("アップデートのサイズ: 1.3 GB", 200, 160), n("インストール", 200, 220), n("", 500, 220, "その他のオプション")];
+  const remoteMenu = [n("LineageOS ダウンロードで表示", 400, 300)];
+  const dialog = [n("アップデートを適用"), n("OK", 300, 400), n("キャンセル", 100, 400)];
+  const pending = [n("LineageOS 24.0 • 保留中の再起動を更新", 200, 100), n("再起動", 300, 200)];
+
+  // Dropped first Install tap -> retries after wait -> OK -> pending -> Reboot
+  {
+    const taps: string[] = [];
+    let state = "row";
+    let installCount = 0;
+    const fake: DevicePort = {
+      updaterOpen: () => ({ ok: true, detail: "open" }),
+      uiNodes: () => state === "menu" ? remoteMenu : state === "dialog" ? dialog : state === "pending" ? pending : collapsed,
+      sleep: () => {},
+      back: () => { state = "row"; },
+      tap: (_e, x, y) => {
+        taps.push(`${x},${y}`);
+        if (x === 500) state = "menu";
+        else if (x === 200 && y === 220) {
+          installCount += 1;
+          if (installCount === 2) state = "dialog";
+        } else if (x === 300 && y === 400) state = "pending";
+        else if (x === 300 && y === 200) state = "rebooting";
+      },
+    } as unknown as DevicePort;
+    const r = updaterInstall(fake, "10.0.0.1:5555", 1318897820, { taps: 24, steps: 20, stepMs: 0, settleMs: 0 });
+    assert.equal(r.ok, true, r.summary);
+    assert.equal(installCount, 2);
+    assert.ok(taps.includes("300,200"));
+  }
+
+  // Permanently stuck on Install -> bounded 2 retries then fail fast (far fewer than 450 steps)
+  {
+    let polls = 0;
+    let installCount = 0;
+    const fake: DevicePort = {
+      updaterOpen: () => ({ ok: true, detail: "open" }),
+      uiNodes: () => { polls += 1; return state === "menu" ? remoteMenu : collapsed; },
+      sleep: () => {},
+      back: () => { state = "row"; },
+      tap: (_e, x, y) => {
+        if (x === 500) state = "menu";
+        else if (x === 200 && y === 220) installCount += 1;
+      },
+    } as unknown as DevicePort;
+    let state = "row";
+    const r = updaterInstall(fake, "10.0.0.1:5555", 1318897820, { taps: 24, steps: 450, stepMs: 0, settleMs: 0 });
+    assert.equal(r.ok, false);
+    assert.match(r.summary, /stuck on action インストール after 2 retries/);
+    assert.equal(installCount, 3);
+    assert.ok(polls < 30, `expected fast fail, got ${polls} polls`);
+  }
+
+  // Size mismatch in step 3 prevents retry tap
+  {
+    const wrongSizeRow = [n("LineageOS 24.0", 200, 100), n("アップデートのサイズ: 900 MB", 200, 160), n("インストール", 200, 220), n("", 500, 220, "その他のオプション")];
+    let state = "row";
+    let installCount = 0;
+    const fake: DevicePort = {
+      updaterOpen: () => ({ ok: true, detail: "open" }),
+      uiNodes: () => state === "menu" ? remoteMenu : state === "after" ? wrongSizeRow : collapsed,
+      sleep: () => {},
+      back: () => { state = "row"; },
+      tap: (_e, x, y) => {
+        if (x === 500) state = "menu";
+        else if (x === 200 && y === 220) { installCount += 1; state = "after"; }
+      },
+    } as unknown as DevicePort;
+    const r = updaterInstall(fake, "10.0.0.1:5555", 1318897820, { taps: 24, steps: 20, stepMs: 0, settleMs: 0 });
+    assert.equal(r.ok, false);
+    assert.match(r.summary, /stuck on action インストール after 0 retries/);
+    assert.equal(installCount, 1);
+  }
 });
