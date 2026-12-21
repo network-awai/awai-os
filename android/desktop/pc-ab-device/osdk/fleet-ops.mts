@@ -697,12 +697,17 @@ def android_boot(qemu, name):
                     booted = booted or b
                     all_failures.update(fl); all_crashes.update(cr); all_health.update(hl); all_clues.update(cl)
             if booted and proc.poll() is None and time.time() - start < int(a["secs"]):
-                settle = min(30, max(1, int(int(a["secs"]) - (time.time() - start))))
-                time.sleep(settle)
-                if proc.poll() is None:
-                    b, fl, cr, hl, cl = scan(qmp, name + "-settle")
-                    booted = booted or b
-                    all_failures.update(fl); all_crashes.update(cr); all_health.update(hl); all_clues.update(cl)
+                settle_limit = min(int(a.get("settle", 30)), max(1, int(int(a["secs"]) - (time.time() - start))))
+                settled = 0
+                while settled < settle_limit and proc.poll() is None and not any("Scheduled periodic check (policy=" in h for h in all_health):
+                    step = min(30, settle_limit - settled)
+                    time.sleep(step)
+                    settled += step
+                    if proc.poll() is None:
+                        tag = name + "-settle" if settle_limit <= 30 else name + "-settle" + str(settled)
+                        b, fl, cr, hl, cl = scan(qmp, tag)
+                        booted = booted or b
+                        all_failures.update(fl); all_crashes.update(cr); all_health.update(hl); all_clues.update(cl)
         finally:
             if proc.poll() is None: qmp.cmd("quit")
             proc.wait(timeout=60)
@@ -1478,8 +1483,10 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
       };
       const kinds = sequence.split(" ");
       if (kinds.includes("android") && !compose) throw new FleetError("INVALID_ARGUMENT", "an android boot needs targetFiles, targetSha256, vbmeta and vbmetaSha256");
+      const settle = params.settle === undefined ? 30 : Number(need(params.settle, /^\d{1,3}$/, "param settle"));
+      if (settle < 1 || settle > 300) throw new FleetError("INVALID_ARGUMENT", "param settle (1..300)");
       const result = ctx.runner(HOSTED_PROGRAM, hostedInput(runId, VM_STEP, "root",
-        { raw, cert, scratch, sequence, label, efi, swapEfi, compose, secs: Number(need(params.secs ?? "420", /^\d{2,4}$/, "param secs")) }), 6 * 3600_000);
+        { raw, cert, scratch, sequence, label, efi, swapEfi, compose, secs: Number(need(params.secs ?? "420", /^\d{2,4}$/, "param secs")), settle }), 6 * 3600_000);
       const output = String(result.output ?? "");
       const boots = splitVmBoots(output);
       for (const boot of boots.filter((b) => b.bootKind !== "swap")) {
