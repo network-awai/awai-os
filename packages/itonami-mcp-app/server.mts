@@ -17,6 +17,7 @@ const here = import.meta.dirname;
 import { bindOperations, projectApplications } from "../../apps/itonami/operations/owner/core.mts";
 import {call as libraryCall} from "../../apps/itonami/operations/itonami.mts";
 import { catalog,workspaceModules } from "../../apps/itonami/operations/owner/mcp.mts";
+import { classifyAppDataSource } from "./device-bridge.mts";
 projectApplications(catalog);
 const reg = JSON.parse(readFileSync(resolve(here, "apps.json"), "utf8"));
 const MIME = "text/html;profile=mcp-app";
@@ -79,10 +80,11 @@ async function handle(m: any): Promise<any> {
       const t = findTool(m.params?.name);
       if (!t) throw Object.assign(new Error(`unknown tool ${m.params?.name}`), { code: -32602 });
       const args = m.params?.arguments ?? {};
+      const bridgeMeta = { awai: { dataSource: classifyAppDataSource(t.mod.app.appId).dataSource } };
       if ((!t.o.readOnly || t.o.requiresConsent) && !(await consent(t.mod, t.o, args)))
-        return { isError: true, structuredContent: { code: "consent-declined" }, content: [{ type: "text", text: clientElicits ? "ユーザーが許可しなかったので、何も変えていません。" : "この host は確認を出せないので、書き込みはしません。" }] };
-      try { const r = await t.mod.call(t.o.name, args); return { content: [{ type: "text", text: r.text }], structuredContent: r.structured }; }
-      catch (e: any) { return { isError: true, content: [{ type: "text", text: String(e.message) }], ...(e.code ? { structuredContent: { code: e.code } } : {}) }; }
+        return { isError: true, structuredContent: { code: "consent-declined" }, _meta: bridgeMeta, content: [{ type: "text", text: clientElicits ? "ユーザーが許可しなかったので、何も変えていません。" : "この host は確認を出せないので、書き込みはしません。" }] };
+      try { const r = await t.mod.call(t.o.name, args); return { content: [{ type: "text", text: r.text }], structuredContent: r.structured, _meta: bridgeMeta }; }
+      catch (e: any) { return { isError: true, _meta: bridgeMeta, content: [{ type: "text", text: String(e.message) }], ...(e.code ? { structuredContent: { code: e.code } } : {}) }; }
     }
     case "resources/list":
       return { resources: apps.flatMap(({ mod }) => mod.screens.map((s) => ({ uri: uri(mod, s.id), name: `${mod.app.appId}/${s.id}`, title: s.title, mimeType: MIME }))) };
