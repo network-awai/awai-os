@@ -1,10 +1,10 @@
 {
   "schema": "itonami.owner.v1",
   "repository": "cloud-itonami/itonami",
-  "tree": "eb8efed0402c27e5d3e639bd05186bc3c759c38a",
+  "tree": "12981574feda734136bdf0d8826201831491521e",
   "packageId": "network.itonami.app",
   "files": {
-    "catalog.json": "96d9bc8cfa2e13f6a01a8f13b9b9c289e2a4f8fac7cf0a1f862d73d28c70fbc2",
+    "catalog.json": "33021fec8277fc9bc2d12d2551624cb0d78616d1f96569df9988eb42a95ddb14",
     "core.mts": "761f4e74273495e330eb4a6e97b4176fc140c7f9077c457e9d177202bad186c2",
     "domains.lock.json": "766ff1c0bf27112f40f4312e0dde4c9c03876b5324e2e7bab2dd4fca10b43ab5",
     "domains.mts": "13f2ed0795179ac0dfa3ecaa8bbf664153b2a18fd36b78c34cf15472afc9bec0",
