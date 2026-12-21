@@ -55,7 +55,7 @@ function writeEnvelope(data: unknown, expectedRevision: number): Envelope {
   if (cur.revision !== expectedRevision) throw Object.assign(new Error("state-conflict"), { code: "state-conflict" });
   const next: Envelope = { schema: HOST, revision: expectedRevision + 1, data };
   const p = statePath(); mkdirSync(dirname(p), { recursive: true });
-  writeFileSync(p + String.fromCharCode(10) + ".tmp", JSON.stringify(next) + String.fromCharCode(10)); renameSync(p + String.fromCharCode(10) + ".tmp", p);
+  writeFileSync(p + ".tmp", JSON.stringify(next) + "\n"); renameSync(p + ".tmp", p);
   return next;
 }
 
@@ -114,17 +114,17 @@ function syncPilotToRecords(data: any, records: Record<string, Json[]>): Record<
 }
 function titles(d: any) { return (d?.events ?? []).map((e: any) => e.title); }
 const consentCopy: Record<string, string> = {};
-for (const op of descriptor.operations) if (!op.readOnly) consentCopy[op.name] = "Yotei の「" + op.title + String.fromCharCode(10) + "」を実行します。この端末の予定だけが変わります。";
+for (const op of descriptor.operations) if (!op.readOnly) consentCopy[op.name] = "Yotei の「" + op.title + "」を実行します。この端末の予定だけが変わります。";
 export const operations = [
   ...descriptor.operations.map((op: any) => {
     if (op.name === "list_events") return { ...op, title: "予定を見る" };
-    if (op.name === "add_event") return { ...op, title: "予定を足す", input: { type: "object", additionalProperties: false, required: ["title", "at"], properties: { title: { type: "string", minLength: 1, maxLength: 160 }, at: { type: "string", description: "Start, ISO 8601 with offset, e.g. 2026-12-11T10:00:00+09:00" } } }, consent: (a: any) => "Yotei に予定「" + a.title + String.fromCharCode(10) + "」（" + a.at + String.fromCharCode(10) + "）を足します。この端末の予定だけが変わります。" };
-    if (op.name === "delete_event") return { ...op, title: "予定を消す", input: { type: "object", additionalProperties: false, required: ["id"], properties: { id: { type: "string", minLength: 1, maxLength: 80 } } }, consent: (a: any) => { const e = effectivePilot().events.find((x: any) => x.id === a.id); return "Yotei の予定「" + (e?.title ?? a.id) + String.fromCharCode(10) + "」を消します。元に戻せません。"; } };
+    if (op.name === "add_event") return { ...op, title: "予定を足す", input: { type: "object", additionalProperties: false, required: ["title", "at"], properties: { title: { type: "string", minLength: 1, maxLength: 160 }, at: { type: "string", description: "Start, ISO 8601 with offset, e.g. 2026-12-11T10:00:00+09:00" } } }, consent: (a: any) => "Yotei に予定「" + a.title + "」（" + a.at + "）を足します。この端末の予定だけが変わります。" };
+    if (op.name === "delete_event") return { ...op, title: "予定を消す", input: { type: "object", additionalProperties: false, required: ["id"], properties: { id: { type: "string", minLength: 1, maxLength: 80 } } }, consent: (a: any) => { const e = effectivePilot().events.find((x: any) => x.id === a.id); return "Yotei の予定「" + (e?.title ?? a.id) + "」を消します。元に戻せません。"; } };
     return { ...op, ...(!op.readOnly ? { consent: (_a: Json) => consentCopy[op.name] } : {}) };
   }),
   ...descriptor.screenTools.map((op: any) => ({
     ...op,
-    ...(op.name === "put_state" ? { consent: (a: any) => { const before = titles(pilotState()); const after = titles(a.data); const added = after.filter((t: string) => !before.includes(t)); const removed = before.filter((t: string) => !after.includes(t)); const parts = [added.length ? "足す: " + added.join("、") : "", removed.length ? "消す（元に戻せません）: " + removed.join("、") : ""].filter(Boolean); return "Yotei の予定を保存します。" + (parts.length ? parts.join(" / ") : "内容の変更") + String.fromCharCode(10) + "。この端末の予定だけが変わります。"; } } : {}),
+    ...(op.name === "put_state" ? { consent: (a: any) => { const before = titles(pilotState()); const after = titles(a.data); const added = after.filter((t: string) => !before.includes(t)); const removed = before.filter((t: string) => !after.includes(t)); const parts = [added.length ? "足す: " + added.join("、") : "", removed.length ? "消す（元に戻せません）: " + removed.join("、") : ""].filter(Boolean); return "Yotei の予定を保存します。" + (parts.length ? parts.join(" / ") : "内容の変更") + "。この端末の予定だけが変わります。"; } } : {}),
   })),
 ];
 export const catalog = Object.freeze({ packageId: app.appId, objects: Object.freeze([...descriptor.catalog.objects]), actions: Object.freeze([...descriptor.catalog.actions]), functions: Object.freeze([...descriptor.catalog.functions]) });
@@ -188,20 +188,20 @@ export function call(name: string, args: Json = {}) {
     const data = decode((args as any).data);
     const records = syncPilotToRecords(data, osdkRecords());
     const next = writeEnvelope({ schema: data.schema, events: data.events, osdkRecords: records }, Number((args as any).expectedRevision));
-    return { text: "保存しました（" + data.events.length + String.fromCharCode(10) + " 件）", structured: next };
+    return { text: "保存しました（" + data.events.length + " 件）", structured: next };
   }
   const op: any = operations.find((o: any) => o.name === name);
   if (!op) throw new Error("unknown operation " + name);
   if (op.sourceKind === "object") {
-    if (name === "list_events") { const events = effectivePilot().events; return { text: events.length + String.fromCharCode(10) + " 件", structured: { events } }; }
+    if (name === "list_events") { const events = effectivePilot().events; return { text: events.length + " 件", structured: { events } }; }
     const r = applyOperation(name, args);
     if (!r.ok) throw Object.assign(new Error(String((r as any).code)), { code: (r as any).code });
-    return { text: op.sourceApiName + String.fromCharCode(10) + ": " + r.records.length + String.fromCharCode(10) + " 件", structured: { objectType: op.sourceApiName, count: r.records.length, items: r.records, [op.sourceApiName]: r.records } };
+    return { text: op.sourceApiName + ": " + r.records.length + " 件", structured: { objectType: op.sourceApiName, count: r.records.length, items: r.records, [op.sourceApiName]: r.records } };
   }
   if (op.sourceKind === "function") {
     const r = applyOperation(name, args);
     if (!r.ok) throw Object.assign(new Error(String((r as any).code)), { code: (r as any).code });
-    return { text: op.sourceApiName + String.fromCharCode(10) + ": " + r.records.length + String.fromCharCode(10) + " 件", structured: { function: op.sourceApiName, result: r.records } };
+    return { text: op.sourceApiName + ": " + r.records.length + " 件", structured: { function: op.sourceApiName, result: r.records } };
   }
   if (name === "add_event") {
     const r = applyOperation(name, args, { consent: true });
@@ -221,7 +221,7 @@ export function call(name: string, args: Json = {}) {
   const r = applyOperation(name, args, { consent: true });
   if (!r.ok) throw Object.assign(new Error(String((r as any).code)), { code: (r as any).code });
   if ((r as any).store) persistStore((r as any).store);
-  return { text: op.sourceApiName + String.fromCharCode(10) + " を実行しました", structured: { action: op.sourceApiName, result: r } };
+  return { text: op.sourceApiName + " を実行しました", structured: { action: op.sourceApiName, result: r } };
 }
-if (import.meta.url === "file://" + process.argv[1]) process.stdout.write(JSON.stringify(protocolEvidence(), null, 2) + String.fromCharCode(10));
+if (import.meta.url === "file://" + process.argv[1]) process.stdout.write(JSON.stringify(protocolEvidence(), null, 2) + "\n");
 
