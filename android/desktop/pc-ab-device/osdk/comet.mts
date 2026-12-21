@@ -118,8 +118,13 @@ function launchWarm(file: string): string {
   return launch([file, "1"], 90_000, "warm-snapshot");
 }
 
-/** GL encodes H.264 at the target's native resolution, so the JPEG snapshot fails with this (kvm_pilot #107). */
-export const H264_SNAPSHOT_ERROR = /SnapshotFormatError|non-JPEG/;
+/**
+ * Errors where kvmd's JPEG snapshot endpoint cannot return a JPEG directly and read-only `h264-snapshot` should be tried:
+ * - GL encodes H.264 at the target's native resolution (kvm_pilot #107: SnapshotFormatError / non-JPEG);
+ * - GL-RMQ1's RV1126-H264 encoder returns HTTP 503 UnavailableError on `/api/streamer/snapshot` while an H.264/WebRTC
+ *   client holds the stream. If HDMI truly has no signal, `h264-snapshot` also fails closed and both errors are reported.
+ */
+export const H264_SNAPSHOT_ERROR = /SnapshotFormatError|non-JPEG|UnavailableError|HTTP 503/;
 
 /**
  * The launcher's read-only `h264-snapshot` mode: kvmd's media WebSocket (H.264) read from the first key frame with

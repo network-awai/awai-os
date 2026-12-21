@@ -53,13 +53,13 @@ export const HUMAN_STEP_SIGNALS = ["dhcp-lease", "fleet-server-event", "adb-mdns
 export type HumanStepSignal = (typeof HUMAN_STEP_SIGNALS)[number];
 export const DEVICE_ACTION_NAMES = [
   "arm-pxe-relocate", "disarm-pxe", "reboot-device", "relocate-userdata", "readback-device", "trigger-ota-check", "adb-connect",
-  "comet-wake", "comet-key", "comet-type", "adb-key", "adb-type", "unlock-device", "enable-wireless-debugging",
+  "comet-wake", "comet-key", "comet-type", "adb-key", "adb-type", "unlock-device", "enable-wireless-debugging", "adb-pair-from-comet",
   "updater-install", "updater-reboot", "verify-agent-access-pairing", "verify-agent-access-lease-window", "install-updater-apk", "uninstall-updater-update",
 ] as const;
 export type DeviceActionName = (typeof DEVICE_ACTION_NAMES)[number];
 export const DEVICE_FUNCTION_NAMES = [
   "device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns",
-  "updater-jobs", "updater-ui", "boot-reports", "agent-access-state", "screen-nav-state",
+  "updater-jobs", "updater-ui", "boot-reports", "agent-access-state", "agent-access-diagnostics", "screen-nav-state",
 ] as const;
 
 /**
@@ -107,6 +107,7 @@ export type ActionParams = {
   procedure?: string; keys?: string; text?: string; credentialRef?: string; parentRunId?: string; via?: "adb" | "comet"; expectBytes?: number;
   apk?: string; apkSha256?: string; expectedCertSha256?: string; ledgerPath?: string;
   allowLeaseWindow?: boolean; approvalRef?: string; stopAfterVerify?: boolean;
+  triggerKey?: string;
 };
 
 type Spec = {
@@ -120,7 +121,7 @@ type Spec = {
   fleetKind?: "arm-pxe-relocate" | "disarm-pxe";
   plan?: (f: DeviceFacts, runId: string) => HumanStep[];
   /** Comet Q HID action: no adb readback needed; target, procedure and allowlist checked instead. */
-  comet?: "wake" | "key" | "type" | "procedure";
+  comet?: "wake" | "key" | "type" | "procedure" | "pair";
   /** adb input action: allowlisted keycodes or a credential reference under a named procedure. */
   adb?: "key" | "type";
 };
@@ -198,6 +199,8 @@ export const DEVICE_ACTIONS: Record<DeviceActionName, Spec> = {
   "adb-type": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "any", otaWindow: "any", adb: "type" },
   "unlock-device": { effect: "state-changing", needs: ["wifi-adb", "wired-adb", "comet-hid"], removes: [], updateEngine: "any", otaWindow: "any", comet: "procedure" },
   "enable-wireless-debugging": { effect: "state-changing", needs: ["comet-hid"], removes: [], updateEngine: "any", otaWindow: "any", comet: "procedure" },
+  // Ephemeral ADR-0093-safe pairing via Comet Q H.264 snapshot + macOS Vision OCR + stdin-only `adb pair` (AWAI-4349).
+  "adb-pair-from-comet": { effect: "state-changing", needs: ["comet-hid"], removes: [], updateEngine: "any", otaWindow: "any", comet: "pair" },
   // The Updater's own screen: check, Download/Install on the single offer, OK, then its Reboot button (AWAI-4332).
   "updater-install": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: ["wifi-adb"], updateEngine: "idle", otaWindow: "open", plan: wirelessDebuggingPlan },
   // Taps the Updater's own Reboot button only once the screen explicitly reports pending reboot with enabled Reboot.
@@ -313,6 +316,12 @@ function cometProblems(action: string, spec: Spec, f: DeviceFacts, p: ActionPara
       if (p.text !== undefined) out.push("text-and-credential");
     } else if (!textAllowed(procedure, p.text ?? "")) out.push("text-not-allowed");
   }
+  if (spec.comet === "pair") {
+    if (procedure !== "enable-wireless-debugging") out.push(`procedure-not-allowed:${procedure}`);
+    if (p.triggerKey !== undefined && p.triggerKey !== "Enter" && p.triggerKey !== "Space") {
+      out.push(`trigger-key-not-allowed:${p.triggerKey}`);
+    }
+  }
   return out;
 }
 
@@ -372,6 +381,9 @@ export function validateAction(
     }
   } else if (params.allowLeaseWindow !== undefined || params.approvalRef !== undefined || params.stopAfterVerify !== undefined) {
     reasons.push("lease-window-params-not-allowed");
+  }
+  if (params.triggerKey !== undefined && action !== "adb-pair-from-comet") {
+    reasons.push("trigger-key-not-allowed");
   }
   if (spec.updateEngine === "idle" && f.updateEngineStatus !== "UPDATE_STATUS_IDLE") reasons.push(`update-engine-not-idle:${f.updateEngineStatus}`);
   if (spec.updateEngine === "idle-or-need-reboot" && !["UPDATE_STATUS_IDLE", "UPDATE_STATUS_UPDATED_NEED_REBOOT"].includes(f.updateEngineStatus)) {
@@ -482,6 +494,14 @@ export type DevicePort = {
   uninstallUpdaterUpdate(endpoint: string): { ok: boolean; exitCode?: number; detail: string };
   /** Read-only ADR-0093-safe ScreenNavigationService binding, hierarchy counts/packages, and permission audit (AWAI-4477). */
   screenNavState(endpoint: string): ScreenNavState;
+  /** Pair with a device via `adb pair <endpoint>` reading the 6-digit code from stdin only (ADR-0093). */
+  adbPair(endpoint: string, code: string): { ok: boolean; detail: string };
+  /** Read-only redacted logcat diagnostics for AwaiAgentAccess / AdbDebuggingManager (ADR-0093). */
+  agentAccessDiagnostics(endpoint: string): AgentAccessDiagnostics;
+};
+
+export type AgentAccessDiagnostics = {
+  ok: boolean; totalLines: number; lines: string[]; detail: string; redaction: string;
 };
 
 export type LocalApkInfo = {
@@ -885,7 +905,82 @@ function resolveBuildTool(name: "aapt2" | "apksigner"): string {
   return name;
 }
 
-const adb = (args: string[], timeout = 30_000) => execFileSync("adb", args, { encoding: "utf8", timeout, maxBuffer: 64 * 1024 * 1024 });
+const adbBin = () => process.env.AWAI_ADB || "adb";
+const adb = (args: string[], timeout = 30_000) => execFileSync(adbBin(), args, { encoding: "utf8", timeout, maxBuffer: 64 * 1024 * 1024 });
+
+const PAIR_REDACTION = "ADR-0093: no pairing code, code hash, IP, port, serial or screenshot retained";
+const DIAG_REDACTION = "ADR-0093: 6-digit codes, IPv4 addresses, non-zero ports and tokens redacted";
+
+/** Redacts 6-digit codes, IPv4[:port], ports, long hex digests, and tokens from diagnostic or adb lines (ADR-0093). */
+export function redactSensitiveLogLine(line: string): string {
+  return line
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?\b/g, "[REDACTED_ADDR]")
+    .replace(/\bport([=:\s]+)([1-9]\d{3,4})\b/gi, "port$1[REDACTED_PORT]")
+    .replace(/\b\d{6}\b/g, "[REDACTED_6DIGIT]")
+    .replace(/\b[0-9a-f]{20,}\b/gi, "[REDACTED_HEX]")
+    .replace(/[A-Za-z0-9+/=_-]{32,}/g, "[REDACTED_TOKEN]");
+}
+
+/**
+ * Extracts a 6-digit pairing code and dialog flags from OCR lines in memory only (ADR-0093).
+ * Never returns raw OCR text.
+ */
+export function extractPairingCodeFromLines(lines: string[]): {
+  code?: string; hasPairingContext: boolean; hasWifiConsentDialog: boolean; lineCount: number;
+} {
+  const cleaned = lines.map((l) => l.trim()).filter(Boolean);
+  let code: string | undefined;
+  for (const l of cleaned) {
+    if (/^\d{6}$/.test(l)) { code = l; break; }
+  }
+  if (!code) {
+    for (const l of cleaned) {
+      const m = /^(\d(?:\s*\d){5})$/.exec(l);
+      if (m) { code = m[1].replace(/\s+/g, ""); break; }
+    }
+  }
+  if (!code) {
+    for (const l of cleaned) {
+      const m = /\badb\s+pair\s+\d{1,3}(?:\.\d{1,3}){3}:\d{1,5}\s+(\d{6})\b/.exec(l);
+      if (m) { code = m[1]; break; }
+    }
+  }
+  const joined = cleaned.join("\n");
+  const hasPairingContext = /Pairing code|ペア設定コード|Wi-Fi pairing code|adb pair|ペア設定/i.test(joined);
+  const hasWifiConsentDialog = /Allow wireless debugging|このネットワークでワイヤレス|常に許可/i.test(joined);
+  return { ...(code ? { code } : {}), hasPairingContext, hasWifiConsentDialog, lineCount: cleaned.length };
+}
+
+const VISION_OCR_SWIFT = String.raw`
+import Foundation
+import Vision
+import ImageIO
+let path = CommandLine.arguments[1]
+let url = URL(fileURLWithPath: path)
+guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+      let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
+  fputs("vision:image-unreadable\n", stderr)
+  exit(2)
+}
+let req = VNRecognizeTextRequest()
+req.recognitionLevel = .accurate
+req.recognitionLanguages = ["ja-JP", "en-US"]
+req.usesLanguageCorrection = false
+try VNImageRequestHandler(cgImage: cg, options: [:]).perform([req])
+for obs in req.results ?? [] {
+  if let s = obs.topCandidates(1).first?.string { print(s) }
+}
+`;
+
+function recognizeTextWithVision(filePath: string): string[] {
+  const out = execFileSync("/usr/bin/swift", ["-e", VISION_OCR_SWIFT, filePath], {
+    encoding: "utf8",
+    timeout: 30_000,
+    maxBuffer: 4 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  return out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+}
 
 export type WindowState = { ok: boolean; keyguardShowing: boolean | "unknown"; screenOn: boolean | "unknown"; detail: string };
 
@@ -1649,6 +1744,49 @@ export const adbPort: DevicePort = {
       detail: `bound=${accessibility.serviceBound} caps=${accessibility.capabilities ?? "unknown"} hierarchy=${hierarchy.hierarchyAvailable} nodes=${hierarchy.nodeCount} redacted=${hierarchy.sensitiveScreenRedacted} itonamiMic=${itonami.recordAudioAppOpMode ?? "unknown"} aaOverlay=${agentAccess.systemAlertWindowAppOpMode ?? "unknown"}`,
     };
   },
+  adbPair(endpoint, code) {
+    if (!isValidIpv4Port(endpoint) || !/^\d{6}$/.test(code)) {
+      return { ok: false, detail: "invalid-endpoint-or-code-shape" };
+    }
+    try {
+      const out = execFileSync(adbBin(), ["pair", endpoint], {
+        input: `${code}\n`,
+        encoding: "utf8",
+        timeout: 30_000,
+        maxBuffer: 1024 * 1024,
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      const safe = redactSensitiveLogLine(out.replaceAll(code, "[REDACTED_6DIGIT]")).trim().slice(0, 200);
+      return { ok: /Successfully paired/i.test(out), detail: safe || "pair-no-output" };
+    } catch (e) {
+      const err = e as { stdout?: string; stderr?: string; message?: string };
+      const raw = `${err.stdout ?? ""} ${err.stderr ?? ""} ${err.message ?? ""}`.replaceAll(code, "[REDACTED_6DIGIT]");
+      return { ok: false, detail: `adb-pair-failed:${redactSensitiveLogLine(raw).trim().slice(0, 200)}` };
+    }
+  },
+  agentAccessDiagnostics(endpoint) {
+    if (!RE.endpoint.test(endpoint)) {
+      return { ok: false, totalLines: 0, lines: [], detail: "endpoint", redaction: DIAG_REDACTION };
+    }
+    try {
+      const raw = adb([
+        "-s", endpoint, "logcat", "-d", "-t", "500", "-s",
+        "AwaiAgentAccess:*", "AwaiAgentLease:*", "AdbDebuggingManager:*", "AdbService:*", "AndroidRuntime:E",
+      ], 30_000);
+      const allLines = raw.split(/\r?\n/).map((l) => l.trimEnd()).filter(Boolean).map(redactSensitiveLogLine);
+      const lines = allLines.slice(-120);
+      return {
+        ok: true,
+        totalLines: allLines.length,
+        lines,
+        detail: `redacted lines=${lines.length}/${allLines.length}`,
+        redaction: DIAG_REDACTION,
+      };
+    } catch (e) {
+      const msg = redactSensitiveLogLine(String((e as Error).message || "")).slice(0, 200);
+      return { ok: false, totalLines: 0, lines: [], detail: `diagnostics-failed:${msg}`, redaction: DIAG_REDACTION };
+    }
+  },
 };
 
 /** The wifi-adb endpoint adb mDNS advertises for this device (serial compared by sha256 only). */
@@ -1697,6 +1835,8 @@ export type DeviceOpsContext = {
   sleep?: (ms: number) => void;
   /** Optional file reader for signing-ledger checks (tests inject an in-memory buffer). */
   readFile?: (filePath: string) => Buffer;
+  /** Optional OCR callback for `adb-pair-from-comet` (defaults to macOS Vision OCR; tests pass a fake). */
+  ocrLines?: (filePath: string) => string[];
 };
 
 type UpdaterPreflight = { reasons: string[]; bound?: Record<string, unknown>; local?: LocalApkInfo; installed?: InstalledUpdaterInfo; ledgerLine?: number };
@@ -1856,6 +1996,8 @@ async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: Devic
       return unlockDevice(ctx, f, runId, approvalRef, params);
     case "enable-wireless-debugging":
       return enableWirelessDebugging(ctx, f, runId, approvalRef);
+    case "adb-pair-from-comet":
+      return adbPairFromComet(ctx, f, params);
     case "arm-pxe-relocate":
     case "relocate-userdata":
     case "disarm-pxe": {
@@ -2172,6 +2314,135 @@ async function enableWirelessDebugging(ctx: DeviceOpsContext, f: DeviceFacts, ru
   }
   const w = await child(ctx, runId, 1, "comet-wake", f.deviceId, { procedure: "enable-wireless-debugging" }, approvalRef);
   return { ok: false, summary: "adb mDNS does not list the device: navigate Settings > System > Developer options > Wireless debugging with comet-key (procedure enable-wireless-debugging), then run again", evidence: { mdns: false, wake: w.runId } };
+}
+
+/**
+ * adb-pair-from-comet (AWAI-4349): captures ephemeral H.264/Comet frames into a temp directory deleted in `finally`,
+ * extracts any 6-digit pairing code in memory only via Vision OCR, pairs via stdin-only `adb pair`, and records zero
+ * literal codes, code hashes, IPs, ports, serials or screenshots (ADR-0093).
+ */
+async function adbPairFromComet(ctx: DeviceOpsContext, f: DeviceFacts, params: ActionParams, limits = { polls: 10, pollMs: 2000, triggerSettleMs: 2500, connectPolls: 5, connectPollMs: 1000 }) {
+  const comet = cometOf(ctx);
+  const info = comet.info();
+  if (!info.reachable || !info.hidOnline || !info.keyboardOnline) {
+    return {
+      ok: false,
+      summary: `adb-pair-from-comet: comet not ready (${info.detail})`,
+      evidence: { schema: "awai.adb-pair-from-comet.v1", paired: false, hid: info.detail, redaction: PAIR_REDACTION },
+    };
+  }
+  const sleep = ctx.sleep ?? sleepSync;
+  const ocr = ctx.ocrLines ?? recognizeTextWithVision;
+  const tmpDir = mkdtempSync(path.join(tmpdir(), "awai-comet-pair-"));
+  try {
+    const before = trySnap(comet, path.join(tmpDir, "before.jpg"));
+    if (!before.sha256) {
+      return {
+        ok: false,
+        summary: `adb-pair-from-comet: no live frame before trigger; nothing sent (${before.error ?? "no frame"})`,
+        evidence: { schema: "awai.adb-pair-from-comet.v1", paired: false, beforeFrameAvailable: false, redaction: PAIR_REDACTION },
+      };
+    }
+    if (params.triggerKey) {
+      comet.key(params.triggerKey);
+      sleep(limits.triggerSettleMs);
+    }
+    const snapPath = path.join(tmpDir, "pair.jpg");
+    let pairFailures = 0;
+    let lastDetail = "";
+    let lastMdnsPairingFound = false;
+    let lastCodeFound = false;
+    let lastHasPairingContext = false;
+    for (let i = 0; i < limits.polls; i += 1) {
+      const pairEp = mdnsPairingEndpoint(ctx.port.mdnsServices(), f.serialSha256);
+      lastMdnsPairingFound = Boolean(pairEp);
+      const snap = trySnap(comet, snapPath);
+      if (snap.sha256) {
+        let lines: string[] = [];
+        try { lines = ocr(snapPath); } catch (e) { lastDetail = redactSensitiveLogLine(String((e as Error).message || "ocr-failed")).slice(0, 120); }
+        const parsed = extractPairingCodeFromLines(lines);
+        lastCodeFound = Boolean(parsed.code);
+        lastHasPairingContext = parsed.hasPairingContext;
+        if (parsed.hasWifiConsentDialog && !parsed.code) {
+          return {
+            ok: false,
+            summary: "adb-pair-from-comet: wifi consent dialog shown; allow network first",
+            evidence: {
+              schema: "awai.adb-pair-from-comet.v1",
+              wifiConsentDialogShown: true,
+              mdnsPairingFound: lastMdnsPairingFound,
+              codeFound: false,
+              paired: false,
+              attempts: i + 1,
+              redaction: PAIR_REDACTION,
+            },
+          };
+        }
+        if (pairEp && parsed.code) {
+          const res = ctx.port.adbPair(pairEp, parsed.code);
+          lastDetail = res.detail;
+          if (res.ok) {
+            let mdnsConnectSeen = false;
+            for (let c = 0; c < limits.connectPolls; c += 1) {
+              if (mdnsSeesDevice(ctx.port.mdnsServices(), f.serialSha256)) { mdnsConnectSeen = true; break; }
+              if (c + 1 < limits.connectPolls) sleep(limits.connectPollMs);
+            }
+            return {
+              ok: true,
+              summary: `adb-pair-from-comet: paired=true digitCount=6 mdnsPairingFound=true mdnsConnectSeen=${mdnsConnectSeen} attempts=${i + 1}`,
+              evidence: {
+                schema: "awai.adb-pair-from-comet.v1",
+                paired: true,
+                digitCount: 6,
+                mdnsPairingFound: true,
+                mdnsConnectSeen,
+                attempts: i + 1,
+                redaction: PAIR_REDACTION,
+              },
+            };
+          }
+          pairFailures += 1;
+          if (pairFailures >= 2) {
+            return {
+              ok: false,
+              summary: `adb-pair-from-comet: pair failed (${res.detail})`,
+              evidence: {
+                schema: "awai.adb-pair-from-comet.v1",
+                paired: false,
+                digitCount: 6,
+                mdnsPairingFound: true,
+                codeFound: true,
+                attempts: i + 1,
+                pairFailures,
+                detail: res.detail,
+                redaction: PAIR_REDACTION,
+              },
+            };
+          }
+        }
+      } else {
+        lastDetail = snap.error ?? "no-frame";
+      }
+      if (i + 1 < limits.polls) sleep(limits.pollMs);
+    }
+    return {
+      ok: false,
+      summary: `adb-pair-from-comet: timeout (mdnsPairingFound=${lastMdnsPairingFound} codeFound=${lastCodeFound} pairingContext=${lastHasPairingContext})`,
+      evidence: {
+        schema: "awai.adb-pair-from-comet.v1",
+        paired: false,
+        mdnsPairingFound: lastMdnsPairingFound,
+        codeFound: lastCodeFound,
+        hasPairingContext: lastHasPairingContext,
+        attempts: limits.polls,
+        pairFailures,
+        ...(lastDetail ? { detail: redactSensitiveLogLine(lastDetail).slice(0, 200) } : {}),
+        redaction: PAIR_REDACTION,
+      },
+    };
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
 }
 
 /** "アップデートのサイズ: 1.3 GB" matches `bytes` within the shown precision (formatShortFileSize, SI units). */
@@ -2966,6 +3237,7 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
       if (flags["allow-lease-window"] !== undefined) params.allowLeaseWindow = flags["allow-lease-window"] === "true";
       if (flags.approval !== undefined) params.approvalRef = flags.approval;
       if (flags["stop-after-verify"] !== undefined) params.stopAfterVerify = flags["stop-after-verify"] === "true";
+      if (flags["trigger-key"] !== undefined) params.triggerKey = flags["trigger-key"];
       return validate(ctx, id(flags.action, "--action"), id(flags.device, "--device"), { issueKey: flags.issue, runId: flags.run, params });
     }
     case "execute": return execute(ctx, id(flags.run, "--run"), String(flags.receipt ?? ""), String(flags.approval ?? ""));
@@ -2999,6 +3271,10 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
       if (name === "agent-access-state") {
         const f = factsOf(writer, deviceId);
         return ctx.port.agentAccessState(endpointOf(f, ["wired-adb", "wifi-adb"]), f.serialSha256);
+      }
+      if (name === "agent-access-diagnostics") {
+        const f = factsOf(writer, deviceId);
+        return ctx.port.agentAccessDiagnostics(endpointOf(f, ["wired-adb", "wifi-adb"]));
       }
       if (name === "screen-nav-state") {
         const f = factsOf(writer, deviceId);
