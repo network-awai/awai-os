@@ -71,6 +71,12 @@ class HappyPath(Base):
         self.assertEqual(state["state"], "done")
         self.assertEqual(state["partitions"], 13)
 
+    def test_protected_v3_includes_boot_state(self):
+        self.w.make_media(vbmeta=True, boot_state=True)
+        state = self.w.run(self.w.request())
+        self.assertEqual(state["state"], "done", state)
+        self.assertEqual(state["partitions"], 14)
+
     def test_state_files_are_private(self):
         self.w.run(self.w.request())
         self.assertEqual(os.stat(self.w.work).st_mode & 0o777, 0o700)

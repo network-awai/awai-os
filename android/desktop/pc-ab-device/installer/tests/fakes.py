@@ -61,11 +61,13 @@ class World:
         os.environ["FAKE_WORLD"] = str(self.world_file)
         self.host = FakeHost(self.dev)
 
-    def make_media(self, vbmeta=False):
+    def make_media(self, vbmeta=False, boot_state=False):
         names = SOURCE_PARTS + (["vbmeta_a", "vbmeta_b"] if vbmeta else [])
+        if boot_state:
+            names.append('awai_boot_state')
         parts, cur = [], 2048
         for i, n in enumerate(names, 1):
-            parts.append({"number": i, "start": cur, "end": cur + 7, "type": "8300", "name": n})
+            parts.append({"number": i, "start": cur, "end": cur + (2047 if n == "awai_boot_state" else 7), "type": "8300", "name": n})
             cur += 2048
         raw = bytearray(os.urandom(cur * SECTOR))
         head = b"FAKEGPT" + json.dumps({"parts": parts, "guids": {}}).encode()
