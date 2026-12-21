@@ -57,7 +57,6 @@ export function holdReason(w: Worktree, keep: string[]): string | undefined {
   if (!ORGS.includes(org)) return "所有していない組織のリポジトリ";
   if (name === "hikari-baito-ludo") return "一括処理の対象外のリポジトリ";
   const zone = placement.classifyPlacement("mac", w.path, "worktree").zoneId;
-  if (zone === "mac/external") return "外付けディスク（Decision #511 で読み取りのみ）";
   if (zone === "mac/orca-legacy" || w.path.startsWith(join(HOME, "orca") + "/")) return "Orca が管理している";
   if (w.broken) return "Git の情報が壊れている";
   if (w.locked) return "ロック中";
@@ -65,6 +64,10 @@ export function holdReason(w: Worktree, keep: string[]): string | undefined {
   if (w.busy) return "使用中のプロセスがある";
   if (w.idleHours < IDLE_HOURS) return `${IDLE_HOURS} 時間以内に使われた`;
   if (w.prs === null && w.branch) return "PR の状態を確認できない";
+  // Decision #511 updated 2026-12-20: completed (clean, no ignored files, no keys) + shipped (merged or pushed)
+  // worktrees on external disks are eligible for automatic cleanup; incomplete ones stay held so they never
+  // trigger cross-volume evidence moves or external-zone ship actions.
+  if (zone === "mac/external" && !(shipped(w) && w.dirty === 0 && w.ignored.length === 0)) return "外付けディスク（完了・push 済み以外は保持）";
 }
 /** The rule: clean, and HEAD is a merged PR's head or already in the default branch. */
 export const merged = (w: Worktree) => w.ancestor || (w.prs ?? []).some((p) => p.state === "MERGED" && p.headRefOid === w.head) && !(w.prs ?? []).some((p) => p.state === "OPEN");

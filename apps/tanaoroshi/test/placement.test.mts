@@ -20,7 +20,7 @@ test("zones: Mac task worktrees, checkouts, evidence, workspaces, the Orca legac
   assert.deepEqual(at("mac", `${H}/github/workspaces/codex/fix`, "worktree"), ["mac/workspace", "migrate"]);
   assert.deepEqual(at("mac", `${H}/orca/workspaces/awai-os/folder-worktree-ontology`, "worktree"), ["mac/orca-legacy", "migrate"]);
   assert.deepEqual(at("mac", `${H}/github/network-awai/awai-os/.claude/worktrees/x`, "worktree"), ["mac/canonical-checkout", "migrate"]);
-  assert.deepEqual(at("mac", "/Volumes/Extreme SSD/github/wt/x", "worktree"), ["mac/external", "protected"]);
+  assert.deepEqual(at("mac", "/Volumes/Extreme SSD/github/wt/x", "worktree"), ["mac/external", "migrate"]);
   assert.deepEqual(at("mac", `${H}/scratch-task`, "worktree"), ["mac/misplaced", "migrate"]);
   // Lab LAN Mac minis: the same rules under their own host id
   assert.deepEqual(at("mini-03", "/Users/node/github/wt/codex/t", "worktree"), ["mac/task-worktree", "ok"]);
@@ -126,7 +126,18 @@ test("finishWorktree refuses dirty, unpushed, running and key-holding worktrees,
   assert.deepEqual(verdict({ ignored: ["out/x"] }), ["ignored-files"]);
   assert.deepEqual(verdict({ idleHours: 1 }), ["held: 6 時間以内に使われた"]);
   assert.deepEqual(verdict({ path: `${H}/orca/workspaces/awai-os/t` }), ["held: Orca が管理している"]);
-  assert.deepEqual(verdict({ path: "/Volumes/Extreme SSD/wt/t" }), ["held: 外付けディスク（Decision #511 で読み取りのみ）"]);
+  assert.deepEqual(verdict({ path: "/Volumes/Extreme SSD/wt/t" }), []);
+  assert.equal(removable(classifyWorktree(wt({ path: "/Volumes/Extreme SSD/wt/t" }), [])), true);
+  assert.deepEqual(verdict({ path: "/Volumes/Extreme SSD/wt/t", dirty: 1 }), ["dirty", "held: 外付けディスク（完了・push 済み以外は保持）"]);
+  assert.deepEqual(verdict({ path: "/Volumes/Extreme SSD/wt/t", unpushed: 1 }), ["unpushed", "held: 外付けディスク（完了・push 済み以外は保持）"]);
+  assert.deepEqual(verdict({ path: "/Volumes/Extreme SSD/wt/t", ignored: ["out/x"] }), ["ignored-files", "held: 外付けディスク（完了・push 済み以外は保持）"]);
+  assert.deepEqual(verdict({ path: "/Volumes/Extreme SSD/wt/t", dirty: 1, left: ["release.p12"] }), ["secret-left", "dirty", "held: 外付けディスク（完了・push 済み以外は保持）"]);
+  assert.deepEqual(verdict({ path: "/Volumes/Extreme SSD/wt/t", busy: true }), ["running-process"]);
+  assert.deepEqual(verdict({ path: "/Volumes/Extreme SSD/wt/t", idleHours: 1 }), ["held: 6 時間以内に使われた"]);
+  assert.deepEqual(verdict({ path: "/Volumes/Extreme SSD/wt/t", locked: true }), ["held: ロック中"]);
+  assert.deepEqual(verdict({ path: "/Volumes/Extreme SSD/wt/t", broken: true }), ["held: Git の情報が壊れている"]);
+  assert.deepEqual(finishVerdict(classifyWorktree(wt({ path: "/Volumes/Extreme SSD/wt/t" }), ["/Volumes/Extreme SSD/wt"])).refusals, ["held: 残す一覧に入っている"]);
+  assert.deepEqual(verdict({ path: "/Volumes/Extreme SSD/wt/t", repo: `${homedir()}/github/external/other` }), ["held: 所有していない組織のリポジトリ"]);
   for (const o of [{ dirty: 2 }, { unpushed: 1 }, { busy: true }, { left: ["id_ed25519"], dirty: 1 }]) assert.equal(removable(classifyWorktree(wt(o), [])), false);
 });
 

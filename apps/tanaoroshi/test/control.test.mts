@@ -40,8 +40,23 @@ test("only a clean worktree whose head is merged may go, when its commits are no
   assert.equal(can({ prs: [pr("MERGED")] }), true); assert.equal(can({ ancestor: true }), true);
   for (const o of [{ prs: [pr("MERGED", "other")] }, { prs: [pr("CLOSED")] }, { prs: [pr("MERGED"), pr("OPEN", "h2")] }, { prs: [pr("MERGED")], dirty: 1 }, { ancestor: true, dirty: null }, { prs: [pr("MERGED")], ignored: [".env"] },
     { ancestor: true, busy: true }, { ancestor: true, idleHours: 1 }, { ancestor: true, locked: true }, { ancestor: true, broken: true }, { ancestor: true, prs: null },
-    { ancestor: true, repo: `${homedir()}/github/someone/else` }, { ancestor: true, path: "/Volumes/X/wt" }, { ancestor: true, path: `${homedir()}/orca/workspaces/a/b` }] as Partial<Worktree>[]) assert.equal(can(o), false, JSON.stringify(o));
+    { ancestor: true, repo: `${homedir()}/github/someone/else` }, { ancestor: true, path: `${homedir()}/orca/workspaces/a/b` }] as Partial<Worktree>[]) assert.equal(can(o), false, JSON.stringify(o));
   assert.equal(removable(classify(base({ ancestor: true }), [`${homedir()}/github/wt/a`])), false, "keep list");
+});
+test("external-disk worktrees (Decision #511 update): completed+pushed/merged may go; all safety holds stay", () => {
+  const ext = (o: Partial<Worktree> = {}) => ({ path: "/Volumes/Extreme SSD/261201-development/worktrees/t", ...o });
+  assert.equal(can(ext({ unpushed: 0 })), true, "pushed clean external worktree");
+  assert.equal(can(ext({ unpushed: 1, ancestor: true })), true, "merged clean external worktree");
+  assert.equal(classify(base(ext({ unpushed: 0 })), []).stage, "remove");
+  for (const o of [
+    ext({ dirty: 1 }), ext({ dirty: null }), ext({ unpushed: 1 }), ext({ unpushed: null }),
+    ext({ ignored: ["out/x"] }), ext({ left: ["release.p12"] }), ext({ left: ["id_ed25519"] }),
+    ext({ busy: true }), ext({ idleHours: 1 }), ext({ locked: true }), ext({ broken: true }),
+    ext({ prs: null }), ext({ repo: `${homedir()}/github/someone/else` }),
+    ext({ repo: `${homedir()}/github/kotoba-lang/hikari-baito-ludo` }),
+  ] as Partial<Worktree>[]) assert.equal(can(o), false, JSON.stringify(o));
+  assert.equal(removable(classify(base(ext({ ancestor: true })), ["/Volumes/Extreme SSD/261201-development/worktrees/t"])), false, "keep list");
+  assert.equal(evidenceOnly(classify(base(ext({ ancestor: true, dirty: 1, left: [".agent-output/x.json"] })), []), 0), false, "incomplete external worktree stays held (no cross-volume moveEvidence)");
 });
 test("closed exact-head pushed prunes, dirty or unpushed closed does not", () => { assert.equal(can({ prs: [pr("CLOSED")] }), true); assert.equal(classify(base({ prs: [pr("CLOSED")] }), []).stage, "remove"); assert.equal(closedTerminal(base({ prs: [pr("CLOSED")] })), true); assert.equal(closedTerminal(base({ prs: [pr("CLOSED"), pr("OPEN", "h2")] })), false, "open PR blocks terminal"); assert.equal(closedTerminal(base({ prs: [pr("CLOSED", "other")] })), false, "exact head only"); for (const o of [{ prs: [pr("CLOSED")], dirty: 1 }, { prs: [pr("CLOSED")], unpushed: 1 }] as Partial<Worktree>[]) assert.equal(can(o), false, JSON.stringify(o)); });
 test("pushed code is shipped: a clean worktree on a pushed branch may go before its PR merges (owner 2026-12-18)", () => {
