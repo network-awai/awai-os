@@ -256,7 +256,7 @@ test("customer feed serves 1796450145 for Generic_x86_64/1796450143, 200 [] for 
   assert.equal(postResponse.headers.get("allow"), "GET, HEAD");
 });
 
-test("pilot routes remain intact for 1796450143, 1796450144, and 1796450145", async () => {
+test("pilot routes remain intact for 1796450143, 1796450144, 1796450145, and 1796450146", async () => {
   for (const incr of ["1796450143", "1796450144"]) {
     const res = await worker.fetch(new Request(`${base}Generic_x86_64/${incr}/builds.json`));
     assert.equal(res.status, 200, incr);
@@ -265,7 +265,13 @@ test("pilot routes remain intact for 1796450143, 1796450144, and 1796450145", as
     assert.equal(body.length, 1, incr);
     assert.equal(body[0].datetime, 1796450145, incr);
   }
-  const latest = await worker.fetch(new Request(`${base}Generic_x86_64/1796450145/builds.json`));
+  const offered146 = await worker.fetch(new Request(`${base}Generic_x86_64/1796450145/builds.json`));
+  assert.equal(offered146.status, 200);
+  assert.equal(offered146.headers.get("cache-control"), "no-store");
+  const offered146Body = await offered146.json();
+  assert.equal(offered146Body.length, 1);
+  assert.equal(offered146Body[0].datetime, 1796450146);
+  const latest = await worker.fetch(new Request(`${base}Generic_x86_64/1796450146/builds.json`));
   assert.equal(latest.status, 200);
   assert.equal(latest.headers.get("cache-control"), "no-store");
   assert.deepEqual(await latest.json(), []);
