@@ -9,6 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   CONTROL_PATH_KINDS, DEVICE_ACTION_NAMES, DEVICE_FUNCTION_NAMES, HUMAN_STEP_SIGNALS, RELOCATE_DONE_STEP,
+  LEGACY_OSDK_PACKAGES, parseLegacyOsdkPackageList, type LegacyOsdkPackage, type LegacyOsdkPackageInfo,
   UPDATER_CHECK_WORKER, UPDATER_PLATFORM_CERT_SHA256, computeOtaWindow, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, updaterServiceForeground, deviceState, execute, factsOf, humanNext,
   findWifiConsentAllowButton, hasAgentAccessLeaseNotification, isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAapt2Badging, parseAccessibilityBinding, parseAgentAccessPackage, parseAgentAccessUi, parseApksignerCerts, parseDfKib, parseInstalledUpdaterPackage, parseJobDurationMs, parseLeaseOverlayBar, parseLeaseOverlayDump, parsePackagePermissionAudit, parseRedactedHierarchySummary, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, redactSensitiveLogLine, extractPairingCodeFromLines, rowSource, sizeMatches, summarizeUpdaterUi, updaterInstall, updaterReboot, updaterUiStep, verifyAgentAccessLeaseWindow, verifyAgentAccessPairing, verifyUpdaterLedger, workDelayed, cli as deviceOpsCli, enrolledControllers, planControllerRevocation, ENROLLED_CONTROLLER_DANGO_WIRE, dangoControllerScopeDigest, renderControllerDangoCaveats, type AgentAccessState, type EnrolledControllerRecord, type InstalledUpdaterInfo, type LocalApkInfo, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
@@ -74,6 +75,8 @@ const port = (log: string[], mdns: string[] = []): DevicePort => ({
   updaterPackageInfo: () => ({ ok: true, installed: true, apkPath: "/system_ext/priv-app/Updater/Updater.apk", versionCode: 1, certSha256: UPDATER_PLATFORM_CERT_SHA256, isUpdatedSystemApp: false, defaultToDeviceProtectedStorage: true, detail: "fake installed updater" }),
   installUpdaterApk: (e, a) => (log.push(`install ${e} ${a}`), { ok: true, detail: "Success" }),
   uninstallUpdaterUpdate: (e) => (log.push(`uninstall-system-updates ${e}`), { ok: true, exitCode: 0, detail: "Uninstalling updates to org.lineageos.updater..." }),
+  legacyOsdkPackageInfo: (_e, pkg) => ({ ok: true, packageName: pkg, installed: false, isDataApp: false, detail: `${pkg} absent` }),
+  uninstallLegacyOsdkApp: (e, pkg) => (log.push(`uninstall ${e} ${pkg}`), { ok: true, detail: "Success" }),
   screenNavState: () => ({
     ok: true,
     accessibility: { accessibilityEnabled: true, serviceEnabled: true, serviceBound: true, capabilities: 129 },
@@ -1945,4 +1948,149 @@ test("AWAI-4581: parseLeaseOverlayDump reads audit/escX2/enrolled fields and par
   ]);
   assert.equal(ui.summary.pairingAddressFormatValid, true);
   assert.equal(ui.summary.connectAddressFormatValid, true);
+});
+
+test("uninstall-legacy-osdk-app: allowlist, approval gate, /data/app guard, idempotence, failure and CLI wiring (orca:item:1473#e25388)", async () => {
+  // Exact-match parser and /data/app classification.
+  assert.deepEqual(
+    parseLegacyOsdkPackageList("package:/data/app/~~abc/network.awai.gaka.osdk-1/base.apk=network.awai.gaka.osdk\n", "network.awai.gaka.osdk"),
+    { packageName: "network.awai.gaka.osdk", installed: true, apkPath: "/data/app/~~abc/network.awai.gaka.osdk-1/base.apk", isDataApp: true },
+  );
+  assert.deepEqual(
+    parseLegacyOsdkPackageList("package:/system/product/app/AwaiStandardGaka/AwaiStandardGaka.apk=network.awai.gaka\n", "network.awai.gaka.osdk"),
+    { packageName: "network.awai.gaka.osdk", installed: false, isDataApp: false },
+  );
+  assert.deepEqual(
+    parseLegacyOsdkPackageList("package:/system/product/app/Bad/Bad.apk=network.awai.gaka.osdk\n", "network.awai.gaka.osdk"),
+    { packageName: "network.awai.gaka.osdk", installed: true, apkPath: "/system/product/app/Bad/Bad.apk", isDataApp: false },
+  );
+
+  // Refuse non-allowlisted packages and missing approval.
+  const w0 = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+  const baseCtx = { writer: w0, runner: pxeRunner([]), port: port([]), now: () => at(1) };
+  for (const forbidden of [
+    "network.itonami.app",
+    "network.itonami.kaisha",
+    "network.itonami.reuse",
+    "network.awai.home",
+    "com.android.documentsui",
+    "",
+  ]) {
+    const v = await validate(baseCtx, "uninstall-legacy-osdk-app", DEVICE, {
+      runId: `deny-${forbidden || "empty"}`.replace(/[^a-z0-9._-]/g, "-"),
+      params: { packageName: forbidden, approvalRef: "orca:item:1473#e25388" },
+    });
+    assert.equal(v.decision, "fail-closed-block", forbidden);
+    assert.equal(v.requiresOwner, true);
+    assert.ok(v.reasons.some((r) => r.startsWith("legacy-osdk-package-not-allowed:")), v.reasons.join(","));
+  }
+  const noApproval = await validate(baseCtx, "uninstall-legacy-osdk-app", DEVICE, {
+    runId: "deny-no-approval",
+    params: { packageName: "network.awai.gaka.osdk" },
+  });
+  assert.equal(noApproval.decision, "fail-closed-block");
+  assert.ok(noApproval.reasons.includes("owner-approval-ref-required"));
+
+  const wrongActionParam = await validate(baseCtx, "readback-device", DEVICE, {
+    runId: "deny-wrong-param",
+    params: { packageName: "network.awai.gaka.osdk" },
+  });
+  assert.equal(wrongActionParam.decision, "fail-closed-block");
+  assert.ok(wrongActionParam.reasons.includes("package-name-not-allowed"));
+
+  // Refuse non-/data/app/ path.
+  const sysPathPort: DevicePort = {
+    ...port([]),
+    legacyOsdkPackageInfo: (_e, pkg) => ({ ok: true, packageName: pkg, installed: true, apkPath: "/system/product/app/Legacy/Legacy.apk", isDataApp: false, detail: "system" }),
+  };
+  const nonData = await validate({ ...baseCtx, port: sysPathPort }, "uninstall-legacy-osdk-app", DEVICE, {
+    runId: "deny-sys-path",
+    params: { packageName: "network.awai.gaka.osdk", approvalRef: "orca:item:1473#e25388" },
+  });
+  assert.equal(nonData.decision, "fail-closed-block");
+  assert.ok(nonData.reasons.includes("legacy-osdk-not-data-app:/system/product/app/Legacy/Legacy.apk"));
+
+  // Full VALIDATE_ONLY -> VALIDATE_AND_EXECUTE for all 4 allowlisted packages + approval mismatch guard.
+  for (const pkg of LEGACY_OSDK_PACKAGES) {
+    const w = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+    const log: string[] = [];
+    let present = true;
+    const p: DevicePort = {
+      ...port(log),
+      legacyOsdkPackageInfo: (_e, name): LegacyOsdkPackageInfo => present
+        ? { ok: true, packageName: name, installed: true, apkPath: `/data/app/~~xyz/${name}-1/base.apk`, isDataApp: true, detail: "present" }
+        : { ok: true, packageName: name, installed: false, isDataApp: false, detail: "absent" },
+      uninstallLegacyOsdkApp: (e, name) => { present = false; log.push(`uninstall ${e} ${name}`); return { ok: true, detail: "Success" }; },
+    };
+    const ctx = { writer: w, runner: pxeRunner([]), port: p, now: () => at(1) };
+    const v = await validate(ctx, "uninstall-legacy-osdk-app", DEVICE, {
+      runId: `rm-${pkg}`,
+      issueKey: "AWAI-4605",
+      params: { packageName: pkg, approvalRef: "orca:item:1473#e25388" },
+    });
+    assert.equal(v.decision, "allow-validate-only", v.reasons.join(","));
+    assert.equal(v.requiresOwner, true);
+    const r = await execute(ctx, v.runId, v.receipt, "orca:item:1473#e25388");
+    assert.equal(r.state, "done", r.summary);
+    assert.deepEqual(log, [`uninstall 10.10.10.31:37123 ${pkg}`]);
+  }
+
+  // Approval mismatch on execute fails closed without calling uninstall.
+  {
+    const w = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+    const log: string[] = [];
+    const p: DevicePort = {
+      ...port(log),
+      legacyOsdkPackageInfo: (_e, pkg) => ({ ok: true, packageName: pkg, installed: true, apkPath: `/data/app/~~xyz/${pkg}-1/base.apk`, isDataApp: true, detail: "present" }),
+    };
+    const ctx = { writer: w, runner: pxeRunner([]), port: p, now: () => at(1) };
+    const v = await validate(ctx, "uninstall-legacy-osdk-app", DEVICE, {
+      runId: "rm-mismatch",
+      params: { packageName: "network.awai.gaka.osdk", approvalRef: "orca:item:1473#e25388" },
+    });
+    await assert.rejects(execute(ctx, v.runId, v.receipt, "orca:item:9999#other"), /approval-ref-mismatch/);
+    assert.deepEqual(log, []);
+  }
+
+  // Idempotent when already absent and fails if still installed after uninstall.
+  {
+    const w = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+    const log: string[] = [];
+    const ctx = { writer: w, runner: pxeRunner([]), port: port(log), now: () => at(1) };
+    const v = await validate(ctx, "uninstall-legacy-osdk-app", DEVICE, {
+      runId: "rm-absent",
+      params: { packageName: "network.itonami.dougaka.osdk", approvalRef: "orca:item:1473#e25388" },
+    });
+    const r = await execute(ctx, v.runId, v.receipt, "orca:item:1473#e25388");
+    assert.equal(r.state, "done");
+    assert.match(r.summary, /already absent/);
+    assert.deepEqual(log, []);
+  }
+  {
+    const w = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+    const log: string[] = [];
+    const stuckPort: DevicePort = {
+      ...port(log),
+      legacyOsdkPackageInfo: (_e, pkg) => ({ ok: true, packageName: pkg, installed: true, apkPath: `/data/app/~~xyz/${pkg}-1/base.apk`, isDataApp: true, detail: "still-here" }),
+      uninstallLegacyOsdkApp: (e, pkg) => { log.push(`uninstall ${e} ${pkg}`); return { ok: true, detail: "Success" }; },
+    };
+    const ctx = { writer: w, runner: pxeRunner([]), port: stuckPort, now: () => at(1) };
+    const v = await validate(ctx, "uninstall-legacy-osdk-app", DEVICE, {
+      runId: "rm-stuck",
+      params: { packageName: "network.awai.murakumo.osdk", approvalRef: "orca:item:1473#e25388" },
+    });
+    const r = await execute(ctx, v.runId, v.receipt, "orca:item:1473#e25388");
+    assert.equal(r.state, "failed");
+  }
+
+  // CLI --package flag wiring.
+  {
+    const w = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+    const res = await deviceOpsCli(
+      ["validate", "--action", "uninstall-legacy-osdk-app", "--device", DEVICE, "--package", "network.itonami.app.osdk", "--approval", "orca:item:1473#e25388", "--issue", "AWAI-4605"],
+      { writer: w, runner: pxeRunner([]), port: port([]), now: () => at(1) },
+    ) as { decision: string; requiresOwner: boolean };
+    assert.equal(res.decision, "allow-validate-only");
+    assert.equal(res.requiresOwner, true);
+  }
 });
