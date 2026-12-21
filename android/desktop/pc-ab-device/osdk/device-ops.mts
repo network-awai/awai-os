@@ -1051,7 +1051,7 @@ export const adbPort: DevicePort = {
     adb(["-s", endpoint, "shell", "input", "keyevent", "KEYCODE_WAKEUP"]);
     const w = parseWindowState(adb(["-s", endpoint, "shell", "dumpsys", "window"]));
     if (w.keyguardShowing !== false) return { ok: false, detail: `keyguard ${w.keyguardShowing}` };
-    adb(["-s", endpoint, "shell", "am", "start", "-n", `${UPDATER_PACKAGE}/.UpdatesActivity`]);
+    adb(["-s", endpoint, "shell", "am", "start", "-W", "--activity-clear-top", "-n", `${UPDATER_PACKAGE}/.UpdatesActivity`]);
     return { ok: true, detail: "Updater open" };
   },
   uiNodes(endpoint) {
@@ -1827,6 +1827,8 @@ export function updaterInstall(port: DevicePort, endpoint: string, expectBytes: 
   });
   const errorOn = (nodes: UiNode[]) => nodes.find((n) => (UPDATER_UI.error as readonly string[]).includes(n.text));
   try {
+    // Let UpdatesActivity finish its initial Compose layout before reading coordinates.
+    port.sleep(limits.settleMs);
     // 0. an update already applied and waiting for the restart: only the Updater's Reboot is left
     let nodes = port.uiNodes(endpoint);
     const first = updaterUiStep(nodes, { checked: true, reboot: true });
