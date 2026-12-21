@@ -593,6 +593,11 @@ test("parsers: kvmd events, dumpsys user, adb mDNS endpoint", () => {
   assert.equal(parseUserState("nothing"), "unknown");
   assert.equal(mdnsEndpoint(MDNS, sha(SERIAL)), "192.168.1.35:40153");
   assert.equal(mdnsEndpoint(MDNS, sha("OTHER")), undefined);
+  const MDNS_UNSPEC = [`adb-${SERIAL}-xFybnY\t_adb-tls-connect._tcp.\t0.0.0.0:36835`];
+  assert.equal(mdnsEndpoint(MDNS_UNSPEC, sha(SERIAL), "192.168.1.35:33465"), "192.168.1.35:36835");
+  assert.equal(mdnsEndpoint(MDNS_UNSPEC, sha(SERIAL)), undefined);
+  assert.equal(mdnsEndpoint(MDNS_UNSPEC, sha(SERIAL), "0.0.0.0:33465"), undefined);
+  assert.equal(mdnsEndpoint([...MDNS_UNSPEC, ...MDNS], sha(SERIAL), "192.168.1.99:33465"), "192.168.1.35:40153");
 });
 
 test("updater-install picks the single feed-offer row of the expected size, never the stale local row", () => {
