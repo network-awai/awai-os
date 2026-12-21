@@ -1,9 +1,9 @@
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
   <title>Awai Home mono (&lt;=24px)</title>
   <g transform="scale(0.3125) translate(-21.6 -22.6)">
-    <path d="M31 59L60 36L89 59" stroke="#0F172A" stroke-width="5.9799999999999995" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M39 55V83H81V55" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M53 83V66H67V83" stroke="#0F172A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M57 55H63V61H57Z" fill="#0F172A"/>
+    <path d="M32 62C44 55 53 46 60 38C67 46 76 55 88 62" stroke="#0F172A" stroke-width="5.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M36 62H84" stroke="#0F172A" stroke-width="4.83" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M43 62V83M77 62V83" stroke="#0F172A" stroke-width="5.06" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 66L67 74L60 82L53 74Z" fill="#0F172A"/>
   </g>
 </svg>

@@ -1,9 +1,8 @@
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
   <title>Kaisha mono (&lt;=24px)</title>
   <g transform="scale(0.3125) translate(-21.6 -22.6)">
-    <path d="M60 27L72 39L60 51L48 39L60 27Z" fill="#0F172A"/>
-    <path d="M81 48L93 60L81 72L69 60L81 48Z" fill="#0F172A"/>
-    <path d="M39 48L51 60L39 72L27 60L39 48Z" fill="#0F172A"/>
-    <path d="M60 69L72 81L60 93L48 81L60 69Z" fill="#0F172A"/>
+    <path d="M47 36V86M73 36V86" stroke="#0F172A" stroke-width="6.21" stroke-linecap="butt" stroke-linejoin="round"/>
+    <path d="M35 48H85M35 74H85" stroke="#0F172A" stroke-width="6.21" stroke-linecap="butt" stroke-linejoin="round"/>
+    <path d="M55 56H65V66H55Z" fill="#0F172A"/>
   </g>
 </svg>
