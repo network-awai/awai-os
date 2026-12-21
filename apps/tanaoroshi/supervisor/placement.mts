@@ -32,7 +32,7 @@ export const LIMITS = { worktrees: control.limits.worktrees as { mean: number; m
 /** mac covers this Mac (21mbp) and the Lab LAN Mac minis: same rules, scoped by host id. */
 export type HostClass = "mac" | "gad";
 /** canonical: the place for new work. legacy: existing folders stay, nothing new goes there, report as migrate candidates.
- *  protected: leave as it is (source trees, read-only external disk). misplaced: no zone allows it. */
+ *  protected: leave as it is (source trees). misplaced: no zone allows it. */
 export type ZoneStatus = "canonical" | "legacy" | "protected" | "misplaced";
 export type PlacementKind = "worktree" | "checkout" | "workspace" | "evidence" | "vm" | "build" | "scratch";
 export type FolderZone = {
@@ -59,8 +59,8 @@ export const FOLDER_ZONES: FolderZone[] = [
     description: "One canonical checkout per repository, on its default branch." },
   { zoneId: "mac/orca-legacy", hostClass: "mac", zone: "workspace", status: "legacy", pattern: "~/orca/workspaces/<repo>/<task>", allowedKinds: ["worktree", "scratch", "evidence"], createWorktree: false, maxCount: null, maxBytes: null,
     description: "Orca-managed workspaces. Legacy: classified and reported as migrate candidates; new ones only through the placement action." },
-  { zoneId: "mac/external", hostClass: "mac", zone: "workspace", status: "protected", pattern: "/Volumes/<volume>", allowedKinds: ["worktree", "workspace", "vm", "evidence"], createWorktree: false, maxCount: null, maxBytes: null,
-    description: "External disks (Decision #511: read only). Reported, never touched." },
+  { zoneId: "mac/external", hostClass: "mac", zone: "workspace", status: "legacy", pattern: "/Volumes/<volume>", allowedKinds: ["worktree", "workspace", "vm", "evidence"], createWorktree: false, maxCount: null, maxBytes: null,
+    description: "External disks (Decision #511 updated 2026-12-20): completed and pushed worktrees eligible for cleanup; unpushed, dirty, key-holding or active stay." },
   { zoneId: "gad/task-workspace", hostClass: "gad", zone: "workspace", status: "canonical", pattern: "/home/gad/github/workspaces/<agent>/<task>", allowedKinds: ["worktree", "checkout", "workspace", "vm", "build", "evidence", "scratch"], createWorktree: true, maxCount: null, maxBytes: null,
     description: "The only place for task workspaces on gad. VM images, build output and the source clones a build needs stay inside the owning task workspace." },
   { zoneId: "gad/canonical-checkout", hostClass: "gad", zone: "canonical-checkout", status: "canonical", pattern: "/home/gad/github/<org>/<repo>", allowedKinds: ["checkout"], createWorktree: false, maxCount: null, maxBytes: null,
