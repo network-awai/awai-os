@@ -26,7 +26,9 @@
 // History: --history DIR or AWAI_FLEET_HISTORY (the fleet-ops journal; device objects mirror to awai-device-ops).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   DEVICE_OPS_ONTOLOGY, EVENTS_PROGRAM, FleetError, Journal, LIVE, act, gateCli, main as fleetMain, osdkMirror,
@@ -52,7 +54,7 @@ export type HumanStepSignal = (typeof HUMAN_STEP_SIGNALS)[number];
 export const DEVICE_ACTION_NAMES = [
   "arm-pxe-relocate", "disarm-pxe", "reboot-device", "relocate-userdata", "readback-device", "trigger-ota-check", "adb-connect",
   "comet-wake", "comet-key", "comet-type", "adb-key", "adb-type", "unlock-device", "enable-wireless-debugging",
-  "updater-install", "verify-agent-access-pairing",
+  "updater-install", "verify-agent-access-pairing", "install-updater-apk", "uninstall-updater-update",
 ] as const;
 export type DeviceActionName = (typeof DEVICE_ACTION_NAMES)[number];
 export const DEVICE_FUNCTION_NAMES = [
@@ -73,7 +75,15 @@ const TEST_CREDENTIAL_VALUES: Record<string, string> = { "7735hs-609cbf.test-pin
 export const RELOCATE_DONE_STEP = "done";
 
 const sha256 = (v: unknown) => createHash("sha256").update(typeof v === "string" ? v : JSON.stringify(v)).digest("hex");
-const RE = { id: /^[a-z0-9][a-z0-9._-]{0,79}$/, sha256: /^[0-9a-f]{64}$/, endpoint: /^(\d{1,3}\.){3}\d{1,3}:\d{1,5}$/, text: /^[^\n\r]{1,500}$/ };
+const RE = {
+  id: /^[a-z0-9][a-z0-9._-]{0,79}$/,
+  sha256: /^[0-9a-f]{64}$/,
+  endpoint: /^(\d{1,3}\.){3}\d{1,3}:\d{1,5}$/,
+  text: /^[^\n\r]{1,500}$/,
+  apkFile: /^\/(?!.*(?:^|\/)\.\.(?:\/|$))[^\x00\r\n]{1,400}\.apk$/,
+  absFile: /^\/(?!.*(?:^|\/)\.\.(?:\/|$))[^\x00\r\n]{1,400}$/,
+  remoteApk: /^\/(?!.*\.\.)[A-Za-z0-9_./+~=-]+$/,
+};
 
 // ----------------------------------------------------------------------------------------------- facts and types
 
@@ -92,8 +102,11 @@ export type DeviceFacts = {
   userState: string;
   controlPaths: ControlPathFact[];
 };
-/** Parameters of a Comet action: the procedure it belongs to, and keys, a text or a credential reference. */
-export type ActionParams = { procedure?: string; keys?: string; text?: string; credentialRef?: string; parentRunId?: string; via?: "adb" | "comet"; expectBytes?: number };
+/** Parameters of a Comet / adb / Updater action: procedure, keys, text, credential ref, or pinned APK inputs. */
+export type ActionParams = {
+  procedure?: string; keys?: string; text?: string; credentialRef?: string; parentRunId?: string; via?: "adb" | "comet"; expectBytes?: number;
+  apk?: string; apkSha256?: string; expectedCertSha256?: string; ledgerPath?: string;
+};
 
 type Spec = {
   effect: "state-changing" | "read-only";
@@ -175,6 +188,9 @@ export const DEVICE_ACTIONS: Record<DeviceActionName, Spec> = {
   "updater-install": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: ["wifi-adb"], updateEngine: "idle", otaWindow: "open", plan: wirelessDebuggingPlan },
   // Agent access screen open/close/reopen verification, ADR-0093 redacted; never taps Turn on or Turn off (AWAI-4349, item 1328).
   "verify-agent-access-pairing": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "idle", otaWindow: "any" },
+  // Option A recovery (AWAI-4332): replace org.lineageos.updater in-place with a verified higher-versionCode platform APK, or remove its /data overlay.
+  "install-updater-apk": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "idle", otaWindow: "any" },
+  "uninstall-updater-update": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "idle", otaWindow: "any" },
 };
 
 // ------------------------------------------------------------------------------------------------ Functions
@@ -255,8 +271,10 @@ function humanStepProblems(steps: HumanStep[]): string[] {
  * The receipt binds the action, device, run, the facts it was validated on and the human plan. Execute must
  * present the same digest; a changed fact or plan needs a new VALIDATE_ONLY run.
  */
-export function receiptDigest(action: DeviceActionName, runId: string, f: DeviceFacts, steps: HumanStep[], params: ActionParams = {}): string {
-  return sha256({ policy: DEVICE_OPS_POLICY, action, runId, facts: f, steps, params });
+export function receiptDigest(action: DeviceActionName, runId: string, f: DeviceFacts, steps: HumanStep[], params: ActionParams = {}, extraBound?: Record<string, unknown>): string {
+  return sha256(extraBound === undefined
+    ? { policy: DEVICE_OPS_POLICY, action, runId, facts: f, steps, params }
+    : { policy: DEVICE_OPS_POLICY, action, runId, facts: f, steps, params, bound: extraBound });
 }
 
 /** Comet checks: the device is the one Comet Q is wired to, and every key / text / credential is in the procedure. */
@@ -300,7 +318,10 @@ function adbProblems(spec: Spec, f: DeviceFacts, p: ActionParams): string[] {
 }
 
 /** VALIDATE_ONLY / VALIDATE_AND_EXECUTE checks of one device Action (device-operations-policy.mts rules 1-3 + device preconditions). */
-export function validateAction(action: string, runId: string, f: DeviceFacts, now: string, mode: "VALIDATE_ONLY" | "VALIDATE_AND_EXECUTE", receipt?: string, params: ActionParams = {}): Validation {
+export function validateAction(
+  action: string, runId: string, f: DeviceFacts, now: string, mode: "VALIDATE_ONLY" | "VALIDATE_AND_EXECUTE",
+  receipt?: string, params: ActionParams = {}, extraReasons: string[] = [], extraBound?: Record<string, unknown>,
+): Validation {
   const reasons: string[] = [];
   const spec = DEVICE_ACTIONS[action as DeviceActionName];
   if (!spec) {
@@ -317,14 +338,23 @@ export function validateAction(action: string, runId: string, f: DeviceFacts, no
   if (action === "updater-install" && !(Number.isSafeInteger(params.expectBytes) && Number(params.expectBytes) > 0)) reasons.push("expect-bytes-required");
   if (params.expectBytes !== undefined && action !== "updater-install") reasons.push("expect-bytes-not-allowed");
   if (params.via !== undefined && !(action === "unlock-device" && (params.via === "adb" || params.via === "comet"))) reasons.push(`via-not-allowed:${params.via}`);
+  if (action === "install-updater-apk") {
+    if (!params.apk || !RE.apkFile.test(params.apk)) reasons.push("apk-path-invalid");
+    if (!params.apkSha256 || !RE.sha256.test(params.apkSha256)) reasons.push("apk-sha256-invalid");
+    if (params.expectedCertSha256 !== undefined && !RE.sha256.test(params.expectedCertSha256)) reasons.push("expected-cert-sha256-invalid");
+    if (params.ledgerPath !== undefined && !RE.absFile.test(params.ledgerPath)) reasons.push("ledger-path-invalid");
+  } else if (params.apk !== undefined || params.apkSha256 !== undefined || params.expectedCertSha256 !== undefined || params.ledgerPath !== undefined) {
+    reasons.push("updater-apk-params-not-allowed");
+  }
   if (spec.updateEngine === "idle" && f.updateEngineStatus !== "UPDATE_STATUS_IDLE") reasons.push(`update-engine-not-idle:${f.updateEngineStatus}`);
   if (spec.updateEngine === "idle-or-need-reboot" && !["UPDATE_STATUS_IDLE", "UPDATE_STATUS_UPDATED_NEED_REBOOT"].includes(f.updateEngineStatus)) {
     reasons.push(`update-engine-busy:${f.updateEngineStatus}`);
   }
   if (spec.otaWindow === "open" && f.otaWindowOpen !== true) reasons.push(`ota-window-not-open:${f.otaWindowOpen}`);
   // The Updater's WorkManager schedule lives in credential-encrypted storage: before the first unlock it has no job to run.
-  if ((action === "trigger-ota-check" || action === "updater-install" || action === "verify-agent-access-pairing") && f.userState !== "RUNNING_UNLOCKED") reasons.push(`user-not-unlocked:${f.userState}`);
+  if ((action === "trigger-ota-check" || action === "updater-install" || action === "verify-agent-access-pairing" || action === "install-updater-apk" || action === "uninstall-updater-update") && f.userState !== "RUNNING_UNLOCKED") reasons.push(`user-not-unlocked:${f.userState}`);
   if (spec.fleetKind && !RE.id.test(f.unitId)) reasons.push("no-fleet-unit");
+  reasons.push(...extraReasons);
 
   const remaining = paths.available.filter((k) => !spec.removes.includes(k));
   // A plan is needed only when no agent path survives; a confirmed wired adb or ATX path means no human step.
@@ -333,7 +363,7 @@ export function validateAction(action: string, runId: string, f: DeviceFacts, no
   reasons.push(...humanStepProblems(steps));
   if (spec.effect === "state-changing" && !agentPathRemains && !steps.some((s) => s.restoresControl)) reasons.push("control-path-loss-without-restore-step");
 
-  const digest = receiptDigest(action as DeviceActionName, runId, f, steps, params);
+  const digest = receiptDigest(action as DeviceActionName, runId, f, steps, params, extraBound);
   if (mode === "VALIDATE_AND_EXECUTE" && receipt !== digest) reasons.push("validate-receipt-missing-or-stale");
   const decision = reasons.length ? "fail-closed-block" : mode === "VALIDATE_ONLY" ? "allow-validate-only" : "allow-execute";
   return { decision, reasons, receipt: digest, remainingControlPaths: remaining, humanSteps: steps, requiresOwner: false, policyVersion: DEVICE_OPS_POLICY.version };
@@ -415,7 +445,27 @@ export type DevicePort = {
   inputKey(endpoint: string, keycode: AdbKey): { ok: boolean; detail: string };
   /** `input text` with a digits-only value (used only for a TestCredential value; never logged). */
   inputText(endpoint: string, value: string): { ok: boolean; detail: string };
+  /** Inspect a local signed Updater APK (SHA-256, package, versionCode, apksigner verification and signer SHA-256). */
+  inspectUpdaterApk(apkPath: string): LocalApkInfo;
+  /** Inspect the installed org.lineageos.updater package on the device (active section only, plus signer SHA-256). */
+  updaterPackageInfo(endpoint: string): InstalledUpdaterInfo;
+  /** Install an already-verified Updater APK in-place via `adb install -r`. */
+  installUpdaterApk(endpoint: string, apkPath: string): { ok: boolean; detail: string };
+  /** Remove /data updates for org.lineageos.updater via `pm uninstall-system-updates org.lineageos.updater`. */
+  uninstallUpdaterUpdate(endpoint: string): { ok: boolean; detail: string };
 };
+
+export type LocalApkInfo = {
+  ok: boolean; sha256?: string; packageName?: string; versionCode?: number;
+  verified?: boolean; signerCount?: number; certSha256?: string; detail: string;
+};
+export type InstalledUpdaterInfo = {
+  ok: boolean; installed: boolean; apkPath?: string; versionCode?: number; certSha256?: string;
+  isUpdatedSystemApp: boolean; defaultToDeviceProtectedStorage: boolean; detail: string;
+};
+
+/** The Awai OS platform APK signer certificate SHA-256 used for org.lineageos.updater (AWAI-4332). */
+export const UPDATER_PLATFORM_CERT_SHA256 = "f4387023c0e9c3bac91e0d74ae8b9ee72f9b84a6173011030bfe2aea634ac819";
 
 
 export type Readback = {
@@ -613,6 +663,90 @@ export function updaterUiStep(nodes: UiNode[], s: { checked: boolean; reboot: bo
   const check = has(UPDATER_UI.check);
   if (check.length === 1 && !s.checked) return { kind: "tap", node: check[0], why: "check for updates" };
   return { kind: "wait", why: "progress" };
+}
+
+/** `aapt2 dump badging` package name and versionCode parser. */
+export function parseAapt2Badging(output: string): { packageName?: string; versionCode?: number } {
+  const m = /^package:\s+name='([^']+)'\s+versionCode='(\d+)'/m.exec(output);
+  if (!m) return {};
+  const vc = Number(m[2]);
+  return { packageName: m[1], ...(Number.isSafeInteger(vc) && vc > 0 ? { versionCode: vc } : {}) };
+}
+
+/** `apksigner verify --print-certs -v` parser: requires Verifies and exactly one SHA-256 signer certificate. */
+export function parseApksignerCerts(output: string): { verified: boolean; signerCount: number; certSha256?: string } {
+  const verified = /^Verifies\s*$/m.test(output);
+  const declared = /^Number of signers:\s*(\d+)\s*$/m.exec(output);
+  const certs = [...output.matchAll(/^Signer #\d+ certificate SHA-256 digest:\s*([0-9a-fA-F]{64})\s*$/gm)].map((m) => m[1].toLowerCase());
+  const signerCount = declared ? Number(declared[1]) : certs.length;
+  const certSha256 = verified && signerCount === 1 && certs.length === 1 ? certs[0] : undefined;
+  return { verified, signerCount, ...(certSha256 ? { certSha256 } : {}) };
+}
+
+/** Parses `dumpsys package org.lineageos.updater` active section only (stops before `Hidden system packages:`). */
+export function parseInstalledUpdaterPackage(pkgDump: string, pmPath: string): Omit<InstalledUpdaterInfo, "ok" | "certSha256" | "detail"> {
+  const activeDump = pkgDump.split(/^Hidden system packages:/m)[0] ?? "";
+  const apkPath = /^package:(\S+)/m.exec(pmPath.trim())?.[1];
+  const installed = Boolean(apkPath) || activeDump.includes(`Package [${UPDATER_PACKAGE}]`);
+  const vcMatch = /versionCode=(\d+)/.exec(activeDump);
+  const versionCode = vcMatch ? Number(vcMatch[1]) : undefined;
+  const isUpdatedSystemApp = Boolean(apkPath?.startsWith("/data/app/")) || /\bUPDATED_SYSTEM_APP\b/.test(activeDump);
+  const defaultToDeviceProtectedStorage = /\bDEFAULT_TO_DEVICE_PROTECTED_STORAGE\b/.test(activeDump);
+  return {
+    installed,
+    ...(apkPath ? { apkPath } : {}),
+    ...(versionCode !== undefined && Number.isSafeInteger(versionCode) && versionCode > 0 ? { versionCode } : {}),
+    isUpdatedSystemApp,
+    defaultToDeviceProtectedStorage,
+  };
+}
+
+/** Verifies the delegated-signing hash chain and matches one production platform-apk entry for org.lineageos.updater. */
+export function verifyUpdaterLedger(raw: Buffer, expected: { sha256: string; versionCode: number }): { ok: boolean; ledgerLine?: number; detail: string } {
+  if (!RE.sha256.test(expected.sha256) || !Number.isSafeInteger(expected.versionCode) || expected.versionCode <= 0) {
+    return { ok: false, detail: "invalid-expected-apk-pin" };
+  }
+  const lines: Buffer[] = [];
+  for (let start = 0, i = raw.indexOf(10); start < raw.length; i = raw.indexOf(10, start)) {
+    const end = i < 0 ? raw.length : i;
+    if (end > start) lines.push(raw.subarray(start, end));
+    if (i < 0) break;
+    start = end + 1;
+  }
+  let previous = "0".repeat(64);
+  let matched: number | undefined;
+  for (let idx = 0; idx < lines.length; idx += 1) {
+    const buf = lines[idx];
+    let entry: Record<string, unknown>;
+    try { entry = JSON.parse(buf.toString("utf8")) as Record<string, unknown>; } catch { return { ok: false, detail: `ledger-corrupt-json:${idx + 1}` }; }
+    if (entry.n !== idx + 1 || entry.previous !== previous) return { ok: false, detail: `ledger-chain-broken:${idx + 1}` };
+    if (entry.stream === undefined
+      && entry.key === "platform-apk"
+      && entry.kind === "apk"
+      && entry.package === UPDATER_PACKAGE
+      && entry.signature_sha256 === expected.sha256
+      && entry.build === expected.versionCode) {
+      matched = idx + 1;
+    }
+    previous = createHash("sha256").update(buf).digest("hex");
+  }
+  return matched !== undefined
+    ? { ok: true, ledgerLine: matched, detail: `ledger #${matched} matches ${UPDATER_PACKAGE} vc=${expected.versionCode}` }
+    : { ok: false, detail: `no-ledger-entry:${UPDATER_PACKAGE}:vc=${expected.versionCode}` };
+}
+
+function resolveBuildTool(name: "aapt2" | "apksigner"): string {
+  const envDir = process.env.ANDROID_BUILD_TOOLS;
+  if (envDir && existsSync(path.join(envDir, name))) return path.join(envDir, name);
+  const sdkRoot = path.join(homedir(), "Library/Android/sdk/build-tools");
+  if (existsSync(sdkRoot)) {
+    const versions = readdirSync(sdkRoot).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+    for (const v of versions) {
+      const candidate = path.join(sdkRoot, v, name);
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  return name;
 }
 
 const adb = (args: string[], timeout = 30_000) => execFileSync("adb", args, { encoding: "utf8", timeout, maxBuffer: 64 * 1024 * 1024 });
@@ -1015,6 +1149,71 @@ export const adbPort: DevicePort = {
     adb(["-s", endpoint, "shell", "input", "text", value]);
     return { ok: true, detail: "input text (credential value withheld)" };
   },
+  inspectUpdaterApk(apkPath) {
+    if (!RE.apkFile.test(apkPath) || !existsSync(apkPath)) return { ok: false, detail: "apk-missing-or-invalid" };
+    try {
+      const digest = createHash("sha256").update(readFileSync(apkPath)).digest("hex");
+      const aapt2 = resolveBuildTool("aapt2");
+      const apksigner = resolveBuildTool("apksigner");
+      const badging = execFileSync(aapt2, ["dump", "badging", apkPath], { encoding: "utf8", timeout: 30_000, maxBuffer: 16 * 1024 * 1024 });
+      const pkg = parseAapt2Badging(badging);
+      const sigOut = execFileSync(apksigner, ["verify", "--print-certs", "-v", apkPath], { encoding: "utf8", timeout: 30_000, maxBuffer: 16 * 1024 * 1024 });
+      const sig = parseApksignerCerts(sigOut);
+      return {
+        ok: true, sha256: digest, ...pkg, ...sig,
+        detail: `${pkg.packageName ?? "unknown"} vc=${pkg.versionCode ?? "?"} signers=${sig.signerCount} verified=${sig.verified}`,
+      };
+    } catch (e) {
+      return { ok: false, detail: `inspect-failed:${(e as Error).message.slice(0, 200)}` };
+    }
+  },
+  updaterPackageInfo(endpoint) {
+    if (!RE.endpoint.test(endpoint)) return { ok: false, installed: false, isUpdatedSystemApp: false, defaultToDeviceProtectedStorage: false, detail: "endpoint" };
+    try {
+      const pmPath = adb(["-s", endpoint, "shell", "pm", "path", UPDATER_PACKAGE]);
+      const pkgDump = adb(["-s", endpoint, "shell", "dumpsys", "package", UPDATER_PACKAGE]);
+      const parsed = parseInstalledUpdaterPackage(pkgDump, pmPath);
+      if (!parsed.installed || !parsed.apkPath) return { ok: true, ...parsed, detail: "not-installed" };
+      if (!RE.remoteApk.test(parsed.apkPath)) return { ok: false, ...parsed, detail: `unexpected-apk-path:${parsed.apkPath}` };
+      const tmp = mkdtempSync(path.join(tmpdir(), "awai-updater-cert-"));
+      try {
+        const local = path.join(tmp, "installed.apk");
+        adb(["-s", endpoint, "pull", parsed.apkPath, local], 60_000);
+        const apksigner = resolveBuildTool("apksigner");
+        const sigOut = execFileSync(apksigner, ["verify", "--print-certs", "-v", local], { encoding: "utf8", timeout: 30_000, maxBuffer: 16 * 1024 * 1024 });
+        const sig = parseApksignerCerts(sigOut);
+        if (!sig.verified || !sig.certSha256) {
+          return { ok: false, ...parsed, detail: `installed-cert-unverified:signers=${sig.signerCount}` };
+        }
+        return {
+          ok: true, ...parsed, certSha256: sig.certSha256,
+          detail: `${UPDATER_PACKAGE} vc=${parsed.versionCode ?? "?"} updated=${parsed.isUpdatedSystemApp} de=${parsed.defaultToDeviceProtectedStorage} path=${parsed.apkPath}`,
+        };
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
+      }
+    } catch (e) {
+      return { ok: false, installed: false, isUpdatedSystemApp: false, defaultToDeviceProtectedStorage: false, detail: `package-info-failed:${(e as Error).message.slice(0, 200)}` };
+    }
+  },
+  installUpdaterApk(endpoint, apkPath) {
+    if (!RE.endpoint.test(endpoint) || !RE.apkFile.test(apkPath)) return { ok: false, detail: "endpoint-or-apk" };
+    try {
+      const out = adb(["-s", endpoint, "install", "-r", apkPath], 120_000).trim();
+      return { ok: /\bSuccess\b/.test(out), detail: out.slice(0, 200) };
+    } catch (e) {
+      return { ok: false, detail: `adb-install-failed:${(e as Error).message.slice(0, 200)}` };
+    }
+  },
+  uninstallUpdaterUpdate(endpoint) {
+    if (!RE.endpoint.test(endpoint)) return { ok: false, detail: "endpoint" };
+    try {
+      const out = adb(["-s", endpoint, "shell", "pm", "uninstall-system-updates", UPDATER_PACKAGE], 60_000).trim();
+      return { ok: !/\bFailure\b|\bError\b/i.test(out), detail: out.slice(0, 200) || "ok" };
+    } catch (e) {
+      return { ok: false, detail: `uninstall-system-updates-failed:${(e as Error).message.slice(0, 200)}` };
+    }
+  },
 };
 
 /** The wifi-adb endpoint adb mDNS advertises for this device (serial compared by sha256 only). */
@@ -1061,7 +1260,71 @@ export type DeviceOpsContext = {
   comet?: CometBackend; evidenceDir?: string;
   /** Waits between HID steps (tests pass a no-op). */
   sleep?: (ms: number) => void;
+  /** Optional file reader for signing-ledger checks (tests inject an in-memory buffer). */
+  readFile?: (filePath: string) => Buffer;
 };
+
+type UpdaterPreflight = { reasons: string[]; bound?: Record<string, unknown>; local?: LocalApkInfo; installed?: InstalledUpdaterInfo; ledgerLine?: number };
+
+function updaterActionPreflight(ctx: DeviceOpsContext, action: string, facts: DeviceFacts, params: ActionParams): UpdaterPreflight {
+  if (action !== "install-updater-apk" && action !== "uninstall-updater-update") return { reasons: [] };
+  let endpoint: string;
+  try { endpoint = endpointOf(facts, ["wired-adb", "wifi-adb"]); } catch { return { reasons: ["no-confirmed-adb-endpoint"] }; }
+  const installed = ctx.port.updaterPackageInfo(endpoint);
+  if (!installed.ok || !installed.installed) return { reasons: [`installed-updater-unavailable:${installed.detail}`], installed };
+  if (action === "uninstall-updater-update") {
+    return {
+      reasons: [],
+      installed,
+      bound: {
+        installedVersionCode: installed.versionCode ?? null,
+        installedApkPath: installed.apkPath ?? null,
+        isUpdatedSystemApp: installed.isUpdatedSystemApp,
+      },
+    };
+  }
+  const reasons: string[] = [];
+  const local = ctx.port.inspectUpdaterApk(String(params.apk));
+  if (!local.ok) reasons.push(`local-apk-unreadable:${local.detail}`);
+  else {
+    if (local.sha256 !== params.apkSha256) reasons.push(`apk-sha256-mismatch:${local.sha256 ?? "missing"}`);
+    if (local.packageName !== UPDATER_PACKAGE) reasons.push(`apk-package-mismatch:${local.packageName ?? "missing"}`);
+    if (!local.verified || local.signerCount !== 1 || !RE.sha256.test(local.certSha256 ?? "")) {
+      reasons.push(`apk-signature-invalid:verified=${local.verified},signers=${local.signerCount}`);
+    }
+    if (!(Number.isSafeInteger(local.versionCode) && Number(local.versionCode) > 0)) reasons.push("apk-version-code-invalid");
+    if (params.expectedCertSha256 !== undefined && local.certSha256 !== params.expectedCertSha256) {
+      reasons.push(`apk-cert-pin-mismatch:${local.certSha256 ?? "missing"}`);
+    }
+  }
+  if (!RE.sha256.test(installed.certSha256 ?? "")) reasons.push("installed-cert-missing");
+  else if (local.certSha256 && installed.certSha256 !== local.certSha256) reasons.push("apk-cert-differs-from-installed");
+  if (!(Number.isSafeInteger(installed.versionCode) && Number(installed.versionCode) > 0)) reasons.push("installed-version-code-missing");
+  else if (local.versionCode !== undefined && local.versionCode <= installed.versionCode!) {
+    reasons.push(`version-code-not-greater:${local.versionCode}<=${installed.versionCode}`);
+  }
+  let ledgerLine: number | undefined;
+  if (params.ledgerPath && local.ok && local.sha256 && local.versionCode !== undefined) {
+    try {
+      const raw = (ctx.readFile ?? ((p: string) => readFileSync(p)))(params.ledgerPath);
+      const check = verifyUpdaterLedger(raw, { sha256: local.sha256, versionCode: local.versionCode });
+      if (!check.ok) reasons.push(check.detail);
+      else ledgerLine = check.ledgerLine;
+    } catch (e) {
+      reasons.push(`ledger-unreadable:${(e as Error).message.slice(0, 120)}`);
+    }
+  }
+  const bound: Record<string, unknown> = {
+    apkSha256: local.sha256 ?? null,
+    apkVersionCode: local.versionCode ?? null,
+    apkCertSha256: local.certSha256 ?? null,
+    installedVersionCode: installed.versionCode ?? null,
+    installedCertSha256: installed.certSha256 ?? null,
+    installedApkPath: installed.apkPath ?? null,
+    ...(ledgerLine !== undefined ? { ledgerLine } : {}),
+  };
+  return { reasons, bound, local, installed, ledgerLine };
+}
 
 const nowOf = (ctx: DeviceOpsContext) => (ctx.now ?? (() => new Date().toISOString()))();
 
@@ -1071,7 +1334,11 @@ export async function validate(ctx: DeviceOpsContext, action: string, deviceId: 
   const runId = opts.runId ?? `${action}.${deviceId}.${now.replace(/[^0-9]/g, "").slice(0, 14)}${Math.floor(Math.random() * 1e6).toString().padStart(6, "0")}`;
   const facts = factsOf(ctx.writer, deviceId);
   const params = opts.params ?? {};
-  const v = validateAction(action, runId, facts, now, "VALIDATE_ONLY", undefined, params);
+  const base = validateAction(action, runId, facts, now, "VALIDATE_ONLY", undefined, params);
+  const pf = (action === "install-updater-apk" || action === "uninstall-updater-update") && !base.reasons.length
+    ? updaterActionPreflight(ctx, action, facts, params)
+    : undefined;
+  const v = pf ? validateAction(action, runId, facts, now, "VALIDATE_ONLY", undefined, params, pf.reasons, pf.bound) : base;
   await act(ctx.writer, "record-device-action-run", {
     parametersJson: JSON.stringify(params),
     runId, deviceId, actionName: action, mode: "VALIDATE_ONLY", decision: v.decision, reasons: JSON.stringify(v.reasons),
@@ -1079,7 +1346,7 @@ export async function validate(ctx: DeviceOpsContext, action: string, deviceId: 
     state: v.decision === "fail-closed-block" ? "refused" : "validated", policyVersion: v.policyVersion, issueKey: opts.issueKey,
     requiresOwner: false, at: now, updatedAt: now,
   });
-  return { runId, ...v };
+  return { runId, ...v, ...(pf?.bound ? { bound: pf.bound } : {}) };
 }
 
 /**
@@ -1096,7 +1363,13 @@ export async function execute(ctx: DeviceOpsContext, runId: string, receipt: str
   const action = String(run.actionName) as DeviceActionName, deviceId = String(run.deviceId);
   const facts = factsOf(ctx.writer, deviceId);
   const params = JSON.parse(String(run.parametersJson ?? "{}")) as ActionParams;
-  const v = validateAction(action, runId, facts, now, "VALIDATE_AND_EXECUTE", receipt, params);
+  const base = validateAction(action, runId, facts, now, "VALIDATE_ONLY", undefined, params);
+  const pf = (action === "install-updater-apk" || action === "uninstall-updater-update") && !base.reasons.length
+    ? updaterActionPreflight(ctx, action, facts, params)
+    : undefined;
+  const v = pf
+    ? validateAction(action, runId, facts, now, "VALIDATE_AND_EXECUTE", receipt, params, pf.reasons, pf.bound)
+    : validateAction(action, runId, facts, now, "VALIDATE_AND_EXECUTE", receipt, params);
   const complete = (fields: Record<string, unknown>) => act(ctx.writer, "complete-device-action-run", { runId, updatedAt: nowOf(ctx), ...fields });
   if (v.decision !== "allow-execute") {
     await complete({ mode: "VALIDATE_AND_EXECUTE", decision: v.decision, reasons: JSON.stringify(v.reasons), state: "refused" });
@@ -1117,7 +1390,7 @@ export async function execute(ctx: DeviceOpsContext, runId: string, receipt: str
   }
   let result: { ok: boolean; summary: string; evidence: unknown };
   try {
-    result = await perform(ctx, action, facts, fleetOperationId, runId, approvalRef, params);
+    result = await perform(ctx, action, facts, fleetOperationId, runId, approvalRef, params, pf);
   } catch (error) {
     result = { ok: false, summary: (error as Error).message.slice(0, 300), evidence: (error as Error).message };
   }
@@ -1131,7 +1404,7 @@ function endpointOf(f: DeviceFacts, kinds: ControlPathKind[]): string {
   return p.endpoint;
 }
 
-async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: DeviceFacts, fleetOperationId: string | undefined, runId: string, approvalRef: string, params: ActionParams = {}) {
+async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: DeviceFacts, fleetOperationId: string | undefined, runId: string, approvalRef: string, params: ActionParams = {}, pf?: UpdaterPreflight) {
   const now = nowOf(ctx);
   switch (action) {
     case "comet-wake":
@@ -1162,6 +1435,45 @@ async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: Devic
     case "verify-agent-access-pairing": {
       const endpoint = endpointOf(f, ["wired-adb", "wifi-adb"]);
       return verifyAgentAccessPairing(ctx.port, endpoint, f.serialSha256);
+    }
+    case "install-updater-apk": {
+      const endpoint = endpointOf(f, ["wired-adb", "wifi-adb"]);
+      const before = pf?.installed;
+      const local = pf?.local;
+      if (!before || !local?.versionCode || !local.certSha256) {
+        return { ok: false, summary: "install-updater-apk: missing preflight evidence", evidence: {} };
+      }
+      const r = ctx.port.installUpdaterApk(endpoint, String(params.apk));
+      const after = ctx.port.updaterPackageInfo(endpoint);
+      const ok = r.ok && after.ok && after.installed && after.versionCode === local.versionCode && after.certSha256 === local.certSha256 && after.isUpdatedSystemApp;
+      return {
+        ok,
+        summary: ok
+          ? `install-updater-apk: ${UPDATER_PACKAGE} vc ${before.versionCode} -> ${after.versionCode} (de=${after.defaultToDeviceProtectedStorage}, updated=${after.isUpdatedSystemApp}${pf?.ledgerLine ? `, ledger=#${pf.ledgerLine}` : ""})`
+          : `install-updater-apk failed: install=${r.detail} after=${after.detail}`,
+        evidence: { install: r, before, after, apkSha256: local.sha256, ledgerLine: pf?.ledgerLine },
+      };
+    }
+    case "uninstall-updater-update": {
+      const endpoint = endpointOf(f, ["wired-adb", "wifi-adb"]);
+      const before = pf?.installed ?? ctx.port.updaterPackageInfo(endpoint);
+      if (before.ok && before.installed && !before.isUpdatedSystemApp && /^\/(?:system_ext|system|product)\//.test(before.apkPath ?? "")) {
+        return {
+          ok: true,
+          summary: `uninstall-updater-update: already clean at ${before.apkPath} (vc=${before.versionCode})`,
+          evidence: { alreadyClean: true, before },
+        };
+      }
+      const r = ctx.port.uninstallUpdaterUpdate(endpoint);
+      const after = ctx.port.updaterPackageInfo(endpoint);
+      const ok = r.ok && after.ok && after.installed && !after.isUpdatedSystemApp && /^\/(?:system_ext|system|product)\//.test(after.apkPath ?? "");
+      return {
+        ok,
+        summary: ok
+          ? `uninstall-updater-update: ${UPDATER_PACKAGE} vc ${before.versionCode} -> ${after.versionCode} at ${after.apkPath}`
+          : `uninstall-updater-update failed: uninstall=${r.detail} after=${after.detail}`,
+        evidence: { uninstall: r, before, after },
+      };
     }
     case "trigger-ota-check": {
       // A hand-started run of the Updater's own periodic check: download, install and restart follow its unattended path.
@@ -1774,6 +2086,10 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
       for (const k of ["procedure", "keys", "text", "credential-ref"] as const) if (flags[k] !== undefined) params[k === "credential-ref" ? "credentialRef" : k] = flags[k];
       if (flags.via !== undefined) params.via = flags.via as ActionParams["via"];
       if (flags["expect-bytes"] !== undefined) params.expectBytes = /^\d{1,13}$/.test(flags["expect-bytes"]) ? Number(flags["expect-bytes"]) : -1;
+      if (flags.apk !== undefined) params.apk = flags.apk;
+      if (flags["apk-sha256"] !== undefined) params.apkSha256 = flags["apk-sha256"];
+      if (flags["expected-cert-sha256"] !== undefined) params.expectedCertSha256 = flags["expected-cert-sha256"];
+      if (flags.ledger !== undefined) params.ledgerPath = flags.ledger;
       return validate(ctx, id(flags.action, "--action"), id(flags.device, "--device"), { issueKey: flags.issue, runId: flags.run, params });
     }
     case "execute": return execute(ctx, id(flags.run, "--run"), String(flags.receipt ?? ""), String(flags.approval ?? ""));

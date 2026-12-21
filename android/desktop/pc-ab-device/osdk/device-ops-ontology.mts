@@ -39,6 +39,8 @@ export const DEVICE_ACTION_NAMES = [
   "enable-wireless-debugging",
   "updater-install",
   "verify-agent-access-pairing",
+  "install-updater-apk",
+  "uninstall-updater-update",
 ];
 /** The read-only Functions. */
 export const DEVICE_FUNCTION_NAMES = ["device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns", "updater-jobs", "boot-reports", "agent-access-state"];
