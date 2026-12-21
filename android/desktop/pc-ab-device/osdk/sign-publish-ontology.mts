@@ -19,6 +19,8 @@ const integer = { type: "integer" } as const;
 
 /** The Actions. Each runs VALIDATE_ONLY first and VALIDATE_AND_EXECUTE only with the matching receipt. */
 export const SIGN_PUBLISH_ACTION_NAMES = [
+  "sign-factory-evaluation",
+  "publish-factory-evaluation",
   "sign-build",
   "delegated-sign",
   "make-ota-manifest",
@@ -30,7 +32,7 @@ export const SIGN_PUBLISH_ACTION_NAMES = [
   "deploy-feed-worker",
 ];
 /** The read-only Functions. */
-export const SIGN_PUBLISH_FUNCTION_NAMES = ["ledger-status", "manifest-verify", "release-asset-readback", "feed-readback", "customer-feed-readback", "manifest-key-present"];
+export const SIGN_PUBLISH_FUNCTION_NAMES = ["factory-key-status", "ledger-status", "manifest-verify", "release-asset-readback", "feed-readback", "customer-feed-readback", "manifest-key-present"];
 
 export const signPublishRun = defineObject({
   apiName: "SignPublishRun",
