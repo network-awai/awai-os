@@ -59,6 +59,7 @@ export async function graphqlAudit(candidates: gql.Candidate[]): Promise<{ at: s
   }
   const rows: any[] = []; const counts: Record<string, number> = {}; const simpleCounts: Record<string, number> = {};
   for (const c of candidates) {
+    if (ev.isHardProtected(c.path)) { counts['KEY_OR_ENCRYPTED_OR_ACTIVE'] = (counts['KEY_OR_ENCRYPTED_OR_ACTIVE'] ?? 0) + 1; simpleCounts['PROTECT'] = (simpleCounts['PROTECT'] ?? 0) + 1; rows.push({ path: c.path, repoSlug: c.repoSlug, branch: c.branch, headOid: c.headOid, kind: c.kind, host: c.host ?? 'mac', verdict: 'KEY_OR_ENCRYPTED_OR_ACTIVE', mergeState: 'unknown', simpleRule: 'PROTECT', reason: 'hard-protected live directory or Trash' }); continue; }
     const local = await localFactsOf(c).catch(() => ({ dirtyUnique: true, buildOnlyIgnored: false, keyOrEncryptedOrActive: true }));
     const batch = c.repoSlug ? batches.get(c.repoSlug) ?? null : null;
     const v = gql.verdictOf(c, batch, { ...local, headOid: c.headOid, branch: c.branch });
@@ -69,6 +70,8 @@ export async function graphqlAudit(candidates: gql.Candidate[]): Promise<{ at: s
   return { at, rows, counts, simpleCounts, digest: gql.batchDigest(rows.map((r) => ({ path: r.path, verdict: r.verdict, mergeState: r.mergeState }))) };
 }
 export async function localFactsOf(c: gql.Candidate): Promise<{ dirtyUnique: boolean; buildOnlyIgnored: boolean; keyOrEncryptedOrActive: boolean }> {
+
+
   if (c.kind !== 'worktree') return { dirtyUnique: false, buildOnlyIgnored: false, keyOrEncryptedOrActive: false };
   const st = await git(c.path, 'status', '--porcelain=v2', '--ignored=traditional', '-uall');
   if (!st.ok) return { dirtyUnique: true, buildOnlyIgnored: false, keyOrEncryptedOrActive: true };
@@ -81,6 +84,41 @@ export async function localFactsOf(c: gql.Candidate): Promise<{ dirtyUnique: boo
     else if (!line.startsWith('!')) { dirty = true; buildOnly = false; }
   }
   return { dirtyUnique: dirty && !buildOnly, buildOnlyIgnored: dirty && buildOnly, keyOrEncryptedOrActive: secret };
+}
+/** Fast bounded candidate collection for graphql-audit (Phase 2): no git fetch, no orca ps walk.
+ * One active-path probe with a short timeout, then per-worktree rev-parse/symbolic-ref/remote/status at <=5s, concurrency 8. */
+export async function fastWorktreeCandidates(activePaths: ReadonlySet<string>): Promise<gql.Candidate[]> {
+  const roots = [join(HOME, 'github/wt'), join(HOME, 'github/workspaces')];
+  const dirs: string[] = [];
+  for (const root of roots) {
+    try { for (const a of readdirSync(root)) for (const b of readdirSync(join(root, a))) { const p = join(root, a, b); try { if (lstatSync(p).isDirectory()) dirs.push(p); } catch { } } } catch { }
+  }
+  const out: gql.Candidate[] = [];
+  await pool(dirs, 8, async (p) => {
+    if (ev.isHardProtected(p)) return;
+    if (p === join(HOME, 'github/network-awai/awai-os')) return;
+    if (p.startsWith('/Volumes/')) return;
+    if (activePaths.has(p)) { out.push({ path: p, repoSlug: null, branch: '', headOid: '', kind: 'remote', host: 'active' }); return; }
+    try { if (!existsSync(join(p, '.git'))) return; } catch { return; }
+    const [headR, brR, urlR] = await Promise.all([
+      run('git', ['-C', p, 'rev-parse', 'HEAD'], 5000),
+      run('git', ['-C', p, 'symbolic-ref', '--short', '-q', 'HEAD'], 5000),
+      run('git', ['-C', p, 'config', '--get', 'remote.origin.url'], 5000),
+    ]);
+    const headOid = headR.ok ? headR.out.trim() : '';
+    if (!/^[0-9a-f]{40}$/.test(headOid)) return;
+    const slug = gql.slugOf(urlR.ok ? urlR.out : '');
+    out.push({ path: p, repoSlug: slug, branch: brR.ok ? brR.out.trim() : '', headOid, kind: 'worktree' });
+  });
+  return out;
+}
+export async function activeWorkerPaths(): Promise<Set<string>> {
+  const s = new Set<string>();
+  try {
+    const r = await run('orca', ['worktree', 'ps'], 20000);
+    for (const line of r.out.split(String.fromCharCode(10))) { const m = /(\/Users\/[^\s]+)/.exec(line); if (m) s.add(m[1]); }
+  } catch { }
+  return s;
 }
 const evidenceDecisions = () => join(state(), 'evidence-decisions.jsonl');
 
@@ -165,6 +203,23 @@ export async function reverifyEvidence(e: ev.EvidenceEntry): Promise<{ ok: boole
 }
 
 /** VALIDATE_ONLY audit: classify every entry under the roots, dedupe inside the hash budget, write the sanitized catalog. */
+/** Compact evidence catalog (Phase 2): aggregates only, never a per-file dump. Bounded output (< 5 MB) regardless of fleet size. */
+export function compactEvidenceCatalog(audit: { at: string; roots: string[]; entries: ev.EvidenceEntry[]; totals: Record<string, number>; byClass: Record<string, { files: number; physicalBytes: number; logicalBytes: number }>; designDecision: ev.DesignDecision }): Record<string, unknown> {
+  const byDir: Record<string, { files: number; physicalBytes: number }> = {};
+  const byAction: Record<string, { files: number; physicalBytes: number }> = {};
+  let dupFiles = 0, dupPhysical = 0;
+  for (const e of audit.entries) {
+    const parts = e.path.split('/');
+    const dirKey = parts.slice(0, 7).join('/') || e.path;
+    const d = (byDir[dirKey] ??= { files: 0, physicalBytes: 0 }); d.files++; d.physicalBytes += e.physicalBytes;
+    const a = (byAction[e.disposalAction] ??= { files: 0, physicalBytes: 0 }); a.files++; a.physicalBytes += e.physicalBytes;
+    if (e.isDuplicate) { dupFiles++; dupPhysical += e.physicalBytes; }
+  }
+  const top50 = [...audit.entries].sort((x, y) => y.physicalBytes - x.physicalBytes).slice(0, 50).map((e) => ({ path: e.path, artifactClass: e.artifactClass, physicalBytes: e.physicalBytes, logicalBytes: e.logicalBytes, isSparse: e.isSparse, sha256: e.sha256, isDuplicate: e.isDuplicate, canonicalPath: e.canonicalPath, disposalAction: e.disposalAction, safe: e.safe }));
+  const topDirs = Object.entries(byDir).sort((x, y) => y[1].physicalBytes - x[1].physicalBytes).slice(0, 50).map(([path, v]) => ({ path, files: v.files, physicalBytes: v.physicalBytes }));
+  return { at: audit.at, roots: audit.roots, files: audit.entries.length, compact: true, byClass: audit.byClass, byAction, safePhysicalBytes: audit.totals, dedup: { duplicateFiles: dupFiles, duplicatePhysicalBytes: dupPhysical }, top50, topDirs, designDecision: audit.designDecision };
+}
+
 export async function evidenceAudit(roots: string[]): Promise<{ at: string; roots: string[]; entries: ev.EvidenceEntry[]; totals: Record<string, number>; byClass: Record<string, { files: number; physicalBytes: number; logicalBytes: number }>; designDecision: ev.DesignDecision }> {
   const at = new Date().toISOString(), now = Date.now();
   let entries: ev.EvidenceEntry[] = [];
@@ -815,20 +870,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const r = await evidenceAudit(roots.length ? roots : EVIDENCE_ROOTS);
     const out = join(state(), 'evidence-ontology-' + r.at.slice(0, 10).replace(/-/g, '') + '.json');
     mkdirSync(state(), { recursive: true });
-    // Stream the catalog in batches: a full pretty-printed JSON exceeds the max string length.
-    const head = JSON.stringify({ at: r.at, roots: r.roots, files: r.entries.length, byClass: r.byClass, safePhysicalBytes: r.totals, designDecision: r.designDecision, entries: [] });
-    writeFileSync(out + '.tmp', head.slice(0, -2) + '[', { mode: 0o600 });
-    for (let i = 0; i < r.entries.length; i += 1000) {
-      const batch = r.entries.slice(i, i + 1000).map((e) => JSON.stringify(e)).join(',');
-      appendFileSync(out + '.tmp', (i ? ',' : '') + batch, { mode: 0o600 });
-    }
-    appendFileSync(out + '.tmp', ']}\n', { mode: 0o600 }); renameSync(out + '.tmp', out);
+    // Compact summary only (Phase 2): aggregates + top 50, never a per-file dump. Bounded < 5 MB even for 933k files.
+    writeFileSync(out + '.tmp', JSON.stringify(compactEvidenceCatalog(r), null, 1), { mode: 0o600 }); renameSync(out + '.tmp', out);
     console.log(JSON.stringify({ at: r.at, catalog: out, roots: r.roots, files: r.entries.length, byClass: r.byClass, safePhysicalBytes: r.totals, designDecision: { winner: r.designDecision.winner, totals: r.designDecision.totals, inputsDigest: r.designDecision.inputsDigest, requiresOwner: r.designDecision.requiresOwner } }, null, 1));
   }
   else if (cmd === 'graphql-audit') {
     const cands: gql.Candidate[] = [];
-    const wt = await worktrees();
-    for (const w of wt.list) { const slug = w.repoSlug ?? null; cands.push({ path: w.path, repoSlug: slug, branch: w.branch, headOid: w.head, kind: 'worktree' }); }
+    const active = await activeWorkerPaths();
+    cands.push(...await fastWorktreeCandidates(active));
     for (const root of EVIDENCE_ROOTS) { try { for (const name of readdirSync(root)) { const folder = join(root, name); try { if (!lstatSync(folder).isDirectory()) continue; } catch { continue; } const s = evidenceSource(folder); cands.push({ path: folder, repoSlug: s.repoSlug, branch: s.branch, headOid: s.headOid, kind: 'evidence' }); } } catch { } }
     cands.push({ path: 'jacob:remote-workspaces', repoSlug: null, branch: '', headOid: '', kind: 'remote', host: 'jacob' });
     const r = await graphqlAudit(cands);
@@ -841,7 +890,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   else if (cmd === 'evidence-clean') {
     const roots: string[] = [];
     for (let i = 3; i < process.argv.length; i++) { const a = process.argv[i]; if (a === '--root' && process.argv[i + 1]) roots.push(resolve(process.argv[++i])); }
-    const gi = process.argv.indexOf('--max-gib'); const maxGiB = gi > 0 && process.argv[gi + 1] ? Number(process.argv[gi + 1]) : 20;
+    const gi = process.argv.indexOf('--max-gib'); const maxGiB = gi > 0 && process.argv[gi + 1] ? Number(process.argv[gi + 1]) : 500;
     const apply = process.argv.includes('--apply');
     const r = apply ? await evidenceClean(roots.length ? roots : EVIDENCE_ROOTS, maxGiB * 1024 ** 3) : await evidenceAudit(roots.length ? roots : EVIDENCE_ROOTS);
     console.log(JSON.stringify(apply ? r : { at: r.at, mode: 'VALIDATE_ONLY', files: r.entries.length, byClass: r.byClass, safePhysicalBytes: r.totals }, null, 1));
