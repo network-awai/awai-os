@@ -24,7 +24,8 @@ local = ['network.itonami.' + a['suffix'] for a in json.loads((ROOT / 'android/l
 check('every series table app is named', all(i in ids for i in series), str([i for i in series if i not in ids]))
 check('every local app is named', all(i in ids for i in local))
 check('the apps named in Catalog.java are named', all(i in ids for i in ['network.itonami.app', 'network.itonami.registry.assoc',
-                                                                         'network.itonami.torihiki.bot', 'network.itonami.dougaka.preview']))
+                                                                         'network.itonami.torihiki.bot', 'network.itonami.dougaka.preview',
+                                                                         'network.itonami.soudan', 'network.itonami.bengoshi']))
 release_packages = {'network.awai.drive', 'network.awai.murakumo', 'network.awai.murakumo.net',
                     'network.awai.yataverse', 'network.awai.kagitaba', 'network.awai.kekkai',
                     'network.itonami.browser', 'network.itonami.x402'}
