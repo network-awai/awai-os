@@ -6,10 +6,11 @@ import {mountWorkspace} from "./workspace.mts";
 // crosses the sandbox boundary. Each host controls its own storage and consent.
 import { readFileSync } from "node:fs";
 import { applicationCore, ownerId, type Application, type AppState, type SetPin } from "./core.mts";
+import { applications as catalogApplications } from "./catalog.mts";
 import { mountLibrary } from "./view.mts";
 import { language } from "./labels.mts";
 
-export const catalog:Application[]=JSON.parse(readFileSync(new URL("catalog.json",import.meta.url),"utf8")).applications;
+export const catalog:Application[]=[...catalogApplications];
 export const app={appId:ownerId,title:"Itonami"};
 const empty={type:"object",properties:{},additionalProperties:false};
 const idField={type:"string",enum:catalog.map(a=>a.id)};
