@@ -91,7 +91,10 @@ KEYS["platform-apk"] = {
     **_production_keystore("platform (2026-11-28)", "awai-os-platform-release.p12"),
     # AWAI-4296: owner decision 2026-12-19: the platform key may also sign the Updater (org.lineageos.updater),
     # which installs A/B updates as the system user.
-    "packages": ("org.lineageos.setupwizard", "org.lineageos.updater"),
+    # AWAI-3595 / AWAI-4605: owner decision 2026-12-21 (orca:item:1473#e25388): the platform key may also sign
+    # DocumentsUI (com.android.documentsui) for RC 1796450148+ wagara icon overlay support.
+    # Before shipping RC 1796450148, verify signer-change upgrade safety over existing /data in QEMU.
+    "packages": ("org.lineageos.setupwizard", "org.lineageos.updater", "com.android.documentsui"),
 }
 KEYS["releasekey-apk"] = {
     "kinds": ("apk",),
