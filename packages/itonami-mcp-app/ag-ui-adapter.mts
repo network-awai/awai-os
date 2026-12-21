@@ -180,7 +180,8 @@ export function validateAgUiEvent(event: AgUiEvent): string[] {
   if (event.timestamp !== undefined && !Number.isSafeInteger(event.timestamp)) errors.push("AG-UI timestamp must be a safe integer");
   switch (event.type) {
     case "ACTION_REQUEST":
-      if (typeof event.toolCallId !== "string" || typeof event.toolCallName !== "string") errors.push("ACTION_REQUEST requires toolCallId and toolCallName");
+    case "TOOL_CALL_START":
+      if (typeof event.toolCallId !== "string" || typeof event.toolCallName !== "string") errors.push(event.type + " requires toolCallId and toolCallName");
       break;
     case "TOOL_CALL_ARGS":
       if (typeof event.toolCallId !== "string" || typeof event.delta !== "string") errors.push("TOOL_CALL_ARGS requires toolCallId and delta");
