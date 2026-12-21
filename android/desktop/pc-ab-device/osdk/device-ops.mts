@@ -59,7 +59,7 @@ export const DEVICE_ACTION_NAMES = [
 export type DeviceActionName = (typeof DEVICE_ACTION_NAMES)[number];
 export const DEVICE_FUNCTION_NAMES = [
   "device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns",
-  "updater-jobs", "updater-ui", "boot-reports", "agent-access-state",
+  "updater-jobs", "updater-ui", "boot-reports", "agent-access-state", "screen-nav-state",
 ] as const;
 
 /**
@@ -454,7 +454,9 @@ export type DevicePort = {
   /** Install an already-verified Updater APK in-place via `adb install -r`. */
   installUpdaterApk(endpoint: string, apkPath: string): { ok: boolean; detail: string };
   /** Remove /data updates for org.lineageos.updater via `pm uninstall-system-updates org.lineageos.updater`. */
-  uninstallUpdaterUpdate(endpoint: string): { ok: boolean; detail: string };
+  uninstallUpdaterUpdate(endpoint: string): { ok: boolean; exitCode?: number; detail: string };
+  /** Read-only ADR-0093-safe ScreenNavigationService binding, hierarchy counts/packages, and permission audit (AWAI-4477). */
+  screenNavState(endpoint: string): ScreenNavState;
 };
 
 export type LocalApkInfo = {
@@ -492,6 +494,100 @@ export function otaWindowOpenAt(iso: string): boolean {
   const m = d.getUTCHours() * 60 + d.getUTCMinutes();
   const { fromMinute, toMinute } = OTA_BLACKOUT_UTC;
   return !(m >= fromMinute || m < toMinute);
+}
+
+/** Parses Android `TimeUtils.formatDuration` strings (`+15h31m32s796ms`, `+9h30m35s`, `+1d2h`, `-5m12s`, `+0`). */
+export function parseJobDurationMs(raw: string): number | undefined {
+  const s = raw.trim();
+  if (!s || s === "none") return undefined;
+  if (/^[+-]?0$/.test(s)) return 0;
+  const m = /^([+-]?)(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m(?!s))?(?:(\d+)s)?(?:(\d+)ms)?$/.exec(s);
+  if (!m) return undefined;
+  const [, sign, d, h, min, sec, ms] = m;
+  if (!d && !h && !min && !sec && !ms) return undefined;
+  const total = ((Number(d ?? 0) * 24 + Number(h ?? 0)) * 60 + Number(min ?? 0)) * 60_000
+    + Number(sec ?? 0) * 1000
+    + Number(ms ?? 0);
+  return sign === "-" ? -total : total;
+}
+
+export function formatUtcHHMM(ms: number): string {
+  const d = new Date(ms);
+  return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+}
+
+export type OtaWindowResult = {
+  open: boolean;
+  blackoutUtc: string;
+  source: "dynamic:updater-jobs" | "dynamic:any-job-imminent" | "static-fallback" | "invalid-now";
+  scheduledAtUtc?: string;
+  jobId?: number;
+};
+
+/**
+ * Dynamic OTA blackout window: +/- `marginMinutes` around the live periodic UpdatesCheckWorker job's `earliest` run
+ * time (closed on `[scheduled - margin, scheduled + margin)`). Falls back fail-closed to static `OTA_BLACKOUT_UTC`
+ * when `updater-jobs` is unavailable, empty, or unparseable.
+ */
+export function computeOtaWindow(
+  nowIso: string,
+  jobs?: Pick<UpdaterJobs, "ok" | "rows" | "scheduledJobIds" | "earliest">,
+  marginMinutes = 60,
+): OtaWindowResult {
+  const nowMs = Date.parse(nowIso);
+  if (!Number.isFinite(nowMs)) {
+    return { open: false, blackoutUtc: "23:20-01:20", source: "invalid-now" };
+  }
+  const marginMs = marginMinutes * 60_000;
+  const windowFor = (deltaMs: number, source: "dynamic:updater-jobs" | "dynamic:any-job-imminent", jobId?: number): OtaWindowResult => {
+    const scheduledAtMs = nowMs + deltaMs;
+    const startMs = scheduledAtMs - marginMs;
+    const endMs = scheduledAtMs + marginMs;
+    const open = !(nowMs >= startMs && nowMs < endMs);
+    return {
+      open,
+      blackoutUtc: `${formatUtcHHMM(startMs)}-${formatUtcHHMM(endMs)}`,
+      source,
+      scheduledAtUtc: new Date(scheduledAtMs).toISOString(),
+      ...(jobId !== undefined && Number.isSafeInteger(jobId) ? { jobId } : {}),
+    };
+  };
+  if (jobs?.ok && jobs.earliest) {
+    const keys = Object.keys(jobs.earliest);
+    if (jobs.rows.length > 0) {
+      const pick = pickUpdaterCheckJob(jobs.rows, jobs.scheduledJobIds);
+      if (pick.ok) {
+        const raw = jobs.earliest[String(pick.jobId)];
+        const deltaMs = raw !== undefined ? parseJobDurationMs(raw) : undefined;
+        if (deltaMs !== undefined) return windowFor(deltaMs, "dynamic:updater-jobs", pick.jobId);
+      }
+    } else if (keys.length === 1) {
+      const onlyKey = keys[0];
+      const deltaMs = parseJobDurationMs(jobs.earliest[onlyKey]);
+      if (deltaMs !== undefined) {
+        return windowFor(deltaMs, "dynamic:updater-jobs", /^\d+$/.test(onlyKey) ? Number(onlyKey) : undefined);
+      }
+    }
+    if (keys.length > 0) {
+      for (const key of keys) {
+        const deltaMs = parseJobDurationMs(jobs.earliest[key]);
+        if (deltaMs === undefined) continue;
+        const scheduledAtMs = nowMs + deltaMs;
+        const startMs = scheduledAtMs - marginMs;
+        const endMs = scheduledAtMs + marginMs;
+        if (nowMs >= startMs && nowMs < endMs) {
+          return {
+            open: false,
+            blackoutUtc: `${formatUtcHHMM(startMs)}-${formatUtcHHMM(endMs)}`,
+            source: "dynamic:any-job-imminent",
+            scheduledAtUtc: new Date(scheduledAtMs).toISOString(),
+            ...(/^\d+$/.test(key) ? { jobId: Number(key) } : {}),
+          };
+        }
+      }
+    }
+  }
+  return { open: otaWindowOpenAt(nowIso), blackoutUtc: "23:20-01:20", source: "static-fallback" };
 }
 
 /** `df -k /data`: the total of the last row, KiB. */
@@ -1000,6 +1096,165 @@ export function parseAgentAccessUi(nodes: UiNode[]): ParsedAgentAccessUi {
   };
 }
 
+export type AccessibilityBindingState = {
+  accessibilityEnabled: boolean;
+  serviceEnabled: boolean;
+  serviceBound: boolean;
+  capabilities?: number;
+};
+
+export type RedactedHierarchySummary = {
+  hierarchyAvailable: boolean;
+  sensitiveScreenRedacted: boolean;
+  nodeCount: number;
+  clickableCount: number;
+  packages: string[];
+  redaction: string;
+};
+
+export type PackagePermissionAudit = {
+  installed: boolean;
+  versionCode?: string;
+  firstInstallTime?: string;
+  recordAudioGranted?: boolean;
+  recordAudioFlags?: string;
+  recordAudioAppOpMode?: string;
+  postNotificationsRequested: boolean;
+  postNotificationsGranted?: boolean;
+  postNotificationsFlags?: string;
+  postNotificationsAppOpMode?: string;
+  systemAlertWindowAppOpMode?: string;
+};
+
+export type ScreenNavState = {
+  ok: boolean;
+  accessibility: AccessibilityBindingState;
+  hierarchy: RedactedHierarchySummary;
+  itonami: PackagePermissionAudit;
+  agentAccess: PackagePermissionAudit;
+  detail: string;
+};
+
+const SCREEN_NAV_SERVICE = "network.itonami.app/.ScreenNavigationService";
+const SCREEN_NAV_SERVICE_FULL = "network.itonami.app/network.itonami.app.ScreenNavigationService";
+const PACKAGE_NAME_RE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/;
+
+function parseAppOpMode(out: string, op: string): string | undefined {
+  const lines = out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const exact = new RegExp(`^${op}:\\s*([a-z0-9_]+)\\b`, "i");
+  for (const line of lines) {
+    const m = exact.exec(line);
+    if (m) return m[1].toLowerCase();
+  }
+  const uid = new RegExp(`^Uid mode:\\s*${op}:\\s*([a-z0-9_]+)\\b`, "i");
+  for (const line of lines) {
+    const m = uid.exec(line);
+    if (m) return m[1].toLowerCase();
+  }
+  return undefined;
+}
+
+/** Parses accessibility enablement and binding for `network.itonami.app/.ScreenNavigationService` without screen text. */
+export function parseAccessibilityBinding(enabledServices: string, enabledFlag: string, dump: string): AccessibilityBindingState {
+  const accessibilityEnabled = enabledFlag.trim() === "1";
+  const enabledList = enabledServices.trim();
+  const serviceEnabled = enabledList.includes(SCREEN_NAV_SERVICE)
+    || enabledList.includes(SCREEN_NAV_SERVICE_FULL)
+    || dump.includes(SCREEN_NAV_SERVICE_FULL);
+  const boundSection = /Bound services:\{([\s\S]*?)\n\s*(?:Enabled services:|Binding services:|Crashed services:|User state|$)/.exec(dump)?.[1]
+    ?? /Bound services:\{([^\n]*)\}/.exec(dump)?.[1]
+    ?? "";
+  const serviceBound = /Service\[.*?(?:Itonami|ScreenNavigationService)/.test(boundSection);
+  const capMatch = /Service\[(?:(?!Service\[).)*?(?:Itonami|ScreenNavigationService)(?:(?!Service\[).)*?capabilities=(\d+)/.exec(boundSection);
+  const capabilities = capMatch ? Number(capMatch[1]) : undefined;
+  return {
+    accessibilityEnabled,
+    serviceEnabled,
+    serviceBound,
+    ...(capabilities !== undefined && Number.isFinite(capabilities) ? { capabilities } : {}),
+  };
+}
+
+/**
+ * ADR-0093-safe uiautomator hierarchy summary: counts nodes/clickables and unique package names only.
+ * Never returns text, content-desc, resource-id, or bounds. Redacts completely if Agent access / pairing markers appear.
+ */
+export function parseRedactedHierarchySummary(xml: string): RedactedHierarchySummary {
+  if (!xml.trim() || !xml.includes("<hierarchy")) {
+    return {
+      hierarchyAvailable: false,
+      sensitiveScreenRedacted: false,
+      nodeCount: 0,
+      clickableCount: 0,
+      packages: [],
+      redaction: "ADR-0093: node counts and package names only; no text/desc/ids/bounds",
+    };
+  }
+  if (xml.includes(AGENT_ACCESS_PACKAGE) || SENSITIVE_SCREEN_RE.test(xml)) {
+    return {
+      hierarchyAvailable: true,
+      sensitiveScreenRedacted: true,
+      nodeCount: 0,
+      clickableCount: 0,
+      packages: xml.includes(AGENT_ACCESS_PACKAGE) ? [AGENT_ACCESS_PACKAGE] : [],
+      redaction: "ADR-0093: sensitive screen redacted",
+    };
+  }
+  let nodeCount = 0;
+  let clickableCount = 0;
+  const packages = new Set<string>();
+  for (const m of xml.matchAll(/<node\b([^>]*?)(\/)?>/g)) {
+    nodeCount += 1;
+    const attrs = m[1];
+    if (/\bclickable="true"/.test(attrs)) clickableCount += 1;
+    const pm = /\bpackage="([^"]+)"/.exec(attrs);
+    if (pm && PACKAGE_NAME_RE.test(pm[1])) packages.add(pm[1]);
+  }
+  return {
+    hierarchyAvailable: true,
+    sensitiveScreenRedacted: false,
+    nodeCount,
+    clickableCount,
+    packages: [...packages].sort(),
+    redaction: "ADR-0093: node counts and package names only; no text/desc/ids/bounds",
+  };
+}
+
+/** Parses runtime permission and app-op audit fields for one package without leaking user data or secrets. */
+export function parsePackagePermissionAudit(
+  pkgName: string,
+  pkgDump: string,
+  recordAudioAppOp: string,
+  postNotifAppOp: string,
+  overlayAppOp: string,
+): PackagePermissionAudit {
+  const activeDump = pkgDump.split(/^Hidden system packages:/m)[0] ?? "";
+  const installed = activeDump.includes(`Package [${pkgName}]`);
+  const versionCode = /versionCode=(\d+)/.exec(activeDump)?.[1];
+  const firstInstallTime = /firstInstallTime=([0-9-]+ [0-9:]+)/.exec(activeDump)?.[1];
+  const permState = (perm: string) => {
+    const m = new RegExp(`android\\.permission\\.${perm}:\\s*granted=(true|false)(?:,\\s*flags=\\[([^\\]]*)\\])?`).exec(activeDump);
+    return m ? { granted: m[1] === "true", flags: m[2]?.trim() || undefined } : undefined;
+  };
+  const rec = permState("RECORD_AUDIO");
+  const notif = permState("POST_NOTIFICATIONS");
+  const postNotificationsRequested = /requested permissions:[\s\S]*?android\.permission\.POST_NOTIFICATIONS/.test(activeDump) || Boolean(notif);
+  const recordAudioAppOpMode = parseAppOpMode(recordAudioAppOp, "RECORD_AUDIO");
+  const postNotificationsAppOpMode = parseAppOpMode(postNotifAppOp, "POST_NOTIFICATIONS");
+  const systemAlertWindowAppOpMode = parseAppOpMode(overlayAppOp, "SYSTEM_ALERT_WINDOW");
+  return {
+    installed,
+    ...(versionCode ? { versionCode } : {}),
+    ...(firstInstallTime ? { firstInstallTime } : {}),
+    ...(rec ? { recordAudioGranted: rec.granted, ...(rec.flags ? { recordAudioFlags: rec.flags } : {}) } : {}),
+    ...(recordAudioAppOpMode ? { recordAudioAppOpMode } : {}),
+    postNotificationsRequested,
+    ...(notif ? { postNotificationsGranted: notif.granted, ...(notif.flags ? { postNotificationsFlags: notif.flags } : {}) } : {}),
+    ...(postNotificationsAppOpMode ? { postNotificationsAppOpMode } : {}),
+    ...(systemAlertWindowAppOpMode ? { systemAlertWindowAppOpMode } : {}),
+  };
+}
+
 /** The real port: fixed adb argument lists only (no shell strings). */
 export const adbPort: DevicePort = {
   adbConnect(endpoint) {
@@ -1224,10 +1479,70 @@ export const adbPort: DevicePort = {
     if (!RE.endpoint.test(endpoint)) return { ok: false, detail: "endpoint" };
     try {
       const out = adb(["-s", endpoint, "shell", "pm", "uninstall-system-updates", UPDATER_PACKAGE], 60_000).trim();
-      return { ok: !/\bFailure\b|\bError\b/i.test(out), detail: out.slice(0, 200) || "ok" };
+      return { ok: !/\bFailure\b|\bError\b/i.test(out), exitCode: 0, detail: out.slice(0, 200) || "ok" };
     } catch (e) {
-      return { ok: false, detail: `uninstall-system-updates-failed:${(e as Error).message.slice(0, 200)}` };
+      const err = e as { status?: number; stdout?: string; stderr?: string; message?: string };
+      const msg = String(err.stderr || err.stdout || err.message || "").trim().slice(0, 200);
+      return {
+        ok: false,
+        ...(typeof err.status === "number" ? { exitCode: err.status } : {}),
+        detail: `uninstall-system-updates-failed:${msg}`,
+      };
     }
+  },
+  screenNavState(endpoint) {
+    const emptyAudit: PackagePermissionAudit = { installed: false, postNotificationsRequested: false };
+    if (!RE.endpoint.test(endpoint)) {
+      return {
+        ok: false,
+        accessibility: { accessibilityEnabled: false, serviceEnabled: false, serviceBound: false },
+        hierarchy: parseRedactedHierarchySummary(""),
+        itonami: emptyAudit,
+        agentAccess: emptyAudit,
+        detail: "endpoint",
+      };
+    }
+    const sh = (...args: string[]) => {
+      try { return adb(["-s", endpoint, "shell", ...args], 60_000); } catch { return ""; }
+    };
+    const accessibility = parseAccessibilityBinding(
+      sh("settings", "get", "secure", "enabled_accessibility_services"),
+      sh("settings", "get", "secure", "accessibility_enabled"),
+      sh("dumpsys", "accessibility"),
+    );
+    const file = "/data/local/tmp/awai-screen-nav.xml";
+    let xml = "";
+    try {
+      adb(["-s", endpoint, "shell", "uiautomator", "dump", file], 30_000);
+      xml = adb(["-s", endpoint, "shell", "cat", file], 30_000);
+    } catch {
+      xml = "";
+    } finally {
+      try { adb(["-s", endpoint, "shell", "rm", "-f", file]); } catch { /* ignore cleanup error */ }
+    }
+    const hierarchy = parseRedactedHierarchySummary(xml);
+    const itonami = parsePackagePermissionAudit(
+      "network.itonami.app",
+      sh("dumpsys", "package", "network.itonami.app"),
+      sh("cmd", "appops", "get", "network.itonami.app", "RECORD_AUDIO"),
+      sh("cmd", "appops", "get", "network.itonami.app", "POST_NOTIFICATIONS"),
+      sh("cmd", "appops", "get", "network.itonami.app", "SYSTEM_ALERT_WINDOW"),
+    );
+    const agentAccess = parsePackagePermissionAudit(
+      AGENT_ACCESS_PACKAGE,
+      sh("dumpsys", "package", AGENT_ACCESS_PACKAGE),
+      sh("cmd", "appops", "get", AGENT_ACCESS_PACKAGE, "RECORD_AUDIO"),
+      sh("cmd", "appops", "get", AGENT_ACCESS_PACKAGE, "POST_NOTIFICATIONS"),
+      sh("cmd", "appops", "get", AGENT_ACCESS_PACKAGE, "SYSTEM_ALERT_WINDOW"),
+    );
+    return {
+      ok: true,
+      accessibility,
+      hierarchy,
+      itonami,
+      agentAccess,
+      detail: `bound=${accessibility.serviceBound} caps=${accessibility.capabilities ?? "unknown"} hierarchy=${hierarchy.hierarchyAvailable} nodes=${hierarchy.nodeCount} redacted=${hierarchy.sensitiveScreenRedacted} itonamiMic=${itonami.recordAudioAppOpMode ?? "unknown"} aaOverlay=${agentAccess.systemAlertWindowAppOpMode ?? "unknown"}`,
+    };
   },
 };
 
@@ -1475,8 +1790,15 @@ async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: Devic
     }
     case "uninstall-updater-update": {
       const endpoint = endpointOf(f, ["wired-adb", "wifi-adb"]);
+      const isCleanSystemUpdater = (info: InstalledUpdaterInfo) =>
+        info.ok
+        && info.installed
+        && !info.isUpdatedSystemApp
+        && /^\/(?:system_ext|system|product)\//.test(info.apkPath ?? "")
+        && Number.isSafeInteger(info.versionCode)
+        && Number(info.versionCode) > 0;
       const before = pf?.installed ?? ctx.port.updaterPackageInfo(endpoint);
-      if (before.ok && before.installed && !before.isUpdatedSystemApp && /^\/(?:system_ext|system|product)\//.test(before.apkPath ?? "")) {
+      if (isCleanSystemUpdater(before)) {
         return {
           ok: true,
           summary: `uninstall-updater-update: already clean at ${before.apkPath} (vc=${before.versionCode})`,
@@ -1484,14 +1806,21 @@ async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: Devic
         };
       }
       const r = ctx.port.uninstallUpdaterUpdate(endpoint);
-      const after = ctx.port.updaterPackageInfo(endpoint);
-      const ok = r.ok && after.ok && after.installed && !after.isUpdatedSystemApp && /^\/(?:system_ext|system|product)\//.test(after.apkPath ?? "");
+      let after = ctx.port.updaterPackageInfo(endpoint);
+      if (!isCleanSystemUpdater(after)) {
+        (ctx.sleep ?? ((ms: number) => ctx.port.sleep(ms)))(1500);
+        after = ctx.port.updaterPackageInfo(endpoint);
+      }
+      const afterClean = isCleanSystemUpdater(after);
+      const certConsistent = !before.certSha256 || !after.certSha256 || before.certSha256 === after.certSha256;
+      const toleratedNonZeroExit = afterClean && certConsistent && !r.ok;
+      const ok = afterClean && certConsistent;
       return {
         ok,
         summary: ok
-          ? `uninstall-updater-update: ${UPDATER_PACKAGE} vc ${before.versionCode} -> ${after.versionCode} at ${after.apkPath}`
-          : `uninstall-updater-update failed: uninstall=${r.detail} after=${after.detail}`,
-        evidence: { uninstall: r, before, after },
+          ? `uninstall-updater-update: ${UPDATER_PACKAGE} vc ${before.versionCode} -> ${after.versionCode} at ${after.apkPath}${toleratedNonZeroExit ? " (tolerated non-zero pm exit; post-state verified)" : ""}`
+          : `uninstall-updater-update failed: uninstall=${r.detail} after=${after.detail}${!certConsistent ? " cert-mismatch" : ""}`,
+        evidence: { uninstall: r, before, after, toleratedNonZeroExit, certConsistent },
       };
     }
     case "trigger-ota-check": {
@@ -1500,21 +1829,27 @@ async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: Devic
       return { ok: r.ok, summary: r.detail, evidence: { ...r, startedBy: "hand" } };
     }
     case "readback-device": {
-      const r = ctx.port.readback(endpointOf(f, ["wired-adb", "wifi-adb"]));
+      const endpoint = endpointOf(f, ["wired-adb", "wifi-adb"]);
+      const r = ctx.port.readback(endpoint);
+      let jobs: UpdaterJobs | undefined;
+      if (r.ok && r.userState === "RUNNING_UNLOCKED") {
+        try { jobs = ctx.port.updaterJobs(endpoint); } catch { jobs = undefined; }
+      }
+      const otaWindow = computeOtaWindow(now, jobs);
       if (r.ok) {
         await act(ctx.writer, "update-device", {
           deviceId: f.deviceId, build: r.build, buildType: r.buildType, abi: r.abi, slot: r.slot, serialSha256: r.serialSha256,
           updateEngineStatus: r.updateEngineStatus ?? "unknown", updateEngineSource: r.updateEngineSource ?? "unknown",
           verifiedBootState: r.verifiedBootState, userState: r.userState, userdataBlock: r.userdataBlock, dataSizeKib: r.dataSizeKib,
-          otaWindow: JSON.stringify({ open: otaWindowOpenAt(now), blackoutUtc: "23:20-01:20" }), readbackAt: now,
+          otaWindow: JSON.stringify(otaWindow), readbackAt: now,
         });
       }
       return {
         ok: r.ok,
         summary: r.ok
-          ? `readback ${r.build} slot ${r.slot} vbstate ${r.verifiedBootState} user ${r.userState} userdata ${r.userdataBlock} /data ${r.dataSizeKib} KiB update_engine ${r.updateEngineStatus} (${r.updateEngineSource})`
+          ? `readback ${r.build} slot ${r.slot} vbstate ${r.verifiedBootState} user ${r.userState} userdata ${r.userdataBlock} /data ${r.dataSizeKib} KiB update_engine ${r.updateEngineStatus} (${r.updateEngineSource}) otaWindow=${otaWindow.open ? "open" : "closed"}(${otaWindow.blackoutUtc},${otaWindow.source})`
           : r.detail,
-        evidence: { ...r },
+        evidence: { ...r, otaWindow },
       };
     }
     case "adb-connect": {
@@ -2260,6 +2595,10 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
       if (name === "agent-access-state") {
         const f = factsOf(writer, deviceId);
         return ctx.port.agentAccessState(endpointOf(f, ["wired-adb", "wifi-adb"]), f.serialSha256);
+      }
+      if (name === "screen-nav-state") {
+        const f = factsOf(writer, deviceId);
+        return ctx.port.screenNavState(endpointOf(f, ["wired-adb", "wifi-adb"]));
       }
       throw new FleetError("UNKNOWN_FUNCTION", String(name));
     }

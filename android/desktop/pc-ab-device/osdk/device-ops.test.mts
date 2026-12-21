@@ -9,8 +9,8 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   CONTROL_PATH_KINDS, DEVICE_ACTION_NAMES, DEVICE_FUNCTION_NAMES, HUMAN_STEP_SIGNALS, RELOCATE_DONE_STEP,
-  UPDATER_CHECK_WORKER, UPDATER_PLATFORM_CERT_SHA256, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, updaterServiceForeground, deviceState, execute, factsOf, humanNext,
-  isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAapt2Badging, parseAgentAccessPackage, parseAgentAccessUi, parseApksignerCerts, parseDfKib, parseInstalledUpdaterPackage, parseLeaseOverlayDump, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, summarizeUpdaterUi, updaterInstall, updaterReboot, updaterUiStep, verifyAgentAccessPairing, verifyUpdaterLedger, workDelayed, cli as deviceOpsCli, type AgentAccessState, type InstalledUpdaterInfo, type LocalApkInfo, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
+  UPDATER_CHECK_WORKER, UPDATER_PLATFORM_CERT_SHA256, computeOtaWindow, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, updaterServiceForeground, deviceState, execute, factsOf, humanNext,
+  isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAapt2Badging, parseAccessibilityBinding, parseAgentAccessPackage, parseAgentAccessUi, parseApksignerCerts, parseDfKib, parseInstalledUpdaterPackage, parseJobDurationMs, parseLeaseOverlayDump, parsePackagePermissionAudit, parseRedactedHierarchySummary, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, summarizeUpdaterUi, updaterInstall, updaterReboot, updaterUiStep, verifyAgentAccessPairing, verifyUpdaterLedger, workDelayed, cli as deviceOpsCli, type AgentAccessState, type InstalledUpdaterInfo, type LocalApkInfo, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
 } from "./device-ops.mts";
 import { FleetError, Journal, PXE_PROGRAM, act, main as fleetMain, runOperation, type Gate, type HostRunner, type Writer } from "./fleet-ops.mts";
@@ -73,7 +73,15 @@ const port = (log: string[], mdns: string[] = []): DevicePort => ({
   inspectUpdaterApk: () => ({ ok: true, sha256: "f3f6d0238aa8deb1267d25f307f20d1f39f82ad53c7cc920971f7a0cf87050f1", packageName: "org.lineageos.updater", versionCode: 3, verified: true, signerCount: 1, certSha256: UPDATER_PLATFORM_CERT_SHA256, detail: "fake local apk" }),
   updaterPackageInfo: () => ({ ok: true, installed: true, apkPath: "/system_ext/priv-app/Updater/Updater.apk", versionCode: 1, certSha256: UPDATER_PLATFORM_CERT_SHA256, isUpdatedSystemApp: false, defaultToDeviceProtectedStorage: true, detail: "fake installed updater" }),
   installUpdaterApk: (e, a) => (log.push(`install ${e} ${a}`), { ok: true, detail: "Success" }),
-  uninstallUpdaterUpdate: (e) => (log.push(`uninstall-system-updates ${e}`), { ok: true, detail: "Uninstalling updates to org.lineageos.updater..." }),
+  uninstallUpdaterUpdate: (e) => (log.push(`uninstall-system-updates ${e}`), { ok: true, exitCode: 0, detail: "Uninstalling updates to org.lineageos.updater..." }),
+  screenNavState: () => ({
+    ok: true,
+    accessibility: { accessibilityEnabled: true, serviceEnabled: true, serviceBound: true, capabilities: 129 },
+    hierarchy: { hierarchyAvailable: true, sensitiveScreenRedacted: false, nodeCount: 10, clickableCount: 3, packages: ["network.awai.home"], redaction: "ADR-0093" },
+    itonami: { installed: true, versionCode: "1004", postNotificationsRequested: false, recordAudioGranted: true, recordAudioAppOpMode: "allow" },
+    agentAccess: { installed: true, versionCode: "2", postNotificationsRequested: true, postNotificationsGranted: true, systemAlertWindowAppOpMode: "default" },
+    detail: "ok",
+  }),
 });
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -274,7 +282,7 @@ test("Functions: control paths, adb mDNS by serial hash only, readback through t
   assert.equal(d.dataSizeKib, "16337788");
   assert.equal(d.userState, "RUNNING_UNLOCKED");
   assert.match(String(d.updateEngineSource), /^indirect:/);
-  assert.deepEqual(JSON.parse(String(d.otaWindow)), { open: true, blackoutUtc: "23:20-01:20" });
+  assert.deepEqual(JSON.parse(String(d.otaWindow)), { open: true, blackoutUtc: "23:20-01:20", source: "static-fallback" });
 
   const locked = await setup({ "wifi-adb": "confirmed" }, { otaWindow: JSON.stringify({ open: true }), userState: "RUNNING_LOCKED" });
   assert.ok((await validate({ ...ctx, writer: locked }, "trigger-ota-check", DEVICE, { runId: "ota-l" })).reasons.includes("user-not-unlocked:RUNNING_LOCKED"));
@@ -1313,4 +1321,184 @@ test("updaterInstall tolerates transient uiNodes throws during animating progres
   assert.equal(r.ok, true, r.summary);
   assert.equal(uiErrs, 4);
   assert.match(r.summary, /wait uiNodes busy/);
+});
+
+test("uninstall-updater-update tolerates Android 17 non-zero pm exit only when post-state is clean and cert matches", async () => {
+  const overlay: InstalledUpdaterInfo = { ok: true, installed: true, apkPath: "/data/app/~~xyz/org.lineageos.updater-1/base.apk", versionCode: 3, certSha256: UPDATER_PLATFORM_CERT_SHA256, isUpdatedSystemApp: true, defaultToDeviceProtectedStorage: false, detail: "overlay" };
+  const sysClean: InstalledUpdaterInfo = { ok: true, installed: true, apkPath: "/system/system_ext/priv-app/Updater/Updater.apk", versionCode: 3, certSha256: UPDATER_PLATFORM_CERT_SHA256, isUpdatedSystemApp: false, defaultToDeviceProtectedStorage: false, detail: "system" };
+  const sysBadCert: InstalledUpdaterInfo = { ...sysClean, certSha256: "b".repeat(64) };
+
+  const runCase = async (pmOk: boolean, afterSeq: InstalledUpdaterInfo[]) => {
+    const w = await setup({ "wifi-adb": "confirmed" }, { userState: "RUNNING_UNLOCKED" });
+    let called = false;
+    let reads = 0;
+    const basePort = port([]);
+    const p: DevicePort = {
+      ...basePort,
+      updaterPackageInfo: () => {
+        if (!called) return overlay;
+        const idx = Math.min(reads, afterSeq.length - 1);
+        reads += 1;
+        return afterSeq[idx];
+      },
+      uninstallUpdaterUpdate: () => { called = true; return { ok: pmOk, exitCode: pmOk ? 0 : 1, detail: pmOk ? "ok" : "non-zero exit" }; },
+    };
+    const ctx = { writer: w, runner: pxeRunner([]), port: p, now: () => at(1), sleep: () => {} };
+    const v = await validate(ctx, "uninstall-updater-update", DEVICE, { runId: `rm-a17-${pmOk}-${afterSeq.length}` });
+    assert.equal(v.decision, "allow-validate-only");
+    return execute(ctx, v.runId, v.receipt, "test approval");
+  };
+
+  const tolerated = await runCase(false, [sysClean]);
+  assert.equal(tolerated.state, "done");
+  assert.match(tolerated.summary, /tolerated non-zero pm exit; post-state verified/);
+
+  const retryClean = await runCase(false, [overlay, sysClean]);
+  assert.equal(retryClean.state, "done");
+  assert.match(retryClean.summary, /tolerated non-zero pm exit; post-state verified/);
+
+  const stillOverlay = await runCase(false, [overlay, overlay]);
+  assert.equal(stillOverlay.state, "failed");
+
+  const certMismatch = await runCase(false, [sysBadCert, sysBadCert]);
+  assert.equal(certMismatch.state, "failed");
+  assert.match(certMismatch.summary, /cert-mismatch/);
+
+  const okFlagButOverlay = await runCase(true, [overlay, overlay]);
+  assert.equal(okFlagButOverlay.state, "failed");
+});
+
+test("dynamic OTA blackout window: parses TimeUtils durations, computes +/-1h around live job, and falls back fail-closed", async () => {
+  assert.equal(parseJobDurationMs("+15h31m32s796ms"), (((15 * 60 + 31) * 60) + 32) * 1000 + 796);
+  assert.equal(parseJobDurationMs("+9h30m35s"), ((9 * 60 + 30) * 60 + 35) * 1000);
+  assert.equal(parseJobDurationMs("+1d2h"), 26 * 3600_000);
+  assert.equal(parseJobDurationMs("-5m12s"), -(5 * 60 + 12) * 1000);
+  assert.equal(parseJobDurationMs("+0"), 0);
+  assert.equal(parseJobDurationMs("0"), 0);
+  assert.equal(parseJobDurationMs("none"), undefined);
+  assert.equal(parseJobDurationMs("bogus"), undefined);
+
+  const now = "2026-12-21T05:00:00.000Z";
+  const periodicRow = { id: "1bd75a8d-0000-0000-0000-000000000001", className: UPDATER_CHECK_WORKER, jobId: "44", state: "ENQUEUED", uniqueName: "update_check_periodic" };
+  const followUpRow = { id: "2bd75a8d-0000-0000-0000-000000000002", className: UPDATER_CHECK_WORKER, jobId: "45", state: "ENQUEUED", uniqueName: "maintenance_follow_up" };
+
+  // Open when live job is +8h32m away (13:32 UTC; blackout 12:32-14:32)
+  const openDyn = computeOtaWindow(now, { ok: true, rows: [periodicRow, followUpRow], scheduledJobIds: [44, 45], earliest: { "44": "+8h32m", "45": "+10m" } });
+  assert.equal(openDyn.open, true);
+  assert.equal(openDyn.source, "dynamic:updater-jobs");
+  assert.equal(openDyn.blackoutUtc, "12:32-14:32");
+  assert.equal(openDyn.jobId, 44);
+
+  // Closed inside +/-1h: exact -60m boundary is closed, exact +60m boundary (-60m elapsed) is open
+  assert.equal(computeOtaWindow(now, { ok: true, rows: [periodicRow], scheduledJobIds: [44], earliest: { "44": "+60m" } }).open, false);
+  assert.equal(computeOtaWindow(now, { ok: true, rows: [periodicRow], scheduledJobIds: [44], earliest: { "44": "+30m" } }).open, false);
+  assert.equal(computeOtaWindow(now, { ok: true, rows: [periodicRow], scheduledJobIds: [44], earliest: { "44": "-59m" } }).open, false);
+  assert.equal(computeOtaWindow(now, { ok: true, rows: [periodicRow], scheduledJobIds: [44], earliest: { "44": "-60m" } }).open, true);
+
+  // Midnight UTC wraparound
+  const wrap = computeOtaWindow("2026-12-21T23:45:00.000Z", { ok: true, rows: [periodicRow], scheduledJobIds: [44], earliest: { "44": "+30m" } });
+  assert.equal(wrap.open, false);
+  assert.equal(wrap.blackoutUtc, "23:15-01:15");
+  assert.equal(wrap.scheduledAtUtc, "2026-12-22T00:15:00.000Z");
+
+  // Single job without WorkManager rows
+  const single = computeOtaWindow(now, { ok: true, rows: [], scheduledJobIds: [44], earliest: { "44": "+2h" } });
+  assert.equal(single.source, "dynamic:updater-jobs");
+  assert.equal(single.open, true);
+  assert.equal(single.blackoutUtc, "06:00-08:00");
+
+  // Ambiguous jobs with one imminent -> fail closed
+  const ambig = computeOtaWindow(now, { ok: true, rows: [], scheduledJobIds: [44, 45], earliest: { "44": "+20m", "45": "+10h" } });
+  assert.equal(ambig.open, false);
+  assert.equal(ambig.source, "dynamic:any-job-imminent");
+
+  // Empty / unavailable / invalid timestamp fallback
+  assert.deepEqual(computeOtaWindow(now, { ok: false, rows: [], scheduledJobIds: [], earliest: {} }), { open: true, blackoutUtc: "23:20-01:20", source: "static-fallback" });
+  assert.deepEqual(computeOtaWindow("2026-12-21T23:30:00.000Z", undefined), { open: false, blackoutUtc: "23:20-01:20", source: "static-fallback" });
+  assert.deepEqual(computeOtaWindow("not-a-date", undefined), { open: false, blackoutUtc: "23:20-01:20", source: "invalid-now" });
+
+  // readback-device persists dynamic otaWindow when unlocked and updaterJobs succeeds
+  const w = await setup({ "wifi-adb": "confirmed" });
+  const fakePort: DevicePort = {
+    ...port([]),
+    updaterJobs: () => ({ ok: true, rows: [periodicRow], scheduledJobIds: [44], earliest: { "44": "+45m" }, detail: "ok" }),
+  };
+  const ctx = { writer: w, runner: pxeRunner([]), port: fakePort, now: () => at(1) };
+  const vr = await validate(ctx, "readback-device", DEVICE, { runId: "rb-dyn" });
+  const er = await execute(ctx, "rb-dyn", vr.receipt, "test");
+  assert.equal(er.state, "done");
+  assert.match(er.summary, /otaWindow=closed\(05:46-07:46,dynamic:updater-jobs\)/);
+  const stored = JSON.parse(String(deviceState(w, DEVICE).device.otaWindow));
+  assert.equal(stored.open, false);
+  assert.equal(stored.source, "dynamic:updater-jobs");
+});
+
+test("screen-nav-state parsers enforce ADR-0093 redaction and capture binding and permission audits", async () => {
+  const dump = [
+    "User state[attributes:{id=0}]",
+    "     Bound services:{Service[label=Itonami · 画面操作, feedbackType[], capabilities=129, eventTypes=]}",
+    "     Enabled services:{{network.itonami.app/network.itonami.app.ScreenNavigationService}}",
+  ].join("\n");
+  assert.deepEqual(
+    parseAccessibilityBinding("network.itonami.app/.ScreenNavigationService", "1", dump),
+    { accessibilityEnabled: true, serviceEnabled: true, serviceBound: true, capabilities: 129 },
+  );
+  const pre4477 = dump.replace("capabilities=129", "capabilities=0");
+  assert.equal(parseAccessibilityBinding("network.itonami.app/.ScreenNavigationService", "1", pre4477).capabilities, 0);
+
+  // Normal hierarchy: counts and packages only; text/desc/ids/bounds/6-digit codes never appear
+  const normalXml = `<hierarchy><node package="network.awai.home" text="SecretUserEmail user@example.com 654321" content-desc="private-desc" resource-id="network.awai.home:id/pin" clickable="true" bounds="[0,0][100,100]" /><node package="com.android.systemui" text="clock" clickable="false" bounds="[0,0][50,50]" /></hierarchy>`;
+  const summary = parseRedactedHierarchySummary(normalXml);
+  assert.deepEqual(summary, {
+    hierarchyAvailable: true,
+    sensitiveScreenRedacted: false,
+    nodeCount: 2,
+    clickableCount: 1,
+    packages: ["com.android.systemui", "network.awai.home"],
+    redaction: "ADR-0093: node counts and package names only; no text/desc/ids/bounds",
+  });
+  const serialized = JSON.stringify(summary);
+  for (const leaked of ["SecretUserEmail", "user@example.com", "654321", "private-desc", "id/pin", "[0,0]"]) {
+    assert.equal(serialized.includes(leaked), false, `leaked ${leaked}`);
+  }
+
+  // Sensitive screen (Agent access): fully redacted
+  const sensitiveXml = `<hierarchy><node package="network.awai.agentaccess" text="Pairing code" /><node package="network.awai.agentaccess" text="123456" /></hierarchy>`;
+  const redacted = parseRedactedHierarchySummary(sensitiveXml);
+  assert.equal(redacted.sensitiveScreenRedacted, true);
+  assert.equal(redacted.nodeCount, 0);
+  assert.deepEqual(redacted.packages, ["network.awai.agentaccess"]);
+  assert.equal(JSON.stringify(redacted).includes("123456"), false);
+
+  const pkgDump = [
+    "Package [network.awai.agentaccess] (deadbeef):",
+    "  versionCode=2 minSdk=37",
+    "  firstInstallTime=2026-12-21 01:00:00",
+    "  requested permissions:",
+    "    android.permission.POST_NOTIFICATIONS",
+    "  runtime permissions:",
+    "    android.permission.POST_NOTIFICATIONS: granted=true, flags=[ SYSTEM_FIXED ]",
+  ].join("\n");
+  const audit = parsePackagePermissionAudit(
+    "network.awai.agentaccess",
+    pkgDump,
+    "",
+    "Uid mode: POST_NOTIFICATIONS: allow\nPOST_NOTIFICATIONS: allow",
+    "SYSTEM_ALERT_WINDOW: default",
+  );
+  assert.deepEqual(audit, {
+    installed: true,
+    versionCode: "2",
+    firstInstallTime: "2026-12-21 01:00:00",
+    postNotificationsRequested: true,
+    postNotificationsGranted: true,
+    postNotificationsFlags: "SYSTEM_FIXED",
+    postNotificationsAppOpMode: "allow",
+    systemAlertWindowAppOpMode: "default",
+  });
+
+  // CLI wiring
+  const w = await setup({ "wifi-adb": "confirmed" });
+  const out = await deviceOpsCli(["function", "screen-nav-state", "--device", DEVICE], { writer: w, runner: pxeRunner([]), port: port([]), now: () => at(1) });
+  assert.equal((out as { ok: boolean }).ok, true);
 });
