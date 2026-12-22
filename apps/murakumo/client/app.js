@@ -27,11 +27,11 @@ const M={
   recommended:'推奨',recommendLine:'この端末の推奨：{model}（推定 {estimate} / 予算 {budget}）',noRecommendation:'この端末に入るモデルはありません。',unknownRam:'この端末の RAM が分からないため、推奨できません。',
   fit:{comfortable:'快適',tight:'余裕少','no-fit':'入らない',unknown:'不明'},
   act:{getNet:'Murakumo Net で取得',openMurakumo:'Murakumo で読み込む',load:'読み込む',loaded:'読み込み済み',loading:'読み込み中…',import:'ファイルから取り込む',cannot:'読み込めません',download:'ダウンロード',downloading:'取得中 {percent} %',stop:'止める'},
-  dl:{progress:'取得 · {model}',done:'取得し、SHA-256 が一致したため取り込みました。',denied:'取得をやめました。何も送っていません。',mismatch:'SHA-256 が一致しないため破棄しました。何も読み込んでいません。',budget:'宣言したサイズを超えたため破棄しました。',redirect:'宣言していない配信元へ転送されたため止めました。',cancelled:'取得を止め、途中のファイルを消しました。',failed:'取得できませんでした。途中のファイルは消しました。'},
+  dl:{progress:'取得 · {model}',done:'取得し、SHA-256 が一致したため取り込みました。',denied:'取得をやめました。何も送っていません。',mismatch:'SHA-256 が一致しないため破棄しました。何も読み込んでいません。',budget:'宣言したサイズを超えたため破棄しました。',noSpace:'空き容量が不足しています（モデルサイズの2倍 + 256 MiB が必要です）。',redirect:'宣言していない配信元へ転送されたため止めました。',cancelled:'取得を止め、途中のファイルを消しました。',failed:'取得できませんでした。途中のファイルは消しました。'},
   detail:'{quant} · {size} · 推定 {estimate}',imported:'取り込み済み',noModel:'読み込み中のモデルなし',loadedDetail:'ctx {context} · {state} · {since} から',
   state:{idle:'待機中',busy:'生成中',loading:'読み込み中',unknown:'状態は Murakumo で確認'},ram:'RAM',appCpu:'このアプリの CPU',cpuUnknown:'端末全体の CPU は読めません',gpu:'GPU',gpuNone:'不明 · エンジンは CPU',disk:'ディスク',free:'{free} 空き / {total}',unknown:'不明',
   ready:'準備完了',loadingModel:'モデルを読み込んでいます…',importing:'ファイルを選んでください',releasing:'解放しています…',generating:'生成しています…',generated:'生成しました',checkInput:'入力内容を確認してください。',
-  err:{busy:'別の処理が終わってから、もう一度お試しください。','model-import-rejected':'ファイルがこのモデルの SHA-256 と一致しないため、取り込みませんでした。','model-digest-mismatch':'ファイルが SHA-256 と一致しないため、読み込みませんでした。','release-required':'読み込み中のモデルは、解放してから取り込み直してください。',cancelled:'取り込みをやめました。','native-operation-rejected':'処理を完了できませんでした。',other:'処理を完了できませんでした。もう一度お試しください。'}},
+  err:{busy:'別の処理が終わってから、もう一度お試しください。','insufficient-storage':'この端末の空き容量が不足しています（モデルサイズの2倍 + 256 MiB が必要です）。','model-import-rejected':'ファイルがこのモデルの SHA-256 と一致しないため、取り込みませんでした。','model-digest-mismatch':'ファイルが SHA-256 と一致しないため、読み込みませんでした。','release-required':'読み込み中のモデルは、解放してから取り込み直してください。',cancelled:'取り込みをやめました。','native-operation-rejected':'処理を完了できませんでした。',other:'処理を完了できませんでした。もう一度お試しください。'}},
  en:{tryText:'Try text inference',unfitModels:'Models that do not fit this device',allDevices:'All devices',allDevicesLead:'Reports each device signed',readReports:'Read reports',
   dev:{android:'Android',mac:'Mac','7735hs-awai-os':'Awai OS (7735HS)','7735hs-linux':'Linux (7735HS)',recommended:'Recommended {model}',fresh:'Reported {age}',stale:'No newer report since {age}',none:'No report read yet',invalid:'The report is not valid, so nothing is shown',
    unverified:'The signature could not be checked, so nothing is shown ({reason})',unreachable:'The report did not arrive',denied:'Not read. Nothing was sent.',reading:'Reading {device}…',read:'Reports read',noDevices:'No devices are pinned',
@@ -40,11 +40,11 @@ const M={
   recommended:'Recommended',recommendLine:'Recommended here: {model} (est. {estimate} of {budget} budget)',noRecommendation:'No model fits this device.',unknownRam:'This device’s RAM is unknown, so there is no recommendation.',
   fit:{comfortable:'Comfortable',tight:'Tight','no-fit':'Doesn’t fit',unknown:'Unknown'},
   act:{getNet:'Get with Murakumo Net',openMurakumo:'Load in Murakumo',load:'Load',loaded:'Loaded',loading:'Loading…',import:'Import from file',cannot:'Can’t load',download:'Download',downloading:'Downloading {percent} %',stop:'Stop'},
-  dl:{progress:'Download · {model}',done:'Downloaded; the SHA-256 matched and the model was imported.',denied:'Download cancelled. Nothing was sent.',mismatch:'The SHA-256 did not match, so the file was discarded and nothing was loaded.',budget:'The file exceeded its declared size and was discarded.',redirect:'The download was redirected to an undeclared host and stopped.',cancelled:'Download stopped; the partial file was deleted.',failed:'The download failed; the partial file was deleted.'},
+  dl:{progress:'Download · {model}',done:'Downloaded; the SHA-256 matched and the model was imported.',denied:'Download cancelled. Nothing was sent.',mismatch:'The SHA-256 did not match, so the file was discarded and nothing was loaded.',budget:'The file exceeded its declared size and was discarded.',noSpace:'Not enough free storage on this device (requires 2x model size + 256 MiB).',redirect:'The download was redirected to an undeclared host and stopped.',cancelled:'Download stopped; the partial file was deleted.',failed:'The download failed; the partial file was deleted.'},
   detail:'{quant} · {size} · est. {estimate}',imported:'imported',noModel:'No model loaded',loadedDetail:'ctx {context} · {state} · since {since}',
   state:{idle:'idle',busy:'generating',loading:'loading',unknown:'state shown in Murakumo'},ram:'RAM',appCpu:'This app’s CPU',cpuUnknown:'Device-wide CPU is not readable',gpu:'GPU',gpuNone:'Unknown · CPU engine',disk:'Disk',free:'{free} free of {total}',unknown:'Unknown',
   ready:'Ready',loadingModel:'Loading the model…',importing:'Choose the file',releasing:'Releasing…',generating:'Generating…',generated:'Done',checkInput:'Check the prompt.',
-  err:{busy:'Try again when the current task ends.','model-import-rejected':'The file does not match this model’s SHA-256, so it was not imported.','model-digest-mismatch':'The file does not match its SHA-256, so it was not loaded.','release-required':'Release the loaded model before importing it again.',cancelled:'Import cancelled.','native-operation-rejected':'The operation could not finish.',other:'The operation could not finish. Try again.'}}};
+  err:{busy:'Try again when the current task ends.','insufficient-storage':'Not enough free storage on this device (requires 2x model size + 256 MiB).','model-import-rejected':'The file does not match this model’s SHA-256, so it was not imported.','model-digest-mismatch':'The file does not match its SHA-256, so it was not loaded.','release-required':'Release the loaded model before importing it again.',cancelled:'Import cancelled.','native-operation-rejected':'The operation could not finish.',other:'The operation could not finish. Try again.'}}};
 const L=navigator.language?.startsWith('ja')?M.ja:M.en;document.documentElement.lang=L===M.ja?'ja':'en';
 const t=(text,vars={})=>text.replace(/\{(\w+)\}/g,(_,k)=>vars[k]??'');
 // An element of the other app's role is removed; writes to it go to a detached stand-in.
@@ -79,11 +79,11 @@ function sinkFor(id){return async()=>{await window.__TAURI_INTERNALS__.invoke('m
 function setupBroker(){if(!NET)return;const runtime=withDisclosures(appRuntime({models:catalog},devices));const sinks={[DOWNLOAD_SERVICE]:Object.fromEntries(catalog.map(m=>[operationFor(m.id),sinkFor(m.id)]))};
  broker=createClientOperationBroker({runtime,requestedCapabilities:appCapabilities(devices),approvedOperations:runtime.operations,
   hostSupportedOperations:runtime.operations.map(o=>[o.capability,o.service,o.operation]),consentHost:createClientConsentHost(),artifactSinks:sinks});}
-const dlMessage=e=>/not approved/.test(e)?L.dl.denied:/digest mismatch/.test(e)?L.dl.mismatch:/byte budget/.test(e)?L.dl.budget:/not declared/.test(e)?L.dl.redirect:/cancelled/.test(e)?L.dl.cancelled:L.dl.failed;
+const dlMessage=e=>/not approved/.test(e)?L.dl.denied:/insufficient-storage/.test(e)?L.dl.noSpace:/digest mismatch/.test(e)?L.dl.mismatch:/byte budget/.test(e)?L.dl.budget:/not declared/.test(e)?L.dl.redirect:/cancelled/.test(e)?L.dl.cancelled:L.dl.failed;
 async function startDownload(m){if(!broker||download)return;const controller=new AbortController();download={id:m.id,written:0,total:m.bytes,controller};renderModels();
- statusLine().textContent=t(L.dl.progress,{model:m.label});
+ statusLine().dataset.state='';statusLine().textContent=t(L.dl.progress,{model:m.label});
  try{const op=withDisclosures(runtimeFor({models:[m]})).operations[0];await broker.invoke({capability:op.capability,service:op.service,operation:op.operation},{input:`${op.endpoint.origin}${op.endpoint.path}`},{signal:controller.signal});statusLine().textContent=L.dl.done;}
- catch(e){const raw=String(e?.message??e);statusLine().textContent=dlMessage(raw);statusLine().dataset.error=raw;}
+ catch(e){const raw=String(e?.message??e);showError(statusLine(),dlMessage(raw));statusLine().dataset.error=raw;}
  finally{download=null;await refresh();}}
 
 // Each operation carries the disclosure the consent screen shows (KOTOBA-159 finding 9).
@@ -95,7 +95,9 @@ function renderModels(){
  const list=$('model-list');list.replaceChildren();
  const unfitList=$('unfit-model-list');unfitList.replaceChildren();
  const ram=usage?.ram?.total??null;
- const rec=manager.recommend(catalog,'android',ram,CONTEXT);
+ const diskFree=usage?.disk?.free??null;
+ const rec=manager.recommend(catalog,'android',ram,CONTEXT,diskFree);
+ const ramFits=Object.fromEntries(manager.recommend(catalog,'android',ram,CONTEXT).fits);
  const fits=Object.fromEntries(rec.fits);
  const byId=Object.fromEntries(catalog.map(m=>[m.id,m]));
  if(ram==null)$('recommendation').textContent=L.unknownRam;
@@ -109,7 +111,7 @@ function renderModels(){
   const name=document.createElement('p');name.className='name';name.textContent=m.id===rec.recommended?`${m.label}　${L.recommended}`:m.label;
   const detail=document.createElement('p');detail.className='detail';detail.textContent=t(L.detail,{quant:m.quant,size:gib(m.bytes),estimate:gib(manager.estimateBytes(m,CONTEXT))})+(imported[m.id]?` · ${L.imported}`:'');
   info.append(name,detail);
-  const fit=fits[m.id]??'unknown';const badge=document.createElement('span');badge.className=`badge ${fit}`;badge.textContent=L.fit[fit];
+  const fit=(imported[m.id]?ramFits[m.id]:fits[m.id])??'unknown';const badge=document.createElement('span');badge.className=`badge ${fit}`;badge.textContent=L.fit[fit];
   let action;
   if(NET&&imported[m.id])action=button(L.act.openMurakumo,{primary:true,onClick:()=>invoke({action:'open-murakumo'}).catch(()=>{})});
   else if(status?.loadedModel===m.id)action=button(L.act.loaded,{primary:true,disabled:true});

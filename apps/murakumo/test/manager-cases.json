@@ -9,7 +9,7 @@
     "models": [
      {
       "id": "qwen3-0.6b-q8_0",
-      "label": "Qwen3 · 0.6B",
+      "label": "Qwen3 \u00b7 0.6B",
       "repo": "Qwen/Qwen3-0.6B-GGUF",
       "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
       "file": "Qwen3-0.6B-Q8_0.gguf",
@@ -23,7 +23,7 @@
      },
      {
       "id": "qwen3-1.7b-q8_0",
-      "label": "Qwen3 · 1.7B",
+      "label": "Qwen3 \u00b7 1.7B",
       "repo": "Qwen/Qwen3-1.7B-GGUF",
       "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
       "file": "Qwen3-1.7B-Q8_0.gguf",
@@ -37,7 +37,7 @@
      },
      {
       "id": "qwen3-4b-q4_k_m",
-      "label": "Qwen3 · 4B",
+      "label": "Qwen3 \u00b7 4B",
       "repo": "Qwen/Qwen3-4B-GGUF",
       "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
       "file": "Qwen3-4B-Q4_K_M.gguf",
@@ -51,7 +51,7 @@
      },
      {
       "id": "qwen3-8b-q4_k_m",
-      "label": "Qwen3 · 8B",
+      "label": "Qwen3 \u00b7 8B",
       "repo": "Qwen/Qwen3-8B-GGUF",
       "revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
       "file": "Qwen3-8B-Q4_K_M.gguf",
@@ -65,7 +65,7 @@
      },
      {
       "id": "qwen3-14b-q4_k_m",
-      "label": "Qwen3 · 14B",
+      "label": "Qwen3 \u00b7 14B",
       "repo": "Qwen/Qwen3-14B-GGUF",
       "revision": "530227a7d994db8eca5ab5ced2fb692b614357fd",
       "file": "Qwen3-14B-Q4_K_M.gguf",
@@ -79,7 +79,7 @@
      },
      {
       "id": "qwen3-30b-a3b-q4_k_m",
-      "label": "Qwen3 · 30B-A3B",
+      "label": "Qwen3 \u00b7 30B-A3B",
       "repo": "Qwen/Qwen3-30B-A3B-GGUF",
       "revision": "e4d4bafdfb96a411a163846265362aceb0b9c63a",
       "file": "Qwen3-30B-A3B-Q4_K_M.gguf",
@@ -106,7 +106,7 @@
     "models": [
      {
       "id": "qwen3-0.6b-q8_0",
-      "label": "Qwen3 · 0.6B",
+      "label": "Qwen3 \u00b7 0.6B",
       "repo": "Qwen/Qwen3-0.6B-GGUF",
       "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
       "file": "Qwen3-0.6B-Q8_0.gguf",
@@ -120,7 +120,7 @@
      },
      {
       "id": "qwen3-1.7b-q8_0",
-      "label": "Qwen3 · 1.7B",
+      "label": "Qwen3 \u00b7 1.7B",
       "repo": "Qwen/Qwen3-1.7B-GGUF",
       "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
       "file": "Qwen3-1.7B-Q8_0.gguf",
@@ -134,7 +134,7 @@
      },
      {
       "id": "qwen3-4b-q4_k_m",
-      "label": "Qwen3 · 4B",
+      "label": "Qwen3 \u00b7 4B",
       "repo": "Qwen/Qwen3-4B-GGUF",
       "revision": "main",
       "file": "Qwen3-4B-Q4_K_M.gguf",
@@ -148,7 +148,7 @@
      },
      {
       "id": "qwen3-8b-q4_k_m",
-      "label": "Qwen3 · 8B",
+      "label": "Qwen3 \u00b7 8B",
       "repo": "Qwen/Qwen3-8B-GGUF",
       "revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
       "file": "Qwen3-8B-Q4_K_M.gguf",
@@ -162,7 +162,7 @@
      },
      {
       "id": "qwen3-0.6b-q8_0",
-      "label": "Qwen3 · 14B",
+      "label": "Qwen3 \u00b7 14B",
       "repo": "Qwen/Qwen3-14B-GGUF",
       "revision": "530227a7d994db8eca5ab5ced2fb692b614357fd",
       "file": "Qwen3-14B-Q4_K_M.gguf",
@@ -176,7 +176,7 @@
      },
      {
       "id": "qwen3-30b-a3b-q4_k_m",
-      "label": "Qwen3 · 30B-A3B",
+      "label": "Qwen3 \u00b7 30B-A3B",
       "repo": "Qwen/Qwen3-30B-A3B-GGUF",
       "revision": "e4d4bafdfb96a411a163846265362aceb0b9c63a",
       "file": "Qwen3-30B-A3B-Q4_K_M.gguf",
@@ -217,7 +217,7 @@
   "args": [
    {
     "id": "qwen3-0.6b-q8_0",
-    "label": "Qwen3 · 0.6B",
+    "label": "Qwen3 \u00b7 0.6B",
     "repo": "Qwen/Qwen3-0.6B-GGUF",
     "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
     "file": "Qwen3-0.6B-Q8_0.gguf",
@@ -239,7 +239,7 @@
   "args": [
    {
     "id": "qwen3-30b-a3b-q4_k_m",
-    "label": "Qwen3 · 30B-A3B",
+    "label": "Qwen3 \u00b7 30B-A3B",
     "repo": "Qwen/Qwen3-30B-A3B-GGUF",
     "revision": "e4d4bafdfb96a411a163846265362aceb0b9c63a",
     "file": "Qwen3-30B-A3B-Q4_K_M.gguf",
@@ -343,7 +343,7 @@
    [
     {
      "id": "qwen3-0.6b-q8_0",
-     "label": "Qwen3 · 0.6B",
+     "label": "Qwen3 \u00b7 0.6B",
      "repo": "Qwen/Qwen3-0.6B-GGUF",
      "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
      "file": "Qwen3-0.6B-Q8_0.gguf",
@@ -357,7 +357,7 @@
     },
     {
      "id": "qwen3-1.7b-q8_0",
-     "label": "Qwen3 · 1.7B",
+     "label": "Qwen3 \u00b7 1.7B",
      "repo": "Qwen/Qwen3-1.7B-GGUF",
      "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
      "file": "Qwen3-1.7B-Q8_0.gguf",
@@ -371,7 +371,7 @@
     },
     {
      "id": "qwen3-4b-q4_k_m",
-     "label": "Qwen3 · 4B",
+     "label": "Qwen3 \u00b7 4B",
      "repo": "Qwen/Qwen3-4B-GGUF",
      "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
      "file": "Qwen3-4B-Q4_K_M.gguf",
@@ -385,7 +385,7 @@
     },
     {
      "id": "qwen3-8b-q4_k_m",
-     "label": "Qwen3 · 8B",
+     "label": "Qwen3 \u00b7 8B",
      "repo": "Qwen/Qwen3-8B-GGUF",
      "revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
      "file": "Qwen3-8B-Q4_K_M.gguf",
@@ -399,7 +399,7 @@
     },
     {
      "id": "qwen3-14b-q4_k_m",
-     "label": "Qwen3 · 14B",
+     "label": "Qwen3 \u00b7 14B",
      "repo": "Qwen/Qwen3-14B-GGUF",
      "revision": "530227a7d994db8eca5ab5ced2fb692b614357fd",
      "file": "Qwen3-14B-Q4_K_M.gguf",
@@ -413,7 +413,7 @@
     },
     {
      "id": "qwen3-30b-a3b-q4_k_m",
-     "label": "Qwen3 · 30B-A3B",
+     "label": "Qwen3 \u00b7 30B-A3B",
      "repo": "Qwen/Qwen3-30B-A3B-GGUF",
      "revision": "e4d4bafdfb96a411a163846265362aceb0b9c63a",
      "file": "Qwen3-30B-A3B-Q4_K_M.gguf",
@@ -469,7 +469,7 @@
    [
     {
      "id": "qwen3-0.6b-q8_0",
-     "label": "Qwen3 · 0.6B",
+     "label": "Qwen3 \u00b7 0.6B",
      "repo": "Qwen/Qwen3-0.6B-GGUF",
      "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
      "file": "Qwen3-0.6B-Q8_0.gguf",
@@ -483,7 +483,7 @@
     },
     {
      "id": "qwen3-1.7b-q8_0",
-     "label": "Qwen3 · 1.7B",
+     "label": "Qwen3 \u00b7 1.7B",
      "repo": "Qwen/Qwen3-1.7B-GGUF",
      "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
      "file": "Qwen3-1.7B-Q8_0.gguf",
@@ -497,7 +497,7 @@
     },
     {
      "id": "qwen3-4b-q4_k_m",
-     "label": "Qwen3 · 4B",
+     "label": "Qwen3 \u00b7 4B",
      "repo": "Qwen/Qwen3-4B-GGUF",
      "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
      "file": "Qwen3-4B-Q4_K_M.gguf",
@@ -511,7 +511,7 @@
     },
     {
      "id": "qwen3-8b-q4_k_m",
-     "label": "Qwen3 · 8B",
+     "label": "Qwen3 \u00b7 8B",
      "repo": "Qwen/Qwen3-8B-GGUF",
      "revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
      "file": "Qwen3-8B-Q4_K_M.gguf",
@@ -525,7 +525,7 @@
     },
     {
      "id": "qwen3-14b-q4_k_m",
-     "label": "Qwen3 · 14B",
+     "label": "Qwen3 \u00b7 14B",
      "repo": "Qwen/Qwen3-14B-GGUF",
      "revision": "530227a7d994db8eca5ab5ced2fb692b614357fd",
      "file": "Qwen3-14B-Q4_K_M.gguf",
@@ -539,7 +539,7 @@
     },
     {
      "id": "qwen3-30b-a3b-q4_k_m",
-     "label": "Qwen3 · 30B-A3B",
+     "label": "Qwen3 \u00b7 30B-A3B",
      "repo": "Qwen/Qwen3-30B-A3B-GGUF",
      "revision": "e4d4bafdfb96a411a163846265362aceb0b9c63a",
      "file": "Qwen3-30B-A3B-Q4_K_M.gguf",
@@ -595,7 +595,7 @@
    [
     {
      "id": "qwen3-0.6b-q8_0",
-     "label": "Qwen3 · 0.6B",
+     "label": "Qwen3 \u00b7 0.6B",
      "repo": "Qwen/Qwen3-0.6B-GGUF",
      "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
      "file": "Qwen3-0.6B-Q8_0.gguf",
@@ -609,7 +609,7 @@
     },
     {
      "id": "qwen3-1.7b-q8_0",
-     "label": "Qwen3 · 1.7B",
+     "label": "Qwen3 \u00b7 1.7B",
      "repo": "Qwen/Qwen3-1.7B-GGUF",
      "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
      "file": "Qwen3-1.7B-Q8_0.gguf",
@@ -623,7 +623,7 @@
     },
     {
      "id": "qwen3-4b-q4_k_m",
-     "label": "Qwen3 · 4B",
+     "label": "Qwen3 \u00b7 4B",
      "repo": "Qwen/Qwen3-4B-GGUF",
      "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
      "file": "Qwen3-4B-Q4_K_M.gguf",
@@ -637,7 +637,7 @@
     },
     {
      "id": "qwen3-8b-q4_k_m",
-     "label": "Qwen3 · 8B",
+     "label": "Qwen3 \u00b7 8B",
      "repo": "Qwen/Qwen3-8B-GGUF",
      "revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
      "file": "Qwen3-8B-Q4_K_M.gguf",
@@ -651,7 +651,7 @@
     },
     {
      "id": "qwen3-14b-q4_k_m",
-     "label": "Qwen3 · 14B",
+     "label": "Qwen3 \u00b7 14B",
      "repo": "Qwen/Qwen3-14B-GGUF",
      "revision": "530227a7d994db8eca5ab5ced2fb692b614357fd",
      "file": "Qwen3-14B-Q4_K_M.gguf",
@@ -665,7 +665,7 @@
     },
     {
      "id": "qwen3-30b-a3b-q4_k_m",
-     "label": "Qwen3 · 30B-A3B",
+     "label": "Qwen3 \u00b7 30B-A3B",
      "repo": "Qwen/Qwen3-30B-A3B-GGUF",
      "revision": "e4d4bafdfb96a411a163846265362aceb0b9c63a",
      "file": "Qwen3-30B-A3B-Q4_K_M.gguf",
@@ -721,7 +721,7 @@
    [
     {
      "id": "qwen3-0.6b-q8_0",
-     "label": "Qwen3 · 0.6B",
+     "label": "Qwen3 \u00b7 0.6B",
      "repo": "Qwen/Qwen3-0.6B-GGUF",
      "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
      "file": "Qwen3-0.6B-Q8_0.gguf",
@@ -735,7 +735,7 @@
     },
     {
      "id": "qwen3-1.7b-q8_0",
-     "label": "Qwen3 · 1.7B",
+     "label": "Qwen3 \u00b7 1.7B",
      "repo": "Qwen/Qwen3-1.7B-GGUF",
      "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
      "file": "Qwen3-1.7B-Q8_0.gguf",
@@ -749,7 +749,7 @@
     },
     {
      "id": "qwen3-4b-q4_k_m",
-     "label": "Qwen3 · 4B",
+     "label": "Qwen3 \u00b7 4B",
      "repo": "Qwen/Qwen3-4B-GGUF",
      "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
      "file": "Qwen3-4B-Q4_K_M.gguf",
@@ -763,7 +763,7 @@
     },
     {
      "id": "qwen3-8b-q4_k_m",
-     "label": "Qwen3 · 8B",
+     "label": "Qwen3 \u00b7 8B",
      "repo": "Qwen/Qwen3-8B-GGUF",
      "revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
      "file": "Qwen3-8B-Q4_K_M.gguf",
@@ -777,7 +777,7 @@
     },
     {
      "id": "qwen3-14b-q4_k_m",
-     "label": "Qwen3 · 14B",
+     "label": "Qwen3 \u00b7 14B",
      "repo": "Qwen/Qwen3-14B-GGUF",
      "revision": "530227a7d994db8eca5ab5ced2fb692b614357fd",
      "file": "Qwen3-14B-Q4_K_M.gguf",
@@ -791,7 +791,7 @@
     },
     {
      "id": "qwen3-30b-a3b-q4_k_m",
-     "label": "Qwen3 · 30B-A3B",
+     "label": "Qwen3 \u00b7 30B-A3B",
      "repo": "Qwen/Qwen3-30B-A3B-GGUF",
      "revision": "e4d4bafdfb96a411a163846265362aceb0b9c63a",
      "file": "Qwen3-30B-A3B-Q4_K_M.gguf",
@@ -847,7 +847,7 @@
    [
     {
      "id": "qwen3-0.6b-q8_0",
-     "label": "Qwen3 · 0.6B",
+     "label": "Qwen3 \u00b7 0.6B",
      "repo": "Qwen/Qwen3-0.6B-GGUF",
      "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
      "file": "Qwen3-0.6B-Q8_0.gguf",
@@ -861,7 +861,7 @@
     },
     {
      "id": "qwen3-1.7b-q8_0",
-     "label": "Qwen3 · 1.7B",
+     "label": "Qwen3 \u00b7 1.7B",
      "repo": "Qwen/Qwen3-1.7B-GGUF",
      "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
      "file": "Qwen3-1.7B-Q8_0.gguf",
@@ -875,7 +875,7 @@
     },
     {
      "id": "qwen3-4b-q4_k_m",
-     "label": "Qwen3 · 4B",
+     "label": "Qwen3 \u00b7 4B",
      "repo": "Qwen/Qwen3-4B-GGUF",
      "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
      "file": "Qwen3-4B-Q4_K_M.gguf",
@@ -889,7 +889,7 @@
     },
     {
      "id": "qwen3-8b-q4_k_m",
-     "label": "Qwen3 · 8B",
+     "label": "Qwen3 \u00b7 8B",
      "repo": "Qwen/Qwen3-8B-GGUF",
      "revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
      "file": "Qwen3-8B-Q4_K_M.gguf",
@@ -903,7 +903,7 @@
     },
     {
      "id": "qwen3-14b-q4_k_m",
-     "label": "Qwen3 · 14B",
+     "label": "Qwen3 \u00b7 14B",
      "repo": "Qwen/Qwen3-14B-GGUF",
      "revision": "530227a7d994db8eca5ab5ced2fb692b614357fd",
      "file": "Qwen3-14B-Q4_K_M.gguf",
@@ -917,7 +917,7 @@
     },
     {
      "id": "qwen3-30b-a3b-q4_k_m",
-     "label": "Qwen3 · 30B-A3B",
+     "label": "Qwen3 \u00b7 30B-A3B",
      "repo": "Qwen/Qwen3-30B-A3B-GGUF",
      "revision": "e4d4bafdfb96a411a163846265362aceb0b9c63a",
      "file": "Qwen3-30B-A3B-Q4_K_M.gguf",
@@ -1282,7 +1282,7 @@
    [
     {
      "id": "qwen3-0.6b-q8_0",
-     "label": "Qwen3 · 0.6B",
+     "label": "Qwen3 \u00b7 0.6B",
      "repo": "Qwen/Qwen3-0.6B-GGUF",
      "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
      "file": "Qwen3-0.6B-Q8_0.gguf",
@@ -1296,7 +1296,7 @@
     },
     {
      "id": "qwen3-1.7b-q8_0",
-     "label": "Qwen3 · 1.7B",
+     "label": "Qwen3 \u00b7 1.7B",
      "repo": "Qwen/Qwen3-1.7B-GGUF",
      "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
      "file": "Qwen3-1.7B-Q8_0.gguf",
@@ -1310,7 +1310,7 @@
     },
     {
      "id": "qwen3-4b-q4_k_m",
-     "label": "Qwen3 · 4B",
+     "label": "Qwen3 \u00b7 4B",
      "repo": "Qwen/Qwen3-4B-GGUF",
      "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
      "file": "Qwen3-4B-Q4_K_M.gguf",
@@ -1324,7 +1324,7 @@
     },
     {
      "id": "qwen3-8b-q4_k_m",
-     "label": "Qwen3 · 8B",
+     "label": "Qwen3 \u00b7 8B",
      "repo": "Qwen/Qwen3-8B-GGUF",
      "revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
      "file": "Qwen3-8B-Q4_K_M.gguf",
@@ -1338,7 +1338,7 @@
     },
     {
      "id": "qwen3-14b-q4_k_m",
-     "label": "Qwen3 · 14B",
+     "label": "Qwen3 \u00b7 14B",
      "repo": "Qwen/Qwen3-14B-GGUF",
      "revision": "530227a7d994db8eca5ab5ced2fb692b614357fd",
      "file": "Qwen3-14B-Q4_K_M.gguf",
@@ -1352,7 +1352,7 @@
     },
     {
      "id": "qwen3-30b-a3b-q4_k_m",
-     "label": "Qwen3 · 30B-A3B",
+     "label": "Qwen3 \u00b7 30B-A3B",
      "repo": "Qwen/Qwen3-30B-A3B-GGUF",
      "revision": "e4d4bafdfb96a411a163846265362aceb0b9c63a",
      "file": "Qwen3-30B-A3B-Q4_K_M.gguf",
@@ -1417,7 +1417,7 @@
    [
     {
      "id": "qwen3-0.6b-q8_0",
-     "label": "Qwen3 · 0.6B",
+     "label": "Qwen3 \u00b7 0.6B",
      "repo": "Qwen/Qwen3-0.6B-GGUF",
      "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
      "file": "Qwen3-0.6B-Q8_0.gguf",
@@ -1431,7 +1431,7 @@
     },
     {
      "id": "qwen3-1.7b-q8_0",
-     "label": "Qwen3 · 1.7B",
+     "label": "Qwen3 \u00b7 1.7B",
      "repo": "Qwen/Qwen3-1.7B-GGUF",
      "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
      "file": "Qwen3-1.7B-Q8_0.gguf",
@@ -1445,7 +1445,7 @@
     },
     {
      "id": "qwen3-4b-q4_k_m",
-     "label": "Qwen3 · 4B",
+     "label": "Qwen3 \u00b7 4B",
      "repo": "Qwen/Qwen3-4B-GGUF",
      "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
      "file": "Qwen3-4B-Q4_K_M.gguf",
@@ -1459,7 +1459,7 @@
     },
     {
      "id": "qwen3-8b-q4_k_m",
-     "label": "Qwen3 · 8B",
+     "label": "Qwen3 \u00b7 8B",
      "repo": "Qwen/Qwen3-8B-GGUF",
      "revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
      "file": "Qwen3-8B-Q4_K_M.gguf",
@@ -1473,7 +1473,7 @@
     },
     {
      "id": "qwen3-14b-q4_k_m",
-     "label": "Qwen3 · 14B",
+     "label": "Qwen3 \u00b7 14B",
      "repo": "Qwen/Qwen3-14B-GGUF",
      "revision": "530227a7d994db8eca5ab5ced2fb692b614357fd",
      "file": "Qwen3-14B-Q4_K_M.gguf",
@@ -1487,7 +1487,7 @@
     },
     {
      "id": "qwen3-30b-a3b-q4_k_m",
-     "label": "Qwen3 · 30B-A3B",
+     "label": "Qwen3 \u00b7 30B-A3B",
      "repo": "Qwen/Qwen3-30B-A3B-GGUF",
      "revision": "e4d4bafdfb96a411a163846265362aceb0b9c63a",
      "file": "Qwen3-30B-A3B-Q4_K_M.gguf",
@@ -1547,7 +1547,7 @@
    [
     {
      "id": "qwen3-0.6b-q8_0",
-     "label": "Qwen3 · 0.6B",
+     "label": "Qwen3 \u00b7 0.6B",
      "repo": "Qwen/Qwen3-0.6B-GGUF",
      "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
      "file": "Qwen3-0.6B-Q8_0.gguf",
@@ -1561,7 +1561,7 @@
     },
     {
      "id": "qwen3-1.7b-q8_0",
-     "label": "Qwen3 · 1.7B",
+     "label": "Qwen3 \u00b7 1.7B",
      "repo": "Qwen/Qwen3-1.7B-GGUF",
      "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
      "file": "Qwen3-1.7B-Q8_0.gguf",
@@ -1575,7 +1575,7 @@
     },
     {
      "id": "qwen3-4b-q4_k_m",
-     "label": "Qwen3 · 4B",
+     "label": "Qwen3 \u00b7 4B",
      "repo": "Qwen/Qwen3-4B-GGUF",
      "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
      "file": "Qwen3-4B-Q4_K_M.gguf",
@@ -1589,7 +1589,7 @@
     },
     {
      "id": "qwen3-8b-q4_k_m",
-     "label": "Qwen3 · 8B",
+     "label": "Qwen3 \u00b7 8B",
      "repo": "Qwen/Qwen3-8B-GGUF",
      "revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
      "file": "Qwen3-8B-Q4_K_M.gguf",
@@ -1603,7 +1603,7 @@
     },
     {
      "id": "qwen3-14b-q4_k_m",
-     "label": "Qwen3 · 14B",
+     "label": "Qwen3 \u00b7 14B",
      "repo": "Qwen/Qwen3-14B-GGUF",
      "revision": "530227a7d994db8eca5ab5ced2fb692b614357fd",
      "file": "Qwen3-14B-Q4_K_M.gguf",
@@ -1617,7 +1617,7 @@
     },
     {
      "id": "qwen3-30b-a3b-q4_k_m",
-     "label": "Qwen3 · 30B-A3B",
+     "label": "Qwen3 \u00b7 30B-A3B",
      "repo": "Qwen/Qwen3-30B-A3B-GGUF",
      "revision": "e4d4bafdfb96a411a163846265362aceb0b9c63a",
      "file": "Qwen3-30B-A3B-Q4_K_M.gguf",
@@ -1731,5 +1731,386 @@
   "expect": [
    "usage/loaded"
   ]
+ },
+ {
+  "name": "Android 16 GiB RAM, 6 GiB free disk (Unit #2): caps recommendation at 4B (2x copy guard)",
+  "fn": "recommend",
+  "args": [
+   [
+    {
+     "id": "qwen3-0.6b-q8_0",
+     "label": "Qwen3 \u00b7 0.6B",
+     "repo": "Qwen/Qwen3-0.6B-GGUF",
+     "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
+     "file": "Qwen3-0.6B-Q8_0.gguf",
+     "quant": "Q8_0",
+     "bytes": 639446688,
+     "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+     "layers": 28,
+     "kv-heads": 8,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    },
+    {
+     "id": "qwen3-1.7b-q8_0",
+     "label": "Qwen3 \u00b7 1.7B",
+     "repo": "Qwen/Qwen3-1.7B-GGUF",
+     "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
+     "file": "Qwen3-1.7B-Q8_0.gguf",
+     "quant": "Q8_0",
+     "bytes": 1834426016,
+     "sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
+     "layers": 28,
+     "kv-heads": 8,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    },
+    {
+     "id": "qwen3-4b-q4_k_m",
+     "label": "Qwen3 \u00b7 4B",
+     "repo": "Qwen/Qwen3-4B-GGUF",
+     "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
+     "file": "Qwen3-4B-Q4_K_M.gguf",
+     "quant": "Q4_K_M",
+     "bytes": 2497280256,
+     "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
+     "layers": 36,
+     "kv-heads": 8,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    },
+    {
+     "id": "qwen3-8b-q4_k_m",
+     "label": "Qwen3 \u00b7 8B",
+     "repo": "Qwen/Qwen3-8B-GGUF",
+     "revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
+     "file": "Qwen3-8B-Q4_K_M.gguf",
+     "quant": "Q4_K_M",
+     "bytes": 5027783488,
+     "sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+     "layers": 36,
+     "kv-heads": 8,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    },
+    {
+     "id": "qwen3-14b-q4_k_m",
+     "label": "Qwen3 \u00b7 14B",
+     "repo": "Qwen/Qwen3-14B-GGUF",
+     "revision": "530227a7d994db8eca5ab5ced2fb692b614357fd",
+     "file": "Qwen3-14B-Q4_K_M.gguf",
+     "quant": "Q4_K_M",
+     "bytes": 9001752960,
+     "sha256": "500a8806e85ee9c83f3ae08420295592451379b4f8cf2d0f41c15dffeb6b81f0",
+     "layers": 40,
+     "kv-heads": 8,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    },
+    {
+     "id": "qwen3-30b-a3b-q4_k_m",
+     "label": "Qwen3 \u00b7 30B-A3B",
+     "repo": "Qwen/Qwen3-30B-A3B-GGUF",
+     "revision": "e4d4bafdfb96a411a163846265362aceb0b9c63a",
+     "file": "Qwen3-30B-A3B-Q4_K_M.gguf",
+     "quant": "Q4_K_M",
+     "bytes": 18556685824,
+     "sha256": "0d003f6662faee786ed5da3e31b29c978de5ae5d275c8794c606a7f3c01aa8f5",
+     "layers": 48,
+     "kv-heads": 4,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    }
+   ],
+   "android",
+   17179869184,
+   2048,
+   6442450944
+  ],
+  "expect": {
+   "budget": 6871947673,
+   "recommended": "qwen3-4b-q4_k_m",
+   "quality": null,
+   "fits": [
+    [
+     "qwen3-0.6b-q8_0",
+     "comfortable"
+    ],
+    [
+     "qwen3-1.7b-q8_0",
+     "comfortable"
+    ],
+    [
+     "qwen3-4b-q4_k_m",
+     "comfortable"
+    ],
+    [
+     "qwen3-8b-q4_k_m",
+     "no-fit"
+    ],
+    [
+     "qwen3-14b-q4_k_m",
+     "no-fit"
+    ],
+    [
+     "qwen3-30b-a3b-q4_k_m",
+     "no-fit"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "Android 16 GiB RAM, 2 GiB free disk: recommends only 0.6B",
+  "fn": "recommend",
+  "args": [
+   [
+    {
+     "id": "qwen3-0.6b-q8_0",
+     "label": "Qwen3 \u00b7 0.6B",
+     "repo": "Qwen/Qwen3-0.6B-GGUF",
+     "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
+     "file": "Qwen3-0.6B-Q8_0.gguf",
+     "quant": "Q8_0",
+     "bytes": 639446688,
+     "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+     "layers": 28,
+     "kv-heads": 8,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    },
+    {
+     "id": "qwen3-1.7b-q8_0",
+     "label": "Qwen3 \u00b7 1.7B",
+     "repo": "Qwen/Qwen3-1.7B-GGUF",
+     "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
+     "file": "Qwen3-1.7B-Q8_0.gguf",
+     "quant": "Q8_0",
+     "bytes": 1834426016,
+     "sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
+     "layers": 28,
+     "kv-heads": 8,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    },
+    {
+     "id": "qwen3-4b-q4_k_m",
+     "label": "Qwen3 \u00b7 4B",
+     "repo": "Qwen/Qwen3-4B-GGUF",
+     "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
+     "file": "Qwen3-4B-Q4_K_M.gguf",
+     "quant": "Q4_K_M",
+     "bytes": 2497280256,
+     "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
+     "layers": 36,
+     "kv-heads": 8,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    },
+    {
+     "id": "qwen3-8b-q4_k_m",
+     "label": "Qwen3 \u00b7 8B",
+     "repo": "Qwen/Qwen3-8B-GGUF",
+     "revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
+     "file": "Qwen3-8B-Q4_K_M.gguf",
+     "quant": "Q4_K_M",
+     "bytes": 5027783488,
+     "sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+     "layers": 36,
+     "kv-heads": 8,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    },
+    {
+     "id": "qwen3-14b-q4_k_m",
+     "label": "Qwen3 \u00b7 14B",
+     "repo": "Qwen/Qwen3-14B-GGUF",
+     "revision": "530227a7d994db8eca5ab5ced2fb692b614357fd",
+     "file": "Qwen3-14B-Q4_K_M.gguf",
+     "quant": "Q4_K_M",
+     "bytes": 9001752960,
+     "sha256": "500a8806e85ee9c83f3ae08420295592451379b4f8cf2d0f41c15dffeb6b81f0",
+     "layers": 40,
+     "kv-heads": 8,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    },
+    {
+     "id": "qwen3-30b-a3b-q4_k_m",
+     "label": "Qwen3 \u00b7 30B-A3B",
+     "repo": "Qwen/Qwen3-30B-A3B-GGUF",
+     "revision": "e4d4bafdfb96a411a163846265362aceb0b9c63a",
+     "file": "Qwen3-30B-A3B-Q4_K_M.gguf",
+     "quant": "Q4_K_M",
+     "bytes": 18556685824,
+     "sha256": "0d003f6662faee786ed5da3e31b29c978de5ae5d275c8794c606a7f3c01aa8f5",
+     "layers": 48,
+     "kv-heads": 4,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    }
+   ],
+   "android",
+   17179869184,
+   2048,
+   2147483648
+  ],
+  "expect": {
+   "budget": 6871947673,
+   "recommended": "qwen3-0.6b-q8_0",
+   "quality": null,
+   "fits": [
+    [
+     "qwen3-0.6b-q8_0",
+     "comfortable"
+    ],
+    [
+     "qwen3-1.7b-q8_0",
+     "no-fit"
+    ],
+    [
+     "qwen3-4b-q4_k_m",
+     "no-fit"
+    ],
+    [
+     "qwen3-8b-q4_k_m",
+     "no-fit"
+    ],
+    [
+     "qwen3-14b-q4_k_m",
+     "no-fit"
+    ],
+    [
+     "qwen3-30b-a3b-q4_k_m",
+     "no-fit"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "7735HS 32 GiB RAM, 12 GiB free disk: refuses 14B and 30B-A3B and recommends 8B",
+  "fn": "recommend",
+  "args": [
+   [
+    {
+     "id": "qwen3-0.6b-q8_0",
+     "label": "Qwen3 \u00b7 0.6B",
+     "repo": "Qwen/Qwen3-0.6B-GGUF",
+     "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
+     "file": "Qwen3-0.6B-Q8_0.gguf",
+     "quant": "Q8_0",
+     "bytes": 639446688,
+     "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+     "layers": 28,
+     "kv-heads": 8,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    },
+    {
+     "id": "qwen3-1.7b-q8_0",
+     "label": "Qwen3 \u00b7 1.7B",
+     "repo": "Qwen/Qwen3-1.7B-GGUF",
+     "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
+     "file": "Qwen3-1.7B-Q8_0.gguf",
+     "quant": "Q8_0",
+     "bytes": 1834426016,
+     "sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
+     "layers": 28,
+     "kv-heads": 8,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    },
+    {
+     "id": "qwen3-4b-q4_k_m",
+     "label": "Qwen3 \u00b7 4B",
+     "repo": "Qwen/Qwen3-4B-GGUF",
+     "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
+     "file": "Qwen3-4B-Q4_K_M.gguf",
+     "quant": "Q4_K_M",
+     "bytes": 2497280256,
+     "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
+     "layers": 36,
+     "kv-heads": 8,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    },
+    {
+     "id": "qwen3-8b-q4_k_m",
+     "label": "Qwen3 \u00b7 8B",
+     "repo": "Qwen/Qwen3-8B-GGUF",
+     "revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
+     "file": "Qwen3-8B-Q4_K_M.gguf",
+     "quant": "Q4_K_M",
+     "bytes": 5027783488,
+     "sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+     "layers": 36,
+     "kv-heads": 8,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    },
+    {
+     "id": "qwen3-14b-q4_k_m",
+     "label": "Qwen3 \u00b7 14B",
+     "repo": "Qwen/Qwen3-14B-GGUF",
+     "revision": "530227a7d994db8eca5ab5ced2fb692b614357fd",
+     "file": "Qwen3-14B-Q4_K_M.gguf",
+     "quant": "Q4_K_M",
+     "bytes": 9001752960,
+     "sha256": "500a8806e85ee9c83f3ae08420295592451379b4f8cf2d0f41c15dffeb6b81f0",
+     "layers": 40,
+     "kv-heads": 8,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    },
+    {
+     "id": "qwen3-30b-a3b-q4_k_m",
+     "label": "Qwen3 \u00b7 30B-A3B",
+     "repo": "Qwen/Qwen3-30B-A3B-GGUF",
+     "revision": "e4d4bafdfb96a411a163846265362aceb0b9c63a",
+     "file": "Qwen3-30B-A3B-Q4_K_M.gguf",
+     "quant": "Q4_K_M",
+     "bytes": 18556685824,
+     "sha256": "0d003f6662faee786ed5da3e31b29c978de5ae5d275c8794c606a7f3c01aa8f5",
+     "layers": 48,
+     "kv-heads": 4,
+     "head-dim": 128,
+     "license": "apache-2.0"
+    }
+   ],
+   "7735hs-awai-os",
+   34359738368,
+   4096,
+   12884901888
+  ],
+  "expect": {
+   "budget": 22548578304,
+   "recommended": "qwen3-8b-q4_k_m",
+   "quality": null,
+   "fits": [
+    [
+     "qwen3-0.6b-q8_0",
+     "comfortable"
+    ],
+    [
+     "qwen3-1.7b-q8_0",
+     "comfortable"
+    ],
+    [
+     "qwen3-4b-q4_k_m",
+     "comfortable"
+    ],
+    [
+     "qwen3-8b-q4_k_m",
+     "comfortable"
+    ],
+    [
+     "qwen3-14b-q4_k_m",
+     "no-fit"
+    ],
+    [
+     "qwen3-30b-a3b-q4_k_m",
+     "no-fit"
+    ]
+   ]
+  }
  }
 ]

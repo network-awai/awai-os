@@ -1,0 +1,24 @@
+{
+  "awai.murakumo.model-download": {
+    "recipient": "Hugging Face, Inc.",
+    "country": "US",
+    "country-name": "United States",
+    "foreign-info-url": "https://huggingface.co/",
+    "data": ["public model file request"],
+    "special-care": false,
+    "purpose": "download the pinned model file for on-device inference",
+    "frequency": "one-time",
+    "withdrawal": "cancel before it finishes, or delete the downloaded file",
+    "note": "Only the file request is sent. No account, prompt, or personal data leaves the device."
+  },
+  "awai.murakumo.device-usage": {
+    "recipient": "Owner pinned Awai node",
+    "country": "JP",
+    "data": ["device usage read request"],
+    "special-care": false,
+    "purpose": "read the pinned device's inference usage report",
+    "frequency": "one-time",
+    "withdrawal": "decline the prompt; a read stores nothing",
+    "note": "Only the usage request is sent. The report is verified against the pinned key before it is shown."
+  }
+}

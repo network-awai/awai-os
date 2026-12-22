@@ -24,6 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal object Models {
  const val CONTEXT=2048
+ private const val STORAGE_MARGIN_BYTES=256L*1024L*1024L
  val worker=Executors.newSingleThreadExecutor()
  val busy=AtomicBoolean(false)
  /**
@@ -134,12 +135,16 @@ internal object Models {
   return checkNotNull(firstPart) { "model-load-failed" }
  }
 
- fun import(c:Context,uri:Uri,id:String){val e=entry(c,id);check(loadedId!=id){"release-required"};val dest=file(c,id);val temp=File(dir(c),"$id.part");try{
+ fun import(c:Context,uri:Uri,id:String){val e=entry(c,id);check(loadedId!=id){"release-required"}
+  check(StatFs(dir(c).absolutePath).availableBytes>=e.getLong("bytes")+STORAGE_MARGIN_BYTES){"insufficient-storage"}
+  val dest=file(c,id);val temp=File(dir(c),"$id.part");try{
   c.contentResolver.openInputStream(uri)!!.use{input->temp.outputStream().use{output->val b=ByteArray(1 shl 20);var bytes=0L;while(true){val n=input.read(b);if(n<0)break;bytes+=n;require(bytes<=e.getLong("bytes")){"model-size-limit"};output.write(b,0,n)}}}
   admit(temp,e);check(temp.renameTo(dest)){"model-store-failed"}
  }finally{if(temp.exists())temp.delete()}}
 
- fun importPart(c:Context,uri:Uri,id:String,partIndex:Int){val e=entry(c,id);check(loadedId!=id){"release-required"};val parts=partSpecs(e);require(partIndex in parts.indices){"invalid-request"};val spec=parts[partIndex];val dest=partFile(c,id,spec);val temp=File(dest.parentFile!!,spec.getString("file")+".part");try{
+ fun importPart(c:Context,uri:Uri,id:String,partIndex:Int){val e=entry(c,id);check(loadedId!=id){"release-required"};val parts=partSpecs(e);require(partIndex in parts.indices){"invalid-request"};val spec=parts[partIndex];val dest=partFile(c,id,spec)
+  check(StatFs(dest.parentFile!!.absolutePath).availableBytes>=spec.getLong("bytes")+STORAGE_MARGIN_BYTES){"insufficient-storage"}
+  val temp=File(dest.parentFile!!,spec.getString("file")+".part");try{
   c.contentResolver.openInputStream(uri)!!.use{input->temp.outputStream().use{output->val b=ByteArray(1 shl 20);var bytes=0L;while(true){val n=input.read(b);if(n<0)break;bytes+=n;require(bytes<=spec.getLong("bytes")){"model-size-limit"};output.write(b,0,n)}}}
   admit(temp,spec);check(temp.renameTo(dest)){"model-store-failed"}
  }finally{if(temp.exists())temp.delete()}}

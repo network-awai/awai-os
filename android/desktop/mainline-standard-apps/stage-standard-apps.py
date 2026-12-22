@@ -21,6 +21,7 @@ APPS = {
     "itonami-store": ("network.awai.store", "AwaiStandardItonamiStore"),
     "itonami": ("network.itonami.app", "AwaiStandardItonami"),
     "murakumo": ("network.awai.murakumo", "AwaiStandardMurakumo"),
+    "murakumo-net": ("network.awai.murakumo.net", "AwaiStandardMurakumoNet"),
     "gaka": ("network.awai.gaka", "AwaiStandardGaka"),
     "dougaka": ("network.itonami.dougaka", "AwaiStandardDougaka"),
     # codex:awai-app-android-pkg-wamei: Hozon ships as network.awai.hozon. "drive" stays only for the

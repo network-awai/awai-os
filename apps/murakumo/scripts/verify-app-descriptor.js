@@ -48,6 +48,7 @@ export const EXPECTED_PLUGIN_ACTIONS = Object.freeze([
 export const EXPECTED_PROVIDER_METHODS = Object.freeze([
   'admit',
   'cancel',
+  'manimani-readiness-v1',
   'status',
   'usage',
 ]);
