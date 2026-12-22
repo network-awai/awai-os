@@ -53,8 +53,23 @@ interface MockPlatformOptions {
 /** In-memory mirror of SetupPlatform.java transitions plus full call log. */
 function createMockHost(opts: MockPlatformOptions) {
   const isPC = opts.isPC;
+  const retired = (st: number) =>
+    isPC
+      ? st === 0 || st === 1 || st === 2 || st === 3 || st === 5 || st === 6
+      : st === 1 || st === 2 || st === 3 || st === 6;
+  const forward = (st: number) => {
+    let cur = st;
+    while (cur < 7 && retired(cur)) cur += 1;
+    return cur;
+  };
+  const backward = (st: number) => {
+    let cur = Math.max(0, st);
+    while (cur > 0 && retired(cur)) cur -= 1;
+    return retired(cur) ? forward(0) : cur;
+  };
+
   const state: SetupSnapshot = {
-    stage: opts.stage ?? 0,
+    stage: opts.complete ? 7 : forward(opts.stage ?? 0),
     complete: opts.complete ?? false,
     connected: true,
     validated: true,
@@ -71,18 +86,6 @@ function createMockHost(opts: MockPlatformOptions) {
     osProvisioning: false,
     profileTransferUnavailable: true,
     ...(opts.agentAccessEnabled === undefined ? {} : { agentAccessEnabled: opts.agentAccessEnabled }),
-  };
-
-  const retired = (st: number) => !isPC && (st === 1 || st === 2 || st === 3 || st === 6);
-  const forward = (st: number) => {
-    let cur = st;
-    while (retired(cur)) cur += 1;
-    return cur;
-  };
-  const backward = (st: number) => {
-    let cur = st;
-    while (cur > 0 && retired(cur)) cur -= 1;
-    return cur;
   };
 
   const calls: Array<{ method: string; args: unknown[] }> = [];
@@ -104,22 +107,22 @@ function createMockHost(opts: MockPlatformOptions) {
       return true;
     }
     if (state.complete) return false;
-    if (action === "back" && state.stage > 0) {
-      state.stage = pcMode ? Math.max(0, state.stage - 1) : backward(state.stage - 1);
+    if (action === "back" && state.stage > forward(0)) {
+      state.stage = backward(state.stage - 1);
       return true;
     }
     if (action === "defer" && state.stage === 4) {
       state.account = "deferred";
-      state.stage = 5;
+      state.stage = forward(5);
       return true;
     }
     if (action === "linked" && state.stage === 4) {
       state.account = "linked";
-      state.stage = 5;
+      state.stage = forward(5);
       return true;
     }
     if (action === "next" && state.stage >= 0 && state.stage < 7 && state.stage !== 4) {
-      state.stage = pcMode ? state.stage + 1 : forward(state.stage + 1);
+      state.stage = forward(state.stage + 1);
       return true;
     }
     if (
@@ -229,7 +232,7 @@ test("mobile setup walks every step in order, declines Agent access cleanly, and
   assert.equal(notifications.length, 0);
 });
 
-test("PC setup walks all 9 steps (0..6 + agent-access + done) in exact order", () => {
+test("PC setup Option B walks only unique Awai steps (account, done) and reverses cleanly", () => {
   const { host, calls } = createMockHost({ isPC: true, secure: true, locale: "en-US" });
   const controller = createSetupController({
     host,
@@ -244,23 +247,33 @@ test("PC setup walks all 9 steps (0..6 + agent-access + done) in exact order", (
     if (!view.show) break;
     assert.equal(view.kind, "wizard");
     visited.push(view.step);
-    if (view.step === "agent-access") {
-      assert.equal(controller.declineAgentAccess(), true);
-    } else {
-      assert.equal(controller.next(), true);
-    }
+    controller.next();
   }
 
+  assert.deepEqual(visited, ["account", "done"]);
   assert.deepEqual(visited, [...PC_STEP_ORDER]);
   assert.ok(calls.every((c) => c.method === "pcSetupTransition"));
   assert.equal(
     calls.some((c) => c.method === "openAgentAccess"),
     false,
   );
+
+  // Back from done on PC returns straight to account (no duplicate agent-access interstitial).
+  const backHost = createMockHost({ isPC: true, stage: 7, account: "deferred", secure: true });
+  const backCtrl = createSetupController({
+    host: backHost.host,
+    identity: createMockIdentity(),
+    notify: () => {},
+    requestRender: () => {},
+  });
+  assert.equal(backCtrl.back(), true);
+  const backView = backCtrl.evaluateView();
+  assert.equal(backView.show && backView.kind === "wizard" && backView.step, "account");
+  assert.equal(backCtrl.back(), true);
 });
 
 test("Agent access consent: declining opens no port, explicit opt-in calls openAgentAccess once, missing bridge reports unavailable", () => {
-  const declined = createMockHost({ isPC: true, stage: 6, account: "deferred" });
+  const declined = createMockHost({ isPC: false, stage: 5, account: "deferred" });
   const c1 = createSetupController({
     host: declined.host,
     notify: () => {},
@@ -277,7 +290,7 @@ test("Agent access consent: declining opens no port, explicit opt-in calls openA
   );
 
   // Explicit opt-in with host bridge present:
-  const optedIn = createMockHost({ isPC: true, stage: 6, account: "deferred", exposeAgentAccess: true });
+  const optedIn = createMockHost({ isPC: false, stage: 5, account: "deferred", exposeAgentAccess: true });
   const c2 = createSetupController({
     host: optedIn.host,
     notify: () => {},
@@ -290,7 +303,7 @@ test("Agent access consent: declining opens no port, explicit opt-in calls openA
   assert.equal(optedIn.calls.filter((c) => c.method === "openAgentAccess").length, 1);
 
   // Explicit opt-in when host omits openAgentAccess: reports unavailable honestly.
-  const noBridge = createMockHost({ isPC: true, stage: 6, account: "deferred", exposeAgentAccess: false });
+  const noBridge = createMockHost({ isPC: false, stage: 5, account: "deferred", exposeAgentAccess: false });
   const c3 = createSetupController({
     host: noBridge.host,
     notify: () => {},
@@ -654,4 +667,53 @@ test("AWAI-4358 D101: what setup says when it fails follows the device language"
   }
   const src = fs.readFileSync(new URL("../src/AgentSetup.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(src.replace(/^\s*\/\/.*$/gm, ""), J);
+});
+
+test("AWAI-4683: HostActivity relay allowlist permits both /v1/<32hex>/json and bare /<32hex>/json", () => {
+  const hostSrc = fs.readFileSync(
+    new URL("../../shared/src/network/awai/platform/HostActivity.java", import.meta.url),
+    "utf8",
+  );
+  const match = hostSrc.match(/"relay\.awai\.network"[\s\S]*?path\.matches\("([^"]+)"\)/);
+  assert.ok(match, "expected relay.awai.network path.matches regex in HostActivity.java");
+  const re = new RegExp(`^(?:${match[1]})$`);
+  const topic = "a".repeat(32);
+  assert.equal(re.test(`/v1/${topic}/json`), true);
+  assert.equal(re.test(`/${topic}/json`), true);
+  for (const bad of [
+    `/v2/${topic}/json`,
+    `/v1/${topic}`,
+    `/v1/${topic.slice(1)}/json`,
+    `/v1/${topic.toUpperCase()}/json`,
+    `/v1/${topic}/json/extra`,
+    `/${topic}/other`,
+  ]) {
+    assert.equal(re.test(bad), false, `expected reject for ${bad}`);
+  }
+});
+
+test("AWAI-4683: SetupPlatform Option B retires duplicated PC stages and migrates upgraded RC 147 installs", () => {
+  const javaSrc = fs.readFileSync(
+    new URL("../../home/src/network/awai/home/SetupPlatform.java", import.meta.url),
+    "utf8",
+  );
+  assert.match(javaSrc, /static boolean pcRetired\(int stage\)\{return stage==0\|\|stage==1\|\|stage==2\|\|stage==3\|\|stage==5\|\|stage==6;\}/);
+  assert.match(javaSrc, /Settings\.Secure\.getInt\(c\.getContentResolver\(\),"user_setup_complete",0\)==1/);
+  assert.doesNotMatch(javaSrc, /Settings\.(?:Global|Secure)\.put/);
+  assert.match(javaSrc, /migrateLegacyPcSetup\(c,p\)/);
+  assert.match(javaSrc, /"v26_migrated"/);
+  assert.match(javaSrc, /o\.put\("osProvisioning",false\)/);
+});
+
+test("AWAI-4683: PC account step copy explains phone QR / passkey flow on awai.network/link/ and skip option", () => {
+  const ja = getSetupCopy("ja", true);
+  const en = getSetupCopy("en", true);
+  assert.match(ja.accountStartPrompt, /awai\.network\/link\//);
+  assert.match(ja.accountStartPrompt, /QR/);
+  assert.match(ja.accountStartPrompt, /あとで設定/);
+  assert.match(ja.accountWaiting, /QR/);
+  assert.match(en.accountStartPrompt, /awai\.network\/link\//);
+  assert.match(en.accountStartPrompt, /QR/);
+  assert.match(en.accountStartPrompt, /Set up later/);
+  assert.match(en.accountWaiting, /QR/);
 });

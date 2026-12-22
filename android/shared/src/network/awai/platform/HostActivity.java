@@ -265,7 +265,7 @@ public abstract class HostActivity extends Activity {
                 if("home".equals(mode())&&"GET".equals(req.getMethod())&&"https".equals(u.getScheme())
                     &&"relay.awai.network".equals(u.getHost())&&(u.getPort()==-1||u.getPort()==443)
                     &&u.getUserInfo()==null&&u.getEncodedQuery()==null&&u.getEncodedFragment()==null
-                    &&path!=null&&path.matches("/[0-9a-f]{32}/json"))return null;
+                    &&path!=null&&path.matches("/(?:v1/)?[0-9a-f]{32}/json"))return null;
                 if("home".equals(mode())&&"GET".equals(req.getMethod())&&"https".equals(u.getScheme())&&"appassets.androidplatform.net".equals(u.getHost())
                     &&u.getPort()==-1&&u.getEncodedQuery()==null&&u.getEncodedFragment()==null&&path!=null&&path.matches("/awai/app-icon/[A-Za-z0-9_.]{1,255}/[0-9a-f]{1,8}")){
                     String[] part=path.split("/");byte[] png=appIcon(part[3],part[4]);

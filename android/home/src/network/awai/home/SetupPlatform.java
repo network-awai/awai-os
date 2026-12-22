@@ -27,8 +27,32 @@ public final class SetupPlatform {
     static int forward(int stage){while(retired(stage))stage++;return stage;}
     static int backward(int stage){while(stage>0&&retired(stage))stage--;return stage;}
 
-    // PC stages 0..7 follow itonami.store.pc-setup, including the account choice.
-    static int pcBackward(int stage){return Math.max(0,stage-1);}
+    // AWAI-4683 Option B (DesignDecision awai-4683.setup-wizard-unification, inputsDigest 746a8d31...):
+    // LineageSetupWizard owns welcome (0), language (1), network (2), date/time (3), privacy (5),
+    // screen lock (6), and Agent access (device_specific) on PC. AwaiHome PC setup keeps only the
+    // unique Awai steps: account (4) and done (7). Stage indices stay reserved for saved state.
+    static boolean pcRetired(int stage){return stage==0||stage==1||stage==2||stage==3||stage==5||stage==6;}
+    static int pcForward(int stage){while(stage<7&&pcRetired(stage))stage++;return stage;}
+    static int pcBackward(int stage){int s=Math.max(0,stage-1);while(s>0&&pcRetired(s))s--;return pcRetired(s)?pcForward(0):s;}
+    static boolean osSetupComplete(Context c){
+        return android.provider.Settings.Secure.getInt(c.getContentResolver(),"user_setup_complete",0)==1;
+    }
+    private static boolean packageUpgraded(Context c){
+        try{
+            android.content.pm.PackageInfo info=c.getPackageManager().getPackageInfo(c.getPackageName(),0);
+            return info.lastUpdateTime>info.firstInstallTime;
+        }catch(Exception unavailable){return false;}
+    }
+    // Existing RC 147 installs upgrading to v26 with USER_SETUP_COMPLETE==1 skip the repeated
+    // setup wizard immediately; Account linking remains available from Home via link-after-setup.
+    private static void migrateLegacyPcSetup(Context c, SharedPreferences p){
+        if(p.getBoolean("v26_migrated",false)||!osSetupComplete(c)) return;
+        boolean hasLegacyState=p.getBoolean("complete",false)||p.contains("stage")||p.contains("account");
+        if(!hasLegacyState&&!packageUpgraded(c)) return;
+        String existing=p.getString("account","unlinked");
+        String account=accountChoiceMade(existing)?existing:"deferred";
+        p.edit().putBoolean("complete",true).putInt("stage",7).putString("account",account).putBoolean("v26_migrated",true).commit();
+    }
     private static boolean accountChoiceMade(String account){
         return "deferred".equals(account)||"linked".equals(account);
     }
@@ -91,9 +115,10 @@ public final class SetupPlatform {
         return o;
     }
 
-    /** PC snapshot: same readback model, but stage is pc-bucketed and capabilities are exposed. */
+    /** PC snapshot: same readback model; duplicated OS stages are retired under Option B (AWAI-4683). */
     public static JSONObject pcSnapshot(Context c) throws Exception {
         SharedPreferences p=c.getSharedPreferences("pc-setup-v1",0);
+        migrateLegacyPcSetup(c,p);
         ConnectivityManager cm=c.getSystemService(ConnectivityManager.class);
         NetworkCapabilities n=cm.getNetworkCapabilities(cm.getActiveNetwork());
         boolean connected=n!=null;
@@ -102,8 +127,10 @@ public final class SetupPlatform {
         boolean metered = cm.isActiveNetworkMetered();
         boolean secure=c.getSystemService(KeyguardManager.class).isDeviceSecure();
         String account=p.getString("account","unlinked");
-        boolean complete=p.getBoolean("complete",false)&&secure;
-        int stage=Math.max(0,Math.min(7,p.getInt("stage",0)));
+        boolean migratedComplete=p.getBoolean("v26_migrated",false)&&p.getBoolean("complete",false)&&osSetupComplete(c);
+        boolean complete=migratedComplete||(p.getBoolean("complete",false)&&secure);
+        int rawStage=Math.max(0,Math.min(7,p.getInt("stage",0)));
+        int stage=complete?7:pcForward(rawStage);
         // Earlier versions could save the final page before the account choice.
         if(!complete&&stage>4&&!accountChoiceMade(account)) stage=4;
         JSONObject o=new JSONObject();
@@ -172,7 +199,7 @@ public final class SetupPlatform {
         } catch(Exception unavailable) { return false; }
     }
 
-    /** PC transition: stages 1/2/3 are addressable here (vs retired on mobile). */
+    /** PC transition: duplicated OS stages are retired under Option B (AWAI-4683), leaving account (4) and done (7). */
     public static synchronized boolean pcTransition(Context c,String action,int expected) {
         try{
             JSONObject s=pcSnapshot(c);int stage=s.getInt("stage");
@@ -190,12 +217,12 @@ public final class SetupPlatform {
                 return e.putString("account","linked").commit();
             if(s.getBoolean("complete")) return false;
             if("back".equals(action)){
-                if(stage==0) return false;
+                if(stage<=pcForward(0)) return false;
                 e.putInt("stage",pcBackward(stage));
             } else if("defer".equals(action)&&stage==4){
-                e.putString("account","deferred").putInt("stage",5);
+                e.putString("account","deferred").putInt("stage",pcForward(5));
             } else if("linked".equals(action)&&stage==4){
-                e.putString("account","linked").putInt("stage",5);
+                e.putString("account","linked").putInt("stage",pcForward(5));
             } else if("next".equals(action)){
                 // Account (4) never auto-advances; must be explicit defer/linked.
                 if(stage==4) return false;
@@ -203,7 +230,7 @@ public final class SetupPlatform {
                 // For network (2), require observed state — allow skip only via explicit offline.
                 // The web layer sets "next" only when validated/connected is observed or after
                 // Settings visit; the native readback is the gate.
-                e.putInt("stage",stage+1);
+                e.putInt("stage",pcForward(stage+1));
             } else if("finish".equals(action)){
                 if(stage!=7) return false;
                 if(!s.getBoolean("secure")) return false;

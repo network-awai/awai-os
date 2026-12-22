@@ -29,15 +29,11 @@ export const MOBILE_STEP_ORDER: readonly SetupStepId[] = [
   "done",
 ];
 
+// AWAI-4683 Option B: LineageSetupWizard owns OS steps (welcome, language, network,
+// datetime, privacy, lock, and Agent access) on PC. AwaiHome PC setup keeps only the
+// unique Awai steps: account linking and Ready.
 export const PC_STEP_ORDER: readonly SetupStepId[] = [
-  "welcome",
-  "language",
-  "network",
-  "datetime",
   "account",
-  "privacy",
-  "lock",
-  "agent-access",
   "done",
 ];
 
@@ -161,7 +157,7 @@ export type SetupViewState =
     };
 
 export function preAgentAccessStage(isPC: boolean): number {
-  return isPC ? 6 : 5;
+  return isPC ? -1 : 5;
 }
 
 export function setupStageName(stage: number, domain?: SetupDomainAdapter): PlatformStageName {
@@ -374,7 +370,9 @@ export function getSetupCopy(lang: SetupLang, isPC: boolean): SetupCopy {
         language: "Choose your system language and region.",
         network: "Wi-Fi, Ethernet or phone tethering.",
         datetime: "Use automatic time when connected.",
-        account: "Link your Awai account or set it up later.",
+        account: isPC
+          ? "Link your Awai account using a phone QR code or another passkey device, or choose Set up later."
+          : "Link your Awai account or set it up later.",
         privacy: "Permissions are requested when needed.",
         lock: "Set an Android screen lock.",
         "agent-access": isPC
@@ -409,10 +407,14 @@ export function getSetupCopy(lang: SetupLang, isPC: boolean): SetupCopy {
       rowTimeZone: "Time zone",
       continueOnDevice: "Continue on this device",
       accountVerified: "Signature verified. Link this device to your account.",
-      accountWaiting: "Approve in your browser, then return to Awai Home.",
+      accountWaiting: isPC
+        ? "Approve on your phone (QR code) or another passkey device via awai.network/link/, then return to Awai Home."
+        : "Approve in your browser, then return to Awai Home.",
       accountAsking: "Waiting for connection approval.",
       accountFailed: "Linking did not complete. Check your connection and retry.",
-      accountStartPrompt: "Link your account on this device.",
+      accountStartPrompt: isPC
+        ? "awai.network/link/ uses a passkey on your phone or another device (QR code). You can skip now with Set up later and link anytime from Home."
+        : "Link your account on this device.",
       approveInBrowser: "Approve in this device’s browser",
       browserFailed: "The browser did not open. Check operation approval.",
       useQrOtherDevice: "Use a QR code on another device",
@@ -482,7 +484,9 @@ export function getSetupCopy(lang: SetupLang, isPC: boolean): SetupCopy {
       language: "表示言語と地域を設定します。",
       network: "Wi-Fi、有線 LAN、スマートフォンから。",
       datetime: "接続できるときは自動で合わせます。",
-      account: "いつものアカウントを連携するか、あとで設定できます。",
+      account: isPC
+        ? "スマートフォン等のパスキー対応端末（QR コード）で連携するか、「あとで設定」でスキップできます。"
+        : "いつものアカウントを連携するか、あとで設定できます。",
       privacy: "必要な権限は、機能を使うときに確認します。",
       lock: "画面ロックを設定して、安全にはじめましょう。",
       "agent-access": isPC
@@ -517,10 +521,14 @@ export function getSetupCopy(lang: SetupLang, isPC: boolean): SetupCopy {
     rowTimeZone: "タイムゾーン",
     continueOnDevice: "この端末で続ける",
     accountVerified: "署名を確認しました。この端末にアカウントを連携できます。",
-    accountWaiting: "ブラウザで承認し、Awai Home に戻ってください。",
+    accountWaiting: isPC
+      ? "スマートフォン（QR コード）または別端末のパスキーで awai.network/link/ を承認し、Awai Home に戻ってください。"
+      : "ブラウザで承認し、Awai Home に戻ってください。",
     accountAsking: "中継への接続を確認しています。",
     accountFailed: "連携を完了できませんでした。接続を確認して、もう一度お試しください。",
-    accountStartPrompt: "この端末でアカウント連携を始めます。",
+    accountStartPrompt: isPC
+      ? "awai.network/link/ はスマートフォンなど別端末のパスキー（QR コード）で連携します。この PC では「あとで設定」で進み、あとからホームで連携できます。"
+      : "この端末でアカウント連携を始めます。",
     approveInBrowser: "この端末のブラウザで承認",
     browserFailed: "ブラウザを開けませんでした。操作の承認を確認してください。",
     useQrOtherDevice: "別端末で QR を使う",
@@ -794,7 +802,7 @@ export function createSetupController(options: SetupMountOptions): SetupControll
     }
     if (s.stage === 7) {
       const ok = move("back", pc);
-      if (ok) {
+      if (ok && !pc) {
         ui.agentAccessStep = true;
         requestRender();
       }
