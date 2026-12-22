@@ -35,7 +35,7 @@ import {
   runOperation, sshRunner, type Gate, type HostRunner, type Writer,
 } from "./fleet-ops.mts";
 import { rank, type ShipProfile } from "./ship-os.mts";
-import { COMET_PROCEDURES, COMET_Q, keyAllowed, launcherBackend, textAllowed, type CometBackend } from "./comet.mts";
+import { COMET_CLICK_TARGETS, COMET_PROCEDURES, COMET_Q, clickTargetAllowed, keyAllowed, launcherBackend, textAllowed, type CometBackend } from "./comet.mts";
 
 export { DEVICE_OPS_ONTOLOGY };
 
@@ -53,7 +53,7 @@ export const HUMAN_STEP_SIGNALS = ["dhcp-lease", "fleet-server-event", "adb-mdns
 export type HumanStepSignal = (typeof HUMAN_STEP_SIGNALS)[number];
 export const DEVICE_ACTION_NAMES = [
   "arm-pxe-relocate", "disarm-pxe", "reboot-device", "relocate-userdata", "readback-device", "trigger-ota-check", "adb-connect",
-  "comet-wake", "comet-key", "comet-type", "adb-key", "adb-type", "unlock-device", "enable-wireless-debugging", "adb-pair-from-comet",
+  "comet-wake", "comet-key", "comet-type", "comet-click", "adb-key", "adb-type", "unlock-device", "enable-wireless-debugging", "adb-pair-from-comet",
   "updater-install", "updater-reboot", "verify-agent-access-pairing", "verify-agent-access-lease-window",
   "enroll-controller", "forget-enrolled-controller", "install-updater-apk", "uninstall-updater-update",
   "uninstall-legacy-osdk-app",
@@ -216,6 +216,7 @@ export type ActionParams = {
   allowEnrollController?: boolean; controllerId?: string; keyFingerprintSha256?: string; expiresHours?: number;
   packageName?: string;
   cometTarget?: string;
+  clickTarget?: string;
 };
 
 type Spec = {
@@ -229,7 +230,7 @@ type Spec = {
   fleetKind?: "arm-pxe-relocate" | "disarm-pxe";
   plan?: (f: DeviceFacts, runId: string) => HumanStep[];
   /** Comet Q HID action: no adb readback needed; target, procedure and allowlist checked instead. */
-  comet?: "wake" | "key" | "type" | "procedure" | "pair";
+  comet?: "wake" | "key" | "type" | "click" | "procedure" | "pair";
   /** adb input action: allowlisted keycodes or a credential reference under a named procedure. */
   adb?: "key" | "type";
 };
@@ -303,6 +304,7 @@ export const DEVICE_ACTIONS: Record<DeviceActionName, Spec> = {
   "comet-wake": { effect: "state-changing", needs: ["comet-hid"], removes: [], updateEngine: "any", otaWindow: "any", comet: "wake" },
   "comet-key": { effect: "state-changing", needs: ["comet-hid"], removes: [], updateEngine: "any", otaWindow: "any", comet: "key" },
   "comet-type": { effect: "state-changing", needs: ["comet-hid"], removes: [], updateEngine: "any", otaWindow: "any", comet: "type" },
+  "comet-click": { effect: "state-changing", needs: ["comet-hid"], removes: [], updateEngine: "any", otaWindow: "any", comet: "click" },
   "adb-key": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "any", otaWindow: "any", adb: "key" },
   "adb-type": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "any", otaWindow: "any", adb: "type" },
   "unlock-device": { effect: "state-changing", needs: ["wifi-adb", "wired-adb", "comet-hid"], removes: [], updateEngine: "any", otaWindow: "any", comet: "procedure" },
@@ -430,6 +432,9 @@ function cometProblems(action: string, spec: Spec, f: DeviceFacts, p: ActionPara
       if (!c || c.deviceId !== f.deviceId || !c.procedures.includes(procedure)) out.push(`credential-not-allowed:${p.credentialRef}`);
       if (p.text !== undefined) out.push("text-and-credential");
     } else if (!textAllowed(procedure, p.text ?? "")) out.push("text-not-allowed");
+  }
+  if (spec.comet === "click") {
+    if (!p.clickTarget || !clickTargetAllowed(procedure, p.clickTarget)) out.push(`click-target-not-allowed:${p.clickTarget ?? ""}`);
   }
   if (spec.comet === "pair") {
     if (procedure !== "enable-wireless-debugging") out.push(`procedure-not-allowed:${procedure}`);
@@ -2252,6 +2257,7 @@ async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: Devic
     case "comet-wake":
     case "comet-key":
     case "comet-type":
+    case "comet-click":
       return cometStep(ctx, action, runId, params);
     case "adb-key":
     case "adb-type":
@@ -2483,7 +2489,7 @@ export function cometSnapshot(ctx: DeviceOpsContext, tag: string) {
  * comet-wake / comet-key / comet-type: live HID check, snapshot before, send, snapshot after. The receipt names
  * keys and allowlisted text; a credential appears only as its reference.
  */
-async function cometStep(ctx: DeviceOpsContext, action: "comet-wake" | "comet-key" | "comet-type", runId: string, p: ActionParams) {
+async function cometStep(ctx: DeviceOpsContext, action: "comet-wake" | "comet-key" | "comet-type" | "comet-click", runId: string, p: ActionParams) {
   const comet = cometOf(ctx);
   const info = comet.info();
   if (!info.reachable || !info.hidOnline || !info.keyboardOnline) return { ok: false, summary: `comet not ready: ${info.detail}`, evidence: info };
@@ -2496,6 +2502,11 @@ async function cometStep(ctx: DeviceOpsContext, action: "comet-wake" | "comet-ke
     const keys = (p.keys ?? "").split(",").filter(Boolean);
     for (const k of keys) { comet.key(k); (ctx.sleep ?? sleepSync)(400); }
     sent = `keys ${keys.join(",")}`;
+  } else if (action === "comet-click") {
+    const pt = COMET_CLICK_TARGETS[String(p.clickTarget ?? "")];
+    if (!pt || !comet.click) return { ok: false, summary: `click target unavailable: ${p.clickTarget ?? ""}`, evidence: {} };
+    comet.click(pt.x, pt.y);
+    sent = `click ${p.clickTarget} (${pt.x},${pt.y})`;
   } else if (p.credentialRef) {
     const value = TEST_CREDENTIAL_VALUES[p.credentialRef];
     if (value === undefined) return { ok: false, summary: `no value for ${p.credentialRef}`, evidence: {} };
@@ -3572,6 +3583,7 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
       if (flags["expires-hours"] !== undefined) params.expiresHours = /^\d{1,4}$/.test(flags["expires-hours"]) ? Number(flags["expires-hours"]) : -1;
       if (flags.package !== undefined) params.packageName = flags.package;
       if (flags["comet-target"] !== undefined) params.cometTarget = flags["comet-target"];
+      if (flags["click-target"] !== undefined) params.clickTarget = flags["click-target"];
       return validate(ctx, id(flags.action, "--action"), id(flags.device, "--device"), { issueKey: flags.issue, runId: flags.run, params });
     }
     case "execute": return execute(ctx, id(flags.run, "--run"), String(flags.receipt ?? ""), String(flags.approval ?? ""));
