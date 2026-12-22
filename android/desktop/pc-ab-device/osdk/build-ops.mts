@@ -1250,6 +1250,7 @@ try:
         rc, tail = -1, "timeout after %d s" % secs
     booted = rc == 0 and boot_wait(secs)
     checks["bootCompleted"] = booted
+    checks["gpuMode"] = next((f.split("=", 1)[1] for f in flags if f.startswith("--gpu_mode=")), None)
     if not booted:
         checks["launchRc"], checks["launchLogTail"] = rc, tail[-1200:]
         raise RuntimeError("no sys.boot_completed (launch_cvd rc %d)" % rc)
@@ -1289,6 +1290,16 @@ try:
 except (OSError, ValueError, KeyError, RuntimeError, subprocess.TimeoutExpired) as exc:
     out = {"ok": False, "error": str(exc)[-2000:], "checks": checks, "steps": steps}
 finally:
+    ev_dir = globals().get("ev")
+    if run and not (globals().get("out") or {}).get("ok") and ev_dir and os.path.isdir(ev_dir):
+        # The runtime is removed below; keep the last 256 KiB of the device logs as evidence of the failure.
+        logs = os.path.join(run, "cuttlefish/instances/cvd-%d" % int(a["baseInstanceNum"]))
+        for rel in ("logs/launcher.log", "kernel.log", "logs/logcat"):
+            src = os.path.join(logs, rel)
+            if os.path.isfile(src):
+                with open(src, "rb") as f:
+                    f.seek(max(0, os.path.getsize(src) - 262144))
+                    open(os.path.join(ev_dir, os.path.basename(rel) + ".tail.txt"), "wb").write(f.read())
     if run:
         stop = os.path.join(a.get("hostPackage", ""), "bin/stop_cvd")
         if os.path.isfile(stop):
@@ -1609,11 +1620,14 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       baseInstanceNum: { re: /^([1-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance (adb port 6520 + N - 1 must not listen); never another session's" },
       quickstepSha256: digest("expected Launcher3QuickStep.apk SHA-256 from the build", false),
       railApp: { re: /^(Settings|Files|Clock|Calculator)$/, default: "Settings", doc: "app label tapped in the rail" },
+      gpuMode: { re: /^(gfxstream_guest_angle|guest_swiftshader)$/, default: "gfxstream_guest_angle",
+        doc: "guest_swiftshader only when the host package does not detect the gfxstream prerequisites; the result records it" },
     },
     impl: {
       kind: "hosted", step: CUTTLEFISH_LAUNCHER_QA_STEP, user: "gad-cvd", timeoutMs: 3600_000,
       input: (p) => ({ hostPackage: p.hostPackage, images: p.images, evidence: p.evidence, runTag: p.runTag, timeoutSec: Number(p.timeoutSec),
-        baseInstanceNum: p.baseInstanceNum, quickstepSha256: p.quickstepSha256, railApp: p.railApp, flags: [...CUTTLEFISH_FLAGS] }),
+        baseInstanceNum: p.baseInstanceNum, quickstepSha256: p.quickstepSha256, railApp: p.railApp,
+        flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)) }),
     },
     replaces: ["adb screencap / input / dumpsys typed by hand against a development Cuttlefish (AWAI-4244 launcher QA)"],
   },

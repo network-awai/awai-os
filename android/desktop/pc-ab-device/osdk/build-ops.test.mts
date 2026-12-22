@@ -379,9 +379,23 @@ print(out)
   const c = ctx();
   const ok = { hostPackage: "/home/gad/github/workspaces/x/cf/host", images: "/home/gad/github/workspaces/x/cf/images", evidence: "/home/gad/github/workspaces/x/ev", runTag: "qa1", baseInstanceNum: "12" };
   assert.equal((await validate(c, "cuttlefish-launcher-qa", ok)).decision, "allow-execute");
-  for (const bad of [{ images: "/etc" }, { baseInstanceNum: "0" }, { railApp: "sh -c id" }, { evidence: "/tmp/ev" }]) {
+  for (const bad of [{ images: "/etc" }, { baseInstanceNum: "0" }, { railApp: "sh -c id" }, { evidence: "/tmp/ev" }, { gpuMode: "host" }]) {
     assert.equal((await validate(c, "cuttlefish-launcher-qa", { ...ok, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
   }
+  assert.equal((await validate(c, "cuttlefish-launcher-qa", { ...ok, gpuMode: "guest_swiftshader" })).decision, "allow-execute");
+  const flags = (BUILD_ACTIONS["cuttlefish-launcher-qa"].impl as { input: (p: Record<string, string>) => { flags: string[] } })
+    .input({ ...ok, gpuMode: "guest_swiftshader", timeoutSec: "900" }).flags;
+  assert.deepEqual(flags.filter((f) => f.startsWith("--gpu_mode=")), ["--gpu_mode=guest_swiftshader"]);
+  // A failed boot keeps the tail of the device logs before the runtime is removed.
+  writeFileSync(path.join(host, "bin/launch_cvd"), `#!/usr/bin/env python3
+import os, sys
+d = os.path.join(os.environ["HOME"], "cuttlefish/instances/cvd-8/logs"); os.makedirs(d)
+open(os.path.join(d, "launcher.log"), "w").write("crosvm exited\\n"); sys.exit(1)
+`);
+  const failed = runStep(CUTTLEFISH_LAUNCHER_QA_STEP, { ...base, runTag: "q3", evidence: path.join(dir, "ev3") });
+  assert.equal(failed.ok, false);
+  assert.equal(readFileSync(path.join(dir, "ev3/launcher.log.tail.txt"), "utf8"), "crosvm exited\n");
+  assert.equal(existsSync(path.join(shm, "awai-qa-q3")), false);
 });
 
 test("source-build-overlay: the development Cuttlefish product builds only droid hosttar and collects its images and host package", () => {
