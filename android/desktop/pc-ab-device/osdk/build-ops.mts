@@ -1301,15 +1301,8 @@ out["runtimeRemoved"] = not run or not os.path.exists(run)
 finish(out)
 `;
 
-/**
- * cuttlefish-launcher-qa (as gad, cvd groups; AWAI-4244): one launch_cvd of a development Cuttlefish image in a fresh
- * runtime directory, then a fixed adb sequence over a private adb server (never another session's): sys.boot_completed
- * is required; the launcher APK is pulled and hashed; three-button navigation and desktop windowing are turned on and
- * the device restarts; then HOME, Recents, a standard app launch, the Awai Launcher rail, a launch from the rail and the
- * return through Recents are captured as screenshots and window dumps in the evidence directory. Device shell commands
- * are fixed strings in this step; no parameter reaches the device. Stops the device and removes the runtime at the end.
- */
-export const CUTTLEFISH_LAUNCHER_QA_STEP = PRELUDE_PY + String.raw`
+/** Shared start of the Cuttlefish QA steps: checks, launch, boot, the setup restart; the scenario follows inside the try. */
+const CF_QA_HEAD = PRELUDE_PY + String.raw`
 import xml.etree.ElementTree as ET
 RAIL_TITLE = "Awai Launcher taskbar"
 SETUP = (
@@ -1353,8 +1346,8 @@ def capture(name, settle=3):
     open(os.path.join(ev, name + ".windows.txt"), "w").write(windows)
     steps.append(step)
     return step
-def rail_node(label):
-    # The rail is a non-focusable panel; ask uiautomator for every window and find the label inside the rail frame.
+def nodes(label):
+    # Every window, as uiautomator sees it; the dump is kept as evidence.
     sh("uiautomator dump --windows /data/local/tmp/awai-qa.xml", timeout=60)
     xml = sh("cat /data/local/tmp/awai-qa.xml")
     open(os.path.join(ev, "ui-" + label + ".xml"), "w").write(xml)
@@ -1362,14 +1355,27 @@ def rail_node(label):
         root = ET.fromstring(xml[xml.find("<"):]) if "<" in xml else None
     except ET.ParseError:
         root = None
-    for n in (root.iter("node") if root is not None else []):
-        # Rail app entries are icons: the label is the content description.
-        if label in (n.get("text"), n.get("content-desc")):
-            m = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds", ""))
-            if m and int(m.group(3)) <= 640:
-                x1, y1, x2, y2 = map(int, m.groups())
-                return (x1 + x2) // 2, (y1 + y2) // 2
+    return list(root.iter("node")) if root is not None else []
+def center(n):
+    m = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds", ""))
+    if not m:
+        return None
+    x1, y1, x2, y2 = map(int, m.groups())
+    return (x1 + x2) // 2, (y1 + y2) // 2
+def find(ns, *names, contains=False, max_right=None):
+    for n in ns:
+        values = [n.get("text") or "", n.get("content-desc") or "", n.get("hint") or ""]
+        if any((name in v) if contains else (name == v) for name in names for v in values):
+            c = center(n)
+            right = re.match(r"\[\d+,\d+\]\[(\d+),", n.get("bounds", ""))
+            if c and (max_right is None or (right and int(right.group(1)) <= max_right)):
+                return c
     return None
+def labels(ns):
+    return sorted({v for n in ns for v in (n.get("text"), n.get("content-desc")) if v})[:200]
+def rail_node(label):
+    # The rail is a non-focusable panel at the left edge; rail app entries are icons labelled by content description.
+    return find(nodes(label), label, max_right=640)
 try:
     host = host_path(a["hostPackage"], "hostPackage")
     images = host_path(a["images"], "images")
@@ -1427,13 +1433,6 @@ try:
         raise RuntimeError("no sys.boot_completed (launch_cvd rc %d)" % rc)
     checks["product"] = sh("getprop ro.product.name").strip()
     checks["fingerprint"] = sh("getprop ro.build.fingerprint").strip()
-    apk = sh("pm path com.android.launcher3").strip().replace("package:", "")
-    pulled = os.path.join(ev, "Launcher3QuickStep.apk")
-    adb("pull", apk, pulled, timeout=300)
-    if os.path.isfile(pulled):
-        checks["launcherApk"], checks["launcherApkSha256"] = apk, sha256_file(pulled)
-        if a.get("quickstepSha256"):
-            checks["launcherApkMatches"] = checks["launcherApkSha256"] == a["quickstepSha256"]
     adb("root", timeout=60); time.sleep(0 if allow_any else 5); boot_wait(120)
     checks["setup"] = [(c, sh(c).strip()[:200]) for c in SETUP]
     # PackageManager writes package restrictions about 10 s after a change; restart only after that.
@@ -1446,22 +1445,9 @@ try:
         raise RuntimeError("no sys.boot_completed after the setup restart")
     time.sleep(0 if allow_any else 20)
     sh("input keyevent KEYCODE_WAKEUP"); sh("wm dismiss-keyguard")
-    home = capture("01-home", 5)
-    sh("input keyevent KEYCODE_APP_SWITCH"); capture("02-recents")
-    sh("input keyevent KEYCODE_HOME")
-    sh("am start -W -n com.android.settings/.Settings"); capture("03-app-launch")
-    checks["appTasks"] = sh("dumpsys activity recents | grep -E 'Recent #|mode=|bounds' | head -12").strip()[:1200]
-    sh("input keyevent KEYCODE_HOME"); capture("04-home-rail")
-    target = rail_node(a.get("railApp", "Settings"))
-    checks["railAppFound"] = target is not None
-    if target:
-        sh("input tap %d %d" % target); capture("05-rail-launch")
-        checks["railLaunchTasks"] = sh("dumpsys activity activities | grep -E 'mode=|mBounds|bounds=' | head -8").strip()[:1200]
-        sh("input keyevent KEYCODE_HOME"); capture("06-home-again")
-        sh("input keyevent KEYCODE_APP_SWITCH"); capture("07-recents-history")
-        sh("input keyevent KEYCODE_APP_SWITCH"); capture("08-history-restore")
-    out = {"ok": True, "checks": checks, "steps": steps, "railShownOnHome": home["railWindow"] or any(s["railWindow"] for s in steps if s["step"] == "04-home-rail")}
-except (OSError, ValueError, KeyError, RuntimeError, subprocess.TimeoutExpired) as exc:
+`;
+/** Shared end of the Cuttlefish QA steps: keeps device log tails on failure, stops the device, removes the runtime. */
+const CF_QA_TAIL = String.raw`except (OSError, ValueError, KeyError, RuntimeError, subprocess.TimeoutExpired) as exc:
     out = {"ok": False, "error": str(exc)[-2000:], "checks": checks, "steps": steps}
 finally:
     ev_dir = globals().get("ev")
@@ -1486,6 +1472,149 @@ finally:
 out["runtimeRemoved"] = not run or not os.path.exists(run)
 finish(out)
 `;
+
+/**
+ * cuttlefish-launcher-qa (as gad, cvd groups; AWAI-4244): one launch_cvd of a development Cuttlefish image in a fresh
+ * runtime directory, then a fixed adb sequence over a private adb server (never another session's): sys.boot_completed
+ * is required; the launcher APK is pulled and hashed; three-button navigation and desktop windowing are turned on and
+ * the device restarts; then HOME, Recents, a standard app launch, the Awai Launcher rail, a launch from the rail and the
+ * return through Recents are captured as screenshots and window dumps in the evidence directory. Device shell commands
+ * are fixed strings in this step; no parameter reaches the device. Stops the device and removes the runtime at the end.
+ */
+export const CUTTLEFISH_LAUNCHER_QA_STEP = CF_QA_HEAD + String.raw`    apk = sh("pm path com.android.launcher3").strip().replace("package:", "")
+    pulled = os.path.join(ev, "Launcher3QuickStep.apk")
+    adb("pull", apk, pulled, timeout=300)
+    if os.path.isfile(pulled):
+        checks["launcherApk"], checks["launcherApkSha256"] = apk, sha256_file(pulled)
+        if a.get("quickstepSha256"):
+            checks["launcherApkMatches"] = checks["launcherApkSha256"] == a["quickstepSha256"]
+    home = capture("01-home", 5)
+    sh("input keyevent KEYCODE_APP_SWITCH"); capture("02-recents")
+    sh("input keyevent KEYCODE_HOME")
+    sh("am start -W -n com.android.settings/.Settings"); capture("03-app-launch")
+    checks["appTasks"] = sh("dumpsys activity recents | grep -E 'Recent #|mode=|bounds' | head -12").strip()[:1200]
+    sh("input keyevent KEYCODE_HOME"); capture("04-home-rail")
+    target = rail_node(a.get("railApp", "Settings"))
+    checks["railAppFound"] = target is not None
+    if target:
+        sh("input tap %d %d" % target); capture("05-rail-launch")
+        checks["railLaunchTasks"] = sh("dumpsys activity activities | grep -E 'mode=|mBounds|bounds=' | head -8").strip()[:1200]
+        sh("input keyevent KEYCODE_HOME"); capture("06-home-again")
+        sh("input keyevent KEYCODE_APP_SWITCH"); capture("07-recents-history")
+        sh("input keyevent KEYCODE_APP_SWITCH"); capture("08-history-restore")
+    out = {"ok": True, "checks": checks, "steps": steps, "railShownOnHome": home["railWindow"] or any(s["railWindow"] for s in steps if s["step"] == "04-home-rail")}
+` + CF_QA_TAIL;
+
+/**
+ * cuttlefish-manimani-ipc-qa (as gad, cvd groups; AWAI-4249): the same disposable Cuttlefish start as the launcher QA,
+ * then the candidate's Murakumo, Itonami and Home APKs (each checked against its image inventory digest) are installed
+ * as user apps, Murakumo first because it defines the LOCAL_INFERENCE signature permission. Home becomes the HOME role
+ * holder and its composer sends a fixed ASCII prompt three times: Murakumo's per-generation confirmation is declined
+ * with キャンセル, dismissed with the back key, and approved with 生成する (with no model admitted this ends in
+ * model-not-loaded, the lazy-load path). Shell (uid 2000) calls to Murakumo's protected Activity and provider are
+ * recorded. Then Itonami is replaced by the same APK re-signed with the public AOSP test key, and the permission grant,
+ * Home's route and one more send are recorded. Device commands and the prompt are fixed strings in this step.
+ */
+export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG = {"murakumo": "network.awai.murakumo", "itonami": "network.itonami.app", "home": "network.awai.home"}
+    MODULE = {"murakumo": "AwaiStandardMurakumo", "itonami": "AwaiStandardItonami", "home": "AwaiHome"}
+    apks = host_path(a["apks"], "apks")
+    files = {}
+    for role in ("murakumo", "itonami", "home"):
+        f = os.path.join(apks, MODULE[role] + ".apk")
+        if sha256_file(f) != a["apkSha256"][role]:
+            raise ValueError("%s.apk does not match its inventory digest" % MODULE[role])
+        files[role] = f
+    def install(f):
+        rc, text = adb("install", "-r", f, timeout=600)
+        return {"rc": rc, "out": text.strip()[-200:]}
+    def grant_lines():
+        return [l.strip() for l in sh("dumpsys package network.itonami.app").splitlines() if "LOCAL_INFERENCE" in l][:4]
+    def top():
+        return sh("dumpsys activity activities | grep -E 'topResumedActivity' | head -2").strip()[:300]
+    phases = []
+    def turn(tag, action):
+        # Home's composer: the message field, a fixed ASCII prompt, then 送信; then Murakumo's confirmation, if any.
+        sh("input keyevent KEYCODE_HOME"); time.sleep(0 if allow_any else 6)
+        ns = nodes(tag + "-home")
+        rec = {"phase": tag, "action": action, "homeLabels": labels(ns)}
+        phases.append(rec)
+        field = find(ns, "メッセージ", "Manimani に頼む")
+        rec["field"] = field is not None
+        if not field:
+            capture(tag + "-home"); return rec
+        sh("input tap %d %d" % field); time.sleep(0 if allow_any else 1)
+        sh("input text hello"); time.sleep(0 if allow_any else 2)
+        send = find(nodes(tag + "-typed"), "送信")
+        rec["send"] = send is not None
+        if not send:
+            capture(tag + "-typed"); return rec
+        sh("input tap %d %d" % send)
+        dialog = None
+        for _ in range(1 if allow_any else 15):
+            time.sleep(0 if allow_any else 2)
+            ns = nodes(tag + "-wait")
+            if find(ns, "からの生成", contains=True):
+                dialog = ns
+                break
+        rec["confirmation"], rec["top"] = dialog is not None, top()
+        capture(tag + "-confirmation")
+        if dialog is None:
+            rec["waitLabels"] = labels(ns); return rec
+        rec["confirmationLabels"] = [l for l in labels(dialog) if l in ("キャンセル", "生成する") or "からの生成" in l]
+        if action == "back":
+            sh("input keyevent KEYCODE_BACK")
+        else:
+            button = find(dialog, "生成する" if action == "approve" else "キャンセル")
+            rec["button"] = button is not None
+            if button:
+                sh("input tap %d %d" % button)
+        time.sleep(0 if allow_any else 20)
+        capture(tag + "-result")
+        ns = nodes(tag + "-result")
+        rec["resultLabels"], rec["resultTop"] = labels(ns), top()
+        rec["confirmationClosed"] = not find(ns, "からの生成", contains=True)
+        return rec
+    checks["install"] = {role: install(files[role]) for role in ("murakumo", "itonami", "home")}
+    checks["versions"] = {role: sh("dumpsys package %s | grep -E 'versionCode=' | head -1" % PKG[role]).strip()[:200] for role in PKG}
+    checks["itonamiInferenceGrant"] = grant_lines()
+    checks["homeRole"] = sh("cmd role add-role-holder --user 0 android.app.role.HOME network.awai.home").strip()[:200]
+    checks["homeRoleHolders"] = sh("cmd role get-role-holders --user 0 android.app.role.HOME").strip()[:200]
+    turn("10-deny", "deny"); turn("11-back", "back"); turn("12-approve", "approve")
+    # Shell is neither allowlisted nor holds LOCAL_INFERENCE; both protected entry points must refuse it.
+    checks["shellUid"] = sh("su 2000 id -u").strip()[:40]
+    checks["shellStartsConfirmation"] = sh("su 2000 am start -W -n network.awai.murakumo/.InferenceRequestActivity 2>&1").strip()[-400:]
+    checks["shellCallsProvider"] = sh("su 2000 content call --uri content://network.awai.murakumo.engine --method status 2>&1").strip()[-400:]
+    log = sh("logcat -d -v brief 2>&1 | grep -iE 'murakumo|itonami|manimani|awai.home|LOCAL_INFERENCE' | tail -300", timeout=120)
+    open(os.path.join(ev, "logcat-ipc.txt"), "w").write(log)
+    # Different signer: Itonami's own APK re-signed with the public AOSP test key (not a release key), on this guest only.
+    resigned = os.path.join(run, "itonami-aosp-testkey.apk")
+    keys = host_path(a["testKeyDir"], "testKeyDir")
+    signer = host_path(a["apksigner"], "apksigner")
+    p = subprocess.run([signer, "sign", "--key", os.path.join(keys, "testkey.pk8"), "--cert", os.path.join(keys, "testkey.x509.pem"),
+                        "--out", resigned, files["itonami"]], capture_output=True, text=True, timeout=600)
+    if p.returncode:
+        raise RuntimeError("apksigner sign: " + (p.stdout + p.stderr)[-600:])
+    v = subprocess.run([signer, "verify", "--print-certs", resigned], capture_output=True, text=True, timeout=600)
+    m = re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})", v.stdout)
+    checks["resignedSigner"] = m.group(1) if m else None
+    checks["resignedApkSha256"] = sha256_file(resigned)
+    checks["uninstallItonami"] = adb("uninstall", PKG["itonami"], timeout=300)[1].strip()[-200:]
+    checks["installResigned"] = install(resigned)
+    checks["resignedInferenceGrant"] = grant_lines()
+    turn("20-resigned", "approve")
+    same = [r for r in phases if not r["phase"].startswith("20-")]
+    resigned_turn = phases[-1]
+    checks["verdicts"] = {
+        "sameSignerConfirmation": all(r.get("confirmation") for r in same),
+        "confirmationClosedAfterChoice": all(r.get("confirmationClosed") for r in same),
+        "shellRefused": all(re.search(r"Permission Denial|SecurityException|not allowed|requires", checks[k]) is not None
+                            for k in ("shellStartsConfirmation", "shellCallsProvider")),
+        "resignedGrantDenied": any("granted=false" in l for l in checks["resignedInferenceGrant"]) or not checks["resignedInferenceGrant"],
+        "resignedNoConfirmation": not resigned_turn.get("confirmation"),
+        "homeShowsUntrusted": "署名が一致しません" in " ".join(resigned_turn.get("homeLabels", [])),
+    }
+    out = {"ok": True, "checks": checks, "steps": steps, "phases": phases}
+` + CF_QA_TAIL;
 
 /** rebuild-uki (as gad): lab/misc-recovery/rebuild-uki.py from the pinned tree on pinned inputs; unsigned output. */
 export const REBUILD_UKI_STEP = PRELUDE_PY + String.raw`
@@ -1572,7 +1701,7 @@ export const INSTALLER_PAYLOAD = [
 ].map((f) => `android/desktop/pc-ab-device/installer/${f}`).concat("android/desktop/pc-ab-device/awai-pc-install.py");
 
 export const BUILD_HOST_PROGRAMS = {
-  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, IMAGE_APK_INVENTORY_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
+  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, IMAGE_APK_INVENTORY_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
 };
 
 // ---------------------------------------------------------------------------------------------- the Actions
@@ -1821,6 +1950,30 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
         flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)) }),
     },
     replaces: ["adb screencap / input / dumpsys typed by hand against a development Cuttlefish (AWAI-4244 launcher QA)"],
+  },
+  "cuttlefish-manimani-ipc-qa": {
+    effect: "read-only", stage: "boot-check",
+    params: {
+      hostPackage: host("Cuttlefish host package (bin/launch_cvd, bin/adb)"), images: host("development Cuttlefish images directory"),
+      evidence: host("new directory for the screenshots, window dumps and logcat excerpt"),
+      apks: host("image-apk-inventory output apks/<partition> directory with AwaiStandardMurakumo.apk, AwaiStandardItonami.apk, AwaiHome.apk"),
+      murakumoSha256: digest("AwaiStandardMurakumo.apk SHA-256 from the image inventory"),
+      itonamiSha256: digest("AwaiStandardItonami.apk SHA-256 from the image inventory"),
+      homeSha256: digest("AwaiHome.apk SHA-256 from the image inventory"),
+      testKeyDir: host("directory with the public AOSP testkey.pk8 / testkey.x509.pem (build/make/target/product/security); never a release key"),
+      apksigner: host("apksigner wrapper"),
+      runTag: { re: RE.label, required: true }, timeoutSec: { re: /^\d{2,4}$/, default: "900" },
+      baseInstanceNum: { re: /^([1-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance, as for cuttlefish-launcher-qa" },
+      gpuMode: { re: /^(gfxstream_guest_angle|guest_swiftshader)$/, default: "gfxstream_guest_angle" },
+    },
+    impl: {
+      kind: "hosted", step: CUTTLEFISH_MANIMANI_IPC_QA_STEP, user: "gad-cvd", timeoutMs: 3600_000,
+      input: (p) => ({ hostPackage: p.hostPackage, images: p.images, evidence: p.evidence, runTag: p.runTag, timeoutSec: Number(p.timeoutSec),
+        baseInstanceNum: p.baseInstanceNum, apks: p.apks, apkSha256: { murakumo: p.murakumoSha256, itonami: p.itonamiSha256, home: p.homeSha256 },
+        testKeyDir: p.testKeyDir, apksigner: p.apksigner,
+        flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)) }),
+    },
+    replaces: ["adb install / input / uiautomator typed by hand to check the Home -> Itonami -> Murakumo turn on Cuttlefish (AWAI-4249)"],
   },
   "rebuild-uki": {
     effect: "state-changing", stage: "installer",

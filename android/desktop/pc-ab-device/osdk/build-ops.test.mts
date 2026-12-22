@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
-  ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -1270,6 +1270,72 @@ test("stage-target-files allows replacing SYSTEM/product/app/AwaiHome/AwaiHome.a
   }, { runId: "home-prod-bad" });
   assert.equal(valBad.decision, "fail-closed-block");
   assert.ok(valBad.reasons.includes("invalid-param:replacements"), valBad.reasons.join());
+});
+
+test("cuttlefish-manimani-ipc-qa: inventory digests, Murakumo first, deny/back/approve, shell refused, AOSP test key re-sign", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cfmm-"));
+  const host = path.join(dir, "host");
+  mkdirSync(path.join(host, "bin"), { recursive: true });
+  const log = path.join(dir, "adb.log");
+  writeFileSync(path.join(host, "bin/launch_cvd"), "#!/usr/bin/env python3\n");
+  writeFileSync(path.join(host, "bin/stop_cvd"), "#!/usr/bin/env python3\n");
+  const ui = '<?xml version="1.0"?><hierarchy><node text="" content-desc="メッセージ" bounds="[100,900][700,960]"/>' +
+    '<node text="" content-desc="送信" bounds="[720,900][780,960]"/><node text="営 からの生成" bounds="[600,300][1300,360]"/>' +
+    '<node text="キャンセル" bounds="[900,700][1000,760]"/><node text="生成する" bounds="[1100,700][1300,760]"/></hierarchy>';
+  writeFileSync(path.join(host, "bin/adb"), `#!/usr/bin/env python3
+import os, sys
+args = sys.argv[1:]
+open(${JSON.stringify(log)}, "a").write(os.environ.get("ANDROID_ADB_SERVER_PORT", "") + " " + " ".join(args) + "\\n")
+if args[:1] == ["-s"]: args = args[2:]
+if args[:1] == ["exec-out"]: sys.stdout.buffer.write(b"\\x89PNG fake"); sys.exit(0)
+if args[:1] == ["install"]: print("Success"); sys.exit(0)
+if args[:1] != ["shell"]: sys.exit(0)
+c = args[1]
+if c.startswith("su 2000 am ") or c.startswith("su 2000 content "): print("java.lang.SecurityException: Permission Denial"); sys.exit(0)
+if c.startswith("dumpsys package network.itonami.app"): print("      network.awai.permission.LOCAL_INFERENCE: granted=true"); sys.exit(0)
+out = {"getprop sys.boot_completed": "1", "cat /data/local/tmp/awai-qa.xml": ${JSON.stringify(ui)}}.get(c, "")
+print(out)
+`);
+  const signer = path.join(dir, "apksigner");
+  writeFileSync(signer, `#!/usr/bin/env python3
+import sys
+a = sys.argv[1:]
+if a[0] == "sign": open(a[a.index("--out") + 1], "w").write("resigned"); sys.exit(0)
+print("Signer #1 certificate SHA-256 digest: " + "c8" * 32)
+`);
+  for (const b of ["bin/launch_cvd", "bin/stop_cvd", "bin/adb"]) chmodSync(path.join(host, b), 0o755);
+  chmodSync(signer, 0o755);
+  const apks = path.join(dir, "apks"); mkdirSync(apks);
+  for (const m of ["AwaiStandardMurakumo", "AwaiStandardItonami", "AwaiHome"]) writeFileSync(path.join(apks, m + ".apk"), m);
+  const shm = path.join(dir, "shm"); mkdirSync(shm);
+  const net = fakeTaps(path.join(dir, "net"), 7);
+  const sha = { murakumo: hex("AwaiStandardMurakumo"), itonami: hex("AwaiStandardItonami"), home: hex("AwaiHome") };
+  const base = { hostPackage: host, images: dir, runTag: "m1", timeoutSec: 30, shmRoot: shm, baseInstanceNum: "7", flags: [], netRoot: net,
+    apks, apkSha256: sha, testKeyDir: dir, apksigner: signer };
+  // An APK that is not the inventoried one stops the run before anything is installed.
+  const bad = runStep(CUTTLEFISH_MANIMANI_IPC_QA_STEP, { ...base, evidence: path.join(dir, "ev0"), apkSha256: { ...sha, itonami: hex("other") } });
+  assert.equal(bad.error, "AwaiStandardItonami.apk does not match its inventory digest");
+  assert.equal(bad.runtimeRemoved, true);
+  assert.doesNotMatch(readFileSync(log, "utf8"), / install /);
+  const r = runStep(CUTTLEFISH_MANIMANI_IPC_QA_STEP, { ...base, runTag: "m2", evidence: path.join(dir, "ev") });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const phases = r.phases as Array<Record<string, unknown>>;
+  assert.deepEqual(phases.map((x) => [x.phase, x.confirmation]), [["10-deny", true], ["11-back", true], ["12-approve", true], ["20-resigned", true]]);
+  const checks = r.checks as Record<string, Record<string, unknown>>;
+  assert.equal(checks.resignedSigner as unknown, "c8".repeat(32));
+  assert.equal(checks.verdicts.sameSignerConfirmation, true);
+  assert.equal(checks.verdicts.shellRefused, true);
+  assert.equal(checks.verdicts.resignedNoConfirmation, false);
+  const calls = readFileSync(log, "utf8").split("\n").filter((l) => l.startsWith("15007 "));
+  const installs = calls.filter((l) => / install /.test(l)).map((l) => path.basename(l.split(" ").pop() as string));
+  assert.deepEqual(installs, ["AwaiStandardMurakumo.apk", "AwaiStandardItonami.apk", "AwaiHome.apk", "itonami-aosp-testkey.apk"]);
+  const uninstall = calls.findIndex((l) => / uninstall network\.itonami\.app/.test(l));
+  assert.ok(uninstall > 0 && uninstall < calls.findIndex((l) => /itonami-aosp-testkey\.apk/.test(l)));
+  assert.ok(calls.some((l) => /shell input tap 1200 730/.test(l)), "生成する tapped");
+  assert.ok(calls.some((l) => /shell input tap 950 730/.test(l)), "キャンセル tapped");
+  assert.ok(calls.some((l) => /shell input keyevent KEYCODE_BACK/.test(l)));
+  assert.ok(calls.some((l) => /shell input text hello$/.test(l)));
+  assert.equal(r.runtimeRemoved, true);
 });
 
 test("image-apk-inventory: reads one slot's partitions from an LP super image and records each APK", async () => {
