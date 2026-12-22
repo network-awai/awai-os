@@ -118,10 +118,12 @@ final class ItonamiTaskbar {
     }
 
     static boolean isSupported(TaskbarActivityContext taskbar) {
-        // The 7735HS Generic x86_64 product, and on ARM64 only the development
-        // AVD product built by android/avd/build.sh (AWAI-4244).
+        // The 7735HS Generic x86_64 product, and two development products that
+        // are never shipped (AWAI-4244): the ARM64 AVD built by android/avd/build.sh
+        // and the x86_64 Cuttlefish product used for the launcher QA on gad.
         boolean target = "Generic_x86_64".equals(Build.DEVICE)
-                || "lineage_sdk_awai_arm64".equals(Build.PRODUCT);
+                || "lineage_sdk_awai_arm64".equals(Build.PRODUCT)
+                || "lineage_cf_phone_x86_64".equals(Build.PRODUCT);
         return target && taskbar.isPrimaryDisplay();
     }
 

@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
-  ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -301,6 +301,16 @@ print("ok")
   }, { runId: "st-both" })).decision, "fail-closed-block");
 });
 
+/** Host taps of one Cuttlefish instance, as /sys/class/net shows them on gad. */
+function fakeTaps(root: string, inst: number, carrier = "0") {
+  for (const kind of ["mtap", "etap", "wtap"]) {
+    const d = path.join(root, `cvd-${kind}-${String(inst).padStart(2, "0")}`);
+    mkdirSync(d, { recursive: true });
+    writeFileSync(path.join(d, "carrier"), carrier + "\n");
+  }
+  return root;
+}
+
 test("cuttlefish-boot-check: boots, stops and removes its runtime directory", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "cvd-"));
   const host = path.join(dir, "host");
@@ -316,7 +326,7 @@ open(os.path.join(d, "launcher.log"), "w").write("VIRTUAL_DEVICE_BOOT_COMPLETED\
   chmodSync(path.join(host, "bin/stop_cvd"), 0o755);
   const shm = path.join(dir, "shm");
   mkdirSync(shm);
-  const r = runStep(CUTTLEFISH_BOOT_STEP, { hostPackage: host, images: dir, runTag: "t1", timeoutSec: 30, shmRoot: shm, baseInstanceNum: "7", flags: ["--daemon"] });
+  const r = runStep(CUTTLEFISH_BOOT_STEP, { hostPackage: host, images: dir, runTag: "t1", timeoutSec: 30, shmRoot: shm, baseInstanceNum: "7", flags: ["--daemon"], netRoot: fakeTaps(path.join(dir, "net"), 7) });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.runtimeRemoved, true);
   assert.equal(existsSync(path.join(shm, "awai-build-t1")), false);
@@ -334,6 +344,101 @@ test("cuttlefish-boot-check refuses an instance whose adb port already listens (
     assert.match(String(r.error), /instance 9 is in use/);
     assert.equal(existsSync(path.join(shm, "awai-build-t2")), false);
   } finally { srv.close(); }
+});
+
+test("cuttlefish-launcher-qa: boot_completed required, fixed adb sequence over a private server, rail found and tapped", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cfqa-"));
+  const host = path.join(dir, "host");
+  mkdirSync(path.join(host, "bin"), { recursive: true });
+  const log = path.join(dir, "adb.log");
+  writeFileSync(path.join(host, "bin/launch_cvd"), "#!/usr/bin/env python3\n");
+  writeFileSync(path.join(host, "bin/stop_cvd"), "#!/usr/bin/env python3\n");
+  writeFileSync(path.join(host, "bin/adb"), `#!/usr/bin/env python3
+import os, sys
+args = sys.argv[1:]
+open(${JSON.stringify(log)}, "a").write(os.environ.get("ANDROID_ADB_SERVER_PORT", "") + " " + " ".join(args) + "\\n")
+if args[:1] == ["-s"]: args = args[2:]
+if args[:1] == ["exec-out"]: sys.stdout.buffer.write(b"\\x89PNG fake"); sys.exit(0)
+if args[:1] == ["pull"]: open(args[2], "w").write("apk"); sys.exit(0)
+if args[:1] != ["shell"]: sys.exit(0)
+c = args[1]
+out = {"getprop sys.boot_completed": ${JSON.stringify(process.env.CFQA_NO_BOOT ? "0" : "1")}, "getprop ro.product.name": "lineage_cf_phone_x86_64",
+       "pm path com.android.launcher3": "package:/system_ext/priv-app/Launcher3QuickStep/Launcher3QuickStep.apk",
+       "dumpsys window windows": "  Window #3 Window{1 u0 Awai Launcher taskbar}:",
+       "cat /data/local/tmp/awai-qa.xml": '<?xml version="1.0"?><hierarchy><node text="" content-desc="Settings" bounds="[20,300][200,360]"/></hierarchy>'}.get(c, "")
+print(out)
+`);
+  for (const b of ["launch_cvd", "stop_cvd", "adb"]) chmodSync(path.join(host, "bin", b), 0o755);
+  const shm = path.join(dir, "shm"); mkdirSync(shm);
+  const net = fakeTaps(path.join(dir, "net"), 8);
+  const base = { hostPackage: host, images: dir, runTag: "q1", timeoutSec: 30, shmRoot: shm, baseInstanceNum: "8", flags: ["--daemon"], quickstepSha256: hex("apk"), netRoot: net };
+  // An instance without host taps, or whose tap has carrier (another session's guest), is refused before launch.
+  assert.match(String(runStep(CUTTLEFISH_LAUNCHER_QA_STEP, { ...base, baseInstanceNum: "44", evidence: path.join(dir, "ev0") }).error), /instance 44 has no host tap cvd-mtap-44/);
+  fakeTaps(path.join(dir, "net"), 6, "1");
+  assert.match(String(runStep(CUTTLEFISH_LAUNCHER_QA_STEP, { ...base, baseInstanceNum: "6", evidence: path.join(dir, "ev0") }).error), /instance 6 is in use \(cvd-mtap-06 has carrier\)/);
+  assert.equal(existsSync(path.join(dir, "ev0")), false);
+  const r = runStep(CUTTLEFISH_LAUNCHER_QA_STEP, { ...base, evidence: path.join(dir, "ev") });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const checks = r.checks as Record<string, unknown>;
+  assert.deepEqual([checks.bootCompleted, checks.bootCompletedAfterSetup, checks.product, checks.launcherApkMatches, checks.railAppFound], [true, true, "lineage_cf_phone_x86_64", true, true]);
+  assert.equal(r.railShownOnHome, true);
+  assert.deepEqual((r.steps as Array<{ step: string }>).map((x) => x.step),
+    ["01-home", "02-recents", "03-app-launch", "04-home-rail", "05-rail-launch", "06-home-again", "07-recents-history", "08-history-restore"]);
+  assert.ok(existsSync(path.join(dir, "ev/05-rail-launch.png")));
+  const calls = readFileSync(log, "utf8");
+  assert.match(calls, /^15008 /m);
+  assert.doesNotMatch(calls, /^(?!15008 )\S/m);
+  assert.match(calls, /shell input tap 110 330/);
+  assert.equal(r.runtimeRemoved, true);
+  assert.equal(runStep(CUTTLEFISH_LAUNCHER_QA_STEP, { ...base, runTag: "q2", evidence: path.join(dir, "ev") }).error, "evidence directory already exists");
+  // The Action: host paths, a free instance number and a known rail app only.
+  const c = ctx();
+  const ok = { hostPackage: "/home/gad/github/workspaces/x/cf/host", images: "/home/gad/github/workspaces/x/cf/images", evidence: "/home/gad/github/workspaces/x/ev", runTag: "qa1", baseInstanceNum: "12" };
+  assert.equal((await validate(c, "cuttlefish-launcher-qa", ok)).decision, "allow-execute");
+  for (const bad of [{ images: "/etc" }, { baseInstanceNum: "0" }, { railApp: "sh -c id" }, { evidence: "/tmp/ev" }, { gpuMode: "host" }]) {
+    assert.equal((await validate(c, "cuttlefish-launcher-qa", { ...ok, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
+  }
+  assert.equal((await validate(c, "cuttlefish-launcher-qa", { ...ok, gpuMode: "guest_swiftshader" })).decision, "allow-execute");
+  const flags = (BUILD_ACTIONS["cuttlefish-launcher-qa"].impl as { input: (p: Record<string, string>) => { flags: string[] } })
+    .input({ ...ok, gpuMode: "guest_swiftshader", timeoutSec: "900" }).flags;
+  assert.deepEqual(flags.filter((f) => f.startsWith("--gpu_mode=")), ["--gpu_mode=guest_swiftshader"]);
+  // A failed boot keeps the tail of the device logs before the runtime is removed.
+  writeFileSync(path.join(host, "bin/launch_cvd"), `#!/usr/bin/env python3
+import os, sys
+d = os.path.join(os.environ["HOME"], "cuttlefish/instances/cvd-8/logs"); os.makedirs(d)
+open(os.path.join(d, "launcher.log"), "w").write("crosvm exited\\n"); sys.exit(1)
+`);
+  const failed = runStep(CUTTLEFISH_LAUNCHER_QA_STEP, { ...base, runTag: "q3", evidence: path.join(dir, "ev3") });
+  assert.equal(failed.ok, false);
+  assert.equal(readFileSync(path.join(dir, "ev3/launcher.log.tail.txt"), "utf8"), "crosvm exited\n");
+  assert.equal(existsSync(path.join(shm, "awai-qa-q3")), false);
+});
+
+test("source-build-overlay: the development Cuttlefish product builds only droid hosttar and collects its images and host package", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "ovl-cf-"));
+  const src = path.join(dir, "src");
+  mkdirSync(path.join(src, "build/soong"), { recursive: true });
+  writeFileSync(path.join(src, "build/soong/soong_ui.bash"), `#!/usr/bin/env python3
+import io, os, tarfile, zipfile
+o = os.environ["OUT_DIR"]; p = os.path.join(o, "target/product/vsoc_x86_64")
+os.makedirs(os.path.join(p, "system_ext/priv-app/Launcher3QuickStep")); os.makedirs(os.path.join(p, "product/etc")); os.makedirs(os.path.join(o, "host/linux-x86"))
+for n in ("super.img", "boot.img", "vbmeta.img", "android-info.txt"): open(os.path.join(p, n), "w").write(n)
+open(os.path.join(p, "product/etc/build.prop"), "w").write("ro.product.product.name=lineage_cf_phone_x86_64\\n")
+with zipfile.ZipFile(os.path.join(p, "system_ext/priv-app/Launcher3QuickStep/Launcher3QuickStep.apk"), "w") as z: z.writestr("classes2.dex", "ItonamiTaskbar lineage_cf_phone_x86_64 ItonamiTaskbar")
+with tarfile.open(os.path.join(o, "host/linux-x86/cvd-host_package.tar.gz"), "w:gz") as t:
+    b = b"launch"; i = tarfile.TarInfo("bin/launch_cvd"); i.size = len(b); t.addfile(i, io.BytesIO(b))
+`);
+  chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
+  const input = { lowerSource: src, lowerLayers: [], layerRoot: path.join(dir, "layer"), hide: [], binds: [], product: "lineage_cf_phone_x86_64",
+    variant: "userdebug", jobs: 4, outDirName: "out_cf", targets: "droid hosttar", minFreeGiB: 0, stopBelowGiB: 0 };
+  const r = runStep(SOURCE_BUILD_OVERLAY_STEP, input);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const cf = r.cuttlefish as Record<string, unknown>;
+  assert.deepEqual([cf.itonamiTaskbarRefs, cf.cfGateString, (cf.props as Record<string, string>)["ro.product.product.name"]], [2, true, "lineage_cf_phone_x86_64"]);
+  assert.ok(existsSync(path.join(dir, "layer/out/cf/host/bin/launch_cvd")) && existsSync(path.join(dir, "layer/out/cf/images/super.img")));
+  for (const bad of [{ targets: "target-files-package otatools" }, { product: "lineage_Generic_x86_64_awai_ab", targets: "droid hosttar" }]) {
+    assert.match(String(runStep(SOURCE_BUILD_OVERLAY_STEP, { ...input, ...bad, layerRoot: path.join(dir, "l-" + Object.values(bad).join("").length) }).error), /builds only droid hosttar/);
+  }
 });
 
 test("recipe Actions: fixed argv steps, no shell; the receipt binds the steps and the scripts they name", async () => {
