@@ -1513,8 +1513,9 @@ export const CUTTLEFISH_LAUNCHER_QA_STEP = CF_QA_HEAD + String.raw`    apk = sh(
  * as user apps, Murakumo first because it defines the LOCAL_INFERENCE signature permission. Home becomes the HOME role
  * holder and its composer sends a fixed ASCII prompt three times: Murakumo's per-generation confirmation is declined
  * with キャンセル, dismissed with the back key, and approved with 生成する (with no model admitted this ends in
- * model-not-loaded, the lazy-load path). Shell (uid 2000) calls to Murakumo's protected Activity and provider are
- * recorded. Then Itonami is replaced by the same APK re-signed with the public AOSP test key, and the permission grant,
+ * model-not-loaded, the lazy-load path); a candidate whose Itonami or Murakumo requests INTERNET gets no composer, as
+ * Home marks it "networked". After adb unroot, shell (uid 2000) calls to Murakumo's protected Activity and provider
+ * are recorded. Then Itonami is replaced by the same APK re-signed with the public AOSP test key, and the permission grant,
  * Home's route and one more send are recorded. Device commands and the prompt are fixed strings in this step.
  */
 export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG = {"murakumo": "network.awai.murakumo", "itonami": "network.itonami.app", "home": "network.awai.home"}
@@ -1579,13 +1580,18 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
     checks["install"] = {role: install(files[role]) for role in ("murakumo", "itonami", "home")}
     checks["versions"] = {role: sh("dumpsys package %s | grep -E 'versionCode=' | head -1" % PKG[role]).strip()[:200] for role in PKG}
     checks["itonamiInferenceGrant"] = grant_lines()
+    # Home treats an Itonami or Murakumo that can reach the network as "networked" and offers no on-device turn.
+    checks["internetRequested"] = {role: "android.permission.INTERNET" in sh("dumpsys package %s | grep -A40 'requested permissions:'" % PKG[role])
+                                   for role in ("itonami", "murakumo")}
     checks["homeRole"] = sh("cmd role add-role-holder --user 0 android.app.role.HOME network.awai.home").strip()[:200]
     checks["homeRoleHolders"] = sh("cmd role get-role-holders --user 0 android.app.role.HOME").strip()[:200]
     turn("10-deny", "deny"); turn("11-back", "back"); turn("12-approve", "approve")
-    # Shell is neither allowlisted nor holds LOCAL_INFERENCE; both protected entry points must refuse it.
-    checks["shellUid"] = sh("su 2000 id -u").strip()[:40]
-    checks["shellStartsConfirmation"] = sh("su 2000 am start -W -n network.awai.murakumo/.InferenceRequestActivity 2>&1").strip()[-400:]
-    checks["shellCallsProvider"] = sh("su 2000 content call --uri content://network.awai.murakumo.engine --method status 2>&1").strip()[-400:]
+    # Shell (uid 2000, not root) is neither allowlisted nor holds LOCAL_INFERENCE; both protected entry points must refuse it.
+    adb("unroot", timeout=60); time.sleep(0 if allow_any else 5); boot_wait(120)
+    checks["shellUid"] = sh("id -u").strip()[:40]
+    checks["shellStartsConfirmation"] = sh("am start -W -n network.awai.murakumo/.InferenceRequestActivity 2>&1").strip()[-400:]
+    checks["shellCallsProvider"] = sh("content call --uri content://network.awai.murakumo.engine --method status 2>&1").strip()[-400:]
+    checks["shellCallsReadiness"] = sh("content call --uri content://network.itonami.app.manimani.readiness --method manimani-readiness-v1 2>&1").strip()[-400:]
     log = sh("logcat -d -v brief 2>&1 | grep -iE 'murakumo|itonami|manimani|awai.home|LOCAL_INFERENCE' | tail -300", timeout=120)
     open(os.path.join(ev, "logcat-ipc.txt"), "w").write(log)
     # Different signer: Itonami's own APK re-signed with the public AOSP test key (not a release key), on this guest only.
@@ -1609,9 +1615,11 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
     checks["verdicts"] = {
         "sameSignerConfirmation": all(r.get("confirmation") for r in same),
         "confirmationClosedAfterChoice": all(r.get("confirmationClosed") for r in same),
-        "shellRefused": all(re.search(r"Permission Denial|SecurityException|not allowed|requires", checks[k]) is not None
-                            for k in ("shellStartsConfirmation", "shellCallsProvider")),
-        "resignedGrantDenied": any("granted=false" in l for l in checks["resignedInferenceGrant"]) or not checks["resignedInferenceGrant"],
+        "shellRefused": checks["shellUid"] == "2000" and all(re.search(r"Permission Denial|SecurityException", checks[k]) is not None
+                                                             for k in ("shellStartsConfirmation", "shellCallsProvider")),
+        "sameSignerGrant": any("granted=true" in l for l in checks["itonamiInferenceGrant"]),
+        "resignedGrantDenied": not any("granted=true" in l for l in checks["resignedInferenceGrant"]),
+        "homeTurnOffered": any(r.get("field") for r in same),
         "resignedNoConfirmation": not resigned_turn.get("confirmation"),
         "homeShowsUntrusted": "署名が一致しません" in " ".join(resigned_turn.get("homeLabels", [])),
     }

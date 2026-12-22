@@ -1291,8 +1291,10 @@ if args[:1] == ["exec-out"]: sys.stdout.buffer.write(b"\\x89PNG fake"); sys.exit
 if args[:1] == ["install"]: print("Success"); sys.exit(0)
 if args[:1] != ["shell"]: sys.exit(0)
 c = args[1]
-if c.startswith("su 2000 am ") or c.startswith("su 2000 content "): print("java.lang.SecurityException: Permission Denial"); sys.exit(0)
+if c.startswith("am start") or c.startswith("content call"): print("java.lang.SecurityException: Permission Denial"); sys.exit(0)
+if c.startswith("dumpsys package network.itonami.app | grep -A40"): print("    android.permission.INTERNET"); sys.exit(0)
 if c.startswith("dumpsys package network.itonami.app"): print("      network.awai.permission.LOCAL_INFERENCE: granted=true"); sys.exit(0)
+if c == "id -u": print("2000"); sys.exit(0)
 out = {"getprop sys.boot_completed": "1", "cat /data/local/tmp/awai-qa.xml": ${JSON.stringify(ui)}}.get(c, "")
 print(out)
 `);
@@ -1325,6 +1327,7 @@ print("Signer #1 certificate SHA-256 digest: " + "c8" * 32)
   assert.equal(checks.resignedSigner as unknown, "c8".repeat(32));
   assert.equal(checks.verdicts.sameSignerConfirmation, true);
   assert.equal(checks.verdicts.shellRefused, true);
+  assert.deepEqual(checks.internetRequested, { itonami: true, murakumo: false });
   assert.equal(checks.verdicts.resignedNoConfirmation, false);
   const calls = readFileSync(log, "utf8").split("\n").filter((l) => l.startsWith("15007 "));
   const installs = calls.filter((l) => / install /.test(l)).map((l) => path.basename(l.split(" ").pop() as string));
@@ -1336,6 +1339,8 @@ print("Signer #1 certificate SHA-256 digest: " + "c8" * 32)
   assert.ok(calls.some((l) => /shell input keyevent KEYCODE_BACK/.test(l)));
   assert.ok(calls.some((l) => /shell input text hello$/.test(l)));
   assert.ok(!calls.some((l) => / reboot$/.test(l)), "no setup restart");
+  const unroot = calls.findIndex((l) => / unroot$/.test(l));
+  assert.ok(unroot > 0 && unroot < calls.findIndex((l) => /shell am start -W -n network\.awai\.murakumo/.test(l)));
   assert.equal(r.runtimeRemoved, true);
 });
 
