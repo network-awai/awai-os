@@ -1144,6 +1144,156 @@ out["runtimeRemoved"] = not run or not os.path.exists(run)
 finish(out)
 `;
 
+/**
+ * cuttlefish-launcher-qa (as gad, cvd groups; AWAI-4244): one launch_cvd of a development Cuttlefish image in a fresh
+ * runtime directory, then a fixed adb sequence over a private adb server (never another session's): sys.boot_completed
+ * is required; the launcher APK is pulled and hashed; three-button navigation and desktop windowing are turned on and
+ * the device restarts; then HOME, Recents, a standard app launch, the Awai Launcher rail, a launch from the rail and the
+ * return through Recents are captured as screenshots and window dumps in the evidence directory. Device shell commands
+ * are fixed strings in this step; no parameter reaches the device. Stops the device and removes the runtime at the end.
+ */
+export const CUTTLEFISH_LAUNCHER_QA_STEP = PRELUDE_PY + String.raw`
+import xml.etree.ElementTree as ET
+RAIL_TITLE = "Awai Launcher taskbar"
+SETUP = (
+    "cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton",
+    "settings put global enable_freeform_support 1",
+    "settings put global force_resizable_activities 1",
+    "settings put global development_settings_enabled 1",
+    "settings put global override_desktop_experience_features 1",
+    "settings put global override_desktop_mode_features 1",
+    "setprop persist.wm.debug.desktop_mode_enforce_device_restrictions false",
+)
+flags = a["flags"]
+run, steps, checks = None, [], {}
+def adb(*args, timeout=120, binary=False):
+    p = subprocess.run([adb_bin, "-s", serial, *args], env=adb_env, capture_output=True, timeout=timeout)
+    return p.returncode, (p.stdout if binary else p.stdout.decode("utf-8", "replace"))
+def sh(cmd, timeout=120):
+    return adb("shell", cmd, timeout=timeout)[1]
+def boot_wait(secs):
+    end = time.time() + secs
+    while time.time() < end:
+        subprocess.run([adb_bin, "connect", serial], env=adb_env, capture_output=True, timeout=30)
+        if sh("getprop sys.boot_completed", timeout=30).strip() == "1":
+            return True
+        time.sleep(5)
+    return False
+def capture(name, settle=3):
+    time.sleep(0 if allow_any else settle)
+    rc, png = adb("exec-out", "screencap -p", binary=True)
+    path = os.path.join(ev, name + ".png")
+    open(path, "wb").write(png)
+    windows = sh("dumpsys window windows")
+    top = sh("dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity:' | head -3")
+    rail = [l.strip() for l in windows.splitlines() if RAIL_TITLE in l]
+    step = {"step": name, "png": name + ".png", "pngSha256": hashlib.sha256(png).hexdigest(), "pngBytes": len(png), "screencapRc": rc,
+            "railWindow": bool(rail), "top": top.strip()[:400]}
+    open(os.path.join(ev, name + ".windows.txt"), "w").write(windows)
+    steps.append(step)
+    return step
+def rail_node(label):
+    # The rail is a non-focusable panel; ask uiautomator for every window and find the label inside the rail frame.
+    sh("uiautomator dump --windows /data/local/tmp/awai-qa.xml", timeout=60)
+    xml = sh("cat /data/local/tmp/awai-qa.xml")
+    open(os.path.join(ev, "ui-" + label + ".xml"), "w").write(xml)
+    try:
+        root = ET.fromstring(xml[xml.find("<"):]) if "<" in xml else None
+    except ET.ParseError:
+        root = None
+    for n in (root.iter("node") if root is not None else []):
+        if n.get("text") == label:
+            m = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds", ""))
+            if m and int(m.group(3)) <= 640:
+                x1, y1, x2, y2 = map(int, m.groups())
+                return (x1 + x2) // 2, (y1 + y2) // 2
+    return None
+try:
+    host = host_path(a["hostPackage"], "hostPackage")
+    images = host_path(a["images"], "images")
+    ev = host_path(a["evidence"], "evidence")
+    if os.path.exists(ev):
+        raise ValueError("evidence directory already exists")
+    if not re.fullmatch(r"[a-z0-9-]{1,40}", a["runTag"]):
+        raise ValueError("invalid runTag")
+    inst = int(a["baseInstanceNum"])
+    if not 1 <= inst <= 99:
+        raise ValueError("baseInstanceNum out of range")
+    with socket.socket() as probe:
+        if probe.connect_ex(("127.0.0.1", 6519 + inst)) == 0:
+            raise ValueError("instance %d is in use (adb port %d listens)" % (inst, 6519 + inst))
+    shm = a.get("shmRoot", "/dev/shm")
+    if shm != "/dev/shm" and not allow_any:
+        raise ValueError("runtime must be under /dev/shm")
+    run = os.path.join(shm, "awai-qa-" + a["runTag"])
+    if os.path.exists(run):
+        run = None
+        raise ValueError("runtime directory already exists")
+    os.makedirs(run); os.makedirs(ev)
+    adb_bin, serial = os.path.join(host, "bin/adb"), "127.0.0.1:%d" % (6519 + inst)
+    # A private adb server port: other sessions' adb servers and devices are never touched.
+    adb_env = dict(os.environ, HOME=run, ANDROID_ADB_SERVER_PORT=str(15000 + inst))
+    env = dict(os.environ, HOME=run, ANDROID_HOST_OUT=host, ANDROID_PRODUCT_OUT=images, ANDROID_ADB_SERVER_PORT=str(15000 + inst))
+    secs = int(a["timeoutSec"])
+    try:
+        rc, tail = logged([os.path.join(host, "bin/launch_cvd"), *flags, "--base_instance_num=%d" % inst, "--system_image_dir=" + images],
+                          os.path.join(ev, "launch.log"), cwd=run, env=env, timeout=secs)
+    except subprocess.TimeoutExpired:
+        rc, tail = -1, "timeout after %d s" % secs
+    booted = rc == 0 and boot_wait(secs)
+    checks["bootCompleted"] = booted
+    if not booted:
+        checks["launchRc"], checks["launchLogTail"] = rc, tail[-1200:]
+        raise RuntimeError("no sys.boot_completed (launch_cvd rc %d)" % rc)
+    checks["product"] = sh("getprop ro.product.name").strip()
+    checks["fingerprint"] = sh("getprop ro.build.fingerprint").strip()
+    apk = sh("pm path com.android.launcher3").strip().replace("package:", "")
+    pulled = os.path.join(ev, "Launcher3QuickStep.apk")
+    adb("pull", apk, pulled, timeout=300)
+    if os.path.isfile(pulled):
+        checks["launcherApk"], checks["launcherApkSha256"] = apk, sha256_file(pulled)
+        if a.get("quickstepSha256"):
+            checks["launcherApkMatches"] = checks["launcherApkSha256"] == a["quickstepSha256"]
+    adb("root", timeout=60); time.sleep(0 if allow_any else 5); boot_wait(120)
+    checks["setup"] = [(c, sh(c).strip()[:200]) for c in SETUP]
+    adb("reboot", timeout=60)
+    time.sleep(0 if allow_any else 20)
+    checks["bootCompletedAfterSetup"] = boot_wait(secs)
+    if not checks["bootCompletedAfterSetup"]:
+        raise RuntimeError("no sys.boot_completed after the setup restart")
+    time.sleep(0 if allow_any else 20)
+    sh("input keyevent KEYCODE_WAKEUP"); sh("wm dismiss-keyguard")
+    home = capture("01-home", 5)
+    sh("input keyevent KEYCODE_APP_SWITCH"); capture("02-recents")
+    sh("input keyevent KEYCODE_HOME")
+    sh("am start -W -n com.android.settings/.Settings"); capture("03-app-launch")
+    checks["appTasks"] = sh("dumpsys activity recents | grep -E 'Recent #|mode=|bounds' | head -12").strip()[:1200]
+    sh("input keyevent KEYCODE_HOME"); capture("04-home-rail")
+    target = rail_node(a.get("railApp", "Settings"))
+    checks["railAppFound"] = target is not None
+    if target:
+        sh("input tap %d %d" % target); capture("05-rail-launch")
+        checks["railLaunchTasks"] = sh("dumpsys activity activities | grep -E 'mode=|mBounds|bounds=' | head -8").strip()[:1200]
+        sh("input keyevent KEYCODE_HOME"); capture("06-home-again")
+        sh("input keyevent KEYCODE_APP_SWITCH"); capture("07-recents-history")
+        sh("input keyevent KEYCODE_APP_SWITCH"); capture("08-history-restore")
+    out = {"ok": True, "checks": checks, "steps": steps, "railShownOnHome": home["railWindow"] or any(s["railWindow"] for s in steps if s["step"] == "04-home-rail")}
+except (OSError, ValueError, KeyError, RuntimeError, subprocess.TimeoutExpired) as exc:
+    out = {"ok": False, "error": str(exc)[-2000:], "checks": checks, "steps": steps}
+finally:
+    if run:
+        stop = os.path.join(a.get("hostPackage", ""), "bin/stop_cvd")
+        if os.path.isfile(stop):
+            subprocess.run([stop], env=dict(os.environ, HOME=run), capture_output=True, timeout=300)
+        try:
+            subprocess.run([os.path.join(a["hostPackage"], "bin/adb"), "kill-server"], env=dict(os.environ, HOME=run, ANDROID_ADB_SERVER_PORT=str(15000 + int(a["baseInstanceNum"]))), capture_output=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        shutil.rmtree(run, ignore_errors=True)
+out["runtimeRemoved"] = not run or not os.path.exists(run)
+finish(out)
+`;
+
 /** rebuild-uki (as gad): lab/misc-recovery/rebuild-uki.py from the pinned tree on pinned inputs; unsigned output. */
 export const REBUILD_UKI_STEP = PRELUDE_PY + String.raw`
 try:
@@ -1229,7 +1379,7 @@ export const INSTALLER_PAYLOAD = [
 ].map((f) => `android/desktop/pc-ab-device/installer/${f}`).concat("android/desktop/pc-ab-device/awai-pc-install.py");
 
 export const BUILD_HOST_PROGRAMS = {
-  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
+  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
 };
 
 // ---------------------------------------------------------------------------------------------- the Actions
@@ -1441,6 +1591,23 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
         runtimeRoot: p.runtimeRoot, flags: [...CUTTLEFISH_FLAGS] }),
     },
     replaces: ["the gad `cycle` / `stop` scratch scripts of AWAI-4413"],
+  },
+  "cuttlefish-launcher-qa": {
+    effect: "read-only", stage: "boot-check",
+    params: {
+      hostPackage: host("Cuttlefish host package (bin/launch_cvd, bin/adb)"), images: host("development Cuttlefish images directory"),
+      evidence: host("new directory for the screenshots and window dumps"),
+      runTag: { re: RE.label, required: true }, timeoutSec: { re: /^\d{2,4}$/, default: "900" },
+      baseInstanceNum: { re: /^([1-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance (adb port 6520 + N - 1 must not listen); never another session's" },
+      quickstepSha256: digest("expected Launcher3QuickStep.apk SHA-256 from the build", false),
+      railApp: { re: /^(Settings|Files|Clock|Calculator)$/, default: "Settings", doc: "app label tapped in the rail" },
+    },
+    impl: {
+      kind: "hosted", step: CUTTLEFISH_LAUNCHER_QA_STEP, user: "gad-cvd", timeoutMs: 3600_000,
+      input: (p) => ({ hostPackage: p.hostPackage, images: p.images, evidence: p.evidence, runTag: p.runTag, timeoutSec: Number(p.timeoutSec),
+        baseInstanceNum: p.baseInstanceNum, quickstepSha256: p.quickstepSha256, railApp: p.railApp, flags: [...CUTTLEFISH_FLAGS] }),
+    },
+    replaces: ["adb screencap / input / dumpsys typed by hand against a development Cuttlefish (AWAI-4244 launcher QA)"],
   },
   "rebuild-uki": {
     effect: "state-changing", stage: "installer",
