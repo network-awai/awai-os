@@ -1115,6 +1115,20 @@ try:
     with socket.socket() as probe:
         if probe.connect_ex(("127.0.0.1", 6519 + inst)) == 0:
             raise ValueError("instance %d is in use (adb port %d listens)" % (inst, 6519 + inst))
+    # crosvm opens the host's cvd-{m,e,w}tap-NN; gad provides them only for some instances, and a tap with carrier is in use.
+    net = a.get("netRoot", "/sys/class/net")
+    if net != "/sys/class/net" and not allow_any:
+        raise ValueError("taps must be read from /sys/class/net")
+    for kind in ("mtap", "etap", "wtap"):
+        tap = os.path.join(net, "cvd-%s-%02d" % (kind, inst))
+        if not os.path.isdir(tap):
+            raise ValueError("instance %d has no host tap %s" % (inst, os.path.basename(tap)))
+        try:
+            carrier = open(os.path.join(tap, "carrier")).read().strip()
+        except OSError:
+            carrier = "0"
+        if carrier == "1":
+            raise ValueError("instance %d is in use (%s has carrier)" % (inst, os.path.basename(tap)))
     flags = [*flags, "--base_instance_num=%d" % inst]
     run = os.path.join(shm, "awai-build-" + a["runTag"])
     if os.path.exists(run):
@@ -1227,6 +1241,20 @@ try:
     with socket.socket() as probe:
         if probe.connect_ex(("127.0.0.1", 6519 + inst)) == 0:
             raise ValueError("instance %d is in use (adb port %d listens)" % (inst, 6519 + inst))
+    # crosvm opens the host's cvd-{m,e,w}tap-NN; gad provides them only for some instances, and a tap with carrier is in use.
+    net = a.get("netRoot", "/sys/class/net")
+    if net != "/sys/class/net" and not allow_any:
+        raise ValueError("taps must be read from /sys/class/net")
+    for kind in ("mtap", "etap", "wtap"):
+        tap = os.path.join(net, "cvd-%s-%02d" % (kind, inst))
+        if not os.path.isdir(tap):
+            raise ValueError("instance %d has no host tap %s" % (inst, os.path.basename(tap)))
+        try:
+            carrier = open(os.path.join(tap, "carrier")).read().strip()
+        except OSError:
+            carrier = "0"
+        if carrier == "1":
+            raise ValueError("instance %d is in use (%s has carrier)" % (inst, os.path.basename(tap)))
     shm = a.get("shmRoot", "/dev/shm")
     if shm != "/dev/shm" and not allow_any:
         raise ValueError("runtime must be under /dev/shm")
@@ -1601,7 +1629,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
     params: {
       hostPackage: host("Cuttlefish host package (bin/launch_cvd)"), images: host("images directory"),
       runTag: { re: RE.label, required: true }, timeoutSec: { re: /^\d{2,4}$/, default: "900" },
-      baseInstanceNum: { re: /^([1-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance (adb port 6520 + N - 1 must not listen); never another session's" },
+      baseInstanceNum: { re: /^([1-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance: host taps cvd-{m,e,w}tap-NN exist without carrier and adb port 6520 + N - 1 does not listen; never another session's" },
       runtimeRoot: host("parent of the runtime directory on the scratch disk (default /dev/shm)", false),
     },
     impl: {
@@ -1617,7 +1645,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       hostPackage: host("Cuttlefish host package (bin/launch_cvd, bin/adb)"), images: host("development Cuttlefish images directory"),
       evidence: host("new directory for the screenshots and window dumps"),
       runTag: { re: RE.label, required: true }, timeoutSec: { re: /^\d{2,4}$/, default: "900" },
-      baseInstanceNum: { re: /^([1-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance (adb port 6520 + N - 1 must not listen); never another session's" },
+      baseInstanceNum: { re: /^([1-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance: host taps cvd-{m,e,w}tap-NN exist without carrier and adb port 6520 + N - 1 does not listen; never another session's" },
       quickstepSha256: digest("expected Launcher3QuickStep.apk SHA-256 from the build", false),
       railApp: { re: /^(Settings|Files|Clock|Calculator)$/, default: "Settings", doc: "app label tapped in the rail" },
       gpuMode: { re: /^(gfxstream_guest_angle|guest_swiftshader)$/, default: "gfxstream_guest_angle",

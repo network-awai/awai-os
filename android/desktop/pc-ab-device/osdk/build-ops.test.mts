@@ -301,6 +301,16 @@ print("ok")
   }, { runId: "st-both" })).decision, "fail-closed-block");
 });
 
+/** Host taps of one Cuttlefish instance, as /sys/class/net shows them on gad. */
+function fakeTaps(root: string, inst: number, carrier = "0") {
+  for (const kind of ["mtap", "etap", "wtap"]) {
+    const d = path.join(root, `cvd-${kind}-${String(inst).padStart(2, "0")}`);
+    mkdirSync(d, { recursive: true });
+    writeFileSync(path.join(d, "carrier"), carrier + "\n");
+  }
+  return root;
+}
+
 test("cuttlefish-boot-check: boots, stops and removes its runtime directory", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "cvd-"));
   const host = path.join(dir, "host");
@@ -316,7 +326,7 @@ open(os.path.join(d, "launcher.log"), "w").write("VIRTUAL_DEVICE_BOOT_COMPLETED\
   chmodSync(path.join(host, "bin/stop_cvd"), 0o755);
   const shm = path.join(dir, "shm");
   mkdirSync(shm);
-  const r = runStep(CUTTLEFISH_BOOT_STEP, { hostPackage: host, images: dir, runTag: "t1", timeoutSec: 30, shmRoot: shm, baseInstanceNum: "7", flags: ["--daemon"] });
+  const r = runStep(CUTTLEFISH_BOOT_STEP, { hostPackage: host, images: dir, runTag: "t1", timeoutSec: 30, shmRoot: shm, baseInstanceNum: "7", flags: ["--daemon"], netRoot: fakeTaps(path.join(dir, "net"), 7) });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.runtimeRemoved, true);
   assert.equal(existsSync(path.join(shm, "awai-build-t1")), false);
@@ -360,7 +370,13 @@ print(out)
 `);
   for (const b of ["launch_cvd", "stop_cvd", "adb"]) chmodSync(path.join(host, "bin", b), 0o755);
   const shm = path.join(dir, "shm"); mkdirSync(shm);
-  const base = { hostPackage: host, images: dir, runTag: "q1", timeoutSec: 30, shmRoot: shm, baseInstanceNum: "8", flags: ["--daemon"], quickstepSha256: hex("apk") };
+  const net = fakeTaps(path.join(dir, "net"), 8);
+  const base = { hostPackage: host, images: dir, runTag: "q1", timeoutSec: 30, shmRoot: shm, baseInstanceNum: "8", flags: ["--daemon"], quickstepSha256: hex("apk"), netRoot: net };
+  // An instance without host taps, or whose tap has carrier (another session's guest), is refused before launch.
+  assert.match(String(runStep(CUTTLEFISH_LAUNCHER_QA_STEP, { ...base, baseInstanceNum: "44", evidence: path.join(dir, "ev0") }).error), /instance 44 has no host tap cvd-mtap-44/);
+  fakeTaps(path.join(dir, "net"), 6, "1");
+  assert.match(String(runStep(CUTTLEFISH_LAUNCHER_QA_STEP, { ...base, baseInstanceNum: "6", evidence: path.join(dir, "ev0") }).error), /instance 6 is in use \(cvd-mtap-06 has carrier\)/);
+  assert.equal(existsSync(path.join(dir, "ev0")), false);
   const r = runStep(CUTTLEFISH_LAUNCHER_QA_STEP, { ...base, evidence: path.join(dir, "ev") });
   assert.equal(r.ok, true, JSON.stringify(r));
   const checks = r.checks as Record<string, unknown>;
