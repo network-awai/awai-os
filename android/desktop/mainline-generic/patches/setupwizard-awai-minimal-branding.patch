@@ -1,0 +1,106 @@
+diff --git a/app/src/main/res/raw/lineage_wizard_script.xml b/app/src/main/res/raw/lineage_wizard_script.xml
+index f2694fa..d2d1e93 100644
+--- a/app/src/main/res/raw/lineage_wizard_script.xml
++++ b/app/src/main/res/raw/lineage_wizard_script.xml
+@@ -43,12 +43,6 @@
+     <WizardAction
+         id="datetime"
+         wizard:uri="intent:#Intent;action=org.lineageos.setupwizard.LINEAGE_DATETIME;end">
+-        <result wizard:action="restore" />
+-    </WizardAction>
+-
+-    <WizardAction
+-        id="restore"
+-        wizard:uri="intent:#Intent;action=org.lineageos.setupwizard.LINEAGE_RESTORE_BACKUP;end">
+         <result wizard:action="location_settings" />
+     </WizardAction>
+ 
+@@ -61,18 +55,6 @@
+     <WizardAction
+         id="device_specific"
+         wizard:uri="intent:#Intent;action=org.lineageos.setupwizard.DEVICE_SPECIFIC;end">
+-        <result wizard:action="recovery_update" />
+-    </WizardAction>
+-
+-    <WizardAction
+-        id="recovery_update"
+-        wizard:uri="intent:#Intent;action=org.lineageos.setupwizard.LINEAGE_RECOVERY_UPDATE;end">
+-        <result wizard:action="lineage_settings" />
+-    </WizardAction>
+-
+-    <WizardAction
+-        id="lineage_settings"
+-        wizard:uri="intent:#Intent;action=org.lineageos.setupwizard.LINEAGE_SETTINGS;end">
+         <result wizard:action="biometric_settings" />
+     </WizardAction>
+ 
+@@ -85,12 +67,6 @@
+     <WizardAction
+         id="lockscreen_settings"
+         wizard:uri="intent:#Intent;action=org.lineageos.setupwizard.LINEAGE_LOCKSCREEN_SETTINGS;end">
+-        <result wizard:action="theme_settings" />
+-    </WizardAction>
+-
+-    <WizardAction
+-        id="theme_settings"
+-        wizard:uri="intent:#Intent;action=org.lineageos.setupwizard.THEME_SETTINGS;end">
+         <result wizard:action="navigation_settings" />
+     </WizardAction>
+ 
+diff --git a/app/src/main/res/values-ja/strings.xml b/app/src/main/res/values-ja/strings.xml
+index c7075c1..401c303 100644
+--- a/app/src/main/res/values-ja/strings.xml
++++ b/app/src/main/res/values-ja/strings.xml
+@@ -51,12 +51,12 @@
+     <string name="location_agps_access_title">位置情報の精度向上</string>
+     <string name="location_access_summary">許可を求めたアプリに位置情報の使用を許可します。現在地と過去の位置情報が含まれる場合があります。</string>
+     <string name="location_agps_access_summary">位置情報がオンのとき、インターネットから衛星補助データをダウンロードします。GPS の起動時の測位が大幅に速くなります。</string>
+-    <string name="update_recovery_title">Lineage Recovery をアップデート</string>
+-    <string name="update_recovery_description">毎回のアップデートの最初の起動時に Lineage Recovery をアップデートします</string>
++    <string name="update_recovery_title">Awai OS リカバリをアップデート</string>
++    <string name="update_recovery_description">毎回のアップデートの最初の起動時に Awai OS リカバリをアップデートします</string>
+     <string name="update_recovery_warning">設定が完了したらすぐにリカバリーがアップデートされます。そのまま維持したい場合は、この機能を無効にしてください。</string>
+-    <string name="update_recovery_setting">OS と一緒に Lineage Recovery をアップデートする</string>
++    <string name="update_recovery_setting">OS と一緒に Awai OS リカバリをアップデートする</string>
+     <string name="update_recovery_full_description"><xliff:g id="recovery_update_description">%1$s</xliff:g>\n<xliff:g id="recovery_update_warning">%2$s</xliff:g></string>
+-    <string name="setup_services">LineageOS の機能</string>
++    <string name="setup_services">Awai OS の機能</string>
+     <string name="services_pp_explanation">これらのサービスはデバイスの機能を拡張するために動作します。データは <xliff:g id="name" example="LineageOS">%1$s</xliff:g> のプライバシーポリシーに従って使用されます。</string>
+     <string name="services_find_privacy_policy">他のデバイスでプライバシーポリシーを確認するには、次のページを開いてください：</string>
+     <string name="services_help_improve_cm"><xliff:g id="name" example="LineageOS">%s</xliff:g>の改善に協力します</string>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index ed0a970..4932a36 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -6,7 +6,7 @@
+ -->
+ <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+     <string name="app_name">Setup Wizard</string>
+-    <string name="os_name" translatable="false">LineageOS</string>
++    <string name="os_name" translatable="false">Awai OS</string>
+ 
+     <string name="lineage_wizard_script_uri" translatable="false">android.resource://org.lineageos.setupwizard/raw/lineage_wizard_script</string>
+     <string name="lineage_wizard_script_user_uri" translatable="false">android.resource://org.lineageos.setupwizard/raw/lineage_wizard_script_user</string>
+@@ -77,17 +77,17 @@
+     <string name="location_agps_access_summary">When location is on, download satellite assistance data from the internet, which can greatly improve the GPS startup performance.</string>
+ 
+     <!-- Recovery update page -->
+-    <string name="update_recovery_title">Update Lineage Recovery</string>
+-    <string name="update_recovery_description">Updates Lineage Recovery on first boot subsequent to every update.</string>
++    <string name="update_recovery_title">Update Awai OS Recovery</string>
++    <string name="update_recovery_description">Updates Awai OS Recovery on first boot subsequent to every update.</string>
+     <string name="update_recovery_warning">Recovery will be updated as soon as you finish the setup. If you wish to keep it intact, disable this feature.</string>
+-    <string name="update_recovery_setting">Update Lineage Recovery alongside the OS</string>
++    <string name="update_recovery_setting">Update Awai OS Recovery alongside the OS</string>
+     <string name="update_recovery_full_description"><xliff:g id="recovery_update_description">%1$s</xliff:g>\n<xliff:g id="recovery_update_warning">%2$s</xliff:g></string>
+ 
+     <!-- LineageOS features page -->
+-    <string name="setup_services">LineageOS features</string>
++    <string name="setup_services">Awai OS features</string>
+     <string name="services_pp_explanation">These services work for you to extend the capabilities of your device. Data will be used in accordance with <xliff:g id="name" example="LineageOS">%1$s</xliff:g>\'s privacy policy.</string>
+     <string name="services_find_privacy_policy">You can read the privacy policy on another device by visiting:</string>
+-    <string name="services_privacy_policy_uri" translatable="false"><b>https://lineageos.org/legal</b></string>
++    <string name="services_privacy_policy_uri" translatable="false"><b>https://awai.network/legal</b></string>
+     <string name="services_help_improve_cm">Help improve <xliff:g id="name" example="LineageOS">%s</xliff:g></string>
+     <string name="services_metrics_label"><xliff:g id="name" example="Help improve LineageOS">%1$s</xliff:g> by automatically sending diagnostic and usage data to <xliff:g id="name" example="LineageOS">%2$s</xliff:g>. This information can’t be used to identify you and lends a hand to teams working on things like battery life, app performance, and new <xliff:g id="name" example="LineageOS">%3$s</xliff:g> features.</string>
+     <string name="services_metrics_title">Contribute diagnostic data</string>
