@@ -1212,7 +1212,9 @@ try:
             dest = os.path.join(out_dir, "apks", n, top[1] + ".apk")
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             shutil.copyfile(apk, dest)
-            apps.append(dict(apk_facts(dest, tools), partition=n, path="/" + n + "/" + rel, copy=dest))
+            # system-as-root: the system partition's tree is the device root (system/product/app/... -> /system/product/app/...).
+            device_path = "/" + rel if n == "system" and rel.startswith("system/") else "/" + n + "/" + rel
+            apps.append(dict(apk_facts(dest, tools), partition=n, path=device_path, copy=dest))
     shutil.rmtree(os.path.join(out_dir, "parts"), ignore_errors=True)
     out = {"ok": True, "slot": slot, "filesystems": fs, "apps": apps, "count": len(apps)}
     json.dump(out, open(os.path.join(out_dir, "inventory.json"), "w"), indent=1)
