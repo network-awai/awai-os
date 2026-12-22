@@ -1175,6 +1175,10 @@ export const CUTTLEFISH_LAUNCHER_QA_STEP = PRELUDE_PY + String.raw`
 import xml.etree.ElementTree as ET
 RAIL_TITLE = "Awai Launcher taskbar"
 SETUP = (
+    # The rail needs a set-up user; this disposable guest skips the LineageOS setup wizard.
+    "settings put global device_provisioned 1",
+    "settings put secure user_setup_complete 1",
+    "pm disable-user --user 0 org.lineageos.setupwizard",
     "cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton",
     "settings put global enable_freeform_support 1",
     "settings put global force_resizable_activities 1",
