@@ -570,12 +570,12 @@ export function AgentSetup({
     );
   };
 
-  const leftButtonLabel =
-    step === "welcome" && !accountLink ? copy.btnAccessibility : copy.btnBack;
+  const isFirstUnopenedStep = stepIndex === 0 && !accountLink && !ui.detail;
+  const leftButtonLabel = isFirstUnopenedStep ? copy.btnAccessibility : copy.btnBack;
   const handleLeftClick = () => {
     if (accountLink) {
       controller.closeAccountLink();
-    } else if (step === "welcome") {
+    } else if (isFirstUnopenedStep) {
       controller.openSettings("accessibility");
     } else {
       controller.back();
