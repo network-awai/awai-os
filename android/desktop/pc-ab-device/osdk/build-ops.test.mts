@@ -1311,7 +1311,7 @@ print("Signer #1 certificate SHA-256 digest: " + "c8" * 32)
   const net = fakeTaps(path.join(dir, "net"), 7);
   const sha = { murakumo: hex("AwaiStandardMurakumo"), itonami: hex("AwaiStandardItonami"), home: hex("AwaiHome") };
   const base = { hostPackage: host, images: dir, runTag: "m1", timeoutSec: 30, shmRoot: shm, baseInstanceNum: "7", flags: [], netRoot: net,
-    apks, apkSha256: sha, testKeyDir: dir, apksigner: signer };
+    apks, apkSha256: sha, testKeyDir: dir, apksigner: signer, setupRestart: false };
   // An APK that is not the inventoried one stops the run before anything is installed.
   const bad = runStep(CUTTLEFISH_MANIMANI_IPC_QA_STEP, { ...base, evidence: path.join(dir, "ev0"), apkSha256: { ...sha, itonami: hex("other") } });
   assert.equal(bad.error, "AwaiStandardItonami.apk does not match its inventory digest");
@@ -1335,6 +1335,7 @@ print("Signer #1 certificate SHA-256 digest: " + "c8" * 32)
   assert.ok(calls.some((l) => /shell input tap 950 730/.test(l)), "キャンセル tapped");
   assert.ok(calls.some((l) => /shell input keyevent KEYCODE_BACK/.test(l)));
   assert.ok(calls.some((l) => /shell input text hello$/.test(l)));
+  assert.ok(!calls.some((l) => / reboot$/.test(l)), "no setup restart");
   assert.equal(r.runtimeRemoved, true);
 });
 

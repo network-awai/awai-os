@@ -1438,12 +1438,14 @@ try:
     # PackageManager writes package restrictions about 10 s after a change; restart only after that.
     time.sleep(0 if allow_any else 20)
     checks["setupWizardState"] = sh("pm list packages -d org.lineageos.setupwizard").strip()[:200]
-    adb("reboot", timeout=60)
-    time.sleep(0 if allow_any else 20)
-    checks["bootCompletedAfterSetup"] = boot_wait(secs)
-    if not checks["bootCompletedAfterSetup"]:
-        raise RuntimeError("no sys.boot_completed after the setup restart")
-    time.sleep(0 if allow_any else 20)
+    # Navigation and desktop windowing take effect after a restart; a scenario without them skips it.
+    if a.get("setupRestart", True):
+        adb("reboot", timeout=60)
+        time.sleep(0 if allow_any else 20)
+        checks["bootCompletedAfterSetup"] = boot_wait(secs)
+        if not checks["bootCompletedAfterSetup"]:
+            raise RuntimeError("no sys.boot_completed after the setup restart")
+        time.sleep(0 if allow_any else 20)
     sh("input keyevent KEYCODE_WAKEUP"); sh("wm dismiss-keyguard")
 `;
 /** Shared end of the Cuttlefish QA steps: keeps device log tails on failure, stops the device, removes the runtime. */
@@ -1507,7 +1509,7 @@ export const CUTTLEFISH_LAUNCHER_QA_STEP = CF_QA_HEAD + String.raw`    apk = sh(
 
 /**
  * cuttlefish-manimani-ipc-qa (as gad, cvd groups; AWAI-4249): the same disposable Cuttlefish start as the launcher QA,
- * then the candidate's Murakumo, Itonami and Home APKs (each checked against its image inventory digest) are installed
+ * without its navigation/desktop restart (the scenario needs neither), then the candidate's Murakumo, Itonami and Home APKs (each checked against its image inventory digest) are installed
  * as user apps, Murakumo first because it defines the LOCAL_INFERENCE signature permission. Home becomes the HOME role
  * holder and its composer sends a fixed ASCII prompt three times: Murakumo's per-generation confirmation is declined
  * with キャンセル, dismissed with the back key, and approved with 生成する (with no model admitted this ends in
@@ -1969,7 +1971,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
     impl: {
       kind: "hosted", step: CUTTLEFISH_MANIMANI_IPC_QA_STEP, user: "gad-cvd", timeoutMs: 3600_000,
       input: (p) => ({ hostPackage: p.hostPackage, images: p.images, evidence: p.evidence, runTag: p.runTag, timeoutSec: Number(p.timeoutSec),
-        baseInstanceNum: p.baseInstanceNum, apks: p.apks, apkSha256: { murakumo: p.murakumoSha256, itonami: p.itonamiSha256, home: p.homeSha256 },
+        baseInstanceNum: p.baseInstanceNum, setupRestart: false, apks: p.apks, apkSha256: { murakumo: p.murakumoSha256, itonami: p.itonamiSha256, home: p.homeSha256 },
         testKeyDir: p.testKeyDir, apksigner: p.apksigner,
         flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)) }),
     },
