@@ -365,7 +365,7 @@ c = args[1]
 out = {"getprop sys.boot_completed": ${JSON.stringify(process.env.CFQA_NO_BOOT ? "0" : "1")}, "getprop ro.product.name": "lineage_cf_phone_x86_64",
        "pm path com.android.launcher3": "package:/system_ext/priv-app/Launcher3QuickStep/Launcher3QuickStep.apk",
        "dumpsys window windows": "  Window #3 Window{1 u0 Awai Launcher taskbar}:",
-       "cat /data/local/tmp/awai-qa.xml": '<?xml version="1.0"?><hierarchy><node text="Settings" bounds="[20,300][200,360]"/></hierarchy>'}.get(c, "")
+       "cat /data/local/tmp/awai-qa.xml": '<?xml version="1.0"?><hierarchy><node text="" content-desc="Settings" bounds="[20,300][200,360]"/></hierarchy>'}.get(c, "")
 print(out)
 `);
   for (const b of ["launch_cvd", "stop_cvd", "adb"]) chmodSync(path.join(host, "bin", b), 0o755);

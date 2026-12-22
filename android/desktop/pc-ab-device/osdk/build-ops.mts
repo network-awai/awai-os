@@ -1225,7 +1225,8 @@ def rail_node(label):
     except ET.ParseError:
         root = None
     for n in (root.iter("node") if root is not None else []):
-        if n.get("text") == label:
+        # Rail app entries are icons: the label is the content description.
+        if label in (n.get("text"), n.get("content-desc")):
             m = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds", ""))
             if m and int(m.group(3)) <= 640:
                 x1, y1, x2, y2 = map(int, m.groups())
