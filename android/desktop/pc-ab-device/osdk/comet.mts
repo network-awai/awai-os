@@ -57,6 +57,12 @@ export const COMET_PROCEDURES: Record<string, Procedure> = {
     keys: NAV_KEYS,
     texts: ["settings", "Settings", "about", "About", "network", "Network", "wi-fi", "Wi-Fi", "ethernet", "Ethernet", "system", "System"],
   },
+  "pxe-recovery-reboot": {
+    id: "pxe-recovery-reboot",
+    purpose: "wake an attached PC if asleep and send ControlLeft+AltLeft+Delete to enter an already-armed scoped PXE recovery boot (zero free text)",
+    keys: ["ShiftLeft", "ControlLeft+AltLeft+Delete"],
+    texts: [],
+  },
 };
 
 export function keyAllowed(procedure: string, key: string): boolean {

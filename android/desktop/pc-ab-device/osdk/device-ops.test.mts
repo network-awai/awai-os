@@ -2176,3 +2176,14 @@ test("Comet multi-target: fail-closed cometTarget, inspect-screen procedure, iso
   ) as { decision: string };
   assert.equal(cliVal.decision, "allow-validate-only");
 });
+
+test("Comet pxe-recovery-reboot procedure allows ShiftLeft and ControlLeft+AltLeft+Delete only", async () => {
+  const w = await setup({ "comet-hid": "confirmed" });
+  const f = factsOf(w, DEVICE);
+  assert.equal(validateAction("comet-wake", "pr1", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "pxe-recovery-reboot", cometTarget: DEVICE }).decision, "allow-validate-only");
+  assert.equal(validateAction("comet-key", "pr2", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "pxe-recovery-reboot", keys: "ControlLeft+AltLeft+Delete", cometTarget: DEVICE }).decision, "allow-validate-only");
+  assert.ok(validateAction("comet-key", "pr3", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "pxe-recovery-reboot", keys: "Enter", cometTarget: DEVICE }).reasons.includes("key-not-allowed:Enter"));
+  assert.ok(validateAction("comet-key", "pr4", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "pxe-recovery-reboot", keys: "Space", cometTarget: DEVICE }).reasons.includes("key-not-allowed:Space"));
+  assert.ok(validateAction("comet-type", "pr5", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "pxe-recovery-reboot", text: "settings", cometTarget: DEVICE }).reasons.includes("text-not-allowed"));
+  assert.equal(validateAction("comet-key", "pr6", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "pxe-recovery-reboot", keys: "ControlLeft+AltLeft+Delete" }).reasons.length, 0);
+});
