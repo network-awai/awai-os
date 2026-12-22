@@ -1509,7 +1509,7 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
     script: "android/desktop/mainline-generic/apply-cf-dev-product.py",
     files: [
       "android/desktop/mainline-generic/apply-cf-dev-product.py",
-      "android/desktop/mainline-generic/patches/lineage-cf-phone-no-trusty-vm.patch",
+      "android/desktop/mainline-generic/patches/lineage-cf-phone-dev-product.patch",
     ],
   },
   "gralloc-keep-stdio": {
