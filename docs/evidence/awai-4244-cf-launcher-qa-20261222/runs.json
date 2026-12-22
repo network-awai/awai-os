@@ -1,0 +1,211 @@
+{
+ "build4": {
+  "runId": "source-build-overlay.20261222123823",
+  "state": "done",
+  "summary": "source-build-overlay ok",
+  "evidence": {
+   "ok": true,
+   "soongRc": 0,
+   "stoppedForSpace": false,
+   "seconds": 930,
+   "targets": "droid hosttar",
+   "tmpDir": "/home/gad/github/workspaces/claude/awai-4244-cf/btrfs/layer3/tmp",
+   "cuttlefish": {
+    "images": "/home/gad/github/workspaces/claude/awai-4244-cf/btrfs/layer3/out/cf/images",
+    "hostPackage": "/home/gad/github/workspaces/claude/awai-4244-cf/btrfs/layer3/out/cf/host",
+    "hostPackageSha256": "1979d07c2f022f3737c1c4c44fd5e9ddeecb29e7710b4da743425244ca7d21fc",
+    "imagesSha256": {
+     "boot.img": "12b188814ff1426eaa9820ef1eff3b40d3af9686640f5d4cdd3868886cc5bffe",
+     "init_boot.img": "a7143818c83ac8b94144c8d50a316f6c20e11171f3324ea13f4f39d32cc802a6",
+     "super.img": "0dd5764a86bd246122b325b3c65fc6ed00e1bdf34e090c72b7ee6d58881cb169",
+     "vbmeta.img": "6547b81de2069873cf5c3ce7d9f8a89f6f2f55a4f1ab6c019d7ef5e75b7e779c",
+     "vendor_boot.img": "7a9c462afa8d1ef2b9768f5995114943e2984e7ffc99929497076d75d42532d6"
+    },
+    "quickstepSha256": "ff54541f779dff450766ce7719ee34c1921dd8eb157a6e56d6bad2cbaf339e68",
+    "itonamiTaskbarRefs": 11,
+    "cfGateString": true,
+    "props": {
+     "ro.product.product.device": "vsoc_x86_64",
+     "ro.product.product.name": "lineage_cf_phone_x86_64"
+    }
+   },
+   "upperBytes": 50887956563,
+   "unitRc": 0
+  }
+ },
+ "build5": {
+  "runId": "source-build-overlay.20261222141936",
+  "state": "done",
+  "summary": "source-build-overlay ok",
+  "evidence": {
+   "ok": true,
+   "soongRc": 0,
+   "stoppedForSpace": false,
+   "seconds": 150,
+   "targets": "droid hosttar",
+   "tmpDir": "/home/gad/github/workspaces/claude/awai-4244-cf/btrfs/layer4/tmp",
+   "cuttlefish": {
+    "images": "/home/gad/github/workspaces/claude/awai-4244-cf/btrfs/layer4/out/cf/images",
+    "hostPackage": "/home/gad/github/workspaces/claude/awai-4244-cf/btrfs/layer4/out/cf/host",
+    "hostPackageSha256": "1979d07c2f022f3737c1c4c44fd5e9ddeecb29e7710b4da743425244ca7d21fc",
+    "imagesSha256": {
+     "boot.img": "12b188814ff1426eaa9820ef1eff3b40d3af9686640f5d4cdd3868886cc5bffe",
+     "init_boot.img": "79f8669013bd53a9f2500c1cf042b84bf009ba6afcec628e2f79b4d1b47bb170",
+     "super.img": "4881a4f622893c431f386f566051533bd94eaad727656a67c3948642f4fb1624",
+     "vbmeta.img": "41389d7a4bfda2f9a76ed0f57bbc44dd7fed2f554fdf7ccf43c8ebbca51edc9a",
+     "vendor_boot.img": "fd2a0dbad153d1ea339885b2af9d9e0408a3b74d9d66885877da8c00a4c5f399"
+    },
+    "quickstepSha256": "ff54541f779dff450766ce7719ee34c1921dd8eb157a6e56d6bad2cbaf339e68",
+    "itonamiTaskbarRefs": 11,
+    "cfGateString": true,
+    "props": {
+     "ro.product.product.device": "vsoc_x86_64",
+     "ro.product.product.name": "lineage_cf_phone_x86_64"
+    }
+   },
+   "upperBytes": 15084828868,
+   "unitRc": 0
+  }
+ },
+ "qa": {
+  "runId": "cuttlefish-launcher-qa.20261222143533",
+  "state": "done",
+  "summary": "cuttlefish-launcher-qa ok",
+  "evidence": {
+   "ok": true,
+   "checks": {
+    "bootCompleted": true,
+    "gpuMode": "gfxstream_guest_angle",
+    "product": "lineage_cf_phone_x86_64",
+    "fingerprint": "generic/lineage_cf_phone_x86_64/vsoc_x86_64:17/CP2A.260605.016/eng.gad:userdebug/test-keys",
+    "launcherApk": "/system_ext/priv-app/Launcher3QuickStep/Launcher3QuickStep.apk",
+    "launcherApkSha256": "ff54541f779dff450766ce7719ee34c1921dd8eb157a6e56d6bad2cbaf339e68",
+    "launcherApkMatches": true,
+    "setup": [
+     [
+      "settings put global device_provisioned 1",
+      ""
+     ],
+     [
+      "settings put secure user_setup_complete 1",
+      ""
+     ],
+     [
+      "pm disable-user --user 0 org.lineageos.setupwizard",
+      "Package org.lineageos.setupwizard new state: disabled-user"
+     ],
+     [
+      "cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton",
+      ""
+     ],
+     [
+      "settings put global enable_freeform_support 1",
+      ""
+     ],
+     [
+      "settings put global force_resizable_activities 1",
+      ""
+     ],
+     [
+      "settings put global development_settings_enabled 1",
+      ""
+     ],
+     [
+      "settings put global override_desktop_experience_features 1",
+      ""
+     ],
+     [
+      "settings put global override_desktop_mode_features 1",
+      ""
+     ],
+     [
+      "setprop persist.wm.debug.desktop_mode_enforce_device_restrictions false",
+      ""
+     ]
+    ],
+    "setupWizardState": "package:org.lineageos.setupwizard",
+    "bootCompletedAfterSetup": true,
+    "appTasks": "* Recent #0: Task{f1a7a0a #9 type=standard A=1000:com.android.settings.root}\n  * Recent #1: Task{e8c198d #8 type=home I=com.android.launcher3/.uioverrides.QuickstepLauncher}\n  * Recent #2: Task{334bd57 #2 type=home A=1000:com.android.settings.FallbackHome nonResizable}",
+    "railAppFound": true,
+    "railLaunchTasks": "* Task{858f1c2 #6 name=Desk type=undefined U=0 visible=true visibleRequested=true mode=freeform translucent=true sz=1}\n    * Task{f1a7a0a #9 type=standard A=1000:com.android.settings.root U=0 rootTaskId=6 visible=true visibleRequested=true mode=freeform translucent=false sz=1}\n      mBounds=Rect(236, 40 - 1908, 1012)\n          mGlobalConfig={1.0 311mcc740mnc [en_US] ldltr sw1080dp w1920dp h1080dp 160dpi xlrg long compactNeeded land night finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1920, 1080) mAppBounds=Rect(0, 0 - 1920, 1080) mMaxBounds=Rect(0, 0 - 1920, 1080) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.2 s.27 fontWeightAdjustment=0}\n          mOverrideConfig={1.0 311mcc740mnc [en_US] ldltr sw972dp w1672dp h972dp 160dpi xlrg long compactNeeded land night finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(236, 40 - 1908, 1012) mAppBounds=Rect(236, 40 - 1908, 1012) mMaxBounds=Rect(0, 0 - 1920, 1080) mDisplayRotation=ROTATION_0 mWindowingMode=freeform mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_0} as.2 s.5 fontWeightAdjustment=0}\n        CurrentConfiguration={1.0 311mcc7"
+   },
+   "steps": [
+    {
+     "step": "01-home",
+     "png": "01-home.png",
+     "pngSha256": "117fb2c163989b81807bfea861d19a0b0b96b93c0fdcb896cc999f92ea83da4f",
+     "pngBytes": 508320,
+     "screencapRc": 0,
+     "railWindow": true,
+     "top": "topResumedActivity=ActivityRecord{35072548 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}\n  ResumedActivity: ActivityRecord{35072548 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}"
+    },
+    {
+     "step": "02-recents",
+     "png": "02-recents.png",
+     "pngSha256": "b926b0581c83682c9dc61d40852ba962c1b46ff68f23499983655ef7feca1513",
+     "pngBytes": 153155,
+     "screencapRc": 0,
+     "railWindow": true,
+     "top": "topResumedActivity=ActivityRecord{35072548 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}\n  ResumedActivity: ActivityRecord{35072548 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}"
+    },
+    {
+     "step": "03-app-launch",
+     "png": "03-app-launch.png",
+     "pngSha256": "0cbb8c14db74ce3a7e32118a3701a7c4c77252f59235f63ac8d4d2b36994803a",
+     "pngBytes": 100480,
+     "screencapRc": 0,
+     "railWindow": false,
+     "top": "topResumedActivity=ActivityRecord{220920437 u0 com.android.settings/.Settings t9}\n  ResumedActivity: ActivityRecord{220920437 u0 com.android.settings/.Settings t9}"
+    },
+    {
+     "step": "04-home-rail",
+     "png": "04-home-rail.png",
+     "pngSha256": "5586fd3c62bed1cc6d264be124524b9480b7b012404f910b3ccad6181821e051",
+     "pngBytes": 526545,
+     "screencapRc": 0,
+     "railWindow": true,
+     "top": "topResumedActivity=ActivityRecord{35072548 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}\n  ResumedActivity: ActivityRecord{35072548 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}"
+    },
+    {
+     "step": "05-rail-launch",
+     "png": "05-rail-launch.png",
+     "pngSha256": "351911c35f217e0f52bfa848144c90f89c05404508d835c71a0f300489089b0e",
+     "pngBytes": 144051,
+     "screencapRc": 0,
+     "railWindow": true,
+     "top": "topResumedActivity=ActivityRecord{220920437 u0 com.android.settings/.Settings t9}\n    topResumedActivity=ActivityRecord{221951107 u0 com.android.systemui/com.android.wm.shell.desktopmode.DesktopWallpaperActivity t10}\n  ResumedActivity: ActivityRecord{220920437 u0 com.android.settings/.Settings t9}"
+    },
+    {
+     "step": "06-home-again",
+     "png": "06-home-again.png",
+     "pngSha256": "5586fd3c62bed1cc6d264be124524b9480b7b012404f910b3ccad6181821e051",
+     "pngBytes": 526545,
+     "screencapRc": 0,
+     "railWindow": true,
+     "top": "topResumedActivity=ActivityRecord{35072548 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}\n  ResumedActivity: ActivityRecord{35072548 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}"
+    },
+    {
+     "step": "07-recents-history",
+     "png": "07-recents-history.png",
+     "pngSha256": "0f625ca8b1359517f7c0bb9aa90d43ee8b4f38b60051b3f6247cb051dff99fd8",
+     "pngBytes": 143310,
+     "screencapRc": 0,
+     "railWindow": true,
+     "top": "topResumedActivity=ActivityRecord{35072548 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}\n  ResumedActivity: ActivityRecord{35072548 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}"
+    },
+    {
+     "step": "08-history-restore",
+     "png": "08-history-restore.png",
+     "pngSha256": "693d1be9b9573b602d237c7dbb621ec92d833b96e5ea8953758e997f237b2744",
+     "pngBytes": 144107,
+     "screencapRc": 0,
+     "railWindow": true,
+     "top": "topResumedActivity=ActivityRecord{220920437 u0 com.android.settings/.Settings t9}\n    topResumedActivity=ActivityRecord{221951107 u0 com.android.systemui/com.android.wm.shell.desktopmode.DesktopWallpaperActivity t10}\n  ResumedActivity: ActivityRecord{220920437 u0 com.android.settings/.Settings t9}"
+    }
+   ],
+   "railShownOnHome": true,
+   "runtimeRemoved": true,
+   "unitRc": 0
+  }
+ }
+}

@@ -72,8 +72,11 @@ The ARM64 development AVD ([`android/avd/build.sh`](../../avd/build.sh))
 always applies the same script.
 
 With desktop windowing and the pinned preference enabled, the rail appears
-on the primary display after setup and unlock: on Generic x86_64, and on
-ARM64 only for the `lineage_sdk_awai_arm64` development AVD product. Manimani opens
+on the primary display after setup and unlock: on Generic x86_64, on ARM64
+only for the `lineage_sdk_awai_arm64` development AVD product, and on the
+`lineage_cf_phone_x86_64` development Cuttlefish product used for the launcher
+QA on gad (OSDK `cuttlefish-launcher-qa`; its `cf-dev-product` patch profile is
+for that product only). Neither development product is shipped. Manimani opens
 Itonami when installed, otherwise Awai Home when available. The app list
 uses Android's current-profile LauncherApps catalog. The launch path asks
 Android for freeform bounds to the right of the rail. WindowManager retains
