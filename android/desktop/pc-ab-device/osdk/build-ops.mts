@@ -238,8 +238,10 @@ export const SOURCE_BUILD_OVERLAY_STEP = PRELUDE_PY + String.raw`
 SHARED_SOURCE = r"/home/gad/awai-desktop-[0-9a-f]{8}/src"
 HOST_DIRS = ("/usr/bin", "/usr/lib/x86_64-linux-gnu", "/usr/lib/python3/dist-packages")
 LUNCH_BUILD = 'set -e; jobs="$4"; source build/envsetup.sh >/dev/null; lunch "$1" $2 "$3"; shift 4; exec build/soong/soong_ui.bash --make-mode "$jobs" "$@"'
+CF_PRODUCT, CF_TARGETS = "lineage_cf_phone_x86_64", "droid hosttar"
 ALLOWED_TARGETS = (
     "target-files-package otatools",
+    CF_TARGETS,
     "Updater sysconfig_awai_updater",
     "AwaiAgentAccess privapp_allowlist_network.awai.agentaccess.xml hiddenapi_allowlist_network.awai.agentaccess.xml default-permissions_network.awai.agentaccess.xml",
     "${WAGARA_RRO_TARGETS}",
@@ -277,13 +279,17 @@ try:
     bind_src = [host_path(b["source"], "bind source") for b in binds]
     tools = host_path(a["hostTools"], "hostTools") if a.get("hostTools") else None
     product, variant, jobs = a["product"], a["variant"], int(a["jobs"])
-    if product not in ("lineage_Generic_x86_64_awai_ab", "lineage_Generic_x86_64", "lineage_virtio_x86_64"):
+    if product not in ("lineage_Generic_x86_64_awai_ab", "lineage_Generic_x86_64", "lineage_virtio_x86_64", CF_PRODUCT):
         raise ValueError("product not allowlisted")
     if variant not in ("user", "userdebug") or not 1 <= jobs <= 64 or not re.fullmatch(r"out[a-z0-9_]{0,30}", a["outDirName"]):
         raise ValueError("variant, jobs or outDirName out of range")
     targets_str = a.get("targets") or "target-files-package otatools"
     if targets_str not in ALLOWED_TARGETS:
         raise ValueError("targets not allowlisted: " + str(targets_str))
+    # The Cuttlefish development product (AWAI-4244 launcher QA) builds only its images and host package, and those
+    # targets only for it: it is never a release product.
+    if (product == CF_PRODUCT) != (targets_str == CF_TARGETS):
+        raise ValueError("the Cuttlefish development product builds only " + CF_TARGETS)
     targets = targets_str.split()
     if targets_str == "${SERVICES_TARGETS}" and not allow_any:
         fw = os.path.join(a["outDirName"], "target/product/Generic_x86_64/system/framework")
@@ -518,6 +524,42 @@ try:
         out["artifacts"] = artifacts
         if "DocumentsUI.apk" not in artifacts:
             out.update({"ok": False, "error": "missing built DocumentsUI.apk"})
+    elif rc == 0 and targets_str == CF_TARGETS:
+        # Copy the Cuttlefish images and unpack the host package into layerRoot/out/cf, readable by the QA Action.
+        prod = os.path.join(merged, a["outDirName"], "target/product/vsoc_x86_64")
+        cf = os.path.join(root, "out", "cf"); images, host = os.path.join(cf, "images"), os.path.join(cf, "host")
+        os.makedirs(images); os.makedirs(host)
+        names = sorted(n for n in os.listdir(prod) if n.endswith(".img") or n in ("android-info.txt", "fastboot-info.txt"))
+        for n in names:
+            shutil.copyfile(os.path.join(prod, n), os.path.join(images, n))
+        tars = sorted(glob.glob(os.path.join(merged, a["outDirName"], "host/linux-x86/cvd-host_package.tar.gz")))
+        apk = os.path.join(prod, "system_ext/priv-app/Launcher3QuickStep/Launcher3QuickStep.apk")
+        missing = [x for x in ("super.img", "boot.img", "vbmeta.img") if x not in names] + ([] if tars else ["cvd-host_package.tar.gz"]) + ([] if os.path.isfile(apk) else ["Launcher3QuickStep.apk"])
+        if missing:
+            out.update({"ok": False, "error": "missing Cuttlefish outputs: " + ", ".join(missing)})
+        else:
+            subprocess.run(["tar", "-xzf", tars[-1], "-C", host], check=True, capture_output=True)
+            shutil.copyfile(apk, os.path.join(cf, "Launcher3QuickStep.apk"))
+            with zipfile.ZipFile(apk) as z:
+                dex = b"".join(z.read(n) for n in z.namelist() if n.endswith(".dex"))
+            props = {}
+            bp = os.path.join(prod, "product/etc/build.prop")
+            if os.path.isfile(bp):
+                for line in open(bp, encoding="utf-8", errors="replace"):
+                    k = line.split("=", 1)[0]
+                    if k in ("ro.product.product.name", "ro.product.product.device"):
+                        props[k] = line.strip().split("=", 1)[1]
+            out["cuttlefish"] = {
+                "images": images, "hostPackage": host, "hostPackageSha256": sha256_file(tars[-1]),
+                "imagesSha256": {n: sha256_file(os.path.join(images, n)) for n in names if n in ("super.img", "boot.img", "vendor_boot.img", "init_boot.img", "vbmeta.img")},
+                "quickstepSha256": sha256_file(apk), "itonamiTaskbarRefs": dex.count(b"ItonamiTaskbar"), "cfGateString": b"lineage_cf_phone_x86_64" in dex,
+                "props": props,
+            }
+        if not allow_any:
+            gad = __import__("pwd").getpwnam("gad")
+            for r, ds, fs in os.walk(os.path.join(root, "out")):
+                for n in [r, *(os.path.join(r, x) for x in ds + fs)]:
+                    os.lchown(n, gad.pw_uid, gad.pw_gid)
     else:
         found = sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/obj/PACKAGING/target_files_intermediates/" + product + "-target_files*.zip")), key=os.path.getmtime)
         if rc == 0 and found:
@@ -1308,10 +1350,10 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       hostTools: host("unpacked host-tool root layered read-only over /usr/bin and two library directories", false),
       soongNinja: flag("SOONG_NINJA=ninja, as the earlier build whose out/ is reused"), ccache: flag("USE_CCACHE with /usr/bin/ccache"),
       mergedAt: host("existing empty directory to mount the tree at, in the namespace only (the path an earlier build's out/ names)", false),
-      product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab" },
+      product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64|lineage_cf_phone_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab", doc: "lineage_cf_phone_x86_64: development Cuttlefish for the launcher QA only, with targets=\"droid hosttar\"" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
       targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
-      targets: { re: new RegExp(`^(target-files-package otatools|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
+      targets: { re: new RegExp(`^(target-files-package otatools|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
       minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
     },
     impl: {
