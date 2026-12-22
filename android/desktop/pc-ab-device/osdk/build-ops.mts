@@ -1297,6 +1297,9 @@ try:
             checks["launcherApkMatches"] = checks["launcherApkSha256"] == a["quickstepSha256"]
     adb("root", timeout=60); time.sleep(0 if allow_any else 5); boot_wait(120)
     checks["setup"] = [(c, sh(c).strip()[:200]) for c in SETUP]
+    # PackageManager writes package restrictions about 10 s after a change; restart only after that.
+    time.sleep(0 if allow_any else 20)
+    checks["setupWizardState"] = sh("pm list packages -d org.lineageos.setupwizard").strip()[:200]
     adb("reboot", timeout=60)
     time.sleep(0 if allow_any else 20)
     checks["bootCompletedAfterSetup"] = boot_wait(secs)
