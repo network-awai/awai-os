@@ -360,6 +360,37 @@ class StageStandardAppsHomeTest(unittest.TestCase):
             STAGER.stage_apps(self.source, self.tools, lock)
         self.assertFalse((self.source / STAGER.STAGE).exists())
 
+    def test_murakumo_net_stages_when_present_in_lock(self):
+        self.assertEqual(STAGER.APPS["murakumo-net"], ("network.awai.murakumo.net", "AwaiStandardMurakumoNet"))
+        net_apk = self.inputs / "murakumo-net.apk"
+        net_sha = _write_stub_apk(
+            net_apk,
+            {
+                "badging": (
+                    "package: name='network.awai.murakumo.net' versionCode='1000' versionName='0.1.0'\n"
+                    "launchable-activity: name='network.awai.murakumo.net.MainActivity'\n"
+                ),
+                "signers": [STORE_SIGNER],
+            },
+        )
+        lock = self._make_inputs()
+        data = json.loads(lock.read_text(encoding="utf-8"))
+        data["apps"].append(
+            {
+                "id": "murakumo-net",
+                "package": "network.awai.murakumo.net",
+                "versionCode": 1000,
+                "sha256": net_sha,
+                "signerSha256": STORE_SIGNER,
+                "path": net_apk.name,
+            }
+        )
+        lock.write_text(json.dumps(data), encoding="utf-8")
+        STAGER.stage_apps(self.source, self.tools, lock)
+        staged = self.source / STAGER.STAGE / "AwaiStandardMurakumoNet.apk"
+        self.assertTrue(staged.is_file())
+        self.assertEqual(hashlib.sha256(staged.read_bytes()).hexdigest(), net_sha)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -248,6 +248,22 @@ test("the old relay drops four fields even when a bundled helper exercises them"
   assert.deepEqual(await protocolIssues("agent",[...legacy,...added.map(literal),declaration(relay)]),
     ["duplicate-protocol:"+relay]);
 });
+
+test("AWAI-4683: apps/itonami source manifest is offline and registers ManimaniReadinessProvider",()=>{
+  const manifest=readFileSync(new URL("../../../apps/itonami/src-tauri/gen/android/app/src/main/AndroidManifest.xml",import.meta.url),"utf8");
+  assert.doesNotMatch(manifest,/android\.permission\.INTERNET/);
+  assert.match(manifest,/android:name="\.ManimaniTurnActivity"/);
+  const provider=manifest.match(/<provider\b[\s\S]*?\.ManimaniReadinessProvider[\s\S]*?\/>/);
+  assert.ok(provider,"expected ManimaniReadinessProvider registration");
+  assert.match(provider[0],/android:authorities="network\.itonami\.app\.manimani\.readiness"/);
+  assert.match(provider[0],/android:exported="true"/);
+  assert.match(provider[0],/android:grantUriPermissions="false"/);
+  assert.doesNotMatch(provider[0],/android:(read|write)?[Pp]ermission=/);
+  const java=readFileSync(new URL("../../../apps/itonami/src-tauri/gen/android/app/src/main/java/network/itonami/app/ManimaniReadinessProvider.java",import.meta.url),"utf8");
+  assert.match(java,/public final class ManimaniReadinessProvider extends ContentProvider/);
+  assert.match(java,/"manimani-readiness-v1"/);
+  assert.match(java,/"state"/);
+});
 test("Home and engine markers belong to their own protocol boundary",async()=>{
   const home=declaration("network/awai/home/SessionBridge");
   const receipt=declaration("network/awai/home/ManimaniReceipt");

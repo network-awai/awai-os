@@ -34,16 +34,19 @@ certificate and first release version separately for each package.
 | Android package | Publisher key role |
 | --- | --- |
 | `network.awai.murakumo` | `Awai Android Publisher — Murakumo IPC` |
+| `network.awai.murakumo.net` | `Awai Android Publisher — Murakumo IPC` |
 | `network.itonami.app` | `Awai Android Publisher — Murakumo IPC` |
 | `network.awai.gaka` | `Awai Android Publisher — Murakumo IPC` |
 | `network.itonami.dougaka` | `Awai Android Publisher — Murakumo IPC` |
 | `network.awai.drive` | `Awai Android Publisher — network.awai.drive` |
 | `network.itonami.syachi` | `Awai Android Publisher — network.itonami.syachi` |
 
-The four Murakumo IPC packages currently share a signer. The
+The five Murakumo IPC packages currently share a signer. The
 [Murakumo Android caller check](apps/murakumo/src-tauri/gen/android/app/src/main/java/network/awai/murakumo/Models.kt)
 requires both an allowlisted package and an Android signature match.
-Verify the same signer for Murakumo Net before enabling its model handoff.
+Owner decision 2026-12-23 (`orca:item:1550#e29067`, AWAI-4683) approved adding
+`network.awai.murakumo.net` to the shared `Murakumo IPC` signer for
+`InferenceStatusProvider` `"admit"` handoff.
 Use a separate role for Drive. Revisit the shared role only after a
 reviewed per-package certificate policy is implemented and tested.
 

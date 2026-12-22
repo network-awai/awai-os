@@ -3,6 +3,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.StatFs
 import androidx.core.content.FileProvider
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
@@ -29,6 +30,7 @@ class NetPlugin(private val owner:Activity):Plugin(owner){
  private val provider="network.awai.murakumo"
  private val engine=Uri.parse("content://network.awai.murakumo.engine")
  private val worker=Executors.newSingleThreadExecutor()
+ private val storageMarginBytes=256L*1024L*1024L
  @Volatile private var downloading:String?=null
 
  private fun catalog()=JSONObject(owner.assets.open("catalog.json").bufferedReader().use{it.readText()})
@@ -55,7 +57,10 @@ class NetPlugin(private val owner:Activity):Plugin(owner){
   }catch(e:Exception){invoke.reject(NetCodes.of(e,if(action=="status"||action=="usage")"murakumo-unavailable" else if(action=="download-finish")"model-handoff-failed" else "model-download-rejected"))}}
  }
 
- @Synchronized private fun begin(id:String):JSONObject{val e=entry(id);check(downloading==null){"busy"};downloading=id;part(id).delete();ready(id).delete()
+ @Synchronized private fun begin(id:String):JSONObject{val e=entry(id);check(downloading==null){"busy"}
+  val required=e.getLong("bytes")*2L+storageMarginBytes
+  check(StatFs(dir().absolutePath).availableBytes>=required){"insufficient-storage"}
+  downloading=id;part(id).delete();ready(id).delete()
   return JSONObject().put("path",part(id).absolutePath).put("bytes",e.getLong("bytes"))}
  @Synchronized private fun abort(id:String){if(downloading==id){part(id).delete();downloading=null}}
  private fun finish(id:String):String{

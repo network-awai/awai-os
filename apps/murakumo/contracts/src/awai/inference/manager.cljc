@@ -12,6 +12,7 @@
 
 (def gib 1073741824)
 (def overhead-bytes 322122547) ; about 0.3 GiB of compute buffers
+(def disk-margin-bytes 268435456) ; 256 MiB safety margin alongside 2x model copy peak
 (def hex-digits #{\0 \1 \2 \3 \4 \5 \6 \7 \8 \9 \a \b \c \d \e \f})
 
 (defn- nat-n? [x] (and (integer? x) (not (boolean? x)) (>= x 0)))
@@ -90,31 +91,54 @@
     (<= estimate budget) "tight"
     :else "no-fit"))
 
+(defn disk-required-bytes
+  "Peak free disk bytes needed to download and hand off a model (2x copy + 256 MiB margin)."
+  [m]
+  (+ (* 2 (:bytes m)) disk-margin-bytes))
+
+(defn disk-fits?
+  "true when disk-free-bytes is unknown (nil) or covers the 2x copy peak plus safety margin."
+  [m disk-free-bytes]
+  (or (nil? disk-free-bytes)
+      (and (nat-n? disk-free-bytes)
+           (>= disk-free-bytes (disk-required-bytes m)))))
+
 (defn assess
-  "Every catalog model on one device, in catalog order: id, estimate bytes and fit."
-  [models kind ram-bytes context]
-  (let [budget (budget-bytes kind ram-bytes)]
-    {:budget budget
-     :models (mapv (fn [m] (let [e (estimate-bytes m context)]
-                             {:id (:id m) :estimate e :fit (fit e budget)}))
-                   models)}))
+  "Every catalog model on one device, in catalog order: id, estimate bytes and fit.
+  Optional disk-free-bytes marks models exceeding 2x copy + 256 MiB margin as no-fit."
+  ([models kind ram-bytes context]
+   (assess models kind ram-bytes context nil))
+  ([models kind ram-bytes context disk-free-bytes]
+   (let [budget (budget-bytes kind ram-bytes)]
+     {:budget budget
+      :models (mapv (fn [m] (let [e (estimate-bytes m context)
+                                  ram-fit (fit e budget)
+                                  f (if (and (not= ram-fit "unknown")
+                                             (not (disk-fits? m disk-free-bytes)))
+                                      "no-fit"
+                                      ram-fit)]
+                              {:id (:id m) :estimate e :fit f}))
+                    models)})))
 
 (defn- largest [rows] (when (seq rows) (:id (last (sort-by :estimate rows)))))
 
 (defn recommend
   "The recommendation for one device: the largest comfortable model, else the largest tight one,
   else none. :quality is the largest tight model when it is larger than the recommendation (worth
-  loading only when the device is otherwise idle). Unknown RAM gives no recommendation."
-  [models kind ram-bytes context]
-  (let [{:keys [budget models]} (assess models kind ram-bytes context)
-        comfortable (filter #(= "comfortable" (:fit %)) models)
-        tight (filter #(= "tight" (:fit %)) models)
-        pick (or (largest comfortable) (largest tight))
-        quality (largest tight)]
-    {:budget budget
-     :recommended pick
-     :quality (when (and quality (not= quality pick)) quality)
-     :fits (mapv (fn [r] [(:id r) (:fit r)]) models)}))
+  loading only when the device is otherwise idle). Unknown RAM gives no recommendation.
+  Optional disk-free-bytes excludes models that cannot safely fit during 2x copy download."
+  ([models kind ram-bytes context]
+   (recommend models kind ram-bytes context nil))
+  ([models kind ram-bytes context disk-free-bytes]
+   (let [{:keys [budget models]} (assess models kind ram-bytes context disk-free-bytes)
+         comfortable (filter #(= "comfortable" (:fit %)) models)
+         tight (filter #(= "tight" (:fit %)) models)
+         pick (or (largest comfortable) (largest tight))
+         quality (largest tight)]
+     {:budget budget
+      :recommended pick
+      :quality (when (and quality (not= quality pick)) quality)
+      :fits (mapv (fn [r] [(:id r) (:fit r)]) models)})))
 
 ;; ---------------------------------------------------------------------------
 ;; Device usage snapshot: awai.murakumo.device-usage.v1
@@ -165,7 +189,8 @@
         state (if (seq problems) "invalid" (freshness now-ms (:observed-at-ms usage) max-age-ms))
         show? (= "fresh" state)
         ram (when show? (get-in usage [:ram :total]))
-        rec (recommend models (:kind usage) ram context)]
+        disk-free (when show? (get-in usage [:disk :free]))
+        rec (recommend models (:kind usage) ram context disk-free)]
     {:device (:device usage)
      :state state
      :age-ms (when (and (pos-n? now-ms) (pos-n? (:observed-at-ms usage)) (<= (:observed-at-ms usage) now-ms))
