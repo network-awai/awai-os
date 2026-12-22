@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
-  ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -1270,4 +1270,71 @@ test("stage-target-files allows replacing SYSTEM/product/app/AwaiHome/AwaiHome.a
   }, { runId: "home-prod-bad" });
   assert.equal(valBad.decision, "fail-closed-block");
   assert.ok(valBad.reasons.includes("invalid-param:replacements"), valBad.reasons.join());
+});
+
+test("image-apk-inventory: reads one slot's partitions from an LP super image and records each APK", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "inv-"));
+  const bin = path.join(dir, "bin"); mkdirSync(bin);
+  // A super image: geometry at 4096, metadata at 12288, product_a in two extents, system_ext_b ignored (other slot).
+  execFileSync("python3", ["-I", "-c", `
+import struct, sys
+S = 512
+img = bytearray(4 << 20)
+struct.pack_into("<II32sIII", img, 4096, 0x616c4467, 52, b"", 65536, 2, 4096)
+parts = [(b"product_a", [(2048, 4), (4096, 4)]), (b"system_ext_b", [(6144, 4)])]
+ext, pe = [], []
+for name, es in parts:
+    pe.append(struct.pack("<36sIIII", name, 0, len(ext), len(es), 0))
+    ext += [struct.pack("<QIQI", n, 0, start, 0) for start, n in es]
+tables = b"".join(pe) + b"".join(ext)
+h = 12288
+struct.pack_into("<IHHI", img, h, 0x414c5030, 10, 2, 128)
+struct.pack_into("<III", img, h + 80, 0, len(pe), 52)
+struct.pack_into("<III", img, h + 92, 52 * len(pe), len(ext), 24)
+img[h + 128:h + 128 + len(tables)] = tables
+# product_a bytes: erofs magic at 1024 of the partition (first extent), then a marker in the second extent.
+struct.pack_into("<I", img, 2048 * S + 1024, 0xE0F5E1E2)
+img[4096 * S:4096 * S + 6] = b"SECOND"
+open(sys.argv[1], "wb").write(img)
+`, path.join(dir, "super.raw")]);
+  writeFileSync(path.join(bin, "fsck.erofs"), `#!/usr/bin/env python3
+import os, sys
+dest = [x for x in sys.argv if x.startswith("--extract=")][0].split("=", 1)[1]
+img = open(sys.argv[-1], "rb").read()
+assert len(img) == 4096 and img[2048:2054] == b"SECOND", len(img)
+for mod in ("AwaiStandardMurakumo", "Other"):
+    os.makedirs(os.path.join(dest, "app", mod))
+    open(os.path.join(dest, "app", mod, mod + ".apk"), "wb").write(mod.encode())
+`);
+  writeFileSync(path.join(bin, "aapt2"), `#!/usr/bin/env python3
+import sys
+print("package: name='network.awai.murakumo' versionCode='1001' versionName='1.0.1' platformBuildVersionName=''")
+print("native-code: 'arm64-v8a' 'x86_64'")
+`);
+  writeFileSync(path.join(bin, "apksigner"), `#!/usr/bin/env python3
+print("Signer #1 certificate SHA-256 digest: " + "ab" * 32)
+`);
+  for (const b of ["fsck.erofs", "aapt2", "apksigner"]) chmodSync(path.join(bin, b), 0o755);
+  const base = { image: path.join(dir, "super.raw"), partitions: ["product"], slot: "a", moduleRe: "^AwaiStandard",
+    aapt2: path.join(bin, "aapt2"), fsckErofs: path.join(bin, "fsck.erofs"), apksigner: path.join(bin, "apksigner") };
+  const r = runStep(IMAGE_APK_INVENTORY_STEP, { ...base, out: path.join(dir, "out") });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const apps = r.apps as Array<Record<string, unknown>>;
+  assert.equal(apps.length, 1);
+  assert.deepEqual([apps[0].package, apps[0].versionCode, apps[0].nativeAbis, apps[0].signerSha256, apps[0].path, apps[0].sha256],
+    ["network.awai.murakumo", "1001", ["arm64-v8a", "x86_64"], ["ab".repeat(32)], "/product/app/AwaiStandardMurakumo/AwaiStandardMurakumo.apk", hex("AwaiStandardMurakumo")]);
+  assert.equal(existsSync(path.join(dir, "out/parts")), false);
+  assert.ok(existsSync(path.join(dir, "out/inventory.json")));
+  // Fail closed: the other slot only, a digest mismatch, an existing out directory.
+  assert.match(String(runStep(IMAGE_APK_INVENTORY_STEP, { ...base, partitions: ["system_ext"], out: path.join(dir, "o2") }).error), /not in slot a: system_ext/);
+  assert.equal(runStep(IMAGE_APK_INVENTORY_STEP, { ...base, imageSha256: "0".repeat(64), out: path.join(dir, "o3") }).error, "image digest mismatch");
+  assert.equal(runStep(IMAGE_APK_INVENTORY_STEP, { ...base, out: path.join(dir, "out") }).error, "out directory already exists");
+  // The Action: host paths only.
+  const c = ctx();
+  const ok = { image: "/home/gad/github/workspaces/x/super.raw.zst", out: "/home/gad/github/workspaces/x/inv", aapt2: "/home/gad/github/workspaces/x/aapt2",
+    fsckErofs: "/home/gad/github/workspaces/x/fsck.erofs", apksigner: "/home/gad/github/workspaces/x/apksigner" };
+  assert.equal((await validate(c, "image-apk-inventory", ok)).decision, "allow-execute");
+  for (const bad of [{ image: "/etc/super" }, { partitions: "product;rm" }, { slot: "c" }]) {
+    assert.equal((await validate(c, "image-apk-inventory", { ...ok, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
+  }
 });

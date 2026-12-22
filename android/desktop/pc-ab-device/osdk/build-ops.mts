@@ -1085,6 +1085,139 @@ except (OSError, ValueError, KeyError) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
 
+/**
+ * image-apk-inventory (as gad, read-only on the image): stream a super image (raw or .zst), copy only the named dynamic
+ * partitions of one slot, extract their app/ and priv-app/ trees (erofs or ext4) and record, per APK: path in the image,
+ * SHA-256, signer certificate SHA-256, package, versionCode and native ABIs (AWAI-4094 inclusion tracking). The APKs are
+ * kept under out/apks for later VM checks; the partition images are removed.
+ */
+export const IMAGE_APK_INVENTORY_STEP = PRELUDE_PY + String.raw`
+import struct
+LP_GEOMETRY_MAGIC, LP_HEADER_MAGIC = 0x616c4467, 0x414c5030
+def read_prefix(stream, n):
+    buf = b""
+    while len(buf) < n:
+        chunk = stream.read(n - len(buf))
+        if not chunk:
+            break
+        buf += chunk
+    return buf
+def lp_partitions(head, slot):
+    # Primary geometry at 4096 and primary metadata slot 0 after the two geometry copies (liblp format).
+    magic, _size, _ck, max_size, slots, _bs = struct.unpack_from("<II32sIII", head, 4096)
+    if magic != LP_GEOMETRY_MAGIC:
+        raise ValueError("not a super image (no LP geometry)")
+    off = 4096 + 4096 * 2
+    if struct.unpack_from("<I", head, off)[0] != LP_HEADER_MAGIC:
+        raise ValueError("no LP metadata header")
+    header_size = struct.unpack_from("<I", head, off + 8)[0]
+    tables = off + header_size
+    p_off, p_n, p_sz = struct.unpack_from("<III", head, off + 80)
+    e_off, e_n, e_sz = struct.unpack_from("<III", head, off + 92)
+    extents = [struct.unpack_from("<QIQI", head, tables + e_off + i * e_sz) for i in range(e_n)]
+    parts = {}
+    for i in range(p_n):
+        name, _attr, first, num, _grp = struct.unpack_from("<36sIIII", head, tables + p_off + i * p_sz)
+        name = name.rstrip(b"\0").decode()
+        parts[name] = [(extents[j][2] * 512, extents[j][0] * 512) for j in range(first, first + num) if extents[j][1] == 0]
+    return {n[: -len("_" + slot)]: v for n, v in parts.items() if n.endswith("_" + slot) and v}
+def copy_extents(stream, consumed, wanted, dest_dir):
+    # wanted: name -> [(offset, length)], copied from one forward pass over the stream.
+    jobs = sorted((o, l, n, i) for n, ex in wanted.items() for i, (o, l) in enumerate(ex))
+    files = {n: open(os.path.join(dest_dir, n + ".img"), "wb") for n in wanted}
+    pos = consumed
+    for o, l, n, _ in jobs:
+        if o < pos:
+            raise ValueError("overlapping or out-of-order extents")
+        while pos < o:
+            skip = stream.read(min(1 << 22, o - pos))
+            if not skip:
+                raise ValueError("image ends before partition " + n)
+            pos += len(skip)
+        left = l
+        while left:
+            chunk = stream.read(min(1 << 22, left))
+            if not chunk:
+                raise ValueError("image ends inside partition " + n)
+            files[n].write(chunk); left -= len(chunk); pos += len(chunk)
+    for f in files.values():
+        f.close()
+def extract_tree(img, dest, tools):
+    with open(img, "rb") as f:
+        f.seek(1024); erofs = struct.unpack("<I", f.read(4))[0] == 0xE0F5E1E2
+        f.seek(1080); ext4 = struct.unpack("<H", f.read(2))[0] == 0xEF53
+    os.makedirs(dest)
+    if erofs:
+        p = subprocess.run([tools["fsckErofs"], "--extract=" + dest, "--no-preserve", img], capture_output=True, text=True, timeout=1800)
+    elif ext4:
+        p = subprocess.run(["debugfs", "-R", "rdump / " + dest, img], capture_output=True, text=True, timeout=1800)
+    else:
+        raise ValueError("unknown filesystem in " + os.path.basename(img))
+    if p.returncode != 0:
+        raise RuntimeError("extract failed for %s: %s" % (os.path.basename(img), p.stderr[-400:]))
+    return "erofs" if erofs else "ext4"
+def apk_facts(apk, tools):
+    out = {"sha256": sha256_file(apk), "bytes": os.path.getsize(apk)}
+    b = subprocess.run([tools["aapt2"], "dump", "badging", apk], capture_output=True, text=True, timeout=300).stdout
+    m = re.search(r"^package: name='([^']+)' versionCode='([^']*)' versionName='([^']*)'", b, re.M)
+    if m:
+        out["package"], out["versionCode"], out["versionName"] = m.group(1), m.group(2), m.group(3)
+    n = re.search(r"^native-code: (.*)$", b, re.M)
+    out["nativeAbis"] = re.findall(r"'([^']+)'", n.group(1)) if n else []
+    out["debuggable"] = bool(re.search(r"^application-debuggable", b, re.M))
+    v = subprocess.run([tools["apksigner"], "verify", "--print-certs", apk], capture_output=True, text=True, timeout=300)
+    out["signatureVerified"] = v.returncode == 0
+    out["signerSha256"] = sorted(set(re.findall(r"certificate SHA-256 digest: ([0-9a-f]{64})", v.stdout)))
+    return out
+try:
+    image = host_path(a["image"], "image")
+    out_dir = host_path(a["out"], "out")
+    tools = {k: host_path(a[k], k) for k in ("aapt2", "fsckErofs", "apksigner")}
+    if os.path.exists(out_dir):
+        raise ValueError("out directory already exists")
+    slot = a.get("slot", "a")
+    names = [n for n in a["partitions"] if re.fullmatch(r"[a-z_]{1,32}", n)]
+    if not names or len(names) != len(a["partitions"]):
+        raise ValueError("invalid partitions")
+    module = re.compile(a.get("moduleRe") or ".*")
+    os.makedirs(os.path.join(out_dir, "parts"))
+    expected = a.get("imageSha256")
+    if expected and sha256_file(image) != expected:
+        raise ValueError("image digest mismatch")
+    proc = subprocess.Popen(["zstd", "-dc", image], stdout=subprocess.PIPE) if image.endswith(".zst") else None
+    stream = proc.stdout if proc else open(image, "rb")
+    head = read_prefix(stream, 1 << 20)
+    parts = lp_partitions(head, slot)
+    missing = [n for n in names if n not in parts]
+    if missing:
+        raise ValueError("partitions not in slot %s: %s" % (slot, ",".join(missing)))
+    copy_extents(stream, len(head), {n: parts[n] for n in names}, os.path.join(out_dir, "parts"))
+    stream.close()
+    if proc:
+        proc.kill(); proc.wait()
+    apps, fs = [], {}
+    for n in names:
+        img = os.path.join(out_dir, "parts", n + ".img")
+        tree = os.path.join(out_dir, "parts", n)
+        fs[n] = extract_tree(img, tree, tools)
+        os.remove(img)
+        for apk in sorted(glob.glob(os.path.join(tree, "**", "*.apk"), recursive=True)):
+            rel = os.path.relpath(apk, tree)
+            top = rel.split("/")
+            if top[0] not in ("app", "priv-app") or len(top) < 3 or not module.search(top[1]):
+                continue
+            dest = os.path.join(out_dir, "apks", n, top[1] + ".apk")
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            shutil.copyfile(apk, dest)
+            apps.append(dict(apk_facts(dest, tools), partition=n, path="/" + n + "/" + rel, copy=dest))
+    shutil.rmtree(os.path.join(out_dir, "parts"), ignore_errors=True)
+    out = {"ok": True, "slot": slot, "filesystems": fs, "apps": apps, "count": len(apps)}
+    json.dump(out, open(os.path.join(out_dir, "inventory.json"), "w"), indent=1)
+except (OSError, ValueError, KeyError, RuntimeError, struct.error, subprocess.TimeoutExpired) as exc:
+    out = {"ok": False, "error": str(exc)[-2000:]}
+finish(out)
+`;
+
 /** The Cuttlefish settings of the UI decision (AWAI-4413, emulators.mts use --role ui). */
 export const CUTTLEFISH_FLAGS = [
   "--daemon", "--report_anonymous_usage_stats=n", "--vm_manager=crosvm", "--enable_sandbox=false",
@@ -1434,7 +1567,7 @@ export const INSTALLER_PAYLOAD = [
 ].map((f) => `android/desktop/pc-ab-device/installer/${f}`).concat("android/desktop/pc-ab-device/awai-pc-install.py");
 
 export const BUILD_HOST_PROGRAMS = {
-  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
+  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, IMAGE_APK_INVENTORY_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
 };
 
 // ---------------------------------------------------------------------------------------------- the Actions
@@ -1646,6 +1779,23 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
         runtimeRoot: p.runtimeRoot, flags: [...CUTTLEFISH_FLAGS] }),
     },
     replaces: ["the gad `cycle` / `stop` scratch scripts of AWAI-4413"],
+  },
+  "image-apk-inventory": {
+    effect: "read-only", stage: "image",
+    params: {
+      image: host("super image of the candidate (raw or .zst)"), imageSha256: digest("expected SHA-256 of the image file", false),
+      out: host("new directory for inventory.json and the copied APKs"),
+      partitions: { re: /^[a-z_]{1,32}(?:,[a-z_]{1,32}){0,3}$/, default: "product,system_ext", doc: "dynamic partitions to read" },
+      slot: { re: /^[ab]$/, default: "a" },
+      moduleRe: { re: /^[A-Za-z0-9_|^$.*()-]{1,120}$/, default: ".*", doc: "module directory names to record (regex)" },
+      aapt2: host("aapt2 binary"), fsckErofs: host("fsck.erofs binary"), apksigner: host("apksigner wrapper"),
+    },
+    impl: {
+      kind: "hosted", step: IMAGE_APK_INVENTORY_STEP, user: "gad", timeoutMs: 3600_000,
+      input: (p) => ({ image: p.image, imageSha256: p.imageSha256, out: p.out, partitions: split(p.partitions), slot: p.slot, moduleRe: p.moduleRe,
+        aapt2: p.aapt2, fsckErofs: p.fsckErofs, apksigner: p.apksigner }),
+    },
+    replaces: ["lpunpack + mount/unzip + apksigner/aapt2 typed by hand to list the APKs in a candidate image (AWAI-4094)"],
   },
   "cuttlefish-launcher-qa": {
     effect: "read-only", stage: "boot-check",
