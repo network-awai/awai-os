@@ -34,7 +34,15 @@ export const NAV_KEYS = [
   "Backspace", "ShiftLeft", "MetaLeft", "PageDown", "PageUp", "Home", "End",
 ] as const;
 
-export type Procedure = { id: string; purpose: string; keys: readonly string[]; texts: readonly string[] };
+export const COMET_CLICK_TARGETS: Record<string, { x: number; y: number; purpose: string }> = {
+  "upper-left-console": {
+    x: 0.25,
+    y: 0.25,
+    purpose: "focus the upper-left Administrator cmd.exe window spawned unfocused by Shift+F10 on Windows 11 24H2 OOBE",
+  },
+};
+
+export type Procedure = { id: string; purpose: string; keys: readonly string[]; texts: readonly string[]; clickTargets?: readonly string[] };
 /** Named procedures and what each may send. A key or text outside its procedure fails validation. */
 export const COMET_PROCEDURES: Record<string, Procedure> = {
   "unlock-device": {
@@ -73,8 +81,13 @@ export const COMET_PROCEDURES: Record<string, Procedure> = {
       "ShiftLeft+F10", "AltLeft+F4", "AltLeft+Tab", "AltLeft+Escape", "ControlLeft+AltLeft+Delete",
     ],
     texts: ["shutdown /r /fw /t 0", "shutdown /r /t 0", "shutdown /r /t 6"],
+    clickTargets: ["upper-left-console"],
   },
 };
+
+export function clickTargetAllowed(procedure: string, target: string): boolean {
+  return Boolean(COMET_PROCEDURES[procedure]?.clickTargets?.includes(target) && COMET_CLICK_TARGETS[target]);
+}
 
 export function keyAllowed(procedure: string, key: string): boolean {
   return Boolean(COMET_PROCEDURES[procedure]?.keys.includes(key));
@@ -90,6 +103,7 @@ export type CometBackend = {
   snapshot(file: string): string;
   key(key: string): void;
   type(text: string): void;
+  click?(x: number, y: number): void;
 };
 
 const CREDENTIAL_SHAPED = /passw(or)?d\s*[:=]|KVM_PILOT_PASSWD|X-KVMD-Passwd|Authorization:/i;
@@ -198,5 +212,8 @@ export const launcherBackend: CometBackend = {
   },
   type(text) {
     launch(["type", text, "--yes", "--skip-healthcheck"]);
+  },
+  click(x, y) {
+    launch(["click", "left", "--at", String(x), String(y), "--space", "percent", "--yes", "--skip-healthcheck"]);
   },
 };

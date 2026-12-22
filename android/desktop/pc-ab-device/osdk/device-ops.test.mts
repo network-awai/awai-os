@@ -2201,4 +2201,26 @@ test("Comet bios-secure-boot-setup procedure allowlists BIOS keys and fixed shut
   assert.ok(validateAction("comet-key", "bs-bad-k", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "bios-secure-boot-setup", keys: "KeyA", cometTarget: DEVICE }).reasons.includes("key-not-allowed:KeyA"));
   assert.ok(validateAction("comet-type", "bs-bad-t1", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "bios-secure-boot-setup", text: "cmd", cometTarget: DEVICE }).reasons.includes("text-not-allowed"));
   assert.ok(validateAction("comet-type", "bs-bad-t2", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "bios-secure-boot-setup", text: "settings", cometTarget: DEVICE }).reasons.includes("text-not-allowed"));
+  assert.equal(validateAction("comet-click", "bsc-ok", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "bios-secure-boot-setup", clickTarget: "upper-left-console", cometTarget: DEVICE }).decision, "allow-validate-only");
+  assert.ok(validateAction("comet-click", "bsc-bad-t", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "bios-secure-boot-setup", clickTarget: "center", cometTarget: DEVICE }).reasons.includes("click-target-not-allowed:center"));
+  assert.ok(validateAction("comet-click", "bsc-bad-p", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "inspect-screen", clickTarget: "upper-left-console", cometTarget: DEVICE }).reasons.includes("click-target-not-allowed:upper-left-console"));
+  assert.ok(validateAction("comet-click", "bsc-bad-dev", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "bios-secure-boot-setup", clickTarget: "upper-left-console", cometTarget: "other-pc" }).reasons.includes(`comet-target-mismatch:${DEVICE}`));
+});
+
+test("comet-click dispatches allowlisted named target coordinates through CometBackend.click", async () => {
+  const w = await setup({ "comet-hid": "confirmed" });
+  const clicks: Array<[number, number]> = [];
+  const fakeClickComet = {
+    info: () => ({ reachable: true, hidOnline: true, keyboardOnline: true, atxEnabled: false, detail: "ok" }),
+    snapshot: () => "a".repeat(64),
+    key: () => { throw new Error("unexpected key"); },
+    type: () => { throw new Error("unexpected type"); },
+    click: (x: number, y: number) => { clicks.push([x, y]); },
+  };
+  const ctx = { writer: w, runner: pxeRunner([]), port: port([]), comet: fakeClickComet, sleep: () => {}, now: () => at(2) };
+  const v = await validate(ctx, "comet-click", DEVICE, { runId: "click-1", params: { procedure: "bios-secure-boot-setup", clickTarget: "upper-left-console", cometTarget: DEVICE } });
+  assert.equal(v.decision, "allow-validate-only");
+  const r = await execute(ctx, v.runId, v.receipt, "owner-approval-test");
+  assert.equal(r.state, "done");
+  assert.deepEqual(clicks, [[0.25, 0.25]]);
 });

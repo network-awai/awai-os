@@ -33,6 +33,7 @@ export const DEVICE_ACTION_NAMES = [
   "comet-wake",
   "comet-key",
   "comet-type",
+  "comet-click",
   "adb-key",
   "adb-type",
   "unlock-device",
