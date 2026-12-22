@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
-  ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -1270,4 +1270,143 @@ test("stage-target-files allows replacing SYSTEM/product/app/AwaiHome/AwaiHome.a
   }, { runId: "home-prod-bad" });
   assert.equal(valBad.decision, "fail-closed-block");
   assert.ok(valBad.reasons.includes("invalid-param:replacements"), valBad.reasons.join());
+});
+
+test("cuttlefish-manimani-ipc-qa: inventory digests, Murakumo first, deny/back/approve, shell refused, AOSP test key re-sign", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cfmm-"));
+  const host = path.join(dir, "host");
+  mkdirSync(path.join(host, "bin"), { recursive: true });
+  const log = path.join(dir, "adb.log");
+  writeFileSync(path.join(host, "bin/launch_cvd"), "#!/usr/bin/env python3\n");
+  writeFileSync(path.join(host, "bin/stop_cvd"), "#!/usr/bin/env python3\n");
+  const ui = '<?xml version="1.0"?><hierarchy><node text="" content-desc="メッセージ" bounds="[100,900][700,960]"/>' +
+    '<node text="" content-desc="送信" bounds="[720,900][780,960]"/><node text="営 からの生成" bounds="[600,300][1300,360]"/>' +
+    '<node text="キャンセル" bounds="[900,700][1000,760]"/><node text="生成する" bounds="[1100,700][1300,760]"/></hierarchy>';
+  writeFileSync(path.join(host, "bin/adb"), `#!/usr/bin/env python3
+import os, sys
+args = sys.argv[1:]
+open(${JSON.stringify(log)}, "a").write(os.environ.get("ANDROID_ADB_SERVER_PORT", "") + " " + " ".join(args) + "\\n")
+if args[:1] == ["-s"]: args = args[2:]
+if args[:1] == ["exec-out"]: sys.stdout.buffer.write(b"\\x89PNG fake"); sys.exit(0)
+if args[:1] == ["install"]: print("Success"); sys.exit(0)
+if args[:1] != ["shell"]: sys.exit(0)
+c = args[1]
+if c.startswith("am start") or c.startswith("content call"): print("java.lang.SecurityException: Permission Denial"); sys.exit(0)
+if c.startswith("dumpsys package network.itonami.app | grep -A40"): print("    android.permission.INTERNET"); sys.exit(0)
+if c.startswith("dumpsys package network.itonami.app"): print("      network.awai.permission.LOCAL_INFERENCE: granted=true"); sys.exit(0)
+if c == "id -u": print("2000"); sys.exit(0)
+out = {"getprop sys.boot_completed": "1", "cat /data/local/tmp/awai-qa.xml": ${JSON.stringify(ui)}}.get(c, "")
+print(out)
+`);
+  const signer = path.join(dir, "apksigner");
+  writeFileSync(signer, `#!/usr/bin/env python3
+import sys
+a = sys.argv[1:]
+if a[0] == "sign": open(a[a.index("--out") + 1], "w").write("resigned"); sys.exit(0)
+print("Signer #1 certificate SHA-256 digest: " + "c8" * 32)
+`);
+  for (const b of ["bin/launch_cvd", "bin/stop_cvd", "bin/adb"]) chmodSync(path.join(host, b), 0o755);
+  chmodSync(signer, 0o755);
+  const apks = path.join(dir, "apks"); mkdirSync(apks);
+  for (const m of ["AwaiStandardMurakumo", "AwaiStandardItonami", "AwaiHome"]) writeFileSync(path.join(apks, m + ".apk"), m);
+  const shm = path.join(dir, "shm"); mkdirSync(shm);
+  const net = fakeTaps(path.join(dir, "net"), 7);
+  const sha = { murakumo: hex("AwaiStandardMurakumo"), itonami: hex("AwaiStandardItonami"), home: hex("AwaiHome") };
+  const base = { hostPackage: host, images: dir, runTag: "m1", timeoutSec: 30, shmRoot: shm, baseInstanceNum: "7", flags: [], netRoot: net,
+    apks, apkSha256: sha, testKeyDir: dir, apksigner: signer, setupRestart: false };
+  // An APK that is not the inventoried one stops the run before anything is installed.
+  const bad = runStep(CUTTLEFISH_MANIMANI_IPC_QA_STEP, { ...base, evidence: path.join(dir, "ev0"), apkSha256: { ...sha, itonami: hex("other") } });
+  assert.equal(bad.error, "AwaiStandardItonami.apk does not match its inventory digest");
+  assert.equal(bad.runtimeRemoved, true);
+  assert.doesNotMatch(readFileSync(log, "utf8"), / install /);
+  const r = runStep(CUTTLEFISH_MANIMANI_IPC_QA_STEP, { ...base, runTag: "m2", evidence: path.join(dir, "ev") });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const phases = r.phases as Array<Record<string, unknown>>;
+  assert.deepEqual(phases.map((x) => [x.phase, x.confirmation]), [["10-deny", true], ["11-back", true], ["12-approve", true], ["20-resigned", true]]);
+  const checks = r.checks as Record<string, Record<string, unknown>>;
+  assert.equal(checks.resignedSigner as unknown, "c8".repeat(32));
+  assert.equal(checks.verdicts.sameSignerConfirmation, true);
+  assert.equal(checks.verdicts.shellRefused, true);
+  assert.deepEqual(checks.internetRequested, { itonami: true, murakumo: false });
+  assert.equal(checks.verdicts.resignedNoConfirmation, false);
+  const calls = readFileSync(log, "utf8").split("\n").filter((l) => l.startsWith("15007 "));
+  const installs = calls.filter((l) => / install /.test(l)).map((l) => path.basename(l.split(" ").pop() as string));
+  assert.deepEqual(installs, ["AwaiStandardMurakumo.apk", "AwaiStandardItonami.apk", "AwaiHome.apk", "itonami-aosp-testkey.apk"]);
+  const uninstall = calls.findIndex((l) => / uninstall network\.itonami\.app/.test(l));
+  assert.ok(uninstall > 0 && uninstall < calls.findIndex((l) => /itonami-aosp-testkey\.apk/.test(l)));
+  assert.ok(calls.some((l) => /shell input tap 1200 730/.test(l)), "生成する tapped");
+  assert.ok(calls.some((l) => /shell input tap 950 730/.test(l)), "キャンセル tapped");
+  assert.ok(calls.some((l) => /shell input keyevent KEYCODE_BACK/.test(l)));
+  assert.ok(calls.some((l) => /shell input text hello$/.test(l)));
+  assert.ok(!calls.some((l) => / reboot$/.test(l)), "no setup restart");
+  const unroot = calls.findIndex((l) => / unroot$/.test(l));
+  assert.ok(unroot > 0 && unroot < calls.findIndex((l) => /shell am start -W -n network\.awai\.murakumo/.test(l)));
+  assert.equal(r.runtimeRemoved, true);
+});
+
+test("image-apk-inventory: reads one slot's partitions from an LP super image and records each APK", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "inv-"));
+  const bin = path.join(dir, "bin"); mkdirSync(bin);
+  // A super image: geometry at 4096, metadata at 12288, product_a in two extents, system_ext_b ignored (other slot).
+  execFileSync("python3", ["-I", "-c", `
+import struct, sys
+S = 512
+img = bytearray(4 << 20)
+struct.pack_into("<II32sIII", img, 4096, 0x616c4467, 52, b"", 65536, 2, 4096)
+parts = [(b"product_a", [(2048, 4), (4096, 4)]), (b"system_ext_b", [(6144, 4)])]
+ext, pe = [], []
+for name, es in parts:
+    pe.append(struct.pack("<36sIIII", name, 0, len(ext), len(es), 0))
+    ext += [struct.pack("<QIQI", n, 0, start, 0) for start, n in es]
+tables = b"".join(pe) + b"".join(ext)
+h = 12288
+struct.pack_into("<IHHI", img, h, 0x414c5030, 10, 2, 128)
+struct.pack_into("<III", img, h + 80, 0, len(pe), 52)
+struct.pack_into("<III", img, h + 92, 52 * len(pe), len(ext), 24)
+img[h + 128:h + 128 + len(tables)] = tables
+# product_a bytes: erofs magic at 1024 of the partition (first extent), then a marker in the second extent.
+struct.pack_into("<I", img, 2048 * S + 1024, 0xE0F5E1E2)
+img[4096 * S:4096 * S + 6] = b"SECOND"
+open(sys.argv[1], "wb").write(img)
+`, path.join(dir, "super.raw")]);
+  writeFileSync(path.join(bin, "fsck.erofs"), `#!/usr/bin/env python3
+import os, sys
+dest = [x for x in sys.argv if x.startswith("--extract=")][0].split("=", 1)[1]
+img = open(sys.argv[-1], "rb").read()
+assert len(img) == 4096 and img[2048:2054] == b"SECOND", len(img)
+for mod in ("AwaiStandardMurakumo", "Other"):
+    os.makedirs(os.path.join(dest, "app", mod))
+    open(os.path.join(dest, "app", mod, mod + ".apk"), "wb").write(mod.encode())
+`);
+  writeFileSync(path.join(bin, "aapt2"), `#!/usr/bin/env python3
+import sys
+print("package: name='network.awai.murakumo' versionCode='1001' versionName='1.0.1' platformBuildVersionName=''")
+print("native-code: 'arm64-v8a' 'x86_64'")
+`);
+  writeFileSync(path.join(bin, "apksigner"), `#!/usr/bin/env python3
+print("Signer #1 certificate SHA-256 digest: " + "ab" * 32)
+`);
+  for (const b of ["fsck.erofs", "aapt2", "apksigner"]) chmodSync(path.join(bin, b), 0o755);
+  const base = { image: path.join(dir, "super.raw"), partitions: ["product"], slot: "a", moduleRe: "^AwaiStandard",
+    aapt2: path.join(bin, "aapt2"), fsckErofs: path.join(bin, "fsck.erofs"), apksigner: path.join(bin, "apksigner") };
+  const r = runStep(IMAGE_APK_INVENTORY_STEP, { ...base, out: path.join(dir, "out") });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const apps = r.apps as Array<Record<string, unknown>>;
+  assert.equal(apps.length, 1);
+  assert.deepEqual([apps[0].package, apps[0].versionCode, apps[0].nativeAbis, apps[0].signerSha256, apps[0].path, apps[0].sha256],
+    ["network.awai.murakumo", "1001", ["arm64-v8a", "x86_64"], ["ab".repeat(32)], "/product/app/AwaiStandardMurakumo/AwaiStandardMurakumo.apk", hex("AwaiStandardMurakumo")]);
+  assert.equal(existsSync(path.join(dir, "out/parts")), false);
+  assert.ok(existsSync(path.join(dir, "out/inventory.json")));
+  // Fail closed: the other slot only, a digest mismatch, an existing out directory.
+  assert.match(String(runStep(IMAGE_APK_INVENTORY_STEP, { ...base, partitions: ["system_ext"], out: path.join(dir, "o2") }).error), /not in slot a: system_ext \(slot has product\)/);
+  assert.equal(runStep(IMAGE_APK_INVENTORY_STEP, { ...base, imageSha256: "0".repeat(64), out: path.join(dir, "o3") }).error, "image digest mismatch");
+  assert.equal(runStep(IMAGE_APK_INVENTORY_STEP, { ...base, out: path.join(dir, "out") }).error, "out directory already exists");
+  // The Action: host paths only.
+  const c = ctx();
+  const ok = { image: "/home/gad/github/workspaces/x/super.raw.zst", out: "/home/gad/github/workspaces/x/inv", aapt2: "/home/gad/github/workspaces/x/aapt2",
+    fsckErofs: "/home/gad/github/workspaces/x/fsck.erofs", apksigner: "/home/gad/github/workspaces/x/apksigner" };
+  assert.equal((await validate(c, "image-apk-inventory", ok)).decision, "allow-execute");
+  for (const bad of [{ image: "/etc/super" }, { partitions: "product;rm" }, { slot: "c" }]) {
+    assert.equal((await validate(c, "image-apk-inventory", { ...ok, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
+  }
 });

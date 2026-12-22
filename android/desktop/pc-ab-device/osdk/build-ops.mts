@@ -1085,6 +1085,144 @@ except (OSError, ValueError, KeyError) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
 
+/**
+ * image-apk-inventory (as gad, read-only on the image): stream a super image (raw or .zst), copy only the named dynamic
+ * partitions of one slot, extract their app/ and priv-app/ trees (erofs or ext4) and record, per APK: path in the image,
+ * SHA-256, signer certificate SHA-256, package, versionCode and native ABIs (AWAI-4094 inclusion tracking). The APKs are
+ * kept under out/apks for later VM checks; the partition images are removed.
+ */
+export const IMAGE_APK_INVENTORY_STEP = PRELUDE_PY + String.raw`
+import struct
+LP_GEOMETRY_MAGIC, LP_HEADER_MAGIC = 0x616c4467, 0x414c5030
+def read_prefix(stream, n):
+    buf = b""
+    while len(buf) < n:
+        chunk = stream.read(n - len(buf))
+        if not chunk:
+            break
+        buf += chunk
+    return buf
+def lp_partitions(head, slot):
+    # Primary geometry at 4096 and primary metadata slot 0 after the two geometry copies (liblp format).
+    magic, _size, _ck, max_size, slots, _bs = struct.unpack_from("<II32sIII", head, 4096)
+    if magic != LP_GEOMETRY_MAGIC:
+        raise ValueError("not a super image (no LP geometry)")
+    off = 4096 + 4096 * 2
+    if struct.unpack_from("<I", head, off)[0] != LP_HEADER_MAGIC:
+        raise ValueError("no LP metadata header")
+    header_size = struct.unpack_from("<I", head, off + 8)[0]
+    tables = off + header_size
+    p_off, p_n, p_sz = struct.unpack_from("<III", head, off + 80)
+    e_off, e_n, e_sz = struct.unpack_from("<III", head, off + 92)
+    extents = [struct.unpack_from("<QIQI", head, tables + e_off + i * e_sz) for i in range(e_n)]
+    parts = {}
+    for i in range(p_n):
+        name, _attr, first, num, _grp = struct.unpack_from("<36sIIII", head, tables + p_off + i * p_sz)
+        name = name.rstrip(b"\0").decode()
+        parts[name] = [(extents[j][2] * 512, extents[j][0] * 512) for j in range(first, first + num) if extents[j][1] == 0]
+    return {n[: -len("_" + slot)]: v for n, v in parts.items() if n.endswith("_" + slot) and v}
+def copy_extents(stream, consumed, wanted, dest_dir):
+    # wanted: name -> [(offset, length)], copied from one forward pass over the stream.
+    jobs = sorted((o, l, n, i) for n, ex in wanted.items() for i, (o, l) in enumerate(ex))
+    files = {n: open(os.path.join(dest_dir, n + ".img"), "wb") for n in wanted}
+    pos = consumed
+    for o, l, n, _ in jobs:
+        if o < pos:
+            raise ValueError("overlapping or out-of-order extents")
+        while pos < o:
+            skip = stream.read(min(1 << 22, o - pos))
+            if not skip:
+                raise ValueError("image ends before partition " + n)
+            pos += len(skip)
+        left = l
+        while left:
+            chunk = stream.read(min(1 << 22, left))
+            if not chunk:
+                raise ValueError("image ends inside partition " + n)
+            files[n].write(chunk); left -= len(chunk); pos += len(chunk)
+    for f in files.values():
+        f.close()
+def extract_tree(img, dest, tools):
+    with open(img, "rb") as f:
+        f.seek(1024); erofs = struct.unpack("<I", f.read(4))[0] == 0xE0F5E1E2
+        f.seek(1080); ext4 = struct.unpack("<H", f.read(2))[0] == 0xEF53
+    os.makedirs(dest)
+    if erofs:
+        p = subprocess.run([tools["fsckErofs"], "--extract=" + dest, "--no-preserve", img], capture_output=True, text=True, timeout=1800)
+    elif ext4:
+        p = subprocess.run(["debugfs", "-R", "rdump / " + dest, img], capture_output=True, text=True, timeout=1800)
+    else:
+        raise ValueError("unknown filesystem in " + os.path.basename(img))
+    if p.returncode != 0:
+        raise RuntimeError("extract failed for %s: %s" % (os.path.basename(img), p.stderr[-400:]))
+    return "erofs" if erofs else "ext4"
+def apk_facts(apk, tools):
+    out = {"sha256": sha256_file(apk), "bytes": os.path.getsize(apk)}
+    b = subprocess.run([tools["aapt2"], "dump", "badging", apk], capture_output=True, text=True, timeout=300).stdout
+    m = re.search(r"^package: name='([^']+)' versionCode='([^']*)' versionName='([^']*)'", b, re.M)
+    if m:
+        out["package"], out["versionCode"], out["versionName"] = m.group(1), m.group(2), m.group(3)
+    n = re.search(r"^native-code: (.*)$", b, re.M)
+    out["nativeAbis"] = re.findall(r"'([^']+)'", n.group(1)) if n else []
+    out["debuggable"] = bool(re.search(r"^application-debuggable", b, re.M))
+    v = subprocess.run([tools["apksigner"], "verify", "--print-certs", apk], capture_output=True, text=True, timeout=300)
+    out["signatureVerified"] = v.returncode == 0
+    out["signerSha256"] = sorted(set(re.findall(r"certificate SHA-256 digest: ([0-9a-f]{64})", v.stdout)))
+    return out
+try:
+    image = host_path(a["image"], "image")
+    out_dir = host_path(a["out"], "out")
+    tools = {k: host_path(a[k], k) for k in ("aapt2", "fsckErofs", "apksigner")}
+    if os.path.exists(out_dir):
+        raise ValueError("out directory already exists")
+    slot = a.get("slot", "a")
+    names = [n for n in a["partitions"] if re.fullmatch(r"[a-z_]{1,32}", n)]
+    if not names or len(names) != len(a["partitions"]):
+        raise ValueError("invalid partitions")
+    module = re.compile(a.get("moduleRe") or ".*")
+    os.makedirs(os.path.join(out_dir, "parts"))
+    expected = a.get("imageSha256")
+    if expected and sha256_file(image) != expected:
+        raise ValueError("image digest mismatch")
+    proc = subprocess.Popen(["zstd", "-dc", image], stdout=subprocess.PIPE) if image.endswith(".zst") else None
+    stream = proc.stdout if proc else open(image, "rb")
+    head = read_prefix(stream, 1 << 20)
+    parts = lp_partitions(head, slot)
+    missing = [n for n in names if n not in parts]
+    if missing:
+        raise ValueError("partitions not in slot %s: %s (slot has %s)" % (slot, ",".join(missing), ",".join(sorted(parts)) or "none"))
+    copy_extents(stream, len(head), {n: parts[n] for n in names}, os.path.join(out_dir, "parts"))
+    stream.close()
+    if proc:
+        proc.kill(); proc.wait()
+    apps, fs = [], {}
+    for n in names:
+        img = os.path.join(out_dir, "parts", n + ".img")
+        tree = os.path.join(out_dir, "parts", n)
+        fs[n] = extract_tree(img, tree, tools)
+        os.remove(img)
+        for apk in sorted(glob.glob(os.path.join(tree, "**", "*.apk"), recursive=True)):
+            rel = os.path.relpath(apk, tree)
+            top = rel.split("/")
+            # A system partition may carry product/ and system_ext/ inside it (system/product/app/...).
+            while top and top[0] in ("system", "product", "system_ext") and len(top) > 3:
+                top = top[1:]
+            if top[0] not in ("app", "priv-app") or len(top) < 3 or not module.search(top[1]):
+                continue
+            dest = os.path.join(out_dir, "apks", n, top[1] + ".apk")
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            shutil.copyfile(apk, dest)
+            # system-as-root: the system partition's tree is the device root (system/product/app/... -> /system/product/app/...).
+            device_path = "/" + rel if n == "system" and rel.startswith("system/") else "/" + n + "/" + rel
+            apps.append(dict(apk_facts(dest, tools), partition=n, path=device_path, copy=dest))
+    shutil.rmtree(os.path.join(out_dir, "parts"), ignore_errors=True)
+    out = {"ok": True, "slot": slot, "filesystems": fs, "apps": apps, "count": len(apps)}
+    json.dump(out, open(os.path.join(out_dir, "inventory.json"), "w"), indent=1)
+except (OSError, ValueError, KeyError, RuntimeError, struct.error, subprocess.TimeoutExpired) as exc:
+    out = {"ok": False, "error": str(exc)[-2000:]}
+finish(out)
+`;
+
 /** The Cuttlefish settings of the UI decision (AWAI-4413, emulators.mts use --role ui). */
 export const CUTTLEFISH_FLAGS = [
   "--daemon", "--report_anonymous_usage_stats=n", "--vm_manager=crosvm", "--enable_sandbox=false",
@@ -1163,15 +1301,8 @@ out["runtimeRemoved"] = not run or not os.path.exists(run)
 finish(out)
 `;
 
-/**
- * cuttlefish-launcher-qa (as gad, cvd groups; AWAI-4244): one launch_cvd of a development Cuttlefish image in a fresh
- * runtime directory, then a fixed adb sequence over a private adb server (never another session's): sys.boot_completed
- * is required; the launcher APK is pulled and hashed; three-button navigation and desktop windowing are turned on and
- * the device restarts; then HOME, Recents, a standard app launch, the Awai Launcher rail, a launch from the rail and the
- * return through Recents are captured as screenshots and window dumps in the evidence directory. Device shell commands
- * are fixed strings in this step; no parameter reaches the device. Stops the device and removes the runtime at the end.
- */
-export const CUTTLEFISH_LAUNCHER_QA_STEP = PRELUDE_PY + String.raw`
+/** Shared start of the Cuttlefish QA steps: checks, launch, boot, the setup restart; the scenario follows inside the try. */
+const CF_QA_HEAD = PRELUDE_PY + String.raw`
 import xml.etree.ElementTree as ET
 RAIL_TITLE = "Awai Launcher taskbar"
 SETUP = (
@@ -1215,8 +1346,8 @@ def capture(name, settle=3):
     open(os.path.join(ev, name + ".windows.txt"), "w").write(windows)
     steps.append(step)
     return step
-def rail_node(label):
-    # The rail is a non-focusable panel; ask uiautomator for every window and find the label inside the rail frame.
+def nodes(label):
+    # Every window, as uiautomator sees it; the dump is kept as evidence.
     sh("uiautomator dump --windows /data/local/tmp/awai-qa.xml", timeout=60)
     xml = sh("cat /data/local/tmp/awai-qa.xml")
     open(os.path.join(ev, "ui-" + label + ".xml"), "w").write(xml)
@@ -1224,14 +1355,27 @@ def rail_node(label):
         root = ET.fromstring(xml[xml.find("<"):]) if "<" in xml else None
     except ET.ParseError:
         root = None
-    for n in (root.iter("node") if root is not None else []):
-        # Rail app entries are icons: the label is the content description.
-        if label in (n.get("text"), n.get("content-desc")):
-            m = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds", ""))
-            if m and int(m.group(3)) <= 640:
-                x1, y1, x2, y2 = map(int, m.groups())
-                return (x1 + x2) // 2, (y1 + y2) // 2
+    return list(root.iter("node")) if root is not None else []
+def center(n):
+    m = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds", ""))
+    if not m:
+        return None
+    x1, y1, x2, y2 = map(int, m.groups())
+    return (x1 + x2) // 2, (y1 + y2) // 2
+def find(ns, *names, contains=False, max_right=None):
+    for n in ns:
+        values = [n.get("text") or "", n.get("content-desc") or "", n.get("hint") or ""]
+        if any((name in v) if contains else (name == v) for name in names for v in values):
+            c = center(n)
+            right = re.match(r"\[\d+,\d+\]\[(\d+),", n.get("bounds", ""))
+            if c and (max_right is None or (right and int(right.group(1)) <= max_right)):
+                return c
     return None
+def labels(ns):
+    return sorted({v for n in ns for v in (n.get("text"), n.get("content-desc")) if v})[:200]
+def rail_node(label):
+    # The rail is a non-focusable panel at the left edge; rail app entries are icons labelled by content description.
+    return find(nodes(label), label, max_right=640)
 try:
     host = host_path(a["hostPackage"], "hostPackage")
     images = host_path(a["images"], "images")
@@ -1289,41 +1433,23 @@ try:
         raise RuntimeError("no sys.boot_completed (launch_cvd rc %d)" % rc)
     checks["product"] = sh("getprop ro.product.name").strip()
     checks["fingerprint"] = sh("getprop ro.build.fingerprint").strip()
-    apk = sh("pm path com.android.launcher3").strip().replace("package:", "")
-    pulled = os.path.join(ev, "Launcher3QuickStep.apk")
-    adb("pull", apk, pulled, timeout=300)
-    if os.path.isfile(pulled):
-        checks["launcherApk"], checks["launcherApkSha256"] = apk, sha256_file(pulled)
-        if a.get("quickstepSha256"):
-            checks["launcherApkMatches"] = checks["launcherApkSha256"] == a["quickstepSha256"]
     adb("root", timeout=60); time.sleep(0 if allow_any else 5); boot_wait(120)
     checks["setup"] = [(c, sh(c).strip()[:200]) for c in SETUP]
     # PackageManager writes package restrictions about 10 s after a change; restart only after that.
     time.sleep(0 if allow_any else 20)
     checks["setupWizardState"] = sh("pm list packages -d org.lineageos.setupwizard").strip()[:200]
-    adb("reboot", timeout=60)
-    time.sleep(0 if allow_any else 20)
-    checks["bootCompletedAfterSetup"] = boot_wait(secs)
-    if not checks["bootCompletedAfterSetup"]:
-        raise RuntimeError("no sys.boot_completed after the setup restart")
-    time.sleep(0 if allow_any else 20)
+    # Navigation and desktop windowing take effect after a restart; a scenario without them skips it.
+    if a.get("setupRestart", True):
+        adb("reboot", timeout=60)
+        time.sleep(0 if allow_any else 20)
+        checks["bootCompletedAfterSetup"] = boot_wait(secs)
+        if not checks["bootCompletedAfterSetup"]:
+            raise RuntimeError("no sys.boot_completed after the setup restart")
+        time.sleep(0 if allow_any else 20)
     sh("input keyevent KEYCODE_WAKEUP"); sh("wm dismiss-keyguard")
-    home = capture("01-home", 5)
-    sh("input keyevent KEYCODE_APP_SWITCH"); capture("02-recents")
-    sh("input keyevent KEYCODE_HOME")
-    sh("am start -W -n com.android.settings/.Settings"); capture("03-app-launch")
-    checks["appTasks"] = sh("dumpsys activity recents | grep -E 'Recent #|mode=|bounds' | head -12").strip()[:1200]
-    sh("input keyevent KEYCODE_HOME"); capture("04-home-rail")
-    target = rail_node(a.get("railApp", "Settings"))
-    checks["railAppFound"] = target is not None
-    if target:
-        sh("input tap %d %d" % target); capture("05-rail-launch")
-        checks["railLaunchTasks"] = sh("dumpsys activity activities | grep -E 'mode=|mBounds|bounds=' | head -8").strip()[:1200]
-        sh("input keyevent KEYCODE_HOME"); capture("06-home-again")
-        sh("input keyevent KEYCODE_APP_SWITCH"); capture("07-recents-history")
-        sh("input keyevent KEYCODE_APP_SWITCH"); capture("08-history-restore")
-    out = {"ok": True, "checks": checks, "steps": steps, "railShownOnHome": home["railWindow"] or any(s["railWindow"] for s in steps if s["step"] == "04-home-rail")}
-except (OSError, ValueError, KeyError, RuntimeError, subprocess.TimeoutExpired) as exc:
+`;
+/** Shared end of the Cuttlefish QA steps: keeps device log tails on failure, stops the device, removes the runtime. */
+const CF_QA_TAIL = String.raw`except (OSError, ValueError, KeyError, RuntimeError, subprocess.TimeoutExpired) as exc:
     out = {"ok": False, "error": str(exc)[-2000:], "checks": checks, "steps": steps}
 finally:
     ev_dir = globals().get("ev")
@@ -1348,6 +1474,157 @@ finally:
 out["runtimeRemoved"] = not run or not os.path.exists(run)
 finish(out)
 `;
+
+/**
+ * cuttlefish-launcher-qa (as gad, cvd groups; AWAI-4244): one launch_cvd of a development Cuttlefish image in a fresh
+ * runtime directory, then a fixed adb sequence over a private adb server (never another session's): sys.boot_completed
+ * is required; the launcher APK is pulled and hashed; three-button navigation and desktop windowing are turned on and
+ * the device restarts; then HOME, Recents, a standard app launch, the Awai Launcher rail, a launch from the rail and the
+ * return through Recents are captured as screenshots and window dumps in the evidence directory. Device shell commands
+ * are fixed strings in this step; no parameter reaches the device. Stops the device and removes the runtime at the end.
+ */
+export const CUTTLEFISH_LAUNCHER_QA_STEP = CF_QA_HEAD + String.raw`    apk = sh("pm path com.android.launcher3").strip().replace("package:", "")
+    pulled = os.path.join(ev, "Launcher3QuickStep.apk")
+    adb("pull", apk, pulled, timeout=300)
+    if os.path.isfile(pulled):
+        checks["launcherApk"], checks["launcherApkSha256"] = apk, sha256_file(pulled)
+        if a.get("quickstepSha256"):
+            checks["launcherApkMatches"] = checks["launcherApkSha256"] == a["quickstepSha256"]
+    home = capture("01-home", 5)
+    sh("input keyevent KEYCODE_APP_SWITCH"); capture("02-recents")
+    sh("input keyevent KEYCODE_HOME")
+    sh("am start -W -n com.android.settings/.Settings"); capture("03-app-launch")
+    checks["appTasks"] = sh("dumpsys activity recents | grep -E 'Recent #|mode=|bounds' | head -12").strip()[:1200]
+    sh("input keyevent KEYCODE_HOME"); capture("04-home-rail")
+    target = rail_node(a.get("railApp", "Settings"))
+    checks["railAppFound"] = target is not None
+    if target:
+        sh("input tap %d %d" % target); capture("05-rail-launch")
+        checks["railLaunchTasks"] = sh("dumpsys activity activities | grep -E 'mode=|mBounds|bounds=' | head -8").strip()[:1200]
+        sh("input keyevent KEYCODE_HOME"); capture("06-home-again")
+        sh("input keyevent KEYCODE_APP_SWITCH"); capture("07-recents-history")
+        sh("input keyevent KEYCODE_APP_SWITCH"); capture("08-history-restore")
+    out = {"ok": True, "checks": checks, "steps": steps, "railShownOnHome": home["railWindow"] or any(s["railWindow"] for s in steps if s["step"] == "04-home-rail")}
+` + CF_QA_TAIL;
+
+/**
+ * cuttlefish-manimani-ipc-qa (as gad, cvd groups; AWAI-4249): the same disposable Cuttlefish start as the launcher QA,
+ * without its navigation/desktop restart (the scenario needs neither), then the candidate's Murakumo, Itonami and Home APKs (each checked against its image inventory digest) are installed
+ * as user apps, Murakumo first because it defines the LOCAL_INFERENCE signature permission. Home becomes the HOME role
+ * holder and its composer sends a fixed ASCII prompt three times: Murakumo's per-generation confirmation is declined
+ * with キャンセル, dismissed with the back key, and approved with 生成する (with no model admitted this ends in
+ * model-not-loaded, the lazy-load path); a candidate whose Itonami or Murakumo requests INTERNET gets no composer, as
+ * Home marks it "networked". After adb unroot, shell (uid 2000) calls to Murakumo's protected Activity and provider
+ * are recorded. Then Itonami is replaced by the same APK re-signed with the public AOSP test key, and the permission grant,
+ * Home's route and one more send are recorded. Device commands and the prompt are fixed strings in this step.
+ */
+export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG = {"murakumo": "network.awai.murakumo", "itonami": "network.itonami.app", "home": "network.awai.home"}
+    MODULE = {"murakumo": "AwaiStandardMurakumo", "itonami": "AwaiStandardItonami", "home": "AwaiHome"}
+    apks = host_path(a["apks"], "apks")
+    files = {}
+    for role in ("murakumo", "itonami", "home"):
+        f = os.path.join(apks, MODULE[role] + ".apk")
+        if sha256_file(f) != a["apkSha256"][role]:
+            raise ValueError("%s.apk does not match its inventory digest" % MODULE[role])
+        files[role] = f
+    def install(f):
+        rc, text = adb("install", "-r", f, timeout=600)
+        return {"rc": rc, "out": text.strip()[-200:]}
+    def grant_lines():
+        return [l.strip() for l in sh("dumpsys package network.itonami.app").splitlines() if "LOCAL_INFERENCE" in l][:4]
+    def top():
+        return sh("dumpsys activity activities | grep -E 'topResumedActivity' | head -2").strip()[:300]
+    phases = []
+    def turn(tag, action):
+        # Home's composer: the message field, a fixed ASCII prompt, then 送信; then Murakumo's confirmation, if any.
+        sh("input keyevent KEYCODE_HOME"); time.sleep(0 if allow_any else 6)
+        ns = nodes(tag + "-home")
+        rec = {"phase": tag, "action": action, "homeLabels": labels(ns)}
+        phases.append(rec)
+        field = find(ns, "メッセージ", "Manimani に頼む")
+        rec["field"] = field is not None
+        if not field:
+            capture(tag + "-home"); return rec
+        sh("input tap %d %d" % field); time.sleep(0 if allow_any else 1)
+        sh("input text hello"); time.sleep(0 if allow_any else 2)
+        send = find(nodes(tag + "-typed"), "送信")
+        rec["send"] = send is not None
+        if not send:
+            capture(tag + "-typed"); return rec
+        sh("input tap %d %d" % send)
+        dialog = None
+        for _ in range(1 if allow_any else 15):
+            time.sleep(0 if allow_any else 2)
+            ns = nodes(tag + "-wait")
+            if find(ns, "からの生成", contains=True):
+                dialog = ns
+                break
+        rec["confirmation"], rec["top"] = dialog is not None, top()
+        capture(tag + "-confirmation")
+        if dialog is None:
+            rec["waitLabels"] = labels(ns); return rec
+        rec["confirmationLabels"] = [l for l in labels(dialog) if l in ("キャンセル", "生成する") or "からの生成" in l]
+        if action == "back":
+            sh("input keyevent KEYCODE_BACK")
+        else:
+            button = find(dialog, "生成する" if action == "approve" else "キャンセル")
+            rec["button"] = button is not None
+            if button:
+                sh("input tap %d %d" % button)
+        time.sleep(0 if allow_any else 20)
+        capture(tag + "-result")
+        ns = nodes(tag + "-result")
+        rec["resultLabels"], rec["resultTop"] = labels(ns), top()
+        rec["confirmationClosed"] = not find(ns, "からの生成", contains=True)
+        return rec
+    checks["install"] = {role: install(files[role]) for role in ("murakumo", "itonami", "home")}
+    checks["versions"] = {role: sh("dumpsys package %s | grep -E 'versionCode=' | head -1" % PKG[role]).strip()[:200] for role in PKG}
+    checks["itonamiInferenceGrant"] = grant_lines()
+    # Home treats an Itonami or Murakumo that can reach the network as "networked" and offers no on-device turn.
+    checks["internetRequested"] = {role: "android.permission.INTERNET" in sh("dumpsys package %s | grep -A40 'requested permissions:'" % PKG[role])
+                                   for role in ("itonami", "murakumo")}
+    checks["homeRole"] = sh("cmd role add-role-holder --user 0 android.app.role.HOME network.awai.home").strip()[:200]
+    checks["homeRoleHolders"] = sh("cmd role get-role-holders --user 0 android.app.role.HOME").strip()[:200]
+    turn("10-deny", "deny"); turn("11-back", "back"); turn("12-approve", "approve")
+    # Shell (uid 2000, not root) is neither allowlisted nor holds LOCAL_INFERENCE; both protected entry points must refuse it.
+    adb("unroot", timeout=60); time.sleep(0 if allow_any else 5); boot_wait(120)
+    checks["shellUid"] = sh("id -u").strip()[:40]
+    checks["shellStartsConfirmation"] = sh("am start -W -n network.awai.murakumo/.InferenceRequestActivity 2>&1").strip()[:400]
+    checks["shellCallsProvider"] = sh("content call --uri content://network.awai.murakumo.engine --method status 2>&1").strip()[:400]
+    checks["shellCallsReadiness"] = sh("content call --uri content://network.itonami.app.manimani.readiness --method manimani-readiness-v1 2>&1").strip()[:400]
+    log = sh("logcat -d -v brief 2>&1 | grep -iE 'murakumo|itonami|manimani|awai.home|LOCAL_INFERENCE' | tail -300", timeout=120)
+    open(os.path.join(ev, "logcat-ipc.txt"), "w").write(log)
+    # Different signer: Itonami's own APK re-signed with the public AOSP test key (not a release key), on this guest only.
+    resigned = os.path.join(run, "itonami-aosp-testkey.apk")
+    keys = host_path(a["testKeyDir"], "testKeyDir")
+    signer = host_path(a["apksigner"], "apksigner")
+    p = subprocess.run([signer, "sign", "--key", os.path.join(keys, "testkey.pk8"), "--cert", os.path.join(keys, "testkey.x509.pem"),
+                        "--out", resigned, files["itonami"]], capture_output=True, text=True, timeout=600)
+    if p.returncode:
+        raise RuntimeError("apksigner sign: " + (p.stdout + p.stderr)[-600:])
+    v = subprocess.run([signer, "verify", "--print-certs", resigned], capture_output=True, text=True, timeout=600)
+    m = re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})", v.stdout)
+    checks["resignedSigner"] = m.group(1) if m else None
+    checks["resignedApkSha256"] = sha256_file(resigned)
+    checks["uninstallItonami"] = adb("uninstall", PKG["itonami"], timeout=300)[1].strip()[-200:]
+    checks["installResigned"] = install(resigned)
+    checks["resignedInferenceGrant"] = grant_lines()
+    turn("20-resigned", "approve")
+    same = [r for r in phases if not r["phase"].startswith("20-")]
+    resigned_turn = phases[-1]
+    checks["verdicts"] = {
+        "sameSignerConfirmation": all(r.get("confirmation") for r in same),
+        "confirmationClosedAfterChoice": all(r.get("confirmationClosed") for r in same),
+        "shellRefused": checks["shellUid"] == "2000" and all(re.search(r"Permission Denial|SecurityException", checks[k]) is not None
+                                                             for k in ("shellStartsConfirmation", "shellCallsProvider")),
+        "sameSignerGrant": any("granted=true" in l for l in checks["itonamiInferenceGrant"]),
+        "resignedGrantDenied": not any("granted=true" in l for l in checks["resignedInferenceGrant"]),
+        "homeTurnOffered": any(r.get("field") for r in same),
+        "resignedNoConfirmation": not resigned_turn.get("confirmation"),
+        "homeShowsUntrusted": "署名が一致しません" in " ".join(resigned_turn.get("homeLabels", [])),
+    }
+    out = {"ok": True, "checks": checks, "steps": steps, "phases": phases}
+` + CF_QA_TAIL;
 
 /** rebuild-uki (as gad): lab/misc-recovery/rebuild-uki.py from the pinned tree on pinned inputs; unsigned output. */
 export const REBUILD_UKI_STEP = PRELUDE_PY + String.raw`
@@ -1434,7 +1711,7 @@ export const INSTALLER_PAYLOAD = [
 ].map((f) => `android/desktop/pc-ab-device/installer/${f}`).concat("android/desktop/pc-ab-device/awai-pc-install.py");
 
 export const BUILD_HOST_PROGRAMS = {
-  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
+  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, IMAGE_APK_INVENTORY_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
 };
 
 // ---------------------------------------------------------------------------------------------- the Actions
@@ -1647,6 +1924,23 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
     },
     replaces: ["the gad `cycle` / `stop` scratch scripts of AWAI-4413"],
   },
+  "image-apk-inventory": {
+    effect: "read-only", stage: "image",
+    params: {
+      image: host("super image of the candidate (raw or .zst)"), imageSha256: digest("expected SHA-256 of the image file", false),
+      out: host("new directory for inventory.json and the copied APKs"),
+      partitions: { re: /^[a-z_]{1,32}(?:,[a-z_]{1,32}){0,3}$/, default: "product,system_ext", doc: "dynamic partitions to read" },
+      slot: { re: /^[ab]$/, default: "a" },
+      moduleRe: { re: /^[A-Za-z0-9_|^$.*()-]{1,120}$/, default: ".*", doc: "module directory names to record (regex)" },
+      aapt2: host("aapt2 binary"), fsckErofs: host("fsck.erofs binary"), apksigner: host("apksigner wrapper"),
+    },
+    impl: {
+      kind: "hosted", step: IMAGE_APK_INVENTORY_STEP, user: "gad", timeoutMs: 3600_000,
+      input: (p) => ({ image: p.image, imageSha256: p.imageSha256, out: p.out, partitions: split(p.partitions), slot: p.slot, moduleRe: p.moduleRe,
+        aapt2: p.aapt2, fsckErofs: p.fsckErofs, apksigner: p.apksigner }),
+    },
+    replaces: ["lpunpack + mount/unzip + apksigner/aapt2 typed by hand to list the APKs in a candidate image (AWAI-4094)"],
+  },
   "cuttlefish-launcher-qa": {
     effect: "read-only", stage: "boot-check",
     params: {
@@ -1666,6 +1960,30 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
         flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)) }),
     },
     replaces: ["adb screencap / input / dumpsys typed by hand against a development Cuttlefish (AWAI-4244 launcher QA)"],
+  },
+  "cuttlefish-manimani-ipc-qa": {
+    effect: "read-only", stage: "boot-check",
+    params: {
+      hostPackage: host("Cuttlefish host package (bin/launch_cvd, bin/adb)"), images: host("development Cuttlefish images directory"),
+      evidence: host("new directory for the screenshots, window dumps and logcat excerpt"),
+      apks: host("image-apk-inventory output apks/<partition> directory with AwaiStandardMurakumo.apk, AwaiStandardItonami.apk, AwaiHome.apk"),
+      murakumoSha256: digest("AwaiStandardMurakumo.apk SHA-256 from the image inventory"),
+      itonamiSha256: digest("AwaiStandardItonami.apk SHA-256 from the image inventory"),
+      homeSha256: digest("AwaiHome.apk SHA-256 from the image inventory"),
+      testKeyDir: host("directory with the public AOSP testkey.pk8 / testkey.x509.pem (build/make/target/product/security); never a release key"),
+      apksigner: host("apksigner wrapper"),
+      runTag: { re: RE.label, required: true }, timeoutSec: { re: /^\d{2,4}$/, default: "900" },
+      baseInstanceNum: { re: /^([1-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance, as for cuttlefish-launcher-qa" },
+      gpuMode: { re: /^(gfxstream_guest_angle|guest_swiftshader)$/, default: "gfxstream_guest_angle" },
+    },
+    impl: {
+      kind: "hosted", step: CUTTLEFISH_MANIMANI_IPC_QA_STEP, user: "gad-cvd", timeoutMs: 3600_000,
+      input: (p) => ({ hostPackage: p.hostPackage, images: p.images, evidence: p.evidence, runTag: p.runTag, timeoutSec: Number(p.timeoutSec),
+        baseInstanceNum: p.baseInstanceNum, setupRestart: false, apks: p.apks, apkSha256: { murakumo: p.murakumoSha256, itonami: p.itonamiSha256, home: p.homeSha256 },
+        testKeyDir: p.testKeyDir, apksigner: p.apksigner,
+        flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)) }),
+    },
+    replaces: ["adb install / input / uiautomator typed by hand to check the Home -> Itonami -> Murakumo turn on Cuttlefish (AWAI-4249)"],
   },
   "rebuild-uki": {
     effect: "state-changing", stage: "installer",

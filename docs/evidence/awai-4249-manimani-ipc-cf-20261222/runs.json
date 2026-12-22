@@ -1,0 +1,391 @@
+{
+ "mm1": {
+  "runId": "cuttlefish-manimani-ipc-qa.20261222145901",
+  "validateReceipt": "74bba56045c9077b68ddf3e71790cd17485f3253aad209bc69faf5340ca78d69",
+  "state": "failed",
+  "ok": false,
+  "error": "no sys.boot_completed after the setup restart",
+  "runtimeRemoved": true
+ },
+ "mm2": {
+  "runId": "cuttlefish-manimani-ipc-qa.20261222151729",
+  "validateReceipt": "6449d53a10c6a635e3fcf8930cace903cb716e3a87ca7d6c961c807389f187bb",
+  "state": "done",
+  "ok": true,
+  "error": null,
+  "runtimeRemoved": true
+ },
+ "mm3": {
+  "runId": "cuttlefish-manimani-ipc-qa.20261222152123",
+  "validateReceipt": "5e687042cfb917ce757f2ac789984f9566350efcb1732620c50a30607ff6212a",
+  "state": "done",
+  "ok": true,
+  "error": null,
+  "runtimeRemoved": true
+ },
+ "mm4": {
+  "runId": "cuttlefish-manimani-ipc-qa.20261222152353",
+  "validateReceipt": "ebaf5abf2e2c824ec9531f42fbec3165c6f85e04c23576efaf6a042d4d3138d3",
+  "state": "done",
+  "ok": true,
+  "error": null,
+  "runtimeRemoved": true,
+  "checks": {
+   "bootCompleted": true,
+   "gpuMode": "gfxstream_guest_angle",
+   "product": "lineage_cf_phone_x86_64",
+   "fingerprint": "generic/lineage_cf_phone_x86_64/vsoc_x86_64:17/CP2A.260605.016/eng.gad:userdebug/test-keys",
+   "setupWizardState": "package:org.lineageos.setupwizard",
+   "install": {
+    "murakumo": {
+     "rc": 0,
+     "out": "Performing Streamed Install\nSuccess"
+    },
+    "itonami": {
+     "rc": 0,
+     "out": "Performing Streamed Install\nSuccess"
+    },
+    "home": {
+     "rc": 0,
+     "out": "Performing Streamed Install\nSuccess"
+    }
+   },
+   "versions": {
+    "murakumo": "versionCode=1000 minSdk=35 targetSdk=37",
+    "itonami": "versionCode=1004 minSdk=35 targetSdk=37",
+    "home": "versionCode=25 minSdk=33 targetSdk=37"
+   },
+   "itonamiInferenceGrant": [
+    "network.awai.permission.LOCAL_INFERENCE",
+    "network.awai.permission.LOCAL_INFERENCE: granted=true"
+   ],
+   "internetRequested": {
+    "itonami": true,
+    "murakumo": false
+   },
+   "homeRole": "",
+   "homeRoleHolders": "network.awai.home",
+   "shellUid": "2000",
+   "shellStartsConfirmation": "Starting: Intent { cmp=network.awai.murakumo/.InferenceRequestActivity }\n\nException occurred while executing 'start':\njava.lang.SecurityException: Permission Denial: starting Intent { flg=0x10000000 xflg=0x4 cmp=network.awai.murakumo/.InferenceRequestActivity } from null (pid=4843, uid=2000) requires network.awai.permission.LOCAL_INFERENCE\n\tat com.android.server.wm.Session$$ExternalSyntheticBUOutl",
+   "shellCallsProvider": "Error while accessing provider:network.awai.murakumo.engine\njava.lang.SecurityException: Permission Denial: opening provider network.awai.murakumo.InferenceStatusProvider from (null) (pid=4848, uid=2000) requires network.awai.permission.LOCAL_INFERENCE or network.awai.permission.LOCAL_INFERENCE\n\tat android.os.Parcel.createExceptionOrNull(Parcel.java:3392)\n\tat android.os.Parcel.createException(Parc",
+   "shellCallsReadiness": "Error while accessing provider:network.itonami.app.manimani.readiness\njava.lang.IllegalStateException: Could not find provider: network.itonami.app.manimani.readiness\n\tat com.android.commands.content.Content$Command.execute(Content.java:519)\n\tat com.android.commands.content.Content.main(Content.java:735)\n\tat com.android.internal.os.RuntimeInit.nativeFinishInit(Native Method)\n\tat com.android.intern",
+   "resignedSigner": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
+   "resignedApkSha256": "98d32c7d0526d24230a405f387e86932b63eccc4e0b602bd2f6f592c995e776a",
+   "uninstallItonami": "Success",
+   "installResigned": {
+    "rc": 0,
+    "out": "Serving...\nPerforming Incremental Install\nSuccess\nInstall command complete in 593 ms"
+   },
+   "resignedInferenceGrant": [
+    "network.awai.permission.LOCAL_INFERENCE"
+   ],
+   "verdicts": {
+    "sameSignerConfirmation": false,
+    "confirmationClosedAfterChoice": false,
+    "shellRefused": true,
+    "sameSignerGrant": true,
+    "resignedGrantDenied": true,
+    "homeTurnOffered": false,
+    "resignedNoConfirmation": true,
+    "homeShowsUntrusted": false
+   }
+  },
+  "phases": [
+   {
+    "phase": "10-deny",
+    "action": "deny",
+    "homeLabels": [
+     "3:26",
+     "3:26 PM",
+     "All apps",
+     "Android System notification: ",
+     "Android Virtual Operator, no signal.",
+     "Apps",
+     "Awai Launcher",
+     "Back",
+     "Battery charging, 85 percent.",
+     "Home",
+     "Manimani is unavailable",
+     "Open apps",
+     "Recents",
+     "Settings"
+    ],
+    "field": false
+   },
+   {
+    "phase": "11-back",
+    "action": "back",
+    "homeLabels": [
+     "3:26",
+     "3:26 PM",
+     "Accessibility",
+     "Accessibility Display, reading and input",
+     "All apps",
+     "Android System notification: ",
+     "Android Virtual Operator, signal full.",
+     "Apps",
+     "Awai Launcher",
+     "Awai OS Meiji",
+     "Back",
+     "Battery charging, 85 percent.",
+     "Get started",
+     "Home",
+     "Language en-US",
+     "Manimani is unavailable",
+     "Not connected · Awai OS Meiji",
+     "Open apps",
+     "Recents",
+     "Settings",
+     "Step 1 of 9",
+     "Wallpaper & screensaver Awai on desktop and lock",
+     "Welcome",
+     "Welcome to Awai OS Meiji for PC.",
+     "Your place, from here."
+    ],
+    "field": false
+   },
+   {
+    "phase": "12-approve",
+    "action": "approve",
+    "homeLabels": [
+     "3:26",
+     "3:26 PM",
+     "Accessibility",
+     "Accessibility Display, reading and input",
+     "All apps",
+     "Android System notification: ",
+     "Android Virtual Operator, signal full.",
+     "Apps",
+     "Awai Launcher",
+     "Awai OS Meiji",
+     "Back",
+     "Battery charging, 85 percent.",
+     "Get started",
+     "Home",
+     "Language en-US",
+     "Manimani is unavailable",
+     "Not connected · Awai OS Meiji",
+     "Open apps",
+     "Recents",
+     "Settings",
+     "Step 1 of 9",
+     "Wallpaper & screensaver Awai on desktop and lock",
+     "Welcome",
+     "Welcome to Awai OS Meiji for PC.",
+     "Your place, from here."
+    ],
+    "field": false
+   },
+   {
+    "phase": "20-resigned",
+    "action": "approve",
+    "homeLabels": [
+     "3:27",
+     "3:27 PM",
+     "Accessibility",
+     "Accessibility Display, reading and input",
+     "All apps",
+     "Android System notification: ",
+     "Android Virtual Operator, signal full.",
+     "Apps",
+     "Awai Launcher",
+     "Awai OS Meiji",
+     "Back",
+     "Battery charging, 85 percent.",
+     "Get started",
+     "Home",
+     "Language en-US",
+     "Manimani is unavailable",
+     "Not connected · Awai OS Meiji",
+     "Open apps",
+     "Recents",
+     "Settings",
+     "Step 1 of 9",
+     "Wallpaper & screensaver Awai on desktop and lock",
+     "Welcome",
+     "Welcome to Awai OS Meiji for PC.",
+     "Your place, from here."
+    ],
+    "field": false
+   }
+  ],
+  "steps": [
+   {
+    "step": "10-deny-home",
+    "png": "10-deny-home.png",
+    "pngSha256": "0f4c81fa7fa1a6d13d8c279a1c61006eeadd1dcee42a145454953c010d389455",
+    "pngBytes": 22075,
+    "screencapRc": 0,
+    "railWindow": true,
+    "top": "topResumedActivity=ActivityRecord{140530215 u0 network.awai.home/.HomeActivity t9}\n  ResumedActivity: ActivityRecord{140530215 u0 network.awai.home/.HomeActivity t9}"
+   },
+   {
+    "step": "11-back-home",
+    "png": "11-back-home.png",
+    "pngSha256": "0f4c81fa7fa1a6d13d8c279a1c61006eeadd1dcee42a145454953c010d389455",
+    "pngBytes": 22075,
+    "screencapRc": 0,
+    "railWindow": true,
+    "top": "topResumedActivity=ActivityRecord{140530215 u0 network.awai.home/.HomeActivity t9}\n  ResumedActivity: ActivityRecord{140530215 u0 network.awai.home/.HomeActivity t9}"
+   },
+   {
+    "step": "12-approve-home",
+    "png": "12-approve-home.png",
+    "pngSha256": "0f4c81fa7fa1a6d13d8c279a1c61006eeadd1dcee42a145454953c010d389455",
+    "pngBytes": 22075,
+    "screencapRc": 0,
+    "railWindow": true,
+    "top": "topResumedActivity=ActivityRecord{140530215 u0 network.awai.home/.HomeActivity t9}\n  ResumedActivity: ActivityRecord{140530215 u0 network.awai.home/.HomeActivity t9}"
+   },
+   {
+    "step": "20-resigned-home",
+    "png": "20-resigned-home.png",
+    "pngSha256": "0f4c81fa7fa1a6d13d8c279a1c61006eeadd1dcee42a145454953c010d389455",
+    "pngBytes": 22075,
+    "screencapRc": 0,
+    "railWindow": true,
+    "top": "topResumedActivity=ActivityRecord{140530215 u0 network.awai.home/.HomeActivity t9}\n  ResumedActivity: ActivityRecord{140530215 u0 network.awai.home/.HomeActivity t9}"
+   }
+  ]
+ },
+ "inventory": {
+  "runId": "image-apk-inventory.20261222145917",
+  "validateReceipt": "bb4f9af828b7dbeaaa7257810b81f7c854a889b68aaab22fde77b792a972712a",
+  "state": "done",
+  "image": "super-1796450147.raw.zst",
+  "imageSha256": "05007145bd623964abde9ef47b484380bd1592cc1fa15a7de38cff2f2b031073",
+  "slot": "a",
+  "filesystems": {
+   "system": "erofs",
+   "vendor": "erofs"
+  },
+  "count": 100,
+  "awai": [
+   {
+    "path": "/system/product/app/AwaiHome/AwaiHome.apk",
+    "package": "network.awai.home",
+    "versionCode": "25",
+    "versionName": "0.1.24",
+    "nativeAbis": [],
+    "sha256": "dc4b73076fbb4b55fac9a016cef12d3688787aefcb2d006f5fc8952218bf7201",
+    "bytes": 5026031,
+    "signerSha256": [
+     "c1bb6041453636e7c872303e9d3bb7d5e35291b8de79582adc17ba37aedfecfb"
+    ],
+    "debuggable": false,
+    "signatureVerified": true
+   },
+   {
+    "path": "/system/product/app/AwaiStandardDougaka/AwaiStandardDougaka.apk",
+    "package": "network.itonami.dougaka",
+    "versionCode": "1000",
+    "versionName": "0.1.0",
+    "nativeAbis": [
+     "x86_64"
+    ],
+    "sha256": "aaaec712f8aa9636e49274e7aa3b29198ed50e2997ecdf8be7a35d5ecd975dff",
+    "bytes": 11376899,
+    "signerSha256": [
+     "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4"
+    ],
+    "debuggable": false,
+    "signatureVerified": true
+   },
+   {
+    "path": "/system/product/app/AwaiStandardDrive/AwaiStandardDrive.apk",
+    "package": "network.awai.drive",
+    "versionCode": "1000",
+    "versionName": "0.1.0",
+    "nativeAbis": [
+     "x86_64"
+    ],
+    "sha256": "714fb49e93b1d23b1ffcc86587a853526b734b75086dcff4c88d0b2d0fad8774",
+    "bytes": 9296578,
+    "signerSha256": [
+     "0edfbeb60127d4b69e98fd584206f8e9323b623d768b02e33280d66c90c95a85"
+    ],
+    "debuggable": false,
+    "signatureVerified": true
+   },
+   {
+    "path": "/system/product/app/AwaiStandardGaka/AwaiStandardGaka.apk",
+    "package": "network.awai.gaka",
+    "versionCode": "1001",
+    "versionName": "0.1.1",
+    "nativeAbis": [
+     "arm64-v8a",
+     "x86_64"
+    ],
+    "sha256": "c918c5657fe2f4e64a60c5fe23188d68d4b8a5f5b6d55fe8d47f7f80589d23cc",
+    "bytes": 16450264,
+    "signerSha256": [
+     "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4"
+    ],
+    "debuggable": false,
+    "signatureVerified": true
+   },
+   {
+    "path": "/system/product/app/AwaiStandardItonami/AwaiStandardItonami.apk",
+    "package": "network.itonami.app",
+    "versionCode": "1004",
+    "versionName": "0.1.4",
+    "nativeAbis": [
+     "arm64-v8a",
+     "x86_64"
+    ],
+    "sha256": "9ae3ae5a1ecc07197927fa685b37f9d80f0fd05f89f1882bc8d5a7923a5e9771",
+    "bytes": 88803347,
+    "signerSha256": [
+     "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4"
+    ],
+    "debuggable": false,
+    "signatureVerified": true
+   },
+   {
+    "path": "/system/product/app/AwaiStandardItonamiStore/AwaiStandardItonamiStore.apk",
+    "package": "network.awai.store",
+    "versionCode": "18",
+    "versionName": "0.1.17",
+    "nativeAbis": [],
+    "sha256": "23dd1e7d99372e3526b84610d2f2eeeb1b12df249e65db9fd9c6022fd3bcdb3b",
+    "bytes": 13219942,
+    "signerSha256": [
+     "424f814de7f56a3302f38dcb5a72ed14c2eb7692816a435145dfbc4493f849d5"
+    ],
+    "debuggable": false,
+    "signatureVerified": true
+   },
+   {
+    "path": "/system/product/app/AwaiStandardMurakumo/AwaiStandardMurakumo.apk",
+    "package": "network.awai.murakumo",
+    "versionCode": "1000",
+    "versionName": "0.1.0",
+    "nativeAbis": [
+     "arm64-v8a",
+     "x86_64"
+    ],
+    "sha256": "92203413174d7a24aed93cf6471c468936e40d7759ea58e12cff7b3c610fcd36",
+    "bytes": 37029925,
+    "signerSha256": [
+     "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4"
+    ],
+    "debuggable": false,
+    "signatureVerified": true
+   },
+   {
+    "path": "/system/system_ext/priv-app/AwaiAgentAccess/AwaiAgentAccess.apk",
+    "package": "network.awai.agentaccess",
+    "versionCode": "3",
+    "versionName": "1.2",
+    "nativeAbis": [],
+    "sha256": "c2c5a498bbc3293e1810979719de31ec6526ec27257ebdf0f6db633fcd2b8284",
+    "bytes": 90501,
+    "signerSha256": [
+     "a27a93b01dc8538dfd9a902a5eda65f323b274bd9dc6ac1fcab9fda6ed819547"
+    ],
+    "debuggable": false,
+    "signatureVerified": true
+   }
+  ]
+ }
+}
