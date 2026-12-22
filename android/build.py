@@ -256,7 +256,14 @@ def build_identity(pkg, version, identity):
     """The assets/build-identity.json record. A device reads it with `pm path` and `unzip -p` (both read-only)."""
     return {'schema': BUILD_IDENTITY_SCHEMA, 'package': pkg, 'versionCode': version,
             'sourceCommit': identity['sourceCommit'], 'sourceTreeClean': identity['sourceTreeClean']}
-def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_packages=(), fdroid=False):
+KNOWN_DEBUG_SIGNER = "2507930b6c21b3c1cd0655527227dba75772096eff85e887bfcce2fb25b49b29"
+def validate_publisher_pin(value, label='--burauza-signer-sha256'):
+    pin = (value or '').strip().replace(':', '').lower()
+    if (not re.fullmatch(r'[0-9a-f]{64}', pin)
+            or pin in ('0' * 64, 'f' * 64, KNOWN_DEBUG_SIGNER)):
+        raise ValueError(f'{label}: expected a 64-hex non-debug publisher certificate SHA-256')
+    return pin
+def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_packages=(), fdroid=False, burauza_signer_sha256=None):
     perms = ''
     extra = ''
     home = ''
@@ -317,7 +324,11 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
             extra += '<provider android:name="network.awai.platform.ScreenProvider" android:authorities="network.awai.store.mcp.screen" android:exported="true"><meta-data android:name="network.awai.screen.sequence" android:value="1"/><meta-data android:name="network.awai.screen.edge" android:value="1"/></provider>'
     if kind == 'home':
         # AWAI-4349 item 1328: setup's Agent access step and its summary row open the consent screen.
-        query_packages = (*query_packages, 'network.awai.agentaccess', 'network.itonami.app', 'network.awai.murakumo')
+        # AWAI-4593 / AWAI-4683: query Burauza so HostActivity.openAccountLink can verify its signer.
+        query_packages = (*query_packages, 'network.awai.agentaccess', 'network.itonami.app', 'network.awai.murakumo', 'network.awai.burauza')
+        if burauza_signer_sha256 is not None:
+            pin = validate_publisher_pin(burauza_signer_sha256)
+            extra += f'<meta-data android:name="network.awai.burauza.signer_sha256" android:value="{pin}"/>'
     listed=''.join(f'<package android:name="{p}"/>' for p in query_packages if p not in known)
     application = ' android:name="network.awai.platform.StoreOnlineApplication"' if kind == 'store' and online else ''
     if pkg == CLOSED_QA_PACKAGE:
@@ -401,6 +412,8 @@ def main():
     ap.add_argument('--approved-yotei', action='append', default=[], metavar='SHA256=APK',
                     help='Pin an already approved offline Yotei APK without changing its signer')
     ap.add_argument('--unsigned-home', action='store_true', help='Build a non-debuggable Home APK for a separate APK signing service')
+    ap.add_argument('--burauza-signer-sha256', default=None,
+                    help='Optional pinned Burauza publisher certificate SHA-256 for AwaiHome openAccountLink routing')
     ap.add_argument('--setup-engine', choices=['react', 'legacy'], default='react',
                     help='Explicit Home setup implementation: react (agent-home bundle, default) or legacy (setup.js)')
     ap.add_argument('--unsigned-store-update', type=pathlib.Path,
@@ -670,7 +683,8 @@ def main():
         # Explicitly rebuild only this task's generated outputs; unrelated workspace data is untouched.
         xml=stage/'AndroidManifest.xml';xml.write_text(manifest(pkg,activity,args.version,kind,online_store,debuggable=not (unsigned_output or args.release),
                                                                 query_packages=store_query_packages(pins_online) if kind=='store' else (),
-                                                                fdroid=kind=='store' and fdroid_config is not None))
+                                                                fdroid=kind=='store' and fdroid_config is not None,
+                                                                burauza_signer_sha256=args.burauza_signer_sha256 if kind=='home' else None))
         staged_assets=stage/'assets'
         shutil.copytree(assets,staged_assets,dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns('packages','catalog.json','catalog.sig','catalog-key.der','store-root.der','keys.txt','keys.sig') if kind!='store' else None)

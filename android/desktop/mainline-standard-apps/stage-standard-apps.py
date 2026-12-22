@@ -29,6 +29,9 @@ APPS = {
     # image still has data under the retired ID; drop it once no image ships network.awai.drive.
     "hozon": ("network.awai.hozon", "AwaiStandardHozon"),
     "drive": ("network.awai.drive", "AwaiStandardDrive"),
+    # AWAI-4593 / AWAI-4683: Kagitaba CredentialProviderService + Burauza GMS-free WebAuthn browser.
+    "kagitaba": ("network.awai.kagitaba", "AwaiStandardKagitaba"),
+    "burauza": ("network.awai.burauza", "AwaiStandardBurauza"),
 }
 LAUNCHER3_MANIFESTS = (
     Path("packages/apps/Launcher3/AndroidManifest.xml"),

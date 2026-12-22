@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AWAI-4593 / AWAI-4683: Awai OS 17 PC defaults for CredentialManager and browser. -->
+<resources>
+    <string-array name="config_enabledCredentialProviderService" translatable="false">
+        <item>network.awai.kagitaba/.KagitabaCredentialProviderService</item>
+    </string-array>
+    <string-array name="config_primaryCredentialProviderService" translatable="false">
+        <item>network.awai.kagitaba/.KagitabaCredentialProviderService</item>
+    </string-array>
+    <string name="default_browser" translatable="false">network.awai.burauza</string>
+</resources>

@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import { transformSync } from "esbuild";
@@ -716,4 +719,90 @@ test("AWAI-4683: PC account step copy explains phone QR / passkey flow on awai.n
   assert.match(en.accountStartPrompt, /QR/);
   assert.match(en.accountStartPrompt, /Set up later/);
   assert.match(en.accountWaiting, /QR/);
+});
+
+test("AWAI-4593 / AWAI-4683: Home manifest queries Burauza and only pins valid non-debug signer SHA-256", () => {
+  const py = [
+    "import importlib.util, json, pathlib",
+    "spec = importlib.util.spec_from_file_location('build', pathlib.Path('android/build.py'))",
+    "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)",
+    "default_xml = m.manifest('network.awai.home', 'network.awai.home.HomeActivity', 26, 'home', debuggable=False)",
+    "pin = 'a' * 64",
+    "pinned_xml = m.manifest('network.awai.home', 'network.awai.home.HomeActivity', 26, 'home', debuggable=False, burauza_signer_sha256=pin)",
+    "rejected = []",
+    "for bad in ('', '0' * 64, 'f' * 64, '2507930b6c21b3c1cd0655527227dba75772096eff85e887bfcce2fb25b49b29', 'xyz'):",
+    "    try: m.manifest('network.awai.home', 'network.awai.home.HomeActivity', 26, 'home', debuggable=False, burauza_signer_sha256=bad)",
+    "    except ValueError: rejected.append(bad)",
+    "print(json.dumps({'default_xml': default_xml, 'pinned_xml': pinned_xml, 'rejected_count': len(rejected)}))",
+  ].join("\n");
+  const out = execFileSync("python3", ["-c", py], {
+    cwd: new URL("../../..", import.meta.url),
+    encoding: "utf8",
+  });
+  const parsed = JSON.parse(out) as { default_xml: string; pinned_xml: string; rejected_count: number };
+  assert.match(parsed.default_xml, /<package android:name="network\.awai\.burauza"\/>/);
+  assert.doesNotMatch(parsed.default_xml, /network\.awai\.burauza\.signer_sha256/);
+  assert.match(
+    parsed.pinned_xml,
+    /<meta-data android:name="network\.awai\.burauza\.signer_sha256" android:value="a{64}"\/>/,
+  );
+  assert.equal(parsed.rejected_count, 5);
+});
+
+test("AWAI-4593 / AWAI-4683: HostActivity openAccountLink pins Burauza routing and validates URL allowlist", () => {
+  const hostSrc = fs.readFileSync(
+    new URL("../../shared/src/network/awai/platform/HostActivity.java", import.meta.url),
+    "utf8",
+  );
+  assert.match(hostSrc, /static final String BURAUZA_PACKAGE = "network\.awai\.burauza";/);
+  assert.match(hostSrc, /static final String BURAUZA_SIGNER_META = "network\.awai\.burauza\.signer_sha256";/);
+  assert.match(hostSrc, /if\(isVerifiedBurauzaAvailable\(intent\)\) intent\.setPackage\(BURAUZA_PACKAGE\);/);
+  assert.match(hostSrc, /PackageManager\.GET_SIGNING_CERTIFICATES/);
+  assert.match(hostSrc, /if \("awai\.network"\.equals\(host\)\)/);
+  assert.match(hostSrc, /if \("auth\.awai\.network"\.equals\(host\)\)/);
+  const start = hostSrc.indexOf("private static final String KNOWN_DEBUG_SIGNER");
+  const end = hostSrc.indexOf("static boolean isAllowedAccountLinkUri(Uri uri)");
+  assert.ok(start > 0 && end > start);
+  const snippet = hostSrc.slice(start, end);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "awai-account-link-"));
+  try {
+    const srcFile = path.join(dir, "Check.java");
+    fs.writeFileSync(
+      srcFile,
+      [
+        "public class Check {",
+        snippet,
+        "  static void expect(boolean ok, String label) { if (!ok) throw new AssertionError(label); }",
+        "  public static void main(String[] args) {",
+        "    expect(isValidPublisherPin(\"a\".repeat(64)), \"valid pin\");",
+        "    expect(!isValidPublisherPin(null), \"null pin\");",
+        "    expect(!isValidPublisherPin(\"0\".repeat(64)), \"zero pin\");",
+        "    expect(!isValidPublisherPin(\"f\".repeat(64)), \"f pin\");",
+        "    expect(!isValidPublisherPin(KNOWN_DEBUG_SIGNER), \"debug pin\");",
+        "    expect(!isValidPublisherPin(\"A\".repeat(64)), \"upper pin\");",
+        "    expect(isAllowedAccountLinkParts(\"https\", \"awai.network\", -1, null, \"/link/\", null, \"abc_123-XYZ\"), \"link frag\");",
+        "    expect(isAllowedAccountLinkParts(\"https\", \"awai.network\", 443, null, \"/link/\", null, \"token1\"), \"link 443\");",
+        "    expect(!isAllowedAccountLinkParts(\"http\", \"awai.network\", -1, null, \"/link/\", null, \"token1\"), \"http link\");",
+        "    expect(!isAllowedAccountLinkParts(\"https\", \"awai.network\", -1, null, \"/link/\", \"a=1\", \"token1\"), \"link query\");",
+        "    expect(!isAllowedAccountLinkParts(\"https\", \"awai.network\", -1, null, \"/link/\", null, null), \"link no frag\");",
+        "    expect(!isAllowedAccountLinkParts(\"https\", \"awai.network\", -1, \"u\", \"/link/\", null, \"token1\"), \"link userinfo\");",
+        "    expect(isAllowedAccountLinkParts(\"https\", \"auth.awai.network\", -1, null, \"/register\", null, null), \"auth register\");",
+        "    expect(isAllowedAccountLinkParts(\"https\", \"auth.awai.network\", -1, null, \"/login/\", \"next=home\", null), \"auth login\");",
+        "    expect(isAllowedAccountLinkParts(\"https\", \"auth.awai.network\", 443, null, \"/link/abc-1\", null, \"f1\"), \"auth link\");",
+        "    expect(!isAllowedAccountLinkParts(\"https\", \"auth.awai.network\", -1, null, \"/register/../admin\", null, null), \"auth dotdot\");",
+        "    expect(!isAllowedAccountLinkParts(\"https\", \"auth.awai.network\", -1, null, \"/admin\", null, null), \"auth admin\");",
+        "    expect(!isAllowedAccountLinkParts(\"https\", \"auth.awai.network\", 8443, null, \"/register\", null, null), \"auth port\");",
+        "    expect(!isAllowedAccountLinkParts(\"https\", \"evil.awai.network\", -1, null, \"/register\", null, null), \"evil host\");",
+        "    expect(!isAllowedAccountLinkParts(\"https\", \"auth.awai.network.evil.test\", -1, null, \"/register\", null, null), \"spoof host\");",
+        "    System.out.println(\"OK\");",
+        "  }",
+        "}",
+      ].join("\n"),
+    );
+    execFileSync("javac", [srcFile], { encoding: "utf8" });
+    const result = execFileSync("java", ["-cp", dir, "Check"], { encoding: "utf8" }).trim();
+    assert.equal(result, "OK");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

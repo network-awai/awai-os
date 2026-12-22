@@ -10,7 +10,7 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
-  STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
+  STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, FRAMEWORK_DEFAULTS_RRO_MODULES, FRAMEWORK_DEFAULTS_RRO_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
 import { cli as guardCli } from "./run-guard.mts";
@@ -1409,4 +1409,65 @@ print("Signer #1 certificate SHA-256 digest: " + "ab" * 32)
   for (const bad of [{ image: "/etc/super" }, { partitions: "product;rm" }, { slot: "c" }]) {
     assert.equal((await validate(c, "image-apk-inventory", { ...ok, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
   }
+});
+
+test("source-build-overlay validates and collects AwaiFrameworkDefaultsOverlay and stage-target-files installs it", async () => {
+  assert.deepEqual(FRAMEWORK_DEFAULTS_RRO_MODULES, ["AwaiFrameworkDefaultsOverlay"]);
+  assert.equal(FRAMEWORK_DEFAULTS_RRO_TARGETS, "AwaiFrameworkDefaultsOverlay");
+  const c = ctx();
+  const base = {
+    lowerSource: "/home/gad/awai-desktop-e0b6e768/src",
+    layerRoot: "/home/gad/github/workspaces/x/layer-fw-defaults",
+    lowerLayers: "/home/gad/github/workspaces/a/upper",
+    hide: "vendor/motorola",
+    binds: ".awai-qa-inputs=/home/gad/github/workspaces/a/inputs",
+  };
+  const val = await validate(c, "source-build-overlay", { ...base, targets: FRAMEWORK_DEFAULTS_RRO_TARGETS }, { runId: "ov-fw" });
+  assert.equal(val.decision, "allow-execute", val.reasons.join());
+
+  const dir = mkdtempSync(path.join(tmpdir(), "fw-defaults-rro-"));
+  const src = path.join(dir, "src");
+  mkdirSync(path.join(src, "build/soong"), { recursive: true });
+  writeFileSync(path.join(src, "build/envsetup.sh"), "");
+  writeFileSync(
+    path.join(src, "build/soong/soong_ui.bash"),
+    `#!/usr/bin/env python3
+import os, pathlib, sys
+p = pathlib.Path(os.getcwd()) / "out_awai_ab/target/product/Generic_x86_64/system/product/overlay/AwaiFrameworkDefaultsOverlay.apk"
+p.parent.mkdir(parents=True, exist_ok=True)
+p.write_bytes(b"apk:AwaiFrameworkDefaultsOverlay")
+`,
+  );
+  chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
+
+  const ovRes = runStep(SOURCE_BUILD_OVERLAY_STEP, {
+    lowerSource: src, lowerLayers: [], layerRoot: path.join(dir, "l-fw"), hide: [], binds: [],
+    product: "lineage_Generic_x86_64_awai_ab", variant: "user", jobs: 4, outDirName: "out_awai_ab",
+    targets: FRAMEWORK_DEFAULTS_RRO_TARGETS, minFreeGiB: 0, stopBelowGiB: 0,
+  });
+  assert.equal(ovRes.ok, true, JSON.stringify(ovRes));
+  const artifacts = ovRes.artifacts as Record<string, { sha256: string }>;
+  assert.deepEqual(Object.keys(artifacts), ["AwaiFrameworkDefaultsOverlay.apk"]);
+  assert.equal(artifacts["AwaiFrameworkDefaultsOverlay.apk"].sha256, hex("apk:AwaiFrameworkDefaultsOverlay"));
+
+  const donor = path.join(dir, "donor");
+  mkdirSync(path.join(donor, "SYSTEM/product/overlay"), { recursive: true });
+  mkdirSync(path.join(donor, "META"), { recursive: true });
+  mkdirSync(path.join(donor, "IMAGES"), { recursive: true });
+  writeFileSync(path.join(donor, "IMAGES/boot.img"), "boot");
+  writeFileSync(path.join(donor, "META/misc_info.txt"), "x=1\n");
+  writeFileSync(path.join(donor, "META/filesystem_config.txt"), "");
+  const ovApk = path.join(dir, "AwaiFrameworkDefaultsOverlay.apk");
+  writeFileSync(ovApk, "apk:AwaiFrameworkDefaultsOverlay");
+  const staged = runStep(STAGE_TARGET_FILES_STEP, {
+    previousTree: donor, previousBootSha256: hex("boot"), tree: path.join(dir, "staged"),
+    overlayFiles: [
+      { entry: "SYSTEM/product/overlay/AwaiFrameworkDefaultsOverlay.apk", source: ovApk, sha256: hex("apk:AwaiFrameworkDefaultsOverlay") },
+    ],
+  });
+  assert.equal(staged.ok, true, String(staged.error));
+  assert.equal(
+    readFileSync(path.join(dir, "staged/SYSTEM/product/overlay/AwaiFrameworkDefaultsOverlay.apk"), "utf8"),
+    "apk:AwaiFrameworkDefaultsOverlay",
+  );
 });

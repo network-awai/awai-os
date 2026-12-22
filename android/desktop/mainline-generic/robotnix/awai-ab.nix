@@ -77,12 +77,13 @@ let
     lib.optional (cfg.slotGroupBytes != null) "--ota-layout"
     ++ lib.optional (cfg.standardApps != null) "--standard-apps";
 
-  # stage-build-candidate.py reads ../../pc-ab-device/{userdata-grow,wagara-icon-overlays}; keep that layout.
+  # stage-build-candidate.py reads ../../pc-ab-device/{userdata-grow,wagara-icon-overlays,framework-defaults-overlay}; keep that layout.
   stageTool = pkgs.runCommand "awai-ab-stage-tool" { } ''
     mkdir -p $out/mainline-generic $out/pc-ab-device
     cp -r ${ab} $out/mainline-generic/ab
     cp -r ${desktop + "/pc-ab-device/userdata-grow"} $out/pc-ab-device/userdata-grow
     cp -r ${desktop + "/pc-ab-device/wagara-icon-overlays"} $out/pc-ab-device/wagara-icon-overlays
+    cp -r ${desktop + "/pc-ab-device/framework-defaults-overlay"} $out/pc-ab-device/framework-defaults-overlay
   '';
 
   staging =

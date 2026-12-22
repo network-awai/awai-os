@@ -140,6 +140,11 @@ export const WAGARA_RRO_MODULES = [
   "AwaiWagaraIconOverlayUpdater",
 ] as const;
 export const WAGARA_RRO_TARGETS = WAGARA_RRO_MODULES.join(" ");
+/** AWAI-4593 / AWAI-4683: static product RRO for framework-res CredentialManager and default browser. */
+export const FRAMEWORK_DEFAULTS_RRO_MODULES = [
+  "AwaiFrameworkDefaultsOverlay",
+] as const;
+export const FRAMEWORK_DEFAULTS_RRO_TARGETS = FRAMEWORK_DEFAULTS_RRO_MODULES.join(" ");
 /** Values that may never be an Action parameter: key material, vault paths, raw block devices. */
 /** A signing argument (release builds with a keystore are signing Actions, not build recipes). */
 const KEY_ARG = /^--?(keystore|ks|ks-key-alias|key|key-alias|storepass|keypass|store-pass(word)?|key-pass(word)?|sign|signing)(=|$)/i;
@@ -245,6 +250,7 @@ ALLOWED_TARGETS = (
     "Updater sysconfig_awai_updater",
     "AwaiAgentAccess privapp_allowlist_network.awai.agentaccess.xml hiddenapi_allowlist_network.awai.agentaccess.xml default-permissions_network.awai.agentaccess.xml",
     "${WAGARA_RRO_TARGETS}",
+    "${FRAMEWORK_DEFAULTS_RRO_TARGETS}",
     "${SERVICES_TARGETS}",
     "${DOCUMENTSUI_TARGETS}",
 )
@@ -441,7 +447,7 @@ try:
         out["artifacts"] = artifacts
         if missing:
             out.update({"ok": False, "error": "missing built AwaiAgentAccess artifacts: " + ", ".join(missing)})
-    elif rc == 0 and targets_str == "${WAGARA_RRO_TARGETS}":
+    elif rc == 0 and targets_str in ("${WAGARA_RRO_TARGETS}", "${FRAMEWORK_DEFAULTS_RRO_TARGETS}"):
         out_dir = os.path.join(root, "out")
         os.makedirs(out_dir, exist_ok=True)
         artifacts = {}
@@ -453,6 +459,7 @@ try:
                 sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/system/product/overlay/" + name)))
                 + sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/product/overlay/" + name)))
                 + sorted(glob.glob(os.path.join(merged, a["outDirName"], "soong/.intermediates/**/AwaiWagaraIconOverlay*/android_common/" + name), recursive=True))
+                + sorted(glob.glob(os.path.join(merged, a["outDirName"], "soong/.intermediates/**/AwaiFrameworkDefaultsOverlay/android_common/" + name), recursive=True))
             )
             matches = [p for p in candidates if os.path.basename(p) == name and os.path.isfile(p)]
             if not matches:
@@ -1835,7 +1842,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64|lineage_cf_phone_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab", doc: "lineage_cf_phone_x86_64: development Cuttlefish for the launcher QA only, with targets=\"droid hosttar\"" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
       targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
-      targets: { re: new RegExp(`^(target-files-package otatools|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
+      targets: { re: new RegExp(`^(target-files-package otatools|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${FRAMEWORK_DEFAULTS_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
       minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
     },
     impl: {
