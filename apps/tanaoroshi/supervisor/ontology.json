@@ -2920,7 +2920,7 @@
       "WorktreeShip": {
         "objectType": {
           "displayMetadata": {
-            "description": "One push-worktree-branch or open-worktree-pr attempt for one worktree: fresh checks, remote readback, PR identity, and the audit outcome.",
+            "description": "One run of a ship action on one worktree (push its branch, open or reuse its PR, merge it): the checks against fresh facts, the one git or gh command, and what was read back. Rows go to worktree-ships.jsonl, before and after an execution.",
             "displayName": "Worktree Ship",
             "icon": {
               "type": "blueprint",
@@ -3378,6 +3378,96 @@
                 "active": {}
               }
             },
+            "action": {
+              "apiName": "action",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "command": {
+              "apiName": "command",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "mergeCommit": {
+              "apiName": "mergeCommit",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "prNumber": {
               "apiName": "prNumber",
               "displayMetadata": {
@@ -3645,6 +3735,18 @@
                   "remoteBranch": {
                     "type": "column",
                     "column": "remoteBranch"
+                  },
+                  "action": {
+                    "type": "column",
+                    "column": "action"
+                  },
+                  "command": {
+                    "type": "column",
+                    "column": "command"
+                  },
+                  "mergeCommit": {
+                    "type": "column",
+                    "column": "mergeCommit"
                   },
                   "prNumber": {
                     "type": "column",
@@ -5954,6 +6056,1071 @@
           "v2": {}
         }
       },
+      "EvidenceArtifact": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "One inventoried path inside an evidence root (evidence-ontology.mts, AWAI-4393), classed by physical bytes. Recording never removes anything; removal is evidence-clean VALIDATE_AND_EXECUTE only.",
+            "displayName": "Evidence Artifact",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Evidence Artifacts",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "artifactId"
+          ],
+          "propertyTypes": {
+            "artifactId": {
+              "apiName": "artifactId",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "catalogAt": {
+              "apiName": "catalogAt",
+              "displayMetadata": {
+                "displayName": "MeasuredAt",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "timestamp",
+                "timestamp": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "path": {
+              "apiName": "path",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "artifactClass": {
+              "apiName": "artifactClass",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "physicalBytes": {
+              "apiName": "physicalBytes",
+              "displayMetadata": {
+                "displayName": "FreeGiB",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "logicalBytes": {
+              "apiName": "logicalBytes",
+              "displayMetadata": {
+                "displayName": "FreeGiB",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "isSparse": {
+              "apiName": "isSparse",
+              "displayMetadata": {
+                "displayName": "AdmitNewWorktree",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "boolean",
+                "boolean": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "hardlinkCount": {
+              "apiName": "hardlinkCount",
+              "displayMetadata": {
+                "displayName": "Worktrees",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "sha256": {
+              "apiName": "sha256",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              },
+              "dataConstraints": {
+                "propertyTypeConstraints": [],
+                "nullabilityV2": {
+                  "noNulls": false,
+                  "noEmptyCollections": false
+                }
+              }
+            },
+            "contentGroupId": {
+              "apiName": "contentGroupId",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              },
+              "dataConstraints": {
+                "propertyTypeConstraints": [],
+                "nullabilityV2": {
+                  "noNulls": false,
+                  "noEmptyCollections": false
+                }
+              }
+            },
+            "isDuplicate": {
+              "apiName": "isDuplicate",
+              "displayMetadata": {
+                "displayName": "AdmitNewWorktree",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "boolean",
+                "boolean": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "canonicalPath": {
+              "apiName": "canonicalPath",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              },
+              "dataConstraints": {
+                "propertyTypeConstraints": [],
+                "nullabilityV2": {
+                  "noNulls": false,
+                  "noEmptyCollections": false
+                }
+              }
+            },
+            "sourceWorktree": {
+              "apiName": "sourceWorktree",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              },
+              "dataConstraints": {
+                "propertyTypeConstraints": [],
+                "nullabilityV2": {
+                  "noNulls": false,
+                  "noEmptyCollections": false
+                }
+              }
+            },
+            "disposalAction": {
+              "apiName": "disposalAction",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "reason": {
+              "apiName": "reason",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "safe": {
+              "apiName": "safe",
+              "displayMetadata": {
+                "displayName": "AdmitNewWorktree",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "boolean",
+                "boolean": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "mtimeMs": {
+              "apiName": "mtimeMs",
+              "displayMetadata": {
+                "displayName": "FreeGiB",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "path",
+          "apiName": "EvidenceArtifact",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "EvidenceArtifact",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "EvidenceArtifact",
+                "propertyMapping": {
+                  "artifactId": {
+                    "type": "column",
+                    "column": "artifactId"
+                  },
+                  "catalogAt": {
+                    "type": "column",
+                    "column": "catalogAt"
+                  },
+                  "path": {
+                    "type": "column",
+                    "column": "path"
+                  },
+                  "artifactClass": {
+                    "type": "column",
+                    "column": "artifactClass"
+                  },
+                  "physicalBytes": {
+                    "type": "column",
+                    "column": "physicalBytes"
+                  },
+                  "logicalBytes": {
+                    "type": "column",
+                    "column": "logicalBytes"
+                  },
+                  "isSparse": {
+                    "type": "column",
+                    "column": "isSparse"
+                  },
+                  "hardlinkCount": {
+                    "type": "column",
+                    "column": "hardlinkCount"
+                  },
+                  "sha256": {
+                    "type": "column",
+                    "column": "sha256"
+                  },
+                  "contentGroupId": {
+                    "type": "column",
+                    "column": "contentGroupId"
+                  },
+                  "isDuplicate": {
+                    "type": "column",
+                    "column": "isDuplicate"
+                  },
+                  "canonicalPath": {
+                    "type": "column",
+                    "column": "canonicalPath"
+                  },
+                  "sourceWorktree": {
+                    "type": "column",
+                    "column": "sourceWorktree"
+                  },
+                  "disposalAction": {
+                    "type": "column",
+                    "column": "disposalAction"
+                  },
+                  "reason": {
+                    "type": "column",
+                    "column": "reason"
+                  },
+                  "safe": {
+                    "type": "column",
+                    "column": "safe"
+                  },
+                  "mtimeMs": {
+                    "type": "column",
+                    "column": "mtimeMs"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
+      },
+      "EvidenceDecision": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "One evidence-clean removal tombstone from evidence-decisions.jsonl (AWAI-4393): SHA-256, physical and logical bytes, canonical path when duplicate, action and reason, written before unlink. Freed space is the df delta in freedBytes, never sparse logical size.",
+            "displayName": "Evidence Decision",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Evidence Decisions",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "decisionId"
+          ],
+          "propertyTypes": {
+            "decisionId": {
+              "apiName": "decisionId",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "at": {
+              "apiName": "at",
+              "displayMetadata": {
+                "displayName": "MeasuredAt",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "timestamp",
+                "timestamp": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "path": {
+              "apiName": "path",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "artifactClass": {
+              "apiName": "artifactClass",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "sha256": {
+              "apiName": "sha256",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              },
+              "dataConstraints": {
+                "propertyTypeConstraints": [],
+                "nullabilityV2": {
+                  "noNulls": false,
+                  "noEmptyCollections": false
+                }
+              }
+            },
+            "physicalBytes": {
+              "apiName": "physicalBytes",
+              "displayMetadata": {
+                "displayName": "FreeGiB",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "logicalBytes": {
+              "apiName": "logicalBytes",
+              "displayMetadata": {
+                "displayName": "FreeGiB",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "canonicalPath": {
+              "apiName": "canonicalPath",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              },
+              "dataConstraints": {
+                "propertyTypeConstraints": [],
+                "nullabilityV2": {
+                  "noNulls": false,
+                  "noEmptyCollections": false
+                }
+              }
+            },
+            "action": {
+              "apiName": "action",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "reason": {
+              "apiName": "reason",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "freedBytes": {
+              "apiName": "freedBytes",
+              "displayMetadata": {
+                "displayName": "FreeGiB",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              },
+              "dataConstraints": {
+                "propertyTypeConstraints": [],
+                "nullabilityV2": {
+                  "noNulls": false,
+                  "noEmptyCollections": false
+                }
+              }
+            }
+          },
+          "titlePropertyTypeRid": "path",
+          "apiName": "EvidenceDecision",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "EvidenceDecision",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "EvidenceDecision",
+                "propertyMapping": {
+                  "decisionId": {
+                    "type": "column",
+                    "column": "decisionId"
+                  },
+                  "at": {
+                    "type": "column",
+                    "column": "at"
+                  },
+                  "path": {
+                    "type": "column",
+                    "column": "path"
+                  },
+                  "artifactClass": {
+                    "type": "column",
+                    "column": "artifactClass"
+                  },
+                  "sha256": {
+                    "type": "column",
+                    "column": "sha256"
+                  },
+                  "physicalBytes": {
+                    "type": "column",
+                    "column": "physicalBytes"
+                  },
+                  "logicalBytes": {
+                    "type": "column",
+                    "column": "logicalBytes"
+                  },
+                  "canonicalPath": {
+                    "type": "column",
+                    "column": "canonicalPath"
+                  },
+                  "action": {
+                    "type": "column",
+                    "column": "action"
+                  },
+                  "reason": {
+                    "type": "column",
+                    "column": "reason"
+                  },
+                  "freedBytes": {
+                    "type": "column",
+                    "column": "freedBytes"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
+      },
       "EvidenceSecondCopy": {
         "objectType": {
           "displayMetadata": {
@@ -6606,6 +7773,60 @@
           "arePatchesEnabled": false
         }
       },
+      "evidence-decision-artifacts": {
+        "linkType": {
+          "definition": {
+            "type": "oneToMany",
+            "oneToMany": {
+              "cardinalityHint": "ONE_TO_MANY",
+              "manyToOneLinkMetadata": {
+                "apiName": "artifacts",
+                "displayMetadata": {
+                  "displayName": "Artifacts",
+                  "pluralDisplayName": "Artifacts",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "objectTypeRidManySide": "EvidenceArtifact",
+              "objectTypeRidOneSide": "EvidenceDecision",
+              "oneToManyLinkMetadata": {
+                "apiName": "decision",
+                "displayMetadata": {
+                  "displayName": "Decision",
+                  "pluralDisplayName": "Decisions",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "oneSidePrimaryKeyToManySidePropertyMapping": [
+                {
+                  "from": {
+                    "apiName": "decisionId",
+                    "object": "EvidenceDecision"
+                  },
+                  "to": {
+                    "apiName": "artifactId",
+                    "object": "EvidenceArtifact"
+                  }
+                }
+              ]
+            }
+          },
+          "id": "evidence-decision-artifacts",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false
+        },
+        "datasources": [],
+        "entityMetadata": {
+          "arePatchesEnabled": false
+        }
+      },
       "supervision-reading-disks": {
         "linkType": {
           "definition": {
@@ -6932,6 +8153,2019 @@
       }
     },
     "actionTypes": {
+      "record-evidence-artifact": {
+        "actionType": {
+          "actionTypeLogic": {
+            "logic": {
+              "rules": [
+                {
+                  "type": "addObjectRule",
+                  "addObjectRule": {
+                    "objectTypeId": "EvidenceArtifact",
+                    "propertyValues": {
+                      "artifactId": {
+                        "type": "parameterId",
+                        "parameterId": "artifactId"
+                      },
+                      "catalogAt": {
+                        "type": "parameterId",
+                        "parameterId": "catalogAt"
+                      },
+                      "path": {
+                        "type": "parameterId",
+                        "parameterId": "path"
+                      },
+                      "artifactClass": {
+                        "type": "parameterId",
+                        "parameterId": "artifactClass"
+                      },
+                      "physicalBytes": {
+                        "type": "parameterId",
+                        "parameterId": "physicalBytes"
+                      },
+                      "logicalBytes": {
+                        "type": "parameterId",
+                        "parameterId": "logicalBytes"
+                      },
+                      "isSparse": {
+                        "type": "parameterId",
+                        "parameterId": "isSparse"
+                      },
+                      "hardlinkCount": {
+                        "type": "parameterId",
+                        "parameterId": "hardlinkCount"
+                      },
+                      "sha256": {
+                        "type": "parameterId",
+                        "parameterId": "sha256"
+                      },
+                      "contentGroupId": {
+                        "type": "parameterId",
+                        "parameterId": "contentGroupId"
+                      },
+                      "isDuplicate": {
+                        "type": "parameterId",
+                        "parameterId": "isDuplicate"
+                      },
+                      "canonicalPath": {
+                        "type": "parameterId",
+                        "parameterId": "canonicalPath"
+                      },
+                      "sourceWorktree": {
+                        "type": "parameterId",
+                        "parameterId": "sourceWorktree"
+                      },
+                      "disposalAction": {
+                        "type": "parameterId",
+                        "parameterId": "disposalAction"
+                      },
+                      "reason": {
+                        "type": "parameterId",
+                        "parameterId": "reason"
+                      },
+                      "safe": {
+                        "type": "parameterId",
+                        "parameterId": "safe"
+                      },
+                      "mtimeMs": {
+                        "type": "parameterId",
+                        "parameterId": "mtimeMs"
+                      }
+                    },
+                    "structFieldValues": {}
+                  }
+                }
+              ]
+            },
+            "validation": {
+              "actionTypeLevelValidation": {
+                "rules": {
+                  "0": {
+                    "condition": {
+                      "type": "true",
+                      "true": {}
+                    },
+                    "displayMetadata": {
+                      "failureMessage": "",
+                      "typeClasses": []
+                    }
+                  }
+                }
+              },
+              "parameterValidations": {
+                "artifactId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "catalogAt": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "dateTimePicker",
+                        "dateTimePicker": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "datetime",
+                        "datetime": {
+                          "type": "datetime",
+                          "datetime": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "path": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "artifactClass": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "physicalBytes": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "logicalBytes": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "isSparse": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "checkbox",
+                        "checkbox": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "boolean",
+                        "boolean": {
+                          "type": "boolean",
+                          "boolean": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "hardlinkCount": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "sha256": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "contentGroupId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "isDuplicate": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "checkbox",
+                        "checkbox": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "boolean",
+                        "boolean": {
+                          "type": "boolean",
+                          "boolean": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "canonicalPath": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "sourceWorktree": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "disposalAction": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "reason": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "safe": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "checkbox",
+                        "checkbox": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "boolean",
+                        "boolean": {
+                          "type": "boolean",
+                          "boolean": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "mtimeMs": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                }
+              },
+              "sectionValidations": {}
+            }
+          },
+          "metadata": {
+            "apiName": "record-evidence-artifact",
+            "displayMetadata": {
+              "configuration": {
+                "defaultLayout": "FORM",
+                "displayAndFormat": {
+                  "table": {
+                    "columnWidthByParameterRid": {},
+                    "enableFileImport": true,
+                    "fitHorizontally": false,
+                    "frozenColumnCount": 0,
+                    "rowHeightInLines": 1
+                  }
+                },
+                "enableLayoutUserSwitch": false
+              },
+              "description": "Record Evidence Artifact. Adds a record only.",
+              "displayName": "Record Evidence Artifact",
+              "icon": {
+                "type": "blueprint",
+                "blueprint": {
+                  "locator": "edit",
+                  "color": "#000000"
+                }
+              },
+              "successMessage": [],
+              "typeClasses": [],
+              "applyingMessage": []
+            },
+            "parameterOrdering": [
+              "artifactId",
+              "catalogAt",
+              "path",
+              "artifactClass",
+              "physicalBytes",
+              "logicalBytes",
+              "isSparse",
+              "hardlinkCount",
+              "sha256",
+              "contentGroupId",
+              "isDuplicate",
+              "canonicalPath",
+              "sourceWorktree",
+              "disposalAction",
+              "reason",
+              "safe",
+              "mtimeMs"
+            ],
+            "formContentOrdering": [],
+            "parameters": {
+              "artifactId": {
+                "id": "artifactId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "catalogAt": {
+                "id": "catalogAt",
+                "type": {
+                  "type": "timestamp",
+                  "timestamp": {}
+                },
+                "displayMetadata": {
+                  "displayName": "MeasuredAt",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "path": {
+                "id": "path",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "artifactClass": {
+                "id": "artifactClass",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "physicalBytes": {
+                "id": "physicalBytes",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "logicalBytes": {
+                "id": "logicalBytes",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "isSparse": {
+                "id": "isSparse",
+                "type": {
+                  "type": "boolean",
+                  "boolean": {}
+                },
+                "displayMetadata": {
+                  "displayName": "AdmitNewWorktree",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "hardlinkCount": {
+                "id": "hardlinkCount",
+                "type": {
+                  "type": "integer",
+                  "integer": {}
+                },
+                "displayMetadata": {
+                  "displayName": "Worktrees",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "sha256": {
+                "id": "sha256",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "contentGroupId": {
+                "id": "contentGroupId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "isDuplicate": {
+                "id": "isDuplicate",
+                "type": {
+                  "type": "boolean",
+                  "boolean": {}
+                },
+                "displayMetadata": {
+                  "displayName": "AdmitNewWorktree",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "canonicalPath": {
+                "id": "canonicalPath",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "sourceWorktree": {
+                "id": "sourceWorktree",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "disposalAction": {
+                "id": "disposalAction",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "reason": {
+                "id": "reason",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "safe": {
+                "id": "safe",
+                "type": {
+                  "type": "boolean",
+                  "boolean": {}
+                },
+                "displayMetadata": {
+                  "displayName": "AdmitNewWorktree",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "mtimeMs": {
+                "id": "mtimeMs",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              }
+            },
+            "sections": {},
+            "status": {
+              "type": "active",
+              "active": {}
+            },
+            "entities": {
+              "affectedInterfaceTypes": [],
+              "affectedObjectTypes": [
+                "EvidenceArtifact"
+              ],
+              "affectedLinkTypes": [],
+              "typeGroups": []
+            }
+          }
+        }
+      },
+      "record-evidence-decision": {
+        "actionType": {
+          "actionTypeLogic": {
+            "logic": {
+              "rules": [
+                {
+                  "type": "addObjectRule",
+                  "addObjectRule": {
+                    "objectTypeId": "EvidenceDecision",
+                    "propertyValues": {
+                      "decisionId": {
+                        "type": "parameterId",
+                        "parameterId": "decisionId"
+                      },
+                      "at": {
+                        "type": "parameterId",
+                        "parameterId": "at"
+                      },
+                      "path": {
+                        "type": "parameterId",
+                        "parameterId": "path"
+                      },
+                      "artifactClass": {
+                        "type": "parameterId",
+                        "parameterId": "artifactClass"
+                      },
+                      "sha256": {
+                        "type": "parameterId",
+                        "parameterId": "sha256"
+                      },
+                      "physicalBytes": {
+                        "type": "parameterId",
+                        "parameterId": "physicalBytes"
+                      },
+                      "logicalBytes": {
+                        "type": "parameterId",
+                        "parameterId": "logicalBytes"
+                      },
+                      "canonicalPath": {
+                        "type": "parameterId",
+                        "parameterId": "canonicalPath"
+                      },
+                      "action": {
+                        "type": "parameterId",
+                        "parameterId": "action"
+                      },
+                      "reason": {
+                        "type": "parameterId",
+                        "parameterId": "reason"
+                      },
+                      "freedBytes": {
+                        "type": "parameterId",
+                        "parameterId": "freedBytes"
+                      }
+                    },
+                    "structFieldValues": {}
+                  }
+                }
+              ]
+            },
+            "validation": {
+              "actionTypeLevelValidation": {
+                "rules": {
+                  "0": {
+                    "condition": {
+                      "type": "true",
+                      "true": {}
+                    },
+                    "displayMetadata": {
+                      "failureMessage": "",
+                      "typeClasses": []
+                    }
+                  }
+                }
+              },
+              "parameterValidations": {
+                "decisionId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "at": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "dateTimePicker",
+                        "dateTimePicker": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "datetime",
+                        "datetime": {
+                          "type": "datetime",
+                          "datetime": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "path": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "artifactClass": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "sha256": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "physicalBytes": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "logicalBytes": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "canonicalPath": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "action": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "reason": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "freedBytes": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                }
+              },
+              "sectionValidations": {}
+            }
+          },
+          "metadata": {
+            "apiName": "record-evidence-decision",
+            "displayMetadata": {
+              "configuration": {
+                "defaultLayout": "FORM",
+                "displayAndFormat": {
+                  "table": {
+                    "columnWidthByParameterRid": {},
+                    "enableFileImport": true,
+                    "fitHorizontally": false,
+                    "frozenColumnCount": 0,
+                    "rowHeightInLines": 1
+                  }
+                },
+                "enableLayoutUserSwitch": false
+              },
+              "description": "Record Evidence Decision. Adds a record only.",
+              "displayName": "Record Evidence Decision",
+              "icon": {
+                "type": "blueprint",
+                "blueprint": {
+                  "locator": "edit",
+                  "color": "#000000"
+                }
+              },
+              "successMessage": [],
+              "typeClasses": [],
+              "applyingMessage": []
+            },
+            "parameterOrdering": [
+              "decisionId",
+              "at",
+              "path",
+              "artifactClass",
+              "sha256",
+              "physicalBytes",
+              "logicalBytes",
+              "canonicalPath",
+              "action",
+              "reason",
+              "freedBytes"
+            ],
+            "formContentOrdering": [],
+            "parameters": {
+              "decisionId": {
+                "id": "decisionId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "at": {
+                "id": "at",
+                "type": {
+                  "type": "timestamp",
+                  "timestamp": {}
+                },
+                "displayMetadata": {
+                  "displayName": "MeasuredAt",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "path": {
+                "id": "path",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "artifactClass": {
+                "id": "artifactClass",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "sha256": {
+                "id": "sha256",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "physicalBytes": {
+                "id": "physicalBytes",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "logicalBytes": {
+                "id": "logicalBytes",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "canonicalPath": {
+                "id": "canonicalPath",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "action": {
+                "id": "action",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "reason": {
+                "id": "reason",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "freedBytes": {
+                "id": "freedBytes",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              }
+            },
+            "sections": {},
+            "status": {
+              "type": "active",
+              "active": {}
+            },
+            "entities": {
+              "affectedInterfaceTypes": [],
+              "affectedObjectTypes": [
+                "EvidenceDecision"
+              ],
+              "affectedLinkTypes": [],
+              "typeGroups": []
+            }
+          }
+        }
+      },
+      "clean-evidence": {
+        "actionType": {
+          "actionTypeLogic": {
+            "logic": {
+              "rules": [
+                {
+                  "type": "addObjectRule",
+                  "addObjectRule": {
+                    "objectTypeId": "EvidenceDecision",
+                    "propertyValues": {
+                      "decisionId": {
+                        "type": "parameterId",
+                        "parameterId": "decisionId"
+                      },
+                      "at": {
+                        "type": "parameterId",
+                        "parameterId": "at"
+                      },
+                      "path": {
+                        "type": "parameterId",
+                        "parameterId": "path"
+                      },
+                      "artifactClass": {
+                        "type": "parameterId",
+                        "parameterId": "artifactClass"
+                      },
+                      "sha256": {
+                        "type": "parameterId",
+                        "parameterId": "sha256"
+                      },
+                      "physicalBytes": {
+                        "type": "parameterId",
+                        "parameterId": "physicalBytes"
+                      },
+                      "logicalBytes": {
+                        "type": "parameterId",
+                        "parameterId": "logicalBytes"
+                      },
+                      "canonicalPath": {
+                        "type": "parameterId",
+                        "parameterId": "canonicalPath"
+                      },
+                      "action": {
+                        "type": "parameterId",
+                        "parameterId": "action"
+                      },
+                      "reason": {
+                        "type": "parameterId",
+                        "parameterId": "reason"
+                      },
+                      "freedBytes": {
+                        "type": "parameterId",
+                        "parameterId": "freedBytes"
+                      }
+                    },
+                    "structFieldValues": {}
+                  }
+                }
+              ]
+            },
+            "validation": {
+              "actionTypeLevelValidation": {
+                "rules": {
+                  "0": {
+                    "condition": {
+                      "type": "true",
+                      "true": {}
+                    },
+                    "displayMetadata": {
+                      "failureMessage": "",
+                      "typeClasses": []
+                    }
+                  }
+                }
+              },
+              "parameterValidations": {
+                "decisionId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "at": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "dateTimePicker",
+                        "dateTimePicker": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "datetime",
+                        "datetime": {
+                          "type": "datetime",
+                          "datetime": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "path": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "artifactClass": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "sha256": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "physicalBytes": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "logicalBytes": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "canonicalPath": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "action": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "reason": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "freedBytes": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                }
+              },
+              "sectionValidations": {}
+            }
+          },
+          "metadata": {
+            "apiName": "clean-evidence",
+            "displayMetadata": {
+              "configuration": {
+                "defaultLayout": "FORM",
+                "displayAndFormat": {
+                  "table": {
+                    "columnWidthByParameterRid": {},
+                    "enableFileImport": true,
+                    "fitHorizontally": false,
+                    "frozenColumnCount": 0,
+                    "rowHeightInLines": 1
+                  }
+                },
+                "enableLayoutUserSwitch": false
+              },
+              "description": "cleanEvidence (evidence-ontology.mts + supervisor.mts evidence-clean). Removes only regenerable build output, exact SHA-256 duplicates and idle superseded fixtures behind tombstones; key material, encrypted archives, audit evidence and unknown classes are protected or owner-review and never removed.",
+              "displayName": "Clean Evidence",
+              "icon": {
+                "type": "blueprint",
+                "blueprint": {
+                  "locator": "edit",
+                  "color": "#000000"
+                }
+              },
+              "successMessage": [],
+              "typeClasses": [],
+              "applyingMessage": []
+            },
+            "parameterOrdering": [
+              "decisionId",
+              "at",
+              "path",
+              "artifactClass",
+              "sha256",
+              "physicalBytes",
+              "logicalBytes",
+              "canonicalPath",
+              "action",
+              "reason",
+              "freedBytes"
+            ],
+            "formContentOrdering": [],
+            "parameters": {
+              "decisionId": {
+                "id": "decisionId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "at": {
+                "id": "at",
+                "type": {
+                  "type": "timestamp",
+                  "timestamp": {}
+                },
+                "displayMetadata": {
+                  "displayName": "MeasuredAt",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "path": {
+                "id": "path",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "artifactClass": {
+                "id": "artifactClass",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "sha256": {
+                "id": "sha256",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "physicalBytes": {
+                "id": "physicalBytes",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "logicalBytes": {
+                "id": "logicalBytes",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "canonicalPath": {
+                "id": "canonicalPath",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "action": {
+                "id": "action",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "reason": {
+                "id": "reason",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "freedBytes": {
+                "id": "freedBytes",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              }
+            },
+            "sections": {},
+            "status": {
+              "type": "active",
+              "active": {}
+            },
+            "entities": {
+              "affectedInterfaceTypes": [],
+              "affectedObjectTypes": [
+                "EvidenceDecision"
+              ],
+              "affectedLinkTypes": [],
+              "typeGroups": []
+            }
+          }
+        }
+      },
       "record-supervision-reading": {
         "actionType": {
           "actionTypeLogic": {
@@ -15144,6 +18378,18 @@
                         "type": "parameterId",
                         "parameterId": "remoteBranch"
                       },
+                      "action": {
+                        "type": "parameterId",
+                        "parameterId": "action"
+                      },
+                      "command": {
+                        "type": "parameterId",
+                        "parameterId": "command"
+                      },
+                      "mergeCommit": {
+                        "type": "parameterId",
+                        "parameterId": "mergeCommit"
+                      },
                       "prNumber": {
                         "type": "parameterId",
                         "parameterId": "prNumber"
@@ -15610,6 +18856,90 @@
                   },
                   "conditionalOverrides": []
                 },
+                "action": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "command": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "mergeCommit": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
                 "prNumber": {
                   "defaultValidation": {
                     "display": {
@@ -15827,6 +19157,9 @@
               "failures",
               "warnings",
               "remoteBranch",
+              "action",
+              "command",
+              "mergeCommit",
               "prNumber",
               "prUrl",
               "prState",
@@ -16006,6 +19339,42 @@
               },
               "remoteBranch": {
                 "id": "remoteBranch",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "action": {
+                "id": "action",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "command": {
+                "id": "command",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "mergeCommit": {
+                "id": "mergeCommit",
                 "type": {
                   "type": "string",
                   "string": {}
@@ -17562,6 +20931,18 @@
                         "type": "parameterId",
                         "parameterId": "remoteBranch"
                       },
+                      "action": {
+                        "type": "parameterId",
+                        "parameterId": "action"
+                      },
+                      "command": {
+                        "type": "parameterId",
+                        "parameterId": "command"
+                      },
+                      "mergeCommit": {
+                        "type": "parameterId",
+                        "parameterId": "mergeCommit"
+                      },
                       "prNumber": {
                         "type": "parameterId",
                         "parameterId": "prNumber"
@@ -18001,6 +21382,90 @@
                   "conditionalOverrides": []
                 },
                 "remoteBranch": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "action": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "command": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "mergeCommit": {
                   "defaultValidation": {
                     "display": {
                       "renderHint": {
@@ -18216,7 +21681,7 @@
                 },
                 "enableLayoutUserSwitch": false
               },
-              "description": "executeShip push (ship.mts). VALIDATE_ONLY by default: rechecks owned org, canonical zone, clean tracked state, no secret paths in the commit range, non-detached non-default branch, remote branch state and no running process; records the plan and runs nothing. VALIDATE_AND_EXECUTE revalidates with fresh facts, pushes exactly that branch, verifies the remote ref equals head, and audits before and after in worktree-ships.jsonl.",
+              "description": "executeShip push (ship.mts). VALIDATE_ONLY by default: rechecks owned org, archived/disabled repo, canonical zone, clean tracked state (untracked .agent-output and logs are not pushed and do not dirty), no secret paths in the commit range, non-detached non-default branch, remote branch state and no running process except a bounded caller-worktree self-ship exemption; records the plan and runs nothing. VALIDATE_AND_EXECUTE (--execute --head <validated head>) revalidates with fresh facts, pushes exactly that branch, verifies the remote ref equals head, and audits before and after in worktree-ships.jsonl.",
               "displayName": "Push Worktree Branch",
               "icon": {
                 "type": "blueprint",
@@ -18245,6 +21710,9 @@
               "failures",
               "warnings",
               "remoteBranch",
+              "action",
+              "command",
+              "mergeCommit",
               "prNumber",
               "prUrl",
               "prState",
@@ -18434,6 +21902,42 @@
                   "typeClasses": []
                 }
               },
+              "action": {
+                "id": "action",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "command": {
+                "id": "command",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "mergeCommit": {
+                "id": "mergeCommit",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
               "prNumber": {
                 "id": "prNumber",
                 "type": {
@@ -18592,6 +22096,18 @@
                       "remoteBranch": {
                         "type": "parameterId",
                         "parameterId": "remoteBranch"
+                      },
+                      "action": {
+                        "type": "parameterId",
+                        "parameterId": "action"
+                      },
+                      "command": {
+                        "type": "parameterId",
+                        "parameterId": "command"
+                      },
+                      "mergeCommit": {
+                        "type": "parameterId",
+                        "parameterId": "mergeCommit"
                       },
                       "prNumber": {
                         "type": "parameterId",
@@ -19032,6 +22548,90 @@
                   "conditionalOverrides": []
                 },
                 "remoteBranch": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "action": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "command": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "mergeCommit": {
                   "defaultValidation": {
                     "display": {
                       "renderHint": {
@@ -19276,6 +22876,9 @@
               "failures",
               "warnings",
               "remoteBranch",
+              "action",
+              "command",
+              "mergeCommit",
               "prNumber",
               "prUrl",
               "prState",
@@ -19455,6 +23058,1208 @@
               },
               "remoteBranch": {
                 "id": "remoteBranch",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "action": {
+                "id": "action",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "command": {
+                "id": "command",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "mergeCommit": {
+                "id": "mergeCommit",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "prNumber": {
+                "id": "prNumber",
+                "type": {
+                  "type": "integer",
+                  "integer": {}
+                },
+                "displayMetadata": {
+                  "displayName": "Worktrees",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "prUrl": {
+                "id": "prUrl",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "prState": {
+                "id": "prState",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "mergedAt": {
+                "id": "mergedAt",
+                "type": {
+                  "type": "timestamp",
+                  "timestamp": {}
+                },
+                "displayMetadata": {
+                  "displayName": "MeasuredAt",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "outcome": {
+                "id": "outcome",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "auditedAt": {
+                "id": "auditedAt",
+                "type": {
+                  "type": "timestamp",
+                  "timestamp": {}
+                },
+                "displayMetadata": {
+                  "displayName": "MeasuredAt",
+                  "description": "",
+                  "typeClasses": []
+                }
+              }
+            },
+            "sections": {},
+            "status": {
+              "type": "active",
+              "active": {}
+            },
+            "entities": {
+              "affectedInterfaceTypes": [],
+              "affectedObjectTypes": [
+                "WorktreeShip"
+              ],
+              "affectedLinkTypes": [],
+              "typeGroups": []
+            }
+          }
+        }
+      },
+      "merge-worktree-pr": {
+        "actionType": {
+          "actionTypeLogic": {
+            "logic": {
+              "rules": [
+                {
+                  "type": "addObjectRule",
+                  "addObjectRule": {
+                    "objectTypeId": "WorktreeShip",
+                    "propertyValues": {
+                      "shipId": {
+                        "type": "parameterId",
+                        "parameterId": "shipId"
+                      },
+                      "readingId": {
+                        "type": "parameterId",
+                        "parameterId": "readingId"
+                      },
+                      "placementId": {
+                        "type": "parameterId",
+                        "parameterId": "placementId"
+                      },
+                      "at": {
+                        "type": "parameterId",
+                        "parameterId": "at"
+                      },
+                      "host": {
+                        "type": "parameterId",
+                        "parameterId": "host"
+                      },
+                      "repository": {
+                        "type": "parameterId",
+                        "parameterId": "repository"
+                      },
+                      "branch": {
+                        "type": "parameterId",
+                        "parameterId": "branch"
+                      },
+                      "head": {
+                        "type": "parameterId",
+                        "parameterId": "head"
+                      },
+                      "path": {
+                        "type": "parameterId",
+                        "parameterId": "path"
+                      },
+                      "zoneId": {
+                        "type": "parameterId",
+                        "parameterId": "zoneId"
+                      },
+                      "mode": {
+                        "type": "parameterId",
+                        "parameterId": "mode"
+                      },
+                      "valid": {
+                        "type": "parameterId",
+                        "parameterId": "valid"
+                      },
+                      "failures": {
+                        "type": "parameterId",
+                        "parameterId": "failures"
+                      },
+                      "warnings": {
+                        "type": "parameterId",
+                        "parameterId": "warnings"
+                      },
+                      "remoteBranch": {
+                        "type": "parameterId",
+                        "parameterId": "remoteBranch"
+                      },
+                      "action": {
+                        "type": "parameterId",
+                        "parameterId": "action"
+                      },
+                      "command": {
+                        "type": "parameterId",
+                        "parameterId": "command"
+                      },
+                      "mergeCommit": {
+                        "type": "parameterId",
+                        "parameterId": "mergeCommit"
+                      },
+                      "prNumber": {
+                        "type": "parameterId",
+                        "parameterId": "prNumber"
+                      },
+                      "prUrl": {
+                        "type": "parameterId",
+                        "parameterId": "prUrl"
+                      },
+                      "prState": {
+                        "type": "parameterId",
+                        "parameterId": "prState"
+                      },
+                      "mergedAt": {
+                        "type": "parameterId",
+                        "parameterId": "mergedAt"
+                      },
+                      "outcome": {
+                        "type": "parameterId",
+                        "parameterId": "outcome"
+                      },
+                      "auditedAt": {
+                        "type": "parameterId",
+                        "parameterId": "auditedAt"
+                      }
+                    },
+                    "structFieldValues": {}
+                  }
+                }
+              ]
+            },
+            "validation": {
+              "actionTypeLevelValidation": {
+                "rules": {
+                  "0": {
+                    "condition": {
+                      "type": "true",
+                      "true": {}
+                    },
+                    "displayMetadata": {
+                      "failureMessage": "",
+                      "typeClasses": []
+                    }
+                  }
+                }
+              },
+              "parameterValidations": {
+                "shipId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "readingId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "placementId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "at": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "dateTimePicker",
+                        "dateTimePicker": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "datetime",
+                        "datetime": {
+                          "type": "datetime",
+                          "datetime": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "host": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "repository": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "branch": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "head": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "path": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "zoneId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "mode": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "valid": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "checkbox",
+                        "checkbox": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "boolean",
+                        "boolean": {
+                          "type": "boolean",
+                          "boolean": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "failures": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "warnings": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "remoteBranch": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "action": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "command": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "mergeCommit": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "prNumber": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "prUrl": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "prState": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "mergedAt": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "dateTimePicker",
+                        "dateTimePicker": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "datetime",
+                        "datetime": {
+                          "type": "datetime",
+                          "datetime": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "outcome": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "auditedAt": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "dateTimePicker",
+                        "dateTimePicker": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "datetime",
+                        "datetime": {
+                          "type": "datetime",
+                          "datetime": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                }
+              },
+              "sectionValidations": {}
+            }
+          },
+          "metadata": {
+            "apiName": "merge-worktree-pr",
+            "displayMetadata": {
+              "configuration": {
+                "defaultLayout": "FORM",
+                "displayAndFormat": {
+                  "table": {
+                    "columnWidthByParameterRid": {},
+                    "enableFileImport": true,
+                    "fitHorizontally": false,
+                    "frozenColumnCount": 0,
+                    "rowHeightInLines": 1
+                  }
+                },
+                "enableLayoutUserSwitch": false
+              },
+              "description": "executeShip merge (ship.mts; autonomous-pr-policy-v1). VALIDATE_ONLY by default prechecks archived/disabled repo, owned org, checks green, mergeable, no unresolved review threads, non-draft, head pinned. VALIDATE_AND_EXECUTE runs gh pr merge --squash --delete-branch --match-head-commit <head>, never --admin, reads the PR back MERGED, and audits to worktree-ships.jsonl. requiresOwner false.",
+              "displayName": "Merge Worktree PR",
+              "icon": {
+                "type": "blueprint",
+                "blueprint": {
+                  "locator": "edit",
+                  "color": "#000000"
+                }
+              },
+              "successMessage": [],
+              "typeClasses": [],
+              "applyingMessage": []
+            },
+            "parameterOrdering": [
+              "shipId",
+              "readingId",
+              "placementId",
+              "at",
+              "host",
+              "repository",
+              "branch",
+              "head",
+              "path",
+              "zoneId",
+              "mode",
+              "valid",
+              "failures",
+              "warnings",
+              "remoteBranch",
+              "action",
+              "command",
+              "mergeCommit",
+              "prNumber",
+              "prUrl",
+              "prState",
+              "mergedAt",
+              "outcome",
+              "auditedAt"
+            ],
+            "formContentOrdering": [],
+            "parameters": {
+              "shipId": {
+                "id": "shipId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "readingId": {
+                "id": "readingId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "placementId": {
+                "id": "placementId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "at": {
+                "id": "at",
+                "type": {
+                  "type": "timestamp",
+                  "timestamp": {}
+                },
+                "displayMetadata": {
+                  "displayName": "MeasuredAt",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "host": {
+                "id": "host",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "repository": {
+                "id": "repository",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "branch": {
+                "id": "branch",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "head": {
+                "id": "head",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "path": {
+                "id": "path",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "zoneId": {
+                "id": "zoneId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "mode": {
+                "id": "mode",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "valid": {
+                "id": "valid",
+                "type": {
+                  "type": "boolean",
+                  "boolean": {}
+                },
+                "displayMetadata": {
+                  "displayName": "AdmitNewWorktree",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "failures": {
+                "id": "failures",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "warnings": {
+                "id": "warnings",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "remoteBranch": {
+                "id": "remoteBranch",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "action": {
+                "id": "action",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "command": {
+                "id": "command",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "mergeCommit": {
+                "id": "mergeCommit",
                 "type": {
                   "type": "string",
                   "string": {}

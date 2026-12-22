@@ -3,6 +3,10 @@
 // WorktreePlacement, WorktreeCreation; codex:folder-worktree-ontology, Bot item 1334): the zone rules are placement.mts
 // FOLDER_ZONES, and new or finished worktrees go only through create-worktree and finish-worktree (VALIDATE_ONLY first,
 // VALIDATE_AND_EXECUTE only as a separate, audited run of placement.mts create --execute or supervisor.mts finish --execute).
+// Ship (WorktreeShip; codex:mac-worktree-ship-ontology, Bot item 1339): a worktree's branch is pushed, its PR opened or
+// reused, and merged only through push-worktree-branch, open-worktree-pr and merge-worktree-pr (executor supervisor/ship.mts;
+// autonomous-pr-policy-v1: owned 4 orgs, checks green, mergeable, no unresolved threads, requiresOwner false, squash+delete-branch).
+// The read-only Functions shipPlan, shipState and cleanupPlan (SHIP_FUNCTION_NAMES) say what comes next.
 //   pnpm --dir ../../../android/desktop/pc-ab-device/osdk exec maker -i <this file> -o ontology.json
 import { defineCreateObjectAction, defineLink, defineObject } from "@osdk/maker";
 
@@ -116,11 +120,15 @@ export const worktreeCreation = defineObject({
 
 export const worktreeShip = defineObject({
   apiName: "WorktreeShip", displayName: "Worktree Ship", pluralDisplayName: "Worktree Ships",
-  description: "One push-worktree-branch or open-worktree-pr attempt for one worktree: fresh checks, remote readback, PR identity, and the audit outcome.",
+  description: "One run of a ship action on one worktree (push its branch, open or reuse its PR, merge it): the checks against fresh facts, the one git or gh command, and what was read back. Rows go to worktree-ships.jsonl, before and after an execution.",
   primaryKeyPropertyApiName: "shipId", titlePropertyApiName: "path",
   properties: { shipId: string, readingId: string, placementId: string, at: timestamp, host: string, repository: string, branch: string, head: string, path: string, zoneId: string,
     /** VALIDATE_ONLY | VALIDATE_AND_EXECUTE */
     mode: string, valid: boolean, failures: string, warnings: string, remoteBranch: string,
+    /** push-worktree-branch | open-worktree-pr | merge-worktree-pr */
+    action: string,
+    /** JSON argv of the one command it runs. */
+    command: string, mergeCommit: string,
     prNumber: { ...integer, nullability: nullable }, prUrl: { ...string, nullability: nullable }, prState: string, mergedAt: { ...timestamp, nullability: nullable },
     /** planned | refused | executing | pushed | opened | reused | failed */
     outcome: string, auditedAt: timestamp },
@@ -222,8 +230,8 @@ export const evidenceDecision = defineObject({
 export const evidenceArtifacts = defineLink({
   apiName: 'evidence-decision-artifacts', one: { object: evidenceDecision, metadata: { apiName: 'decision', displayName: 'Decision', pluralDisplayName: 'Decisions', visibility: 'NORMAL' } },
   toMany: { object: evidenceArtifact, metadata: { apiName: 'artifacts', displayName: 'Artifacts', pluralDisplayName: 'Artifacts', visibility: 'NORMAL' } }, manyForeignKeyProperty: 'artifactId' } as never);
-export const recordEvidenceArtifact = record(evidenceArtifact, 'record-evidence-artifact', 'Record Evidence Artifact');
-export const recordEvidenceDecision = record(evidenceDecision, 'record-evidence-decision', 'Record Evidence Decision');
+export const recordEvidenceArtifact = defineCreateObjectAction({ objectType: evidenceArtifact, apiName: 'record-evidence-artifact', displayName: 'Record Evidence Artifact', primaryKeyOption: 'userInput', description: 'Record Evidence Artifact. Adds a record only.' });
+export const recordEvidenceDecision = defineCreateObjectAction({ objectType: evidenceDecision, apiName: 'record-evidence-decision', displayName: 'Record Evidence Decision', primaryKeyOption: 'userInput', description: 'Record Evidence Decision. Adds a record only.' });
 /** evidence-clean (supervisor.mts). VALIDATE_ONLY by default (evidence-audit): classifies every entry, dedupes inside the hash budget, writes the catalog. VALIDATE_AND_EXECUTE (evidence-clean --apply) re-verifies each candidate live, writes the tombstone first, unlinks, and records df-measured freedBytes. */
 export const cleanEvidence = defineCreateObjectAction({ objectType: evidenceDecision, apiName: 'clean-evidence', displayName: 'Clean Evidence', primaryKeyOption: 'userInput',
   description: 'cleanEvidence (evidence-ontology.mts + supervisor.mts evidence-clean). Removes only regenerable build output, exact SHA-256 duplicates and idle superseded fixtures behind tombstones; key material, encrypted archives, audit evidence and unknown classes are protected or owner-review and never removed.' });
@@ -276,6 +284,10 @@ export const createWorktree = defineCreateObjectAction({ objectType: worktreeCre
 export const finishWorktree = defineCreateObjectAction({ objectType: worktreeRemoval, apiName: "finish-worktree", displayName: "Finish Worktree", primaryKeyOption: "userInput",
   description: "finishWorktree (supervisor.mts finish). Rechecks shipped, clean, idle, no running process and no key material; VALIDATE_ONLY records the refusals; VALIDATE_AND_EXECUTE removes the worktree through collect, moving evidence with SHA-256 sums to ~/github/workspaces/worktree-evidence/<repo>/<task>." });
 export const pushWorktreeBranch = defineCreateObjectAction({ objectType: worktreeShip, apiName: "push-worktree-branch", displayName: "Push Worktree Branch", primaryKeyOption: "userInput",
-  description: "executeShip push (ship.mts). VALIDATE_ONLY by default: rechecks owned org, canonical zone, clean tracked state, no secret paths in the commit range, non-detached non-default branch, remote branch state and no running process; records the plan and runs nothing. VALIDATE_AND_EXECUTE revalidates with fresh facts, pushes exactly that branch, verifies the remote ref equals head, and audits before and after in worktree-ships.jsonl." });
+  description: "executeShip push (ship.mts). VALIDATE_ONLY by default: rechecks owned org, archived/disabled repo, canonical zone, clean tracked state (untracked .agent-output and logs are not pushed and do not dirty), no secret paths in the commit range, non-detached non-default branch, remote branch state and no running process except a bounded caller-worktree self-ship exemption; records the plan and runs nothing. VALIDATE_AND_EXECUTE (--execute --head <validated head>) revalidates with fresh facts, pushes exactly that branch, verifies the remote ref equals head, and audits before and after in worktree-ships.jsonl." });
 export const openWorktreePr = defineCreateObjectAction({ objectType: worktreeShip, apiName: "open-worktree-pr", displayName: "Open Worktree PR", primaryKeyOption: "userInput",
   description: "executeShip open-pr (ship.mts). VALIDATE_ONLY by default. VALIDATE_AND_EXECUTE requires the branch already on origin at the recorded head, reuses an existing open PR for that head, creates at most one PR, verifies headRefOid equals head, and records number, url, state and head in worktree-ships.jsonl." });
+export const mergeWorktreePr = defineCreateObjectAction({ objectType: worktreeShip, apiName: "merge-worktree-pr", displayName: "Merge Worktree PR", primaryKeyOption: "userInput",
+  description: "executeShip merge (ship.mts; autonomous-pr-policy-v1). VALIDATE_ONLY by default prechecks archived/disabled repo, owned org, checks green, mergeable, no unresolved review threads, non-draft, head pinned. VALIDATE_AND_EXECUTE runs gh pr merge --squash --delete-branch --match-head-commit <head>, never --admin, reads the PR back MERGED, and audits to worktree-ships.jsonl. requiresOwner false." });
+export const SHIP_ACTION_NAMES = ["push-worktree-branch", "open-worktree-pr", "merge-worktree-pr"];
+export const SHIP_FUNCTION_NAMES = ["shipPlan", "shipState", "cleanupPlan"];
