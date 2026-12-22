@@ -63,6 +63,17 @@ export const COMET_PROCEDURES: Record<string, Procedure> = {
     keys: ["ShiftLeft", "ControlLeft+AltLeft+Delete"],
     texts: [],
   },
+  "bios-secure-boot-setup": {
+    id: "bios-secure-boot-setup",
+    purpose: "reboot a Windows OOBE PC into UEFI firmware setup and configure PXE / Secure Boot state via BIOS navigation keys (no password entry or free text)",
+    keys: [
+      "ShiftLeft", "Delete", "F2", "F4", "F7", "F10",
+      "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+      "Enter", "Escape", "Tab", "Space", "PageUp", "PageDown",
+      "ShiftLeft+F10", "AltLeft+F4", "ControlLeft+AltLeft+Delete",
+    ],
+    texts: ["shutdown /r /fw /t 0", "shutdown /r /t 0", "shutdown /r /t 6"],
+  },
 };
 
 export function keyAllowed(procedure: string, key: string): boolean {

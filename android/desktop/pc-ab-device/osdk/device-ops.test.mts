@@ -2187,3 +2187,18 @@ test("Comet pxe-recovery-reboot procedure allows ShiftLeft and ControlLeft+AltLe
   assert.ok(validateAction("comet-type", "pr5", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "pxe-recovery-reboot", text: "settings", cometTarget: DEVICE }).reasons.includes("text-not-allowed"));
   assert.equal(validateAction("comet-key", "pr6", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "pxe-recovery-reboot", keys: "ControlLeft+AltLeft+Delete" }).reasons.length, 0);
 });
+
+test("Comet bios-secure-boot-setup procedure allowlists BIOS keys and fixed shutdown commands only", async () => {
+  const w = await setup({ "comet-hid": "confirmed" });
+  const f = factsOf(w, DEVICE);
+  assert.equal(validateAction("comet-wake", "bs1", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "bios-secure-boot-setup", cometTarget: DEVICE }).decision, "allow-validate-only");
+  ["ShiftLeft+F10", "Delete", "ArrowRight", "F4", "Enter"].forEach((keys, i) => {
+    assert.equal(validateAction("comet-key", `bsk-${i}`, f, at(2), "VALIDATE_ONLY", undefined, { procedure: "bios-secure-boot-setup", keys, cometTarget: DEVICE }).decision, "allow-validate-only");
+  });
+  ["shutdown /r /fw /t 0", "shutdown /r /t 0", "shutdown /r /t 6"].forEach((text, i) => {
+    assert.equal(validateAction("comet-type", `bst-${i}`, f, at(2), "VALIDATE_ONLY", undefined, { procedure: "bios-secure-boot-setup", text, cometTarget: DEVICE }).decision, "allow-validate-only");
+  });
+  assert.ok(validateAction("comet-key", "bs-bad-k", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "bios-secure-boot-setup", keys: "KeyA", cometTarget: DEVICE }).reasons.includes("key-not-allowed:KeyA"));
+  assert.ok(validateAction("comet-type", "bs-bad-t1", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "bios-secure-boot-setup", text: "cmd", cometTarget: DEVICE }).reasons.includes("text-not-allowed"));
+  assert.ok(validateAction("comet-type", "bs-bad-t2", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "bios-secure-boot-setup", text: "settings", cometTarget: DEVICE }).reasons.includes("text-not-allowed"));
+});
