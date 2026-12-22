@@ -186,7 +186,7 @@ export async function inspectShipFacts(path: string, runner: supervisor.RunFn = 
   let prChecks: ShipCheck[] | null = null;
   if (chosen && chosen.state === "OPEN" && slug) {
     const c = await runner("gh", ["pr", "checks", String(chosen.number), "-R", slug, "--json", "name,bucket"]);
-    try { prChecks = c.out ? JSON.parse(c.out) : []; } catch { prChecks = null; }
+    try { const t = c.out.trim(); prChecks = t && t.startsWith("[") ? JSON.parse(t) : []; } catch { prChecks = null; }
   }
   const secretFiles = [...new Set([...dirtyFiles, ...w.left])].filter((p) => placement.isSecretPath(p));
   const def = await runner("git", ["--no-optional-locks", "-C", w.repo, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"]);
