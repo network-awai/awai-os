@@ -1505,6 +1505,13 @@ json.dump({"ok": ok, "error": error, **info}, open(result, "w"))
 // ----------------------------------------------------------------------------- 12. apply-source-patches (AWAI-4378)
 
 export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: readonly string[] }> = {
+  "cf-dev-product": {
+    script: "android/desktop/mainline-generic/apply-cf-dev-product.py",
+    files: [
+      "android/desktop/mainline-generic/apply-cf-dev-product.py",
+      "android/desktop/mainline-generic/patches/lineage-cf-phone-no-trusty-vm.patch",
+    ],
+  },
   "gralloc-keep-stdio": {
     script: "android/desktop/mainline-generic/apply-gralloc-keep-stdio.py",
     files: [

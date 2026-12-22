@@ -1358,7 +1358,7 @@ esac`,
   assert.equal(rbBadSha.ok, false);
 });
 
-test("AWAI-4378 apply-source-patches: plan, validation, all 14 profiles, and direct Python execution", async () => {
+test("AWAI-4378 apply-source-patches: plan, validation, all 15 profiles, and direct Python execution", async () => {
   const w = writer();
   const WS = "/home/gad/github/workspaces/claude/awai-4378";
   const seen: Array<{ step: string; user: string; input: Record<string, unknown> }> = [];
@@ -1374,8 +1374,8 @@ test("AWAI-4378 apply-source-patches: plan, validation, all 14 profiles, and dir
     return answer;
   };
 
-  // All 14 source patch profiles exist and pack real files with valid SHA-256 digests
-  assert.equal(Object.keys(SOURCE_PATCH_PROFILES).length, 14);
+  // All 15 source patch profiles exist and pack real files with valid SHA-256 digests
+  assert.equal(Object.keys(SOURCE_PATCH_PROFILES).length, 15);
   for (const profile of Object.keys(SOURCE_PATCH_PROFILES)) {
     const r = await exec(
       ["--kind", "apply-source-patches", "--param", `profile=${profile}`, "--param", `srcRoot=${WS}/src`, "--param", "checkOnly=yes"],

@@ -1,0 +1,15 @@
+diff --git a/build/target/product/lineage_cf_phone_x86_64.mk b/build/target/product/lineage_cf_phone_x86_64.mk
+index e35242b..68e2cc3 100644
+--- a/build/target/product/lineage_cf_phone_x86_64.mk
++++ b/build/target/product/lineage_cf_phone_x86_64.mk
+@@ -1,6 +1,10 @@
+ # SPDX-FileCopyrightText: 2024 The LineageOS Project
+ # SPDX-License-Identifier: Apache-2.0
+ 
++# Awai launcher QA on gad (AWAI-4244): leave out the Trusty security VM. Its payload is built
++# with nsjail, which cannot create namespaces inside the gad build unit.
++TRUSTY_SYSTEM_VM := disabled
++
+ $(call inherit-product, device/google/cuttlefish/vsoc_x86_64/phone/aosp_cf.mk)
+ 
+ include vendor/lineage/build/target/product/lineage_generic_target.mk
