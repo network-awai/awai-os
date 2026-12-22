@@ -1,0 +1,28 @@
+{
+  "schema": "awai.pc.fleet.v1",
+  "fleetId": "7735hs-fleet-rc147",
+  "comment": "AWAI-4678 / AWAI-4316: reusable factory RC 1796450147 image and installer for fresh confirmed AMD Ryzen 7 7735HS fleet units. Includes boot_a/b (p9/p10), vendor_boot_a/b, super, vbmeta_a/b, metadata, userdata (16 GiB; run installer-relocate-userdata.efi post-boot to expand /data), bootstate.seed, and fresh-TPM db-v2 GBL fa58f262 (never 609d34 224dec9b).",
+  "banner": "AWAI 7735HS FLEET FACTORY 1796450147 RC (AWAI-4678 / AWAI-4316)",
+  "reference": "7735hs-shipment-1",
+  "idPrefix": "7735hs",
+  "server": "http://10.10.10.22:8777",
+  "image": {
+    "url": "http://10.10.10.22:8777/Awai-7735HS-1796450147-Factory-RC.raw.zst",
+    "diskGuid": "DE8E770F-775E-4D96-8ACD-E3AF4ED8DF1D",
+    "zstSha256": "29e6229ff5f31eecc843dda59c8b3adde0af1481f5699bc51a5654d03db86570",
+    "rawSha256": "0853ab1c1f02890471c3f418c332d3beffe59a0ff705f3ea265d8829e24771d6",
+    "rawBytes": 34359738368
+  },
+  "lanPool": {
+    "network": "10.10.10.",
+    "first": 31,
+    "last": 60,
+    "prefix": 24
+  },
+  "probeAddresses": {
+    "network": "10.10.10.",
+    "first": 100,
+    "count": 50,
+    "prefix": 24
+  }
+}
