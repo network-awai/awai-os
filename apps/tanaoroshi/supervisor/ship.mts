@@ -116,7 +116,7 @@ export function planShip(fIn: ShipFacts, action: ShipAction = "push", mode: plac
     if (f.prUnresolvedThreads && f.prUnresolvedThreads > 0) fail(`unresolved-threads: ${f.prUnresolvedThreads}`);
     if (f.prReviewDecision && f.prReviewDecision !== "APPROVED" && f.prReviewDecision !== "") fail(`review: ${f.prReviewDecision}`);
     if (f.prChecks === null || f.prChecks === undefined) fail("checks-unknown");
-    else { const bad = f.prChecks.filter((c) => c.bucket === "fail" || c.bucket === "cancel"); if (bad.length) fail(`checks-failing: ${bad.map((c) => c.name).join(",")}`); const pend = f.prChecks.filter((c) => c.bucket === "pending"); if (pend.length) fail(`checks-pending: ${pend.length}`); }
+    else { const bad = f.prChecks.filter((c) => c.bucket === "fail" || c.bucket === "cancel"); if (bad.length) fail(`checks-failing: ${bad.map((c) => c.name).join(",")}`); const pend = f.prChecks.filter((c) => c.bucket === "pending"); if (pend.length) fail(`checks-pending: ${pend.length}`); if (!f.prChecks.length) warnings.push("no-checks-reported"); }
   }
   const valid = failures.length === 0;
   const pushed = f.remoteKnown && f.remoteExists && f.remoteHead === f.head;
@@ -186,7 +186,7 @@ export async function inspectShipFacts(path: string, runner: supervisor.RunFn = 
   let prChecks: ShipCheck[] | null = null;
   if (chosen && chosen.state === "OPEN" && slug) {
     const c = await runner("gh", ["pr", "checks", String(chosen.number), "-R", slug, "--json", "name,bucket"]);
-    try { prChecks = c.out ? JSON.parse(c.out) : null; } catch { prChecks = null; }
+    try { prChecks = c.out ? JSON.parse(c.out) : []; } catch { prChecks = null; }
   }
   const secretFiles = [...new Set([...dirtyFiles, ...w.left])].filter((p) => placement.isSecretPath(p));
   const def = await runner("git", ["--no-optional-locks", "-C", w.repo, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"]);
