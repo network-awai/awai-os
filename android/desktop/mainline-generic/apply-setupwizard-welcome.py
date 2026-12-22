@@ -14,6 +14,7 @@ EXPECTED_WIZARD = "1d158e23847b5d9f9523ce6cfc51df2b0c54f6cd"
 PATCH_NAMES = (
     "setupwizard-awai-desktop-welcome",
     "setupwizard-close-factory-reset",
+    "setupwizard-awai-minimal-branding",
 )
 
 
