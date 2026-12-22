@@ -1326,7 +1326,7 @@ print("Signer #1 certificate SHA-256 digest: " + "ab" * 32)
   assert.equal(existsSync(path.join(dir, "out/parts")), false);
   assert.ok(existsSync(path.join(dir, "out/inventory.json")));
   // Fail closed: the other slot only, a digest mismatch, an existing out directory.
-  assert.match(String(runStep(IMAGE_APK_INVENTORY_STEP, { ...base, partitions: ["system_ext"], out: path.join(dir, "o2") }).error), /not in slot a: system_ext/);
+  assert.match(String(runStep(IMAGE_APK_INVENTORY_STEP, { ...base, partitions: ["system_ext"], out: path.join(dir, "o2") }).error), /not in slot a: system_ext \(slot has product\)/);
   assert.equal(runStep(IMAGE_APK_INVENTORY_STEP, { ...base, imageSha256: "0".repeat(64), out: path.join(dir, "o3") }).error, "image digest mismatch");
   assert.equal(runStep(IMAGE_APK_INVENTORY_STEP, { ...base, out: path.join(dir, "out") }).error, "out directory already exists");
   // The Action: host paths only.

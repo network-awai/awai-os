@@ -1190,7 +1190,7 @@ try:
     parts = lp_partitions(head, slot)
     missing = [n for n in names if n not in parts]
     if missing:
-        raise ValueError("partitions not in slot %s: %s" % (slot, ",".join(missing)))
+        raise ValueError("partitions not in slot %s: %s (slot has %s)" % (slot, ",".join(missing), ",".join(sorted(parts)) or "none"))
     copy_extents(stream, len(head), {n: parts[n] for n in names}, os.path.join(out_dir, "parts"))
     stream.close()
     if proc:
@@ -1204,6 +1204,9 @@ try:
         for apk in sorted(glob.glob(os.path.join(tree, "**", "*.apk"), recursive=True)):
             rel = os.path.relpath(apk, tree)
             top = rel.split("/")
+            # A system partition may carry product/ and system_ext/ inside it (system/product/app/...).
+            while top and top[0] in ("system", "product", "system_ext") and len(top) > 3:
+                top = top[1:]
             if top[0] not in ("app", "priv-app") or len(top) < 3 or not module.search(top[1]):
                 continue
             dest = os.path.join(out_dir, "apks", n, top[1] + ".apk")
