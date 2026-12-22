@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { cleanupPlan, executeShip, shipPlan, shipState, type ShipFacts } from "../supervisor/ship.mts";
+import { cleanupPlan, executeShip, planMerge, planShip, shipPlan, shipState, type ShipFacts } from "../supervisor/ship.mts";
 import { finishVerdict, junkPaths, type Worktree } from "../supervisor/supervisor.mts";
 
 const H = "/Users/a", HEAD = "a".repeat(40), OTHER = "b".repeat(40);
@@ -113,4 +113,39 @@ test("audit rows contain the ontology's WorktreeShip properties", async () => {
   const audit: any[] = [];
   await executeShip("push", facts().path, "VALIDATE_ONLY", async () => ({ ok: true, out: "" }), (r) => audit.push(r), async () => facts());
   assert.deepEqual(Object.keys(audit.at(-1)).sort(), Object.keys(o).sort());
+});
+
+test("caller self-ship exemption is bounded to the exact caller worktree and tracked state", () => {
+  const self = facts({ running: true });
+  assert.equal(planShip(self, "push", "VALIDATE_ONLY", { callerPath: self.path }).valid, true);
+  assert.ok(planShip(self, "push", "VALIDATE_ONLY", { callerPath: `${H}/github/wt/codex/other` }).failures.includes("running-process"));
+  assert.ok(planShip(facts({ running: true, trackedDirty: 1, dirty: 1 }), "push", "VALIDATE_ONLY", { callerPath: self.path }).failures.includes("dirty"));
+  assert.ok(planShip(facts({ runningByOthers: true }), "push", "VALIDATE_ONLY", { callerPath: self.path }).failures.includes("running-process"));
+});
+
+test("untracked .agent-output and logs do not count as dirty for push, tracked changes still do", () => {
+  assert.equal(planShip(facts({ trackedDirty: 0, dirty: 2, untrackedFiles: [".agent-output/out.json", "run.log"] }), "push").valid, true);
+  assert.ok(planShip(facts({ trackedDirty: 1, dirty: 1, untrackedFiles: [".agent-output/out.json"] }), "push").failures.includes("dirty"));
+  assert.ok(planShip(facts({ trackedDirty: 0, dirty: 1, untrackedFiles: ["src/new.ts"] }), "push").failures.includes("dirty"));
+});
+
+test("archived or disabled repos fail VALIDATE_ONLY with repo-archived, unknown stays closed", () => {
+  assert.ok(planShip(facts({ repoArchived: true, repoKnown: true }), "push").failures.includes("repo-archived"));
+  assert.ok(planShip(facts({ repoDisabled: true, repoKnown: true }), "push").failures.includes("repo-disabled"));
+  assert.ok(planShip(facts({ repoKnown: false }), "push").failures.includes("repo-state-unknown"));
+  assert.equal(planShip(facts({ repoArchived: false, repoDisabled: false, repoKnown: true }), "push").valid, true);
+});
+
+test("merge-worktree-pr enforces autonomous-pr-policy-v1 and runs squash delete-branch by hand", async () => {
+  const base = facts({ prState: "open", prNumber: 17, prUrl: "https://example/17", prHead: HEAD, remoteExists: true, remoteHead: HEAD, prMergeable: "MERGEABLE", prChecks: [{ name: "ci", bucket: "pass" }], prIsDraft: false, prUnresolvedThreads: 0, prReviewDecision: "APPROVED" });
+  const ok = planMerge(base);
+  assert.deepEqual([ok.valid, ok.command[0], ok.command.includes("--squash"), ok.command.includes("--delete-branch"), ok.command.includes("--admin")], [true, "gh", true, true, false]);
+  assert.ok(planMerge({ ...base, prChecks: [{ name: "ci", bucket: "fail" }] }).failures.some((x) => x.startsWith("checks-failing")));
+  assert.ok(planMerge({ ...base, prMergeable: "CONFLICTING" }).failures.some((x) => x.startsWith("mergeable")));
+  assert.ok(planMerge({ ...base, prUnresolvedThreads: 2 }).failures.some((x) => x.startsWith("unresolved-threads")));
+  assert.ok(planMerge({ ...base, org: "gftd-corp", repository: "gftd-corp/x" }).failures.some((x) => x.startsWith("foreign-org")));
+  const calls: string[][] = [], audit: any[] = [];
+  const runner = async (cmd: string, args: string[]) => { calls.push([cmd, ...args]); if (cmd === "gh" && args.includes("list")) return { ok: true, out: JSON.stringify([{ number: 17, state: "MERGED", isDraft: false, headRefOid: HEAD, mergeable: "MERGEABLE", url: "https://example/17", mergedAt: "2026-12-22T00:00:00Z" }]) }; if (cmd === "git" && args.includes("ls-remote")) return { ok: true, out: HEAD + "\trefs/heads/codex/task" }; if (cmd === "git" && args.includes("get-url")) return { ok: true, out: "git@github.com:network-awai/awai-os.git" }; return { ok: true, out: "" }; };
+  const r = await executeShip("merge", base.path, "VALIDATE_AND_EXECUTE", runner, (row) => audit.push(row), async () => base, HEAD);
+  assert.deepEqual([r.outcome, calls.some((c) => c.includes("merge") && c.includes("--squash"))], ["merged", true]);
 });

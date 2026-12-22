@@ -11,7 +11,9 @@
 //   node supervisor/supervisor.mts diff               the last two scores compared again, without collecting
 //   node supervisor/supervisor.mts decide [--apply]   the decision rule's verdict on each consumer, and with --apply the removals it allows
 //
-// It never commits, pushes, merges or deletes anything else. Those are the worker's steps (skill worktree-finish).
+// It never commits, pushes, merges or deletes anything else. Push, PR and merge go only through the ship actions
+// (ship.mts: push-worktree-branch, open-worktree-pr, merge-worktree-pr); a commit is the worker's decision
+// (skill worktree-finish).
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, createReadStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -310,7 +312,7 @@ async function pool<T, R>(xs: T[], n: number, f: (x: T) => Promise<R>): Promise<
   return out;
 }
 
-export type Pr = { number: number; state: string; isDraft: boolean; headRefOid: string; mergeable: string; url?: string; mergedAt?: string | null };
+export type Pr = { number: number; state: string; isDraft: boolean; headRefOid: string; mergeable: string; url?: string; mergedAt?: string | null; reviewDecision?: string | null; mergeStateStatus?: string | null; unresolvedThreads?: number | null };
 export type Worktree = { repo: string; repoSlug?: string | null; path: string; head: string; branch: string; locked: boolean; broken: boolean; dirty: number | null; left: string[]; ignored: string[]; ancestor: boolean;
   unpushed: number | null; idleHours: number; busy: boolean; prs: Pr[] | null; hold?: string; pr?: string | null; merged?: boolean; shipped?: boolean; stage?: string };
 
@@ -405,9 +407,18 @@ async function inspect(w: Worktree, cwds: string[], commands: string): Promise<W
 
 /** Read PRs for one exact head branch. An error is unknown (null), never an empty list. */
 export async function listPrs(slug: string, branch: string, runner: RunFn = run): Promise<Pr[] | null> {
-  const r = await runner("gh", ["pr", "list", "-R", slug, "--head", branch, "--state", "all", "--json", "number,state,isDraft,headRefOid,mergeable,url,mergedAt"]);
+  const r = await runner("gh", ["pr", "list", "-R", slug, "--head", branch, "--state", "all", "--json", "number,state,isDraft,headRefOid,mergeable,url,mergedAt,reviewDecision,mergeStateStatus"]);
   if (!r.ok || !r.out.trim()) return null;
   try { const rows = JSON.parse(r.out); return Array.isArray(rows) ? rows : null; } catch { return null; }
+}
+
+/** Archived/disabled precheck for VALIDATE_ONLY. Unknown fails closed. */
+export async function repoState(slug: string, runner: RunFn = run): Promise<{ known: boolean; archived: boolean; disabled: boolean }> {
+  if (!slug) return { known: false, archived: false, disabled: false };
+  const r = await runner("gh", ["api", "repos/" + slug, "--jq", "[.archived,.disabled]|@tsv"]);
+  if (!r.ok) return { known: false, archived: false, disabled: false };
+  const vals = r.out.trim().split(/\s+/).filter(Boolean);
+  return { known: vals.length >= 2 && vals.slice(0, 2).every((v) => v === "true" || v === "false"), archived: vals[0] === "true", disabled: vals[1] === "true" };
 }
 
 /** The exact remote branch state. An ls-remote failure is unknown, never absent. */
@@ -436,7 +447,7 @@ export async function inspectWorktree(path: string): Promise<Worktree | null> {
   return w ?? null;
 }
 
-async function worktrees(only?: string): Promise<{ list: Worktree[]; stashes: number }> {
+export async function worktrees(only?: string): Promise<{ list: Worktree[]; stashes: number }> {
   const repos = readdirSync(FOREST).filter((o) => !placement.NON_ORG_DIRS.includes(o)).flatMap((o) => { try { return readdirSync(join(FOREST, o)).map((r) => join(FOREST, o, r)); } catch { return []; } })
     .filter((r) => { try { return statSync(join(r, ".git")).isDirectory(); } catch { return false; } });
   let list: Worktree[] = [], stashes = 0;
@@ -680,6 +691,21 @@ export async function finish(path: string, mode: placement.Mode) {
     appendFileSync(join(state(), "removed.jsonl"), JSON.stringify({ ...result, host: "mac", repository: w.repo.replace(FOREST + "/", ""), branch: w.branch, head: w.head, zoneId: base.zone, evidenceSums: "" }) + "\n", { mode: 0o600 });
   }
   return result;
+}
+
+/** Rows cleanupPlan (ship.mts) judges: finish-worktree's verdict on every inspected worktree, without removing any. */
+export async function cleanupRows() {
+  const out: { path: string; branch: string; ok: boolean; refusals: string[]; evidenceOnly: boolean }[] = [];
+  for (const w of (await worktrees()).list) {
+    const v = finishVerdict(w);
+    let evidence = false;
+    if (!v.ok && !w.broken && w.left.length > 0) {
+      const t = await git(w.path, "status", "--porcelain", "-uno");
+      evidence = evidenceOnly(w, t.ok ? t.out.split("\n").filter(Boolean).length : -1);
+    }
+    out.push({ path: w.path, branch: w.branch, ok: v.ok, refusals: evidence ? [] : v.refusals, evidenceOnly: evidence });
+  }
+  return out;
 }
 
 /** Run the probe on a host: locally with sh, or over SSH with the script on standard input. */
