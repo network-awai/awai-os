@@ -391,6 +391,111 @@ class StageStandardAppsHomeTest(unittest.TestCase):
         self.assertTrue(staged.is_file())
         self.assertEqual(hashlib.sha256(staged.read_bytes()).hexdigest(), net_sha)
 
+    def test_kagitaba_and_burauza_stage_when_present_in_lock(self):
+        self.assertEqual(STAGER.APPS["kagitaba"], ("network.awai.kagitaba", "AwaiStandardKagitaba"))
+        self.assertEqual(STAGER.APPS["burauza"], ("network.awai.burauza", "AwaiStandardBurauza"))
+        # Omitted from lock: staging still succeeds cleanly (main stays green before signed APKs exist).
+        base_lock = self._make_inputs()
+        data = json.loads(base_lock.read_text(encoding="utf-8"))
+        kagitaba_apk = self.inputs / "kagitaba.apk"
+        kagitaba_sha = _write_stub_apk(
+            kagitaba_apk,
+            {
+                "badging": (
+                    "package: name='network.awai.kagitaba' versionCode='1000' versionName='0.1.0'\n"
+                    "launchable-activity: name='network.awai.kagitaba.MainActivity'\n"
+                ),
+                "signers": [STORE_SIGNER],
+            },
+        )
+        burauza_apk = self.inputs / "burauza.apk"
+        burauza_sha = _write_stub_apk(
+            burauza_apk,
+            {
+                "badging": (
+                    "package: name='network.awai.burauza' versionCode='1000' versionName='0.1.0'\n"
+                    "launchable-activity: name='network.awai.burauza.MainActivity'\n"
+                ),
+                "signers": [STORE_SIGNER],
+            },
+        )
+        data["apps"].extend([
+            {
+                "id": "kagitaba",
+                "package": "network.awai.kagitaba",
+                "versionCode": 1000,
+                "sha256": kagitaba_sha,
+                "signerSha256": STORE_SIGNER,
+                "path": kagitaba_apk.name,
+            },
+            {
+                "id": "burauza",
+                "package": "network.awai.burauza",
+                "versionCode": 1000,
+                "sha256": burauza_sha,
+                "signerSha256": STORE_SIGNER,
+                "path": burauza_apk.name,
+            },
+        ])
+        base_lock.write_text(json.dumps(data), encoding="utf-8")
+        receipt_path = STAGER.stage_apps(self.source, self.tools, base_lock)
+        for module, expected_sha in (
+            ("AwaiStandardKagitaba", kagitaba_sha),
+            ("AwaiStandardBurauza", burauza_sha),
+        ):
+            staged = self.source / STAGER.STAGE / f"{module}.apk"
+            self.assertTrue(staged.is_file())
+            self.assertEqual(hashlib.sha256(staged.read_bytes()).hexdigest(), expected_sha)
+        bp = (self.source / STAGER.STAGE / "Android.bp").read_text(encoding="utf-8")
+        product = (self.source / STAGER.STAGE / "product.mk").read_text(encoding="utf-8")
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        self.assertIn('name: "AwaiStandardKagitaba"', bp)
+        self.assertIn('name: "AwaiStandardBurauza"', bp)
+        self.assertIn("AwaiStandardKagitaba", product)
+        self.assertIn("AwaiStandardBurauza", product)
+        self.assertEqual(
+            {entry["id"]: entry["package"] for entry in receipt["apps"]},
+            {
+                "itonami-store": "network.awai.store",
+                "kagitaba": "network.awai.kagitaba",
+                "burauza": "network.awai.burauza",
+            },
+        )
+
+    def test_kagitaba_or_burauza_mismatched_package_is_rejected(self):
+        for app_id, wrong_pkg in (
+            ("kagitaba", "network.awai.burauza"),
+            ("burauza", "network.awai.kagitaba"),
+        ):
+            with self.subTest(app_id=app_id):
+                lock = self._make_inputs()
+                data = json.loads(lock.read_text(encoding="utf-8"))
+                apk = self.inputs / f"{app_id}-bad.apk"
+                sha = _write_stub_apk(
+                    apk,
+                    {
+                        "badging": (
+                            f"package: name='{wrong_pkg}' versionCode='1000' versionName='0.1.0'\n"
+                            f"launchable-activity: name='{wrong_pkg}.MainActivity'\n"
+                        ),
+                        "signers": [STORE_SIGNER],
+                    },
+                )
+                data["apps"].append(
+                    {
+                        "id": app_id,
+                        "package": wrong_pkg,
+                        "versionCode": 1000,
+                        "sha256": sha,
+                        "signerSha256": STORE_SIGNER,
+                        "path": apk.name,
+                    }
+                )
+                lock.write_text(json.dumps(data), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "unexpected package"):
+                    STAGER.stage_apps(self.source, self.tools, lock)
+                self.assertFalse((self.source / STAGER.STAGE).exists())
+
 
 if __name__ == "__main__":
     unittest.main()

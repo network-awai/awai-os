@@ -111,6 +111,33 @@ class StageBuildCandidateTest(unittest.TestCase):
                        for path, content in files.items() if "/awai-wagara-icon-overlays/" in path}
             self.assertEqual(shipped, expected)
 
+    def test_both_candidates_ship_the_framework_defaults_overlay(self):
+        # AWAI-4593 / AWAI-4683: static product RRO sets Kagitaba CredentialProvider and Burauza browser defaults.
+        fw_dir = HERE.parent / "pc-ab-device/framework-defaults-overlay"
+        expected = {"framework-defaults-overlay.mk": (fw_dir / "framework-defaults-overlay.mk").read_bytes()}
+        for f in sorted((fw_dir / "rro").rglob("*")):
+            if f.is_file():
+                expected[f.relative_to(fw_dir).as_posix()] = f.read_bytes()
+        for protected_boot in (False, True):
+            _, files, _ = staged(protected_boot)
+            product = files["device/mainline/generic/Generic_x86_64/lineage_Generic_x86_64_awai_ab.mk"].decode()
+            self.assertIn(
+                "include device/mainline/generic/awai-framework-defaults-overlay/framework-defaults-overlay.mk\n",
+                product,
+            )
+            shipped = {
+                path.removeprefix("device/mainline/generic/awai-framework-defaults-overlay/"): content
+                for path, content in files.items()
+                if "/awai-framework-defaults-overlay/" in path
+            }
+            self.assertEqual(shipped, expected)
+            cfg = shipped["rro/AwaiFrameworkDefaultsOverlay/res/values/config.xml"].decode()
+            self.assertIn('name="config_enabledCredentialProviderService"', cfg)
+            self.assertIn('name="config_primaryCredentialProviderService"', cfg)
+            self.assertIn("network.awai.kagitaba/.KagitabaCredentialProviderService", cfg)
+            self.assertIn('name="default_browser"', cfg)
+            self.assertIn("network.awai.burauza", cfg)
+
     def test_both_candidates_exclude_audiofx_before_lineage_inherit(self):
         # AWAI-3595: TARGET_EXCLUDES_AUDIOFX must precede common_mobile_full.mk via lineage_Generic_x86_64.mk.
         for protected_boot in (False, True):

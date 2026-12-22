@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: Apache-2.0
+// AWAI-4593 / AWAI-4683: static product RRO overlaying framework-res defaults on Awai OS 17.
+
+runtime_resource_overlay {
+    name: "AwaiFrameworkDefaultsOverlay",
+    product_specific: true,
+}

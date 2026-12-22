@@ -35,6 +35,8 @@ USERDATA_GROW_FILES = ["Android.bp", "awai_userdata_grow.c", "awai_userdata_grow
                        "sepolicy/file_contexts", "sepolicy/property_contexts"]
 # AWAI-3595: wagara mon launcher icon RRO overlays for RC 146+.
 WAGARA_OVERLAYS = PC_AB / "wagara-icon-overlays"
+# AWAI-4593 / AWAI-4683: framework-res defaults RRO (Kagitaba CredentialProviderService + Burauza browser).
+FRAMEWORK_DEFAULTS_OVERLAY = PC_AB / "framework-defaults-overlay"
 
 
 def wagara_overlay_files():
@@ -42,6 +44,14 @@ def wagara_overlay_files():
     for p in sorted((WAGARA_OVERLAYS / "rro").rglob("*")):
         if p.is_file():
             files.append(p.relative_to(WAGARA_OVERLAYS).as_posix())
+    return files
+
+
+def framework_defaults_overlay_files():
+    files = ["framework-defaults-overlay.mk"]
+    for p in sorted((FRAMEWORK_DEFAULTS_OVERLAY / "rro").rglob("*")):
+        if p.is_file():
+            files.append(p.relative_to(FRAMEWORK_DEFAULTS_OVERLAY).as_posix())
     return files
 
 
@@ -129,8 +139,13 @@ def changes(source, config, action, ota_layout, standard_apps=False, update_inst
     product_file = device / f"Generic_x86_64/{PRODUCT}.mk"
     grow = f"{DEVICE}/awai-userdata-grow"
     wagara = f"{DEVICE}/awai-wagara-icon-overlays"
+    fw_defaults = f"{DEVICE}/awai-framework-defaults-overlay"
     board_extra = f"BOARD_VENDOR_SEPOLICY_DIRS += {grow}/sepolicy\n"
-    product_extra = f"PRODUCT_PACKAGES += awai_userdata_grow\ninclude {wagara}/wagara-icon-overlays.mk\n"
+    product_extra = (
+        f"PRODUCT_PACKAGES += awai_userdata_grow\n"
+        f"include {wagara}/wagara-icon-overlays.mk\n"
+        f"include {fw_defaults}/framework-defaults-overlay.mk\n"
+    )
     if ota_layout:
         board_extra += f"include {fragments}/dynamic-super-board.mk\n"
         product_extra += f"include {fragments}/dynamic-super-product.mk\n"
@@ -193,6 +208,9 @@ PRODUCT_DEVICE := Generic_x86_64
 
     for name in wagara_overlay_files():
         yield device / "awai-wagara-icon-overlays" / name, None, (WAGARA_OVERLAYS / name).read_bytes()
+
+    for name in framework_defaults_overlay_files():
+        yield device / "awai-framework-defaults-overlay" / name, None, (FRAMEWORK_DEFAULTS_OVERLAY / name).read_bytes()
 
     policy = device / "awai-ab" / "sepolicy"
     gpu_identity = (HERE / "sepolicy/awai_gpu_identity.te").read_bytes() if gpu_labels is not None else None

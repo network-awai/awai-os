@@ -40,6 +40,72 @@ public abstract class HostActivity extends Activity {
             ||("/candles".equals(path)&&("market=1&span=1".equals(query)||"market=1&span=10".equals(query)||"market=1&span=50".equals(query)));
     }
     static boolean torihikiTx(Uri u){ return torihikiHost(u)&&"/tx".equals(u.getEncodedPath())&&u.getEncodedQuery()==null; }
+    static final String BURAUZA_PACKAGE = "network.awai.burauza";
+    static final String BURAUZA_SIGNER_META = "network.awai.burauza.signer_sha256";
+    private static final String KNOWN_DEBUG_SIGNER = "2507930b6c21b3c1cd0655527227dba75772096eff85e887bfcce2fb25b49b29";
+    static boolean isValidPublisherPin(String sha256) {
+        if (sha256 == null || !sha256.matches("[0-9a-f]{64}")) return false;
+        if (KNOWN_DEBUG_SIGNER.equals(sha256)) return false;
+        boolean allZero = true, allF = true;
+        for (int i = 0; i < 64; i++) {
+            char c = sha256.charAt(i);
+            if (c != '0') allZero = false;
+            if (c != 'f') allF = false;
+        }
+        return !allZero && !allF;
+    }
+    static boolean isAllowedAccountLinkParts(String scheme, String host, int port, String userInfo, String path, String query, String fragment) {
+        if (!"https".equals(scheme) || (port != -1 && port != 443) || userInfo != null) return false;
+        if ("awai.network".equals(host)) {
+            return "/link/".equals(path) && query == null && fragment != null && fragment.matches("[A-Za-z0-9_-]{1,4000}");
+        }
+        if ("auth.awai.network".equals(host)) {
+            return path != null && !path.contains("..") && !path.contains("//")
+                    && path.matches("/(?:(?:register|login|link|passkey|recover|account|device)(?:/[A-Za-z0-9._-]{1,128})*)?/?")
+                    && (query == null || query.matches("[A-Za-z0-9._~=&%-]{1,1024}"))
+                    && (fragment == null || fragment.matches("[A-Za-z0-9_-]{0,4000}"));
+        }
+        return false;
+    }
+    static boolean isAllowedAccountLinkUri(Uri uri) {
+        if (uri == null) return false;
+        String authority = uri.getEncodedAuthority();
+        if (authority == null || authority.indexOf('@') >= 0) return false;
+        return isAllowedAccountLinkParts(uri.getScheme(), uri.getHost(), uri.getPort(), uri.getUserInfo(),
+                uri.getEncodedPath(), uri.getEncodedQuery(), uri.getEncodedFragment());
+    }
+    private String readBurauzaSignerPin() {
+        try {
+            ApplicationInfo self = getPackageManager().getApplicationInfo(getPackageName(), PackageManager.GET_META_DATA);
+            if (self.metaData == null) return null;
+            String raw = self.metaData.getString(BURAUZA_SIGNER_META);
+            if (raw == null) return null;
+            String normalized = raw.trim().replace(":", "").toLowerCase(Locale.ROOT);
+            return isValidPublisherPin(normalized) ? normalized : null;
+        } catch (Exception unavailable) {
+            return null;
+        }
+    }
+    private boolean isVerifiedBurauzaAvailable(Intent viewIntent) {
+        String expected = readBurauzaSignerPin();
+        if (expected == null) return false;
+        try {
+            PackageManager pm = getPackageManager();
+            PackageInfo info = pm.getPackageInfo(BURAUZA_PACKAGE, PackageManager.GET_SIGNING_CERTIFICATES);
+            ApplicationInfo app = info.applicationInfo;
+            if (!BURAUZA_PACKAGE.equals(info.packageName) || app == null || !app.enabled || info.signingInfo == null
+                    || (app.flags & (ApplicationInfo.FLAG_DEBUGGABLE | ApplicationInfo.FLAG_SUSPENDED)) != 0) return false;
+            Signature[] signers = info.signingInfo.getApkContentsSigners();
+            if (signers == null || signers.length != 1) return false;
+            if (!expected.equals(Integrity.sha256(signers[0].toByteArray()))) return false;
+            Intent explicit = new Intent(viewIntent).setPackage(BURAUZA_PACKAGE);
+            ResolveInfo resolved = pm.resolveActivity(explicit, PackageManager.MATCH_DEFAULT_ONLY);
+            return resolved != null && resolved.activityInfo != null && resolved.activityInfo.exported
+                    && BURAUZA_PACKAGE.equals(resolved.activityInfo.packageName);
+        } catch (Exception unavailable) {
+            return false;
+        }
+    }
     protected WebView web;
     private KikenSaitoWebViewGuard kikenSaitoGuard;
     private KikenSaitoWebViewKanshi kikenSaitoKanshi;
@@ -562,12 +628,11 @@ public abstract class HostActivity extends Activity {
         @JavascriptInterface public boolean openAccountLink(String address) {
             if(!"home".equals(mode()) || address==null || address.length()>4096)return false;
             Uri uri=Uri.parse(address);
-            String fragment=uri.getEncodedFragment();
-            if(!"https".equals(uri.getScheme()) || !"awai.network".equals(uri.getEncodedAuthority())
-                    || !"/link/".equals(uri.getEncodedPath()) || uri.getEncodedQuery()!=null
-                    || fragment==null || !fragment.matches("[A-Za-z0-9_-]{1,4000}"))return false;
+            if(!isAllowedAccountLinkUri(uri))return false;
             runOnUiThread(()->{
-                try {startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE));}
+                Intent intent=new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE);
+                if(isVerifiedBurauzaAvailable(intent)) intent.setPackage(BURAUZA_PACKAGE);
+                try {startActivity(intent);}
                 catch(android.content.ActivityNotFoundException unavailable){message(Strings.get(HostActivity.this, "awai_no_browser_account_link"));}
             });
             return true;
