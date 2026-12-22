@@ -446,7 +446,10 @@ if a["user"] in ("gad", "gad-cvd"):
         # Cuttlefish's host check needs these groups; this unit gets them, the gad account is not changed.
         # and its own /var/tmp/cvd: another session's instance database is neither read nor written.
         cvdtmp = os.path.join(w, "cvdtmp"); os.makedirs(cvdtmp, exist_ok=True); os.chown(cvdtmp, user.pw_uid, user.pw_gid)
-        cmd += ["--property=SupplementaryGroups=kvm render cvdnetwork video", "--property=BindPaths=" + cvdtmp + ":/var/tmp/cvd"]
+        # A private /tmp too: Cuttlefish host tools (extract-ikconfig) write to /tmp whatever TMPDIR says, and the host
+        # /tmp is not writable by gad. The host /tmp is not changed.
+        cmd += ["--property=SupplementaryGroups=kvm render cvdnetwork video", "--property=PrivateTmp=yes",
+                "--property=BindPaths=" + cvdtmp + ":/var/tmp/cvd"]
 done = subprocess.run(cmd + ["/usr/bin/python3", "-I", step, given, result], capture_output=True, text=True)
 out = json.load(open(result)) if os.path.exists(result) else {"ok": False, "error": "the step wrote no result", "stderr": done.stderr[-2000:]}
 out["unitRc"] = done.returncode
