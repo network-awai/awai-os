@@ -338,6 +338,9 @@ try:
         gad = __import__("pwd").getpwnam("gad")
         for d in (root, upper, work, merged, home, empty, tmp, w):
             os.chown(d, gad.pw_uid, gad.pw_gid)
+        # Java tools (jarjar, turbine) create temporary files in /tmp whatever TMPDIR says. The host /tmp is not this
+        # build's to change, so this run's tmp directory stands in for /tmp, in the namespace only.
+        mnt("--bind", tmp, "/tmp")
     env = dict(PATH="/usr/bin:/bin", HOME=home, TMPDIR=tmp, USER="gad", TARGET_PRODUCT=product, TARGET_BUILD_VARIANT=variant, OUT_DIR=a["outDirName"],
                GOMAXPROCS="8", GOMEMLIMIT="24GiB", PYTHONDONTWRITEBYTECODE="1",
                GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0="*")
