@@ -2192,7 +2192,7 @@ test("Comet bios-secure-boot-setup procedure allowlists BIOS keys and fixed shut
   const w = await setup({ "comet-hid": "confirmed" });
   const f = factsOf(w, DEVICE);
   assert.equal(validateAction("comet-wake", "bs1", f, at(2), "VALIDATE_ONLY", undefined, { procedure: "bios-secure-boot-setup", cometTarget: DEVICE }).decision, "allow-validate-only");
-  ["ShiftLeft+F10", "Delete", "ArrowRight", "F4", "Enter"].forEach((keys, i) => {
+  ["ShiftLeft+F10", "AltLeft+Tab", "AltLeft+Escape", "Delete", "ArrowRight", "F4", "F5", "F6", "Equal", "Minus", "Enter"].forEach((keys, i) => {
     assert.equal(validateAction("comet-key", `bsk-${i}`, f, at(2), "VALIDATE_ONLY", undefined, { procedure: "bios-secure-boot-setup", keys, cometTarget: DEVICE }).decision, "allow-validate-only");
   });
   ["shutdown /r /fw /t 0", "shutdown /r /t 0", "shutdown /r /t 6"].forEach((text, i) => {
