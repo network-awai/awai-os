@@ -1589,9 +1589,9 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
     # Shell (uid 2000, not root) is neither allowlisted nor holds LOCAL_INFERENCE; both protected entry points must refuse it.
     adb("unroot", timeout=60); time.sleep(0 if allow_any else 5); boot_wait(120)
     checks["shellUid"] = sh("id -u").strip()[:40]
-    checks["shellStartsConfirmation"] = sh("am start -W -n network.awai.murakumo/.InferenceRequestActivity 2>&1").strip()[-400:]
-    checks["shellCallsProvider"] = sh("content call --uri content://network.awai.murakumo.engine --method status 2>&1").strip()[-400:]
-    checks["shellCallsReadiness"] = sh("content call --uri content://network.itonami.app.manimani.readiness --method manimani-readiness-v1 2>&1").strip()[-400:]
+    checks["shellStartsConfirmation"] = sh("am start -W -n network.awai.murakumo/.InferenceRequestActivity 2>&1").strip()[:400]
+    checks["shellCallsProvider"] = sh("content call --uri content://network.awai.murakumo.engine --method status 2>&1").strip()[:400]
+    checks["shellCallsReadiness"] = sh("content call --uri content://network.itonami.app.manimani.readiness --method manimani-readiness-v1 2>&1").strip()[:400]
     log = sh("logcat -d -v brief 2>&1 | grep -iE 'murakumo|itonami|manimani|awai.home|LOCAL_INFERENCE' | tail -300", timeout=120)
     open(os.path.join(ev, "logcat-ipc.txt"), "w").write(log)
     # Different signer: Itonami's own APK re-signed with the public AOSP test key (not a release key), on this guest only.
