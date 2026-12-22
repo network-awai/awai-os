@@ -122,8 +122,9 @@ android {
     }
     packaging {
         jniLibs {
-            // Keep the dual-ABI development APK within the Store's 64 MiB limit.
-            useLegacyPackaging = true
+            // AWAI-4683: stage-standard-apps.py requires uncompressed ZIP_STORED JNI entries
+            // and 16 KiB alignment for Soong product staging.
+            useLegacyPackaging = false
         }
     }
     compileOptions {
