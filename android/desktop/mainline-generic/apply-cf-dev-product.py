@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """AWAI-4244: prepare the development Cuttlefish product (lineage_cf_phone_x86_64) for the
 Awai Launcher QA on gad. It is never a release product. Leaves out the Trusty security VM,
-whose payload is built with nsjail, and keeps the Motorola vendor trees out of Soong."""
+whose payload is built with nsjail, keeps the Motorola vendor trees out of Soong and lets the QA host use adb
+without a key exchange."""
 
 from pathlib import Path
 import subprocess
