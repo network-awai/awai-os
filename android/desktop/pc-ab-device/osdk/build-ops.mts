@@ -1121,7 +1121,9 @@ try:
         run = None
         raise ValueError("runtime directory already exists")
     os.makedirs(run)
-    env = dict(os.environ, HOME=run, ANDROID_HOST_OUT=host, ANDROID_PRODUCT_OUT=images)
+    # assemble_cvd unpacks the boot image under TMPDIR (default /tmp); the run keeps its own, the host /tmp is not changed.
+    os.makedirs(os.path.join(run, "tmp"))
+    env = dict(os.environ, HOME=run, TMPDIR=os.path.join(run, "tmp"), ANDROID_HOST_OUT=host, ANDROID_PRODUCT_OUT=images)
     secs = int(a["timeoutSec"])
     try:
         rc, tail = logged([os.path.join(host, "bin/launch_cvd"), *flags, "--system_image_dir=" + images], os.path.join(w, "launch.log"),
@@ -1233,10 +1235,13 @@ try:
         run = None
         raise ValueError("runtime directory already exists")
     os.makedirs(run); os.makedirs(ev)
+    # assemble_cvd unpacks the boot image under TMPDIR (default /tmp); the run keeps its own, the host /tmp is not changed.
+    os.makedirs(os.path.join(run, "tmp"))
     adb_bin, serial = os.path.join(host, "bin/adb"), "127.0.0.1:%d" % (6519 + inst)
     # A private adb server port: other sessions' adb servers and devices are never touched.
     adb_env = dict(os.environ, HOME=run, ANDROID_ADB_SERVER_PORT=str(15000 + inst))
-    env = dict(os.environ, HOME=run, ANDROID_HOST_OUT=host, ANDROID_PRODUCT_OUT=images, ANDROID_ADB_SERVER_PORT=str(15000 + inst))
+    env = dict(os.environ, HOME=run, TMPDIR=os.path.join(run, "tmp"), ANDROID_HOST_OUT=host, ANDROID_PRODUCT_OUT=images,
+               ANDROID_ADB_SERVER_PORT=str(15000 + inst))
     secs = int(a["timeoutSec"])
     try:
         rc, tail = logged([os.path.join(host, "bin/launch_cvd"), *flags, "--base_instance_num=%d" % inst, "--system_image_dir=" + images],
