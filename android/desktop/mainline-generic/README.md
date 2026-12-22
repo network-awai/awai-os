@@ -68,9 +68,12 @@ package ID and Home role routing. The script also applies
 `setupwizard-itonami-taskbar-navigation.patch`: on Generic x86_64, setup then
 offers only three-button navigation. Without the script, setup keeps the
 upstream choice. The Robotnix configuration does not apply either patch.
+The ARM64 development AVD ([`android/avd/build.sh`](../../avd/build.sh))
+always applies the same script.
 
 With desktop windowing and the pinned preference enabled, the rail appears
-on the primary Generic x86_64 display after setup and unlock. Manimani opens
+on the primary display after setup and unlock: on Generic x86_64, and on
+ARM64 only for the `lineage_sdk_awai_arm64` development AVD product. Manimani opens
 Itonami when installed, otherwise Awai Home when available. The app list
 uses Android's current-profile LauncherApps catalog. The launch path asks
 Android for freeform bounds to the right of the rail. WindowManager retains

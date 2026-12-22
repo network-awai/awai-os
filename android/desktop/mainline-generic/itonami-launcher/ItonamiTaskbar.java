@@ -118,7 +118,11 @@ final class ItonamiTaskbar {
     }
 
     static boolean isSupported(TaskbarActivityContext taskbar) {
-        return "Generic_x86_64".equals(Build.DEVICE) && taskbar.isPrimaryDisplay();
+        // The 7735HS Generic x86_64 product, and on ARM64 only the development
+        // AVD product built by android/avd/build.sh (AWAI-4244).
+        boolean target = "Generic_x86_64".equals(Build.DEVICE)
+                || "lineage_sdk_awai_arm64".equals(Build.PRODUCT);
+        return target && taskbar.isPrimaryDisplay();
     }
 
     void init(boolean userUnlocked) {

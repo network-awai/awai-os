@@ -4,8 +4,13 @@
 also used for Desktop. It inherits the LineageOS ARM64 emulator device and
 packages a Ranchu system image for Apple Silicon Macs. The build includes the
 existing Awai Welcome changes, the shared Home and Store system APK modules, and
-the Launcher3 fallback priority used by Desktop. The target replaces the SDK's
-automatic setup with the Awai Welcome flow.
+the Launcher3 fallback priority used by Desktop. It also applies the
+[Awai Launcher pilot](../desktop/mainline-generic/README.md#itonami-launcher-pilot)
+([AWAI-4244](https://linear.app/kotobalabs/issue/AWAI-4244)); on ARM64 its left
+rail is enabled only for this `lineage_sdk_awai_arm64` development product.
+The image includes only the Home and Store APKs; Itonami and Murakumo are not
+part of it, so Manimani in the rail falls back to Awai Home. The target
+replaces the SDK's automatic setup with the Awai Welcome flow.
 
 ## Build the development image
 

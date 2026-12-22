@@ -55,6 +55,10 @@ git -C "$wizard" apply "$wizard_inputs/setupwizard-awai.patch"
 git -C "$launcher" apply "$pc/launcher3-home-priority-fallback.patch"
 git -C "$goldfish" apply "$here/goldfish-setupwizard.patch"
 git -C "$apps" apply --include='awai-apps/*' "$pc/virtio-common-awai-apps.patch"
+# Awai Launcher left rail (AWAI-4244): the same Quickstep assets and patches
+# as the Mainline Generic pilot. ItonamiTaskbar shows the rail on ARM64 only
+# for this development product.
+python3 "$root/android/desktop/mainline-generic/apply-itonami-launcher.py" "$src"
 # Ranchu reserves the generic system partition for its shared base image.
 sed -i '/^LOCAL_MODULE := Awai\(Home\|Store\)$/a LOCAL_PRODUCT_MODULE := true' \
     "$apps/awai-apps/Android.mk"
