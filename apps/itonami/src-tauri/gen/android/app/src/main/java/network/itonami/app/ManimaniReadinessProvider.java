@@ -54,7 +54,7 @@ public final class ManimaniReadinessProvider extends ContentProvider {
             return null;
         } catch (SecurityException denied) {
             throw denied;
-        } catch (RuntimeException unavailable) {
+        } catch (PackageManager.NameNotFoundException | RuntimeException unavailable) {
             return null;
         }
     }

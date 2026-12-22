@@ -1,5 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {offlineCapabilityReport, readOfflineCapabilityReport, OFFLINE_CAPABILITIES_SCHEMA, OFFLINE_STATES} from '../src/offline-capabilities.js';
 
 // Fixture: the awai_host_info response apps/itonami/src-tauri/src/lib.rs
@@ -196,4 +201,48 @@ test('report is frozen and states stay inside the contract', () => {
   const r = offlineCapabilityReport({host: ANDROID_HOST, web: WEB_CAPS});
   assert.ok(Object.isFrozen(r) && Object.isFrozen(r.capabilities));
   for (const s of Object.values(r.capabilities)) assert.ok(OFFLINE_STATES.includes(s), s);
+});
+
+test('AWAI-4683: Itonami Android packaging keeps uncompressed JNI and pinned versionCodes', () => {
+  const itonamiDir = new URL('../', import.meta.url);
+  const murakumoNetConf = JSON.parse(
+    fs.readFileSync(new URL('../../murakumo-net/src-tauri/tauri.conf.json', import.meta.url), 'utf8'),
+  );
+  const itonamiConf = JSON.parse(
+    fs.readFileSync(new URL('src-tauri/tauri.conf.json', itonamiDir), 'utf8'),
+  );
+  const gradle = fs.readFileSync(
+    new URL('src-tauri/gen/android/app/build.gradle.kts', itonamiDir),
+    'utf8',
+  );
+  assert.equal(itonamiConf.bundle?.android?.versionCode, 1005);
+  assert.equal(murakumoNetConf.bundle?.android?.versionCode, 1000);
+  assert.match(gradle, /useLegacyPackaging\s*=\s*false/);
+  assert.doesNotMatch(gradle, /useLegacyPackaging\s*=\s*true/);
+  const providerJava = fs.readFileSync(
+    new URL('src-tauri/gen/android/app/src/main/java/network/itonami/app/ManimaniReadinessProvider.java', itonamiDir),
+    'utf8',
+  );
+  assert.match(providerJava, /catch\s*\(\s*PackageManager\.NameNotFoundException\s*\|\s*RuntimeException\s+unavailable\s*\)/);
+  const sdkHome = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || path.join(os.homedir(), 'Library/Android/sdk');
+  const androidJar = path.join(sdkHome, 'platforms/android-37.0/android.jar');
+  if (fs.existsSync(androidJar)) {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'itonami-readiness-'));
+    try {
+      const javaDir = path.join(fileURLToPath(itonamiDir), 'src-tauri/gen/android/app/src/main/java/network/itonami/app');
+      execFileSync(
+        'javac',
+        [
+          '--release', '8',
+          '-cp', androidJar,
+          '-d', tmp,
+          path.join(javaDir, 'SessionPublishers.java'),
+          path.join(javaDir, 'ManimaniReadinessProvider.java'),
+        ],
+        {encoding: 'utf8'},
+      );
+    } finally {
+      fs.rmSync(tmp, {recursive: true, force: true});
+    }
+  }
 });
