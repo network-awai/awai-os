@@ -406,7 +406,7 @@
    [".chat-message-actions button" {:min-height "44px"}]
    [:.chat-latest {:align-self "center"}]
    [:.chat-composer {:display "grid" :gap "8px" :position "sticky" :bottom 0 :z-index 2 :background "var(--surface)" :padding-bottom "max(10px, env(safe-area-inset-bottom, 0px))" :border "1px solid var(--border-strong)"
-                     :border-radius "14px" :padding "10px" :background "var(--surface)"}]
+                     :border-radius "14px" :padding "10px"}]
    [".chat-composer .soshiki-field" {:margin 0}]
    [".bot-conversation textarea" {:width "100%" :min-height "64px" :max-height "180px" :resize "vertical"
                                   :font "inherit" :padding "10px" :border-radius "10px"
