@@ -15,6 +15,7 @@ were signed through this path (ledger entries 1 to 10).
 | Delegated | `avb-release`: the digest avbtool hands to its signing helper for the top-level vbmeta |
 | Delegated | `agent-access-apk`: the APK signature of AwaiAgentAccess (`network.awai.agentaccess`), owner decision 2026-12-08 (AWAI-4349). The build number is the versionCode. |
 | Delegated | `platform-apk`, `releasekey-apk`, `home-apk`: the APK keys RC 126 needs, owner decision 2026-12-08 (AWAI-4357). Each signs only the packages listed in `KEYS` (see below). |
+| Delegated (`21mbp` Keychain) | `kagitaba-apk`, `burauza-apk`, `inference-broker-apk`: independent APK release keys stored in the `21mbp` macOS login Keychain (ADR-0093, no 1Password prompt), owner decision 2026-12-23 (`orca:item:1550#e30226`, AWAI-4683 / AWAI-4593). Each signs only its own package. |
 | Not delegated | UEFI PK and KEK, the Ed25519 release manifest key, any other key |
 | Not delegated, how it is signed | The release manifest key is in the owner's vault: `op read ... \| AwaiReleaseSigner sign`, with the owner's approval each time |
 | Not part of signing | Publishing an OTA feed to customers. That stays a separate owner approval. |
@@ -222,3 +223,17 @@ platform signature of the image it updates. The owner added `com.android.documen
 (AWAI-3595 / AWAI-4605, `orca:item:1473#e25388`) so RC `1796450148`+ can ship a platform-signed DocumentsUI
 for wagara icon overlay support. Before shipping RC `1796450148`, verify `com.android.documentsui`
 signer-change upgrade safety over existing `/data` in QEMU.
+
+## RC 148 independent Keychain APK keys (AWAI-4683 / AWAI-4593)
+
+Owner decision 2026-12-23 (`orca:item:1550#e30226`): three mutually independent RSA-4096 APK release signing
+keys live in the `21mbp` macOS login Keychain (`ADR-0093`, PKCS#8 DER base64, `-T /usr/bin/security`, zero private
+key material on disk or in Git). `delegated-sign.py` reads them directly from Keychain without invoking `op`.
+The same references and public fingerprints are registered in `KeyCustody` (`REGISTERED_RELEASE_KEYS` in
+`com-junkawasaki/west-manifest` `docs/process-cycle/ontology/owner-gates-policy.mts`, scheme `android-apksigner`).
+
+| Key | Public certificate (SHA-256, file) | Package | Keychain `(service, account)` |
+| --- | --- | --- | --- |
+| `kagitaba-apk` | `829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c`, `kagitaba-apk.x509.pem` | `network.awai.kagitaba` | `("awai-apk-kagitaba-20261223", "apk-rsa4096-pkcs8-der-b64")` |
+| `burauza-apk` | `3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2`, `burauza-apk.x509.pem` | `network.awai.burauza` | `("awai-apk-burauza-20261223", "apk-rsa4096-pkcs8-der-b64")` |
+| `inference-broker-apk` | `9d2f70b6d26aa0fefbbbc30edd6165cdc60e1a1bbda514edef9c68bb80a6e009`, `inference-broker-apk.x509.pem` | `network.awai.inference.broker` | `("awai-apk-inference-broker-20261223", "apk-rsa4096-pkcs8-der-b64")` |

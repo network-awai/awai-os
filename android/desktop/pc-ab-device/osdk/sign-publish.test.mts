@@ -549,7 +549,11 @@ test("home.build-unsigned fixes the guarded Home arguments without invoking help
   const valid=await check(args);
   assert.equal(valid.decision,"allow-validate-only",valid.reasons.join(","));
   assert.deepEqual((valid.facts.guard as {argv:string[]}).argv,args);
-  for(const bad of [args.slice(1),[...args,"--release"],[...args,"--java","/tmp"],[...args,"--out","/tmp"],[...args,"extra"],[...args.slice(0,-1),"-1"]]){
+  const pinnedArgs=[...args,"--burauza-signer-sha256","a".repeat(64)];
+  const pinned=await check(pinnedArgs);
+  assert.equal(pinned.decision,"allow-validate-only",pinned.reasons.join(","));
+  assert.deepEqual((pinned.facts.guard as {argv:string[]}).argv,pinnedArgs);
+  for(const bad of [args.slice(1),[...args,"--release"],[...args,"--java","/tmp"],[...args,"--out","/tmp"],[...args,"extra"],[...args.slice(0,-1),"-1"],[...args,"--burauza-signer-sha256","nothex"]]){
     assert.equal((await check(bad)).decision,"fail-closed-block");
   }
   assert.equal(sys.calls.some(c=>c.includes("--help")),false);
