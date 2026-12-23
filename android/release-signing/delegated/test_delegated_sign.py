@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+import base64
 import importlib.util
 import json
 from pathlib import Path
@@ -71,6 +72,18 @@ class RulesTest(unittest.TestCase):
         self.refused("may sign only", request(key="releasekey-apk", package="network.awai.home", **apk), [], NOW, False)
         signer.decide(request(key="home-apk", package="network.awai.home", **apk), [], NOW, False)
         self.refused("may sign only", request(key="home-apk", package="network.awai.store", **apk), [], NOW, False)
+
+    def test_keychain_apk_keys_sign_only_their_packages(self):
+        apk = dict(kind="apk", build=1000)
+        expected = {
+            "kagitaba-apk": "network.awai.kagitaba",
+            "burauza-apk": "network.awai.burauza",
+            "inference-broker-apk": "network.awai.inference.broker",
+        }
+        for key, pkg in expected.items():
+            signer.decide(request(key=key, package=pkg, **apk), [], NOW, False)
+            self.refused("may sign only", request(key=key, package="network.awai.home", **apk), [], NOW, False)
+            self.refused("may sign only", request(key=key, **apk), [], NOW, False)
 
     def test_platform_key_tracks_documentsui_version_code_independently(self):
         # AWAI-3595 / AWAI-4605 (orca:item:1473#e25388): com.android.documentsui keeps its own versionCode counter.
@@ -455,10 +468,48 @@ class SignTest(unittest.TestCase):
 
 class PinnedCertificateTest(unittest.TestCase):
     def test_committed_certificates_match_the_pins(self):
-        for key in ("agent-access-apk", "platform-apk", "releasekey-apk", "home-apk"):
+        for key in ("agent-access-apk", "platform-apk", "releasekey-apk", "home-apk",
+                    "kagitaba-apk", "burauza-apk", "inference-broker-apk"):
             der = subprocess.run(["openssl", "x509", "-in", module_path.with_name(f"{key}.x509.pem"), "-outform", "DER"],
                                  capture_output=True, check=True).stdout
             self.assertEqual(sha256(der).hexdigest(), signer.KEYS[key]["certificate_sha256"], key)
+
+
+class KeychainLoaderTest(unittest.TestCase):
+    def test_loads_der_and_pem_from_keychain_without_op(self):
+        pem = subprocess.run(["openssl", "genrsa", "2048"], capture_output=True, check=True).stdout
+        der = subprocess.run(["openssl", "pkcs8", "-topk8", "-nocrypt", "-outform", "DER"],
+                             input=pem, capture_output=True, check=True).stdout
+        orig_run = signer.run
+        self.addCleanup(setattr, signer, "run", orig_run)
+        calls = []
+
+        def fake_security(b64_payload, rc=0):
+            def _run(args, data=None, env=None, pass_fds=()):
+                calls.append(args)
+                if args[0] == "op":
+                    raise AssertionError("Keychain key must never invoke op")
+                if args[0] == "/usr/bin/security":
+                    return SimpleNamespace(returncode=rc, stdout=b64_payload, stderr=b"")
+                return orig_run(args, data=data, env=env, pass_fds=pass_fds)
+            return _run
+
+        signer.run = fake_security(base64.b64encode(der) + b"\n")
+        loaded_from_der = signer.load_private_key("kagitaba-apk")
+        self.assertIn(b"PRIVATE KEY", loaded_from_der)
+        self.assertEqual(calls[0][:4], ["/usr/bin/security", "find-generic-password", "-s", "awai-apk-kagitaba-20261223"])
+
+        calls.clear()
+        signer.run = fake_security(base64.b64encode(pem) + b"\n")
+        self.assertEqual(signer.load_private_key("burauza-apk"), pem)
+
+        signer.run = fake_security(b"", rc=44)
+        with self.assertRaisesRegex(signer.Refused, "not stored in the macOS Keychain"):
+            signer.load_private_key("inference-broker-apk")
+
+        signer.run = fake_security(b"!!!not-base64!!!")
+        with self.assertRaisesRegex(signer.Refused, "not valid base64"):
+            signer.load_private_key("kagitaba-apk")
 
 
 class CheckTest(unittest.TestCase):
@@ -468,7 +519,9 @@ class CheckTest(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertEqual(report["delegatedKeys"], {"ota-release": ["ota-payload", "ota-whole-file"], "avb-release": ["vbmeta"],
                                                     "agent-access-apk": ["apk"], "platform-apk": ["apk"],
-                                                    "releasekey-apk": ["apk"], "home-apk": ["apk"]})
+                                                    "releasekey-apk": ["apk"], "home-apk": ["apk"],
+                                                    "kagitaba-apk": ["apk"], "burauza-apk": ["apk"],
+                                                    "inference-broker-apk": ["apk"]})
         self.assertIn("uefi-pk", report["notDelegated"])
         self.assertEqual(report["rehearsal"], {"builds": [1796450900, 1796450999], "uses": {"avb-release": ["vbmeta-image"]},
                                                "newestBuild": {"avb-release": None}})

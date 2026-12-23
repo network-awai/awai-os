@@ -27,11 +27,12 @@ npm run build --prefix apps/murakumo-net     # node apps/murakumo/scripts/build.
 npm run tauri --prefix apps/murakumo-net -- android build --apk --target aarch64
 ```
 
-**Disclosures (blocker).** The canonical runtime requires a `disclosure` for every operation (KOTOBA-159 finding 9):
+**Disclosures (approved).** The canonical runtime requires a `disclosure` for every operation (KOTOBA-159 finding 9):
 recipient, country, data, purpose, frequency, withdrawal and, outside Japan, `country-name` and `foreign-info-url`
-(a page with the 施行規則 17 条 2 項 information). Legal writes them in `disclosures.json`, keyed by capability
-(`awai.murakumo.model-download`, `awai.murakumo.device-usage`). Until that file exists the build stops with
-`disclosure-pending`; no value is invented in code.
+(a page with the 施行規則 17 条 2 項 information). `disclosures.json` covers both capabilities
+(`awai.murakumo.model-download`, `awai.murakumo.device-usage`) and was approved by the owner on 2026-12-23
+(`orca:item:1550#e30226`, AWAI-4683). Its objects stay strictly within the `exactKeys` schema enforced by
+`otehon/shell/vendor/kotoba-client-runtime.js`.
 
 **Signing.** Murakumo admits this app by package name **and** a matching signature, and this app uses
 Murakumo's `signature` permission. Both must therefore be signed with the same key (in development, the

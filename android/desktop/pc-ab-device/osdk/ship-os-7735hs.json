@@ -496,6 +496,11 @@
       "id": "userdata-behind-p14",
       "statement": "p13 userdata can only grow behind p14 awai_boot_state, whose position the GBL has compiled in. Move it once with the installer step that copies the 16 GiB and keeps the data; the build then grows the filesystem online. Do not move p14 or rebuild the GBL for this.",
       "evidence": "decisions-7735hs facts gbl-pins-p14, gbl-pins-not-userdata, userdata-full-disk-design; README '/data on the whole disk'"
+    },
+    {
+      "id": "rc148-independent-apk-signers",
+      "statement": "RC 1796450148+ registers three mutually independent RSA-4096 delegated APK release keys in the 21mbp macOS login Keychain (ADR-0093): kagitaba-apk (network.awai.kagitaba, sha256 829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c), burauza-apk (network.awai.burauza, sha256 3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2), and inference-broker-apk (network.awai.inference.broker, sha256 9d2f70b6d26aa0fefbbbc30edd6165cdc60e1a1bbda514edef9c68bb80a6e009), resolving the AWAI-4534 unregistered Broker publisher pin status for RC 1796450148+.",
+      "evidence": "orca:item:1550#e30226 (2026-12-23, AWAI-4683 / AWAI-4593); android/release-signing/delegated/{kagitaba,burauza,inference-broker}-apk.x509.pem; KeyCustody REGISTERED_RELEASE_KEYS"
     }
   ]
 }

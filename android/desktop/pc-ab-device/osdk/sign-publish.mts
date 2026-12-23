@@ -92,6 +92,9 @@ export const DELEGATED_KEYS: Record<string, readonly string[]> = {
   "platform-apk": ["apk"],
   "releasekey-apk": ["apk"],
   "home-apk": ["apk"],
+  "kagitaba-apk": ["apk"],
+  "burauza-apk": ["apk"],
+  "inference-broker-apk": ["apk"],
 };
 export const OTA_POLICY_KEYS = ["minimumBuild", "deadline", "mandatory", "deferHours"] as const;
 const POLICY_DEADLINE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;

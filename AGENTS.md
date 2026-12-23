@@ -40,6 +40,9 @@ certificate and first release version separately for each package.
 | `network.itonami.dougaka` | `Awai Android Publisher — Murakumo IPC` |
 | `network.awai.drive` | `Awai Android Publisher — network.awai.drive` |
 | `network.itonami.syachi` | `Awai Android Publisher — network.itonami.syachi` |
+| `network.awai.kagitaba` | `kagitaba-apk` (`21mbp` macOS Keychain, delegated) |
+| `network.awai.burauza` | `burauza-apk` (`21mbp` macOS Keychain, delegated) |
+| `network.awai.inference.broker` | `inference-broker-apk` (`21mbp` macOS Keychain, delegated) |
 
 The five Murakumo IPC packages currently share a signer. The
 [Murakumo Android caller check](apps/murakumo/src-tauri/gen/android/app/src/main/java/network/awai/murakumo/Models.kt)
@@ -49,6 +52,15 @@ Owner decision 2026-12-23 (`orca:item:1550#e29067`, AWAI-4683) approved adding
 `InferenceStatusProvider` `"admit"` handoff.
 Use a separate role for Drive. Revisit the shared role only after a
 reviewed per-package certificate policy is implemented and tested.
+
+Owner decision 2026-12-23 (`orca:item:1550#e30226`, AWAI-4683 / AWAI-4593) approved
+three mutually independent RSA-4096 delegated APK release keys stored strictly in
+the `21mbp` macOS login Keychain (`ADR-0093`, zero private key material on disk or in Git),
+with public X.509 certificates committed under `android/release-signing/delegated/` and
+registered in `delegated-sign.py` and `KeyCustody` (`REGISTERED_RELEASE_KEYS`):
+- `kagitaba-apk` (`network.awai.kagitaba`, Keychain `awai-apk-kagitaba-20261223` / `apk-rsa4096-pkcs8-der-b64`): `829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c`
+- `burauza-apk` (`network.awai.burauza`, Keychain `awai-apk-burauza-20261223` / `apk-rsa4096-pkcs8-der-b64`): `3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2`
+- `inference-broker-apk` (`network.awai.inference.broker`, Keychain `awai-apk-inference-broker-20261223` / `apk-rsa4096-pkcs8-der-b64`): `9d2f70b6d26aa0fefbbbc30edd6165cdc60e1a1bbda514edef9c68bb80a6e009`
 
 The owner approved the Syachi role on 2026-12-05
 ([AWAI-4282](https://linear.app/kotobalabs/issue/AWAI-4282)). Syachi has its own

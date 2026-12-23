@@ -32,6 +32,7 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
 import argparse
+import base64
 import contextlib
 import fcntl
 import json
@@ -107,6 +108,27 @@ KEYS["home-apk"] = {
     "certificate_sha256": "c1bb6041453636e7c872303e9d3bb7d5e35291b8de79582adc17ba37aedfecfb",
     **_production_keystore("Home APK Release (2026-11-27)", "awai-home-apk-release.p12"),
     "packages": ("network.awai.home",),
+}
+# AWAI-4683 / AWAI-4593: owner decision 2026-12-23 (orca:item:1550#e30226): three independent
+# delegated APK release signing keys held in the 21mbp macOS login Keychain (ADR-0093; PKCS#8 DER
+# base64, no 1Password prompt, no private key on disk). Each key signs only its own package.
+KEYS["kagitaba-apk"] = {
+    "kinds": ("apk",),
+    "certificate_sha256": "829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c",
+    "keychain": ("awai-apk-kagitaba-20261223", "apk-rsa4096-pkcs8-der-b64"),
+    "packages": ("network.awai.kagitaba",),
+}
+KEYS["burauza-apk"] = {
+    "kinds": ("apk",),
+    "certificate_sha256": "3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2",
+    "keychain": ("awai-apk-burauza-20261223", "apk-rsa4096-pkcs8-der-b64"),
+    "packages": ("network.awai.burauza",),
+}
+KEYS["inference-broker-apk"] = {
+    "kinds": ("apk",),
+    "certificate_sha256": "9d2f70b6d26aa0fefbbbc30edd6165cdc60e1a1bbda514edef9c68bb80a6e009",
+    "keychain": ("awai-apk-inference-broker-20261223", "apk-rsa4096-pkcs8-der-b64"),
+    "packages": ("network.awai.inference.broker",),
 }
 # Owner decision 2026-12-19 (codex:rehearsal-signing, item 1341): rehearsal builds are signed with the production AVB
 # key, but as their own ledger stream with build numbers in this reserved range. A rehearsal signature never moves the
@@ -312,7 +334,22 @@ def token_present():
 
 
 def load_private_key(key):
-    """Reads the keystore from the delegated vault into memory. Nothing secret reaches disk or output."""
+    """Reads the key from the macOS Keychain or delegated vault into memory. Nothing secret reaches disk or output."""
+    if "keychain" in KEYS[key]:
+        service, account = KEYS[key]["keychain"]
+        found = run(["/usr/bin/security", "find-generic-password", "-s", service, "-a", account, "-w"])
+        if found.returncode or not found.stdout.strip():
+            raise Refused(f"The signing key '{key}' is not stored in the macOS Keychain.")
+        try:
+            raw = base64.b64decode(found.stdout.strip(), validate=True)
+        except Exception:
+            raise Refused(f"The Keychain item for '{key}' is not valid base64.")
+        if b"PRIVATE KEY" in raw:
+            return raw
+        converted = run(["openssl", "pkcs8", "-inform", "DER", "-nocrypt"], data=raw)
+        if converted.returncode or b"PRIVATE KEY" not in converted.stdout:
+            raise Refused("The Keychain key is neither a PEM private key nor an unencrypted DER PKCS#8 key.")
+        return converted.stdout
     env = {"PATH": os.environ.get("PATH", ""), "HOME": os.environ.get("HOME", ""),
            "OP_SERVICE_ACCOUNT_TOKEN": service_token()}
     vault = os.environ.get("AWAI_SIGNING_VAULT", DEFAULT_VAULT)
