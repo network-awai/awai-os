@@ -376,7 +376,8 @@ export function cleanRun(d: QueueDeps, runId: string, why: string): void {
     if (runOf(e) !== runId) continue;
     try {
       lstatSync(join(d.root, e));
-      rmSync(join(d.root, e), { recursive: true, force: true });
+      // An upload of the dead client may still be unpacking into it; without its folder it can write nothing more.
+      rmSync(join(d.root, e), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       removed.push(e);
     } catch {
       // not there

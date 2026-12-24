@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { containerOfRun, deadTicket, flockOn, hold, JOB_FOLDER_MIB, JOB_MEMORY_MIB, MAX_CONTAINER_MS, MAX_SLOTS, OLD_CLIENT_MAX, parseRequest, PLACE_KEPT_MS, queueGates, queueView, QUIET_MS, readMax, readTickets, RESERVE, runOf, SILENT_MS, sweep, takeTicket, tryTakeSlot, writeTicket, type QueueDeps, type QueueView, type SweepDeps, type Ticket } from "./awai-repo-ci-gad.mts";
+import { cleanRun, containerOfRun, deadTicket, flockOn, hold, JOB_FOLDER_MIB, JOB_MEMORY_MIB, MAX_CONTAINER_MS, MAX_SLOTS, OLD_CLIENT_MAX, parseRequest, PLACE_KEPT_MS, queueGates, queueView, QUIET_MS, readMax, readTickets, RESERVE, runOf, SILENT_MS, sweep, takeTicket, tryTakeSlot, writeTicket, type QueueDeps, type QueueView, type SweepDeps, type Ticket } from "./awai-repo-ci-gad.mts";
 import { SANDBOX_LIMITS } from "./awai-pr-ci.mts";
 import { buildRepoCiDockerArgs } from "./awai-repo-ci.mts";
 
@@ -255,6 +256,19 @@ test("a slot is freed only when its holder is gone and silent; then the run is e
   assert.equal(q.try(3).ticket.slot, 1);
   assert.equal(existsSync(join(q.root, runId(1))), false);
   assert.deepEqual(q.receipts.map((r) => [r.name, r.why]), [[runId(1), "holder-killed"]]);
+});
+
+test("the folder of a killed client goes even while its upload is still unpacking", async (t) => {
+  const q = queue(t);
+  const folder = join(q.root, runId(1));
+  mkdirSync(folder);
+  const writer = spawn(process.execPath, ["-e", "const f=require('fs');let n=0;for(const e=Date.now()+3000;Date.now()<e;){try{f.mkdirSync('d'+ ++n);f.writeFileSync('d'+n+'/x','')}catch{}}"], { cwd: folder });
+  const ended = new Promise((ok) => writer.once("close", ok));
+  while (readdirSync(folder).length < 50) await new Promise((ok) => setTimeout(ok, 10));
+  cleanRun(q.deps, runId(1), "client-gone");
+  assert.equal(existsSync(folder), false);
+  await ended;
+  assert.equal(existsSync(folder), false);
 });
 
 test("hold: waits, starts, and when its client goes away it ends the run and lets the next one in", async (t) => {
