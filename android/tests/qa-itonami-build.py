@@ -67,8 +67,8 @@ class QaStoreBuild(unittest.TestCase):
             for name in ['identity.js', 'handover.js', 'account-broker.js']:
                 (Path(command[-1]) / name).touch()
         elif tool == 'bb':
-            palette = {'primary': '#102030', 'background': '#ffffff'}
-            Path(command[-1]).write_text(json.dumps({'palette': {'light': palette, 'dark': palette}}))
+            palette = {k: '#102030' for k in ('primary', 'background', 'surface', 'text', 'muted', 'onPrimary', 'container')}
+            Path(command[-1]).write_text(json.dumps({'descriptor': {}, 'palette': {'light': palette, 'dark': palette}}))
         elif tool == 'java' and command[3] == 'SignCatalog':
             if command[4] == '--inspect':
                 output = f'{APK_SHA}\n' + (self.catalog_spki if command[6] == 'catalog' else 'c' * 64) + '\n'
@@ -99,6 +99,17 @@ class QaStoreBuild(unittest.TestCase):
         elif tool == 'apksigner' and command[1] == 'verify':
             signer = self.app_signer if Path(command[-1]).name == 'itonami.apk' else APK_SHA
             output = f'Signer #1 certificate SHA-256 digest: {signer}'
+        elif tool == 'node':
+            if any('sign-publish.mts' in str(c) for c in command):
+                output = json.dumps({'sequence': 3, 'expiresAt': 1899999999, 'root': 'r' * 64,
+                                     'catalogKeys': ['c' * 64], 'pointerKeys': ['p' * 64]})
+            elif any('agent-home/build.mts' in str(c) for c in command):
+                out_dir = Path(command[-1])
+                out_dir.mkdir(parents=True, exist_ok=True)
+                (out_dir / 'agent-home.js').write_text('export function mountSetup(){} export function unmountSetup(){}\n', encoding='utf-8')
+                (out_dir / 'agent-home.css').write_text('', encoding='utf-8')
+            else:
+                self.fail(f'unexpected node command: {command}')
         elif tool not in ('aapt2', 'aidl', 'javac', 'd8'):
             self.fail(f'unexpected command: {tool}')
         return subprocess.CompletedProcess(command, 0, stdout=output)
@@ -156,6 +167,45 @@ class QaStoreBuild(unittest.TestCase):
         with zipfile.ZipFile(self.out / 'store-v1-unsigned.apk') as apk:
             for name, content in inherited.items():
                 self.assertEqual(apk.read('assets/' + name), content)
+
+    def test_unsigned_store_update_refresh_catalog_keychain(self):
+        import json, base64
+        inherited = {
+            'catalog.json': json.dumps({'schema': 'itonami.store.bundled.v1', 'revision': 16, 'expiresAt': 1, 'apps': [{'id': 'network.itonami.yotei', 'versionCode': 16}]}).encode(),
+            'catalog.sig': b'old-sig',
+            'store-root.der': b'old-root',
+            'keys.txt': b'old-keys',
+            'keys.sig': b'old-keys-sig',
+            'fdroid-update.json': json.dumps({
+                'repository': 'https://ota.awai.network/v1/pc/standard-apps/fdroid/repo/',
+                'repositorySha256': 'a' * 64,
+                'installerSha256': 'b' * 64,
+                'earliestTimestampMs': 1796256000000,
+                'latestTimestampMs': 1827792000000,
+            }).encode(),
+        }
+        fake_kl = {'sequence': 3, 'expiresAt': 1899999999, 'root': 'r' * 64, 'catalogKeys': ['c' * 64], 'pointerKeys': ['p' * 64]}
+        def fake_sign(label, data, key_out, sig_out):
+            Path(key_out).write_bytes(b'pub')
+            Path(sig_out).write_bytes(b'new-keychain-sig')
+            return CATALOG_SPKI
+        with (patch.object(build, 'store_update_assets', return_value=(inherited, b'null')),
+              patch.object(build.store_keychain, 'sign', side_effect=fake_sign) as mocked_sign):
+            self.invoke('--unsigned-store-update', str(self.input), '--store-base-sha256', 'b' * 64,
+                        '--store-base-signer-sha256', APK_SHA, '--version', '19',
+                        '--refresh-catalog-keychain', qa=False, signing=False)
+        self.assertEqual(mocked_sign.call_count, 1)
+        report = json.loads((self.out / 'store-update-v19.json').read_text())
+        self.assertTrue(report['catalogRefreshed'])
+        self.assertEqual(report['catalogRevision'], 19)
+        self.assertGreater(report['catalogExpiresAt'], 1800000000)
+        with zipfile.ZipFile(self.out / 'store-v19-unsigned.apk') as apk:
+            cat = json.loads(apk.read('assets/catalog.json'))
+            self.assertEqual(cat['revision'], 19)
+            self.assertEqual(cat['apps'], [{'id': 'network.itonami.yotei', 'versionCode': 16}])
+            self.assertEqual(apk.read('assets/catalog.sig'), b'new-keychain-sig')
+            self.assertEqual(apk.read('assets/fdroid-update.json'), inherited['fdroid-update.json'])
+            self.assertIn(b'ItonamiKeyList=', apk.read('assets/catalog-data.js'))
 
     def test_rejects_unapproved_options_before_signing(self):
         for flags in [('--release',), ('--home-only',), ('--unsigned-home',), ('--online-pins', 'pins.json'),

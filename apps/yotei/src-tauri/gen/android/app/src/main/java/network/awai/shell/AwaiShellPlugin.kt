@@ -7,6 +7,7 @@ import app.tauri.plugin.Plugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import org.json.JSONArray
+import org.json.JSONObject
 
 /** App-private legacy read and signature-protected HOME projection. No install, path or network API. */
 @TauriPlugin
@@ -28,14 +29,14 @@ class AwaiShellPlugin(private val owner: Activity): Plugin(owner) {
         try {
             // Never overwrite this snapshot: it belongs to the original host and is a rollback source.
             val raw=owner.getSharedPreferences("awai-legacy-agenda-v1",0).getString("events",null)
-            invoke.resolve(JSObject().put("events",if(raw==null)null else validate(raw)))
+            invoke.resolve(JSObject().put("events",if(raw==null)JSONObject.NULL else validate(raw)))
         } catch(e:Exception){invoke.reject("unreadable-legacy-state")}
     }
     @Command fun projectAgenda(invoke: Invoke) {
         try {
             val events=validate(invoke.getArgs().getString("payload"))
             check(owner.getSharedPreferences("agenda",0).edit().putString("events",events.toString()).commit())
-            owner.contentResolver.notifyChange(Uri.parse("content://network.itonami.yotei.agenda/events"),null)
+            owner.contentResolver.notifyChange(Uri.parse("content://${owner.packageName}.agenda/events"),null)
             invoke.resolve()
         } catch(e:Exception){invoke.reject("agenda-projection-failed")}
     }

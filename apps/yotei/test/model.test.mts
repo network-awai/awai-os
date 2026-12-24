@@ -34,3 +34,15 @@ test("invalid dates, duplicate ids, damaged backups and unknown schema cannot re
     assert.throws(() => importEvents(raw));
   }
 });
+
+test("AwaiShellPlugin.kt uses JSONObject.NULL and dynamic packageName authority", () => {
+  const kt = readFileSync(
+    new URL("../src-tauri/gen/android/app/src/main/java/network/awai/shell/AwaiShellPlugin.kt", import.meta.url),
+    "utf8",
+  );
+  assert.match(kt, /import org\.json\.JSONObject/);
+  assert.match(kt, /put\("events",\s*if\s*\(raw\s*==\s*null\)\s*JSONObject\.NULL\s+else\s+validate\(raw\)\)/);
+  assert.doesNotMatch(kt, /put\("events",\s*if\s*\(raw\s*==\s*null\)\s*null\b/);
+  assert.match(kt, /content:\/\/\$\{owner\.packageName\}\.agenda\/events/);
+  assert.doesNotMatch(kt, /content:\/\/network\.itonami\.yotei\.agenda\/events/);
+});
