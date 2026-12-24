@@ -9,9 +9,10 @@
 // It enforces a client-side CPU guard (refuses 6600H / unknown CPUs before registering), refuses any non-blank disk
 // whose GPT disk GUID does not match the fleet GUID or an owner-approved wipe=<GUID>, and verifies full pre-write
 // and post-write SHA-256 readbacks. Never embeds per-unit MAC, SMBIOS UUID, NVMe WWID, or 609d34's GBL (224dec9b...).
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const FRESH_TPM_GBL_SHA256 = "fa58f262cea4f52829cc1ccda1929aec2b774bcbe22fe00d963b130b90982645";
 export const FORBIDDEN_609D34_GBL_SHA256 = "224dec9bb5040191cdf4c110ef1c9688da135d32e26cbcf80774d0c9e3065b34";
@@ -47,7 +48,7 @@ export const FLEET_FACTORY_PARTITIONS: readonly FleetFactoryPartition[] = [
   { number: 10, name: "boot_b", firstLba: 26_611_712, sectors: 262_144 },
   { number: 11, name: "vbmeta_a", firstLba: 26_873_856, sectors: 2_048 },
   { number: 12, name: "vbmeta_b", firstLba: 26_875_904, sectors: 2_048 },
-  { number: 13, name: "userdata", firstLba: 26_877_952, sectors: 33_554_432, notes: "16 GiB; run installer-relocate-userdata.efi post-boot to expand /data" },
+  { number: 13, name: "userdata", firstLba: 26_877_952, sectors: 33_554_432, notes: "16 GiB in the image; the installer moves it behind p14 and gives it the rest of the disk (AWAI-4332)" },
   { number: 14, name: "awai_boot_state", firstLba: 60_432_384, sectors: 2_048 },
 ];
 
@@ -243,6 +244,12 @@ export function validateFleetConfig(fleet: FleetConfig): string[] {
   return errors;
 }
 
+/** relocate_userdata() of gen-installer-autorun.py: one source for the shell that moves p13 (AWAI-4332). */
+export function relocateFunction(): string {
+  const script = fileURLToPath(new URL("../gen-installer-autorun.py", import.meta.url));
+  return execFileSync("python3", ["-I", script, "--relocate-function"], { encoding: "utf8" }).trimEnd();
+}
+
 export function renderFleetAutorun(fleet: FleetConfig): string {
   const errors = validateFleetConfig(fleet);
   if (errors.length) throw new Error(`Invalid fleet config: ${errors.join("; ")}`);
@@ -350,6 +357,8 @@ export function renderFleetAutorun(fleet: FleetConfig): string {
     'test "${result%% *}" = "$raw_sha"',
     "report readback-verified",
     'sgdisk -e "$disk"',
+    relocateFunction(),
+    "relocate_userdata",
     'sgdisk -v "$disk"',
     'sgdisk -p "$disk" | grep -Fx "Disk identifier (GUID): $device_guid"',
     "sync",
@@ -412,6 +421,10 @@ export function verifyFleetInstallerPayload(params: {
   for (const [label, needle] of requiredSnippets) {
     if (!code.includes(needle)) errors.push(`missing ${label}`);
   }
+
+  // Every install gives /data the rest of the disk, after the image was read back and before "done" (AWAI-4332).
+  const order = ["report readback-verified", relocateFunction().split("\n").at(-2)!.trim(), "\nrelocate_userdata\n", "report done"].map((s) => code.lastIndexOf(s));
+  if (order.some((at, i) => at < 0 || (i > 0 && at <= order[i - 1]))) errors.push("missing the move of userdata to the rest of the disk");
 
   // Must never execute server output or bake per-unit identities.
   const forbiddenPatterns: Array<[string, RegExp]> = [

@@ -94,6 +94,13 @@ test("verifyFleetInstallerPayload fails closed on missing guards, server executi
   assert.equal(noWipeGuard.ok, false);
   assert.ok(noWipeGuard.errors.some((e) => e.includes("foreign disk refusal")));
 
+  // AWAI-4332: an installer that leaves /data at 16 GiB, or moves it before the readback, is refused.
+  const move = "\nrelocate_userdata\n";
+  for (const text of [base.replace(move, "\n"), base.replace(move, "\n").replace("\nreport readback-verified\n", `${move}report readback-verified\n`)]) {
+    const noMove = verifyFleetInstallerPayload({ fleet, autorunText: text, composition: RC147_COMPOSITION_INPUTS });
+    assert.deepEqual(noMove.errors, ["missing the move of userdata to the rest of the disk"]);
+  }
+
   const sourcesPlan = verifyFleetInstallerPayload({
     fleet,
     autorunText: `${base}\n. /run/plan\n`,

@@ -3,6 +3,7 @@
 
   gen-installer-autorun.py DEVICE.json INSTALLER-NAME > autorun.sh
   gen-installer-autorun.py --fleet devices/fleets/FLEET.json > autorun.sh   (one script for a fleet)
+  gen-installer-autorun.py --relocate-function                              (only relocate_userdata(), for fleet-factory-rc.mts)
   gen-installer-autorun.py --fleet-relocate-userdata devices/fleets/FLEET.json > autorun.sh
       (AWAI-4332: move userdata of installed fleet units behind p14, keeping the data; writes no image)
 
@@ -14,8 +15,8 @@ The script runs inside the factory installer UKI's initrd (busybox, sgdisk, zstd
   - writes only to a disk that is blank, or that already carries the device's own disk GUID;
   - fetches the pinned image, checks the archive and raw SHA-256, writes it, and reads it back;
   - for a unit whose disk GUID differs from the image's, sets the device's disk GUID afterwards;
-  - when the image has "relocateUserdata": "copy" (AWAI-4332), moves p13 userdata behind p14
-    awai_boot_state and gives it the rest of the disk, copying its content (see relocate_userdata()).
+  - moves p13 userdata behind p14 awai_boot_state and gives it the rest of the disk, copying its
+    content (AWAI-4332; see relocate_userdata()). Every install does this; there is no way to skip it.
 
 Progress is printed on the screen and, when "reportServer" is set, sent as GET <server>/report/<step>.
 Output is deterministic; the same input gives the same bytes. It signs nothing and reads no key.
@@ -122,20 +123,13 @@ def render(device, name):
         w(f"test \"$size\" = {disk_bytes} || {{ echo DISK_SIZE_MISMATCH; exit 1; }}\n")
     else:
         w(f"test \"$size\" -ge {raw_bytes} || {{ echo DISK_TOO_SMALL; exit 1; }}\n")
-    write_disk(w, url, raw_bytes, image_guid != disk_guid, relocate=relocate_mode(image))
+    write_disk(w, url, raw_bytes, image_guid != disk_guid)
     for line in spec.get("notes") or []:
         w(f"echo {shell_word(line)}\n")
     if reboot:
         w(f"echo 'Detach Comet media. Restarting in {int(spec['rebootAfterSeconds'])} seconds.'\n")
         w(f"sleep {int(spec['rebootAfterSeconds'])}\nexec reboot -f\n")
     return "".join(out)
-
-
-def relocate_mode(image):
-    mode = image.get("relocateUserdata")
-    if mode not in (None, "copy"):
-        refuse(f"image.relocateUserdata must be \"copy\" when set: {mode!r}")
-    return mode == "copy"
 
 
 def render_fleet(fleet, mode="install"):
@@ -235,7 +229,7 @@ def render_fleet(fleet, mode="install"):
     if mode == "relocate-userdata":
         relocate_installed(w)
     else:
-        write_disk(w, url, raw_bytes, False, approved_wipe=True, relocate=relocate_mode(image))
+        write_disk(w, url, raw_bytes, False, approved_wipe=True)
     # Nobody needs to be at the unit to start it from its disk: the server stops answering its PXE once
     # it reports done, so this restart passes PXE by. busybox reboot -f does not need a working init.
     w("report rebooting\nsleep 5\nreboot -f\n")
@@ -348,7 +342,7 @@ def relocate_installed(w):
     w("sync\nreport done\necho \"AWAI_USERDATA_${userdata_mode:-relocate}_DONE\"\n")
 
 
-def write_disk(w, url, raw_bytes, set_guid, approved_wipe=False, relocate=False):
+def write_disk(w, url, raw_bytes, set_guid, approved_wipe=False):
     """Refuse a mounted or foreign disk, then fetch, verify, write, read back and set $device_guid.
 
     The caller has defined $disk, $device_guid, $raw_sha, $zst_sha and report()."""
@@ -374,9 +368,8 @@ def write_disk(w, url, raw_bytes, set_guid, approved_wipe=False, relocate=False)
     w("report readback-verified\nsgdisk -e \"$disk\"\n")
     if set_guid:
         w("sgdisk -U \"$device_guid\" \"$disk\"\n")
-    if relocate:
-        relocate_userdata(w)
-        w("relocate_userdata\n")
+    relocate_userdata(w)
+    w("relocate_userdata\n")
     w("sgdisk -v \"$disk\"\n")
     w("sgdisk -p \"$disk\" | grep -Fx \"Disk identifier (GUID): $device_guid\"\n")
     w("sync\nreport done\necho AWAI_FACTORY_WRITTEN\n")
@@ -389,6 +382,9 @@ def shell_word(text):
 
 
 def main(argv):
+    if argv[1:] == ["--relocate-function"]:
+        relocate_userdata(sys.stdout.write)
+        return
     if len(argv) == 3 and argv[1] == "--fleet":
         sys.stdout.write(render_fleet(json.loads(Path(argv[2]).read_text())))
         return

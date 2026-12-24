@@ -75,16 +75,11 @@ class FleetInstallerTest(unittest.TestCase):
         check = script.index('test "${a%% *}" = "$userdata_sha" || { report userdata-rollback-old-range-changed;')
         self.assertLess(check, script.index('sgdisk -d 13 -n "13:26877952:60432383"'))
 
-    def test_install_can_relocate_userdata_after_the_readback(self):
+    def test_every_install_gives_userdata_the_rest_of_the_disk_after_the_readback(self):
         fleet = json.loads(FLEET_FILE.read_text())
-        self.assertNotIn("relocate_userdata", autorun.render_fleet(fleet))
-        fleet["image"]["relocateUserdata"] = "copy"
         script = autorun.render_fleet(fleet)
         self.assertLess(script.index("report readback-verified"), script.index("\nrelocate_userdata\n"))
         self.assertLess(script.index("\nrelocate_userdata\n"), script.index('sgdisk -v "$disk"'))
-        fleet["image"]["relocateUserdata"] = "format"
-        with self.assertRaises(SystemExit):
-            autorun.render_fleet(fleet)
         with self.assertRaises(SystemExit):
             autorun.render_fleet(json.loads(FLEET_FILE.read_text()), mode="wipe")
 
