@@ -47,3 +47,30 @@ grants access to another installation's state.
 Run `pnpm run screens:check` for source verification and
 `pnpm run screens:verify` for a stdio read of every registered screen, tool
 mode checks and refusal of writes without host elicitation.
+
+## WASM rules loader (`kotoba.mcp-app.wasm-module.v1`, AWAI-4686)
+
+Entries in `apps.json` may declare optional `wasmManifest` (relative path to a
+`kotoba.mcp-app.wasm-module.v1` JSON manifest) and `legacyAppIds` (explicit
+alias allowlist for identity alignment). Entries without `wasmManifest` are
+unchanged.
+
+- `wasm-loader.mts`: browser- and Node 22+-compatible fail-closed core (zero
+  `node:*` imports). Validates manifest schema and `restricted-wasm-v1` profile,
+  enforces `appId` alignment (exact match, `entry.legacyAppIds`, or
+  `manifest.legacyAppIds`), checks `maxBytes` / `byteLength` / SHA-256 via
+  `globalThis.crypto.subtle`, rejects undeclared or ambient WASI imports,
+  verifies every declared export exists as a function, checks exported memory
+  against `maxMemoryPages`, and blocks calling undeclared exports.
+- `wasm-host.mts`: Node file loader (`resolveWasmArtifactPath`,
+  `loadAppWasmFromEntry`, `verifyAppWasm`) with root-containment and symlink
+  escape checks. `server.mts` verifies declared manifests fail-closed at startup
+  and exposes additive read-only `_meta.awai.wasmRuntime` metadata for verified
+  apps on `tools/call` and `resources/read`.
+- Yotei's `apps/yotei/operations/wasm-manifest.json` and
+  `apps/yotei/wasm/yotei-rules.wasm` are imported verbatim from
+  `network-awai/app-yotei@4e6f0ae` (`appId: "network.itonami.yotei"`, 733 bytes,
+  SHA-256 `02974f2ce11497ff390df8ae1e8c1976c058f7f79e2bcbf993eef3aecba4d1da`,
+  0 imports, 15 exports) and wired in `apps.json` under `network.awai.yotei`
+  with `legacyAppIds: ["network.itonami.yotei"]` so neither `apps.json`'s
+  `appId` nor the manifest digest is mutated.
