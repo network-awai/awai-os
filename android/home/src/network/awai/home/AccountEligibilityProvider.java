@@ -11,6 +11,9 @@ import android.os.Bundle;
 import network.awai.platform.AccountGate;
 import network.awai.platform.AccountGate.Action;
 import network.awai.platform.AccountGate.Decision;
+import network.awai.platform.AgeClasses;
+import network.awai.platform.Integrity;
+import network.awai.platform.KeyList;
 
 /** Same Android user, exact package, same-signer IPC for native control points. */
 public final class AccountEligibilityProvider extends ContentProvider {
@@ -34,10 +37,22 @@ public final class AccountEligibilityProvider extends ContentProvider {
                     ? AccountGate.TORIHIKI.equals(caller) && caller.equals(id)
                     : AccountGate.STORE.equals(caller);
             if (!allowed) return null;
-            AccountEligibility.Rule rule = AccountEligibility.rule(
-                    id, action, target.getLong("version"), target.getString("digest"));
+            AccountEligibility.Rule rule = null;
+            if (action != Action.USE) {
+                long now = System.currentTimeMillis() / 1000;
+                rule = AccountEligibility.rule(id, action, target.getLong("version"), target.getString("digest"),
+                        target.getByteArray("catalog"), target.getByteArray("catalogSignature"), keys(context, target, now),
+                        AgeClasses.load(context), now);
+            }
             if (rule == null) return response(Decision.UNCLASSIFIED);
-            String key = HostAccountProvider.profileKey(context);
+            String key;
+            try {
+                key = HostAccountProvider.profileKey(context);
+            } catch (InterruptedException interrupted) {
+                throw interrupted;
+            } catch (Exception noAccount) { // no screen lock, a locked screen or no linked account: still refused, with a reason
+                return response(Decision.ACCOUNT_REQUIRED);
+            }
             return response(AccountEligibility.evaluate(AccountProfile.load(context, key), rule, System.currentTimeMillis()));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
@@ -45,6 +60,13 @@ public final class AccountEligibilityProvider extends ContentProvider {
         } catch (Exception unavailable) {
             return response(Decision.UNAVAILABLE);
         }
+    }
+
+    /** Home's own root decides which key list counts; the Store may only bring a newer one. */
+    private static KeyList keys(Context context, Bundle target, long now) throws Exception {
+        return KeyList.choose(Integrity.read(context.getAssets().open("keys.txt"), KeyList.MAX_BYTES),
+                Integrity.read(context.getAssets().open("keys.sig"), 4096), target.getByteArray("keys"), target.getByteArray("keysSignature"),
+                Integrity.read(context.getAssets().open("store-root.der"), 4096), now, 0);
     }
 
     private static boolean trusted(Context context, String caller) throws PackageManager.NameNotFoundException {

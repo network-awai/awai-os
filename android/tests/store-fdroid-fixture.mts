@@ -53,13 +53,16 @@ const config = { repository: `https://${HOST}/pc/repo/`, repositorySha256: certS
 writeFileSync(join(work, "fdroid-update.json"), JSON.stringify(config));
 
 const STORE_VERSION = 1000;
-if (!existsSync(join(out, "store.apk"))) {
-  // android/build.py runs only through its sign-publish Action; store.build-vm-trust is the subset for throwaway trust.
+/** android/build.py runs only through its sign-publish Action; the two specs used here are the subsets for throwaway trust. */
+function publishBuild(spec: string, args: string[]) {
   const publish = (...a: string[]) => JSON.parse(run("node", ["--no-warnings", "android/desktop/pc-ab-device/osdk/sign-publish.mts", ...a, "--audit", join(work, "audit.jsonl")]));
-  const checked = publish("validate", "--action", "script", "--spec", "store.build-vm-trust", "--build", "1796450148", "--args", JSON.stringify(["--store-only", "--skip-cljs", "--in-repo-yotei", "--version", String(STORE_VERSION),
-    "--sdk", sdk, "--java", join(process.env.JAVA_HOME!, "bin"), "--out", join(work, "store"), "--fdroid-update-config", join(work, "fdroid-update.json"), "--vm-tls-ca", pem("ca.pem"), "--key-list", join(keys, "list"),
-    "--catalog-keystore", p12("catalog"), "--catalog-key-alias", "test", "--catalog-pass-env", "AWAI_TEST_PASS", "--keystore", p12("store-apk"), "--key-alias", "test", "--keystore-pass-env", "AWAI_TEST_PASS"]));
+  const checked = publish("validate", "--action", "script", "--spec", spec, "--build", "1796450148", "--args", JSON.stringify(args));
   publish("execute", "--run", checked.runId, "--receipt", checked.receipt);
+}
+if (!existsSync(join(out, "store.apk"))) {
+  publishBuild("store.build-vm-trust", ["--store-only", "--skip-cljs", "--in-repo-yotei", "--version", String(STORE_VERSION),
+    "--sdk", sdk, "--java", join(process.env.JAVA_HOME!, "bin"), "--out", join(work, "store"), "--fdroid-update-config", join(work, "fdroid-update.json"), "--vm-tls-ca", pem("ca.pem"), "--key-list", join(keys, "list"),
+    "--catalog-keystore", p12("catalog"), "--catalog-key-alias", "test", "--catalog-pass-env", "AWAI_TEST_PASS", "--keystore", p12("store-apk"), "--key-alias", "test", "--keystore-pass-env", "AWAI_TEST_PASS"]);
   copyFileSync(join(work, "store", `store-v${STORE_VERSION}.apk`), join(out, "store.apk"));
 }
 
@@ -81,46 +84,34 @@ const v3 = standIn(APP, 3, "other-app-apk");
 const others = Object.fromEntries(OTHERS.map((p) => [p, standIn(p, 1, "app-apk")]));
 copyFileSync(v1, join(out, "installed-v1.apk"));
 
-// The Store asks Home whether a reviewed age rule covers this exact app, version and digest. Home has no such rule for any app
-// of the repository (AccountEligibility.REVIEWED_TARGETS is empty), so the real answer is always a refusal; the case
-// "no-reviewed-rule" shows it. This stand-in answers for the test apps only, so that the checks behind that gate can be reached.
-{
-  const at = join(work, "eligibility");
-  mkdirSync(at, { recursive: true });
-  const allowed = [[v2, 2], [v3, 3]].map(([file, version]) => `"${APP}/INSTALL/${version}/${fileSha(String(file))}"`).join(", ");
-  writeFileSync(join(at, "Rules.java"), `package test.awai.eligibility;
-public final class Rules extends android.content.ContentProvider {
-  private static final java.util.List<String> ALLOWED = java.util.Arrays.asList(${allowed});
-  @Override public boolean onCreate() { return true; }
-  @Override public android.os.Bundle call(String method, String id, android.os.Bundle t) {
-    android.os.Bundle b = new android.os.Bundle();
-    b.putString("decision", ALLOWED.contains(id + "/" + t.getString("action") + "/" + t.getLong("version") + "/" + t.getString("digest")) ? "ALLOW" : "UNCLASSIFIED");
-    return b;
-  }
-  @Override public String getType(android.net.Uri u) { return null; }
-  @Override public android.database.Cursor query(android.net.Uri u, String[] p, String s, String[] a, String o) { return null; }
-  @Override public android.net.Uri insert(android.net.Uri u, android.content.ContentValues v) { return null; }
-  @Override public int update(android.net.Uri u, android.content.ContentValues v, String s, String[] a) { return 0; }
-  @Override public int delete(android.net.Uri u, String s, String[] a) { return 0; }
+// The classes "the owner approved" in this test. The app is for 13 and over; the class of murakumo is only proposed.
+const row = (pkg: string, signer: string, minimum: string, approval: string | null) => ({ package: pkg, signerSha256: certSha(signer), minimum, region: "neutral", approval });
+writeFileSync(join(work, "age-classes.json"), JSON.stringify({ schema: "awai.android.age-classes.v1", classes: [row(APP, "app-apk", "13-17", "https://repo.awai.test/approval"),
+  row(APP, "other-app-apk", "13-17", "https://repo.awai.test/approval"), row(OTHERS[0], "app-apk", "under-13", null)] }));
+// The Home of this checkout, with the same throwaway trust and the same signer as the Store, and that table.
+if (!existsSync(join(out, "home.apk"))) {
+  publishBuild("home.build-vm-trust", ["--home-only", "--skip-cljs", "--version", String(STORE_VERSION), "--sdk", sdk, "--java", join(process.env.JAVA_HOME!, "bin"), "--out", join(work, "home"),
+    "--age-classes", join(work, "age-classes.json"), "--key-list", join(keys, "list"), "--catalog-keystore", p12("catalog"), "--catalog-key-alias", "test", "--catalog-pass-env", "AWAI_TEST_PASS",
+    "--keystore", p12("store-apk"), "--key-alias", "test", "--keystore-pass-env", "AWAI_TEST_PASS"]);
+  copyFileSync(join(work, "home", `home-v${STORE_VERSION}.apk`), join(out, "home.apk"));
 }
-`);
-  writeFileSync(join(at, "m.xml"), `<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="test.awai.eligibility" android:versionCode="1" android:versionName="1.0">
-<uses-sdk android:minSdkVersion="33" android:targetSdkVersion="37"/><application android:label="AWAI-4261 test rules"><provider android:name=".Rules" android:authorities="network.awai.home.eligibility" android:exported="true"/></application></manifest>`);
-  run("javac", ["-source", "17", "-target", "17", "-classpath", jar, "-d", at, join(at, "Rules.java")]);
-  run(join(tools, "d8"), ["--min-api", "33", "--lib", jar, "--output", at, join(at, "test/awai/eligibility/Rules.class")]);
-  run(join(tools, "aapt2"), ["link", "-I", jar, "--manifest", join(at, "m.xml"), "-o", join(at, "raw.apk")]);
-  run("jar", ["--update", "--no-manifest", "--file", join(at, "raw.apk"), "-C", at, "classes.dex"]);
-  run(join(tools, "zipalign"), ["-f", "4", join(at, "raw.apk"), join(at, "aligned.apk")]);
-  run(join(tools, "apksigner"), ["sign", "--ks", p12("app-apk"), "--ks-key-alias", "test", "--ks-pass", "env:AWAI_TEST_PASS", "--key-pass", "env:AWAI_TEST_PASS", "--out", join(out, "eligibility.apk"), join(at, "aligned.apk")]);
-}
+// Runs in Home's page and links a throwaway wallet, the way a phone would: the account that an age belongs to.
+writeFileSync(join(work, "link-entry.js"), `import "./buffer.js";
+import { deviceDid, saveSession, loadSession } from ${JSON.stringify(join(root, "otehon/shell/src/identity/device.js"))};
+import { createLinkRequest } from ${JSON.stringify(join(root, "otehon/shell/src/identity/link.js"))};
+import { randomWallet, walletResponse } from ${JSON.stringify(join(root, "otehon/shell/test/signers.js"))};
+globalThis.awaiTestLink = async () => { const did = await deviceDid(), now = Date.now(); const { request } = await createLinkRequest(did, now);
+  await saveSession(request, walletResponse(randomWallet(), request, now)); return JSON.stringify(await loadSession(did)); };`);
+writeFileSync(join(work, "buffer.js"), `globalThis.Buffer = { from: (b) => ({ toString: () => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("") }) };`);
+run(join(root, "otehon/shell/node_modules/.bin/esbuild"), [join(work, "link-entry.js"), "--bundle", "--format=iife", "--target=es2022", `--outfile=${join(out, "link.js")}`], join(root, "otehon/shell"));
 
-/** A signed catalog in the published form (raw text and signature). */
-function catalog(revision: number, app: { file: string; version: number; signer: string }, signer = "catalog"): string {
+/** A signed catalog in the published form (raw text and signature). The class of the app travels in its entry. */
+function catalog(revision: number, app: { file: string; version: number; signer: string }, signer = "catalog", minimumAge: string | null = "13-17"): string {
   const entry = (id: string, file: string, versionCode: number, signedBy: string) => ({ id, name: id, description: "AWAI-4261 test", publisher: "Awai Network LLC", versionCode, versionName: `${versionCode}.0`,
     artifacts: [{ platform: "android", runtime: "android", kind: "apk", asset: `packages/${ASSET[id]}.apk`, bytes: statSync(file).size, sha256: fileSha(file), signerSha256: certSha(signedBy) }] });
   const raw = JSON.stringify({ schema: "itonami.store.bundled.v1", revision, expiresAt: Math.floor((earliest + 30 * DAY) / 1000),
-    apps: [entry("network.awai.store", join(out, "store.apk"), STORE_VERSION, "store-apk"), entry(APP, app.file, app.version, app.signer), ...OTHERS.map((p) => entry(p, others[p], 1, "app-apk"))] });
-  const base = join(work, `catalog-${revision}-${signer}`);
+    apps: [entry("network.awai.store", join(out, "store.apk"), STORE_VERSION, "store-apk"), { ...entry(APP, app.file, app.version, app.signer), ...(minimumAge === null ? {} : { minimumAge }) }, ...OTHERS.map((p) => ({ ...entry(p, others[p], 1, "app-apk"), minimumAge: "under-13" }))] });
+  const base = join(work, `catalog-${revision}-${signer}-${minimumAge}`);
   writeFileSync(`${base}.json`, raw);
   if (!existsSync(join(work, "SignCatalog.class"))) run("javac", ["-d", work, "android/SignCatalog.java"]);
   run("java", ["-cp", work, "SignCatalog", p12(signer), `${base}.json`, `${base}.der`, `${base}.sig`, "test", "AWAI_TEST_PASS"]);
@@ -172,26 +163,65 @@ function resign(dir: string, signer: string, edit: (entry: any) => void = () => 
 }
 const flip = (file: string) => { const b = readFileSync(file); b[b.length >> 1] ^= 1; writeFileSync(file, b); };
 
-add("catalog-other-key", { step: "catalog", refused: "catalog-signature" }, catalog(REV + 1, { file: v2, version: 2, signer: "app-apk" }, "other-catalog"), good);
+const V2 = { file: v2, version: 2, signer: "app-apk" };
+const refusedFor = (reason: string, more: Record<string, unknown> = {}) => ({ step: "install", refusedBeforeDownload: reason, ...more });
+add("catalog-other-key", { step: "catalog", refused: "catalog-signature" }, catalog(REV + 1, V2, "other-catalog"), good);
 add("catalog-admitted", { step: "catalog", admitted: true }, goodCatalog, good);
-add("catalog-older", { step: "catalog", refused: "catalog-rollback" }, catalog(REV, { file: v2, version: 2, signer: "app-apk" }), good);
-add("no-reviewed-rule", { step: "install", refusedBeforeDownload: "store_catalog_or_publisher_invalid" }, goodCatalog, good);
-add("repository-other-key", { step: "install", refused: "wrong F-Droid repository signer" }, goodCatalog, good, (d) => resign(d, "other-repo"));
-add("index-older-than-allowed", { step: "install", refused: "repository timestamp outside allowed window" }, goodCatalog, good, (d) => {
+add("catalog-older", { step: "catalog", refused: "catalog-rollback" }, catalog(REV, V2), good);
+// Who the person is: nobody, then a child, then somebody of 13 to 17, for whom the approved class is.
+add("age-not-set", refusedFor("store_age_not_set"), goodCatalog, good);
+add("person-too-young", refusedFor("store_age_too_young", { person: "under-13" }), goodCatalog, good);
+add("class-only-proposed", refusedFor("store_age_not_approved", { person: "13-17", app: OTHERS[0] }), goodCatalog, good);
+// What the catalog says about the app.
+const classes: [string, string | null][] = [["class-missing", null], ["class-lower-than-approved", "under-13"], ["class-unknown", "everyone"]];
+for (const [i, [name, stated]] of classes.entries()) {
+  const envelope = catalog(REV + 2 + i, V2, "catalog", stated);
+  add(`catalog-${name}`, { step: "catalog", admitted: true }, envelope, good);
+  add(name, refusedFor("store_age_not_approved"), envelope, good);
+}
+const signed = JSON.parse(catalog(REV + 5, V2, "catalog", "under-13")) as { raw: string; signature: string };
+add("class-changed-after-signing", { step: "catalog", refused: "catalog-signature" }, JSON.stringify({ ...signed, raw: signed.raw.replace('"minimumAge":"under-13"', '"minimumAge":"13-17"') }), good);
+add("catalog-class-higher", { step: "catalog", admitted: true }, catalog(REV + 6, V2, "catalog", "18-plus"), good);
+add("class-higher-than-this-person", refusedFor("store_age_too_young"), catalog(REV + 6, V2, "catalog", "18-plus"), good);
+const lastCatalog = catalog(REV + 7, V2);
+add("catalog-class-approved", { step: "catalog", admitted: true }, lastCatalog, good);
+add("repository-other-key", { step: "install", refused: "wrong F-Droid repository signer" }, lastCatalog, good, (d) => resign(d, "other-repo"));
+add("index-older-than-allowed", { step: "install", refused: "repository timestamp outside allowed window" }, lastCatalog, good, (d) => {
   const index = JSON.parse(readFileSync(join(d, "index-v2.json"), "utf8"));
   index.repo.timestamp = earliest - DAY;
   writeFileSync(join(d, "index-v2.json"), JSON.stringify(index));
   resign(d, "repo", (e) => { e.timestamp = earliest - DAY; e.index.size = statSync(join(d, "index-v2.json")).size; e.index.sha256 = fileSha(join(d, "index-v2.json")); });
 });
-add("index-before-this-version", { step: "install", refused: "No value for" }, goodCatalog, before, (d) => copyFileSync(v2, join(d, `${APP}_2.apk`)));
-add("index-changed", { step: "install", refused: "index digest differs" }, goodCatalog, good, (d) => {
+add("index-before-this-version", { step: "install", refused: "No value for" }, lastCatalog, before, (d) => copyFileSync(v2, join(d, `${APP}_2.apk`)));
+add("index-changed", { step: "install", refused: "index digest differs" }, lastCatalog, good, (d) => {
   const text = readFileSync(join(d, "index-v2.json"), "utf8");
   writeFileSync(join(d, "index-v2.json"), text.replace("Throwaway", "Throwawax"));
 });
-add("apk-changed", { step: "install", refused: "APK digest differs" }, goodCatalog, good, (d) => flip(join(d, `${APP}_2.apk`)));
-add("good", { step: "install", updatesTo: 2 }, goodCatalog, good);
-add("catalog-names-other-signer", { step: "catalog", admitted: true }, catalog(REV + 2, { file: v3, version: 3, signer: "other-app-apk" }), swapped);
-add("apk-other-signer", { step: "install", refused: "fdroid-update-identity" }, catalog(REV + 2, { file: v3, version: 3, signer: "other-app-apk" }), swapped);
+add("apk-changed", { step: "install", refused: "APK digest differs" }, lastCatalog, good, (d) => flip(join(d, `${APP}_2.apk`)));
+add("good", { step: "install", updatesTo: 2 }, lastCatalog, good);
+add("approved-app-installs", { step: "install", updatesTo: 2, removeFirst: true }, lastCatalog, good);
+add("catalog-names-other-signer", { step: "catalog", admitted: true }, catalog(REV + 8, { file: v3, version: 3, signer: "other-app-apk" }), swapped);
+add("apk-other-signer", { step: "install", refused: "fdroid-update-identity" }, catalog(REV + 8, { file: v3, version: 3, signer: "other-app-apk" }), swapped);
 
-writeFileSync(join(out, "fixture.json"), JSON.stringify({ app: APP, host: HOST, config, storeSha256: fileSha(join(out, "store.apk")), apk: { v1: fileSha(v1), v2: fileSha(v2), v3: fileSha(v3) }, cases }, null, 2));
+// Home's own check, called directly: android/tests/account-profile/AgeClassInstrumentation.java with these catalogs as its files.
+{
+  const at = join(work, "age-test");
+  mkdirSync(join(at, "assets"), { recursive: true });
+  const put = (name: string, envelope: string) => { const e = JSON.parse(envelope); writeFileSync(join(at, "assets", `${name}.json`), e.raw); writeFileSync(join(at, "assets", `${name}.sig`), Buffer.from(e.signature, "base64")); };
+  put("good", lastCatalog);
+  writeFileSync(join(at, "assets/other-key.sig"), Buffer.from(JSON.parse(catalog(REV + 7, V2, "other-catalog")).signature, "base64"));
+  for (const [name, stated] of [["missing", null], ["lower", "under-13"], ["unknown", "everyone"], ["higher", "18-plus"]] as [string, string | null][]) put(name, catalog(REV + 7, V2, "catalog", stated));
+  const classes = join(work, "home", `home-v${STORE_VERSION}`, "classes");
+  run("javac", ["--release", "8", "-Xlint:-options", "-encoding", "UTF-8", "-cp", `${jar}:${classes}`, "-d", at, "android/tests/account-profile/AgeClassInstrumentation.java"]);
+  run(join(tools, "d8"), ["--min-api", "33", "--lib", jar, "--classpath", classes, "--output", at, join(at, "network/awai/home/AgeClassInstrumentation.class")]);
+  writeFileSync(join(at, "m.xml"), `<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="test.awai.ageclass" android:versionCode="1" android:versionName="1.0">
+<uses-sdk android:minSdkVersion="33" android:targetSdkVersion="37"/><application android:label="AWAI-4261 age class test"/>
+<instrumentation android:name="network.awai.home.AgeClassInstrumentation" android:targetPackage="network.awai.home"/></manifest>`);
+  run(join(tools, "aapt2"), ["link", "-I", jar, "--manifest", join(at, "m.xml"), "-A", join(at, "assets"), "-o", join(at, "raw.apk")]);
+  run("jar", ["--update", "--no-manifest", "--file", join(at, "raw.apk"), "-C", at, "classes.dex"]);
+  run(join(tools, "zipalign"), ["-f", "4", join(at, "raw.apk"), join(at, "aligned.apk")]);
+  run(join(tools, "apksigner"), ["sign", "--ks", p12("store-apk"), "--ks-key-alias", "test", "--ks-pass", "env:AWAI_TEST_PASS", "--key-pass", "env:AWAI_TEST_PASS", "--out", join(out, "age-test.apk"), join(at, "aligned.apk")]);
+}
+
+writeFileSync(join(out, "fixture.json"), JSON.stringify({ app: APP, host: HOST, config, storeSha256: fileSha(join(out, "store.apk")), homeSha256: fileSha(join(out, "home.apk")), apk: { v1: fileSha(v1), v2: fileSha(v2), v3: fileSha(v3) }, cases }, null, 2));
 console.log(`fixture ready: ${cases.length} cases`);

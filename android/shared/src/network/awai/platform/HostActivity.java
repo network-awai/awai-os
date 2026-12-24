@@ -477,8 +477,22 @@ public abstract class HostActivity extends Activity {
         try{return StorageProfile.kind(getFilesDir().getCanonicalPath(),new String(Integrity.read(new FileInputStream("/proc/self/mounts"),1048576),StandardCharsets.UTF_8));}catch(Exception unavailable){return "unknown";}
     }
     private void requireInstallEligibility(Catalog catalog, String id) {
-        if (AccountGate.store(this, catalog, id, AccountGate.Action.INSTALL) != AccountGate.Decision.ALLOW)
-            throw new SecurityException("install-eligibility");
+        AccountGate.Decision decision = AccountGate.store(this, catalog, id, AccountGate.Action.INSTALL);
+        if (decision != AccountGate.Decision.ALLOW) throw new NotEligible(decision);
+    }
+    private static final class NotEligible extends SecurityException {
+        final AccountGate.Decision decision;
+        NotEligible(AccountGate.Decision decision) { super("install-eligibility"); this.decision = decision; }
+    }
+    /** Why an app was not added or updated, in words a person can act on. */
+    private String installRefusal(Exception refused) {
+        if (refused instanceof NotEligible) switch (((NotEligible) refused).decision) {
+            case UNCLASSIFIED: return Strings.get(this, "store_age_not_approved");
+            case ACCOUNT_REQUIRED: return Strings.get(this, "store_age_not_set");
+            case AGE_RESTRICTED: return Strings.get(this, "store_age_too_young");
+            default: break;
+        }
+        return Strings.get(this, "store_catalog_or_publisher_invalid");
     }
     private Catalog trustedCatalog() throws Exception { return new Catalog(this); }
     protected final void message(String msg) { getSharedPreferences("host",0).edit().putString("message",msg).apply();runOnUiThread(()->{if(ready)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null);}); }
@@ -959,7 +973,7 @@ public abstract class HostActivity extends Activity {
                 .setMessage(body)
                 .setPositiveButton(Strings.get(this, updating ? "store_confirm_update_proceed" : "store_confirm_install_proceed"),(d,w)->install(id))
                 .setNegativeButton(Strings.get(this, "store_dont_install_now"),null).show();
-        }catch(Exception invalid){message(Strings.get(this, "store_catalog_or_publisher_invalid"));}
+        }catch(Exception invalid){message(installRefusal(invalid));}
     }
     protected String productRepositoryUrl(String id) { return ""; }
     protected void confirmProductCatalogRefresh() {}

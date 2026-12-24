@@ -1,5 +1,8 @@
 # The app update path on a virtual device (AWAI-4261)
 
+> **Later on the same day:** the age class now travels with the app, and the real Home checks it. See
+> [The age class in the signed catalog](age-class.md). The rest of this page is the state before that.
+
 25 December 2026, Cuttlefish (Android 17, `CP4A.261205.010`) on `gad`. **Test keys only. Nothing was published and no PC was started.**
 
 **The signature checks work, but publishing the repository would not be enough: Home has no age rule for any of its apps, so the Store refuses every
