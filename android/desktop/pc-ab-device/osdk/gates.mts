@@ -78,6 +78,8 @@ export const GATES: Gate[] = [
   { id: "otehon-yotei-fast", kind: "ci", runsOn: "awai-ci", ciStep: "otehon-yotei-fast", description: "Otehon Yotei fast check", programs: ["scripts/ci/otehon-yotei.mts"], steps: [{ argv: node("scripts/ci/otehon-yotei.mts", "--mode", "fast") }] },
   { id: "awai-storybook-unit", kind: "ci", runsOn: "awai-ci", ciStep: "awai-storybook-unit", description: "Awai Storybook type check and unit tests", programs: ["packages/awai-storybook/package.json"],
     steps: [{ argv: ["pnpm", "run", "check"], cwd: "packages/awai-storybook" }, { argv: ["pnpm", "test"], cwd: "packages/awai-storybook" }] },
+  { id: "otehon-shell-unit", kind: "ci", runsOn: "awai-ci", ciStep: "otehon-shell-unit", description: "Itonami shell unit tests (externs, disclosures, screens)", programs: ["otehon/shell/package.json"],
+    steps: [{ argv: ["npm", "test"], cwd: "otehon/shell" }] },
   { id: "awai-storybook-build", kind: "ci", runsOn: "awai-ci", ciStep: "awai-storybook-build", description: "Awai Storybook build, consumer check and static Storybook", programs: ["packages/awai-storybook/package.json"],
     steps: [{ argv: ["pnpm", "run", "build"], cwd: "packages/awai-storybook" }, { argv: ["pnpm", "run", "check:consumer"], cwd: "packages/awai-storybook" }, { argv: ["pnpm", "run", "build-storybook"], cwd: "packages/awai-storybook" }] },
 

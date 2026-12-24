@@ -83,8 +83,7 @@
         },
         {
           "id": "otehon-shell-unit",
-          "run": "npm test",
-          "workdir": "otehon/shell"
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci otehon-shell-unit"
         },
         {
           "id": "agent-home",
