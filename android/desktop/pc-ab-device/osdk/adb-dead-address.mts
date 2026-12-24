@@ -31,18 +31,21 @@ export function whyNot(devices: string, address: string, users: string[]): strin
   return users.length ? `a process names this guest id: ${users[0]!.slice(0, 120)}` : null;
 }
 
+/** The server of the finished test runs as root in a folder only root can enter. */
+const root = (script: string) => gad(`sudo -n bash -c ${q(script)}`);
+
 function main(argv: string[]): number {
   const a = parseArgs(argv), adb = `adb -L ${q(`localfilesystem:${a.socket}`)}`;
   // adb would start a server when none answers; the socket's own listener must exist first
-  const seen = gad(`test -S ${q(a.socket)} && ss -xl | grep -qF ${q(a.socket)} && timeout 20 ${adb} devices`);
+  const seen = root(`test -S ${q(a.socket)} && ss -xl | grep -qF ${q(a.socket)} && timeout 20 ${adb} devices`);
   if (seen.status !== 0) { console.error("no adb server listens on this socket"); return 1; }
-  const procs = gad(`for p in /proc/[0-9]*; do tr '\\0' ' ' < $p/cmdline; echo; done 2>/dev/null`);
+  const procs = root(`for p in /proc/[0-9]*; do tr '\\0' ' ' < $p/cmdline; echo; done 2>/dev/null`);
   if (procs.status !== 0 || !procs.stdout.length) { console.error("the processes of gad are not readable"); return 1; }
   const cid = new RegExp(`(?:cid|vsock_id|vsock)[ =:]${a.cid}(?!\\d)`);
-  const users = procs.stdout.toString("utf8").split("\n").filter((l) => cid.test(l) && !l.includes(a.socket));
+  const users = procs.stdout.toString("utf8").split("\n").filter((l) => cid.test(l));
   const no = whyNot(seen.stdout.toString("utf8"), a.address, users);
   if (no) { console.error(`refused: ${no}`); return 1; }
-  const done = gad(`timeout 20 ${adb} disconnect ${q(a.address)}; timeout 20 ${adb} devices`).stdout.toString("utf8");
+  const done = root(`timeout 20 ${adb} disconnect ${q(a.address)}; timeout 20 ${adb} devices`).stdout.toString("utf8");
   const gone = !done.split("\n").some((l) => l.split(/\s+/)[0] === a.address);
   console.log(JSON.stringify({ address: a.address, socket: a.socket, disconnected: gone, output: done.trim() }));
   return gone ? 0 : 1;
