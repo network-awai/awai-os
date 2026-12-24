@@ -218,6 +218,9 @@ class NativePins(unittest.TestCase):
   self.assertFalse(any('not pinned' in x for x in pins.check(ok,p,present_abis_only=True)),'documented unpinned libraries pass')
   bad={'arm64-v8a':{'libnew_engine.so':lib}};self.assertTrue(any('libnew_engine.so: not pinned' in x for x in pins.check(bad,p,present_abis_only=True)))
   self.assertFalse(any('libnew_engine.so' in x for x in pins.check(bad,p)),'directory mode only reports it')
+ def test_pins_belong_to_the_committed_sources(self):
+  committed=json.loads((app/'native-pins.json').read_text())
+  self.assertEqual(committed['sources'],pins.source_digests(),'native sources changed: rebuild on Linux and renew the pins (verify-native-pins.py --write)')
  def test_image_engine_may_be_absent_but_must_match(self):
   import hashlib
   lib=b'image engine';p={'abis':{'x86_64':{}},'imageEngine':{'x86_64':{'libawai_diffusion.so':hashlib.sha256(lib).hexdigest()}}}

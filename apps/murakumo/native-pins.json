@@ -28,5 +28,13 @@
     "x86_64": {
       "libawai_diffusion.so": "fc8ae13e1f07e5e930a45ad6f3310c8ecca2eb63d4e6cc68008de29f26aba4b0"
     }
+  },
+  "sources": {
+    "native/CMakeLists.txt": "8af17f85bd3c8469335ddb3d21ce0095827b2a5065bd76d22099484163384caa",
+    "native/engine.cpp": "4541d03cc8721e1d79a8bad152e06a153a5e6a38704d2426e1af397f829e9025",
+    "native/image/CMakeLists.txt": "4538c79e7632545cb8fdc3aaee3b022b523f0aab6685e2fb7146f99875d3f6a3",
+    "native/image/image.cpp": "96f5b9fe7e7bbfabce5e4d4a76a04e8425160412705b0cb6a73b4480259019b7",
+    "scripts/build-native.py": "758b33475f01c3805a74e888e7d1169ac3169e44db5259c29cf8d49fa7bb5e7a",
+    "scripts/build-image-native.py": "fb1d3c4e7d31c29e106ef5ce7911b302e8b9922314898d17652552550b331c32"
   }
 }

@@ -28,6 +28,13 @@ CRASH_ONLY_LIBS={'libc++_shared.so','libggml-base.so'}
 UNPINNED={'libmurakumo_app_lib.so'}
 IMAGE_ENGINE='libawai_diffusion.so'
 
+# What the pinned bytes are built from. native-pins.json records these digests too, so a source change
+# without a rebuild fails in the pull request, not first in the NDK lane.
+SOURCES=('native/CMakeLists.txt','native/engine.cpp','native/image/CMakeLists.txt','native/image/image.cpp','scripts/build-native.py','scripts/build-image-native.py')
+
+def source_digests(root:pathlib.Path=app)->dict:
+ return {f:hashlib.sha256((root/f).read_bytes()).hexdigest() for f in SOURCES}
+
 def undefined_symbols(data:bytes)->set:
  """Undefined dynamic symbols of a 64-bit little-endian ELF shared object."""
  if data[:4]!=b'\x7fELF' or data[4]!=2 or data[5]!=1:raise ValueError('not-elf64-le')
@@ -92,7 +99,7 @@ def main(argv):
  if 'write' in flags:
   pins=json.loads(pin_file.read_text())
   digests=lambda keep:{abi:{n:hashlib.sha256(b).hexdigest() for n,b in sorted(found.items()) if keep(n)} for abi,found in sorted(libs.items())}
-  pins['abis']=digests(lambda n:n not in UNPINNED|{IMAGE_ENGINE});pins['imageEngine']=digests(lambda n:n==IMAGE_ENGINE)
+  pins['abis']=digests(lambda n:n not in UNPINNED|{IMAGE_ENGINE});pins['imageEngine']=digests(lambda n:n==IMAGE_ENGINE);pins['sources']=source_digests()
   pin_file.write_text(json.dumps(pins,indent=2)+'\n');print('wrote',pin_file);return 0
  failures=check(libs,json.loads(pin_file.read_text()),present_abis_only='--apk' in opts)
  for f in failures:print('FAIL',f)
