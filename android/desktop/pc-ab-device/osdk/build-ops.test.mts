@@ -10,7 +10,7 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
-  STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, FRAMEWORK_DEFAULTS_RRO_MODULES, FRAMEWORK_DEFAULTS_RRO_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
+  STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, FRAMEWORK_DEFAULTS_RRO_MODULES, FRAMEWORK_DEFAULTS_RRO_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, LINEAGE_SETUPWIZARD_TARGETS, CUTTLEFISH_RC148_4BUG_QA_STEP, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
 import { cli as guardCli } from "./run-guard.mts";
@@ -1470,4 +1470,43 @@ p.write_bytes(b"apk:AwaiFrameworkDefaultsOverlay")
     readFileSync(path.join(dir, "staged/SYSTEM/product/overlay/AwaiFrameworkDefaultsOverlay.apk"), "utf8"),
     "apk:AwaiFrameworkDefaultsOverlay",
   );
+});
+
+test("AWAI-4683: stage-target-files addApps, DocumentsUI oat cleanup, LineageSetupWizard target, and cuttlefish-rc148-4bug-qa", () => {
+  assert.equal(BUILD_ACTIONS["source-build-overlay"].params.targets.re.test(LINEAGE_SETUPWIZARD_TARGETS), true);
+  assert.equal(typeof BUILD_HOST_PROGRAMS.CUTTLEFISH_RC148_4BUG_QA_STEP, "string");
+  assert.ok(CUTTLEFISH_RC148_4BUG_QA_STEP.includes("network.awai.burauza"));
+  assert.ok(BUILD_ACTIONS["cuttlefish-rc148-4bug-qa"].effect === "read-only");
+  assert.ok("compose-fleet-factory" in BUILD_ACTIONS);
+  const dir = mkdtempSync(path.join(tmpdir(), "awai-rc148-stage-"));
+  const donor = path.join(dir, "donor");
+  mkdirSync(path.join(donor, "META"), { recursive: true });
+  mkdirSync(path.join(donor, "IMAGES"), { recursive: true });
+  mkdirSync(path.join(donor, "SYSTEM/priv-app/DocumentsUI/oat/x86_64"), { recursive: true });
+  writeFileSync(path.join(donor, "IMAGES/boot.img"), "boot");
+  writeFileSync(path.join(donor, "META/misc_info.txt"), "x=1\n");
+  writeFileSync(path.join(donor, "META/filesystem_config.txt"),
+    "system/priv-app/DocumentsUI/oat/x86_64/DocumentsUI.odex 0 0 644 capabilities=0x0\n" +
+    "system/priv-app/DocumentsUI/oat/x86_64/DocumentsUI.vdex 0 0 644 capabilities=0x0\n" +
+    "system/priv-app/DocumentsUI/oat/x86_64 0 0 755 capabilities=0x0\n" +
+    "system/priv-app/DocumentsUI/oat 0 0 755 capabilities=0x0\n");
+  writeFileSync(path.join(donor, "META/apkcerts.txt"), "");
+  writeFileSync(path.join(donor, "SYSTEM/priv-app/DocumentsUI/oat/x86_64/DocumentsUI.odex"), "old-odex");
+  writeFileSync(path.join(donor, "SYSTEM/priv-app/DocumentsUI/oat/x86_64/DocumentsUI.vdex"), "old-vdex");
+  const kagitaba = path.join(dir, "AwaiStandardKagitaba.apk");
+  writeFileSync(kagitaba, "apk:kagitaba");
+  const staged = runStep(STAGE_TARGET_FILES_STEP, {
+    previousTree: donor, previousBootSha256: hex("boot"), tree: path.join(dir, "staged"),
+    addApps: [{ entry: "SYSTEM/product/app/AwaiStandardKagitaba/AwaiStandardKagitaba.apk", source: kagitaba, sha256: hex("apk:kagitaba") }],
+    removeEntries: [
+      "SYSTEM/priv-app/DocumentsUI/oat/x86_64/DocumentsUI.odex",
+      "SYSTEM/priv-app/DocumentsUI/oat/x86_64/DocumentsUI.vdex",
+    ],
+  });
+  assert.equal(staged.ok, true, String(staged.error));
+  assert.equal(readFileSync(path.join(dir, "staged/SYSTEM/product/app/AwaiStandardKagitaba/AwaiStandardKagitaba.apk"), "utf8"), "apk:kagitaba");
+  assert.match(readFileSync(path.join(dir, "staged/META/filesystem_config.txt"), "utf8"), /system\/product\/app\/AwaiStandardKagitaba\/AwaiStandardKagitaba\.apk 0 0 644/);
+  assert.match(readFileSync(path.join(dir, "staged/META/apkcerts.txt"), "utf8"), /name="AwaiStandardKagitaba\.apk" certificate="PRESIGNED"/);
+  assert.doesNotMatch(readFileSync(path.join(dir, "staged/META/filesystem_config.txt"), "utf8"), /DocumentsUI\.odex/);
+  assert.doesNotMatch(readFileSync(path.join(dir, "staged/META/filesystem_config.txt"), "utf8"), /DocumentsUI\/oat/);
 });

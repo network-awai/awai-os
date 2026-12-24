@@ -105,7 +105,7 @@ const RE = {
   guid: /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/,
   ipv4: /^(\d{1,3}\.){3}\d{1,3}$/,
   hostPath: /^\/home\/gad\/github\/workspaces\/[A-Za-z0-9._/-]+$/,
-  sequence: /^(disk|pxe|swap|android)( (disk|pxe|swap|android)){0,7}$/,
+  sequence: /^(disk|pxe|swap|android|upgrade)( (disk|pxe|swap|android|upgrade)){0,7}$/,
   rev: /^[0-9a-f]{40}$/,
   label: /^[a-z0-9-]{1,32}$/,
   text: /^[^\n\r]{0,500}$/,
@@ -582,7 +582,10 @@ UPDATER_HEALTH = re.compile(
 )
 DIRECT_BOOT_CLUES = re.compile(
     rb"(?:AwaiBootReport|AwaiDirectBoot|"
-    rb"org\.lineageos\.updater[^\x00\n]{0,160}(?:LOCKED_BOOT_COMPLETED|BootReport|DirectBoot|UpdatesCheckWorker|PcMaintenance))"
+    rb"org\.lineageos\.updater[^\x00\n]{0,160}(?:LOCKED_BOOT_COMPLETED|BootReport|DirectBoot|UpdatesCheckWorker|PcMaintenance)|"
+    rb"INSTALL_FAILED_UPDATE_INCOMPATIBLE|Signatures do not match|"
+    rb"com\.android\.documentsui[^\x00\n]{0,120}|v26_migrated|"
+    rb"KagitabaCredentialProviderService|network\.awai\.burauza)"
 )
 HANDLED_BOOT = re.compile(rb'handled_boot_count"\s+value="\d+"')
 APP_CRASH = re.compile(rb"FATAL EXCEPTION: [^\x00\n]{1,60}[\x00\n ]+Process: [^\x00\n]{1,100}")
@@ -773,6 +776,8 @@ try:
         name = "%d-%s" % (n, kind)
         if kind == "swap":
             lines.append("== " + name); place(a["swapEfi"]); continue
+        if kind == "upgrade":
+            lines.append("== " + name); compose(a["upgrade"]); continue
         net = ["-netdev", "user,id=n0,restrict=on", "-device", "virtio-net-pci,netdev=n0,bootindex=0"] if kind == "pxe" else []
         gpu = ANDROID_GPU if kind == "android" else ["-device", "virtio-vga", "-display", "none"]
         run(["swtpm", "socket", "--tpm2", "--tpmstate", "dir=tpm", "--ctrl", "type=unixio,path=tpm.sock", "--pid", "file=tpm.pid", "--daemon"])
@@ -1333,7 +1338,7 @@ export type ParsedBoot = { bootIndex: number; bootKind: string; lines: string[] 
 export function splitVmBoots(output: string): ParsedBoot[] {
   const boots: ParsedBoot[] = [];
   for (const line of output.split("\n")) {
-    const header = /^== (\d+)-(disk|pxe|swap|android)$/.exec(line.trim());
+    const header = /^== (\d+)-(disk|pxe|swap|android|upgrade)$/.exec(line.trim());
     if (header) boots.push({ bootIndex: Number(header[1]), bootKind: header[2], lines: [] });
     else if (boots.length) boots[boots.length - 1].lines.push(line);
   }
@@ -1501,25 +1506,31 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
         targetFiles: need(params.targetFiles, RE.hostPath, "param targetFiles"), targetSha256: need(params.targetSha256, RE.sha256, "param targetSha256"),
         vbmeta: need(params.vbmeta, RE.hostPath, "param vbmeta"), vbmetaSha256: need(params.vbmetaSha256, RE.sha256, "param vbmetaSha256"),
       };
+      const upgrade = params.upgradeTargetFiles === undefined ? undefined : {
+        targetFiles: need(params.upgradeTargetFiles, RE.hostPath, "param upgradeTargetFiles"), targetSha256: need(params.upgradeTargetSha256, RE.sha256, "param upgradeTargetSha256"),
+        vbmeta: need(params.upgradeVbmeta, RE.hostPath, "param upgradeVbmeta"), vbmetaSha256: need(params.upgradeVbmetaSha256, RE.sha256, "param upgradeVbmetaSha256"),
+      };
       const kinds = sequence.split(" ");
       if (kinds.includes("android") && !compose) throw new FleetError("INVALID_ARGUMENT", "an android boot needs targetFiles, targetSha256, vbmeta and vbmetaSha256");
+      if (kinds.includes("upgrade") && !upgrade) throw new FleetError("INVALID_ARGUMENT", "an upgrade step needs upgradeTargetFiles, upgradeTargetSha256, upgradeVbmeta and upgradeVbmetaSha256");
       const settle = params.settle === undefined ? 30 : Number(need(params.settle, /^\d{1,3}$/, "param settle"));
       if (settle < 1 || settle > 300) throw new FleetError("INVALID_ARGUMENT", "param settle (1..300)");
       const poll = params.poll === undefined ? 60 : Number(need(params.poll, /^\d{2,3}$/, "param poll"));
       if (poll < 10 || poll > 120) throw new FleetError("INVALID_ARGUMENT", "param poll (10..120)");
       const result = ctx.runner(HOSTED_PROGRAM, hostedInput(runId, VM_STEP, "root",
-        { raw, cert, scratch, sequence, label, efi, swapEfi, compose, secs: Number(need(params.secs ?? "420", /^\d{2,4}$/, "param secs")), settle, poll }), 6 * 3600_000);
+        { raw, cert, scratch, sequence, label, efi, swapEfi, compose, upgrade, secs: Number(need(params.secs ?? "420", /^\d{2,4}$/, "param secs")), settle, poll }), 6 * 3600_000);
       const output = String(result.output ?? "");
       const boots = splitVmBoots(output);
-      for (const boot of boots.filter((b) => b.bootKind !== "swap")) {
+      for (const boot of boots.filter((b) => b.bootKind !== "swap" && b.bootKind !== "upgrade")) {
         const parsed = parseBoot(boot.lines);
         const swapped = boots.some((b) => b.bootKind === "swap" && b.bootIndex < boot.bootIndex);
+        const upgraded = boots.some((b) => b.bootKind === "upgrade" && b.bootIndex < boot.bootIndex);
         await act(ctx.writer, "record-boot-observation", {
           observationId: `${runId}.boot${boot.bootIndex}`, subject: "vm", vmRun: runId, bootIndex: boot.bootIndex,
           bootPath: boot.bootKind === "pxe" ? "pxe-ipv4,pxe-ipv6,disk" : "disk", gblArtifactId: swapped ? params.swapArtifact : op.artifactId,
           imageId: op.imageId, source: "vm-serial", evidenceRef: String(result.log ?? ""), evidenceSha256: sha256(boot.lines.join("\n")),
           observedAt: new Date().toISOString(), operationId: op.operationId, issueKey: op.issueKey, ...parsed,
-          ...(compose ? { targetFilesSha256: compose.targetSha256 } : {}),
+          ...(upgraded && upgrade ? { targetFilesSha256: upgrade.targetSha256 } : compose ? { targetFilesSha256: compose.targetSha256 } : {}),
         });
       }
       // Every android boot must reach sys.boot_completed with zero system_server/Updater crash lines (AWAI-4332/4296).
@@ -1527,7 +1538,7 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
         const parsed = parseBoot(b.lines);
         return parsed.bootCompleted === true && !parsed.bootFailure;
       });
-      const summary = boots.filter((b) => b.bootKind !== "swap").map((b) => `${b.bootIndex}-${b.bootKind}: ${parseBoot(b.lines).summary}`).join("; ");
+      const summary = boots.filter((b) => b.bootKind !== "swap" && b.bootKind !== "upgrade").map((b) => `${b.bootIndex}-${b.bootKind}: ${parseBoot(b.lines).summary}`).join("; ");
       return { ok: Boolean(result.ok) && complete, summary: (result.error ? `${result.error}; ` : "") + (summary || "no boots"), evidence: output };
     }
     case "gbl-build": {
