@@ -62,6 +62,20 @@ export const ALLOWED_IMAGE_RE = /^awai-ci-(?:node24|clj24|native|android):\d{8}$
 const IMAGE_BUILD_CONTEXTS: Readonly<Record<string, string>> = { "awai-ci-android": "--build-context android-sdk=/home/gad/android-sdk" };
 /** Kept job artifacts on gad, one directory per SHA-256. */
 export const REPO_CI_ARTIFACT_ROOT = "/home/gad/awai-ci-artifacts" as const;
+/**
+ * One debug key for all Android jobs. Gradle makes a new one in every fresh home, and then two builds of one commit differ in
+ * their signature only. It is Android's public debug key by name and password, made on gad once; it signs no release.
+ */
+export const DEBUG_KEYSTORE = "/home/gad/awai-ci-debug-key/debug.keystore";
+const isAndroidImage = (image: string) => image.startsWith("awai-ci-android:");
+
+/** The gad command that makes DEBUG_KEYSTORE when it is missing; of two at once, the first file stays. */
+export function debugKeyCommand(image: string): string {
+  const dir = DEBUG_KEYSTORE.slice(0, DEBUG_KEYSTORE.lastIndexOf("/"));
+  const make = "keytool -genkeypair -keystore /k/$0 -storetype PKCS12 -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10950 -dname 'CN=Android Debug,O=Android,C=US'";
+  return `test -s ${q(DEBUG_KEYSTORE)} || { mkdir -p ${q(dir)} && docker run --rm --network none --user ${GAD_HOST.user} --cap-drop ALL --volume ${q(`${dir}:/k:rw`)} ${q(image)} bash -c ${q(make)} new.$$ && mv -n ${q(dir)}/new.$$ ${q(DEBUG_KEYSTORE)}; }`;
+}
+
 const MAX_ARTIFACTS = 5, MAX_ARTIFACT_BYTES = 200 * 1024 * 1024;
 export const REPO_CI_LEDGER = "/home/gad/.local/state/itonami-vm/awai-repo-ci-ledger.jsonl" as const;
 export const MAX_STEPS = 40;
@@ -254,7 +268,12 @@ export function buildRepoCiDockerArgs(input: {
   for (const [k, v] of Object.entries(input.env ?? {})) args.push("--env", `${k}=${v}`);
   // Same shell contract as a GitHub workflow `run:` step (`bash -e {0}`), so ported scripts that
   // use bash syntax (arrays, PIPESTATUS, [[ ]]) behave identically and fail on the first error.
-  args.push(input.image, "bash", "-e", "-c", input.command);
+  let command = input.command;
+  if (isAndroidImage(input.image)) {
+    args.push("--volume", `${DEBUG_KEYSTORE}:/awai-debug.keystore:ro`);
+    command = `mkdir -p "$ANDROID_USER_HOME" && cp /awai-debug.keystore "$ANDROID_USER_HOME/debug.keystore"\n${command}`;
+  }
+  args.push(input.image, "bash", "-e", "-c", command);
   return args;
 }
 
@@ -632,6 +651,10 @@ export async function runRepoCi(target: Target, opts: RunOptions): Promise<Recor
           closeSync(input);
         }
         if (up.status !== 0) throw new Error(`stage to gad failed: ${String(up.stderr ?? "").trim().slice(-400)}`);
+      }
+      if (isAndroidImage(v.spec.image)) {
+        const key = gad(debugKeyCommand(v.spec.image), undefined, 120_000);
+        if (key.status !== 0) throw new Error(`no debug key on gad: ${key.stderr.trim().slice(-200)}`);
       }
       const phases: Array<{ id: string; phase: "install" | "step"; run: string; workdir: string; network: "none" | "bridge"; env?: Record<string, string>; timeoutSec: number }> = [
         ...(job.install ?? []).map((run, i) => ({ id: `install-${i + 1}`, phase: "install" as const, run, workdir: joinWorkdir(job.workdir, undefined), network: "bridge" as const, timeoutSec: DEFAULT_STEP_TIMEOUT_SEC })),
