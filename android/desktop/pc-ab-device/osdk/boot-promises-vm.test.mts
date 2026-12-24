@@ -35,8 +35,7 @@ test("counters, reset request, file system and first picture", () => {
   const f = Buffer.alloc(4096); assert.equal(plainFilesystem(f), null);
   f.writeUInt32LE(0xf2f52010, 1024); assert.equal(plainFilesystem(f), "f2fs");
   const e = Buffer.alloc(4096); e.writeUInt16LE(0xef53, 1080); assert.equal(plainFilesystem(e), "ext4");
-  assert.equal(firstPicture([{ at: 3, colours: 3 }, { at: 9, colours: 900 }]), 9);
+  assert.equal(firstPicture([{ at: 3, colours: 3 }, { at: 9, colours: 3384 }]), 9);
   assert.equal(firstPicture([{ at: 3, colours: 3 }]), null);
-  assert.equal(colours(Buffer.concat([Buffer.from("P6\n3 1\n255\n"), Buffer.from([0, 0, 0, 1, 1, 1, 0, 0, 0])])), 2);
-  assert.equal(colours(Buffer.from("nothing")), 0);
+  assert.equal(colours(Buffer.from([0, 0, 0, 1, 1, 1, 0, 0, 0])), 2);
 });

@@ -14,6 +14,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, openSync, readdirSync, rea
 import { connect } from "node:net";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { crc32, deflateSync } from "node:zlib";
 
 const SECTOR = 512;
 /** First sectors of the factory layout (composition-summary.json of the image). */
@@ -25,7 +26,7 @@ export interface Seen {
   serial: string;
   /** Seconds until the loader handed over to the kernel; null when it never did. */
   kernelAt: number | null;
-  /** Seconds until Android drew its first own picture; null when it never did. */
+  /** Seconds until the first setup screen; null when it never came. */
   pictureAt: number | null;
 }
 
@@ -131,12 +132,53 @@ const GPU = [["rp1", "0x2.0x0,multifunction=on"], ["rp2", "0x2.0x1"], ["rp3", "0
   .flatMap(([id, addr], i) => ["-device", `pcie-root-port,id=${id},bus=pcie.0,addr=${addr},chassis=${i + 1}`])
   .concat(["-device", "virtio-vga-gl,bus=rp5,addr=0x0", "-display", "egl-headless,rendernode=/dev/dri/renderD128"]);
 
+interface Screen { width: number; height: number; rgb: Buffer }
+
+/** One picture over VNC (RFB 3.8, raw pixels). QEMU's own screendump has no surface once Android draws through the GPU. */
+function screen(socket: string): Promise<Screen | null> {
+  return new Promise((done) => {
+    const c = connect(socket); let have = Buffer.alloc(0), want = 12, step = 0, size = { width: 0, height: 0 }, rects = 0, out = Buffer.alloc(0), rect = { x: 0, y: 0, w: 0, h: 0 };
+    const end = (r: Screen | null) => { c.destroy(); done(r); };
+    c.setTimeout(8_000, () => end(null)); c.on("error", () => end(null)); c.on("close", () => done(null));
+    c.on("data", (d) => {
+      have = Buffer.concat([have, d]);
+      while (have.length >= want) {
+        const b = have.subarray(0, want); have = have.subarray(want);
+        if (step === 0) { c.write("RFB 003.008\n"); [step, want] = [1, 1]; }
+        else if (step === 1) [step, want] = [2, b[0]!];
+        else if (step === 2) { c.write(Buffer.from([1])); [step, want] = [3, 4]; }
+        else if (step === 3) { c.write(Buffer.from([1])); [step, want] = [4, 24]; }
+        else if (step === 4) { size = { width: b.readUInt16BE(0), height: b.readUInt16BE(2) }; out = Buffer.alloc(size.width * size.height * 3); [step, want] = [5, b.readUInt32BE(20)]; if (want === 0) return end(null); }
+        else if (step === 5) {
+          const ask = Buffer.alloc(10); ask[0] = 3; ask.writeUInt16BE(size.width, 6); ask.writeUInt16BE(size.height, 8);
+          // 32 bits a pixel, blue first; raw encoding only; then the whole screen
+          c.write(Buffer.concat([Buffer.from([0, 0, 0, 0, 32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 16, 8, 0, 0, 0, 0]), Buffer.from([2, 0, 0, 1, 0, 0, 0, 0]), ask])); [step, want] = [6, 4];
+        } else if (step === 6) { if (b[0] !== 0) return end(null); rects = b.readUInt16BE(2); [step, want] = [7, 12]; }
+        else if (step === 7) { rect = { x: b.readUInt16BE(0), y: b.readUInt16BE(2), w: b.readUInt16BE(4), h: b.readUInt16BE(6) }; [step, want] = [8, rect.w * rect.h * 4]; }
+        else {
+          for (let y = 0; y < rect.h; y++) for (let x = 0; x < rect.w; x++) { const i = (y * rect.w + x) * 4, o = ((rect.y + y) * size.width + rect.x + x) * 3; out[o] = b[i + 2]!; out[o + 1] = b[i + 1]!; out[o + 2] = b[i]!; }
+          if (--rects === 0) return end({ ...size, rgb: out });
+          [step, want] = [7, 12];
+        }
+      }
+    });
+  });
+}
+
+function png({ width, height, rgb }: Screen): Buffer {
+  const chunk = (type: string, data: Buffer) => { const body = Buffer.concat([Buffer.from(type, "latin1"), data]), len = Buffer.alloc(4), crc = Buffer.alloc(4); len.writeUInt32BE(data.length); crc.writeUInt32BE(crc32(body)); return Buffer.concat([len, body, crc]); };
+  const head = Buffer.alloc(13); head.writeUInt32BE(width, 0); head.writeUInt32BE(height, 4); head[8] = 8; head[9] = 2;
+  const rows = Buffer.alloc(height * (width * 3 + 1));
+  for (let y = 0; y < height; y++) rgb.copy(rows, y * (width * 3 + 1) + 1, y * width * 3, (y + 1) * width * 3);
+  return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", head), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
+}
+
 interface Machine { dir: string; disk: string; vars: string; tpm: string }
 
 /** One start of the VM. Ends at `seconds`, or when the guest resets (-no-reboot). */
 async function boot(m: Machine, name: string, seconds: number, pictures: boolean): Promise<Seen & { ended: "time" | "reset"; seconds: number; screens: Array<{ at: number; file: string; colours: number }> }> {
   const at = (f: string) => join(m.dir, f), serial = at(`${name}.serial.log`);
-  for (const f of ["tpm.sock", "qmp.sock"]) rmSync(at(f), { force: true });
+  for (const f of ["tpm.sock", "qmp.sock", "vnc.sock"]) rmSync(at(f), { force: true });
   must(["swtpm", "socket", "--tpm2", "--tpmstate", `dir=${m.tpm}`, "--ctrl", `type=unixio,path=${at("tpm.sock")}`, "--pid", `file=${at("tpm.pid")}`, "--daemon"], ENV);
   const q: ChildProcess = spawn("qemu-system-x86_64", ["-nodefaults", "-machine", "q35,accel=kvm,smm=on", "-cpu", "host", "-smp", "4", "-m", "6144",
     "-global", "driver=cfi.pflash01,property=secure,value=on",
@@ -144,7 +186,7 @@ async function boot(m: Machine, name: string, seconds: number, pictures: boolean
     "-drive", `if=none,id=disk,format=qcow2,file=${m.disk}`, "-device", "nvme,id=awai,serial=LAB-PRODUCT,addr=0x6,bootindex=1", "-device", "nvme-ns,drive=disk,bus=awai,nsid=1,eui64=0x9c84c9aa4d619cbf",
     "-object", "rng-random,id=rnd,filename=/dev/urandom", "-device", "virtio-rng-pci,rng=rnd", ...GPU, "-smbios", "type=1,uuid=E17C4588-8669-66FC-1CAF-0C47A9609CBF",
     "-chardev", `socket,id=ctpm,path=${at("tpm.sock")}`, "-tpmdev", "emulator,id=tpm0,chardev=ctpm", "-device", "tpm-tis,tpmdev=tpm0",
-    "-no-reboot", "-serial", `file:${serial}`, "-qmp", `unix:${at("qmp.sock")},server=on,wait=off`],
+    "-vnc", `unix:${at("vnc.sock")}`, "-no-reboot", "-serial", `file:${serial}`, "-qmp", `unix:${at("qmp.sock")},server=on,wait=off`],
   { env: ENV, stdio: ["ignore", "ignore", openSync(at(`${name}.qemu.log`), "w")] });
   const t0 = Date.now(), s = () => (Date.now() - t0) / 1000, screens: Array<{ at: number; file: string; colours: number }> = [];
   let kernelAt: number | null = null, ended: "time" | "reset" = "time", next = 0;
@@ -153,9 +195,8 @@ async function boot(m: Machine, name: string, seconds: number, pictures: boolean
     if (q.exitCode !== null) { ended = "reset"; break; }
     if (kernelAt === null && /Booting kernel/.test(text())) kernelAt = Math.round(s() * 10) / 10;
     if (pictures && kernelAt !== null && s() >= next) {
-      const file = at(`${name}.${String(Math.round(s())).padStart(3, "0")}.png`), raw = at("screen.ppm"), when = Math.round(s());
-      await qmp(at("qmp.sock"), [{ execute: "screendump", arguments: { filename: raw } }, { execute: "screendump", arguments: { filename: file, format: "png" } }]);
-      if (existsSync(raw)) { screens.push({ at: when, file, colours: colours(readFileSync(raw)) }); rmSync(raw); }
+      const when = Math.round(s()), file = at(`${name}.${String(when).padStart(3, "0")}.png`), seen = await screen(at("vnc.sock"));
+      if (seen) { writeFileSync(file, png(seen)); screens.push({ at: when, file, colours: colours(seen.rgb) }); }
       next = s() + 3;
     }
     await sleep(250);
@@ -168,15 +209,13 @@ async function boot(m: Machine, name: string, seconds: number, pictures: boolean
   return { serial: text(), kernelAt, pictureAt: firstPicture(screens), ended, seconds: took, screens };
 }
 
-/** How many colours a screen (PPM) has. The kernel's console has a handful; what Android draws has smooth edges. */
-export function colours(ppm: Buffer): number {
-  const head = /^P6\s+\d+\s+\d+\s+255\s/.exec(ppm.toString("latin1", 0, 40));
-  if (!head) return 0;
+/** How many colours a screen has. The console has a handful, the start animation about 180, the first setup screen 3,384 (RC 147). */
+export function colours(rgb: Buffer): number {
   const seen = new Set<number>();
-  for (let i = head[0].length; i + 2 < ppm.length; i += 3) seen.add(ppm.readUIntBE(i, 3));
+  for (let i = 0; i + 2 < rgb.length; i += 3) seen.add(rgb.readUIntBE(i, 3));
   return seen.size;
 }
-export const firstPicture = (screens: Array<{ at: number; colours: number }>, enough = 40): number | null => screens.find((x) => x.colours >= enough)?.at ?? null;
+export const firstPicture = (screens: Array<{ at: number; colours: number }>, enough = 1000): number | null => screens.find((x) => x.colours >= enough)?.at ?? null;
 
 const lines = (serial: string) => serial.split("\n").filter((l) => /AWAI_EFI_(REFUSED|SECURE_BOOT|TPM2_NV|BOOT_PROVIDERS)|AVB |Boot mode|Booting kernel|Fatal|panicked|Err\(|Error|Denied|Violation|BdsDxe/.test(l)).map((l) => l.slice(0, 200)).slice(0, 14);
 
