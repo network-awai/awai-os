@@ -625,6 +625,7 @@ class PcAbDeviceAppliersTest(unittest.TestCase):
             p / "vendor-lineage-exclude-audiofx.patch",
             p / "vendor-lineage-no-upstream-legal-link.patch",
         ])
+        init_git_repo(root / "lineage-sdk", [p / "lineage-sdk-no-trust-welcome.patch"])
 
     def test_apply_py_both_fstab_variants_and_idempotency(self):
         script = self.pc / "apply.py"
@@ -638,7 +639,7 @@ class PcAbDeviceAppliersTest(unittest.TestCase):
                 self.assertEqual(chk.returncode, 0, chk.stderr + chk.stdout)
                 self.assertTrue(git_status_clean(tree / "device/virt/virtio-common"))
                 self.assertTrue(git_status_clean(tree / "packages/apps/DocumentsUI"))
-                self.assertTrue(git_status_clean(tree / "vendor/lineage"))
+                self.assertTrue(git_status_clean(tree / "vendor/lineage") and git_status_clean(tree / "lineage-sdk"))
 
                 # Apply succeeds end-to-end
                 app = subprocess.run([sys.executable, str(script), str(tree)], capture_output=True, text=True)

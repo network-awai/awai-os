@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { MURAKUMO_PIN,
-  CUTTLEFISH_DAILY_USE_QA_STEP, CUTTLEFISH_APP_CHECK_STEP, CUTTLEFISH_STORAGE_CHECK_STEP, ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, BUILD_RECORD_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  CUTTLEFISH_DAILY_USE_QA_STEP, CUTTLEFISH_APP_CHECK_STEP, CUTTLEFISH_STORAGE_CHECK_STEP, ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_DEV_IMAGE_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, BUILD_RECORD_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, FRAMEWORK_DEFAULTS_RRO_MODULES, FRAMEWORK_DEFAULTS_RRO_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, LINEAGE_SETUPWIZARD_TARGETS, CUTTLEFISH_RC148_4BUG_QA_STEP, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -314,6 +314,56 @@ function fakeTaps(root: string, inst: number, carrier = "0") {
   }
   return root;
 }
+
+test("cuttlefish-dev-image: rebuilds only the changed partition, replaces an app whole, and refuses other inputs", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cfimg-"));
+  const [base, host] = [path.join(dir, "base"), path.join(dir, "host")];
+  mkdirSync(base); mkdirSync(path.join(host, "bin"), { recursive: true });
+  // The fake image is a tar of its tree; the fake tools pack, unpack and record what lpadd was asked to replace.
+  const tool = (name: string, body: string) => { const f = path.join(host, "bin", name); writeFileSync(f, `#!/usr/bin/env python3\nimport os, sys, tarfile\n${body}`); chmodSync(f, 0o755); return f; };
+  tool("fsck.erofs", `d = [x for x in sys.argv if x.startswith("--extract=")][0][10:]; os.makedirs(d); tarfile.open(sys.argv[-1]).extractall(d, filter="data")\n`);
+  const mkfs = tool("mkfs.erofs", `t = tarfile.open(sys.argv[-2], "w"); t.add(sys.argv[-1], "."); t.close()\n`);
+  tool("lpadd", `open(sys.argv[2], "a").write(sys.argv[3] + " " + sys.argv[4] + "\\n"); os.link(sys.argv[5], ${JSON.stringify(path.join(dir, "installed.tar"))})\n`);
+  const tree = path.join(dir, "product");
+  mkdirSync(path.join(tree, "app/AwaiHome/oat"), { recursive: true }); mkdirSync(path.join(tree, "etc"));
+  writeFileSync(path.join(tree, "app/AwaiHome/AwaiHome.apk"), "old"); writeFileSync(path.join(tree, "app/AwaiHome/oat/x.odex"), "old code");
+  const prop = (tags: string) => writeFileSync(path.join(tree, "etc/build.prop"), `ro.product.build.tags=${tags}\nro.lineagelegal.url=https://x\nkeep=1\n`);
+  const pack = () => execFileSync("tar", ["-cf", path.join(base, "product.img"), "-C", tree, "."]);
+  prop("test-keys"); pack();
+  for (const n of ["super.img", "userdata.img", "boot.img", "super.img.lock"]) writeFileSync(path.join(base, n), n === "super.img" ? "" : n);
+  writeFileSync(path.join(base, "vbmeta.img"), Buffer.concat([Buffer.from("AVB0"), Buffer.alloc(252)]));
+  const apk = path.join(dir, "new.apk"); writeFileSync(apk, "new home");
+  const input = { baseImages: base, hostPackage: host, mkfsErofs: mkfs, superGroup: "g_a", minFreeGiB: 0, productProps: { "ro.lineagelegal.url": "", "remote_provisioning.hostname": "" },
+    entries: [{ entry: "product/app/AwaiHome/AwaiHome.apk", source: apk, sha256: hex("new home") }] };
+  const r = runStep(CUTTLEFISH_DEV_IMAGE_STEP, { ...input, out: path.join(dir, "out") });
+  assert.equal(r.ok, true, String(r.error));
+  assert.equal(r.releaseImage, false);
+  const images = path.join(dir, "out/images");
+  assert.deepEqual(readdirSync(images).sort(), ["boot.img", "super.img", "userdata.img", "vbmeta.img"]);
+  assert.equal(readFileSync(path.join(images, "super.img"), "utf8"), "product_a g_a\n");
+  assert.equal(readFileSync(path.join(base, "super.img"), "utf8"), "", "the base image stays as it was");
+  assert.equal(readFileSync(path.join(images, "vbmeta.img"))[123], 1);
+  const installed = path.join(dir, "installed"); mkdirSync(installed);
+  execFileSync("tar", ["-xf", path.join(dir, "installed.tar"), "-C", installed]);
+  assert.deepEqual(readdirSync(path.join(installed, "app/AwaiHome")), ["AwaiHome.apk"], "old precompiled code is gone");
+  assert.equal(readFileSync(path.join(installed, "app/AwaiHome/AwaiHome.apk"), "utf8"), "new home");
+  assert.equal(readFileSync(path.join(installed, "etc/build.prop"), "utf8"), "ro.product.build.tags=test-keys\nkeep=1\n");
+  const report = r.report as { entries: Record<string, { fileBytes: number }>; partitions: Record<string, { beforeBytes: number }> };
+  assert.equal(report.entries["product/app/AwaiHome/AwaiHome.apk"].fileBytes, 8);
+  assert.deepEqual(Object.keys(report.partitions), ["product"]);
+
+  const refuse = (change: Record<string, unknown>, out: string) => String(runStep(CUTTLEFISH_DEV_IMAGE_STEP, { ...input, out: path.join(dir, out), ...change }).error);
+  assert.match(refuse({}, "out"), /already exists/);
+  assert.match(refuse({ entries: [{ ...input.entries[0], sha256: "0".repeat(64) }] }, "o2"), /digest mismatch/);
+  assert.match(refuse({ entries: [{ ...input.entries[0], entry: "product/bin/sh" }] }, "o3"), /entry not allowed/);
+  assert.match(refuse({ productProps: { "sys.usb.config": "adb" } }, "o4"), /property not allowed/);
+  prop("release-keys"); pack();
+  assert.match(refuse({}, "o5"), /not a test-keys build/);
+  const c = ctx(), g = "/home/gad/github/workspaces/x/";
+  const ok = { baseImages: `${g}images`, hostPackage: `${g}host`, mkfsErofs: `${g}mkfs.erofs`, out: `${g}dev`, entries: "[]" };
+  assert.equal((await validate(c, "cuttlefish-dev-image", ok, { runId: "dev-1" })).decision, "allow-execute");
+  assert.equal((await validate(c, "cuttlefish-dev-image", { ...ok, out: "/dev/sda" }, { runId: "dev-2" })).decision, "fail-closed-block");
+});
 
 test("cuttlefish-boot-check: boots, stops and removes its runtime directory", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "cvd-"));

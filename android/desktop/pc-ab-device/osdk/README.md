@@ -89,7 +89,7 @@ node build-ops.mts function coverage                         # before/after of e
 ```
 
 - Implementations. A hosted Action (`source-build`, `stage-build-candidate`, `stage-target-files`,
-  `add-img-to-target-files`, `cuttlefish-boot-check`, `rebuild-uki`, `build-installer-usb`) sends a fixed Python
+  `add-img-to-target-files`, `cuttlefish-dev-image` (test keys only, for virtual devices), `cuttlefish-boot-check`, `rebuild-uki`, `build-installer-usb`) sends a fixed Python
   step, and for repo code a `git archive` of a pinned 40-character `repoRev` checked by SHA-256, to the build host
   through fleet-ops' `HOSTED_PROGRAM` (transient systemd unit, no shell). A fleet Action (`make-tf-disk`,
   `compose-rc-factory`, `qemu-boot-check`, `installer-vm-check`, `apply-source-patches`, ...) plans and runs the
