@@ -51,6 +51,7 @@ import {
   type PrRef,
 } from "./awai-pr-ci.mts";
 import { JOB_MEMORY_MIB, MIN_JOB_MEMORY_MIB, type CiRequest, type QueueGate } from "./awai-repo-ci-gad.mts";
+import { newerHead, parseUse, settledReceipt, useCommand, useTrap, type StepUse } from "./awai-repo-ci-settled.mts";
 import { gadSource, placesOf, sendCommit, unpackCommand } from "./awai-repo-ci-source.mts";
 import { evaluateCiExecutionPlane } from "./pipeline-functions.mts";
 
@@ -288,6 +289,8 @@ export interface RepoCiStepResult {
   passed: boolean;
   exitCode: number;
   durationMs: number;
+  /** Measured by the step's own container; missing when it was killed or set its own EXIT trap. */
+  use?: StepUse;
 }
 
 export interface RepoCiArtifact {
@@ -502,6 +505,24 @@ async function takeLease(request: CiRequest, waitMs: number): Promise<{ lease: L
 }
 
 /** Every job of a run in a process of its own, side by side; each waits for its own slot. */
+function publishStatus(target: Target, receipt: RepoCiReceipt): boolean {
+  return sh("gh", ["api", "-X", "POST", `repos/${target.ref.slug}/statuses/${target.sha}`, "-f", `state=${receipt.state}`, "-f", `context=${receipt.context}`, "-f", `description=${repoCiStatusDescription(receipt)}`], { timeoutMs: 30_000 }).status === 0;
+}
+
+/** Asked when the turn comes: a newer head of the pull request, or a success of the same job of the same commit while this run waited. */
+function whyNeedless(target: Target, job: RepoCiJob, requestedAtMs: number): { result: Record<string, unknown>; receipt?: RepoCiReceipt } | null {
+  if (target.prNumber !== null) {
+    const head = sh("gh", ["api", `repos/${target.ref.slug}/pulls/${target.prNumber}`, "-q", '.state+" "+.head.sha'], { timeoutMs: 30_000 });
+    const newer = newerHead(target.sha, head.status === 0 ? head.stdout.toString("utf8") : null);
+    if (newer) return { result: { state: "outdated", readbackVerified: false, error: `the pull request has a newer commit, ${newer}; run that one` } };
+  }
+  const stepsTotal = (job.install?.length ?? 0) + job.steps.length;
+  const lines = gad(`grep -F ${q(target.sha)} ${q(REPO_CI_LEDGER)} || true`, undefined, 30_000);
+  const receipt = lines.status === 0 ? settledReceipt(lines.stdout.toString("utf8"), { repo: target.ref.slug, sha: target.sha, context: `awai-vm/${job.id}`, stepsTotal, requestedAtMs }) : null;
+  if (!receipt) return null;
+  return { receipt, result: { state: "success", steps: `${receipt.stepsPassed}/${receipt.stepsTotal}`, failedStep: null, failedTail: null, error: null, receiptDigest: receipt.receiptDigest, reused: `another run finished this job of this commit at ${receipt.recordedAt}`, ...(receipt.artifacts?.length ? { artifacts: receipt.artifacts } : {}), readbackVerified: true } };
+}
+
 async function runJobsSideBySide(target: Target, jobs: RepoCiJob[], opts: RunOptions) {
   const outcomes = await Promise.all(jobs.map((job) => new Promise<Record<string, any>>((ok) => {
     const args = ["--no-warnings", fileURLToPath(import.meta.url), "run", "--repo", target.ref.slug, "--sha", target.sha, "--job", job.id, "--execute", "--wait-min", String((opts.waitMs ?? DEFAULT_WAIT_MS) / 60_000)];
@@ -602,6 +623,13 @@ export async function runRepoCi(target: Target, opts: RunOptions): Promise<Recor
     const got = await takeLease({ runId, repo: target.ref.slug, sha: target.sha, job: job.id, memoryMiB: job.memoryMiB ?? JOB_MEMORY_MIB }, opts.waitMs ?? DEFAULT_WAIT_MS);
     if (!("lease" in got)) return refusal(got.refused, { ok: false, code: got.error ? "QUEUE_UNREACHABLE" : "WAIT_TIMEOUT", ...(got.error ? { error: got.error } : {}) });
     const { lease } = got;
+    const settled = whyNeedless(target, job, lease.requestedAtMs);
+    if (settled) {
+      lease.release();
+      void sending; // may still be on its way; its commit is of use to the next run
+      results.push({ job: job.id, ...settled.result, published: opts.publish && settled.receipt ? publishStatus(target, settled.receipt) : false });
+      continue;
+    }
     const admission = repoCiAdmission(target.ref, base, lease.gates);
     const started = Date.now();
     const workDir = `${GAD_HOST.ciRoot}/${runId}`;
@@ -663,7 +691,7 @@ export async function runRepoCi(target: Target, opts: RunOptions): Promise<Recor
       for (const p of phases) {
         const t0 = Date.now();
         const name = `${runId}-${p.id}`.slice(0, 63);
-        const argv = buildRepoCiDockerArgs({ name, workDir, image: v.spec.image, workdir: p.workdir, network: p.network, env: p.env, command: p.run, slot: lease.slot, oldLabel: lease.oldLabel, memoryMiB: job.memoryMiB });
+        const argv = buildRepoCiDockerArgs({ name, workDir, image: v.spec.image, workdir: p.workdir, network: p.network, env: p.env, command: useTrap(p.id) + p.run, slot: lease.slot, oldLabel: lease.oldLabel, memoryMiB: job.memoryMiB });
         const r = gad(phaseCommand(argv, name, `${workDir}/.awai-ci/${p.id}.log`, p.timeoutSec), undefined, (p.timeoutSec + 60) * 1000);
         const lost = await lease.lost();
         if (lost) throw new Error(`${lost} during ${p.id}, and gad ended the run`);
@@ -674,6 +702,8 @@ export async function runRepoCi(target: Target, opts: RunOptions): Promise<Recor
           break;
         }
       }
+      const used = parseUse(gad(useCommand(`${workDir}/.awai-ci`), undefined, 30_000).stdout.toString("utf8"));
+      for (const s of steps) if (used.has(s.id)) s.use = used.get(s.id)!;
       if (steps.length === totalSteps && steps.every((s) => s.passed)) {
         for (const file of job.artifacts ?? []) {
           const kept = gad(keepArtifactCommand(workDir, file), undefined, 120_000);
@@ -695,11 +725,7 @@ export async function runRepoCi(target: Target, opts: RunOptions): Promise<Recor
     });
     const append = gad(`mkdir -p "$(dirname ${q(REPO_CI_LEDGER)})" && cat >> ${q(REPO_CI_LEDGER)} && grep -c ${q(receipt.receiptDigest)} ${q(REPO_CI_LEDGER)}`, Buffer.from(`${JSON.stringify(receipt)}\n`), 30_000);
     const readbackVerified = append.status === 0 && Number(append.stdout.toString("utf8").trim()) >= 1;
-    let published = false;
-    if (opts.publish && readbackVerified) {
-      const pub = sh("gh", ["api", "-X", "POST", `repos/${target.ref.slug}/statuses/${target.sha}`, "-f", `state=${receipt.state}`, "-f", `context=${receipt.context}`, "-f", `description=${repoCiStatusDescription(receipt)}`], { timeoutMs: 30_000 });
-      published = pub.status === 0;
-    }
+    const published = opts.publish && readbackVerified ? publishStatus(target, receipt) : false;
     results.push({ job: job.id, state: receipt.state, steps: `${receipt.stepsPassed}/${receipt.stepsTotal}`, failedStep: steps.find((s) => !s.passed)?.id ?? null, failedTail, error: error ?? null, receiptDigest: receipt.receiptDigest, ...(artifacts.length ? { artifacts } : {}), readbackVerified, published });
   }
   return {

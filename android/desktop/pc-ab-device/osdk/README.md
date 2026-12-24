@@ -542,6 +542,12 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
     `.awai/ci.json`; with less, it gets its turn sooner when memory is short.
   - A refusal for memory or storage names the three largest consumers: processes by resident memory, folders of
     `/dev/shm` by size, and for the root disk the processes of the last 24 hours by bytes written.
+  - When its turn comes, a run gives the slot back at once in two cases (`awai-repo-ci-settled.mts`): the pull request has a
+    newer commit (result `outdated`, nothing is published), or another run finished the same job of the same commit with
+    success while this one waited (its receipt is used, `reused`). A red result is never reused, and a job asked for again
+    after a result always runs. When GitHub or the ledger gives no clear answer, the job runs.
+  - Each step in a receipt carries `use`: the highest memory of its container, with page cache, and its CPU seconds. A
+    smaller `memoryMiB` or more slots should be decided from these numbers.
   - A client from before the queue keeps working: its runs count in all gates, and the two top slots carry the
     label it counts, so both kinds together never plan more than 5.
   - To go back at once: `echo 2 > ~/.local/state/itonami-vm/awai-repo-ci-queue-v1/max` on gad lowers the number for every
