@@ -243,6 +243,112 @@
    ]
   },
   {
+   "package": "network.awai.memo",
+   "sha256": "c3032a2857bac9177cf59601ff8cedf71d2b63a931187f5f096c7f06ada85b6d",
+   "source": "debug build of network-awai/app-memo 8c447a95ebfa67cfc9dbee997b4498df1bd977a2 on the Awai VM CI plane",
+   "network": "none",
+   "steps": [
+    {
+     "tap": "新しいメモ",
+     "pick": "last"
+    },
+    {
+     "tap": "編集"
+    },
+    {
+     "type": "Check 4687",
+     "into": "メモの内容"
+    },
+    {
+     "tap": "保存する"
+    }
+   ],
+   "proof": "~Check 4687"
+  },
+  {
+   "package": "network.awai.yoro",
+   "sha256": "22efc23d3f8a407bed82d8bb89414a25c940a6c6b327def3b5ea4567537b1d76",
+   "source": "debug build of network-awai/app-yoro 8a52f143 on the Awai VM CI plane",
+   "network": "none",
+   "steps": [
+    {
+     "tap": "新しいチャット"
+    },
+    {
+     "type": "Check 4687",
+     "into": "名前"
+    },
+    {
+     "tap": "作る",
+     "pick": "last"
+    }
+   ],
+   "proof": "~Check 4687"
+  },
+  {
+   "package": "network.awai.renrakusaki",
+   "sha256": "7929d4653519200b8d09c6985d03cfe5d800759b9f0670ab528ffa3b42bf5c42",
+   "source": "debug build of network-awai/app-renrakusaki 5a3f5386 on the Awai VM CI plane",
+   "network": "none",
+   "steps": [
+    {
+     "tap": "新しい連絡先",
+     "pick": "last"
+    },
+    {
+     "type": "Check 4687",
+     "into": "連絡先の名前"
+    },
+    {
+     "tap": "連絡先を保存する"
+    }
+   ],
+   "proof": "~Check 4687"
+  },
+  {
+   "package": "network.awai.chosei",
+   "sha256": "d224194ceb09bae88dbcd3f53e8ac4a64f36c80c443e22d01d80cfc2e72295a5",
+   "source": "debug build of network-awai/app-chosei 3b8715fb on the Awai VM CI plane",
+   "network": "none",
+   "steps": [
+    {
+     "tap": "日程調整を作る"
+    },
+    {
+     "type": "Check 4687",
+     "into": "名前"
+    },
+    {
+     "tap": "候補に足す"
+    },
+    {
+     "tap": "保存する",
+     "pick": "last"
+    }
+   ],
+   "proof": "~Check 4687"
+  },
+  {
+   "package": "network.awai.ongaku",
+   "sha256": "88edc1d7027f781c49d434bdb3e21c15118e6e15220ee2b090716ff783e84f5f",
+   "source": "debug build of network-awai/app-ongaku 61f36c75 on the Awai VM CI plane",
+   "network": "none",
+   "steps": [
+    {
+     "tap": "新しいプレイリストを作る"
+    },
+    {
+     "type": "Check 4687",
+     "into": "プレイリスト名"
+    },
+    {
+     "tap": "作る",
+     "pick": "last"
+    }
+   ],
+   "proof": "~Check 4687"
+  },
+  {
    "package": "network.itonami.torihiki.bot",
    "sha256": "797013c7abbd395eb09a75551838018a90211864b7012d0d7ccba1326556f99c",
    "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261118/torihiki-bot.apk",

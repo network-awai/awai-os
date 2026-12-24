@@ -420,6 +420,12 @@ args = sys.argv[1:]
 if args[:1] == ["-s"]: args = args[2:]
 if args[:1] == ["exec-out"]: sys.stdout.buffer.write(b"\\x89PNG fake"); sys.exit(0)
 if args[:1] == ["install"]: print("Success"); sys.exit(0)
+if args[:1] == ["pull"]:
+    # Two TLS hellos: one to the address "noisy" has open (10.1.2.3), one of another app (10.9.9.9).
+    be = lambda v: v.to_bytes(2, "big")
+    pkt = lambda dst, name: bytes(20) + b"\\x45" + bytes(15) + bytes(dst) + bytes(20) + b"\\x00\\x00" + be(len(name) + 5) + be(len(name) + 3) + b"\\x00" + be(len(name)) + name + b"\\x00\\x17"
+    rec = lambda b: bytes(8) + len(b).to_bytes(4, "little") * 2 + b
+    open(args[2], "wb").write(bytes(20) + (276).to_bytes(4, "little") + rec(pkt([10, 1, 2, 3], b"example.com")) + rec(pkt([10, 9, 9, 9], b"other.example"))); sys.exit(0)
 if args[:1] != ["shell"]: sys.exit(0)
 c = args[1]; P = ["network.awai.good", "network.awai.loses", "network.awai.noisy", "network.awai.arm"]
 s["log"].append(c)
@@ -430,10 +436,9 @@ elif c.startswith("input tap"): s["saved"][s["top"]] = True
 elif "topResumedActivity" in c: print("topResumedActivity=" + s["top"] + "/.MainActivity")
 elif c.startswith("dumpsys package"): print("appId=%d versionCode=7 android.permission.INTERNET" % (10100 + P.index(c.split()[-1])))
 elif c.startswith("cmd package query-activities"): print("\\n".join("  %s/.MainActivity" % p for p in P))
-elif "dnsresolver" in c: print("time=1 uid=10102 pid=9 hostname=example.com answer=[]")
 elif c.startswith("logcat -b crash -d") and "arm" in s["top"]: print("Process: network.awai.arm, PID: 1")
 elif c == "dumpsys netstats": print("mAppUidStatsMap:\\n  10102 %d 2 3 4" % s["log"].count(c))
-elif c.startswith("cat /proc/net"): print("  0: 0100007F:1F90 00000000:0000 0A 0:0 00:0 0 10100 0 1")
+elif c.startswith("cat /proc/net"): print("  0: 0100007F:1F90 00000000:0000 0A 0:0 00:0 0 10100 0 1\\n  1: 0100007F:1F90 0302010A:01BB 01 0:0 00:0 0 10102 0 1")
 elif c.startswith("cat /data/local/tmp"):
     n = '<node text="%s" package="' + s["top"] + '" bounds="[0,0][10,10]"/>'
     print("<hierarchy>" + n % "Save" + (n % "my note" if s["saved"].get(s["top"]) else "") + "</hierarchy>")

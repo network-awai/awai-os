@@ -2753,7 +2753,7 @@ export const CUTTLEFISH_DAILY_USE_QA_STEP = CF_QA_HEAD + String.raw`    HOME_PKG
  * and the saved text looked for again; then crashes, ANRs, the app's sockets and its byte counters. One app's failure is
  * its result and the next app is still checked. Plans carry labels and ASCII text only, never a device command.
  */
-export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shlex, zipfile
+export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shlex, struct, zipfile
     PKG_RE, SHA_RE = re.compile(r"[a-z][a-z0-9_]*(\.[a-z0-9_]+){1,6}"), re.compile(r"[0-9a-f]{64}")
     KEYS = {"back": "KEYCODE_BACK", "enter": "KEYCODE_ENTER", "tab": "KEYCODE_TAB"}
     wait = lambda secs: time.sleep(0 if allow_any else secs)
@@ -2812,9 +2812,31 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
     def traffic(uid):
         m = re.search(r"^\s*%s\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*$" % uid, sh("dumpsys netstats", timeout=60).split("mAppUidStatsMap", 1)[-1], re.M)
         return [int(v) for v in m.groups()] if m else None
-    def lookups(uid):
-        # The resolver's own log names the host and the app that asked; a socket only shows an address.
-        return sorted(set(re.findall(r"\buid=%s\b.*?\bhostname=([^\s,;]+)" % uid, sh("dumpsys dnsresolver", timeout=60))))
+    PCAP = "/data/local/tmp/app-check.pcap"
+    def names(tag, seen):
+        # The host name from the TLS hello of each connection to an address this app had open. Other apps' names stay out.
+        local = os.path.join(ev, tag + ".pcap")
+        try:
+            if adb("pull", PCAP, local, timeout=60)[0] or not os.path.isfile(local):
+                return []
+            d = open(local, "rb").read()
+        finally:
+            if os.path.isfile(local):
+                os.remove(local)
+        if len(d) < 24:
+            return []
+        mine = {socket.inet_ntoa(bytes.fromhex(x.split(":")[0][-8:])[::-1]) for x in seen}
+        head, at, found = {1: 14, 113: 16, 276: 20}.get(struct.unpack("<I", d[20:24])[0]), 24, set()
+        while head and at + 16 <= len(d):
+            size = struct.unpack("<I", d[at + 8:at + 12])[0]
+            ip, at = d[at + 16 + head:at + 16 + size], at + 16 + size
+            if len(ip) < 20 or ip[0] >> 4 != 4 or socket.inet_ntoa(ip[16:20]) not in mine:
+                continue
+            for m in re.finditer(rb"\x00\x00(..)(..)\x00(..)([a-z0-9.-]{4,253})", ip, re.S):
+                n = int.from_bytes(m[3], "big")
+                if int.from_bytes(m[2], "big") == n + 3 and int.from_bytes(m[1], "big") == n + 5 and n <= len(m[4]):
+                    found.add(m[4][:n].decode())
+        return sorted(found)
     def sockets(uid, seen):
         # Fields of /proc/net/tcp*: remote address in column 3, uid in column 8. The all-zero address is a listener.
         for l in sh("cat /proc/net/tcp /proc/net/tcp6 /proc/net/udp /proc/net/udp6 2>/dev/null").splitlines():
@@ -2883,6 +2905,7 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
             if not comp:
                 bad("no-launcher-activity"); continue
             sh("logcat -b all -c"); before, seen = traffic(uid), set()
+            sh("nohup tcpdump -i any -U -s 2048 -w %s 'tcp port 443' >/dev/null 2>&1 &" % PCAP); wait(1)
             r["coldStartMs"] = start(comp); wait(6)
             first = capture(tag + "-start", 1)
             r["startLabels"] = app_labels(tag + "-start", pkg)[:60]
@@ -2906,8 +2929,8 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
             capture(tag + "-again", 1)
             r["againLabels"] = app_labels(tag + "-again", pkg)[:60]
             sockets(uid, seen)
-            after = traffic(uid)
-            r["network"] = {"uid": uid, "bytesBefore": before, "bytesAfter": after, "remotes": sorted(seen)[:20], "hosts": lookups(uid)[:20], "guestOnline": checks["online"], "expected": p.get("network", "none")}
+            after = traffic(uid); sh("pkill -INT tcpdump"); wait(1)
+            r["network"] = {"uid": uid, "bytesBefore": before, "bytesAfter": after, "remotes": sorted(seen)[:20], "hosts": names(tag, seen)[:20], "guestOnline": checks["online"], "expected": p.get("network", "none")}
             if p.get("network", "none") == "none" and (seen or (after and after != before)):
                 bad("unexpected-network")
                 with open(os.path.join(ev, tag + "-network.txt"), "w") as f:
