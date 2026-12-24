@@ -579,6 +579,9 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   each open PR head and default-branch head gets its `awai-vm/<job>` status
   without anyone starting a run. `verify`, `rollback` (previous release) and
   `uninstall` complete it. A new repository joins with one line in the list.
+- **Boot promises in a VM.** `host-ops.mts plan|run boot-promises-vm` starts a factory image on gad with Secure Boot and a TPM,
+  and shows that a changed loader, a wrong key, changed bytes and an older image are refused, and that userdata is encrypted.
+  Two VMs at most, no product key. First results: `docs/evidence/awai-3612-20261225/`. A pass there is not a pass on a PC.
 - **ADR state.** `docs/adr/adr-state.json` holds each ADR's state (proposed,
   accepted, superseded or rejected) and its history. In that history every
   decision keeps its digest and the sha256 of the text decided.

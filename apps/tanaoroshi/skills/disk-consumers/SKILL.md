@@ -40,7 +40,7 @@ Both print JSON. The full snapshot is `~/Library/Application Support/network.ito
 2. Regenerable caches and build output: `pnpm store prune`, `brew cleanup`, `npm cache clean --force`, `nix-collect-garbage` (without `-d`), `docker builder prune -f`, Xcode DerivedData, and `~/Library/Caches` of apps that are not running.
 3. `~/.gitlibs/libs/<lib>/<sha>`: first check that every commit is in its mirror (`git -C <gitdir without /worktrees/...> cat-file -e <sha>^{commit}`), that no process has it open, and that `git status` is clean. Then remove it, run `git worktree prune` in each mirror, and delete the `.cpcache` folders that name it.
 
-Look at a directory before you delete it. If the rule and what you see disagree, leave it and say so.
+A folder whose parent a service, timer or cron job names is kept: a oneshot service has no process between two runs. Look at a directory before you delete it. If the rule and what you see disagree, leave it and say so.
 
 ## Pushed code is shipped: release the local copy
 
