@@ -1457,6 +1457,8 @@ test("screen-nav-state parsers enforce ADR-0093 redaction and capture binding an
   );
   const pre4477 = dump.replace("capabilities=129", "capabilities=0");
   assert.equal(parseAccessibilityBinding("network.itonami.app/.ScreenNavigationService", "1", pre4477).capabilities, 0);
+  const withEsc = dump.replace("capabilities=129", "capabilities=137");
+  assert.equal(parseAccessibilityBinding("network.itonami.app/.ScreenNavigationService", "1", withEsc).capabilities, 137);
 
   // Normal hierarchy: counts and packages only; text/desc/ids/bounds/6-digit codes never appear
   const normalXml = `<hierarchy><node package="network.awai.home" text="SecretUserEmail user@example.com 654321" content-desc="private-desc" resource-id="network.awai.home:id/pin" clickable="true" bounds="[0,0][100,100]" /><node package="com.android.systemui" text="clock" clickable="false" bounds="[0,0][50,50]" /></hierarchy>`;
@@ -1686,8 +1688,66 @@ test("verify-agent-access-lease-window: owner-approval gate, extended lease pars
     assert.equal(r.ok, true, r.summary);
     assert.match(r.summary, /method=agent-access-turn-off/);
     assert.match(r.summary, /lastEnd=turned-off/);
+    assert.equal((r.evidence.layerB as { escX2Assessment: string }).escX2Assessment, "not-armed-or-pre-v3:FLAG_NOT_FOCUSABLE-requires-agent-access-v3plus-and-screen-nav-137");
     assert.equal(JSON.stringify(r).includes(code), false);
     assert.equal(JSON.stringify(r).includes(ip), false);
+  }
+
+  // escX2Armed=true reports armed assessment and preserves audit receipt metadata
+  {
+    const code = "612394";
+    const ip = "192.0.2.89";
+    const auditHash = "a".repeat(64);
+    let screen: "home" | "consent" = "home";
+    let leaseActive = false;
+    let adbWifi = true;
+    let pairing = false;
+    const armedPort: DevicePort = {
+      ...port([]),
+      windowState: () => ({ ok: true, keyguardShowing: false, screenOn: true, detail: "ok" }),
+      agentAccessOpen: () => { screen = "consent"; if (leaseActive) pairing = true; return { ok: true, detail: "open" }; },
+      home: () => { screen = "home"; pairing = false; },
+      back: () => { screen = "home"; pairing = false; },
+      sleep: () => {},
+      tap: (_e, x, y) => {
+        if (x === 800 && y === 400) { leaseActive = true; pairing = true; }
+        else if (x === 200 && y === 400) { screen = "home"; pairing = false; }
+        else if (x === 400 && y === 400) { leaseActive = false; pairing = false; adbWifi = false; }
+      },
+      mdnsServices: () => [...(pairing ? [`adb-${SERIAL}-p _adb-tls-pairing._tcp. ${ip}:42002`] : [])],
+      agentAccessState: () => ({
+        ok: true, installed: true, hasAgentAccessActivity: true, hasLeaseOverlayService: true, hasLeaseReceiver: true,
+        settingsTileResolves: true, grantedPermissions: { POST_NOTIFICATIONS: true }, adbWifiEnabled: adbWifi,
+        developmentSettingsEnabled: true, leaseServiceRunning: leaseActive, leaseActive,
+        overlayState: leaseActive ? "shown" : "removed",
+        lastEndReason: leaseActive ? "none" : "esc-x2", consentVisible: screen === "consent", canDrawOverlays: true,
+        enrolledControllerCount: 1, escX2Armed: leaseActive, auditEntryCount: leaseActive ? 2 : 3,
+        lastAuditReceiptSha256: auditHash,
+        leaseNotificationPresent: leaseActive, mdnsConnectPresent: false, mdnsPairingPresent: pairing, detail: "ok",
+      }),
+      uiNodes: (): UiNode[] => screen === "home" ? [{ text: "Home", desc: "", x: 100, y: 100 }] : [
+        { text: "Agent access", desc: "", x: 100, y: 50 },
+        { text: leaseActive ? "On. Agents can pair with the code below.\nEnds in 30 min" : "On, with no time limit. Press Turn on to start a 30-minute session and show a pairing code.", desc: "", x: 100, y: 120 },
+        ...(leaseActive ? [{ text: "Pairing code", desc: "", x: 100, y: 180 }, { text: code, desc: "", x: 100, y: 240 }, { text: `Pairing address: ${ip}:42002\nadb pair ${ip}:42002 ${code}`, desc: "", x: 100, y: 320 }] : []),
+        { text: "Close", desc: "", x: 200, y: 400 },
+        { text: "Turn off and forget agents", desc: "", x: 400, y: 400 },
+        { text: "Turn on", desc: "", x: 800, y: 400 },
+      ],
+    };
+    const r = verifyAgentAccessLeaseWindow(armedPort, `${ip}:46395`, f, "lw-armed", { stopAfterVerify: true, settleMs: 0, pollMs: 0, polls: 3, stopPolls: 1 });
+    assert.equal(r.ok, true, r.summary);
+    const lb = r.evidence.layerB as {
+      escX2Assessment: string;
+      onHome: { escX2Armed: boolean; enrolledControllerCount: number; auditEntryCount: number; lastAuditReceiptSha256: string };
+    };
+    assert.equal(lb.escX2Assessment, "armed-via-agent-access-and-screen-navigation-service:FLAG_NOT_FOCUSABLE-preserved");
+    assert.equal(lb.onHome.escX2Armed, true);
+    assert.equal(lb.onHome.enrolledControllerCount, 1);
+    assert.equal(lb.onHome.auditEntryCount, 2);
+    assert.equal(lb.onHome.lastAuditReceiptSha256, auditHash);
+    const afterStop = (r.evidence.stop as { afterStop: { auditEntryCount: number; lastAuditReceiptSha256: string } }).afterStop;
+    assert.equal(afterStop.auditEntryCount, 3);
+    assert.equal(afterStop.lastAuditReceiptSha256, auditHash);
   }
 
   // Offline/empty post-stop probe ({ ok: false } or { ok: true, installed: false, adbWifiEnabled: "unknown" }) marks revoked & wifi-adb unavailable

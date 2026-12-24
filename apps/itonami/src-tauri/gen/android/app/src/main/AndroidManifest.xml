@@ -15,6 +15,10 @@
         <package android:name="network.awai.home"/>
         <package android:name="network.awai.gaka"/>
         <package android:name="network.awai.inference.broker"/>
+        <package android:name="network.awai.agentaccess"/>
+        <intent>
+            <action android:name="network.awai.agentaccess.action.ESC_X2_STOP"/>
+        </intent>
         <intent>
             <action android:name="network.awai.inference.broker.ACTION_BIND"/>
         </intent>

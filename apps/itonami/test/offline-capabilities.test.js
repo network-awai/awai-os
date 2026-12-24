@@ -246,3 +246,54 @@ test('AWAI-4683: Itonami Android packaging keeps uncompressed JNI and pinned ver
     }
   }
 });
+
+test('AWAI-4477: Itonami EscDoubleTapPolicy, package visibility, and key-filter capabilities', () => {
+  const androidMain = new URL('../src-tauri/gen/android/app/src/main/', import.meta.url);
+  const manifest = fs.readFileSync(new URL('AndroidManifest.xml', androidMain), 'utf8');
+  const a11yXml = fs.readFileSync(new URL('res/xml/screen_navigation.xml', androidMain), 'utf8');
+  assert.match(manifest, /<package\s+android:name="network\.awai\.agentaccess"\s*\/>/);
+  assert.match(manifest, /network\.awai\.agentaccess\.action\.ESC_X2_STOP/);
+  assert.match(a11yXml, /flagRequestFilterKeyEvents/);
+  assert.match(a11yXml, /android:canRequestFilterKeyEvents="true"/);
+
+  const policyJava = fileURLToPath(new URL('java/network/itonami/app/EscDoubleTapPolicy.java', androidMain));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'itonami-esc-policy-'));
+  try {
+    const testSrc = path.join(tmp, 'EscDoubleTapPolicyJvmTest.java');
+    fs.writeFileSync(
+      testSrc,
+      [
+        'package network.itonami.app;',
+        'public class EscDoubleTapPolicyJvmTest {',
+        '  private static void eq(boolean actual, boolean expected, String msg) {',
+        '    if (actual != expected) throw new AssertionError(msg + ": expected=" + expected + " actual=" + actual);',
+        '  }',
+        '  public static void main(String[] args) {',
+        '    EscDoubleTapPolicy p = new EscDoubleTapPolicy();',
+        '    eq(p.onKeyEvent(0, 111, 0, 1000L), false, "single Esc");',
+        '    eq(p.onKeyEvent(1, 111, 0, 1050L), false, "ACTION_UP ignored");',
+        '    eq(p.onKeyEvent(0, 111, 1, 1100L), false, "auto-repeat ignored");',
+        '    eq(p.onKeyEvent(0, 111, 0, 1600L), true, "exact 600ms boundary triggers");',
+        '    eq(p.onKeyEvent(0, 111, 0, 1700L), false, "resets after trigger");',
+        '    eq(p.onKeyEvent(0, 111, 0, 2301L), false, "601ms outside window does not trigger");',
+        '    eq(p.onKeyEvent(0, 111, 0, 2600L), true, "fresh window triggers");',
+        '    eq(p.onKeyEvent(0, 111, 0, 3000L), false, "first tap");',
+        '    eq(p.onKeyEvent(0, 4, 0, 3100L), false, "intervening key resets");',
+        '    eq(p.onKeyEvent(0, 111, 0, 3200L), false, "waits for new pair");',
+        '    p.reset();',
+        '    eq(p.onKeyEvent(0, 111, 0, 3300L), false, "reset clears pending");',
+        '    eq(p.onKeyEvent(0, 111, 0, 3200L), false, "non-monotonic does not trigger");',
+        '    eq(p.onKeyEvent(0, 111, 0, 3500L), true, "monotonic second tap triggers");',
+        '    System.out.println("ESC_POLICY_JVM_OK");',
+        '  }',
+        '}',
+      ].join('\n'),
+      'utf8',
+    );
+    execFileSync('javac', ['--release', '8', '-encoding', 'UTF-8', '-d', tmp, policyJava, testSrc], {encoding: 'utf8'});
+    const out = execFileSync('java', ['-cp', tmp, 'network.itonami.app.EscDoubleTapPolicyJvmTest'], {encoding: 'utf8'});
+    assert.match(out, /ESC_POLICY_JVM_OK/);
+  } finally {
+    fs.rmSync(tmp, {recursive: true, force: true});
+  }
+});

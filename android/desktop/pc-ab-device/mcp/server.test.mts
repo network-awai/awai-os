@@ -109,7 +109,11 @@ function makeFakeDeps(writer: { journal: Journal; mirror: () => Promise<void> })
     run: (step: { args: string[] }) => ({
       ok: true,
       status: 0,
-      stdout: step.args.join(" ").includes("SYSTEM_ALERT_WINDOW") ? "SYSTEM_ALERT_WINDOW: allow\n" : "ok\n",
+      stdout: step.args.join(" ").includes("pm path network.awai.agentaccess")
+        ? "package:/system/system_ext/priv-app/AwaiAgentAccess/AwaiAgentAccess.apk\n"
+        : step.args.join(" ").includes("SYSTEM_ALERT_WINDOW")
+          ? "SYSTEM_ALERT_WINDOW: allow\n"
+          : "ok\n",
       stderr: "",
     }),
     sha256File: () => undefined,

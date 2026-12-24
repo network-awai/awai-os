@@ -392,6 +392,7 @@ test("AWAI-4581: grant-agent-access-overlay, migrate-home-role, and assessHomeRo
   const calls: Step[] = [];
   const port = fakePort(calls, (s) => {
     const a = s.args.join(" ");
+    if (a.includes("pm path network.awai.agentaccess")) return "package:/system/system_ext/priv-app/AwaiAgentAccess/AwaiAgentAccess.apk\n";
     if (a.includes("appops get network.awai.agentaccess SYSTEM_ALERT_WINDOW")) return "SYSTEM_ALERT_WINDOW: allow\n";
     if (a.includes("pm path network.awai.home")) return "package:/product/app/AwaiHome/AwaiHome.apk\n";
     if (a.includes("role get-role-holders")) return "network.awai.home\n";
@@ -404,6 +405,20 @@ test("AWAI-4581: grant-agent-access-overlay, migrate-home-role, and assessHomeRo
   const gEx = await execute(ctx, "overlay-1", gVal.receipt, "agent:awai-4581");
   assert.equal(gEx.state, "done", gEx.summary);
   assert.ok(calls.some((c) => c.args.join(" ").includes("appops set network.awai.agentaccess SYSTEM_ALERT_WINDOW allow")));
+
+  // Fail closed: refuse appops grant if network.awai.agentaccess is not in system_ext/priv-app/AwaiAgentAccess/.
+  const badCalls: Step[] = [];
+  const badPort = fakePort(badCalls, (s) => {
+    const a = s.args.join(" ");
+    if (a.includes("pm path network.awai.agentaccess")) return "package:/data/app/fake/base.apk\n";
+    return "ok\n";
+  });
+  const badCtx = { writer: w, port: badPort, now: () => at(0) };
+  const badVal = await validate(badCtx, "grant-agent-access-overlay", ENDPOINT, DEVICE, {}, { runId: "overlay-bad" });
+  assert.equal(badVal.decision, "allow-validate-only", badVal.reasons.join(","));
+  const badEx = await execute(badCtx, "overlay-bad", badVal.receipt, "agent:awai-4477");
+  assert.equal(badEx.state, "failed");
+  assert.equal(badCalls.some((c) => c.args.join(" ").includes("appops set")), false);
 
   const mVal = await validate(ctx, "migrate-home-role", ENDPOINT, DEVICE, {}, { runId: "home-mig-1" });
   assert.equal(mVal.decision, "allow-validate-only", mVal.reasons.join(","));

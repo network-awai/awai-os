@@ -7,7 +7,10 @@ Usage: apply-agent-access.py [--check] <source tree root>
   - copies agent-access/ to packages/apps/AwaiAgentAccess (refuses if a
     different copy is there);
   - applies patches/frameworks-base-adb-ethernet.patch to frameworks/base
-    (wireless debugging on an Ethernet-only unit).
+    (wireless debugging on an Ethernet-only unit);
+  - applies patches/frameworks-base-agent-access-overlay.patch to frameworks/base
+    (promotes OP_SYSTEM_ALERT_WINDOW MODE_DEFAULT -> MODE_ALLOWED solely for
+    privileged system_ext network.awai.agentaccess, respecting user revocation).
 
 The product still has to list AwaiAgentAccess in PRODUCT_PACKAGES. For an RC
 staged from target files, the APK and its allowlist are added like the standard

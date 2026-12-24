@@ -73,8 +73,13 @@ node android/desktop/pc-ab-device/osdk/device-procedures.mts function agent-acce
 
 Lease state is kept in device-protected preferences: the end time, a flag, the boot count and the last
 end reason. `default-permissions_network.awai.agentaccess.xml` pre-grants `POST_NOTIFICATIONS` at first
-boot. The overlay app-op is **not** granted by any file here; without it, the notification is the
-indicator. Cuttlefish evidence: `docs/evidence/awai-4477-manimani-live-android-20261218/`.
+boot. `SYSTEM_ALERT_WINDOW` is a special app-op (not grantable via `default-permissions/*.xml`); on
+shipping images `../patches/frameworks-base-agent-access-overlay.patch` promotes `OP_SYSTEM_ALERT_WINDOW`
+from `MODE_DEFAULT` to `MODE_ALLOWED` solely for privileged `system_ext` `network.awai.agentaccess`
+(respecting explicit user revocation), and OSDK `grant-agent-access-overlay` provides the explicit
+`VALIDATE_ONLY` -> `VALIDATE_AND_EXECUTE` fallback after verifying the `system_ext/priv-app/AwaiAgentAccess/`
+path. Without it, the notification is the indicator. Cuttlefish evidence:
+`docs/evidence/awai-4477-manimani-live-android-20261218/`.
 
 ## Ethernet
 
@@ -135,4 +140,8 @@ For an RC staged from target files, the steps are:
 - **Dual-tier controller separation (`dango/caveat-wire-v1`)**: `EnrolledControllerPolicy.java` separates owner-enrolled controller fingerprints (revoked only by explicit `forget-enrolled-controller` / `Forget enrolled controllers`) from 30-minute ephemeral `AgentLease` keys. Ephemeral Stop / `Esc ×2` / expiry / reboot unpairs only non-enrolled keys when a valid enrolled controller remains paired, and fails closed to `clearDebuggingKeys()` + `adb_wifi_enabled=0` when zero valid enrolled controllers remain.
 - **Layer B overlay app-op & `Esc ×2` safe stop (`item:1317`)**: `patches/frameworks-base-agent-access-overlay.patch` (`AdbService.java`) promotes `OP_SYSTEM_ALERT_WINDOW` from `MODE_DEFAULT` to `MODE_ALLOWED` only for privileged `system_ext` `network.awai.agentaccess` (respecting user revocation; `privapp_allowlist_network.awai.agentaccess.xml` remains unchanged with 0 violations). `LeaseOverlayService` keeps `FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCH_MODAL`; `EscDoubleTapDetector.java` handles `Esc ×2` inside `AgentAccessActivity` and globally via `network.itonami.app/.ScreenNavigationService` (`capabilities=137`) → stop-only `EscStopReceiver`, recording a bounded SHA-256 hash-chained `LeaseAuditLedger.java` entry (ADR-0093 redacted).
 - **MCP server & Agent Plugin (`AWAI-4143`)**: see `../mcp/README.md` (`android/desktop/pc-ab-device/mcp/`).
-- **Future RC `146+` staging**: include `AwaiAgentAccess` v3 + both `frameworks/base` patches (`apply-source-patches --param profile=agent-access`), `network.itonami.app` built with `capabilities=137` (`android/desktop/mainline-standard-apps/stage-standard-apps.py` `"itonami"` / `stage-target-files`), and verify upgraded `android.app.role.HOME` via `device-procedures.mts function home-role` / `migrate-home-role`. TCP `5555` stays strictly closed on `user/release-keys` (`AWAI-3682`).
+- **Future RC `146+` staging**: include `AwaiAgentAccess` v4 (`1.3`) + both `frameworks/base` patches (`apply-source-patches --param profile=agent-access`), `network.itonami.app` built with `capabilities=137` (`android/desktop/mainline-standard-apps/stage-standard-apps.py` `"itonami"` / `stage-target-files`), and verify upgraded `android.app.role.HOME` via `device-procedures.mts function home-role` / `migrate-home-role`. TCP `5555` stays strictly closed on `user/release-keys` (`AWAI-3682`).
+- **Software-gap hardening (`AWAI-4477` / Bot item `1317`, v4 / `versionName 1.3`)**:
+  - `LeaseOverlayService.update()` dynamically re-checks `Settings.canDrawOverlays(this)` on ticks (attaching if newly allowed, detaching if revoked mid-lease) and checks `!leaseActive` before `isEscStop` so expired leases are never misattributed to `esc-x2`.
+  - `EscStopPolicy.java` verifies broadcast sender identity (`getSentFromPackage()` / `getSentFromUid()`: `network.itonami.app`, self, root, system, or shell only; fail-closed against arbitrary third-party callers) and resets stale pending Esc taps whenever no lease is active.
+  - `apps/itonami/src-tauri/gen/android/app/src/main/AndroidManifest.xml` declares `<queries>` visibility for `network.awai.agentaccess` and `ESC_X2_STOP`, and `ScreenNavigationService.kt` dispatches an explicit component broadcast with `BroadcastOptions.makeBasic().setShareIdentityEnabled(true)`.
