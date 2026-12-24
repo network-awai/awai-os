@@ -1,5 +1,8 @@
 # Itonami GMS: shared Store and cross-platform services
 
+> **Replaced (2026-12-25).** The owner chose Awai Services on 2026-12-07. What each point of this plan became is listed in
+> [the Awai Services design](awai-services-design-20261224.md#前の計画itonami-gmsawai-2975との対応). This page is kept as a record.
+
 2026-11-16 · [AWAI-2975](https://linear.app/kotobalabs/issue/AWAI-2975)
 
 Owner direction: build **Itonami Store as the Android/NixOS common foundation**, while improving Google Play-distributed app runtime compatibility in parallel. Optional Google Play Store client/account/purchased-app support is a later, separately qualified track.
