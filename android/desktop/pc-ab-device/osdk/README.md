@@ -514,6 +514,9 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
 - **CI images and kept files (AWAI-3834).** `awai-ci-android` builds debug APKs. It holds the Android SDK, the NDK,
   JDK 21 and Rust, and no signing key. A job may name `artifacts`: when every step passed, `gad` keeps each file under
   `/home/gad/awai-ci-artifacts/<sha256>/`, reads it back, and the receipt and the commit status carry its SHA-256.
+- **Source (AWAI-4687).** The commit of a private repository goes to gad by git while the run waits for its turn
+  (`awai-repo-ci-source.mts`): 21mbp fetches it from GitHub and pushes it to a bare repository on gad, which sends only
+  what gad does not have yet. When that fails, the full archive is streamed as before. gad has no GitHub credential.
 - **Dead runs (AWAI-4687).** Before admission, the first waiting run sweeps gad (`awai-repo-ci-gad.mts`; alone:
   `node awai-repo-ci.mts sweep`). It removes an `rci-*` folder and its `.store` in `/dev/shm/awai-pr-ci` only when the
   run has no container, no process uses the folder and nothing in it was written for 60 minutes. It also removes an

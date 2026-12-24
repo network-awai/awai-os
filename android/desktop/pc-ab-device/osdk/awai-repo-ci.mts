@@ -51,6 +51,7 @@ import {
   type PrRef,
 } from "./awai-pr-ci.mts";
 import { JOB_MEMORY_MIB, MIN_JOB_MEMORY_MIB, type CiRequest, type QueueGate } from "./awai-repo-ci-gad.mts";
+import { gadSource, placesOf, sendCommit, unpackCommand } from "./awai-repo-ci-source.mts";
 import { evaluateCiExecutionPlane } from "./pipeline-functions.mts";
 
 export const AWAI_REPO_CI_SCHEMA = "awai-repo-ci.v1" as const;
@@ -572,11 +573,13 @@ export async function runRepoCi(target: Target, opts: RunOptions): Promise<Recor
   const imageOk = gad(`docker image inspect ${q(v.spec.image)} >/dev/null 2>&1`, undefined, 30_000).status === 0;
   if (!imageOk) return { ok: false, phase: "VALIDATE_AND_EXECUTE", code: "IMAGE_NOT_PROVISIONED", image: v.spec.image };
 
-  const results: Array<Record<string, unknown>> = [];
   const isPublic = (sh("gh", ["api", `repos/${target.ref.slug}`, "-q", ".private"], { timeoutMs: 30_000 }).stdout.toString("utf8").trim()) === "false";
+  const results: Array<Record<string, unknown>> = [];
   for (const job of jobs) {
     // room for the longest name of a phase, so a container's name always starts with its run's
     const runId = `rci-${target.sha.slice(0, 12)}-${job.id.slice(0, 24)}-${Date.now().toString(36)}`;
+    // A private repository is sent while the run waits, so its slot is not spent on the upload.
+    const sending = isPublic ? null : sendCommit(target.sha, placesOf(target.ref.slug)).catch((e: Error) => e);
     const got = await takeLease({ runId, repo: target.ref.slug, sha: target.sha, job: job.id, memoryMiB: job.memoryMiB ?? JOB_MEMORY_MIB }, opts.waitMs ?? DEFAULT_WAIT_MS);
     if (!("lease" in got)) return refusal(got.refused, { ok: false, code: got.error ? "QUEUE_UNREACHABLE" : "WAIT_TIMEOUT", ...(got.error ? { error: got.error } : {}) });
     const { lease } = got;
@@ -589,6 +592,7 @@ export async function runRepoCi(target: Target, opts: RunOptions): Promise<Recor
     let error: string | undefined;
     let failedTail: string | null = null;
     let tmp: string | null = null;
+    let sent: string | Error | null = null;
     try {
       // Stage as a local git repository (single snapshot commit of the evaluated tree) so steps that
       // inspect git metadata work; runner scratch (.awai-ci/) is excluded from the work tree status.
@@ -601,7 +605,11 @@ export async function runRepoCi(target: Target, opts: RunOptions): Promise<Recor
         const t = 900_000;
         const up = gad(`${publicStageFetch(target.ref.slug, target.sha, workDir, t / 1000)} && ${snapshot}`, undefined, t + 60_000);
         if (up.status !== 0) throw new Error(`stage on gad failed: ${up.stderr.trim().slice(-400)}`);
+      } else if (!((sent = await sending) instanceof Error)) {
+        const up = gad(`mkdir -p ${q(workDir)} ${q(repoCiStoreDir(workDir))} && ${unpackCommand(gadSource(target.ref.slug), target.sha, workDir)} && ${snapshot}`, undefined, 300_000);
+        if (up.status !== 0) throw new Error(`unpacking on gad failed: ${up.stderr.trim().slice(-400)}`);
       } else {
+        console.error(`the commit was not sent by git (${sent.message}); its archive is sent instead`);
         // a private one: streamed from 21mbp through a temporary file (no in-memory bound on its size)
         tmp = mkdtempSync(join(tmpdir(), "awai-repo-ci-"));
         const file = join(tmp, "src.tgz");
