@@ -34,7 +34,7 @@
     },
     {
       "path": "android/online-csp.mts",
-      "line": 100,
+      "line": 102,
       "rule": "comment-mention",
       "names": "android/build.py"
     },
