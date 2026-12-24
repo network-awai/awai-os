@@ -11,7 +11,7 @@ import { osOperations, phoneOperations } from "../src/runtime.js";
 //   `note` and a `confirmCondition`.
 // - countryStatus "confirmed" requires a two-letter code AND an entry on the CONFIRMED
 //   allowlist below (the one place confirmed ops are named, each with a one-line WHY).
-// - Legacy disclosures without countryStatus (pre-AWAI-3883 precedents, e.g. compute)
+// - Legacy disclosures without countryStatus (pre-AWAI-3883 precedents)
 //   are allowed only on the allowlist; any other concrete country without a status fails.
 // Scope: shell operations (osOperations incl. support/compute desks, phoneOperations).
 // Home identity operations live in android/client/identity-entry.js and are covered by
@@ -20,12 +20,6 @@ import { osOperations, phoneOperations } from "../src/runtime.js";
 const CONFIRMED = new Map([
   // WHY: Legal confirmed JP 2026-11-23 — e-Gov law API transferred 2021-09-01 from MIC administrative management bureau to the Digital Agency.
   ['["awai-egov","e-gov-law-api","statute.read"]', "Legal confirmed JP (Digital Agency, 2021-09-01 transfer)"],
-  // WHY: Organizer named shell awai-compute (Awai Network LLC/JP devnet desk) as the individually-confirmed example in the AWAI-3883 guard instruction.
-  ['["awai-compute","awai-compute-devnet-desk","compute.prepare"]', "Organizer: awai-compute Awai Network LLC/JP is the confirmed example"],
-  // WHY: Organizer named shell awai-compute (Awai Network LLC/JP devnet desk) as the individually-confirmed example in the AWAI-3883 guard instruction.
-  ['["awai-compute","awai-compute-devnet-desk","compute.run"]', "Organizer: awai-compute Awai Network LLC/JP is the confirmed example"],
-  // WHY: Organizer named shell awai-compute (Awai Network LLC/JP devnet desk) as the individually-confirmed example in the AWAI-3883 guard instruction.
-  ['["awai-compute","awai-compute-devnet-desk","compute.receipt.read"]', "Organizer: awai-compute Awai Network LLC/JP is the confirmed example"],
 ]);
 
 const selector = (o) => JSON.stringify([o.capability, o.service, o.operation]);
@@ -74,4 +68,10 @@ test("every disclosure country is null+pending, or allowlisted-confirmed; pendin
   for (const sel of CONFIRMED.keys()) {
     assert.ok(seen.has(sel), `allowlist entry names no operation: ${sel}`);
   }
+});
+
+test("the operator's country is never described as Japan (Delaware LLC, https://awai.network/network/)", () => {
+  const wrong = allOps().filter((op) => op.disclosure?.recipient?.startsWith("Awai Network LLC")
+    && (op.disclosure.country === "JP" || /日本|Japan/.test(op.disclosure.note ?? "")));
+  assert.deepEqual(wrong.map(selector), []);
 });

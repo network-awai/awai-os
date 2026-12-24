@@ -19,8 +19,13 @@ const operation = (name, categories, route) => ({
   "data-categories": categories, endpoint: { origin: null, routes: [route] },
   scope: "lan",
   disclosure: {
+    // AWAI-3883: the operator is a Delaware LLC (https://awai.network/network/, file 10704996), so
+    // "JP" was wrong. No code is written until the foreign-information page exists.
     recipient: "Awai Network LLC（devnet desk）",
-    country: "JP",
+    country: null,
+    countryStatus: "pending",
+    note: "登記国: 米国（デラウェア州）。外国にある送り先の説明ページは準備中",
+    confirmCondition: "外国にある送り先の説明ページの公開（法務）",
     data: ["計算の注文", "署名", "公開鍵"],
     "special-care": false,
     purpose: "devnet 計算の注文と領収書の取得",

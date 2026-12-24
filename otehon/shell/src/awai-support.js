@@ -24,8 +24,8 @@ const SUPPORT_DISCLOSURE = {
   countryStatus: "pending",
   "special-care": false,
   frequency: "one-time",
-  note: "登記国 未確認（暫定: 日本）",
-  confirmCondition: "登記国の確認（法務・税務）",
+  note: "登記国: 米国（デラウェア州）。外国にある送り先の説明ページは準備中",
+  confirmCondition: "外国にある送り先の説明ページの公開（法務）",
 };
 const operation = (name, categories, route) => ({
   capability: CAPABILITY, service: SERVICE, operation: name, consent: "each-operation",

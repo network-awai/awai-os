@@ -1184,7 +1184,7 @@ test("staged user Job requires the product integration, verifies APKs, and build
       const work = mkdtempSync(join(tmpdir(), "g2staged-"));
       const src = join(work, "src");
       mkdirSync(join(src, "build"), { recursive: true });
-      for (const project of ["device/virt/virtio-common", "device/virt/virt-common", "vendor/lineage", "packages/apps/Launcher3"]) {
+      for (const project of ["device/virt/virtio-common", "device/virt/virt-common", "vendor/lineage", "packages/apps/Launcher3", "packages/apps/DocumentsUI"]) {
         mkdirSync(join(src, project), { recursive: true });
       }
       writeFileSync(join(src, "device/virt/virtio-common/device-common.mk"), preimage);

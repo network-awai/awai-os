@@ -1051,3 +1051,5 @@ Object.prototype.objectStoreNames;
 Object.prototype.rev;
 Object.prototype.subject;
 Object.prototype.updatedAt;
+Object.prototype.content;
+Object.prototype.orca;
