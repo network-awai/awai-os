@@ -136,6 +136,8 @@ class StageBuildCandidateTest(unittest.TestCase):
             self.assertIn('name="config_primaryCredentialProviderService"', cfg)
             self.assertIn("network.awai.kagitaba/.KagitabaCredentialProviderService", cfg)
             self.assertIn('name="default_browser"', cfg)
+            # AWAI-168: without this line Windows key + Alt + T and both volume keys start no screen reader.
+            self.assertIn('name="config_defaultAccessibilityService" translatable="false">com.android.talkback/com.google.android.marvin.talkback.TalkBackService<', cfg)
             self.assertIn("network.awai.burauza", cfg)
 
     def test_both_candidates_exclude_audiofx_before_lineage_inherit(self):
