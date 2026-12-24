@@ -5,11 +5,13 @@
  *   node android/next-catalog.mts --base store/distribution/<previous>/catalog-revN-raw.json --revision N+1 \
  *        --out store/distribution/<new directory> --apk network.awai.yotei=FILE [--apk ID=FILE ...]
  *   node android/next-catalog.mts pins --dir store/distribution/<new directory> --commit SHA
+ *   node android/next-catalog.mts expiry
  *
  * The first form writes catalog-revN-raw.json and the APKs under their catalog names. An app that the previous catalog
  * does not list is refused: installed Stores reject a whole catalog that names an app they do not know (Catalog.java).
  * Every new APK must have the entry's package, a higher versionCode, the same signer, code for arm64-v8a and x86_64, and
  * must not be debuggable. The second form rewrites android/online-pins.dev.json for the commit that holds the directory.
+ * The third prints the days left on what store/latest publishes and fails when something has to be renewed.
  * Nothing is signed or published here. Run it, and the signing that follows, through sign-publish.mts: the specs
  * store.next-catalog, store.catalog-envelope, store.next-pins and store.latest-pointer.
  */
@@ -28,6 +30,7 @@ export interface Pins { revision: string; catalog: { url: string; sha256: string
 
 const ROOT = resolve(import.meta.dirname, "..");
 const LIFETIME_DAYS = 30;
+const KEYS_EXPIRE = /^expires (\d+)$/m;
 export const ABIS = ["arm64-v8a", "x86_64"] as const;
 const sha256 = (b: Uint8Array): string => createHash("sha256").update(b).digest("hex");
 const apkOf = (e: Entry): Artifact => {
@@ -71,6 +74,13 @@ export function nextPins(old: Pins, catalog: Catalog, envelope: Uint8Array, dir:
   return { revision: commit, catalog: { url: at("catalog-envelope.json"), sha256: sha256(envelope), maxBytes: envelope.length }, apks };
 }
 
+/** Days left on the published key list, catalog and pointer, and which of them has to be renewed now (store/keys/README.md). */
+export function expiry(ends: { keys: number; catalog: number; pointer: number }, now: number): { days: Record<string, number>; renew: string[] } {
+  const limit = { keys: 30, catalog: 7, pointer: 7 } as const;
+  const days = Object.fromEntries(Object.entries(ends).map(([k, at]) => [k, Math.floor((at - now) / 86_400)]));
+  return { days, renew: (Object.keys(limit) as (keyof typeof limit)[]).filter((k) => !(days[k]! >= limit[k])) };
+}
+
 export function apkFacts(file: string): ApkFacts {
   const dir = join(process.env.ANDROID_HOME ?? join(homedir(), "Library/Android/sdk"), "build-tools");
   const tools = join(dir, readdirSync(dir).filter((n) => /^\d+\.\d+\.\d+$/.test(n)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1)!);
@@ -97,6 +107,16 @@ function main(): void {
     const pins = nextPins(JSON.parse(readFileSync(path, "utf8")), JSON.parse(text), envelope, rel, v.commit ?? "", files);
     writeFileSync(path, JSON.stringify(pins, null, 2) + "\n");
     console.log(JSON.stringify({ pins: relative(ROOT, path), apps: Object.keys(pins.apks).length, commit: v.commit }));
+    return;
+  }
+  if (positionals[0] === "expiry") {
+    const raw = (f: string): string => JSON.parse(readFileSync(join(ROOT, f), "utf8")).raw;
+    const pointer = JSON.parse(raw("store/latest/pointer-envelope.json")), at = /\/[0-9a-f]{40}\/(store\/distribution\/[a-z0-9-]+\/catalog-envelope\.json)$/.exec(pointer.pins.catalog.url);
+    const keys = KEYS_EXPIRE.exec(raw("store/latest/keys-envelope.json"));
+    if (!at || !keys) throw new Error("store/latest is not readable");
+    const r = expiry({ keys: Number(keys[1]), catalog: JSON.parse(raw(at[1]!)).expiresAt, pointer: pointer.expiresAt }, Math.floor(Date.now() / 1000));
+    console.log(JSON.stringify(r));
+    process.exitCode = r.renew.length ? 1 : 0;
     return;
   }
   if (!v.base || !v.out || !v.revision) throw new Error("--base, --revision, --out and --apk are required");

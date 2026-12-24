@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { nextCatalog, nextPins, type ApkFacts, type Catalog, type Pins } from "../next-catalog.mts";
+import { expiry, nextCatalog, nextPins, type ApkFacts, type Catalog, type Pins } from "../next-catalog.mts";
 
 const h = (c: string): string => c.repeat(64);
 const entry = (id: string, versionCode: number) => ({ id, name: id, versionCode, versionName: "0.1.0", artifacts: [
@@ -37,4 +37,11 @@ test("pins: every file is read from the one new commit, with the digest it had",
   assert.equal(p.apks["network.awai.two"]!.url, `https://raw.githubusercontent.com/network-awai/awai-os/${commit}/store/distribution/old/network.awai.two.apk`);
   assert.deepEqual([p.apks["network.awai.one"]!.sha256, p.apks["network.awai.two"]!.sha256, p.catalog.maxBytes], [h("c"), h("a"), 2]);
   assert.throws(() => nextPins(old, make(), envelope, "store/distribution/new", commit, new Set()), /neither in/);
+});
+
+test("expiry: names what has to be renewed; a missing date counts as due", () => {
+  const day = 86_400, all = { keys: 172 * day, catalog: 30 * day, pointer: 30 * day };
+  assert.deepEqual(expiry(all, 0), { days: { keys: 172, catalog: 30, pointer: 30 }, renew: [] });
+  assert.deepEqual(expiry({ ...all, keys: 29 * day, pointer: 6 * day }, 0).renew, ["keys", "pointer"]);
+  assert.deepEqual(expiry({ ...all, catalog: Number.NaN }, 0).renew, ["catalog"]);
 });
