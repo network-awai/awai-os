@@ -230,3 +230,27 @@ test("zones follow apex#458: kind first, then the folder layout; anything else i
     ["task-worktree", "workspace", "canonical-checkout", "evidence", "build-output", "vm-build-image", "agent-state", "misplaced"]);
   assert.deepEqual(["remove", "ship", "keep"].map((a) => inventoryDecision(a as any)), ["release", "ship", "keep"]);
 });
+
+test("build output inside a task folder is found by its tool's marker, whatever its name, and judged by the same idle limits", () => {
+  const t = mkdtempSync(join(tmpdir(), "builds-")), old = new Date(Date.now() - 20 * 86400e3);
+  try {
+    const mk = (d: string, f: string) => { mkdirSync(join(t, d), { recursive: true }); writeFileSync(join(t, d, f), "x"); };
+    mk("task/out_vm/soong", "x"); mk("task/out_vm", ".module_paths"); mk("task/ct", ".rustc_info.json"); mk("task/sd/build-android", "CMakeCache.txt"); mk("task/app/node_modules", ".modules.yaml");
+    mk("task/insrc", "CMakeCache.txt"); mk("task/insrc", "CMakeLists.txt"); mk("task/repo", ".rustc_info.json"); mkdirSync(join(t, "task/repo/.git")); mk("task/.agent-output/run", ".rustc_info.json"); mk("task/soongless", ".module_paths");
+    execFileSync("find", [t, "-exec", "touch", "-t", "202001010000", "{}", "+"]);
+    mk("task/ct", "fresh");
+    const p = parseProbe("gad", execFileSync("sh", ["-s", "--", `b|${t}/*`], { input: PROBE_SCRIPT, encoding: "utf8" }));
+    assert.deepEqual(p.builds!.map((b) => [b.path.slice(t.length), b.marker]).sort(), [["/task/app/node_modules", "node-modules"], ["/task/ct", "cargo"], ["/task/out_vm", "soong"], ["/task/sd/build-android", "cmake"]]);
+    const age = (n: string) => (Date.now() / 1000 - p.builds!.find((b) => b.path.endsWith(n))!.mtime) / 3600;
+    assert.ok(age("ct") < 1 && age("out_vm") > 1000, "the newest entry sets the age");
+  } finally { rmSync(t, { recursive: true, force: true }); }
+  const now = old.getTime() + 20 * 86400e3, sec = (h: number) => Math.round(now / 1000 - h * 3600), task = "/home/gad/github/workspaces/claude/done";
+  const see = (cwds: string[], hours: number, extra: string[] = []) => consumersOf("gad", parseProbe("gad", ["#vol\t957000000\t37000000\t/", `${60 << 20}\t${sec(500)}\t${task}`, `#build\t${40 << 20}\t${sec(hours)}\tsoong\t${task}/out_vm`, ...extra, ...cwds.map((c) => `#cwd\t${c}`)].join("\n")), now);
+  const out = (cs: Consumer[]) => cs.find((c) => c.path.endsWith("out_vm"))!;
+  assert.deepEqual([decide(out(see([], 480)), 36).rule, decide(out(see([], 480)), 36).action], ["regenerable-high", "remove"]);
+  assert.equal(decide(out(see([], 13 * 24)), 36).rule, "recent", "14 days for costly output, as before");
+  assert.equal(decide(out(see([`${task}/kit`], 480)), 36).rule, "live", "a process anywhere in the task folder keeps it");
+  assert.equal(see([], 480).find((c) => c.path === task)!.bytes, 20 * G, "the task folder counts without it");
+  assert.equal(decide({ ...out(see([], 480)), marker: undefined }, 36).rule, "no-rule", "without a marker the name decides, as before");
+  assert.equal(decide(consumersOf("gad", parseProbe("gad", `#vol\t957000000\t37000000\t/\n#build\t100\t${sec(480)}\tcargo\t/home/gad/models/x`), now)[0], 36).rule, "protected");
+});
