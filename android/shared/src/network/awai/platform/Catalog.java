@@ -39,7 +39,7 @@ public final class Catalog {
     }
 
     Catalog(Context context, boolean readOnly) throws Exception {
-        byte[] bytes = Integrity.read(context.getAssets().open("catalog.json"), 131072);
+        byte[] bytes = Integrity.read(context.getAssets().open("catalog.json"), OnlinePins.MAX_CATALOG_BYTES);
         byte[] sig = Integrity.read(context.getAssets().open("catalog.sig"), 4096);
         KeyList keys = readOnly ? StoreTrust.inspect(context) : StoreTrust.load(context);
         long now = System.currentTimeMillis() / 1000;
@@ -133,7 +133,7 @@ public final class Catalog {
             throw new SecurityException("fdroid-configuration");
         byte[] bytes = raw.getBytes(StandardCharsets.UTF_8);
         byte[] signature = android.util.Base64.decode(encodedSignature, android.util.Base64.DEFAULT);
-        if (bytes.length == 0 || bytes.length > 131072 || signature.length == 0 || signature.length > 4096)
+        if (bytes.length == 0 || bytes.length > OnlinePins.MAX_CATALOG_BYTES || signature.length == 0 || signature.length > 4096)
             throw new SecurityException("fdroid-catalog-size");
         KeyList keys = StoreTrust.load(context);
         long now = System.currentTimeMillis() / 1000;
@@ -159,7 +159,7 @@ public final class Catalog {
                 || !seen.contains("network.itonami.dougaka")
                 || (!seen.contains("network.awai.drive") && !seen.contains("network.awai.hozon")))
             throw new SecurityException("fdroid-catalog-apps");
-        JSONObject bundled = verifyBundledFloor(Integrity.read(context.getAssets().open("catalog.json"), 131072),
+        JSONObject bundled = verifyBundledFloor(Integrity.read(context.getAssets().open("catalog.json"), OnlinePins.MAX_CATALOG_BYTES),
                 Integrity.read(context.getAssets().open("catalog.sig"), 4096), keys);
         android.content.SharedPreferences saved = context.getSharedPreferences("online", 0);
         long revision = catalog.getLong("revision");
@@ -198,7 +198,7 @@ public final class Catalog {
 
     /** Authenticated revision floor from bundled catalog + saved online history, safe past bundled expiry (AWAI-4412). */
     public static long revisionFloor(Context context, boolean readOnly) throws Exception {
-        byte[] bytes = Integrity.read(context.getAssets().open("catalog.json"), 131072);
+        byte[] bytes = Integrity.read(context.getAssets().open("catalog.json"), OnlinePins.MAX_CATALOG_BYTES);
         byte[] sig = Integrity.read(context.getAssets().open("catalog.sig"), 4096);
         KeyList keys = readOnly ? StoreTrust.inspect(context) : StoreTrust.load(context);
         JSONObject bundledFloor = verifyBundledFloor(bytes, sig, keys);
@@ -275,7 +275,7 @@ public final class Catalog {
     public static JSONObject verifyInstallerUpdate(byte[] bytes, byte[] signature, KeyList keys, long now,
                                                     long revisionFloor, String packageName, long versionCode,
                                                     long apkBytes, String digest, String signer) throws Exception {
-        if (bytes.length == 0 || bytes.length > 131072 || signature.length == 0 || signature.length > 4096)
+        if (bytes.length == 0 || bytes.length > OnlinePins.MAX_CATALOG_BYTES || signature.length == 0 || signature.length > 4096)
             throw new SecurityException("installer-catalog-size");
         if (keys.expiresAt <= now) throw new SecurityException("keys-expired");
         JSONObject catalog = verifyMetadata(bytes, signature, keys, now, true);
