@@ -258,18 +258,29 @@ written, the EFI prints `AWAI_EFI_TPM2_COMMISSION_RECORD=FAILED` and still boots
 replacement on a commissioned unit now needs a service build: a reviewed qualification with `allowRecommission`. Do not
 ship such a build: it removes this protection from any unit it starts.
 
-### A unit that does not start because of a recovery request
+### A recovery request does not stop the start (AWAI-4308)
 
-GBL refuses a recovery boot on this product (`SecurityViolation`). Android writes `boot-recovery` to `misc`, for
-example for "Erase all data", and nothing on the unit clears it, so a left-over request stops every later start, also
-one left there before an EFI update. This was seen in the VM check with the earlier GBL, which restarted in a loop;
-with this source the EFI returns to firmware instead (not yet tested).
+This product has no recovery image: `vendor_boot` carries one platform ramdisk and `boot` the generic one. Android still
+writes `boot-recovery` to `misc`, for "Erase all data" and also after a fatal error in init. Up to and including RC
+1796450148 GBL refused that start and left the request there, so every later start was refused as well.
 
-To recover, clear `misc` and nothing else with the
+`recovery-request.patch` changes that. GBL drops the request before it chooses a slot:
+
+- it zeroes the bootloader message, prints `AWAI_EFI_RECOVERY_REQUEST=REFUSED_AND_CLEARED` and starts normally. A failed
+  write prints `REFUSED_NOT_CLEARED` and starts normally too; the next start drops the request again;
+- Android sees `ro.boot.awai_recovery_request=refused` during that one start;
+- nothing is erased. "Erase all data" still does not work on this product, but it no longer costs the unit;
+- verification is unchanged. A wrong AVB key or a changed kernel is refused with or without a request, and the older
+  refusal of a recovery start inside the verification step is still there.
+
+VM results with a test key: [evidence](../../../../docs/evidence/awai-4308-20261225/README.md).
+
+A unit that is already stopped, with an older GBL, needs its `misc` cleared: use the
 [misc-only Recovery](../../pc-ab-device/lab/misc-recovery/README.md), which keeps user data. Its ISO is bound to one
 unit and unsigned, so it starts only with Secure Boot disabled; turning Secure Boot off and on again is an owner decision
 and must be back to the commissioned state before Android starts, because PCR 7 is in the TPM policy. The full Recovery
-also zeroes `misc`, but erases user data.
+also zeroes `misc`, but erases user data. A commissioned unit takes the new GBL only through the measured replacement
+below, because PCR 4 is in its TPM policy.
 
 ## Measured EFI replacement
 

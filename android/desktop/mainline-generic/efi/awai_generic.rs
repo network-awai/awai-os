@@ -12,12 +12,16 @@ pub struct AwaiPartitions {
     pub persist: [u8; 16],
     /// Dedicated boot-state GPT partition's UUID.
     pub boot_state: [u8; 16],
+    /// The loader dropped a recovery request from `misc` before this start (AWAI-4308).
+    pub recovery_refused: bool,
 }
 
 const HASH_ALG: &str = "androidboot.vbmeta.hash_alg";
 const SIZE: &str = "androidboot.vbmeta.size";
 const DIGEST: &str = "androidboot.vbmeta.digest";
 const FSTAB_SUFFIX: &str = "androidboot.fstab_suffix";
+/// Android reads this as `ro.boot.awai_recovery_request`.
+const RECOVERY_REQUEST: &str = "androidboot.awai_recovery_request";
 
 /// Fields owned by the verified loader or the pinned vendor boot settings.
 pub fn protected_key(name: &str) -> bool {
@@ -30,6 +34,7 @@ pub fn protected_key(name: &str) -> bool {
             | "androidboot.awai_ab_handoff"
             | "androidboot.awai_ab_persist_part_uuid"
             | "androidboot.awai_boot_state_part_uuid"
+            | RECOVERY_REQUEST
             | "androidboot.boot_part_uuid"
             | "androidboot.force_normal_boot"
             | "androidboot.slot_suffix"
@@ -115,6 +120,9 @@ pub fn append(
     writeln!(out, "androidboot.boot_part_uuid={}", Guid(parts.boot))?;
     writeln!(out, "androidboot.awai_ab_persist_part_uuid={}", Guid(parts.persist))?;
     writeln!(out, "androidboot.awai_boot_state_part_uuid={}", Guid(parts.boot_state))?;
+    if parts.recovery_refused {
+        writeln!(out, "{RECOVERY_REQUEST}=refused")?;
+    }
     writeln!(out, "{HASH_ALG}=sha256\n{SIZE}={size}\n{DIGEST}={digest}")
 }
 
@@ -140,7 +148,7 @@ mod tests {
     #[test]
     fn emits_three_guids_and_libavb_suffix() {
         let mut out = String::new();
-        append(&mut out, AwaiPartitions { boot: A, persist: PERSIST, boot_state: BOOT_STATE }, 'a', &commandline(), FSTAB)
+        append(&mut out, AwaiPartitions { boot: A, persist: PERSIST, boot_state: BOOT_STATE, recovery_refused: false }, 'a', &commandline(), FSTAB)
             .unwrap();
         assert!(out.contains("androidboot.boot_part_uuid=41574149-0000-424f-8000-00000000000a\n"));
         assert!(out.contains(
@@ -150,12 +158,25 @@ mod tests {
         assert!(out.contains(&format!("{SIZE}=4096\n{DIGEST}={AVB_DIGEST}\n")));
         assert!(!out.contains("untrusted"));
         assert!(!out.contains("force_normal_boot"));
+        assert!(!out.contains("awai_recovery_request"));
+    }
+
+    #[test]
+    fn says_when_a_recovery_request_was_refused() {
+        let mut out = String::new();
+        let parts = AwaiPartitions { boot: A, persist: PERSIST, boot_state: BOOT_STATE, recovery_refused: true };
+        append(&mut out, parts, 'a', &commandline(), FSTAB).unwrap();
+        assert!(out.contains("androidboot.awai_recovery_request=refused\n"));
+        // Neither the vbmeta command line nor the vendor image may say it instead of the loader.
+        assert!(protected_key("androidboot.awai_recovery_request"));
+        let spoof = b"androidboot.fstab_suffix=generic_awai_ab\nandroidboot.awai_recovery_request=none\n";
+        assert!(append(&mut String::new(), parts, 'a', &commandline(), spoof).is_err());
     }
 
     #[test]
     fn rejects_wrong_slot_uuid_missing_digest_and_vendor_override() {
         let mut out = String::new();
-        let parts = AwaiPartitions { boot: A, persist: PERSIST, boot_state: BOOT_STATE };
+        let parts = AwaiPartitions { boot: A, persist: PERSIST, boot_state: BOOT_STATE, recovery_refused: false };
         assert!(append(&mut out, parts, 'b', &commandline(), FSTAB).is_err());
         assert!(append(&mut out, parts, 'a', "", FSTAB).is_err());
         assert!(append(&mut out, parts, 'a', &commandline(), b"").is_err());
