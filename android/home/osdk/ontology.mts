@@ -78,7 +78,7 @@ const receipt = app.object("HomeLookupReceipt", "Lookup receipt",
     egressMode: "string", result: "string", httpStatus: "integer", latencyMs: "long", fallbackToLocal: "boolean",
   });
 const threats = app.object("HomeThreatList", "Threat list", "The active snapshot of dangerous sites, updated by deltas.",
-  { snapshotId: "string", compiledAt: "timestamp" });
+  { snapshotId: "string", compiledAt: "timestamp", updates: "boolean" });
 const wallpaper = app.object("HomeWallpaper", "Awai wallpaper", "The bundled wallpaper as applied to the home screen, the lock screen or both.",
   { target: "string" });
 
@@ -163,8 +163,12 @@ app.action("create", receipt, {
   description: "Check whether a social profile belongs to the domain it claims. In reviewed-hybrid mode this asks outside services about the domain and handle and leaves a receipt.",
 });
 app.action("modify", threats, {
+  name: "set-threat-list-updates", sets: ["updates"], approval: "user-gesture", source: `${HOST}#setThreatListUpdates`,
+  description: "Turn the updates of the threat list on or off. They are off until the person turns them on.",
+});
+app.action("modify", threats, {
   name: "pull-threat-list", sets: ["compiledAt"], approval: "setting", source: `${SHARED}/KikenSaitoDeltaPuller.java#pull`,
-  description: "Fetch and check the latest delta at start and every 6 hours, unless the mode is local-only. A failed pull keeps the active list.",
+  description: "Fetch and check the latest delta at start and every 6 hours, once the person turned the updates on and unless the mode is local-only. A failed pull keeps the active list.",
 });
 app.action("create", wallpaper, {
   name: "apply-wallpaper", approval: "user-gesture", source: `${HOST}#setAwaiWallpaper`,

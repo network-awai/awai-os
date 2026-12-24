@@ -433,6 +433,9 @@
 .ms-route dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px;margin-block:2px 14px}
 .ms-route dd{margin:0;text-align:end;overflow-wrap:anywhere;font-weight:600}
 .ms .ms-route p{font-size:.9375rem;color:var(--hint)}
+.ms-consent{display:flex;gap:12px;align-items:flex-start;min-height:48px;padding-block:4px 14px;font-weight:600}
+.ms-consent input{flex:none;inline-size:24px;block-size:24px;margin:0;accent-color:var(--blue)}
+.ms-consent small{display:block;margin-block-start:4px;font-size:.9375rem;font-weight:400;color:var(--hint)}
 .ms .ms-route button{color:var(--blue);background:var(--tint);margin:0 8px 14px 0}
 
 .ms-line .ms-origin{display:block;color:var(--hint);font-size:.875rem;line-height:1.6;margin-block:6px;overflow-wrap:anywhere}

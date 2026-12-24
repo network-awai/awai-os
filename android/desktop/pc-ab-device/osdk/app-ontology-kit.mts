@@ -148,8 +148,9 @@ export function appOntology(header: AppHeader) {
 export type AppOntology = ReturnType<typeof appOntology>;
 
 /**
- * The shared Android host (HostActivity) of Home, the online Store and Torihiki fetches the threat list at start and
- * every 6 hours, then the delta it names from /ipfs/<cid>. It stops only in the local-only egress setting.
+ * The shared Android host (HostActivity) of Home, the online Store and Torihiki can fetch the threat list at start and
+ * every 6 hours, then the delta it names from /ipfs/<cid>. It is off until the person turns it on; only Home has the
+ * switch, so the Store and Torihiki do not connect (AWAI-4687). The local-only egress setting stops it as well.
  */
 export const kikenSaitoPull: ExternalOperation = {
   capability: "kiken-saito", service: "yataverse", operation: "pull-threat-list", method: "GET", origin: "https://yataverse.com",

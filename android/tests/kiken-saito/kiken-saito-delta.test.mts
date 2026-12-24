@@ -407,6 +407,12 @@ test("7. kiken-saito-latest/v1 pull: pointer -> /ipfs/<deltaCid> -> five-step ve
   assert.ok(hostActivity.includes("KikenSaitoDeltaPuller.pull(new KikenSaitoDeltaStore(filesDir), new KikenSaitoHttpsFetcher())"));
   assert.ok(hostActivity.includes("android.Manifest.permission.INTERNET"), "pull only in apps that hold INTERNET");
   assert.ok(hostActivity.includes("HogoEgressMode.LOCAL_ONLY) return;"), "no pull in local-only egress mode");
+  // AWAI-4687: nobody was asked before the request went out. Off is the default, and it is read before a schedule
+  // exists and again before each request.
+  assert.ok(hostActivity.includes("getBoolean(THREAT_LIST_UPDATES_PREF, false)"), "updates are off until the person turns them on");
+  assert.ok(hostActivity.includes("if (kikenSaitoPuller != null || !threatListUpdates()) return;"), "no schedule while updates are off");
+  const run = hostActivity.slice(hostActivity.indexOf("kikenSaitoPuller.scheduleWithFixedDelay"));
+  assert.ok(run.indexOf("if (!threatListUpdates()) return;") > 0 && run.indexOf("if (!threatListUpdates()) return;") < run.indexOf("KikenSaitoDeltaPuller.pull("), "no request while updates are off");
 
   const outDir = mkdtempSync(path.join(os.tmpdir(), "kiken-saito-pull-jvm-"));
   try {
