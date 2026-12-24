@@ -151,6 +151,34 @@ dashboard (exactly one record; the local wrangler login cannot edit DNS), and co
 file with `site-manifest.json` by SHA-256. To take the page down, delete that record: the host then
 answers `404 name-not-published`.
 
+## Auto-sync, expiry UI, and `itonami.cloud` cross-links (AWAI-4412 / AWAI-3758)
+
+- `correspondence.mts` validates `awai.app-store-sync.v1` mappings from Yataverse Ontology SQL
+  (bounded GET with SSRF guard and fail-closed fallback to the verified deterministic map for
+  `network.itonami.shirohan` -> `https://itonami.cloud/app/shirohan/` (`exact-match`) and
+  `network.itonami.hiring` -> `https://itonami.cloud/cloud-itonami/cloud-itonami-isic-7810/`
+  (`classification-only`)). Allowlist-only entries not published in the signed catalog
+  (`network.itonami.soudan`, `network.itonami.bengoshi`) are never rendered.
+- `build.mjs` renders pointer `sequence`, `issuedAt`, `expiresAt`, remaining validity,
+  expiring-soon / fail-closed expired warning banners, and `AWAI-4412` recovery guidance, plus
+  header/footer links to `https://itonami.cloud/sites/`. Passing `--correspondence-json <file>`
+  loads an offline `awai.app-store-sync.v1` snapshot without adding any network access to `build.mjs`.
+- `sync-from-pointer.mts` detects drift against live `https://store.itonami.app/site-manifest.json`,
+  optionally fetches `awai.app-store-sync.v1`, rebuilds and verifies the static site, and emits a
+  deterministic `awai.store-sync-receipt.v1` receipt (`--dry-run` default). With `--publish`, it
+  runs `yataverse site-pack` and `car-put`, snapshots `_dnslink.store.itonami.app`, and either
+  updates the TXT record under rule 24 (`TTL <= 300`, when `CLOUDFLARE_API_TOKEN` is set) or fails
+  closed with `requiresOwner: true` and the exact uploaded CID + rollback DNSLink.
+- `gad-auto-sync-blueprint.mts` emits the `systemd --user` timer/service blueprint for `gad`
+  (using `/home/gad/.local/bin/node`, cleaning `/dev/shm/awai-store-site-sync`, zero GitHub Actions
+  billing) and the corresponding Awai VM CI step.
+
+```sh
+node --test store/site/build.test.mjs store/site/verify-publication.test.mjs store/site/sync-from-pointer.test.mts
+node store/site/sync-from-pointer.mts --out <new dir> --dry-run
+node store/site/gad-auto-sync-blueprint.mts --json
+```
+
 ## Limits
 
 - The pointer lasts 30 days. A page built from it is stale after that; rebuild after each new pointer.

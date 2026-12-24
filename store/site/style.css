@@ -9,6 +9,8 @@
   --text: #182332;
   --muted: #485c74;
   --accent: #1e50a2;
+  --warning: #9a5b00;
+  --danger: #b42318;
   --border: #9aaabd;
   --on-accent: #ffffff;
   /* Spacing and Radius */
@@ -30,6 +32,8 @@
     --text: #ffffff;
     --muted: #b8b8b7;
     --accent: #1e50a2;
+    --warning: #e0a100;
+    --danger: #f97066;
     --border: #4f4d4b;
     --on-accent: #ffffff;
   }
@@ -90,10 +94,22 @@ h2, h3 { font-size: 24px; line-height: 36px; font-weight: 500; }
   font-weight: 500;
 }
 .brand img { display: block; width: 36px; height: 36px; }
+.header-meta { display: flex; align-items: center; gap: var(--md); flex-wrap: wrap; }
 .org { font-size: 12px; line-height: 20px; color: var(--muted); }
+.site-link, .facts dd a, footer a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 500;
+}
+.site-link { font-size: 12px; line-height: 20px; }
+.site-link:focus-visible, .facts dd a:focus-visible, footer a:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
 @media (min-width: 900px) {
   .brand img { width: 44px; height: 44px; }
-  .org { font-size: 14px; line-height: 22px; font-weight: 500; }
+  .org, .site-link { font-size: 14px; line-height: 22px; font-weight: 500; }
 }
 
 .card {
@@ -106,6 +122,9 @@ h2, h3 { font-size: 24px; line-height: 36px; font-weight: 500; }
   border-radius: var(--radius-lg);
 }
 .notice { border: 2px solid var(--accent); }
+.notice.warning { border: 2px solid var(--warning); }
+.notice.stale { border: 2px solid var(--danger); }
+.validity-card { border: 1px solid var(--border); }
 
 /* AWAI-4070 browse: quiet in-page anchors (no script, no fetch, same as Figma 241:3 step list).
    No badges, no promo color — text links in Awai Web/Label size. */

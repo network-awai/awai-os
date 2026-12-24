@@ -1,0 +1,423 @@
+// AWAI-4412 / AWAI-3758 / codex:app-store-sync tests for r115 rebuild, expiry UI,
+// Ontology SQL correspondence cross-links, drift detection, live readback, DNS gate,
+// and gad auto-sync blueprint.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { buildSite, renderHtml, repositoryInput, verifyStore } from "./build.mjs";
+import {
+  AWAI_APP_STORE_SYNC_SCHEMA,
+  ITONAMI_CLOUD_SITES_URL,
+  evaluatePointerValidity,
+  fetchAppStoreSync,
+  parseAppStoreSyncPayload,
+} from "./correspondence.mts";
+import { renderGadStoreSyncBlueprint } from "./gad-auto-sync-blueprint.mts";
+import {
+  buildDnsCutoverGateAssessment,
+  detectStoreDrift,
+  runSyncPipeline,
+  verifyLiveSiteReadback,
+} from "./sync-from-pointer.mts";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const sha256 = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest("hex");
+
+function r115Input(nowOverride?: number) {
+  const base = repositoryInput(root, 0);
+  const pointer = JSON.parse(JSON.parse(base.pointerBytes.toString("utf8")).raw);
+  return {
+    ...base,
+    pointer,
+    now: nowOverride ?? pointer.issuedAt + 60,
+  };
+}
+
+test("r115 / pointer seq 6 / key list seq 3 builds 20 verified apps with cross-links and no allowlist-only leaks", async () => {
+  const input = r115Input();
+  const { store, files } = await buildSite(input);
+  assert.equal(store.sequence, 6);
+  assert.equal(store.revision, 115);
+  assert.equal(store.apps.length, 20);
+  assert.equal(store.trust.mode, "key-list");
+  assert.equal(store.trust.sequence, 3);
+  assert(store.trust.rootSha256.startsWith("90e7742d"));
+  assert(store.trust.catalogKeys[0].startsWith("ff4460bb"));
+  assert(store.trust.pointerKeys[0].startsWith("14c0686c"));
+  assert.equal(store.pointerExpiresAt, 1800030885);
+  assert.equal(store.validity.expiresAtIso, "2027-01-15T16:34:45Z");
+
+  const html = files["index.html"].toString("utf8");
+  const manifestText = files["site-manifest.json"].toString("utf8");
+  const manifest = JSON.parse(manifestText);
+  assert.equal(manifest.pointerSequence, 6);
+  assert.equal(manifest.catalogRevision, 115);
+  assert.equal(manifest.apps.length, 20);
+  assert.equal(manifest.pointerExpiresAt, 1800030885);
+  assert.equal(manifest.correspondenceSource.schema, AWAI_APP_STORE_SYNC_SCHEMA);
+  assert.equal(manifest.correspondenceSource.mode, "deterministic-fallback");
+  assert.equal(manifest.correspondenceSource.mappedCount, 2);
+
+  // Header & footer cross-links to itonami.cloud/sites/.
+  assert.equal(html.split(`href="${ITONAMI_CLOUD_SITES_URL}"`).length - 1, 2);
+  // Verified deterministic cross-links.
+  assert(html.includes('href="https://itonami.cloud/app/shirohan/"'));
+  assert(html.includes("exact-match"));
+  assert(html.includes('href="https://itonami.cloud/cloud-itonami/cloud-itonami-isic-7810/"'));
+  assert(html.includes("classification-only"));
+
+  // Unmapped apps carry no itonami.cloud link.
+  const yotei = manifest.apps.find((a: { id: string }) => a.id === "network.awai.yotei");
+  const deai = manifest.apps.find((a: { id: string }) => a.id === "network.itonami.deai");
+  assert.equal(yotei.itonamiCloud, undefined);
+  assert.equal(deai.itonamiCloud, undefined);
+
+  // Allowlist-only apps (PR #529) must never be rendered as published r115 apps.
+  assert(!html.includes("network.itonami.soudan"));
+  assert(!html.includes("network.itonami.bengoshi"));
+  assert(!manifestText.includes("network.itonami.soudan"));
+  assert(!manifestText.includes("network.itonami.bengoshi"));
+});
+
+test("AWAI-4412 expiry states render valid, expiring-soon warning, and fail-closed expired banner", async () => {
+  const input = r115Input();
+  const validStore = await verifyStore(input);
+  assert.equal(validStore.validity.status, "valid");
+  const validHtml = renderHtml(validStore);
+  assert(validHtml.includes("署名の有効状態（有効）"));
+  assert(validHtml.includes("2027-01-15T16:34:45Z"));
+  assert(validHtml.includes("復旧手順（AWAI-4412）"));
+
+  const soonNow = input.pointer.expiresAt - 3 * 86_400;
+  const soonStore = await verifyStore({ ...input, now: soonNow });
+  assert.equal(soonStore.validity.status, "expiring-soon");
+  assert.equal(soonStore.validity.remainingDays, 3);
+  const soonHtml = renderHtml(soonStore);
+  assert(soonHtml.includes('class="card notice warning"'));
+  assert(soonHtml.includes("署名の有効期限が近づいています（残り 3 日）"));
+
+  // verifyStore itself fails closed when expired.
+  await assert.rejects(
+    verifyStore({ ...input, now: input.pointer.expiresAt }),
+    { message: "pointer-expired" },
+  );
+
+  // Rendering an already-built snapshot past expiry displays stale fail-closed warning.
+  const expiredValidity = evaluatePointerValidity({
+    issuedAt: validStore.pointerIssuedAt,
+    expiresAt: validStore.pointerExpiresAt,
+    catalogExpiresAt: validStore.catalogExpiresAt,
+    now: validStore.pointerExpiresAt + 60,
+  });
+  assert.equal(expiredValidity.status, "expired");
+  const expiredHtml = renderHtml({ ...validStore, validity: expiredValidity });
+  assert(expiredHtml.includes('class="card notice stale"'));
+  assert(expiredHtml.includes("有効期限切れ（fail-closed・再公開が必要です）"));
+});
+
+test("drift detection catches stale r109 / seq 3 / 8 apps vs repo r115 / seq 6 / 20 apps", async () => {
+  const input = r115Input();
+  const store = await verifyStore(input);
+  const repo = {
+    pointerSequence: store.sequence,
+    pointerIssuedAt: store.pointerIssuedAt,
+    pointerExpiresAt: store.pointerExpiresAt,
+    catalogRevision: store.revision,
+    catalogExpiresAt: store.catalogExpiresAt,
+    sourceRevision: store.sourceRevision,
+    appsCount: store.apps.length,
+    development: store.development,
+    trust: store.trust,
+  };
+
+  const stale = detectStoreDrift({
+    repo,
+    live: {
+      schema: "awai.store-site.v1",
+      pointerSequence: 3,
+      catalogRevision: 109,
+      sourceRevision: "5095b5c2b3cbe20f46315dd5f03780b8088844c9",
+      apps: Array.from({ length: 8 }, (_, i) => ({ id: `app-${i}` })),
+    },
+    now: input.now,
+  });
+  assert.equal(stale.needsRepublish, true);
+  assert.deepEqual(stale.reasons, [
+    "pointer-behind",
+    "catalog-behind",
+    "app-count-drift",
+    "source-revision-drift",
+    "trust-mode-drift",
+    "live-pointer-expired",
+  ]);
+
+  const aligned = detectStoreDrift({
+    repo,
+    live: {
+      schema: "awai.store-site.v1",
+      pointerSequence: 6,
+      pointerExpiresAt: repo.pointerExpiresAt,
+      catalogRevision: 115,
+      sourceRevision: repo.sourceRevision,
+      apps: store.apps.map((a: { id: string }) => ({ id: a.id })),
+      trust: { mode: store.trust.mode, sequence: store.trust.sequence },
+    },
+    now: input.now,
+  });
+  assert.equal(aligned.needsRepublish, false);
+  assert.deepEqual(aligned.reasons, []);
+
+  const unreachable = detectStoreDrift({ repo, live: null, now: input.now });
+  assert.equal(unreachable.needsRepublish, true);
+  assert.deepEqual(unreachable.reasons, ["live-manifest-unreachable"]);
+
+  const expiring = detectStoreDrift({
+    repo,
+    live: {
+      schema: "awai.store-site.v1",
+      pointerSequence: 6,
+      pointerExpiresAt: repo.pointerExpiresAt,
+      catalogRevision: 115,
+      sourceRevision: repo.sourceRevision,
+      apps: store.apps.map((a: { id: string }) => ({ id: a.id })),
+      trust: { mode: store.trust.mode, sequence: store.trust.sequence },
+    },
+    now: repo.pointerExpiresAt - 2 * 86_400,
+    warnDays: 7,
+  });
+  assert.deepEqual(expiring.warningReasons, ["repo-pointer-expiring-soon"]);
+});
+
+test("Ontology SQL awai.app-store-sync.v1 parser accepts verified links, skips allowlist-only/bad URLs, and falls back fail-closed", async () => {
+  const parsed = parseAppStoreSyncPayload(
+    {
+      schema: AWAI_APP_STORE_SYNC_SCHEMA,
+      entries: [
+        {
+          app_id: "network.itonami.shirohan",
+          itonami_cloud_url: "https://itonami.cloud/app/shirohan/",
+          relation_type: "exact-match",
+        },
+        {
+          app_id: "network.itonami.hiring",
+          itonami_cloud_url: "https://itonami.cloud/cloud-itonami/cloud-itonami-isic-7810/",
+          relation_type: "classification-only",
+        },
+        {
+          app_id: "network.itonami.soudan",
+          itonami_cloud_url: "https://itonami.cloud/app/soudan/",
+          relation_type: "exact-match",
+          status: "allowlist-only",
+        },
+        {
+          app_id: "network.itonami.bengoshi",
+          itonami_cloud_url: "https://itonami.cloud/app/bengoshi/",
+          relation_type: "exact-match",
+        },
+        {
+          app_id: "network.itonami.deai",
+          itonami_cloud_url: "https://evil.example/app/deai/?x=1",
+          relation_type: "exact-match",
+        },
+        {
+          app_id: "network.awai.yotei",
+          itonami_cloud_url: "https://itonami.cloud/app/yotei/?ref=bad",
+          relation_type: "exact-match",
+        },
+      ],
+    },
+    "https://yataverse.example/app-store-sync.json",
+  );
+  assert.equal(parsed.mode, "upstream");
+  assert.equal(parsed.status, "verified");
+  assert.equal(parsed.entries.size, 2);
+  assert.equal(parsed.skippedCount, 4);
+
+  // Unreachable / 500 / malformed / SSRF URLs fall back cleanly without failing Store builds.
+  const http500 = await fetchAppStoreSync({
+    url: "https://sync.itonami.cloud/app-store-sync.json",
+    fetchImpl: async () => new Response("error", { status: 500 }),
+  });
+  assert.equal(http500.mode, "deterministic-fallback");
+  assert.equal(http500.status, "unmeasured");
+  assert.equal(http500.fallbackReason, "http-500");
+
+  const badJson = await fetchAppStoreSync({
+    url: "https://sync.itonami.cloud/app-store-sync.json",
+    fetchImpl: async () => new Response("{not-json", { status: 200 }),
+  });
+  assert.equal(badJson.mode, "deterministic-fallback");
+  assert.equal(badJson.status, "unmeasured");
+  assert.equal(badJson.fallbackReason, "invalid-json");
+
+  const ssrf = await fetchAppStoreSync({
+    url: "http://169.254.169.254/latest/meta-data/",
+    fetchImpl: async () => assert.fail("must not fetch SSRF address"),
+  });
+  assert.equal(ssrf.mode, "deterministic-fallback");
+  assert.equal(ssrf.fallbackReason, "disallowed-url");
+
+  // Core build still succeeds using fallback resolution.
+  const { store } = await buildSite({ ...r115Input(), correspondence: http500 });
+  assert.equal(store.apps.length, 20);
+  assert.equal(store.correspondenceSource.status, "unmeasured");
+});
+
+test("live readback verifies exact r115 bytes, no-transform header, expiry date, and itonami.cloud link", async () => {
+  const input = r115Input();
+  const { files } = await buildSite(input);
+  const manifest = JSON.parse(files["site-manifest.json"].toString("utf8"));
+  const routes: Record<string, [Buffer, string]> = {
+    "/": [files["index.html"], "text/html; charset=utf-8"],
+    "/index.html": [files["index.html"], "text/html; charset=utf-8"],
+    "/style.css": [files["style.css"], "text/css; charset=utf-8"],
+    "/logo.png": [files["logo.png"], "image/png"],
+    "/site-manifest.json": [files["site-manifest.json"], "application/json; charset=utf-8"],
+  };
+
+  const good = await verifyLiveSiteReadback({
+    siteUrl: "https://store.itonami.app",
+    expectedFiles: files as Record<string, Buffer>,
+    expectedManifest: manifest,
+    fetchImpl: async (url) => {
+      const pathname = new URL(String(url)).pathname;
+      const [body, type] = routes[pathname];
+      return new Response(new Uint8Array(body), {
+        status: 200,
+        headers: {
+          "content-type": type,
+          "cache-control": "public, max-age=300, no-transform",
+        },
+      });
+    },
+  });
+  assert.equal(good.ok, true);
+  assert.equal(good.manifestVerified, true);
+  assert.equal(good.expiryDateVisible, true);
+  assert.equal(good.itonamiCloudLinkVisible, true);
+
+  const missingNoTransform = await verifyLiveSiteReadback({
+    siteUrl: "https://store.itonami.app",
+    expectedFiles: files as Record<string, Buffer>,
+    expectedManifest: manifest,
+    fetchImpl: async (url) => {
+      const pathname = new URL(String(url)).pathname;
+      const [body, type] = routes[pathname];
+      return new Response(new Uint8Array(body), {
+        status: 200,
+        headers: {
+          "content-type": type,
+          "cache-control": "public, max-age=300",
+        },
+      });
+    },
+  });
+  assert.equal(missingNoTransform.ok, false);
+  assert(missingNoTransform.checks.every((c) => c.reason === "cache-control-no-transform"));
+});
+
+test("DNS cutover gate isolates missing token as requiresOwner and rejects forbidden zones or TTL > 300", () => {
+  const validNext = "dnslink=/ipfs/bafybeig2il3xsh5otravyl7pwsy6qy2cxo73gteij6hercxsepxsv4glpy";
+  const old = "dnslink=/ipfs/bafybeieevppwzv7b3ifwkvovqlcauibsd5aphnu6koxj37uirs7bce76ai";
+  const inv = sha256("inventory");
+
+  const ownerGate = buildDnsCutoverGateAssessment({
+    zone: "itonami.app",
+    recordName: "_dnslink.store.itonami.app",
+    currentDnslink: old,
+    nextDnslink: validNext,
+    ttlSeconds: 300,
+    hasCloudflareToken: false,
+    zoneInventorySha256: inv,
+    now: 1797438945,
+  });
+  assert.equal(ownerGate.decision, "requires-owner-gate");
+  assert.equal(ownerGate.requiresOwner, true);
+  assert.equal(ownerGate.rollbackDnslink, old);
+  assert(ownerGate.ownerSingleStep?.includes(validNext));
+
+  const autonomous = buildDnsCutoverGateAssessment({
+    zone: "itonami.app",
+    recordName: "_dnslink.store.itonami.app",
+    currentDnslink: old,
+    nextDnslink: validNext,
+    ttlSeconds: 300,
+    hasCloudflareToken: true,
+    zoneInventorySha256: inv,
+    now: 1797438945,
+  });
+  assert.equal(autonomous.decision, "agent-autonomous-execute");
+  assert.equal(autonomous.requiresOwner, false);
+
+  const gftd = buildDnsCutoverGateAssessment({
+    zone: "example.gftd.ai",
+    recordName: "_dnslink.store.example.gftd.ai",
+    currentDnslink: old,
+    nextDnslink: validNext,
+    ttlSeconds: 300,
+    hasCloudflareToken: true,
+    zoneInventorySha256: inv,
+    now: 1797438945,
+  });
+  assert.equal(gftd.decision, "fail-closed-block");
+  assert.equal(gftd.reason, "gftd-zone-forbidden");
+
+  const highTtl = buildDnsCutoverGateAssessment({
+    zone: "itonami.app",
+    recordName: "_dnslink.store.itonami.app",
+    currentDnslink: old,
+    nextDnslink: validNext,
+    ttlSeconds: 600,
+    hasCloudflareToken: true,
+    zoneInventorySha256: inv,
+    now: 1797438945,
+  });
+  assert.equal(highTtl.decision, "fail-closed-block");
+  assert.equal(highTtl.reason, "ttl-exceeds-300s");
+});
+
+test("gad auto-sync blueprint uses Node v22+ .mts entrypoint, cleans /dev/shm, and defines Awai VM CI step", () => {
+  const bp = renderGadStoreSyncBlueprint();
+  assert.equal(bp.schema, "awai.store-site.auto-sync-blueprint.v1");
+  assert(bp.serviceUnitContent.includes("/home/gad/.local/bin/node store/site/sync-from-pointer.mts"));
+  assert(!/\.sh\b|\.mjs\b/.test(bp.serviceUnitContent));
+  assert(bp.serviceUnitContent.includes("ExecStopPost=/bin/rm -rf /dev/shm/awai-store-site-sync"));
+  assert(bp.timerUnitContent.includes("OnCalendar="));
+  assert.equal(bp.awaiVmCiStep.id, "store-site");
+  assert(bp.awaiVmCiStep.run.includes("sync-from-pointer.test.mts"));
+});
+
+test("runSyncPipeline dry-run builds r115 output and emits a verified receipt JSON", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "awai-store-sync-test-"));
+  try {
+    const input = r115Input();
+    const receipt = await runSyncPipeline({
+      root,
+      outDir: dir,
+      now: input.now,
+      dryRun: true,
+      skipLiveCheck: true,
+    }) as {
+      schema: string;
+      dryRun: boolean;
+      receiptSha256: string;
+      build: { ok: boolean; apps: number; catalogRevision: number; pointerSequence: number };
+      verification: { built: { ok: boolean } };
+    };
+    assert.equal(receipt.schema, "awai.store-sync-receipt.v1");
+    assert.equal(receipt.dryRun, true);
+    assert(/^[0-9a-f]{64}$/.test(receipt.receiptSha256));
+    assert.equal(receipt.build.ok, true);
+    assert.equal(receipt.build.pointerSequence, 6);
+    assert.equal(receipt.build.catalogRevision, 115);
+    assert.equal(receipt.build.apps, 20);
+    assert.equal(receipt.verification.built.ok, true);
+    assert(readFileSync(join(dir, "index.html"), "utf8").includes("2027-01-15"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -6,6 +6,7 @@ import {dirname, resolve} from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {buildSite, DEV_SIGNER, renderHtml, repositoryInput, verifyStore} from './build.mjs';
+import {ITONAMI_CLOUD_ALLOWED_LINK_RE, ITONAMI_CLOUD_SITES_URL} from './correspondence.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -23,9 +24,20 @@ test('the published pointer and catalog build a page that matches the catalog', 
   const catalog = JSON.parse(JSON.parse(input.read(catalogPath(input)).toString('utf8')).raw);
   assert.equal(store.signer, DEV_SIGNER);
   assert.equal(store.sequence, input.pointer.sequence);
+  assert.equal(store.sequence, 6);
   assert.equal(store.revision, catalog.revision);
+  assert.equal(store.revision, 115);
+  assert.equal(store.apps.length, 20);
+  assert.equal(store.trust.sequence, 3);
+  assert.equal(store.pointerExpiresAt, 1800030885);
   assert.deepEqual(store.apps.map(a => a.id), catalog.apps.map(a => a.id));
   const html = files['index.html'].toString('utf8');
+  assert(html.includes(ITONAMI_CLOUD_SITES_URL));
+  assert(html.includes('2027-01-15'));
+  assert(html.includes('https://itonami.cloud/app/shirohan/'));
+  assert(html.includes('https://itonami.cloud/cloud-itonami/cloud-itonami-isic-7810/'));
+  assert(!html.includes('network.itonami.soudan'));
+  assert(!html.includes('network.itonami.bengoshi'));
   for (const app of catalog.apps) {
     const apk = app.artifacts.find(a => a.platform === 'android' && a.kind === 'apk');
     const pin = input.pointer.pins.apks[app.id];
@@ -57,6 +69,7 @@ test('the page is a document: no script, one same-origin image, strict CSP', asy
   for (const [, href] of html.matchAll(/<a[^>]*href="([^"]+)"/g))
     assert(href === 'site-manifest.json'
       || /^#/.test(href)
+      || ITONAMI_CLOUD_ALLOWED_LINK_RE.test(href)
       || /^https:\/\/raw\.githubusercontent\.com\/network-awai\/awai-os\/[0-9a-f]{40}\/store\/distribution\//.test(href), href);
 });
 
