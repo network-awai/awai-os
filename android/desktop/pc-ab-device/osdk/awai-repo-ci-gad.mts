@@ -177,6 +177,13 @@ export const OLD_CLIENT_MAX = 2;
 export const JOB_MEMORY_MIB = 6144;
 export const MIN_JOB_MEMORY_MIB = 1024;
 export const JOB_FOLDER_MIB = 3072;
+/** What the gates keep for a job is the most its last runs took and a quarter more, and at least this much memory. */
+export const MIN_RESERVE_MIB = 1536;
+const RESERVE_MARGIN = 1.25;
+/** Android builds fill any memory they get (page cache), so more than two of them would leave nothing for the short jobs. */
+export const MAX_APK_JOBS = 2;
+const apkFull = (tickets: Ticket[]) => tickets.filter((t) => t.state === "running" && isApkJob(t.job)).length >= MAX_APK_JOBS;
+export const isApkJob = (job: string): boolean => /(^|[-_.])apk([-_.]|$)/.test(job);
 /** The reserves of SANDBOX_LIMITS (awai-pr-ci.mts), unchanged. A test keeps both the same. */
 export const RESERVE = { murakumoMiB: 8192, floorMiB: 1024, shmFreeMiB: 8192, rootFreeMiB: 30720 } as const;
 /** A client that lost its connection gets its place back when it asks again within this time. */
@@ -197,7 +204,7 @@ export interface CiRequest {
   repo: string;
   sha: string;
   job: string;
-  /** The `--memory` of the job's containers: what it may take, so what the memory gate keeps for it. */
+  /** The `--memory` of the job's containers: what it may take. The gates keep less when its last runs took less (Reserve). */
   memoryMiB: number;
   /** The pull request it runs for. */
   pr?: number;
@@ -214,8 +221,18 @@ export interface Ticket extends CiRequest {
   slot: number | null;
   startedAtMs: number | null;
   folderMiB: number;
+  /** The largest folderMiB so far. */
+  folderPeakMiB?: number;
   /** How long the job takes as a rule. Missing: the client is from before the order by length. */
   expectedMs?: number;
+  /** The client knows that at most MAX_APK_JOBS run at once. */
+  apkLimit?: true;
+}
+
+/** What the gates keep free for one job. */
+export interface Reserve {
+  memoryMiB: number;
+  folderMiB: number;
 }
 
 export interface QueueGate {
@@ -227,6 +244,8 @@ export interface QueueGate {
 export interface QueueView {
   tickets: Ticket[];
   alive: (t: Ticket) => boolean;
+  /** What a job takes as a rule. Missing: everything it may take. */
+  reserve?: (t: Pick<CiRequest, "repo" | "job" | "memoryMiB">) => Reserve;
   /** Memory in use by the container of a run, by run id. */
   usedMiB: ReadonlyMap<string, number>;
   /** Runs of clients from before the queue (and of awai-pr-ci.mts): they hold no ticket. */
@@ -242,9 +261,13 @@ const GiB = (mib: number) => `${(mib / 1024).toFixed(1)}GiB`;
  * Who goes first: the oldest of those that waited LATE_MS, then the shortest job, then clients from before this order.
  * Those know only "the oldest first". Were they sorted in by length, a new client could wait for an old one that in turn
  * waits for the new one. Here an old client is waited for only when it is late and the oldest of all, and then it goes too.
+ *
+ * While MAX_APK_JOBS Android builds run, the waiting ones step back behind everybody, late or not. A client that does not
+ * know this rule waits for a late Android build all the same, so it steps back too and holds up nobody.
  */
 export function waitingInOrder(v: Pick<QueueView, "tickets" | "alive" | "nowMs">): Ticket[] {
-  const group = (t: Ticket) => (v.nowMs - t.requestedAtMs > LATE_MS ? 0 : t.expectedMs !== undefined ? 1 : 2);
+  const full = apkFull(v.tickets);
+  const group = (t: Ticket) => (full && isApkJob(t.job) ? 4 : full && !t.apkLimit ? 3 : v.nowMs - t.requestedAtMs > LATE_MS ? 0 : t.expectedMs !== undefined ? 1 : 2);
   return v.tickets.filter((t) => t.state === "waiting" && v.alive(t)).sort((a, b) =>
     group(a) - group(b) || (group(a) === 1 ? a.expectedMs! - b.expectedMs! : 0) || a.requestedAtMs - b.requestedAtMs || (a.runId < b.runId ? -1 : 1));
 }
@@ -264,6 +287,36 @@ export function expectedMsOf(ledger: string, repo: string, job: string): number 
   return last.length ? last.sort((a, b) => a - b)[Math.floor(last.length / 2)]! : UNKNOWN_JOB_MS;
 }
 
+/**
+ * What to keep for a job: the most that its last runs took and a quarter more, never more than it may take. Runs from
+ * before the receipt had `peak` count until three with it are there: with their three largest steps together, because three
+ * may have run at once, and with a full folder. Without a successful run the job keeps everything it may take.
+ */
+export function reserveOf(ledger: string, repo: string, job: string, memoryMiB: number): Reserve {
+  type Run = { repo: string; context: string; state: string; peak?: Reserve; steps?: Array<{ use?: { memoryPeakMiB: number } }> };
+  const measured: Reserve[] = [], older: Reserve[] = [];
+  let ended = 0;
+  for (const l of ledger.split("\n").reverse()) {
+    if (!l.includes(`"awai-vm/${job}"`) || !l.includes(`"${repo}"`)) continue;
+    let r: Run;
+    try {
+      r = JSON.parse(l) as Run;
+    } catch {
+      continue; // the first line of the tail is cut
+    }
+    if (r.repo !== repo || r.context !== `awai-vm/${job}`) continue;
+    const steps = (r.steps ?? []).flatMap((s) => (s.use && s.use.memoryPeakMiB > 0 ? [s.use.memoryPeakMiB] : [])).sort((a, b) => b - a);
+    if (r.peak && r.peak.memoryMiB > 0 && r.peak.folderMiB > 0) measured.push(r.peak);
+    else if (steps.length) older.push({ memoryMiB: steps.slice(0, 3).reduce((n, x) => n + x, 0), folderMiB: JOB_FOLDER_MIB });
+    else continue;
+    if (r.state === "success" && ++ended === LAST_RUNS) break;
+  }
+  const runs = measured.length >= 3 ? measured : [...measured, ...older];
+  const most = (of: (r: Reserve) => number) => Math.ceil(Math.max(...runs.map(of)) * RESERVE_MARGIN);
+  if (ended === 0) return { memoryMiB, folderMiB: JOB_FOLDER_MIB };
+  return { memoryMiB: Math.min(memoryMiB, Math.max(MIN_RESERVE_MIB, most((r) => r.memoryMiB))), folderMiB: Math.min(JOB_FOLDER_MIB, most((r) => r.folderMiB)) };
+}
+
 /** A later request for another commit of the same pull request: this one is probably outdated. The client asks GitHub. */
 export function newerRequest(tickets: Ticket[], mine: Ticket): string | null {
   if (mine.pr === undefined) return null;
@@ -272,21 +325,24 @@ export function newerRequest(tickets: Ticket[], mine: Ticket): string | null {
 }
 
 /**
- * The gates for one waiting run; `runId` null asks for a job that would come now. A job counts with everything it may still
- * take: the memory gate wants the reserves and the new job's full share free after every admitted job took the rest of its own.
+ * The gates for one waiting run; `runId` null asks for a job that would come now. A job counts with everything it is still
+ * expected to take: the memory gate wants the reserves and the new job's share free after every admitted job took the rest
+ * of its own.
  */
 export function queueGates(v: QueueView, runId: string | null): { gates: QueueGate[]; slot: number | null; oldLabel: boolean } {
   const order = waitingInOrder(v);
   const at = runId === null ? order.length : order.findIndex((t) => t.runId === runId);
   const running = v.tickets.filter((t) => t.state === "running");
   const active = running.length + v.foreign.length;
-  const memoryOwed = running.reduce((n, t) => n + Math.max(0, t.memoryMiB - (v.usedMiB.get(t.runId) ?? 0)), 0)
+  const keep = (t: Pick<CiRequest, "repo" | "job" | "memoryMiB">): Reserve => v.reserve?.(t) ?? { memoryMiB: t.memoryMiB, folderMiB: JOB_FOLDER_MIB };
+  const mine = order[at] ? keep(order[at]) : { memoryMiB: JOB_MEMORY_MIB, folderMiB: JOB_FOLDER_MIB };
+  const memoryOwed = running.reduce((n, t) => n + Math.max(0, keep(t).memoryMiB - (v.usedMiB.get(t.runId) ?? 0)), 0)
     + v.foreign.reduce((n, f) => n + Math.max(0, JOB_MEMORY_MIB - f.memoryMiB), 0);
-  const folderOwed = running.reduce((n, t) => n + Math.max(0, JOB_FOLDER_MIB - t.folderMiB), 0) + v.foreign.length * JOB_FOLDER_MIB;
+  const folderOwed = running.reduce((n, t) => n + Math.max(0, keep(t).folderMiB - t.folderMiB), 0) + v.foreign.length * JOB_FOLDER_MIB;
   const memoryLeft = v.host.memAvailableMiB - memoryOwed - folderOwed;
-  const memoryNeed = (order[at]?.memoryMiB ?? JOB_MEMORY_MIB) + JOB_FOLDER_MIB + RESERVE.floorMiB + RESERVE.murakumoMiB;
+  const memoryNeed = mine.memoryMiB + mine.folderMiB + RESERVE.floorMiB + RESERVE.murakumoMiB;
   const shmLeft = v.host.shmFreeMiB - folderOwed;
-  const shmNeed = JOB_FOLDER_MIB + RESERVE.shmFreeMiB;
+  const shmNeed = mine.folderMiB + RESERVE.shmFreeMiB;
   const used = new Set(running.map((t) => t.slot));
   let slot = 1;
   while (used.has(slot)) slot++;
@@ -304,6 +360,8 @@ export function queueGates(v: QueueView, runId: string | null): { gates: QueueGa
     },
     { id: "g5-concurrency", passed: active < v.max && slot <= v.max, detail: `active=${active} (${v.foreign.length} without ticket) max=${v.max}` },
   ];
+  // the last of the queue is also its first when nobody else waits, so the order alone does not hold an Android build back
+  if (order[at] && isApkJob(order[at].job) && apkFull(v.tickets)) gates.push({ id: "g6-apk-jobs", passed: false, detail: `${MAX_APK_JOBS} Android builds run` });
   const go = gates.every((g) => g.passed);
   // The top slots carry the label that old clients count, so they stop admitting themselves before the total passes max.
   return { gates, slot: go ? slot : null, oldLabel: slot > v.max - OLD_CLIENT_MAX };
@@ -329,6 +387,7 @@ export interface QueueDeps {
   removeContainer: (name: string) => void;
   receipt: (line: Record<string, unknown>) => void;
   expectedMs: (repo: string, job: string) => number;
+  reserve: (t: Pick<CiRequest, "repo" | "job" | "memoryMiB">) => Reserve;
   /** Who takes most of what a gate is short of, in a few words; "" when that cannot be seen. */
   largest: (short: "memory" | "shm" | "root") => string;
   /** Runs `f` while no other process on the host does. */
@@ -402,7 +461,7 @@ export function queueView(d: QueueDeps): QueueView {
     });
     if (busy && !foreign.has(f)) foreign.set(f, 0);
   }
-  return { tickets, alive: (t) => d.alive(t.holder), usedMiB, foreign: [...foreign].map(([name, m]) => ({ name, memoryMiB: m })), host: d.host(), max: readMax(d), nowMs: d.now() };
+  return { tickets, alive: (t) => d.alive(t.holder), reserve: d.reserve, usedMiB, foreign: [...foreign].map(([name, m]) => ({ name, memoryMiB: m })), host: d.host(), max: readMax(d), nowMs: d.now() };
 }
 
 /** Removes the containers and folders of a run whose client is gone. A client that ended by itself left none. */
@@ -441,7 +500,7 @@ export function takeTicket(d: QueueDeps, r: CiRequest): Ticket {
     if (deadTicket(t, false, now) === "keep") requestedAtMs = Math.min(requestedAtMs, t.requestedAtMs);
     dropTicket(d, t.runId);
   }
-  const ticket: Ticket = { schema: TICKET_SCHEMA, ...r, requestedAtMs, state: "waiting", holder: d.self, beatAtMs: now, slot: null, startedAtMs: null, folderMiB: 0, expectedMs: d.expectedMs(r.repo, r.job) };
+  const ticket: Ticket = { schema: TICKET_SCHEMA, ...r, requestedAtMs, state: "waiting", holder: d.self, beatAtMs: now, slot: null, startedAtMs: null, folderMiB: 0, expectedMs: d.expectedMs(r.repo, r.job), apkLimit: true };
   writeTicket(d, ticket);
   return ticket;
 }
@@ -538,7 +597,7 @@ export async function hold(d: QueueDeps, r: CiRequest, gone: Promise<void>, say:
       } catch {
         // written to at this moment, or not there yet: keep the last size
       }
-      ticket = { ...ticket, beatAtMs: d.now(), folderMiB };
+      ticket = { ...ticket, beatAtMs: d.now(), folderMiB, folderPeakMiB: Math.max(folderMiB, ticket.folderPeakMiB ?? 0) };
       writeTicket(d, ticket);
       say({ beat: true, folderMiB });
     }
@@ -698,6 +757,14 @@ export function hostQueueDeps(): QueueDeps {
     const s = statfsSync(path);
     return (s.bavail * s.bsize) / 1048576;
   };
+  const reserveFor = remembered((key: string) => {
+    const [repo, job, memoryMiB] = key.split(" ") as [string, string, string];
+    try {
+      return reserveOf(tailOf(RUN_LEDGER, LEDGER_TAIL_BYTES), repo, job, Number(memoryMiB));
+    } catch {
+      return { memoryMiB: Number(memoryMiB), folderMiB: JOB_FOLDER_MIB };
+    }
+  }, Date.now);
   return {
     dir: QUEUE_DIR,
     root: CI_ROOT,
@@ -719,6 +786,7 @@ export function hostQueueDeps(): QueueDeps {
         return UNKNOWN_JOB_MS;
       }
     },
+    reserve: (t) => reserveFor(`${t.repo} ${t.job} ${t.memoryMiB}`),
     largest: remembered(hostLargest, Date.now),
     locked: flockOn(join(QUEUE_DIR, "lock")),
   };
@@ -731,7 +799,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } else if (cmd === "queue") {
     const d = hostQueueDeps(), v = queueView(d);
     const order = waitingInOrder(v), place = (t: Ticket) => order.indexOf(t) + 1 || null;
-    const view = [...v.tickets.filter((t) => !order.includes(t)), ...order].map((t) => ({ runId: t.runId, repo: t.repo, pr: t.pr ?? null, position: place(t), expectedMin: t.expectedMs === undefined ? null : Math.round(t.expectedMs / 6_000) / 10, state: t.state, slot: t.slot, alive: v.alive(t), requestedAt: new Date(t.requestedAtMs).toISOString(), folderMiB: t.folderMiB, memoryMiB: t.memoryMiB, usedMiB: Math.round(v.usedMiB.get(t.runId) ?? 0) }));
+    const view = [...v.tickets.filter((t) => !order.includes(t)), ...order].map((t) => ({ runId: t.runId, repo: t.repo, pr: t.pr ?? null, position: place(t), expectedMin: t.expectedMs === undefined ? null : Math.round(t.expectedMs / 6_000) / 10, state: t.state, slot: t.slot, alive: v.alive(t), requestedAt: new Date(t.requestedAtMs).toISOString(), folderMiB: t.folderMiB, memoryMiB: t.memoryMiB, kept: d.reserve(t), usedMiB: Math.round(v.usedMiB.get(t.runId) ?? 0) }));
     console.log(JSON.stringify({ gates: nameLargest(queueGates(v, null).gates, v.host, d.largest), tickets: view, withoutTicket: v.foreign.map((f) => f.name) }));
   } else if (cmd === "hold" && arg) {
     const gone = new Promise<void>((ok) => {
