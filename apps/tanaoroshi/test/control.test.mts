@@ -88,6 +88,12 @@ test("the removal check on the host: closed on hard links, mounts it cannot read
     assert.equal(removeOutcome(check(fresh).stdout).check, "recent");
     assert.equal(removeOutcome(check(linked).stdout).check, "shared", "a hard-linked file frees nothing while its other name stays");
     assert.equal(removeOutcome(check(plain, { ...process.env, PATH: "/nonexistent" }).stdout).removed, false, "no mount table or lsof: nothing is called unused");
+    const units = join(t, "units"); mkdirSync(units);
+    const named = (text: string) => { writeFileSync(join(units, "a.service"), text); return removeOutcome(spawnSync("/bin/sh", ["-c", REMOVE_CHECK(24, `'${units}'`), "sh", kept], { encoding: "utf8" }).stdout); };
+    const app = join(t, "app"), kept = join(app, "node_modules"); mkdirSync(kept, { recursive: true }); age(kept);
+    assert.equal(named(`ExecStart=/usr/bin/nbb --classpath /srv/x:${app}/src main.cljs\n`).check, "a service names its folder", "a stopped service still needs what it loads");
+    assert.equal(named(`WorkingDirectory=${app}\n`).removed, false);
+    assert.equal(named(`WorkingDirectory=${app}-2\nExecStart=${app}.old/run\n`).removed, true, "another folder with the same beginning");
     const r = removeOutcome(check(plain).stdout);
     assert.equal(r.removed, true, JSON.stringify(r)); assert.equal(typeof r.freedBytes, "number"); assert.equal(r.linkedBytes, 0);
     assert.deepEqual(removeOutcome("removed 100 300 4"), { removed: true, check: "removed", freedBytes: 200 * 1024, linkedBytes: 4096 });
