@@ -1,0 +1,492 @@
+{
+  "schema": "awai.preota-vm-qa.v1",
+  "issue": "AWAI-4685",
+  "parentIssue": "AWAI-4683",
+  "date": "2026-12-24",
+  "baseCommit": "e12cd6d4f331dd786e0222f56fffe7061f29b98d",
+  "host": "gad",
+  "cuttlefishBaseInstanceNum": 8,
+  "instance1Touched": false,
+  "runs": [
+    {
+      "runId": "awai-4685-preota-1",
+      "state": "done",
+      "validateReceipt": "bf20e257fcb5eb6ecd9848cb17e131ae64fbbed3407a87791f9852ae209c6105",
+      "programSha256": "9d30cafb6f1be58d7adb86ef967e0cd7e7ac75c5ee77bc0d70e17db6e5a78bce",
+      "decision": "allow-execute",
+      "summary": "cuttlefish-preota-rc-qa ok",
+      "baseInstanceNum": 8,
+      "product": "lineage_cf_phone_x86_64",
+      "fingerprint": "generic/lineage_cf_phone_x86_64/vsoc_x86_64:17/CP2A.260605.016/eng.gad:userdebug/test-keys",
+      "gpuMode": "gfxstream_guest_angle",
+      "runtimeRemoved": true,
+      "unitRc": 0,
+      "stepsCount": 24,
+      "crashLines": 2,
+      "appCrashLines": null,
+      "error": null,
+      "verdicts": {
+        "pass1SignersMatch": true,
+        "pass1HomeSetupCompleted": false,
+        "pass1BurauzaAuthResolved": true,
+        "pass1KagitabaCredentialService": false,
+        "pass2InternetBoundary": true,
+        "pass2LocalInferenceGranted": true,
+        "pass2ShellRefused": true,
+        "pass2HomeUntrustedNotice": false,
+        "pass3SameSignerConfirmation": false,
+        "pass3ConfirmationClosed": false,
+        "pass4StoreV18ExpiredShown": false,
+        "pass4StoreV18ZeroRecoveryButton": true,
+        "pass4StoreV19ExpiredShown": false,
+        "pass4StoreV19RecoveryButtonShown": false,
+        "zeroFatalCrashes": false
+      },
+      "observations": {
+        "pass1Signers": {
+          "home": "c1bb6041453636e7c872303e9d3bb7d5e35291b8de79582adc17ba37aedfecfb",
+          "burauza": "3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2",
+          "kagitaba": "829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c"
+        },
+        "pass1AuthViewStart": "Starting: Intent { act=android.intent.action.VIEW dat=https://auth.awai.network/... }\nStatus: ok\nLaunchState: COLD\nActivity: network.awai.burauza/.MainActivity\nTotalTime: 233\nWaitTime: 239\nComplete",
+        "pass1AuthTop": "topResumedActivity=ActivityRecord{156161279 u0 network.awai.home/.HomeActivity t9}\n  ResumedActivity: ActivityRecord{156161279 u0 network.awai.home/.HomeActivity t9}",
+        "pass1KagitabaStart": "Starting: Intent { cmp=network.awai.kagitaba/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: network.awai.kagitaba/.MainActivity\nTotalTime: 324\nWaitTime: 333\nComplete",
+        "pass1BurauzaCrashLog": null,
+        "pass2InternetRequested": {
+          "murakumo": false,
+          "itonami": false,
+          "murakumoNet": true
+        },
+        "pass2LocalInferenceGrant": {
+          "itonami": [
+            "network.awai.permission.LOCAL_INFERENCE",
+            "network.awai.permission.LOCAL_INFERENCE: granted=true"
+          ],
+          "murakumoNet": [
+            "network.awai.permission.LOCAL_INFERENCE",
+            "network.awai.permission.LOCAL_INFERENCE: granted=true"
+          ]
+        },
+        "pass2Signers": null,
+        "pass3Mode": null,
+        "pass3RootUid": null,
+        "pass3GgufGuestShaMatches": true,
+        "pass3GgufImportMode": null,
+        "pass3GgufSettled": true,
+        "pass4RootUid": null,
+        "pass4ClockV18Exp": "1798116019",
+        "pass4ClockV19Exp": "1798116040",
+        "pass4YoteiStart": "Starting: Intent { cmp=network.awai.yotei/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: network.awai.yotei/.MainActivity\nTotalTime: 487\nWaitTime: 489\nComplete",
+        "pass4ShirohanStart": "Starting: Intent { cmp=network.itonami.shirohan/.ShirohanActivity }\nStatus: ok\nLaunchState: COLD\nActivity: network.itonami.shirohan/.ShirohanActivity\nTotalTime: 451\nWaitTime: 452\nComplete",
+        "pass5ShellUid": null
+      }
+    },
+    {
+      "runId": "awai-4685-preota-2",
+      "state": "failed",
+      "validateReceipt": "a59dc47c5f3b96718f8b75c16db41002af066b5bef7f096a24190e33d08e3e3c",
+      "programSha256": "5e9fa1c7b54a773b2d6b03a971ed71364feaf721709aab28d732ca632435b81d",
+      "decision": "allow-execute",
+      "summary": "cuttlefish-preota-rc-qa failed: expected uid 0 before Pass 3 GGUF staging, got 2000",
+      "baseInstanceNum": 8,
+      "product": "lineage_cf_phone_x86_64",
+      "fingerprint": "generic/lineage_cf_phone_x86_64/vsoc_x86_64:17/CP2A.260605.016/eng.gad:userdebug/test-keys",
+      "gpuMode": "gfxstream_guest_angle",
+      "runtimeRemoved": true,
+      "unitRc": 0,
+      "stepsCount": 16,
+      "crashLines": null,
+      "appCrashLines": null,
+      "error": "expected uid 0 before Pass 3 GGUF staging, got 2000",
+      "verdicts": null,
+      "observations": {
+        "pass1Signers": {
+          "home": "c1bb6041453636e7c872303e9d3bb7d5e35291b8de79582adc17ba37aedfecfb",
+          "burauza": "3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2",
+          "kagitaba": "829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c"
+        },
+        "pass1AuthViewStart": "Starting: Intent { act=android.intent.action.VIEW dat=https://auth.awai.network/... }\nStatus: ok\nLaunchState: COLD\nActivity: network.awai.burauza/.MainActivity\nTotalTime: 169\nWaitTime: 172\nComplete",
+        "pass1AuthTop": "topResumedActivity=ActivityRecord{130529447 u0 network.awai.home/.HomeActivity t9}\n  ResumedActivity: ActivityRecord{130529447 u0 network.awai.home/.HomeActivity t9}",
+        "pass1KagitabaStart": "Starting: Intent { cmp=network.awai.kagitaba/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: network.awai.kagitaba/.MainActivity\nTotalTime: 321\nWaitTime: 327\nComplete",
+        "pass1BurauzaCrashLog": null,
+        "pass2InternetRequested": {
+          "murakumo": false,
+          "itonami": false,
+          "murakumoNet": true
+        },
+        "pass2LocalInferenceGrant": {
+          "itonami": [
+            "network.awai.permission.LOCAL_INFERENCE",
+            "network.awai.permission.LOCAL_INFERENCE: granted=true"
+          ],
+          "murakumoNet": [
+            "network.awai.permission.LOCAL_INFERENCE",
+            "network.awai.permission.LOCAL_INFERENCE: granted=true"
+          ]
+        },
+        "pass2Signers": null,
+        "pass3Mode": null,
+        "pass3RootUid": null,
+        "pass3GgufGuestShaMatches": null,
+        "pass3GgufImportMode": null,
+        "pass3GgufSettled": null,
+        "pass4RootUid": null,
+        "pass4ClockV18Exp": null,
+        "pass4ClockV19Exp": null,
+        "pass4YoteiStart": null,
+        "pass4ShirohanStart": null,
+        "pass5ShellUid": null
+      }
+    },
+    {
+      "runId": "awai-4685-preota-3",
+      "state": "done",
+      "validateReceipt": "6bbe084c007e2ca75fc029e73309702eb2cbd26ab4ba8634a21cf16e3c133e28",
+      "programSha256": "fcd9830d9b497db2aaf92d53a3568c73a5cb53c9f98872452ae41b94ccc8f2c9",
+      "decision": "allow-execute",
+      "summary": "cuttlefish-preota-rc-qa ok",
+      "baseInstanceNum": 8,
+      "product": "lineage_cf_phone_x86_64",
+      "fingerprint": "generic/lineage_cf_phone_x86_64/vsoc_x86_64:17/CP2A.260605.016/eng.gad:userdebug/test-keys",
+      "gpuMode": "guest_swiftshader",
+      "runtimeRemoved": true,
+      "unitRc": 0,
+      "stepsCount": 33,
+      "crashLines": 1,
+      "appCrashLines": null,
+      "error": null,
+      "verdicts": {
+        "pass1SignersMatch": true,
+        "pass1HomeSetupCompleted": true,
+        "pass1BurauzaAuthResolved": true,
+        "pass1KagitabaCredentialService": true,
+        "pass2InternetBoundary": true,
+        "pass2LocalInferenceGranted": true,
+        "pass2HomeUntrustedNotice": true,
+        "pass3SameSignerConfirmation": true,
+        "pass3ConfirmationClosed": true,
+        "pass4StoreV18ExpiredClockOk": false,
+        "pass4StoreV18ExpiredShown": false,
+        "pass4StoreV19ExpiredClockOk": false,
+        "pass4StoreV19ExpiredShown": false,
+        "pass4StoreV19RecoveryButtonShown": false,
+        "pass5ShellRefused": true,
+        "zeroFatalCrashes": false
+      },
+      "observations": {
+        "pass1Signers": {
+          "home": "c1bb6041453636e7c872303e9d3bb7d5e35291b8de79582adc17ba37aedfecfb",
+          "burauza": "3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2",
+          "kagitaba": "829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c"
+        },
+        "pass1AuthViewStart": "Starting: Intent { act=android.intent.action.VIEW dat=https://auth.awai.network/... }\nStatus: ok\nLaunchState: COLD\nActivity: network.awai.burauza/.MainActivity\nTotalTime: 131\nWaitTime: 134\nComplete",
+        "pass1AuthTop": "topResumedActivity=ActivityRecord{239559554 u0 network.awai.home/.HomeActivity t9}\n  ResumedActivity: ActivityRecord{239559554 u0 network.awai.home/.HomeActivity t9}",
+        "pass1KagitabaStart": "Starting: Intent { cmp=network.awai.kagitaba/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: network.awai.kagitaba/.MainActivity\nTotalTime: 187\nWaitTime: 188\nComplete",
+        "pass1BurauzaCrashLog": null,
+        "pass2InternetRequested": {
+          "murakumo": false,
+          "itonami": false,
+          "murakumoNet": true
+        },
+        "pass2LocalInferenceGrant": {
+          "itonami": [
+            "network.awai.permission.LOCAL_INFERENCE",
+            "network.awai.permission.LOCAL_INFERENCE: granted=true"
+          ],
+          "murakumoNet": [
+            "network.awai.permission.LOCAL_INFERENCE",
+            "network.awai.permission.LOCAL_INFERENCE: granted=true"
+          ]
+        },
+        "pass2Signers": null,
+        "pass3Mode": null,
+        "pass3RootUid": "2000",
+        "pass3GgufGuestShaMatches": true,
+        "pass3GgufImportMode": "picker",
+        "pass3GgufSettled": true,
+        "pass4RootUid": "2000",
+        "pass4ClockV18Exp": "1798117515",
+        "pass4ClockV19Exp": "1798117538",
+        "pass4YoteiStart": "Starting: Intent { cmp=network.awai.yotei/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: network.awai.yotei/.MainActivity\nTotalTime: 362\nWaitTime: 363\nComplete",
+        "pass4ShirohanStart": "Starting: Intent { cmp=network.itonami.shirohan/.ShirohanActivity }\nStatus: ok\nLaunchState: COLD\nActivity: network.itonami.shirohan/.ShirohanActivity\nTotalTime: 299\nWaitTime: 304\nComplete",
+        "pass5ShellUid": "2000"
+      }
+    },
+    {
+      "runId": "awai-4685-preota-4",
+      "state": "done",
+      "validateReceipt": "2393aafb5d61f5c8ae4f00868a0c981902b77d257e86b0cd742d8165efd93866",
+      "programSha256": "5866781ab211756af6f4c9b3c8f60a1778c4f6daf28ab46639a3b0e667c52b40",
+      "decision": "allow-execute",
+      "summary": "cuttlefish-preota-rc-qa ok",
+      "baseInstanceNum": 8,
+      "product": "lineage_cf_phone_x86_64",
+      "fingerprint": "generic/lineage_cf_phone_x86_64/vsoc_x86_64:17/CP2A.260605.016/eng.gad:userdebug/test-keys",
+      "gpuMode": "guest_swiftshader",
+      "runtimeRemoved": true,
+      "unitRc": 0,
+      "stepsCount": 34,
+      "crashLines": 0,
+      "appCrashLines": 0,
+      "error": null,
+      "verdicts": {
+        "pass1SignersMatch": true,
+        "pass1HomeSetupCompleted": true,
+        "pass1BurauzaAuthResolved": true,
+        "pass1BurauzaStayedResumed": true,
+        "pass1BurauzaZeroCrash": true,
+        "pass1KagitabaCredentialService": true,
+        "pass2InternetBoundary": true,
+        "pass2LocalInferenceGranted": true,
+        "pass2SignedTrioSignersMatch": true,
+        "pass2HomeUntrustedNotice": true,
+        "pass3SameSignerConfirmation": true,
+        "pass3ConfirmationClosed": true,
+        "pass4StoreV18ExpiredClockOk": false,
+        "pass4StoreV18ExpiredShown": false,
+        "pass4StoreV19ExpiredClockOk": false,
+        "pass4StoreV19ExpiredShown": false,
+        "pass4StoreV19RecoveryButtonShown": false,
+        "pass5ShellRefused": true,
+        "zeroFatalCrashes": true,
+        "zeroAppFatalCrashes": true
+      },
+      "observations": {
+        "pass1Signers": {
+          "home": "c1bb6041453636e7c872303e9d3bb7d5e35291b8de79582adc17ba37aedfecfb",
+          "burauza": "3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2",
+          "kagitaba": "829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c"
+        },
+        "pass1AuthViewStart": "Starting: Intent { act=android.intent.action.VIEW dat=https://auth.awai.network/... }\nStatus: ok\nLaunchState: COLD\nActivity: network.awai.burauza/.MainActivity\nTotalTime: 122\nWaitTime: 126\nComplete",
+        "pass1AuthTop": "topResumedActivity=ActivityRecord{48854203 u0 network.awai.burauza/.MainActivity t10}\n  ResumedActivity: ActivityRecord{48854203 u0 network.awai.burauza/.MainActivity t10}",
+        "pass1KagitabaStart": "Starting: Intent { cmp=network.awai.kagitaba/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: network.awai.kagitaba/.MainActivity\nTotalTime: 191\nWaitTime: 193\nComplete",
+        "pass1BurauzaCrashLog": "",
+        "pass2InternetRequested": {
+          "murakumo": false,
+          "itonami": false,
+          "murakumoNet": true
+        },
+        "pass2LocalInferenceGrant": {
+          "itonami": [
+            "network.awai.permission.LOCAL_INFERENCE",
+            "network.awai.permission.LOCAL_INFERENCE: granted=true"
+          ],
+          "murakumoNet": [
+            "network.awai.permission.LOCAL_INFERENCE",
+            "network.awai.permission.LOCAL_INFERENCE: granted=true"
+          ]
+        },
+        "pass2Signers": {
+          "murakumo": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+          "itonami": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+          "murakumoNet": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4"
+        },
+        "pass3Mode": "production-signed",
+        "pass3RootUid": "2000",
+        "pass3GgufGuestShaMatches": true,
+        "pass3GgufImportMode": "picker",
+        "pass3GgufSettled": true,
+        "pass4RootUid": "2000",
+        "pass4ClockV18Exp": "1798118061",
+        "pass4ClockV19Exp": "1798118084",
+        "pass4YoteiStart": "Starting: Intent { cmp=network.awai.yotei/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: network.awai.yotei/.MainActivity\nTotalTime: 352\nWaitTime: 354\nComplete",
+        "pass4ShirohanStart": "Starting: Intent { cmp=network.itonami.shirohan/.ShirohanActivity }\nStatus: ok\nLaunchState: COLD\nActivity: network.itonami.shirohan/.ShirohanActivity\nTotalTime: 290\nWaitTime: 292\nComplete",
+        "pass5ShellUid": "2000"
+      }
+    }
+  ],
+  "stagedRc148Apks": [
+    {
+      "file": "AwaiHome-v26-signed.apk",
+      "package": "network.awai.home",
+      "versionCode": 26,
+      "sha256": "f0110423fc70ddb353ba5f1729a17e67bd191a4e15845d968b81a4bda996b3b4",
+      "signerSha256": "c1bb6041453636e7c872303e9d3bb7d5e35291b8de79582adc17ba37aedfecfb",
+      "sessionApkCompatible": {
+        "x86_64": true,
+        "arm64-v8a": true
+      },
+      "status": "ready",
+      "notes": "Option B 2-step setup ok; Run 4 live inference & fail-closed downgrade verified; session-apk.mts x86_64/arm64-v8a compatible=true"
+    },
+    {
+      "file": "AwaiStandardBurauza-v1000-signed.apk",
+      "package": "network.awai.burauza",
+      "versionCode": 1000,
+      "sha256": "172f159fa76ad7868cb25d6b7ed1ece9fc574025e6ce8672e012be8f1beb1051",
+      "signerSha256": "3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2",
+      "sessionApkCompatible": null,
+      "status": "ready-with-caveat",
+      "notes": "Fixed by network-awai/app-burauza#18 (503cee0d), replacing crashing fa546612ddd95a0718a68a472e31503ac1e776a05e5d0c8bc870885befb04aea. Run 4 cold start 122ms, stayed resumed, 0 crashes. Caveat: 13-burauza-auth.png rendered History view (0 items) on offline Cuttlefish, so live https://auth.awai.network/ load and passkey handoff remain unverified."
+    },
+    {
+      "file": "AwaiStandardKagitaba-v1000-signed.apk",
+      "package": "network.awai.kagitaba",
+      "versionCode": 1000,
+      "sha256": "1a3d64919d7883ddcb38ef20343cbad09d9e91edb50dcd6e9a927041307f085b",
+      "signerSha256": "829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c",
+      "sessionApkCompatible": null,
+      "status": "ready",
+      "notes": "Run 4 cold start 191ms, KagitabaCredentialProviderService registered, 0 crashes."
+    },
+    {
+      "file": "AwaiStandardItonami-v1005-signed.apk",
+      "package": "network.itonami.app",
+      "versionCode": 1005,
+      "sha256": "ddfc3e903aa7cb46d9aeb2b0708a48915dffda6fd7c752963435c224e5a6189e",
+      "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+      "sessionApkCompatible": {
+        "x86_64": true,
+        "arm64-v8a": true
+      },
+      "status": "ready",
+      "notes": "INTERNET=false, LOCAL_INFERENCE granted, Run 4 live inference & testkey downgrade verified; session-apk.mts x86_64/arm64-v8a compatible=true."
+    },
+    {
+      "file": "AwaiStandardMurakumo-v1001-signed.apk",
+      "package": "network.awai.murakumo",
+      "versionCode": 1001,
+      "sha256": "69cde32b417f2867387094dd8c7392f92519b12754de493e1236a724c31018b5",
+      "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+      "sessionApkCompatible": {
+        "x86_64": true,
+        "arm64-v8a": true
+      },
+      "status": "ready",
+      "notes": "INTERNET=false, deny/back/zero-GGUF approve verified, Document Picker SHA-256 Qwen3-0.6B-Q8_0.gguf import & llama.cpp reply verified; session-apk.mts x86_64/arm64-v8a compatible=true."
+    },
+    {
+      "file": "AwaiStandardMurakumoNet-v1000-signed.apk",
+      "package": "network.awai.murakumo.net",
+      "versionCode": 1000,
+      "sha256": "720728f84b9132173f81bcaa5c4a03bb6c3fcacf4faf219c58debd106c8da640",
+      "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+      "sessionApkCompatible": null,
+      "status": "ready",
+      "notes": "INTERNET=true, LOCAL_INFERENCE granted, shared Murakumo IPC signer 24cb7408..., 0 crashes."
+    }
+  ],
+  "previousCrashingBurauza": {
+    "file": "AwaiStandardBurauza-v1000-signed.apk",
+    "sha256": "fa546612ddd95a0718a68a472e31503ac1e776a05e5d0c8bc870885befb04aea",
+    "failure": "java.lang.IllegalArgumentException: allowedOriginRules https://* is invalid at WV.kj1.addDocumentStartJavaScript (network.awai.burauza.MainActivity.q)",
+    "fixedBy": "network-awai/app-burauza#18 (503cee0d)"
+  },
+  "storeShipStopper": {
+    "package": "network.awai.store",
+    "rc147File": "AwaiStandardItonamiStore.apk",
+    "rc147Sha256": "23dd1e7d99372e3526b84610d2f2eeeb1b12df249e65db9fd9c6022fd3bcdb3b",
+    "versionCode": 18,
+    "bundledCatalogRevision": 16,
+    "bundledCatalogExpiresAtEpoch": 1798355353,
+    "bundledCatalogExpiresAtUtc": "2026-12-27T07:09:13Z",
+    "bundledCatalogExpiresAtJst": "2026-12-27T16:09:13+09:00",
+    "fdroidUpdateUrl": "https://ota.awai.network/v1/pc/standard-apps/fdroid/repo/",
+    "sessionApkCheck": "fail (pilot-apk:1796450143)",
+    "missingGuards": [
+      "Catalog.verifyBundledFloor",
+      "revisionFloor"
+    ],
+    "actionRequired": "Rebuild and sign Store v19+ with renewed catalog (expiresAt > 2026-12-27) and/or publish the live F-Droid feed before RC 148 ships; --unsigned-store-update preserves base assets/catalog.json and does not extend expiry by itself."
+  },
+  "disposableTestArtifacts": [
+    {
+      "file": "AwaiStore-v19-test.apk",
+      "sha256": "1bb18388ffe0452ba27d1475f62fc56249b34a92a421bcc8596a9d9598c4a5a9",
+      "bytes": 14239384
+    },
+    {
+      "file": "awai-yotei.apk",
+      "sha256": "2127f38f613ea96cf3002cfc561a1791ea33e429fc396085619767ec1e6f5b8d",
+      "bytes": 40179418
+    },
+    {
+      "file": "shirohan.apk",
+      "sha256": "cbe5122d22b050360a2f22e7a3e3573f35311e33b3d0b8b0583c1e8a2767494c",
+      "bytes": 213914
+    },
+    {
+      "file": "AwaiHome-v26-testkey-unsigned.apk",
+      "sha256": "563046ad47e48c8104254d617893b8cf20a8e58a86c8a789483219f8ce78286e",
+      "bytes": 5011694
+    },
+    {
+      "file": "AwaiStandardItonami-v1005-testkey-unsigned.apk",
+      "sha256": "08930cb4724b639dcb9d4704a74ff6bb48546a515c4e063fa86647145ab4137e",
+      "bytes": 94458121
+    },
+    {
+      "file": "AwaiStandardItonamiStore.apk (RC 147 v18 on gad)",
+      "sha256": "23dd1e7d99372e3526b84610d2f2eeeb1b12df249e65db9fd9c6022fd3bcdb3b"
+    },
+    {
+      "file": "qwen3-0.6b-q8_0.gguf (on gad)",
+      "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+      "bytes": 639446688
+    }
+  ],
+  "liveHttpProbes": {
+    "observedAt": "2026-12-24T12:36:45Z",
+    "results": {
+      "https://store.itonami.app/": 200,
+      "https://store.itonami.app/fdroid/repo/index-v2.json": 404,
+      "https://ota.awai.network/v1/pc/standard-apps/fdroid/repo/index-v2.json": 404,
+      "https://ota.awai.network/v1/pc/standard-apps/fdroid/repo/catalog-envelope.json": 404,
+      "https://ota.awai.network/v1/pc/standard-apps/fdroid/repo/entry.jar": 404,
+      "https://auth.awai.network/": 302,
+      "https://raw.githubusercontent.com/network-awai/awai-os/main/store/latest/pointer-envelope.json": 200
+    }
+  },
+  "localVerification": {
+    "build-ops.test.mts": {
+      "pass": 43,
+      "fail": 0
+    },
+    "osdk-coverage+run-guard+gates+host-ops": {
+      "pass": 31,
+      "fail": 0,
+      "maturity": {
+        "decisions-gates": "50/50",
+        "build-rc": "243/243",
+        "signing": "75/75",
+        "ota-publish": "17/17",
+        "device-ops": "30/30",
+        "script-wrapping": "122/122"
+      }
+    },
+    "android-qa-scope": {
+      "pass": 7,
+      "fail": 0
+    },
+    "fleet-factory-rc+fleet-ops": {
+      "pass": 34,
+      "fail": 0,
+      "note": "passed prior to final docs/build-ops find_composer edit; unaffected files"
+    },
+    "android-agent-home": {
+      "pass": 336,
+      "fail": 0,
+      "note": "passed prior to final docs/build-ops find_composer edit; unaffected files"
+    },
+    "python-unittests-5-files": {
+      "pass": 57,
+      "fail": 0,
+      "note": "includes test_source_appliers.py after apply.py:24 fix"
+    }
+  },
+  "repositoryChanges": [
+    "android/desktop/pc-ab-device/apply.py",
+    "android/desktop/pc-ab-device/osdk/build-ops.mts",
+    "android/desktop/pc-ab-device/osdk/build-ops.test.mts",
+    "docs/evidence/awai-4685-preota-vm-20261224/README.md",
+    "docs/evidence/awai-4685-preota-vm-20261224/runs.json"
+  ],
+  "followUps": [
+    "Run 4 13-burauza-auth.png rendered History view (0 items) on offline Cuttlefish; verify live https://auth.awai.network/ load and passkey handoff on online device/VM.",
+    "Unprivileged Cuttlefish (uid 2000, service.adb.root empty, no su) cannot advance system clock; Store expiry UI (v18 expired vs v19 recovery) requires rootable host or real device.",
+    "apps/yotei/src/app.js:37 shows fallback error banner after render() in awai-yotei.apk (0 Java crash; check host.legacyAgenda()).",
+    "AwaiLauncher left rail overlaps left edge of AwaiHome and Kagitaba on dev Cuttlefish.",
+    "fleet-builders.mts compose-rc-factory remains pinned to 1796450117 while fleet-factory-rc.mts targets 1796450147.",
+    "Catalog.java admitFdroidCatalog checks apps.length() != 6 while isFdroidProductApp lists 7 IDs (incl. hozon); network.awai.burauza absent from assetFor/onlineFileFor/maxApkBytes."
+  ]
+}

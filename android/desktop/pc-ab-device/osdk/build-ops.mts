@@ -1878,6 +1878,508 @@ export const CUTTLEFISH_RC148_4BUG_QA_STEP = CF_QA_HEAD + String.raw`    PKG = {
     out = {"ok": True, "checks": checks, "steps": steps, "phases": phases}
 ` + CF_QA_TAIL;
 
+/**
+ * cuttlefish-preota-rc-qa (as gad, cvd groups; AWAI-4685): pre-Touch-ID disposable Cuttlefish verification of the
+ * RC 148 staged APKs (3 already delegated-signed + 3 unsigned re-signed with the public AOSP test key inside /dev/shm),
+ * disposable testkey-pinned Home + Itonami copies for the end-to-end Manimani turn (zero-model missing path plus
+ * optional verified Qwen3-0.6B-Q8_0.gguf lazy-load), Store v18 (RC 147) vs Store v19 test across catalog expiry,
+ * and standard dApps (awai-yotei, shirohan). Device commands and prompts are fixed strings; source APKs are never modified.
+ */
+export const CUTTLEFISH_PREOTA_RC_QA_STEP = CF_QA_HEAD + String.raw`    apks = host_path(a["apks"], "apks")
+    sh("svc power stayon true")
+    sh("settings put system screen_off_timeout 1800000")
+    store_rc147 = host_path(a["storeRc147Apk"], "storeRc147Apk")
+    keys = host_path(a["testKeyDir"], "testKeyDir")
+    signer = host_path(a["apksigner"], "apksigner")
+    expected = a["apkDigests"]
+    for name, want in expected.items():
+        p = os.path.join(apks, name)
+        if not os.path.isfile(p) or sha256_file(p) != want:
+            raise ValueError("%s does not match its expected digest" % name)
+    if not os.path.isfile(store_rc147) or sha256_file(store_rc147) != a["storeRc147Sha256"]:
+        raise ValueError("storeRc147Apk does not match its expected digest")
+    gguf_path = None
+    if a.get("gguf"):
+        gguf_path = host_path(a["gguf"], "gguf")
+        if not os.path.isfile(gguf_path) or sha256_file(gguf_path) != a["ggufSha256"]:
+            raise ValueError("gguf does not match its expected digest")
+    def install(f):
+        rc, text = adb("install", "-r", f, timeout=600)
+        return {"rc": rc, "out": text.strip()[-200:]}
+    def uninstall(pkg):
+        rc, text = adb("uninstall", pkg, timeout=300)
+        return {"rc": rc, "out": text.strip()[-200:]}
+    def resign(src, out_name):
+        dest = os.path.join(run, out_name)
+        p = subprocess.run([signer, "sign", "--key", os.path.join(keys, "testkey.pk8"),
+                            "--cert", os.path.join(keys, "testkey.x509.pem"), "--out", dest, src],
+                           capture_output=True, text=True, timeout=600)
+        if p.returncode:
+            raise RuntimeError("apksigner sign %s: %s" % (out_name, (p.stdout + p.stderr)[-600:]))
+        return dest
+    def cert_sha256(apk_file):
+        v = subprocess.run([signer, "verify", "--print-certs", apk_file], capture_output=True, text=True, timeout=600)
+        m = re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})", v.stdout)
+        return m.group(1) if m else None
+    def top():
+        return sh("dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity:' | head -2").strip()[:300]
+    def launcher_of(pkg):
+        out_txt = sh("cmd package resolve-activity --brief %s | tail -1" % pkg).strip()
+        return out_txt if "/" in out_txt else ""
+    def grant_lines(pkg):
+        return [l.strip() for l in sh("dumpsys package %s" % pkg).splitlines() if "LOCAL_INFERENCE" in l][:4]
+    def has_internet(pkg):
+        return "android.permission.INTERNET" in sh("dumpsys package %s | grep -A40 'requested permissions:'" % pkg)
+    def _root_diag():
+        return {
+            "uid": sh("id -u").strip()[:40],
+            "roDebuggable": sh("getprop ro.debuggable").strip()[:20],
+            "serviceAdbRoot": sh("getprop service.adb.root").strip()[:20],
+            "suId": sh("su 0 id -u 2>&1").strip()[:40],
+        }
+    checks["rootDiag"] = _root_diag()
+    def _priv_prefix():
+        if sh("id -u").strip() == "0":
+            return ""
+        if sh("su 0 id -u 2>&1").strip() == "0":
+            return "su 0 "
+        return None
+    def _uptime_ms():
+        txt = sh("cat /proc/uptime").strip().split()
+        try:
+            return int(float(txt[0]) * 1000)
+        except (IndexError, ValueError):
+            return 1000
+    def set_clock(epoch):
+        pfx = _priv_prefix()
+        if pfx is not None:
+            gm = time.gmtime(epoch)
+            sh("%sdate -u %02d%02d%02d%02d%04d.%02d" % (pfx, gm.tm_mon, gm.tm_mday, gm.tm_hour, gm.tm_min, gm.tm_year, gm.tm_sec))
+            got = sh("date -u +%s").strip()[:32]
+            if not got.isdigit() or abs(int(got) - epoch) > 120:
+                sh("%sdate -u -s @%d" % (pfx, epoch))
+                got = sh("date -u +%s").strip()[:32]
+            return got
+        up = _uptime_ms()
+        sh("cmd time_detector set_auto_detection_enabled false 2>&1 || true")
+        sh("cmd time_detector set_time_state_for_tests --unix_epoch_time %d --elapsed_realtime %d 2>&1 || true" % (epoch * 1000, up))
+        got = sh("date -u +%s").strip()[:32]
+        if not got.isdigit() or abs(int(got) - epoch) > 120:
+            sh("cmd time_detector suggest_manual_time --unix_epoch_time %d --elapsed_realtime %d 2>&1 || true" % (epoch * 1000, up))
+            got = sh("date -u +%s").strip()[:32]
+        return got
+    def find_composer(ns):
+        hit = find(ns, "メッセージ", "Manimani に頼む")
+        if hit is not None:
+            return hit
+        for n in ns:
+            if n.get("class") == "android.widget.EditText" and n.get("package") == "network.awai.home":
+                m = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds", ""))
+                if m and int(m.group(2)) >= 700:
+                    return center(n)
+        return None
+    def complete_home_setup(prefix):
+        sh("cmd role add-role-holder --user 0 android.app.role.HOME network.awai.home")
+        sh("input keyevent KEYCODE_HOME")
+        ns = []
+        for _ in range(1 if allow_any else 10):
+            time.sleep(0 if allow_any else 2)
+            ns = nodes(prefix + "-step1")
+            if find(ns, "あとで設定", "Set up later", "Step 1 of 2", contains=True):
+                break
+        capture(prefix + "-step1", 1)
+        step1_labels = labels(ns)
+        btn = find(ns, "あとで設定", "Set up later", "次へ", "Next")
+        if btn:
+            sh("input tap %d %d" % btn)
+        ns2 = []
+        for _ in range(1 if allow_any else 5):
+            time.sleep(0 if allow_any else 2)
+            ns2 = nodes(prefix + "-step2")
+            if find(ns2, "Awai をひらく", "Open Awai", contains=True):
+                break
+        capture(prefix + "-step2", 1)
+        step2_labels = labels(ns2)
+        open_btn_disabled = None
+        for n in ns2:
+            if any(k in (n.get("text") or "") or k in (n.get("content-desc") or "") for k in ("Awai をひらく", "Open Awai")):
+                open_btn_disabled = (n.get("enabled") == "false")
+                break
+        sh("locksettings set-pin 1234 2>&1 || true")
+        time.sleep(0 if allow_any else 2)
+        sh("input keyevent KEYCODE_HOME")
+        time.sleep(0 if allow_any else 3)
+        ns3 = nodes(prefix + "-pin-ready")
+        open_btn = find(ns3, "Awai をひらく", "Open Awai")
+        if not open_btn:
+            b2 = find(ns3, "あとで設定", "Set up later", "次へ", "Next")
+            if b2:
+                sh("input tap %d %d" % b2)
+                time.sleep(0 if allow_any else 3)
+            ns3 = nodes(prefix + "-pin-step2")
+            open_btn = find(ns3, "Awai をひらく", "Open Awai")
+        if open_btn:
+            sh("input tap %d %d" % open_btn)
+            time.sleep(0 if allow_any else 5)
+        capture(prefix + "-ready", 1)
+        return {"step1Labels": step1_labels, "step2Labels": step2_labels,
+                "openDisabledWithoutPin": open_btn_disabled, "openTapped": open_btn is not None,
+                "readyLabels": labels(nodes(prefix + "-ready"))}
+    def run_turn(tag, action, wait_polls=15):
+        sh("input keyevent KEYCODE_HOME")
+        ns, field = [], None
+        for _ in range(1 if allow_any else 10):
+            time.sleep(0 if allow_any else 2)
+            ns = nodes(tag + "-home")
+            leftover = find(ns, "やめる", "キャンセル")
+            if leftover:
+                sh("input tap %d %d" % leftover)
+                time.sleep(0 if allow_any else 2)
+                continue
+            field = find_composer(ns)
+            if field is not None:
+                break
+        rec = {"phase": tag, "action": action, "homeLabels": labels(ns), "homeConfirmDialog": False}
+        rec["field"] = field is not None
+        if not field:
+            capture(tag + "-home", 1); return rec
+        sh("input tap %d %d" % field); time.sleep(0 if allow_any else 1)
+        sh("input text hello"); time.sleep(0 if allow_any else 2)
+        send = find(nodes(tag + "-typed"), "送信", "質問する")
+        rec["send"] = send is not None
+        if not send:
+            capture(tag + "-typed", 1); return rec
+        sh("input tap %d %d" % send)
+        dialog = None
+        for _ in range(2 if allow_any else wait_polls):
+            time.sleep(0 if allow_any else 2)
+            ns = nodes(tag + "-wait")
+            once_btn = find(ns, "今回のみ")
+            if once_btn and not rec["homeConfirmDialog"]:
+                rec["homeConfirmDialog"] = True
+                rec["homeConfirmLabels"] = [l for l in labels(ns) if l in ("今回のみ", "やめる") or "Manimani" in l]
+                capture(tag + "-home-confirm", 1)
+                sh("input tap %d %d" % once_btn)
+                continue
+            if find(ns, "からの生成", contains=True):
+                dialog = ns
+                break
+        rec["confirmation"], rec["top"] = dialog is not None, top()
+        capture(tag + "-confirmation", 1)
+        if dialog is None:
+            rec["waitLabels"] = labels(ns); return rec
+        rec["confirmationLabels"] = [l for l in labels(dialog) if l in ("キャンセル", "生成する") or "からの生成" in l]
+        if action == "back":
+            sh("input keyevent KEYCODE_BACK")
+        else:
+            button = find(dialog, "生成する" if action == "approve" else "キャンセル")
+            rec["button"] = button is not None
+            if button:
+                sh("input tap %d %d" % button)
+        time.sleep(0 if allow_any else (25 if tag.startswith("34-") else 15))
+        capture(tag + "-result", 1)
+        ns = nodes(tag + "-result")
+        rec["resultLabels"], rec["resultTop"] = labels(ns), top()
+        rec["confirmationClosed"] = not find(ns, "からの生成", contains=True)
+        return rec
+
+    # --- OOBE / SetupWizard baseline ---
+    checks["oobe"] = {
+        "setupWizardPresent": sh("pm list packages -u org.lineageos.setupwizard").strip()[:200],
+        "setupWizardDisabled": sh("pm list packages -d org.lineageos.setupwizard").strip()[:200],
+        "setupWizardCrashLog": sh("logcat -d -b crash 2>&1 | grep -i setupwizard | tail -20").strip()[:1000],
+    }
+
+    # --- Pass 1: exact delegated-signed RC 148 trio ---
+    home_signed = os.path.join(apks, "AwaiHome-v26-signed.apk")
+    burauza_signed = os.path.join(apks, "AwaiStandardBurauza-v1000-signed.apk")
+    kagitaba_signed = os.path.join(apks, "AwaiStandardKagitaba-v1000-signed.apk")
+    p1 = {"signers": {
+        "home": cert_sha256(home_signed),
+        "burauza": cert_sha256(burauza_signed),
+        "kagitaba": cert_sha256(kagitaba_signed),
+    }}
+    p1["install"] = {
+        "home": install(home_signed),
+        "burauza": install(burauza_signed),
+        "kagitaba": install(kagitaba_signed),
+    }
+    p1["homeRole"] = sh("cmd role add-role-holder --user 0 android.app.role.HOME network.awai.home").strip()[:200]
+    p1["homeRoleHolders"] = sh("cmd role get-role-holders --user 0 android.app.role.HOME").strip()[:200]
+    p1["homeBurauzaMeta"] = sh("dumpsys package network.awai.home | grep -A1 -i burauza").strip()[:300]
+    p1["setup"] = complete_home_setup("10-p1-home")
+    p1["authViewResolveBeforeRole"] = sh("cmd package resolve-activity --brief -a android.intent.action.VIEW -d https://auth.awai.network/ | tail -1").strip()[:200]
+    p1["browserRole"] = sh("cmd role add-role-holder --user 0 android.app.role.BROWSER network.awai.burauza").strip()[:200]
+    p1["authViewResolve"] = sh("cmd package resolve-activity --brief -a android.intent.action.VIEW -d https://auth.awai.network/ | tail -1").strip()[:200]
+    p1["authViewStart"] = sh("am start -W -a android.intent.action.VIEW -d https://auth.awai.network/ 2>&1").strip()[:400]
+    capture("13-burauza-auth", 6)
+    p1["authTop"] = top()
+    p1["burauzaCrashLog"] = sh("logcat -d -b crash 2>&1 | grep -E 'network\\.awai\\.burauza' | tail -20").strip()[:1000]
+    kag_act = launcher_of("network.awai.kagitaba")
+    p1["kagitabaLauncher"] = kag_act
+    if kag_act:
+        p1["kagitabaStart"] = sh("am start -W -n %s 2>&1" % kag_act).strip()[:400]
+    capture("14-kagitaba", 4)
+    p1["kagitabaTop"] = top()
+    p1["credentialProviders"] = sh("cmd package query-services -a android.service.credentials.CredentialProviderService 2>&1").strip()[:1000]
+    checks["pass1"] = p1
+
+    # --- Pass 2: production-signed trio (useSignedTrio=true) OR testkey-resigned unsigned trio ---
+    signed_trio = bool(a.get("useSignedTrio"))
+    if signed_trio:
+        m_apk = os.path.join(apks, "AwaiStandardMurakumo-v1001-signed.apk")
+        i_apk = os.path.join(apks, "AwaiStandardItonami-v1005-signed.apk")
+        mn_apk = os.path.join(apks, "AwaiStandardMurakumoNet-v1000-signed.apk")
+        p2 = {"mode": "production-signed", "signers": {
+            "murakumo": cert_sha256(m_apk), "itonami": cert_sha256(i_apk), "murakumoNet": cert_sha256(mn_apk),
+        }}
+    else:
+        m_apk = resign(os.path.join(apks, "AwaiStandardMurakumo-v1001-unsigned.apk"), "murakumo-testkey.apk")
+        i_apk = resign(os.path.join(apks, "AwaiStandardItonami-v1005-unsigned.apk"), "itonami-testkey.apk")
+        mn_apk = resign(os.path.join(apks, "AwaiStandardMurakumoNet-v1000-unsigned.apk"), "murakumo-net-testkey.apk")
+        p2 = {"mode": "testkey-resigned", "testkeySigner": cert_sha256(m_apk)}
+    p2["install"] = {
+        "murakumo": install(m_apk),
+        "itonami": install(i_apk),
+        "murakumoNet": install(mn_apk),
+    }
+    for pkg in ("network.awai.murakumo", "network.itonami.app", "network.awai.murakumo.net"):
+        sh("pm clear %s" % pkg)
+    p2["internetRequested"] = {
+        "murakumo": has_internet("network.awai.murakumo"),
+        "itonami": has_internet("network.itonami.app"),
+        "murakumoNet": has_internet("network.awai.murakumo.net"),
+    }
+    p2["localInferenceGrant"] = {
+        "itonami": grant_lines("network.itonami.app"),
+        "murakumoNet": grant_lines("network.awai.murakumo.net"),
+    }
+    for name, pkg in (("20-murakumo-fresh", "network.awai.murakumo"), ("21-itonami-fresh", "network.itonami.app"), ("22-murakumo-net-fresh", "network.awai.murakumo.net")):
+        act = launcher_of(pkg)
+        if act:
+            sh("am start -W -n %s 2>&1" % act)
+        capture(name, 5)
+        p2[name + "Labels"] = labels(nodes(name))
+        p2[name + "Top"] = top()
+    sh("input keyevent KEYCODE_HOME")
+    capture("23-home-signed-vs-testkey", 5)
+    ns_u = nodes("23-home-signed-vs-testkey")
+    p2["homeLabelsWithUntrustedItonami"] = labels(ns_u)
+    status_row = find(ns_u, "Manimani の接続状況", contains=True)
+    if status_row:
+        sh("input tap %d %d" % status_row)
+        time.sleep(0 if allow_any else 2)
+    capture("23b-home-untrusted-detail", 1)
+    p2["homeUntrustedDetailLabels"] = labels(nodes("23b-home-untrusted-detail"))
+    checks["pass2"] = p2
+
+    # --- Pass 3: real signed IPC (useSignedTrio=true) OR disposable testkey-pinned pair ---
+    p3 = {"rootUidPass3": sh("id -u").strip()[:40], "mode": "production-signed" if signed_trio else "testkey-pinned"}
+    if not signed_trio:
+        h_tk = resign(os.path.join(apks, "AwaiHome-v26-testkey-unsigned.apk"), "home-testkey.apk")
+        i_pin_tk = resign(os.path.join(apks, "AwaiStandardItonami-v1005-testkey-unsigned.apk"), "itonami-pinned-testkey.apk")
+        p3["uninstall"] = {"home": uninstall("network.awai.home"), "itonami": uninstall("network.itonami.app")}
+        p3["install"] = {"home": install(h_tk), "itonami": install(i_pin_tk)}
+        p3["setup"] = complete_home_setup("30-p3-home")
+    p3["itonamiInferenceGrant"] = grant_lines("network.itonami.app")
+    p3["phases"] = [run_turn("31-deny", "deny"), run_turn("32-back", "back"), run_turn("33-approve", "approve")]
+    if gguf_path:
+        adb("push", gguf_path, "/sdcard/Download/Qwen3-0.6B-Q8_0.gguf", timeout=600)
+        guest_sha = sh("sha256sum /sdcard/Download/Qwen3-0.6B-Q8_0.gguf").strip().split()[0]
+        p3["ggufGuestShaMatches"] = (guest_sha == a["ggufSha256"])
+        if p3["ggufGuestShaMatches"]:
+            pfx = _priv_prefix()
+            if pfx is not None:
+                p3["ggufImportMode"] = "root" if pfx == "" else "su0"
+                uid_gid = sh("%sstat -c %%u:%%g /data/user/0/network.awai.murakumo" % pfx).strip()
+                sh("%ssh -c 'mkdir -p /data/user/0/network.awai.murakumo/files/models && mv /sdcard/Download/Qwen3-0.6B-Q8_0.gguf /data/user/0/network.awai.murakumo/files/models/qwen3-0.6b-q8_0.gguf && chown -R %s /data/user/0/network.awai.murakumo/files && chmod 600 /data/user/0/network.awai.murakumo/files/models/qwen3-0.6b-q8_0.gguf && restorecon -R /data/user/0/network.awai.murakumo/files'" % (pfx, uid_gid))
+                p3["ggufStagedLs"] = sh("%sls -la /data/user/0/network.awai.murakumo/files/models/" % pfx).strip()[:300]
+            else:
+                p3["ggufImportMode"] = "picker"
+                sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/Qwen3-0.6B-Q8_0.gguf")
+                sh("am start -W -n network.awai.murakumo/.MainActivity")
+                time.sleep(0 if allow_any else 5)
+                sh("input tap 100 100")
+                time.sleep(0 if allow_any else 2)
+                ns_m = nodes("33b-murakumo-import")
+                imp_btn = find(ns_m, "Import from file", "ファイルから読み込む", contains=True)
+                p3["importButtonFound"] = imp_btn is not None
+                sh("input tap %d %d" % (imp_btn if imp_btn else (480, 355)))
+                time.sleep(0 if allow_any else 4)
+                capture("33c-picker", 1)
+                ns_pk = nodes("33c-picker")
+                file_node = find(ns_pk, "Qwen3-0.6B-Q8_0.gguf", contains=True)
+                if not file_node:
+                    dl_node = find(ns_pk, "Downloads", "ダウンロード")
+                    if not dl_node:
+                        roots = find(ns_pk, "Show roots", "ルートを表示", contains=True)
+                        if roots:
+                            sh("input tap %d %d" % roots)
+                            time.sleep(0 if allow_any else 2)
+                            dl_node = find(nodes("33c-picker-roots"), "Downloads", "ダウンロード")
+                    if dl_node:
+                        sh("input tap %d %d" % dl_node)
+                        time.sleep(0 if allow_any else 3)
+                        file_node = find(nodes("33c-picker-dl"), "Qwen3-0.6B-Q8_0.gguf", contains=True)
+                p3["pickerFileFound"] = file_node is not None
+                if file_node:
+                    sh("input tap %d %d" % file_node)
+                    time.sleep(0 if allow_any else 20)
+                capture("33d-murakumo-imported", 1)
+                p3["murakumoImportedLabels"] = labels(nodes("33d-murakumo-imported"))
+                sh("rm -f /sdcard/Download/Qwen3-0.6B-Q8_0.gguf")
+            sh("am force-stop network.awai.murakumo")
+            sh("am force-stop network.itonami.app")
+            sh("am force-stop network.awai.home")
+            time.sleep(0 if allow_any else 3)
+            sh("input keyevent KEYCODE_HOME")
+            time.sleep(0 if allow_any else 6)
+            p3["phases"].append(run_turn("34-gguf-approve", "approve", wait_polls=20))
+            gguf_settled = False
+            for _ in range(1 if allow_any else 18):
+                ns_g = nodes("35-gguf-poll")
+                txt_g = " ".join(labels(ns_g))
+                if "からの生成" not in txt_g and any(k in txt_g for k in ("hello", "Qwen", "モデル", "回答", "生成", "エラー")):
+                    gguf_settled = True
+                    break
+                time.sleep(0 if allow_any else 5)
+            capture("35-gguf-after", 2)
+            p3["ggufSettled"] = gguf_settled
+            p3["ggufAfterLabels"] = labels(nodes("35-gguf-after"))
+            p3["ggufLogs"] = sh("logcat -d -v brief 2>&1 | grep -iE 'llama|murakumo|InferenceService|manimani' | tail -120").strip()[:4000]
+        else:
+            sh("rm -f /sdcard/Download/Qwen3-0.6B-Q8_0.gguf")
+    if signed_trio:
+        i_bad_tk = resign(os.path.join(apks, "AwaiStandardItonami-v1005-signed.apk"), "itonami-untrusted-testkey.apk")
+        p3["untrustedTestkeySigner"] = cert_sha256(i_bad_tk)
+        p3["uninstallUntrusted"] = uninstall("network.itonami.app")
+        p3["installUntrusted"] = install(i_bad_tk)
+        p3["untrustedInferenceGrant"] = grant_lines("network.itonami.app")
+        sh("am force-stop network.awai.home")
+        sh("input keyevent KEYCODE_HOME")
+        capture("36-home-untrusted-after-resign", 5)
+        ns_u3 = nodes("36-home-untrusted-after-resign")
+        sr3 = find(ns_u3, "Manimani の接続状況", contains=True)
+        if sr3:
+            sh("input tap %d %d" % sr3)
+            time.sleep(0 if allow_any else 2)
+        capture("36b-home-untrusted-detail", 1)
+        p3["homeUntrustedDetailLabels"] = labels(nodes("36b-home-untrusted-detail"))
+    checks["pass3"] = p3
+
+    # --- Pass 4: Store v18 (RC 147) vs Store v19 (test) expiry + standard dApps ---
+    p4 = {"rootUidPass4": sh("id -u").strip()[:40]}
+    orig_epoch = int(time.time())
+    def touch_store(tag):
+        sh("input tap 100 100")
+        time.sleep(0 if allow_any else 2)
+        return nodes(tag)
+    try:
+        sh("settings put global auto_time 0")
+        p4["installStoreV18"] = install(store_rc147)
+        sh("am force-stop network.awai.store")
+        sh("am start -W -n %s 2>&1" % (launcher_of("network.awai.store") or "network.awai.store/.StoreActivity"))
+        capture("40-store-v18-now", 6)
+        p4["storeV18NowLabels"] = labels(touch_store("40-store-v18-now"))
+        p4["clockV18Exp"] = set_clock(1798355700)
+        p4["storeV18ExpiredClockOk"] = p4["clockV18Exp"].isdigit() and abs(int(p4["clockV18Exp"]) - 1798355700) <= 120
+        sh("am force-stop network.awai.store")
+        sh("am start -W -n %s 2>&1" % (launcher_of("network.awai.store") or "network.awai.store/.StoreActivity"))
+        capture("41-store-v18-expired", 6)
+        p4["storeV18ExpiredLabels"] = labels(touch_store("41-store-v18-expired"))
+        p4["clockRestoredMid"] = set_clock(int(time.time()))
+        p4["uninstallStoreV18"] = uninstall("network.awai.store")
+        p4["installStoreV19Test"] = install(os.path.join(apks, "AwaiStore-v19-test.apk"))
+        sh("am start -W -n %s 2>&1" % (launcher_of("network.awai.store") or "network.awai.store/.StoreActivity"))
+        capture("42-store-v19-now", 6)
+        p4["storeV19NowLabels"] = labels(touch_store("42-store-v19-now"))
+        p4["clockV19Exp"] = set_clock(1800708600)
+        p4["storeV19ExpiredClockOk"] = p4["clockV19Exp"].isdigit() and abs(int(p4["clockV19Exp"]) - 1800708600) <= 120
+        sh("am force-stop network.awai.store")
+        sh("am start -W -n %s 2>&1" % (launcher_of("network.awai.store") or "network.awai.store/.StoreActivity"))
+        capture("43-store-v19-expired", 6)
+        ns_v19 = touch_store("43-store-v19-expired")
+        p4["storeV19ExpiredLabels"] = labels(ns_v19)
+        rec_btn = find(ns_v19, "署名付きカタログを確認", "Check signed catalog")
+        p4["storeV19RecoveryButton"] = rec_btn is not None
+        p4["storeV19RecoveryDialogLabels"] = []
+        if rec_btn:
+            sh("input tap %d %d" % rec_btn)
+            time.sleep(0 if allow_any else 2)
+            capture("43b-store-v19-recovery-dialog", 1)
+            p4["storeV19RecoveryDialogLabels"] = labels(nodes("43b-store-v19-recovery-dialog"))
+            sh("input keyevent KEYCODE_BACK")
+    finally:
+        p4["clockRestoredFinal"] = set_clock(max(orig_epoch, int(time.time())))
+        sh("cmd time_detector set_auto_detection_enabled true 2>&1 || true")
+        sh("settings put global auto_time 1")
+    p4["installYotei"] = install(os.path.join(apks, "awai-yotei.apk"))
+    y_act = launcher_of("network.awai.yotei")
+    if y_act:
+        p4["yoteiStart"] = sh("am start -W -n %s 2>&1" % y_act).strip()[:400]
+    capture("44-yotei", 6)
+    p4["yoteiLabels"] = labels(nodes("44-yotei"))
+    p4["yoteiAgendaOld"] = sh("content query --uri content://network.itonami.yotei.agenda/events 2>&1").strip()[:400]
+    p4["installShirohan"] = install(os.path.join(apks, "shirohan.apk"))
+    s_act = launcher_of("network.itonami.shirohan")
+    if s_act:
+        p4["shirohanStart"] = sh("am start -W -n %s 2>&1" % s_act).strip()[:400]
+    capture("45-shirohan", 6)
+    p4["shirohanLabels"] = labels(nodes("45-shirohan"))
+    sh("input keyevent KEYCODE_HOME")
+    capture("46-home-after-apps", 4)
+    p4["homeAfterAppsLabels"] = labels(nodes("46-home-after-apps"))
+    checks["pass4"] = p4
+
+    # --- Pass 5: Final unrooted shell (uid 2000) boundary checks ---
+    if sh("id -u").strip() != "2000":
+        adb("unroot", timeout=60); time.sleep(0 if allow_any else 5); boot_wait(120)
+    p5 = {"shellUid": sh("id -u").strip()[:40]}
+    p5["shellStartsConfirmation"] = sh("am start -W -n network.awai.murakumo/.InferenceRequestActivity 2>&1").strip()[:400]
+    p5["shellCallsMurakumoStatus"] = sh("content call --uri content://network.awai.murakumo.engine --method status 2>&1").strip()[:400]
+    p5["shellCallsMurakumoReadiness"] = sh("content call --uri content://network.awai.murakumo.engine --method manimani-readiness-v1 2>&1").strip()[:400]
+    p5["shellCallsItonamiReadiness"] = sh("content call --uri content://network.itonami.app.manimani.readiness --method manimani-readiness-v1 2>&1").strip()[:400]
+    p5["shellQueriesYoteiAgenda"] = sh("content query --uri content://network.awai.yotei.agenda/events 2>&1").strip()[:400]
+    checks["pass5"] = p5
+
+    log = sh("logcat -d -v brief 2>&1 | grep -iE 'murakumo|itonami|manimani|awai\\.home|awai\\.store|AwaiStore|AwaiHost|AwaiShell|burauza|kagitaba|yotei|shirohan|setupwizard|chromium|Console|FATAL EXCEPTION|AndroidRuntime|LOCAL_INFERENCE' | tail -1000", timeout=120)
+    open(os.path.join(ev, "logcat-preota.txt"), "w").write(log)
+    crash = sh("logcat -d -b crash 2>&1 | tail -300", timeout=60)
+    open(os.path.join(ev, "logcat-crash.txt"), "w").write(crash)
+    crash_blocks = crash.split("FATAL EXCEPTION:")
+    app_crashes = [b for b in crash_blocks[1:] if not b.lstrip().startswith("UiAutomation")]
+    checks["crashLines"] = len([l for l in crash.splitlines() if "FATAL EXCEPTION" in l or "Fatal signal" in l])
+    checks["appCrashLines"] = len(app_crashes) + len([l for l in crash.splitlines() if "Fatal signal" in l])
+    same = p3["phases"][:3]
+    untrusted_txt = " ".join(p3.get("homeUntrustedDetailLabels", []) if signed_trio else (p2["homeLabelsWithUntrustedItonami"] + p2["homeUntrustedDetailLabels"]))
+    checks["verdicts"] = {
+        "pass1SignersMatch": p1["signers"]["burauza"] == "3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2"
+                             and p1["signers"]["kagitaba"] == "829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c",
+        "pass1HomeSetupCompleted": p1["setup"]["openTapped"] or any(k in " ".join(p1["setup"]["readyLabels"]) for k in ("今日は何をしましょう？", "送信")),
+        "pass1BurauzaAuthResolved": "network.awai.burauza" in p1["authViewResolve"],
+        "pass1BurauzaStayedResumed": "network.awai.burauza" in p1["authTop"],
+        "pass1BurauzaZeroCrash": not p1["burauzaCrashLog"],
+        "pass1KagitabaCredentialService": "network.awai.kagitaba.KagitabaCredentialProviderService" in p1["credentialProviders"],
+        "pass2InternetBoundary": p2["internetRequested"] == {"murakumo": False, "itonami": False, "murakumoNet": True},
+        "pass2LocalInferenceGranted": any("granted=true" in l for l in p2["localInferenceGrant"]["itonami"])
+                                      and any("granted=true" in l for l in p2["localInferenceGrant"]["murakumoNet"]),
+        "pass2SignedTrioSignersMatch": (not signed_trio) or all(v == "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4" for v in p2["signers"].values()),
+        "pass2HomeUntrustedNotice": any(k in untrusted_txt for k in ("署名が一致しません", "未接続", "端末内ガイド")),
+        "pass3SameSignerConfirmation": all(r.get("confirmation") for r in same),
+        "pass3ConfirmationClosed": all(r.get("confirmationClosed") for r in same),
+        "pass4StoreV18ExpiredClockOk": p4["storeV18ExpiredClockOk"],
+        "pass4StoreV18ExpiredShown": any(k in " ".join(p4["storeV18ExpiredLabels"]) for k in ("追加を停止しました", "Installation paused")),
+        "pass4StoreV19ExpiredClockOk": p4["storeV19ExpiredClockOk"],
+        "pass4StoreV19ExpiredShown": any(k in " ".join(p4["storeV19ExpiredLabels"]) for k in ("追加を停止しました", "Installation paused")),
+        "pass4StoreV19RecoveryButtonShown": bool(p4["storeV19RecoveryButton"]),
+        "pass5ShellRefused": p5["shellUid"] == "2000" and all(re.search(r"Permission Denial|SecurityException", p5[k]) is not None
+                             for k in ("shellStartsConfirmation", "shellCallsMurakumoStatus", "shellCallsMurakumoReadiness", "shellCallsItonamiReadiness", "shellQueriesYoteiAgenda")),
+        "zeroFatalCrashes": checks["crashLines"] == 0,
+        "zeroAppFatalCrashes": checks["appCrashLines"] == 0,
+    }
+    out = {"ok": True, "checks": checks, "steps": steps}
+` + CF_QA_TAIL;
+
 /** rebuild-uki (as gad): lab/misc-recovery/rebuild-uki.py from the pinned tree on pinned inputs; unsigned output. */
 export const REBUILD_UKI_STEP = PRELUDE_PY + String.raw`
 try:
@@ -2270,6 +2772,69 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       }),
     },
     replaces: ["manual Cuttlefish E2E checks for RC 148 bugs #1-#4 (AWAI-4683 / AWAI-4593)"],
+  },
+  "cuttlefish-preota-rc-qa": {
+    effect: "read-only", stage: "boot-check",
+    params: {
+      hostPackage: host("Cuttlefish host package (bin/launch_cvd, bin/adb)"), images: host("development Cuttlefish images directory"),
+      evidence: host("new directory for the screenshots, window dumps and logcat excerpt"),
+      apks: host("directory with the 11 staged disposable QA APKs"),
+      storeRc147Apk: host("RC 147 AwaiStandardItonamiStore.apk path"),
+      storeRc147Sha256: digest("RC 147 Store APK SHA-256"),
+      homeSignedSha256: digest("AwaiHome-v26-signed.apk SHA-256"),
+      homeTestkeySha256: digest("AwaiHome-v26-testkey-unsigned.apk SHA-256"),
+      burauzaSha256: digest("AwaiStandardBurauza-v1000-signed.apk SHA-256"),
+      kagitabaSha256: digest("AwaiStandardKagitaba-v1000-signed.apk SHA-256"),
+      itonamiUnsignedSha256: digest("AwaiStandardItonami-v1005-unsigned.apk SHA-256"),
+      itonamiTestkeySha256: digest("AwaiStandardItonami-v1005-testkey-unsigned.apk SHA-256"),
+      murakumoSha256: digest("AwaiStandardMurakumo-v1001-unsigned.apk SHA-256"),
+      murakumoNetSha256: digest("AwaiStandardMurakumoNet-v1000-unsigned.apk SHA-256"),
+      storeTestSha256: digest("AwaiStore-v19-test.apk SHA-256"),
+      yoteiSha256: digest("awai-yotei.apk SHA-256"),
+      shirohanSha256: digest("shirohan.apk SHA-256"),
+      gguf: host("optional verified Qwen3-0.6B-Q8_0.gguf path", false),
+      ggufSha256: digest("optional GGUF SHA-256", false),
+      testKeyDir: host("directory with the public AOSP testkey.pk8 / testkey.x509.pem; never a release key"),
+      apksigner: host("apksigner wrapper"),
+      runTag: { re: RE.label, required: true }, timeoutSec: { re: /^\d{2,4}$/, default: "900" },
+      baseInstanceNum: { re: /^([1-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance, as for cuttlefish-launcher-qa" },
+      gpuMode: { re: /^(gfxstream_guest_angle|guest_swiftshader)$/, default: "gfxstream_guest_angle" },
+      useSignedTrio: { re: RE.bool, default: "false", doc: "true to test production-signed Murakumo/Itonami/MurakumoNet APKs directly instead of testkey-resigned unsigned copies" },
+    },
+    impl: {
+      kind: "hosted", step: CUTTLEFISH_PREOTA_RC_QA_STEP, user: "gad-cvd", timeoutMs: 3600_000,
+      input: (p) => {
+        const signed = truthy(p.useSignedTrio);
+        const apkDigests: Record<string, string> = {
+          "AwaiHome-v26-signed.apk": p.homeSignedSha256,
+          "AwaiStandardBurauza-v1000-signed.apk": p.burauzaSha256,
+          "AwaiStandardKagitaba-v1000-signed.apk": p.kagitabaSha256,
+          "AwaiStore-v19-test.apk": p.storeTestSha256,
+          "awai-yotei.apk": p.yoteiSha256,
+          "shirohan.apk": p.shirohanSha256,
+        };
+        if (signed) {
+          apkDigests["AwaiStandardItonami-v1005-signed.apk"] = p.itonamiUnsignedSha256;
+          apkDigests["AwaiStandardMurakumo-v1001-signed.apk"] = p.murakumoSha256;
+          apkDigests["AwaiStandardMurakumoNet-v1000-signed.apk"] = p.murakumoNetSha256;
+        } else {
+          apkDigests["AwaiHome-v26-testkey-unsigned.apk"] = p.homeTestkeySha256;
+          apkDigests["AwaiStandardItonami-v1005-unsigned.apk"] = p.itonamiUnsignedSha256;
+          apkDigests["AwaiStandardItonami-v1005-testkey-unsigned.apk"] = p.itonamiTestkeySha256;
+          apkDigests["AwaiStandardMurakumo-v1001-unsigned.apk"] = p.murakumoSha256;
+          apkDigests["AwaiStandardMurakumoNet-v1000-unsigned.apk"] = p.murakumoNetSha256;
+        }
+        return {
+          hostPackage: p.hostPackage, images: p.images, evidence: p.evidence, runTag: p.runTag, timeoutSec: Number(p.timeoutSec),
+          baseInstanceNum: p.baseInstanceNum, setupRestart: false, apks: p.apks,
+          storeRc147Apk: p.storeRc147Apk, storeRc147Sha256: p.storeRc147Sha256,
+          gguf: p.gguf, ggufSha256: p.ggufSha256, useSignedTrio: signed, apkDigests,
+          testKeyDir: p.testKeyDir, apksigner: p.apksigner,
+          flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)),
+        };
+      },
+    },
+    replaces: ["pre-Touch-ID disposable Cuttlefish verification of RC 148 APKs, Store expiry, and standard dApps (AWAI-4685)"],
   },
   "rebuild-uki": {
     effect: "state-changing", stage: "installer",

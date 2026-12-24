@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
-  ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, FRAMEWORK_DEFAULTS_RRO_MODULES, FRAMEWORK_DEFAULTS_RRO_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, LINEAGE_SETUPWIZARD_TARGETS, CUTTLEFISH_RC148_4BUG_QA_STEP, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -1342,6 +1342,168 @@ print("Signer #1 certificate SHA-256 digest: " + "c8" * 32)
   const unroot = calls.findIndex((l) => / unroot$/.test(l));
   assert.ok(unroot > 0 && unroot < calls.findIndex((l) => /shell am start -W -n network\.awai\.murakumo/.test(l)));
   assert.equal(r.runtimeRemoved, true);
+});
+
+test("cuttlefish-preota-rc-qa: digest gate, 4 passes, shell refused, clock restored, runtime removed", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cfpre-"));
+  const host = path.join(dir, "host");
+  mkdirSync(path.join(host, "bin"), { recursive: true });
+  const log = path.join(dir, "adb.log");
+  writeFileSync(path.join(host, "bin/launch_cvd"), "#!/usr/bin/env python3\n");
+  writeFileSync(path.join(host, "bin/stop_cvd"), "#!/usr/bin/env python3\n");
+  const stateFile = path.join(dir, "ui-state.txt");
+  writeFileSync(stateFile, "confirm=0\nhomeconfirm=0\nstore=0\ndialog=0\nuid=0\nepoch=1798115000\n");
+  writeFileSync(path.join(host, "bin/adb"), `#!/usr/bin/env python3
+import calendar, os, re, sys, time
+args = sys.argv[1:]
+open(${JSON.stringify(log)}, "a").write(os.environ.get("ANDROID_ADB_SERVER_PORT", "") + " " + " ".join(args) + "\\n")
+if args[:1] == ["-s"]: args = args[2:]
+st = dict(l.split("=", 1) for l in open(${JSON.stringify(stateFile)}).read().splitlines() if "=" in l)
+def save():
+    open(${JSON.stringify(stateFile)}, "w").write("\\n".join(f"{k}={v}" for k, v in st.items()) + "\\n")
+if args[:1] == ["unroot"]:
+    st["uid"] = "2000"; save(); sys.exit(0)
+if args[:1] == ["root"]:
+    st["uid"] = "0"; save(); sys.exit(0)
+if args[:1] == ["exec-out"]: sys.stdout.buffer.write(b"\\x89PNG fake"); sys.exit(0)
+if args[:1] == ["install"]:
+    if "AwaiStore-v19-test.apk" in args[-1]:
+        st["store"] = "19"; st["dialog"] = "0"; save()
+    elif "AwaiStandardItonamiStore.apk" in args[-1]:
+        st["store"] = "18"; st["dialog"] = "0"; save()
+    print("Success"); sys.exit(0)
+if args[:1] in (["uninstall"], ["push"]): print("Success"); sys.exit(0)
+if args[:1] != ["shell"]: sys.exit(0)
+c = args[1]
+if c == "input tap 750 937":
+    st["homeconfirm"] = "1"; save(); sys.exit(0)
+if c == "input tap 500 730":
+    st["homeconfirm"] = "0"; st["confirm"] = "1"; save(); sys.exit(0)
+if c in ("input tap 950 730", "input tap 1200 730", "input keyevent KEYCODE_BACK"):
+    st["homeconfirm"] = "0"; st["confirm"] = "0"; st["dialog"] = "0"; save(); sys.exit(0)
+if c == "input tap 200 330":
+    st["dialog"] = "1"; save(); sys.exit(0)
+m = re.fullmatch(r"date -u (\\d\\d)(\\d\\d)(\\d\\d)(\\d\\d)(\\d{4})\\.(\\d\\d)", c)
+if m:
+    mo, d, H, M, Y, S = map(int, m.groups())
+    st["epoch"] = str(calendar.timegm((Y, mo, d, H, M, S, 0, 0, 0))); save(); sys.exit(0)
+if c.startswith("date -u -s @"):
+    st["epoch"] = c.split("@", 1)[1].strip(); save(); sys.exit(0)
+if c.startswith("date -u +%s"): print(st["epoch"]); sys.exit(0)
+if c.startswith("am start -W -n network.awai.murakumo/.InferenceRequestActivity") or c.startswith("content call") or c.startswith("content query"): print("java.lang.SecurityException: Permission Denial"); sys.exit(0)
+if c.startswith("cmd package resolve-activity --brief -a android.intent.action.VIEW"): print("network.awai.burauza/.MainActivity"); sys.exit(0)
+if c.startswith("cmd package query-services"): print("    name=network.awai.kagitaba.KagitabaCredentialProviderService\\n    packageName=network.awai.kagitaba"); sys.exit(0)
+if c.startswith("dumpsys package network.awai.murakumo.net | grep -A40"): print("    android.permission.INTERNET"); sys.exit(0)
+if c.startswith("dumpsys package network.itonami.app") or c.startswith("dumpsys package network.awai.murakumo.net"): print("      network.awai.permission.LOCAL_INFERENCE: granted=true"); sys.exit(0)
+if c == "id -u" or c.startswith("su 0 id -u"): print(st["uid"]); sys.exit(0)
+if c.startswith("sha256sum"): print("${hex("gguf")}  /sdcard/Download/Qwen3-0.6B-Q8_0.gguf"); sys.exit(0)
+if c.startswith("stat -c"): print("10123:10123"); sys.exit(0)
+if c == "cat /data/local/tmp/awai-qa.xml":
+    parts = [
+        '<node text="あとで設定" bounds="[100,800][300,860]"/>',
+        '<node text="Awai をひらく" enabled="false" bounds="[100,900][300,960]"/>',
+        '<node text="" class="android.widget.EditText" package="network.awai.home" bounds="[822,915][1498,959]"/>',
+        '<node text="" content-desc="送信" bounds="[720,900][780,974]"/>',
+        '<node text="署名が一致しません" bounds="[100,100][500,140]"/>',
+        '<node text="追加を停止しました" bounds="[100,200][500,240]"/>',
+    ]
+    if st.get("homeconfirm") == "1":
+        parts += [
+            '<node text="営の Manimani に渡しますか？" bounds="[400,200][800,260]"/>',
+            '<node text="今回のみ" bounds="[400,700][600,760]"/>',
+        ]
+    elif st.get("confirm") == "1":
+        parts += [
+            '<node text="営 からの生成" bounds="[600,300][1300,360]"/>',
+            '<node text="キャンセル" bounds="[900,700][1000,760]"/>',
+            '<node text="生成する" bounds="[1100,700][1300,760]"/>',
+        ]
+    else:
+        parts.append('<node text="回答" bounds="[100,400][300,440]"/>')
+    if st.get("store") == "19":
+        parts.append('<node text="署名付きカタログを確認" bounds="[100,300][300,360]"/>')
+    if st.get("dialog") == "1":
+        parts.append('<node text="カタログの取得を確認" bounds="[400,300][800,360]"/>')
+    print('<?xml version="1.0"?><hierarchy>' + ''.join(parts) + '</hierarchy>')
+    sys.exit(0)
+print({"getprop sys.boot_completed": "1", "dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity:' | head -2": "topResumedActivity=ActivityRecord{1 u0 network.awai.burauza/.MainActivity}"}.get(c, ""))
+`);
+  const signer = path.join(dir, "apksigner");
+  writeFileSync(signer, `#!/usr/bin/env python3
+import os, sys
+a = sys.argv[1:]
+if a[0] == "sign":
+    open(a[a.index("--out") + 1], "w").write("resigned")
+    sys.exit(0)
+name = os.path.basename(a[-1])
+d = {"AwaiStandardBurauza-v1000-signed.apk": "3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2",
+     "AwaiStandardKagitaba-v1000-signed.apk": "829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c",
+     "AwaiStandardItonami-v1005-signed.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+     "AwaiStandardMurakumo-v1001-signed.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+     "AwaiStandardMurakumoNet-v1000-signed.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4"}.get(name, "a4" * 32)
+print("Signer #1 certificate SHA-256 digest: " + d)
+`);
+  for (const b of ["bin/launch_cvd", "bin/stop_cvd", "bin/adb"]) chmodSync(path.join(host, b), 0o755);
+  chmodSync(signer, 0o755);
+  const apks = path.join(dir, "apks"); mkdirSync(apks);
+  const names = [
+    "AwaiHome-v26-signed.apk", "AwaiHome-v26-testkey-unsigned.apk",
+    "AwaiStandardBurauza-v1000-signed.apk", "AwaiStandardKagitaba-v1000-signed.apk",
+    "AwaiStandardItonami-v1005-unsigned.apk", "AwaiStandardItonami-v1005-signed.apk",
+    "AwaiStandardItonami-v1005-testkey-unsigned.apk",
+    "AwaiStandardMurakumo-v1001-unsigned.apk", "AwaiStandardMurakumo-v1001-signed.apk",
+    "AwaiStandardMurakumoNet-v1000-unsigned.apk", "AwaiStandardMurakumoNet-v1000-signed.apk",
+    "AwaiStore-v19-test.apk", "awai-yotei.apk", "shirohan.apk",
+  ];
+  const apkDigests: Record<string, string> = {};
+  for (const n of names) { writeFileSync(path.join(apks, n), n); apkDigests[n] = hex(n); }
+  const storeRc147Apk = path.join(dir, "AwaiStandardItonamiStore.apk");
+  writeFileSync(storeRc147Apk, "rc147");
+  const gguf = path.join(dir, "qwen3.gguf");
+  writeFileSync(gguf, "gguf");
+  const shm = path.join(dir, "shm"); mkdirSync(shm);
+  const net = fakeTaps(path.join(dir, "net"), 8);
+  const base = {
+    hostPackage: host, images: dir, runTag: "pre1", timeoutSec: 30, shmRoot: shm, baseInstanceNum: "8", flags: [], netRoot: net,
+    apks, apkDigests, storeRc147Apk, storeRc147Sha256: hex("rc147"), gguf, ggufSha256: hex("gguf"),
+    testKeyDir: dir, apksigner: signer, setupRestart: false,
+  };
+  const c = ctx();
+  const valOk = await validate(c, "cuttlefish-preota-rc-qa", {
+    hostPackage: "/home/gad/github/workspaces/h", images: "/home/gad/github/workspaces/i",
+    evidence: "/home/gad/github/workspaces/e", apks: "/home/gad/github/workspaces/a",
+    storeRc147Apk: "/home/gad/github/workspaces/s.apk", storeRc147Sha256: hex("rc147"),
+    homeSignedSha256: hex("hs"), homeTestkeySha256: hex("ht"), burauzaSha256: hex("b"),
+    kagitabaSha256: hex("k"), itonamiUnsignedSha256: hex("iu"), itonamiTestkeySha256: hex("it"),
+    murakumoSha256: hex("m"), murakumoNetSha256: hex("mn"), storeTestSha256: hex("st"),
+    yoteiSha256: hex("y"), shirohanSha256: hex("sh"),
+    testKeyDir: "/home/gad/github/workspaces/tk", apksigner: "/home/gad/github/workspaces/as",
+    runTag: "pre1", baseInstanceNum: "8",
+  });
+  assert.equal(valOk.decision, "allow-execute", valOk.reasons.join(","));
+  const bad = runStep(CUTTLEFISH_PREOTA_RC_QA_STEP, { ...base, evidence: path.join(dir, "ev0"), storeRc147Sha256: hex("wrong") });
+  assert.equal(bad.error, "storeRc147Apk does not match its expected digest");
+  assert.equal(bad.runtimeRemoved, true);
+  assert.doesNotMatch(readFileSync(log, "utf8"), / install /);
+  const r = runStep(CUTTLEFISH_PREOTA_RC_QA_STEP, { ...base, runTag: "pre2", evidence: path.join(dir, "ev") });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const v = (r.checks as Record<string, Record<string, boolean>>).verdicts;
+  for (const [k, val] of Object.entries(v)) assert.equal(val, true, k);
+  assert.equal(r.runtimeRemoved, true);
+  const calls = readFileSync(log, "utf8").split("\n").filter((l) => l.startsWith("15008 "));
+  assert.ok(calls.filter((l) => /shell date -u \d{12}\.\d{2}/.test(l)).length >= 4, "clocks changed and restored");
+  // Also exercise useSignedTrio=true (production-signed Murakumo/Itonami/MurakumoNet without testkey pre-resign).
+  const signedDigests: Record<string, string> = {};
+  for (const n of [
+    "AwaiHome-v26-signed.apk", "AwaiStandardBurauza-v1000-signed.apk", "AwaiStandardKagitaba-v1000-signed.apk",
+    "AwaiStandardItonami-v1005-signed.apk", "AwaiStandardMurakumo-v1001-signed.apk", "AwaiStandardMurakumoNet-v1000-signed.apk",
+    "AwaiStore-v19-test.apk", "awai-yotei.apk", "shirohan.apk",
+  ]) signedDigests[n] = apkDigests[n];
+  const r2 = runStep(CUTTLEFISH_PREOTA_RC_QA_STEP, { ...base, runTag: "pre3", evidence: path.join(dir, "ev3"), useSignedTrio: true, apkDigests: signedDigests });
+  assert.equal(r2.ok, true, JSON.stringify(r2));
+  const v2 = (r2.checks as Record<string, Record<string, boolean>>).verdicts;
+  for (const [k, val] of Object.entries(v2)) assert.equal(val, true, "signedTrio:" + k);
+  assert.equal(r2.runtimeRemoved, true);
 });
 
 test("image-apk-inventory: reads one slot's partitions from an LP super image and records each APK", async () => {
