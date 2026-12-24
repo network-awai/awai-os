@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { GAD_HOST, q } from "./awai-pr-ci.mts";
+import { GAD_HOST, q, sharedConnection } from "./awai-pr-ci.mts";
 
 export const GAD_SOURCES = "/home/gad/.local/state/itonami-vm/awai-repo-ci-src";
 const LOCAL_SOURCES = join(homedir(), "Library/Caches/awai-repo-ci");
@@ -98,7 +98,7 @@ export function placesOf(slug: string): SourcePlaces {
     origin: `https://github.com/${slug}`,
     cache: join(LOCAL_SOURCES, `${slug}.git`),
     remote: `ssh://${GAD_HOST.ssh}${gadSource(slug)}`,
-    there: (script) => command("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", GAD_HOST.ssh, script], 20 * 60_000),
+    there: (script) => command("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", ...sharedConnection(), GAD_HOST.ssh, script], 20 * 60_000),
     remoteDir: gadSource(slug),
   };
 }
