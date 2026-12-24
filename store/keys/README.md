@@ -28,7 +28,7 @@ login keychain. Write down key IDs, list and pointer numbers and dates; never a 
 
 | When | What to do |
 |---|---|
-| A new app version, or fewer than 7 days left on the catalog or pointer (each lasts 30 days) | A new catalog and pointer: `store.next-catalog`, `store.catalog-envelope`, merge, `store.next-pins`, `store.latest-pointer`, merge. For a renewal without new apps only the pointer is signed again while the catalog is valid |
+| A new app version, or fewer than 7 days left on the catalog or pointer (each lasts 30 days) | A new catalog and pointer: `store.next-catalog`, `store.catalog-envelope` (its `--key-list DIR` comes from `node android/next-catalog.mts key-list --out DIR`), merge, `store.next-pins`, `store.latest-pointer`, merge. For a renewal without new apps only the pointer is signed again while the catalog is valid |
 | Fewer than 30 days left on the key list (it expires 2027-06-14) | The root signs a list with the next number and the same keys (commands below) |
 | A catalog or pointer key is replaced | The new key goes into the next list **beside** the old one. Sign with the new key from then on. The list after that, at least 31 days later, drops the old key: until then an older pointer or catalog can still be valid |
 | A catalog or pointer key is lost or leaked | The next list leaves it out at once, with no overlap; then sign catalog and pointer again with the new key. A Store that is offline trusts the old key until its list expires |

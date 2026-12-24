@@ -5,13 +5,15 @@
  *   node android/next-catalog.mts --base store/distribution/<previous>/catalog-revN-raw.json --revision N+1 \
  *        --out store/distribution/<new directory> --apk network.awai.yotei=FILE [--apk ID=FILE ...]
  *   node android/next-catalog.mts pins --dir store/distribution/<new directory> --commit SHA
+ *   node android/next-catalog.mts key-list --out DIR
  *   node android/next-catalog.mts expiry
  *
  * The first form writes catalog-revN-raw.json and the APKs under their catalog names. An app that the previous catalog
  * does not list is refused: installed Stores reject a whole catalog that names an app they do not know (Catalog.java).
  * Every new APK must have the entry's package, a higher versionCode, the same signer, code for arm64-v8a and x86_64, and
  * must not be debuggable. The second form rewrites android/online-pins.dev.json for the commit that holds the directory.
- * The third prints the days left on what store/latest publishes and fails when something has to be renewed.
+ * The third writes the published key list and root (public data) as the files that sign-catalog-envelope.py --key-list reads.
+ * The fourth prints the days left on what store/latest publishes and fails when something has to be renewed.
  * Nothing is signed or published here. Run it, and the signing that follows, through sign-publish.mts: the specs
  * store.next-catalog, store.catalog-envelope, store.next-pins and store.latest-pointer.
  */
@@ -107,6 +109,16 @@ function main(): void {
     const pins = nextPins(JSON.parse(readFileSync(path, "utf8")), JSON.parse(text), envelope, rel, v.commit ?? "", files);
     writeFileSync(path, JSON.stringify(pins, null, 2) + "\n");
     console.log(JSON.stringify({ pins: relative(ROOT, path), apps: Object.keys(pins.apks).length, commit: v.commit }));
+    return;
+  }
+  if (positionals[0] === "key-list") {
+    if (!v.out) throw new Error("--out is required");
+    const list = JSON.parse(readFileSync(join(ROOT, "store/latest/keys-envelope.json"), "utf8")) as { raw: string; signature: string };
+    mkdirSync(v.out, { recursive: true });
+    writeFileSync(join(v.out, "keys.txt"), list.raw);
+    writeFileSync(join(v.out, "keys.sig"), Buffer.from(list.signature, "base64"));
+    copyFileSync(join(ROOT, "store/keys/store-root.der"), join(v.out, "store-root.der"));
+    console.log(JSON.stringify({ keyList: v.out, sha256: sha256(Buffer.from(list.raw)) }));
     return;
   }
   if (positionals[0] === "expiry") {
