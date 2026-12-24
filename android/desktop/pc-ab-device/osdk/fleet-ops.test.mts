@@ -224,6 +224,49 @@ test("vm-boot-test records one observation per boot and checks paths", async () 
   assert.match((result as { summary: string }).summary, /param raw/);
 });
 
+test("vm-boot-test install: the factory installer's /data must fill the disk and outlive a restart (AWAI-4332)", async () => {
+  const w = writer();
+  const host = "/home/gad/github/workspaces/claude/x", hash = (c: string) => c.repeat(64);
+  const params = Object.entries({ sequence: "install android android", zst: `${host}/f.raw.zst`, zstSha256: hash("a"), rawSha256: hash("b"), uki: `${host}/i.efi`, ukiSha256: hash("c"), initrdTree: `${host}/tree` })
+    .flatMap(([k, v]) => ["--param", `${k}=${v}`]);
+  const boot = (n: number, count: number, grow: string) => `== ${n}-android
+[1.4] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.
+[1.5] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd1b018
+GBL_STARTS=1
+BOOT_COMPLETED=yes
+BOOT_SECONDS=120
+UPDATER_HANDLED_BOOT=handled_boot_count" value="${count}"
+USERDATA=60434432..500117503
+${grow}
+`;
+  const grown = "DATA_GROW=EXT4-fs (dm-9): resized filesystem to 54960384", grownWithLeftover = `${grown}84`; // both as read from guest memory
+  const install = "== 1-install\nINSTALL_STEP=done\nINSTALL_STEP=rebooting\nUSERDATA=60434432..500117503\n";
+  const old = install.replace("60434432..500117503", "26877952..60432383");
+  const cases: [string, string, RegExp][] = [
+    ["done", install + boot(2, 1, "") + boot(3, 2, grown), /reaches the end of the disk, \/data grew to 225\.1 GB, start 2 of 2 counted \(data kept\)/],
+    ["done", install + boot(2, 0, grownWithLeftover) + boot(3, 2, ""), /data kept/], // the first start had not written its number yet
+    ["failed", install + boot(2, 1, "") + boot(3, 2, grown.replace("54960384", "4194304")), /did NOT grow/],
+    ["failed", old + boot(2, 1, "") + boot(3, 2, grown), /does NOT reach the end/],
+    ["failed", install + boot(2, 1, "") + boot(3, 2, ""), /did NOT grow/],
+    ["failed", install + boot(2, 1, "") + boot(3, 1, grown), /data NOT kept/],
+  ];
+  for (const [state, output, summary] of cases) {
+    const op = String(await main(["plan", "--kind", "vm-boot-test", "--issue", "AWAI-4332", ...params], { writer: w }));
+    const runner: HostRunner = (_program, input) => {
+      const given = input.input as { raw?: string; cert: string; install: { diskBytes: number; files: Record<string, string> } };
+      assert.deepEqual([given.raw, given.cert, given.install.diskBytes], [undefined, "pc/db.pem", 256060514304]);
+      assert.match(given.install.files["autorun.sh"], /\nrelocate_userdata\nsgdisk -v/);
+      return { ok: true, output, log: `${host}/x.log` };
+    };
+    const run = await import("./fleet-ops.mts").then((m) => m.runOperation({ writer: w, runner, gate: gate([]) }, op, "vm only"));
+    assert.equal(run.state, state, run.summary);
+    assert.match(run.summary, summary);
+  }
+  const mixed = String(await main(["plan", "--kind", "vm-boot-test", ...params, "--param", "sequence=install swap"], { writer: w }));
+  const refused = await main(["run", "--operation", mixed, "--approval", "x"], { writer: w, runner: () => { throw new Error("must not run"); }, gate: gate([]) });
+  assert.match((refused as { summary: string }).summary, /swapArtifact|only disk and android/);
+});
+
 test("vm-boot-test android boots fail without sys.boot_completed and record the build they booted (AWAI-4332)", async () => {
   const w = writer();
   const tf = ["--param", "targetFiles=/home/gad/github/workspaces/claude/x/tf.zip", "--param", `targetSha256=${"a".repeat(64)}`,

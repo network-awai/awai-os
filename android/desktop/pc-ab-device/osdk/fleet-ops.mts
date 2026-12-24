@@ -41,6 +41,9 @@
 //                      writes the build onto both slots when targetFiles is given, puts the artifact on the copy's ESP,
 //                      boots it under OVMF + swtpm once per word ("swap" puts swapArtifact there instead), removes the
 //                      copy; one BootObservation per boot. An "android" boot fails without sys.boot_completed=1.
+//                      Instead of raw, sequence "install android android" with zst, zstSha256, rawSha256, uki, ukiSha256
+//                      and initrdTree: this checkout's fleet installer writes a blank 256 GB disk first, and /data must
+//                      fill it and keep its content over the restart (AWAI-4332)
 //   gbl-build          --artifact NEW, params efiRev (awai-os commit), [profile, profileSha256]: sends the efi tree of
 //                      efiRev, stages it into the pinned GBL (stage_pinned_gbl.py), runs check_host.py and the bazel
 //                      product build as user gad, stores the EFI by SHA-256 and records the EfiArtifact
@@ -51,11 +54,12 @@
 // Product signing is not an operation. sign-efi.py signs under the owner's 1Password approval; record-signing records it.
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { applyActionChecked, describeRoute, osdkRoute, summarizeOutcome } from "./osdk-client.mts";
 import { attachOsdkBundle, withOsdk } from "./polyglot/host-bundle.mts";
+import { renderFleetAutorun } from "./fleet-factory-rc.mts";
 import {
   AB_PACKAGING_CHECK_STEP, APPLY_SOURCE_PATCHES_STEP, BUILD_DERIVED_IMAGES_STEP, BUILD_MISC_RECOVERY_STEP,
   BUILD_UEFI_KEYS_UKI_STEP, BUILDER_HOST_PROGRAMS, BUILDER_OPERATION_KINDS, COLLECT_OTA_READBACK_STEP,
@@ -105,7 +109,7 @@ const RE = {
   guid: /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/,
   ipv4: /^(\d{1,3}\.){3}\d{1,3}$/,
   hostPath: /^\/home\/gad\/github\/workspaces\/[A-Za-z0-9._/-]+$/,
-  sequence: /^(disk|pxe|swap|android|upgrade)( (disk|pxe|swap|android|upgrade)){0,7}$/,
+  sequence: /^(install|disk|pxe|swap|android|upgrade)( (disk|pxe|swap|android|upgrade)){0,7}$/,
   rev: /^[0-9a-f]{40}$/,
   label: /^[a-z0-9-]{1,32}$/,
   text: /^[^\n\r]{0,500}$/,
@@ -534,12 +538,15 @@ finish({"ok": True, "signedSha256": digest, "signedBytes": len(data), "efiSignin
  *   android  the NVMe only, with virtio-vga-gl at the 7735HS iGPU PCI path so the vendor graphics HALs start as on the
  *         unit; guest memory is scanned every 60 s and the boot passes only when init processed sys.boot_completed=1
  *         (BOOT_COMPLETED, BOOT_SECONDS and any system_server BOOT_FAILURE lines; AWAI-4332)
+ *   install  first word only, instead of a raw image: a blank sparse disk of the unit's size, written by the fleet
+ *         installer of the calling commit (its autorun in the given initrd tree and base UKI, signed with a VM-only
+ *         key) from a local fleet server that is the VM's only network peer (AWAI-4332)
  * With "compose", a target-files ZIP and its signed product vbmeta (both pinned by SHA-256) are written to both
  * slots of the copy first (super from build_super_image, boot, vendor_boot, vbmeta; each write read back).
  * Prints "== N-kind", the GBL/AVB/kernel lines and GBL_STARTS per boot; the copy is always removed.
  */
 export const VM_STEP = String.raw`
-import hashlib, json, os, re, shutil, socket, struct, subprocess, sys, time, zipfile
+import gzip, hashlib, json, os, re, shutil, socket, struct, subprocess, sys, time, zipfile
 a = json.load(open(sys.argv[1])); result = sys.argv[2]
 AGENT = "/home/gad/github/workspaces/codex/awai-3064-mainline-real-build/.agent-output"
 TOOLS = AGENT + "/awai-3612-gbl-normal-backend.owgjkj2A/swtpm-deps/tools"
@@ -587,6 +594,7 @@ DIRECT_BOOT_CLUES = re.compile(
     rb"com\.android\.documentsui[^\x00\n]{0,120}|v26_migrated|"
     rb"KagitabaCredentialProviderService|network\.awai\.burauza)"
 )
+DATA_GROW = re.compile(rb"awai_userdata_grow: [a-z][ -~]{1,120}|EXT4-fs \(dm-\d+\): resized filesystem to \d+")
 HANDLED_BOOT = re.compile(rb'handled_boot_count"\s+value="\d+"')
 APP_CRASH = re.compile(rb"FATAL EXCEPTION: [^\x00\n]{1,60}[\x00\n ]+Process: [^\x00\n]{1,100}")
 run_scratch = a["workdir"]
@@ -658,6 +666,10 @@ class Qmp:
         while True:
             reply = json.loads(self.f.readline())
             if "return" in reply or "error" in reply: return reply
+UNIT_UUID = "E17C4588-8669-66FC-1CAF-0C47A9609CBF"
+# Written zeros become holes, so the 256 GB disk of an install takes only the space of its data.
+DISK = ["-drive", "if=none,id=disk,format=raw,discard=unmap,detect-zeroes=unmap,file=" + disk_path]
+NAMESPACE = "nvme-ns,drive=disk,bus=awai,nsid=1,eui64=0x9c84c9aa4d619cbf"
 def clean_match(raw):
     return " ".join(re.sub(r"[\x00-\x1f\x7f-\x9f]+", " ", raw[:300].decode("latin-1")).split())
 def scan(qmp, name):
@@ -687,6 +699,7 @@ def scan(qmp, name):
                         handled_boot.add(clean_match(m.group(0)))
                         if len(handled_boot) >= 10:
                             break
+                if len(DATA_SEEN) < 20: DATA_SEEN.update(clean_match(m.group(0)) for m in DATA_GROW.finditer(window))
                 if len(app_crashes) < 20:
                     for m in APP_CRASH.finditer(window):
                         app_crashes.add(clean_match(m.group(0))[:240])
@@ -697,11 +710,56 @@ def scan(qmp, name):
         if os.path.exists(dump):
             os.remove(dump)
     return booted, sorted(failures), sorted(crashes), sorted(health), sorted(clues), sorted(handled_boot), sorted(app_crashes)
+DATA_SEEN = set()
+def data_size():
+    """The userdata partition of the disk, and the size of the ext4 /data the boot reported growing to."""
+    first, sectors = gpt(disk_path)["userdata"]
+    return ["USERDATA=%d..%d" % (first, first + sectors - 1)] + ["DATA_GROW=" + g for g in sorted(DATA_SEEN)[:10]]
+def install(n):
+    """Write the blank disk with the fleet installer, the way the factory does."""
+    i = a["install"]
+    for f in ("zst", "uki"): assert sha256_file(i[f]) == i[f + "Sha256"], f + " digest"
+    pc = os.path.join(a["workdir"], "pc"); images = os.path.join(a["workdir"], "images")
+    os.makedirs(images, exist_ok=True); link = os.path.join(images, os.path.basename(i["zst"]))
+    if not os.path.exists(link): os.symlink(i["zst"], link)
+    tree = os.path.join(run_scratch, "initrd"); shutil.copytree(i["tree"], tree, symlinks=True)
+    for name, rel in i["initrdFiles"].items():
+        shutil.copyfile(os.path.join(pc, rel), os.path.join(tree, name)); os.chmod(os.path.join(tree, name), 0o755)
+    names = subprocess.run(["find", ".", "-print0"], cwd=tree, check=True, capture_output=True).stdout
+    cpio = subprocess.run(["cpio", "--null", "-o", "-H", "newc", "--quiet"], cwd=tree, input=names, check=True, capture_output=True).stdout
+    open("initrd.gz", "wb").write(gzip.compress(cpio, 6)); shutil.rmtree(tree)
+    run([sys.executable, "-I", os.path.join(pc, "rebuild-uki.py"), i["uki"], "initrd.gz", "installer.efi"])
+    usb = os.path.join(a["workdir"], "usb"); os.makedirs(usb + "/EFI/BOOT", exist_ok=True)
+    run(["sbsign", "--key", "k.key", "--cert", "k.crt", "--output", usb + "/EFI/BOOT/BOOTX64.EFI", "installer.efi"])
+    s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
+    serial = "serial-%d-install.log" % n; state = os.path.join(a["workdir"], "state"); start = time.time()
+    server = subprocess.Popen([sys.executable, "-I", os.path.join(pc, "lab/fleet-server.py"), os.path.join(pc, "devices/fleets/fleet.json"), "--state", state,
+                               "--images", images, "--listen", "127.0.0.1:%d" % port], stdout=subprocess.DEVNULL, stderr=open("server.log", "w"))
+    try:
+        qemu = ["qemu-system-x86_64", "-nodefaults", "-machine", "q35,accel=kvm,smm=on", "-cpu", "host,model-id=" + i["cpu"], "-smp", "4", "-m", "6144",
+                "-global", "driver=cfi.pflash01,property=secure,value=on",
+                "-drive", "if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd",
+                "-drive", "if=pflash,format=raw,unit=1,file=vars.fd", "-smbios", "type=1,uuid=" + UNIT_UUID,
+                "-drive", "if=none,id=usb,format=raw,readonly=on,file=fat:" + usb, "-device", "qemu-xhci", "-device", "usb-storage,drive=usb,bootindex=1",
+                *DISK, "-device", "nvme,id=awai,serial=LAB-PRODUCT,addr=0x6,bootindex=2", "-device", NAMESPACE,
+                "-netdev", "user,id=lan,net=10.10.10.0/24,host=10.10.10.2,restrict=on,guestfwd=tcp:10.10.10.22:8777-cmd:nc 127.0.0.1 %d" % port,
+                "-device", "virtio-net-pci,netdev=lan,mac=0c:47:a9:61:00:0b,bootindex=9", "-display", "none", "-no-reboot", "-serial", "file:" + serial]
+        with open("qemu-%d-install.log" % n, "w") as log:
+            try: subprocess.run(qemu, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=int(a["secs"]))
+            except subprocess.TimeoutExpired: lines.append("INSTALL_TIMEOUT")
+    finally:
+        server.terminate(); server.wait(timeout=30)
+    events = os.path.join(state, "events.jsonl")
+    steps = [json.loads(line)["step"] for line in open(events)] if os.path.exists(events) else []
+    lines.extend(["== %d-install" % n] + ["INSTALL_STEP=" + step for step in steps] + ["INSTALL_SECONDS=%d" % int(time.time() - start)])
+    subprocess.run(["sgdisk", "-v", disk_path], check=True, capture_output=True)
+    assert "rebooting" in steps, "the installer did not finish"
+    lines.extend(data_size())
 def android_boot(qemu, name):
     """Boot until init processes sys.boot_completed=1 (memory scanned every poll s, default 60 s), settle in <=30 s steps up to settle s, accumulating all hits."""
     qmp_path = os.path.join(a["workdir"], "qmp-" + name + ".sock")
     qemu = qemu + ["-qmp", "unix:" + qmp_path + ",server=on,wait=off"]
-    start = time.time(); booted = False
+    start = time.time(); booted = False; DATA_SEEN.clear()
     poll_s = int(a.get("poll", 60))
     all_failures, all_crashes, all_health, all_clues, all_handled_boot, all_app_crashes = set(), set(), set(), set(), set(), set()
     with open("qemu-" + name + ".log", "w") as log:
@@ -739,6 +797,7 @@ def android_boot(qemu, name):
     out += ["UPDATER_CRASH=" + c for c in sorted(all_crashes)]
     out += ["UPDATER_HEALTH=" + h for h in sorted(all_health)[:20]]
     out += ["UPDATER_HANDLED_BOOT=" + h for h in sorted(all_handled_boot)[:10]]
+    if a.get("install"): out += data_size()
     out += ["APP_CRASH=" + c for c in sorted(all_app_crashes)[:20]]
     out += ["DIRECT_BOOT_CLUE=" + c for c in sorted(all_clues)[:20]]
     return out
@@ -764,16 +823,23 @@ def place(digest):
     lines.append("ESP_EFI_SHA256=" + digest)
 ok, error = True, None
 try:
+    for rel, text in (a.get("install") or {}).get("files", {}).items():
+        path = os.path.normpath(os.path.join(a["workdir"], "pc", rel)); assert path.startswith(a["workdir"] + "/pc/"), "file path"
+        os.makedirs(os.path.dirname(path), exist_ok=True); open(path, "w").write(text)
     run(["openssl", "req", "-new", "-x509", "-newkey", "rsa:2048", "-sha256", "-nodes", "-days", "2", "-subj", "/CN=vm-only-pk/", "-keyout", "k.key", "-out", "k.crt"])
     owner = "1cb716c7-5bd2-4c57-893e-90c1432038ec"
     run([ENROLL + "/usr/bin/virt-fw-vars", "--input", "/usr/share/OVMF/OVMF_VARS_4M.fd", "--output", "vars.fd",
-         "--set-pk", owner, "k.crt", "--add-kek", owner, "k.crt", "--add-db", owner, a["cert"], "--secure-boot"])
-    run(["cp", "--sparse=always", a["raw"], disk_path])
+         "--set-pk", owner, "k.crt", "--add-kek", owner, "k.crt", "--add-db", owner, a["cert"],
+         *(["--add-db", owner, "k.crt"] if a.get("install") else []), "--secure-boot"])
+    if a.get("install"):
+        with open(disk_path, "wb") as d: d.truncate(a["install"]["diskBytes"])
+    else: run(["cp", "--sparse=always", a["raw"], disk_path])
     if a.get("compose"): compose(a["compose"])
     if a.get("efi"): place(a["efi"])
     os.makedirs("tpm", exist_ok=True)
     for n, kind in enumerate(a["sequence"].split(), 1):
         name = "%d-%s" % (n, kind)
+        if kind == "install": install(n); continue
         if kind == "swap":
             lines.append("== " + name); place(a["swapEfi"]); continue
         if kind == "upgrade":
@@ -786,10 +852,8 @@ try:
                 "-global", "driver=cfi.pflash01,property=secure,value=on",
                 "-drive", "if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd",
                 "-drive", "if=pflash,format=raw,unit=1,file=vars.fd",
-                "-smbios", "type=1,uuid=E17C4588-8669-66FC-1CAF-0C47A9609CBF",
-                "-drive", "if=none,id=disk,format=raw,file=" + disk_path,
-                "-device", "nvme,id=awai,serial=LAB-PRODUCT,addr=0x6,bootindex=1",
-                "-device", "nvme-ns,drive=disk,bus=awai,nsid=1,eui64=0x9c84c9aa4d619cbf", *net,
+                "-smbios", "type=1,uuid=" + UNIT_UUID, *DISK,
+                "-device", "nvme,id=awai,serial=LAB-PRODUCT,addr=0x6,bootindex=1", "-device", NAMESPACE, *net,
                 "-object", "rng-random,id=rnd,filename=/dev/urandom", "-device", "virtio-rng-pci,rng=rnd", *gpu,
                 "-chardev", "socket,id=ctpm,path=tpm.sock", "-tpmdev", "emulator,id=tpm0,chardev=ctpm", "-device", "tpm-tis,tpmdev=tpm0",
                 "-no-reboot", "-serial", "file:" + serial]
@@ -1338,7 +1402,7 @@ export type ParsedBoot = { bootIndex: number; bootKind: string; lines: string[] 
 export function splitVmBoots(output: string): ParsedBoot[] {
   const boots: ParsedBoot[] = [];
   for (const line of output.split("\n")) {
-    const header = /^== (\d+)-(disk|pxe|swap|android|upgrade)$/.exec(line.trim());
+    const header = /^== (\d+)-(install|disk|pxe|swap|android|upgrade)$/.exec(line.trim());
     if (header) boots.push({ bootIndex: Number(header[1]), bootKind: header[2], lines: [] });
     else if (boots.length) boots[boots.length - 1].lines.push(line);
   }
@@ -1376,12 +1440,35 @@ export function parseBoot(lines: string[]) {
   };
 }
 
+/**
+ * Did a factory install give /data the whole disk (AWAI-4332)? The partition must reach the last 1 MiB boundary before
+ * the backup GPT, a boot must have grown the filesystem to exactly that partition, and the last start must count on from
+ * the ones before it: the Updater keeps the number of the start it handled on /data, and a new /data begins at 1.
+ */
+export function fullDiskData(boots: ParsedBoot[], diskBytes: number): { ok: boolean; summary: string } {
+  const end = Math.floor((diskBytes / 512 - 33) / 2048) * 2048 - 1;
+  const text = (b: ParsedBoot) => b.lines.join("\n");
+  const parts = boots.map((b) => /^USERDATA=(\d+)\.\.(\d+)$/m.exec(text(b))).filter((m) => m !== null);
+  const first = Number(parts[0]?.[1] ?? 0), blocks = (end - first + 1) / 8;
+  const whole = parts.length === boots.length && parts.every((m) => Number(m[1]) === first && Number(m[2]) === end);
+  // A kernel log record in memory has no terminator, so digits of an older record can follow the block count.
+  const sizes = [...boots.map(text).join("\n").matchAll(/^DATA_GROW=EXT4-fs \(dm-\d+\): resized filesystem to (\d+)$/gm)].map((m) => m[1]);
+  const filled = whole && sizes.some((n) => n.startsWith(String(blocks)));
+  const starts = boots.filter((b) => b.bootKind === "android");
+  const count = Math.max(0, ...[...text(starts.at(-1) ?? { bootIndex: 0, bootKind: "", lines: [] }).matchAll(/^UPDATER_HANDLED_BOOT=.*value="(\d+)"/gm)].map((m) => Number(m[1])));
+  const kept = starts.length >= 2 && count >= starts.length;
+  const size = `${((blocks * 4096) / 1e9).toFixed(1)} GB`;
+  return { ok: whole && filled && kept,
+    summary: `userdata ${whole ? "reaches the end of the disk" : "does NOT reach the end of the disk"}, /data ${filled ? `grew to ${size}` : `did NOT grow to ${size}`}, start ${count} of ${starts.length} counted (${kept ? "data kept" : "data NOT kept"})` };
+}
+
 // --------------------------------------------------------------------------------------------- operations
 
 export type RunContext = {
   writer: Writer; runner: HostRunner; gate?: Gate; dryRun?: boolean;
   /** The admitted DeviceActionRun a DEVICE_GUARDED_KINDS operation runs for (device-ops.mts). */
   deviceActionRunId?: string;
+  renderAutorun?: typeof renderFleetAutorun;
   efiTree?: (rev: string) => Buffer; installerTree?: (rev: string) => Buffer;
   loadFiles?: (relPaths: readonly string[], rev?: string) => { files: Record<string, string>; filesSha256: Record<string, string> };
 };
@@ -1397,6 +1484,28 @@ function artifactOf(writer: Writer, artifactId: string) {
   const artifact = writer.journal.objects().get("EfiArtifact")?.get(artifactId);
   if (!artifact) throw new FleetError("NOT_FOUND", `EfiArtifact ${artifactId} is not recorded`);
   return artifact;
+}
+
+/** The files and pins of an "install" step: the installer is rendered from this checkout, the image and the initrd tree are on the host. */
+export function fleetInstall(ctx: Pick<RunContext, "renderAutorun">, params: Record<string, string>) {
+  const pc = (rel: string) => readFileSync(path.join(HERE, "..", rel), "utf8");
+  const zst = need(params.zst, RE.hostPath, "param zst (the factory image)");
+  const fleet = JSON.parse(pc("devices/fleets/7735hs-fleet-rc147.json"));
+  fleet.image = { ...fleet.image, url: `${fleet.server}/${path.basename(zst)}`, zstSha256: need(params.zstSha256, RE.sha256, "param zstSha256"), rawSha256: need(params.rawSha256, RE.sha256, "param rawSha256") };
+  const reference = JSON.parse(pc(`devices/${fleet.reference}.json`));
+  const python = "osdk/polyglot/python/awai_osdk";
+  return {
+    zst, zstSha256: fleet.image.zstSha256 as string, uki: need(params.uki, RE.hostPath, "param uki (the unsigned base installer UKI)"), ukiSha256: need(params.ukiSha256, RE.sha256, "param ukiSha256"),
+    tree: need(params.initrdTree, RE.hostPath, "param initrdTree"), cpu: "AMD Ryzen 7 7735HS with Radeon Graphics", diskBytes: Number(reference.identity.diskBytes),
+    initrdFiles: { "autorun.sh": "autorun.sh", "bin/probe-unit.sh": "probe-unit.sh" },
+    files: {
+      "autorun.sh": (ctx.renderAutorun ?? renderFleetAutorun)(fleet), "probe-unit.sh": pc("probe-unit.sh"), "rebuild-uki.py": pc("lab/misc-recovery/rebuild-uki.py"),
+      "gen-device-json.py": pc("gen-device-json.py"), "lab/fleet-server.py": pc("lab/fleet-server.py"),
+      "db.pem": pc("uefi-keys/certs/7735hs-db-v2.pem"), // the image's own bootloader is signed with the product key
+      ...Object.fromEntries(readdirSync(path.join(HERE, "..", python)).filter((f) => f.endsWith(".py")).map((f) => [`${python}/${f}`, pc(`${python}/${f}`)])),
+      "devices/fleets/fleet.json": JSON.stringify(fleet), [`devices/${fleet.reference}.json`]: JSON.stringify(reference),
+    } as Record<string, string>,
+  };
 }
 
 /** The signed SHA-256 of a VM-only signed artifact; anything else may not boot in the VM test. */
@@ -1494,7 +1603,8 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
       return { ok: true, summary: `${events.length} events, ${added} new`, evidence: JSON.stringify(events) };
     }
     case "vm-boot-test": {
-      const raw = need(params.raw, RE.hostPath, "param raw"), cert = need(params.cert ?? VM_DB_CERT, RE.hostPath, "param cert");
+      const install = params.sequence?.split(" ")[0] === "install" ? fleetInstall(ctx, params) : undefined;
+      const raw = install ? undefined : need(params.raw, RE.hostPath, "param raw"), cert = install && !params.cert ? "pc/db.pem" : need(params.cert ?? VM_DB_CERT, RE.hostPath, "param cert");
       const scratch = opt(params.scratch, RE.hostPath, "param scratch");
       const sequence = need(params.sequence ?? "pxe disk", RE.sequence, "param sequence"), label = need(params.label ?? "fleetops", RE.label, "param label");
       const efi = op.artifactId ? vmSigned(ctx.writer, String(op.artifactId)) : undefined;
@@ -1511,17 +1621,18 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
         vbmeta: need(params.upgradeVbmeta, RE.hostPath, "param upgradeVbmeta"), vbmetaSha256: need(params.upgradeVbmetaSha256, RE.sha256, "param upgradeVbmetaSha256"),
       };
       const kinds = sequence.split(" ");
-      if (kinds.includes("android") && !compose) throw new FleetError("INVALID_ARGUMENT", "an android boot needs targetFiles, targetSha256, vbmeta and vbmetaSha256");
+      if (install && kinds.some((k) => k !== "install" && k !== "android" && k !== "disk")) throw new FleetError("INVALID_ARGUMENT", "after an install only disk and android boots");
+      if (kinds.includes("android") && !compose && !install) throw new FleetError("INVALID_ARGUMENT", "an android boot needs targetFiles, targetSha256, vbmeta and vbmetaSha256");
       if (kinds.includes("upgrade") && !upgrade) throw new FleetError("INVALID_ARGUMENT", "an upgrade step needs upgradeTargetFiles, upgradeTargetSha256, upgradeVbmeta and upgradeVbmetaSha256");
       const settle = params.settle === undefined ? 30 : Number(need(params.settle, /^\d{1,3}$/, "param settle"));
       if (settle < 1 || settle > 300) throw new FleetError("INVALID_ARGUMENT", "param settle (1..300)");
       const poll = params.poll === undefined ? 60 : Number(need(params.poll, /^\d{2,3}$/, "param poll"));
       if (poll < 10 || poll > 120) throw new FleetError("INVALID_ARGUMENT", "param poll (10..120)");
       const result = ctx.runner(HOSTED_PROGRAM, hostedInput(runId, VM_STEP, "root",
-        { raw, cert, scratch, sequence, label, efi, swapEfi, compose, upgrade, secs: Number(need(params.secs ?? "420", /^\d{2,4}$/, "param secs")), settle, poll }), 6 * 3600_000);
+        { raw, cert, scratch, sequence, label, efi, swapEfi, compose, upgrade, install, secs: Number(need(params.secs ?? "420", /^\d{2,4}$/, "param secs")), settle, poll }), 6 * 3600_000);
       const output = String(result.output ?? "");
       const boots = splitVmBoots(output);
-      for (const boot of boots.filter((b) => b.bootKind !== "swap" && b.bootKind !== "upgrade")) {
+      for (const boot of boots.filter((b) => !["swap", "upgrade", "install"].includes(b.bootKind))) {
         const parsed = parseBoot(boot.lines);
         const swapped = boots.some((b) => b.bootKind === "swap" && b.bootIndex < boot.bootIndex);
         const upgraded = boots.some((b) => b.bootKind === "upgrade" && b.bootIndex < boot.bootIndex);
@@ -1538,8 +1649,10 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
         const parsed = parseBoot(b.lines);
         return parsed.bootCompleted === true && !parsed.bootFailure;
       });
-      const summary = boots.filter((b) => b.bootKind !== "swap" && b.bootKind !== "upgrade").map((b) => `${b.bootIndex}-${b.bootKind}: ${parseBoot(b.lines).summary}`).join("; ");
-      return { ok: Boolean(result.ok) && complete, summary: (result.error ? `${result.error}; ` : "") + (summary || "no boots"), evidence: output };
+      const data = install ? fullDiskData(boots, install.diskBytes) : undefined;
+      const summary = [...boots.filter((b) => !["swap", "upgrade", "install"].includes(b.bootKind)).map((b) => `${b.bootIndex}-${b.bootKind}: ${parseBoot(b.lines).summary}`),
+        ...(data ? [data.summary] : [])].join("; ");
+      return { ok: Boolean(result.ok) && complete && (data?.ok ?? true), summary: (result.error ? `${result.error}; ` : "") + (summary || "no boots"), evidence: output };
     }
     case "gbl-build": {
       const artifactId = need(String(op.artifactId ?? ""), RE.id, "--artifact (the new EfiArtifact)");

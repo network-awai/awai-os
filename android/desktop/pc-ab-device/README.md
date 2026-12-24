@@ -911,7 +911,7 @@ to an older build leaves the grown filesystem, which mounts on any build.
 | --- | --- |
 | Installed unit, OTA to a build with part 1 | `full` on the 16 GiB layout; no change |
 | Installed unit, then the one-time installer step | the `gen-installer-autorun` Action (`mode=fleet-relocate-userdata`) (golden `devices/fleets/golden/7735hs-fleet-1.relocate-userdata.autorun.golden`) moves p13 and restarts; `/data` keeps its data and grows on that boot |
-| Fresh install | the fleet image sets `"relocateUserdata": "copy"`; the installer moves p13 right after the readback; `/data` grows on the first boot |
+| Fresh install | every factory installer moves p13 right after the readback of the image; there is no setting to skip it. `/data` grows after the first boot |
 
 The installer step is new code in a signed installer UKI, so it needs the owner's db signature, and
 a unit runs it only under the fleet's installer approval. The same UKI also rolls back: when the fleet

@@ -95,6 +95,43 @@ result=$(head -c 34359738368 "$disk" | sha256sum)
 test "${result%% *}" = "$raw_sha"
 report readback-verified
 sgdisk -e "$disk"
+# AWAI-4332: move p13 userdata behind p14 awai_boot_state, keeping its content.
+part_field() { printf '%s\n' "$1" | sed -n "s/^$2: *\([^ ]*\).*/\1/p"; }
+relocate_userdata() {
+    p13=$(sgdisk -i 13 "$disk")
+    p14=$(sgdisk -i 14 "$disk")
+    printf '%s\n' "$p13" | grep -Fxq "Partition name: 'userdata'" || { report userdata-missing; echo USERDATA_LAYOUT_UNEXPECTED; exit 1; }
+    if [ "$(part_field "$p13" 'First sector')" = 60434432 ]; then
+        report userdata-already-relocated; return 0
+    fi
+    test "$(part_field "$p13" 'First sector')" = 26877952 && test "$(part_field "$p13" 'Last sector')" = 60432383 ||
+        { report userdata-layout-unexpected; echo USERDATA_LAYOUT_UNEXPECTED; exit 1; }
+    printf '%s\n' "$p14" | grep -Fxq "Partition name: 'awai_boot_state'" &&
+        test "$(part_field "$p14" 'First sector')" = 60432384 && test "$(part_field "$p14" 'Last sector')" = 60434431 ||
+        { report boot-state-layout-unexpected; echo USERDATA_LAYOUT_UNEXPECTED; exit 1; }
+    if sgdisk -p "$disk" | awk '$1 ~ /^[0-9]+$/ && $1 > 14 {found=1} END {exit !found}'; then
+        report userdata-extra-partitions; echo USERDATA_LAYOUT_UNEXPECTED; exit 1
+    fi
+    type=$(part_field "$p13" 'Partition GUID code')
+    guid=$(part_field "$p13" 'Partition unique GUID')
+    sectors=$(( $(blockdev --getsize64 "$disk") / 512 ))
+    end=$(( (sectors - 33) / 2048 * 2048 - 1 ))
+    test "$end" -gt 93988863 || { report userdata-disk-too-small; echo DISK_TOO_SMALL_FOR_USERDATA; exit 1; }
+    sgdisk -e "$disk"
+    report userdata-copying
+    dd if="$disk" of="$disk" bs=1M skip=13124 seek=29509 count=16384 conv=notrunc,fsync
+    sync
+    a=$(dd if="$disk" bs=1M skip=13124 count=16384 iflag=direct 2>/dev/null | sha256sum)
+    b=$(dd if="$disk" bs=1M skip=29509 count=16384 iflag=direct 2>/dev/null | sha256sum)
+    test "${a%% *}" = "${b%% *}" || { report userdata-copy-mismatch; echo USERDATA_COPY_MISMATCH; exit 1; }
+    report "userdata-copied-${a%% *}"
+    sgdisk -d 13 -n "13:60434432:$end" -t "13:$type" -u "13:$guid" -c 13:userdata "$disk"
+    p13=$(sgdisk -i 13 "$disk")
+    test "$(part_field "$p13" 'First sector')" = 60434432 && test "$(part_field "$p13" 'Last sector')" = "$end" &&
+        test "$(part_field "$p13" 'Partition unique GUID')" = "$guid" || { report userdata-gpt-mismatch; echo USERDATA_GPT_MISMATCH; exit 1; }
+    report "userdata-relocated-$end"
+}
+relocate_userdata
 sgdisk -v "$disk"
 sgdisk -p "$disk" | grep -Fx "Disk identifier (GUID): $device_guid"
 sync
