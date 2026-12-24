@@ -1,0 +1,184 @@
+{
+  "ok": true,
+  "device": {
+    "release": "17",
+    "product": "aosp_cf_x86_64_only_phone",
+    "build": "CP4A.261205.010"
+  },
+  "storeSha256": "3f045435bf168a03698c2adbbcc93fb7fb4c20d915cf8c524017e34b4efd55a5",
+  "apk": {
+    "v1": "14fbabb068b86476bd431b1ed31cc64ecc0c1b2056336faf55ebb0bf1b690be1",
+    "v2": "4a2e73abef0da3a9d2749dac25344d1f1afe51f869918ba84647c0f79cd149af",
+    "v3": "81f37d886e1c635e3b55802537d704339800f3eb8e3da51b176c6c8801afa3cd"
+  },
+  "results": [
+    {
+      "case": "catalog-other-key",
+      "ok": true,
+      "versionBefore": 1,
+      "versionAfter": 1,
+      "reason": "catalog-signature",
+      "shownToPerson": [
+        "store_catalog_refresh_failed"
+      ],
+      "androidAsked": false,
+      "requests": [
+        "200 /pc/repo/catalog-envelope.json"
+      ]
+    },
+    {
+      "case": "catalog-admitted",
+      "ok": true,
+      "versionBefore": 1,
+      "versionAfter": 1,
+      "shownToPerson": [
+        "store_catalog_refresh_ok"
+      ],
+      "androidAsked": false,
+      "requests": [
+        "200 /pc/repo/catalog-envelope.json"
+      ]
+    },
+    {
+      "case": "catalog-older",
+      "ok": true,
+      "versionBefore": 1,
+      "versionAfter": 1,
+      "reason": "catalog-rollback",
+      "shownToPerson": [
+        "store_catalog_refresh_failed"
+      ],
+      "androidAsked": false,
+      "requests": [
+        "200 /pc/repo/catalog-envelope.json"
+      ]
+    },
+    {
+      "case": "no-reviewed-rule",
+      "ok": true,
+      "versionBefore": 1,
+      "versionAfter": 1,
+      "shownToPerson": [
+        "store_catalog_or_publisher_invalid"
+      ],
+      "androidAsked": false,
+      "requests": []
+    },
+    {
+      "case": "repository-other-key",
+      "ok": true,
+      "versionBefore": 1,
+      "versionAfter": 1,
+      "reason": "wrong F-Droid repository signer",
+      "shownToPerson": [
+        "store_repo_install_failed"
+      ],
+      "androidAsked": false,
+      "requests": [
+        "200 /pc/repo/entry.jar",
+        "200 /pc/repo/index-v2.json",
+        "200 /pc/repo/network.awai.gaka_2.apk"
+      ]
+    },
+    {
+      "case": "index-older-than-allowed",
+      "ok": true,
+      "versionBefore": 1,
+      "versionAfter": 1,
+      "reason": "repository timestamp outside allowed window",
+      "shownToPerson": [],
+      "androidAsked": false,
+      "requests": [
+        "200 /pc/repo/entry.jar",
+        "200 /pc/repo/index-v2.json",
+        "200 /pc/repo/network.awai.gaka_2.apk"
+      ]
+    },
+    {
+      "case": "index-before-this-version",
+      "ok": true,
+      "versionBefore": 1,
+      "versionAfter": 1,
+      "reason": "No value for 4a2e73abef0da3a9d2749dac25344d1f1afe51f869918ba84647c0f79cd149af",
+      "shownToPerson": [],
+      "androidAsked": false,
+      "requests": [
+        "200 /pc/repo/entry.jar",
+        "200 /pc/repo/index-v2.json",
+        "200 /pc/repo/network.awai.gaka_2.apk"
+      ]
+    },
+    {
+      "case": "index-changed",
+      "ok": true,
+      "versionBefore": 1,
+      "versionAfter": 1,
+      "reason": "index digest differs",
+      "shownToPerson": [],
+      "androidAsked": false,
+      "requests": [
+        "200 /pc/repo/entry.jar",
+        "200 /pc/repo/index-v2.json",
+        "200 /pc/repo/network.awai.gaka_2.apk"
+      ]
+    },
+    {
+      "case": "apk-changed",
+      "ok": true,
+      "versionBefore": 1,
+      "versionAfter": 1,
+      "reason": "APK digest differs",
+      "shownToPerson": [],
+      "androidAsked": false,
+      "requests": [
+        "200 /pc/repo/entry.jar",
+        "200 /pc/repo/index-v2.json",
+        "200 /pc/repo/network.awai.gaka_2.apk"
+      ]
+    },
+    {
+      "case": "good",
+      "ok": true,
+      "versionBefore": 1,
+      "versionAfter": 2,
+      "shownToPerson": [
+        "store_msg_install_complete"
+      ],
+      "androidAsked": true,
+      "requests": [
+        "200 /pc/repo/entry.jar",
+        "200 /pc/repo/index-v2.json",
+        "200 /pc/repo/network.awai.gaka_2.apk"
+      ]
+    },
+    {
+      "case": "catalog-names-other-signer",
+      "ok": true,
+      "versionBefore": 2,
+      "versionAfter": 2,
+      "shownToPerson": [
+        "store_catalog_refresh_ok"
+      ],
+      "androidAsked": false,
+      "requests": [
+        "200 /pc/repo/catalog-envelope.json"
+      ]
+    },
+    {
+      "case": "apk-other-signer",
+      "ok": true,
+      "versionBefore": 2,
+      "versionAfter": 2,
+      "reason": "fdroid-update-identity",
+      "shownToPerson": [
+        "store_repo_install_failed"
+      ],
+      "androidAsked": false,
+      "requests": [
+        "200 /pc/repo/entry.jar",
+        "200 /pc/repo/index-v2.json",
+        "200 /pc/repo/network.awai.gaka_3.apk"
+      ]
+    }
+  ]
+}

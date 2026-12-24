@@ -195,6 +195,20 @@ def write_closed_qa_network_config(resources, tls_ca):
         '<trust-anchors><certificates src="@raw/closed_store_qa_ca"/></trust-anchors>'
         '</domain-config></network-security-config>', encoding='utf-8')
 
+def write_vm_test_network_config(resources, tls_ca, host):
+    """Trust of a disposable-VM Store in its throwaway repository host. A .test name never exists in public DNS."""
+    if not re.fullmatch(r'[a-z0-9.-]+\.test', host or ''):
+        raise ValueError('a VM test repository needs a host name below .test')
+    (resources/'xml').mkdir(exist_ok=True)
+    (resources/'raw').mkdir(exist_ok=True)
+    shutil.copyfile(tls_ca, resources/'raw/vm_test_ca.pem')
+    # Android 17 also asks for public transparency logs, which a throwaway CA cannot be in.
+    (resources/'xml/vm_test_network.xml').write_text(
+        '<network-security-config><domain-config cleartextTrafficPermitted="false">'
+        f'<domain includeSubdomains="false">{host}</domain><certificateTransparency enabled="false"/>'
+        '<trust-anchors><certificates src="@raw/vm_test_ca"/></trust-anchors>'
+        '</domain-config></network-security-config>', encoding='utf-8')
+
 def store_update_assets(base, expected_sha, expected_signer, version, tools):
     if digest(base) != expected_sha:
         raise ValueError("base Store APK SHA-256 differs")
@@ -263,7 +277,7 @@ def validate_publisher_pin(value, label='--burauza-signer-sha256'):
             or pin in ('0' * 64, 'f' * 64, KNOWN_DEBUG_SIGNER)):
         raise ValueError(f'{label}: expected a 64-hex non-debug publisher certificate SHA-256')
     return pin
-def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_packages=(), fdroid=False, burauza_signer_sha256=None):
+def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_packages=(), fdroid=False, burauza_signer_sha256=None, vm_test=False):
     perms = ''
     extra = ''
     home = ''
@@ -337,6 +351,11 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
             raise ValueError('the closed QA Store must be debuggable and online')
         application += ' android:networkSecurityConfig="@xml/closed_store_qa"'
         title += '（閉域 QA）'
+    if vm_test:
+        if kind != 'store' or not debuggable:
+            raise ValueError('a VM test Store must be debuggable')
+        application += ' android:networkSecurityConfig="@xml/vm_test_network"'
+        title = 'VM test Store'
     # AWAI-4358 D20/D21: rotating, resizing or plugging a keyboard in recreated the activity, which reloaded the page
     # and dropped the route, search text, focus, an open form and Store's activity-held state (an install or a catalog
     # confirmation in progress). Every HostActivity app keeps its WebView instead; the page's layout follows the
@@ -353,7 +372,7 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
       <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
       <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.APP_BROWSER"/></intent>
       <intent><action android:name="android.intent.action.DIAL"/></intent><intent><action android:name="android.media.action.STILL_IMAGE_CAMERA"/></intent>
-      <package android:name="network.awai.drive"/><package android:name="network.awai.hozon"/><package android:name="network.awai.yataverse"/><package android:name="network.itonami.yotei"/><package android:name="network.awai.yotei"/><package android:name="network.itonami.torihiki"/><package android:name="network.awai.store"/>{listed}<provider android:authorities="network.itonami.yotei.agenda"/><provider android:authorities="network.awai.yotei.agenda"/></queries>
+      <package android:name="network.awai.drive"/><package android:name="network.awai.hozon"/><package android:name="network.awai.yataverse"/><package android:name="network.itonami.yotei"/><package android:name="network.awai.yotei"/><package android:name="network.itonami.torihiki"/><package android:name="network.awai.store"/>{listed}<provider android:authorities="network.itonami.yotei.agenda"/><provider android:authorities="network.awai.yotei.agenda"/>{eligibility_query}</queries>
       <application{application} android:theme="@style/{theme}" android:label="{title}" android:icon="{appicon}"{round_icon} android:allowBackup="false" android:usesCleartextTraffic="false" android:debuggable="{str(debuggable).lower()}" android:enableOnBackInvokedCallback="true">
       <activity android:name="{activity}" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"{keep}>
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>{home}</activity>{extra}</application></manifest>'''
@@ -406,6 +425,8 @@ def main():
     ap=argparse.ArgumentParser();ap.add_argument('--version',type=int,default=1);ap.add_argument('--sdk',type=pathlib.Path,default=pathlib.Path.home()/'Library/Android/sdk');ap.add_argument('--java',type=pathlib.Path,default=pathlib.Path('/opt/homebrew/opt/openjdk/bin'));ap.add_argument('--out',type=pathlib.Path,default=ROOT/'.agent-output/android');ap.add_argument('--skip-cljs',action='store_true');ap.add_argument('--online-pins',type=pathlib.Path);ap.add_argument('--catalog-revision',type=int,default=None);ap.add_argument('--itonami-apk',type=pathlib.Path,default=None);ap.add_argument('--torihiki-bot-apk',type=pathlib.Path,default=None);ap.add_argument('--yotei-apk',type=pathlib.Path,default=None,help='network.awai.yotei APK from network-awai/app-yotei');ap.add_argument('--yotei-handover-apk',type=pathlib.Path,default=None,help='final network.itonami.yotei handover APK from network-awai/app-yotei (AWAI_PACKAGE_ROLE=legacy)');ap.add_argument('--in-repo-yotei',action='store_true',help='development only: bundle the in-repo android/yotei build instead of the app-yotei APKs');ap.add_argument('--tabi-mikake-apk',type=pathlib.Path,default=None);ap.add_argument('--deai-apk',type=pathlib.Path,default=None);ap.add_argument('--hiring-apk',type=pathlib.Path,default=None);ap.add_argument('--kumade-apk',type=pathlib.Path,default=None);ap.add_argument('--payment-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/payment-drafts (AWAI-3157/3159)');ap.add_argument('--securities-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/securities-drafts (AWAI-3158/3159)');ap.add_argument('--local-apps-dir',type=pathlib.Path,default=None);ap.add_argument('--home-only',action='store_true')
     ap.add_argument('--fdroid-update-config', type=pathlib.Path,
                     help='Public Awai Store HTTPS repository and Android installer trust pins')
+    ap.add_argument('--vm-tls-ca', type=pathlib.Path,
+                    help='PEM CA of a throwaway app repository below .test, for a debuggable Store with a test key list on a disposable VM')
     ap.add_argument('--agent-trace-apk', type=pathlib.Path, help='Development-signed APK from app-itonami-agent-trace')
     ap.add_argument('--agent-trace-online', action='store_true', help='Admit the feed-enabled agent trace APK with INTERNET')
     ap.add_argument('--agent-trace-sha256', help='Expected SHA-256 from the source app build receipt')
@@ -600,6 +621,15 @@ def main():
                 raise ValueError('invalid timestamp window')
         except (OSError, ValueError, KeyError, TypeError) as invalid:
             ap.error(f'--fdroid-update-config: {invalid}')
+    if args.vm_tls_ca:
+        if args.release or unsigned_output or not args.store_only or fdroid_config is None:
+            ap.error('--vm-tls-ca is for a debuggable --store-only build with --fdroid-update-config')
+        if key_list['root'] in (digest(ROOT/'store/keys/store-root.der'), PRODUCTION_STORE_ROOT):
+            ap.error('--vm-tls-ca requires a throwaway key list, not the development or production root')
+        if not (urllib.parse.urlsplit(json.loads(fdroid_config)['repository']).hostname or '').endswith('.test'):
+            ap.error('--vm-tls-ca requires a repository host below .test')
+        if not args.vm_tls_ca.is_file() or not 0 < args.vm_tls_ca.stat().st_size <= 16384:
+            ap.error('--vm-tls-ca must be a PEM certificate of at most 16384 bytes')
     required=[jar,tools/'aapt2',tools/'d8',tools/'zipalign',args.java/'javac']
     if not args.home_only:
         required.extend([tools/'aidl', jar.parent/'framework.aidl'])
@@ -689,7 +719,8 @@ def main():
         xml=stage/'AndroidManifest.xml';xml.write_text(manifest(pkg,activity,args.version,kind,online_store,debuggable=not (unsigned_output or args.release),
                                                                 query_packages=store_query_packages(pins_online) if kind=='store' else (),
                                                                 fdroid=kind=='store' and fdroid_config is not None,
-                                                                burauza_signer_sha256=args.burauza_signer_sha256 if kind=='home' else None))
+                                                                burauza_signer_sha256=args.burauza_signer_sha256 if kind=='home' else None,
+                                                                vm_test=kind=='store' and args.vm_tls_ca is not None))
         staged_assets=stage/'assets'
         shutil.copytree(assets,staged_assets,dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns('packages','catalog.json','catalog.sig','catalog-key.der','store-root.der','keys.txt','keys.sig') if kind!='store' else None)
@@ -755,6 +786,8 @@ def main():
                 shutil.copytree(extra_res, stage_res, dirs_exist_ok=True)
         if pkg == CLOSED_QA_PACKAGE:
             write_closed_qa_network_config(stage_res, args.closed_qa_tls_ca)
+        if kind == 'store' and args.vm_tls_ca:
+            write_vm_test_network_config(stage_res, args.vm_tls_ca, urllib.parse.urlsplit(json.loads(fdroid_config)['repository']).hostname)
         run([tools/'aapt2','compile','--dir',stage_res,'-o',stage/'resources.zip'])
         run([tools/'aapt2','link','-o',stage/'resources.apk','--manifest',xml,'-I',jar,'--java',gen,'-R',stage/'resources.zip','-A',staged_assets,'--auto-add-overlay'])
         if kind == 'store':
