@@ -286,6 +286,8 @@ export interface QueueDeps {
   host: () => QueueView["host"];
   removeContainer: (name: string) => void;
   receipt: (line: Record<string, unknown>) => void;
+  /** Who takes most of what a gate is short of, in a few words; "" when that cannot be seen. */
+  largest: (short: "memory" | "shm" | "root") => string;
   /** Runs `f` while no other process on the host does. */
   locked: <T>(f: () => T) => Promise<T>;
 }
@@ -401,6 +403,16 @@ export function takeTicket(d: QueueDeps, r: CiRequest): Ticket {
   return ticket;
 }
 
+/** Adds to a refusal for memory or storage who takes the most, so nobody has to search for it. */
+export function nameLargest(gates: QueueGate[], host: QueueView["host"], largest: QueueDeps["largest"]): QueueGate[] {
+  return gates.map((g) => {
+    if (g.passed) return g;
+    const short = g.id === "g3-memory-murakumo-headroom" ? "memory" : g.id !== "g4-storage" ? null : host.rootFreeMiB < RESERVE.rootFreeMiB ? "root" : "shm";
+    const who = short && largest(short);
+    return who ? { ...g, detail: `${g.detail}; largest: ${who}` } : g;
+  });
+}
+
 /** One try to take a slot; call it under the lock. */
 export function tryTakeSlot(d: QueueDeps, mine: Ticket): { ticket: Ticket; gates: QueueGate[]; oldLabel: boolean } {
   const now = d.now();
@@ -410,8 +422,9 @@ export function tryTakeSlot(d: QueueDeps, mine: Ticket): { ticket: Ticket; gates
     if (todo === "clean-run") cleanRun(d, t.runId, "holder-killed");
     dropTicket(d, t.runId);
   }
-  const { gates, slot, oldLabel } = queueGates(queueView(d), mine.runId);
-  if (slot === null) return { ticket: mine, gates, oldLabel };
+  const view = queueView(d);
+  const { gates, slot, oldLabel } = queueGates(view, mine.runId);
+  if (slot === null) return { ticket: mine, gates: nameLargest(gates, view.host, d.largest), oldLabel };
   const ticket: Ticket = { ...mine, state: "running", slot, startedAtMs: now, beatAtMs: now };
   writeTicket(d, ticket);
   return { ticket, gates, oldLabel };
@@ -558,6 +571,51 @@ function hostMemory(): Array<{ name: string; memoryMiB: number }> {
   return [...seen].map(([name, memoryMiB]) => ({ name, memoryMiB }));
 }
 
+/** The largest entries from 1 GiB on. Names only: a command line may hold a secret. */
+export function topOf(rows: Array<{ mib: number; name: string }>, n = 3): string {
+  return rows.filter((r) => r.mib >= 1024).sort((a, b) => b.mib - a.mib).slice(0, n).map((r) => `${r.name} ${GiB(r.mib)}`).join(", ");
+}
+
+/** Lines `/proc/<pid>/<file>:<key>: <number>` of `grep -H`. */
+export function perProcess(text: string, unit: number): Array<{ mib: number; pid: number }> {
+  return text.split("\n").flatMap((l) => {
+    const m = /^\/proc\/(\d+)\/\w+:\w+:\s*(\d+)/.exec(l);
+    return m ? [{ pid: Number(m[1]), mib: (Number(m[2]) * unit) / 1048576 }] : [];
+  });
+}
+
+const asRoot = (script: string, ...args: string[]) => run("sudo", ["-n", "bash", "-c", `${script}; true`, "-", ...args]);
+
+function hostLargest(short: "memory" | "shm" | "root"): string {
+  const processes = (rows: Array<{ mib: number; pid: number }>) => topOf(rows.sort((a, b) => b.mib - a.mib).slice(0, 3).map((r) => {
+    const [name, cwd] = asRoot(`cat /proc/$1/comm; readlink /proc/$1/cwd`, String(r.pid)).split("\n");
+    return { mib: r.mib, name: `${name || "ended"} (pid ${r.pid} in ${cwd || "?"})` };
+  }));
+  try {
+    if (short === "memory") return processes(perProcess(asRoot("grep -H ^VmRSS /proc/[0-9]*/status 2>/dev/null"), 1024));
+    if (short === "shm") {
+      return topOf(asRoot("du -sk /dev/shm/* 2>/dev/null").split("\n").filter(Boolean).map((l) => ({ mib: Number(l.split("\t")[0]) / 1024, name: l.split("\t")[1]! })));
+    }
+    // A full disk cannot be measured in seconds. What the processes of the last day wrote, their ended children included, can.
+    const wrote = processes(perProcess(asRoot("for p in /proc/[0-9]*; do [ $(($(date +%s) - $(stat -c %Y $p))) -lt 86400 ] && echo $p/io; done 2>/dev/null | xargs grep -H ^write_bytes 2>/dev/null"), 1));
+    return wrote && `written by processes of the last 24 h: ${wrote}`;
+  } catch {
+    return "";
+  }
+}
+
+/** Asks again only after five minutes: the answer costs a second or two. */
+export function remembered<K, V>(f: (k: K) => V, now: () => number, keepMs = 5 * 60 * 1000): (k: K) => V {
+  const had = new Map<K, { at: number; v: V }>();
+  return (k) => {
+    const h = had.get(k);
+    if (h && now() - h.at < keepMs) return h.v;
+    const v = f(k);
+    had.set(k, { at: now(), v });
+    return v;
+  };
+}
+
 /** `flock` holds the lock as long as its `cat` reads; when this process dies, the pipe closes and the lock is free. */
 export function flockOn(file: string) {
   return async <T>(f: () => T): Promise<T> => {
@@ -597,6 +655,7 @@ export function hostQueueDeps(): QueueDeps {
     }),
     removeContainer: (name) => void run("docker", ["rm", "-f", name]),
     receipt: hostDeps().receipt,
+    largest: remembered(hostLargest, Date.now),
     locked: flockOn(join(QUEUE_DIR, "lock")),
   };
 }
@@ -606,9 +665,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (cmd === "sweep") {
     console.log(JSON.stringify({ removed: sweep(hostDeps()) }));
   } else if (cmd === "queue") {
-    const v = queueView(hostQueueDeps());
+    const d = hostQueueDeps(), v = queueView(d);
     const view = v.tickets.map((t) => ({ runId: t.runId, repo: t.repo, state: t.state, slot: t.slot, alive: v.alive(t), requestedAt: new Date(t.requestedAtMs).toISOString(), folderMiB: t.folderMiB, memoryMiB: t.memoryMiB, usedMiB: Math.round(v.usedMiB.get(t.runId) ?? 0) }));
-    console.log(JSON.stringify({ gates: queueGates(v, null).gates, tickets: view, withoutTicket: v.foreign.map((f) => f.name) }));
+    console.log(JSON.stringify({ gates: nameLargest(queueGates(v, null).gates, v.host, d.largest), tickets: view, withoutTicket: v.foreign.map((f) => f.name) }));
   } else if (cmd === "hold" && arg) {
     const gone = new Promise<void>((ok) => {
       process.stdin.on("end", ok).on("close", ok).on("error", () => ok()).resume();
