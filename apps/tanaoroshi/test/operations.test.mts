@@ -10,10 +10,15 @@ import { DatabaseSync } from "node:sqlite";
 const here = resolve(import.meta.dirname, ".."), root = realpathSync(mkdtempSync(join(tmpdir(), "tana-root-"))), home = mkdtempSync(join(tmpdir(), "tana-home-"));
 process.env.TANAOROSHI_HOME = home;
 const put = (p: string, body = "x") => { const f = join(root, p); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, body); };
-put("misc/mystery.bin", "y".repeat(50_000)); put("workspaces/claude/awai-4392-x/out/a.log"); put("workspaces/claude/awai-4392-x/venv/pyvenv.cfg", "command = python -m venv x\n"); put("workspaces/claude/awai-4392-x/venv/lib/m.py"); put("100%_done.txt");
+put("misc/mystery.bin", "y".repeat(50_000)); put("workspaces/claude/awai-4392-x/out/a.log"); put("workspaces/claude/awai-4392-x/venv/pyvenv.cfg", "command = python -m venv x\n"); put("workspaces/claude/awai-4392-x/venv/lib/m.py"); put("100%_done.txt"); put("misc/graph.ext4"); put("misc/backup.tar.age"); put("misc/small.img");
 mkdirSync(join(home, "ledger"));
 execFileSync("python3", [join(here, "collector/tanaoroshi_scan.py"), "scan", "--root", root, "--volume", "t:/", "--display-root", "/disk", "--out", join(home, "ledger/t.db")], { stdio: "pipe" });
-const { call, operations } = await import("../operations/tanaoroshi.mts");
+{ // Two files too large to write in a test: only the ledger's size is changed.
+  const db = new DatabaseSync(join(home, "ledger/t.db"));
+  db.exec("UPDATE entry SET alloc=100000000 WHERE name IN ('graph.ext4','backup.tar.age')");
+  db.close();
+}
+const { call, operations, provenanceReading } = await import("../operations/tanaoroshi.mts");
 const domain = await import("../src/domain.js");
 const why = (p: string) => call("why", { volume: "t:/", path: p }).structured;
 
@@ -22,6 +27,31 @@ test("volumes: totals and coverage", () => {
   assert.equal(v.root, "/disk");
   assert.ok(v.coverage.known > 0 && v.coverage.known < 1);
   assert.equal(v.grades.reduce((s: number, g: any) => s + g.entries, 0), v.coverage.entries);
+});
+test("volumes: large images and encrypted files nobody opened are named", () => {
+  const [v] = call("volumes", {}).structured.volumes;
+  assert.deepEqual(v.unopened.map((u: any) => [u.path, u.reason]).sort(), [["/disk/misc/backup.tar.age", "encrypted"], ["/disk/misc/graph.ext4", "image"]]);
+});
+test("provenance: shares by bytes and entries, under the property names of ProvenanceReading", () => {
+  const [r] = call("provenance", {}).structured.readings, [v] = call("volumes", {}).structured.volumes;
+  const type = JSON.parse(readFileSync(join(here, "supervisor/ontology.json"), "utf8")).ontology.objectTypes.ProvenanceReading.objectType;
+  assert.deepEqual(Object.keys(r).sort(), Object.keys(type.propertyTypes).sort());
+  assert.equal(r.knownByteShare, v.coverage.known);
+  const known = v.grades.filter((g: any) => g.grade > 0).reduce((s: number, g: any) => s + g.entries, 0);
+  assert.equal(r.knownEntryShare, known / v.coverage.entries);
+  assert.deepEqual([r.unopenedFiles, r.unopenedBytes], [2, 200_000_000]);
+});
+test("provenance: an empty ledger has no share, not zero", () => {
+  const r = provenanceReading({ id: "e:/", host: "e", scannedAt: "2026-12-24T00:00:00Z", unreadable: 0, grades: [], unopened: [] });
+  assert.deepEqual([r.knownByteShare, r.knownEntryShare, r.bytes], [null, null, 0]);
+});
+test("provenance: a reading is recorded once, and only with --execute", () => {
+  const run = (...args: string[]) => JSON.parse(execFileSync(process.execPath, ["--no-warnings", join(here, "scripts/provenance.mts"), ...args], { encoding: "utf8", env: { ...process.env, TANAOROSHI_HOME: home } }));
+  const file = join(home, "provenance-readings.jsonl");
+  assert.equal(run().recorded, 0);
+  assert.equal(existsSync(file), false);
+  assert.deepEqual([run("--execute").recorded, run("--execute").recorded], [1, 0]);
+  assert.equal(readFileSync(file, "utf8").trim().split("\n").length, 1);
 });
 test("why: own evidence, ancestors' evidence, unknown stays unknown", () => {
   const u = why("/disk/misc/mystery.bin");

@@ -5202,6 +5202,566 @@
           "v2": {}
         }
       },
+      "ProvenanceReading": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "How much of one volume's ledger has a known origin, by bytes and by entries, for one scan (AWAI-4392). Shares are empty when the ledger is empty. Files that were not opened are counted beside it, because their contents are not in the shares.",
+            "displayName": "Provenance Reading",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Provenance Readings",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "provenanceReadingId"
+          ],
+          "propertyTypes": {
+            "provenanceReadingId": {
+              "apiName": "provenanceReadingId",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "volumeId": {
+              "apiName": "volumeId",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "host": {
+              "apiName": "host",
+              "displayMetadata": {
+                "displayName": "ReadingId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "scannedAt": {
+              "apiName": "scannedAt",
+              "displayMetadata": {
+                "displayName": "MeasuredAt",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "timestamp",
+                "timestamp": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "entries": {
+              "apiName": "entries",
+              "displayMetadata": {
+                "displayName": "FreeGiB",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "bytes": {
+              "apiName": "bytes",
+              "displayMetadata": {
+                "displayName": "FreeGiB",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "knownByteShare": {
+              "apiName": "knownByteShare",
+              "displayMetadata": {
+                "displayName": "FreeGiB",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              },
+              "dataConstraints": {
+                "propertyTypeConstraints": [],
+                "nullabilityV2": {
+                  "noNulls": false,
+                  "noEmptyCollections": false
+                }
+              }
+            },
+            "evidencedByteShare": {
+              "apiName": "evidencedByteShare",
+              "displayMetadata": {
+                "displayName": "FreeGiB",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              },
+              "dataConstraints": {
+                "propertyTypeConstraints": [],
+                "nullabilityV2": {
+                  "noNulls": false,
+                  "noEmptyCollections": false
+                }
+              }
+            },
+            "recordedByteShare": {
+              "apiName": "recordedByteShare",
+              "displayMetadata": {
+                "displayName": "FreeGiB",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              },
+              "dataConstraints": {
+                "propertyTypeConstraints": [],
+                "nullabilityV2": {
+                  "noNulls": false,
+                  "noEmptyCollections": false
+                }
+              }
+            },
+            "knownEntryShare": {
+              "apiName": "knownEntryShare",
+              "displayMetadata": {
+                "displayName": "FreeGiB",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              },
+              "dataConstraints": {
+                "propertyTypeConstraints": [],
+                "nullabilityV2": {
+                  "noNulls": false,
+                  "noEmptyCollections": false
+                }
+              }
+            },
+            "evidencedEntryShare": {
+              "apiName": "evidencedEntryShare",
+              "displayMetadata": {
+                "displayName": "FreeGiB",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              },
+              "dataConstraints": {
+                "propertyTypeConstraints": [],
+                "nullabilityV2": {
+                  "noNulls": false,
+                  "noEmptyCollections": false
+                }
+              }
+            },
+            "recordedEntryShare": {
+              "apiName": "recordedEntryShare",
+              "displayMetadata": {
+                "displayName": "FreeGiB",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              },
+              "dataConstraints": {
+                "propertyTypeConstraints": [],
+                "nullabilityV2": {
+                  "noNulls": false,
+                  "noEmptyCollections": false
+                }
+              }
+            },
+            "unreadable": {
+              "apiName": "unreadable",
+              "displayMetadata": {
+                "displayName": "Worktrees",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "unopenedFiles": {
+              "apiName": "unopenedFiles",
+              "displayMetadata": {
+                "displayName": "Worktrees",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "unopenedBytes": {
+              "apiName": "unopenedBytes",
+              "displayMetadata": {
+                "displayName": "FreeGiB",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "volumeId",
+          "apiName": "ProvenanceReading",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "ProvenanceReading",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "ProvenanceReading",
+                "propertyMapping": {
+                  "provenanceReadingId": {
+                    "type": "column",
+                    "column": "provenanceReadingId"
+                  },
+                  "volumeId": {
+                    "type": "column",
+                    "column": "volumeId"
+                  },
+                  "host": {
+                    "type": "column",
+                    "column": "host"
+                  },
+                  "scannedAt": {
+                    "type": "column",
+                    "column": "scannedAt"
+                  },
+                  "entries": {
+                    "type": "column",
+                    "column": "entries"
+                  },
+                  "bytes": {
+                    "type": "column",
+                    "column": "bytes"
+                  },
+                  "knownByteShare": {
+                    "type": "column",
+                    "column": "knownByteShare"
+                  },
+                  "evidencedByteShare": {
+                    "type": "column",
+                    "column": "evidencedByteShare"
+                  },
+                  "recordedByteShare": {
+                    "type": "column",
+                    "column": "recordedByteShare"
+                  },
+                  "knownEntryShare": {
+                    "type": "column",
+                    "column": "knownEntryShare"
+                  },
+                  "evidencedEntryShare": {
+                    "type": "column",
+                    "column": "evidencedEntryShare"
+                  },
+                  "recordedEntryShare": {
+                    "type": "column",
+                    "column": "recordedEntryShare"
+                  },
+                  "unreadable": {
+                    "type": "column",
+                    "column": "unreadable"
+                  },
+                  "unopenedFiles": {
+                    "type": "column",
+                    "column": "unopenedFiles"
+                  },
+                  "unopenedBytes": {
+                    "type": "column",
+                    "column": "unopenedBytes"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
+      },
       "DiskConsumer": {
         "objectType": {
           "displayMetadata": {
@@ -14181,6 +14741,767 @@
               "affectedInterfaceTypes": [],
               "affectedObjectTypes": [
                 "DiskVolume"
+              ],
+              "affectedLinkTypes": [],
+              "typeGroups": []
+            }
+          }
+        }
+      },
+      "record-provenance-reading": {
+        "actionType": {
+          "actionTypeLogic": {
+            "logic": {
+              "rules": [
+                {
+                  "type": "addObjectRule",
+                  "addObjectRule": {
+                    "objectTypeId": "ProvenanceReading",
+                    "propertyValues": {
+                      "provenanceReadingId": {
+                        "type": "parameterId",
+                        "parameterId": "provenanceReadingId"
+                      },
+                      "volumeId": {
+                        "type": "parameterId",
+                        "parameterId": "volumeId"
+                      },
+                      "host": {
+                        "type": "parameterId",
+                        "parameterId": "host"
+                      },
+                      "scannedAt": {
+                        "type": "parameterId",
+                        "parameterId": "scannedAt"
+                      },
+                      "entries": {
+                        "type": "parameterId",
+                        "parameterId": "entries"
+                      },
+                      "bytes": {
+                        "type": "parameterId",
+                        "parameterId": "bytes"
+                      },
+                      "knownByteShare": {
+                        "type": "parameterId",
+                        "parameterId": "knownByteShare"
+                      },
+                      "evidencedByteShare": {
+                        "type": "parameterId",
+                        "parameterId": "evidencedByteShare"
+                      },
+                      "recordedByteShare": {
+                        "type": "parameterId",
+                        "parameterId": "recordedByteShare"
+                      },
+                      "knownEntryShare": {
+                        "type": "parameterId",
+                        "parameterId": "knownEntryShare"
+                      },
+                      "evidencedEntryShare": {
+                        "type": "parameterId",
+                        "parameterId": "evidencedEntryShare"
+                      },
+                      "recordedEntryShare": {
+                        "type": "parameterId",
+                        "parameterId": "recordedEntryShare"
+                      },
+                      "unreadable": {
+                        "type": "parameterId",
+                        "parameterId": "unreadable"
+                      },
+                      "unopenedFiles": {
+                        "type": "parameterId",
+                        "parameterId": "unopenedFiles"
+                      },
+                      "unopenedBytes": {
+                        "type": "parameterId",
+                        "parameterId": "unopenedBytes"
+                      }
+                    },
+                    "structFieldValues": {}
+                  }
+                }
+              ]
+            },
+            "validation": {
+              "actionTypeLevelValidation": {
+                "rules": {
+                  "0": {
+                    "condition": {
+                      "type": "true",
+                      "true": {}
+                    },
+                    "displayMetadata": {
+                      "failureMessage": "",
+                      "typeClasses": []
+                    }
+                  }
+                }
+              },
+              "parameterValidations": {
+                "provenanceReadingId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "volumeId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "host": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "scannedAt": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "dateTimePicker",
+                        "dateTimePicker": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "datetime",
+                        "datetime": {
+                          "type": "datetime",
+                          "datetime": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "entries": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "bytes": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "knownByteShare": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "evidencedByteShare": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "recordedByteShare": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "knownEntryShare": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "evidencedEntryShare": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "recordedEntryShare": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "unreadable": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "unopenedFiles": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "unopenedBytes": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                }
+              },
+              "sectionValidations": {}
+            }
+          },
+          "metadata": {
+            "apiName": "record-provenance-reading",
+            "displayMetadata": {
+              "configuration": {
+                "defaultLayout": "FORM",
+                "displayAndFormat": {
+                  "table": {
+                    "columnWidthByParameterRid": {},
+                    "enableFileImport": true,
+                    "fitHorizontally": false,
+                    "frozenColumnCount": 0,
+                    "rowHeightInLines": 1
+                  }
+                },
+                "enableLayoutUserSwitch": false
+              },
+              "description": "Record Provenance Reading. Adds a record only.",
+              "displayName": "Record Provenance Reading",
+              "icon": {
+                "type": "blueprint",
+                "blueprint": {
+                  "locator": "edit",
+                  "color": "#000000"
+                }
+              },
+              "successMessage": [],
+              "typeClasses": [],
+              "applyingMessage": []
+            },
+            "parameterOrdering": [
+              "provenanceReadingId",
+              "volumeId",
+              "host",
+              "scannedAt",
+              "entries",
+              "bytes",
+              "knownByteShare",
+              "evidencedByteShare",
+              "recordedByteShare",
+              "knownEntryShare",
+              "evidencedEntryShare",
+              "recordedEntryShare",
+              "unreadable",
+              "unopenedFiles",
+              "unopenedBytes"
+            ],
+            "formContentOrdering": [],
+            "parameters": {
+              "provenanceReadingId": {
+                "id": "provenanceReadingId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "volumeId": {
+                "id": "volumeId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "host": {
+                "id": "host",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "ReadingId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "scannedAt": {
+                "id": "scannedAt",
+                "type": {
+                  "type": "timestamp",
+                  "timestamp": {}
+                },
+                "displayMetadata": {
+                  "displayName": "MeasuredAt",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "entries": {
+                "id": "entries",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "bytes": {
+                "id": "bytes",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "knownByteShare": {
+                "id": "knownByteShare",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "evidencedByteShare": {
+                "id": "evidencedByteShare",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "recordedByteShare": {
+                "id": "recordedByteShare",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "knownEntryShare": {
+                "id": "knownEntryShare",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "evidencedEntryShare": {
+                "id": "evidencedEntryShare",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "recordedEntryShare": {
+                "id": "recordedEntryShare",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "unreadable": {
+                "id": "unreadable",
+                "type": {
+                  "type": "integer",
+                  "integer": {}
+                },
+                "displayMetadata": {
+                  "displayName": "Worktrees",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "unopenedFiles": {
+                "id": "unopenedFiles",
+                "type": {
+                  "type": "integer",
+                  "integer": {}
+                },
+                "displayMetadata": {
+                  "displayName": "Worktrees",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "unopenedBytes": {
+                "id": "unopenedBytes",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "FreeGiB",
+                  "description": "",
+                  "typeClasses": []
+                }
+              }
+            },
+            "sections": {},
+            "status": {
+              "type": "active",
+              "active": {}
+            },
+            "entities": {
+              "affectedInterfaceTypes": [],
+              "affectedObjectTypes": [
+                "ProvenanceReading"
               ],
               "affectedLinkTypes": [],
               "typeGroups": []

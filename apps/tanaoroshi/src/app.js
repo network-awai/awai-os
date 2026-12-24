@@ -29,6 +29,13 @@ function legend(grades) {
   const total = grades.reduce((s, r) => s + r.bytes, 0) || 1;
   return el('ul', { className: 'legend' }, grades.map((r) => el('li', { title: meaning(r.grade) }, key(r.grade), el('span', { textContent: label(r.grade) }), el('span', { textContent: size(r.bytes) }), el('span', { textContent: percent(r.bytes / total) }))));
 }
+/** Files the scan did not look into. Their size is counted; what is inside them is not known. */
+function unopened(volumes) {
+  const files = volumes.flatMap((v) => v.unopened ?? []);
+  if (!files.length) return '';
+  return el('details', {}, el('summary', { textContent: `中身を調べていないファイル ${num(files.length)} 個（${size(files.reduce((s, f) => s + f.bytes, 0))}）` }),
+    el('ul', {}, files.slice(0, 20).map((f) => el('li', { textContent: `${f.path}（${size(f.bytes)}、${f.reason === 'encrypted' ? '暗号化' : 'イメージ'}）` }))));
+}
 function disks() {
   $('disks').replaceChildren(...vols.filter((v) => !image(v)).map((v) => {
     // An image on this disk is opened up: its contents are counted in place of the image file.
@@ -39,6 +46,7 @@ function disks() {
       el('p', { className: 'big', textContent: percent(bytes ? 1 - unknown / bytes : null) }), el('p', { className: 'awai-muted awai-caption', textContent: inside.length ? `の来歴が判明（イメージ ${inside.length} 個の中身、${size(bytes)}）` : `の来歴が判明（${size(bytes)}）` }),
       bar(grades), legend(grades),
       el('p', { className: 'awai-muted awai-caption', textContent: `空き ${size(v.free)} / ${size(v.size)}・${num(inside.reduce((s, x) => s + x.coverage.entries, v.coverage.entries))} 件・${day(v.scannedAt)} に棚卸し${v.unreadable ? `・読めなかった場所 ${num(v.unreadable)} 件` : ''}` }),
+      unopened([v, ...inside]),
       el('div', { className: 'row' }, el('button', { type: 'button', className: 'primary', textContent: '中を見る', on: () => go(v.id, v.root) })));
   }));
 }
