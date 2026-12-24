@@ -2868,7 +2868,7 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
         ms = re.search(r"TotalTime: (\d+)", text)
         return int(ms.group(1)) if ms else None
     def web_log(secs):
-        # What the shell saw, one JSON object per line. The page is ready when it was measured twice after it finished loading.
+        # What the shell saw, one JSON object per line. The page is ready when it was measured twice after it finished and does not say that it is still loading.
         end = time.time() + (0 if allow_any else secs)
         while True:
             seen_ = []
@@ -2877,7 +2877,8 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
                     seen_.append(json.loads(l))
                 except ValueError:
                     pass
-            if sum(e.get("event") == "facts" for e in seen_) >= 2 or time.time() >= end:
+            facts_ = [e["facts"] for e in seen_ if e.get("event") == "facts"]
+            if len(facts_) >= 2 and not facts_[-1].get("loading") or time.time() >= end:
                 return seen_
             time.sleep(2)
     def web_result(p, r, log):
@@ -2895,6 +2896,8 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
             bad_("first-screen-empty")
         elif not facts["fields"] + facts["buttons"] and not p.get("steps"):
             bad_("nothing-to-use")
+        if facts.get("loading"):
+            bad_("still-loading")
         if w["consoleErrors"] or w["loadErrors"]:
             bad_("page-errors")
         if w["undeclaredHosts"]:
@@ -2963,7 +2966,7 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
         r = {"package": pkg, "sha256": p["sha256"], "problems": [], "labels": {}}
         if "id" in p:
             r["id"] = p["id"]
-        results.append(r)
+        results.append(r); tapped[0] = 0.0
         bad = r["problems"].append
         try:
             apk = os.path.join(apk_dir, p["sha256"] + ".apk")
@@ -3026,9 +3029,9 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
                 while not shown and time.time() < end:
                     shown = [n for n in look(tag + "-saved", p["proof"], 1) if not (n.get("class") or "").endswith("EditText")]
                 r["savedShown"] = bool(shown)
-                if shown:
+                if shown and tapped[0]:
                     r["savedShownMs"] = int((time.time() - tapped[0]) * 1000)
-                else:
+                if not shown:
                     bad("save-not-shown"); capture(tag + "-unsaved", 1); r["unsavedLabels"] = app_labels(tag + "-unsaved", pkg)[:60]
             sh("am force-stop " + pkg)
             r["warmRestartMs"] = start(comp, p.get("web")); wait(4)
