@@ -39,7 +39,7 @@
         {
           "id": "save-contract",
           "parallel": true,
-          "run": "node --test packages/awai-shell/test/*.test.mts && node packages/awai-shell/contract.mts"
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci save-contract"
         },
         {
           "id": "osdk-coverage",
