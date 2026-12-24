@@ -2,7 +2,7 @@
 //
 // The link between both runs at 0.4 to 1.5 MB/s, and a full archive of itonami is 44 MB, of awai-os 249 MB: with five jobs at
 // once the upload was the slowest part of a job. 21mbp fetches the one commit from GitHub into a cache repository and pushes it
-// to a bare repository on gad over ssh. gad gets no GitHub credential, and git checks every object against its hash.
+// to a bare repository on gad over ssh. A public commit is fetched by gad itself, into the same place. gad gets no GitHub credential, and git checks every object against its hash.
 
 import { spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeSync } from "node:fs";
@@ -27,6 +27,18 @@ export function prepareCommand(dir: string, sha: string): string {
 }
 
 const trimCommand = (dir: string) => `git -C ${q(dir)} for-each-ref --sort=-creatordate --format='delete %(refname)' refs/ci | tail -n +${KEPT_COMMITS + 1} | git -C ${q(dir)} update-ref --stdin`;
+
+/** A public repository: gad fetches the commit itself, without a credential, into the same bare repository. Prints `have` when it is there. */
+export function fetchCommand(dir: string, sha: string, origin: string): string {
+  return `d=${q(dir)}; ${prepareCommand(dir, sha)} | grep -qx have || flock -w 900 "$d.fetch" timeout -k 10 900 env GIT_TERMINAL_PROMPT=0 git -C "$d" -c credential.helper= fetch -q --depth=1 --no-tags ${q(origin)} ${sha}:refs/ci/${sha} >&2; `
+    + `git -C "$d" cat-file -e ${sha}^{commit} && { ${trimCommand(dir)}; echo have; }`;
+}
+
+export async function fetchOnGad(sha: string, p: Pick<SourcePlaces, "origin" | "remoteDir" | "there">): Promise<"had"> {
+  if (!SHA.test(sha)) throw new Error("sha must be a 40-char commit SHA");
+  if ((await p.there(fetchCommand(p.remoteDir, sha, p.origin))).trim() !== "have") throw new Error("gad does not have the commit after the fetch");
+  return "had";
+}
 
 /** Unpacks the commit into the work folder; a failure on either side of the pipe is a failure. */
 export function unpackCommand(dir: string, sha: string, workDir: string): string {
@@ -86,7 +98,7 @@ export function placesOf(slug: string): SourcePlaces {
     origin: `https://github.com/${slug}`,
     cache: join(LOCAL_SOURCES, `${slug}.git`),
     remote: `ssh://${GAD_HOST.ssh}${gadSource(slug)}`,
-    there: (script) => command("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", GAD_HOST.ssh, script], 60_000),
+    there: (script) => command("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", GAD_HOST.ssh, script], 20 * 60_000),
     remoteDir: gadSource(slug),
   };
 }

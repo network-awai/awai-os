@@ -523,7 +523,7 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   them back and links them from the commit status; it runs on 21mbp, and gad holds no B2 key.
 - **Source (AWAI-4687).** The commit of a private repository goes to gad by git while the run waits for its turn
   (`awai-repo-ci-source.mts`): 21mbp fetches it from GitHub and pushes it to a bare repository on gad, which sends only
-  what gad does not have yet. When that fails, the full archive is streamed as before. gad has no GitHub credential.
+  what gad does not have yet. A public commit is fetched by gad itself, also by git and while the run waits. When that fails, the full archive is streamed as before. gad has no GitHub credential.
 - **Dead runs (AWAI-4687).** Before admission, the first waiting run sweeps gad (`awai-repo-ci-gad.mts`; alone:
   `node awai-repo-ci.mts sweep`). It removes an `rci-*` folder and its `.store` in `/dev/shm/awai-pr-ci` only when the
   run has no container, no process uses the folder and nothing in it was written for 60 minutes. It also removes an

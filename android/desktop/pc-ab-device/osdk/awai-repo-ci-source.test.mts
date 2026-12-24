@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { alone, placesOf, sendCommit, unpackCommand, type SourcePlaces } from "./awai-repo-ci-source.mts";
+import { alone, fetchOnGad, placesOf, sendCommit, unpackCommand, type SourcePlaces } from "./awai-repo-ci-source.mts";
 
 const bash = (script: string) => execFileSync("bash", ["-c", script], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
@@ -35,6 +35,16 @@ test("a commit is sent once, the next one sends only its changes, and it unpacks
   assert.throws(() => bash(unpackCommand(p.remoteDir, "f".repeat(40), out)));
   await assert.rejects(sendCommit("e".repeat(40), p));
   assert.equal(existsSync(`${p.cache}.lock`), false);
+
+  // a public repository: gad fetches it itself
+  const pub = { ...p, remoteDir: `${dir}/gad/public.git` };
+  assert.equal(await fetchOnGad(first, pub), "had");
+  const size = () => Number(bash(`du -sk ${pub.remoteDir}/objects | cut -f1`)), was = size();
+  assert.equal(await fetchOnGad(second, pub), "had");
+  assert.ok(was > 300 && size() - was < 100, `${was} KiB, then ${size()} KiB`);
+  await fetchOnGad(second, { ...pub, origin: "file:///nowhere" }); // it has the commit, so it asks nobody
+  await assert.rejects(fetchOnGad("e".repeat(40), pub));
+  await assert.rejects(fetchOnGad("main", pub));
 });
 
 test("two processes do not send the same repository at once; the lock of an ended process is taken over", async (t) => {

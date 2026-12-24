@@ -52,7 +52,7 @@ import {
 } from "./awai-pr-ci.mts";
 import { JOB_MEMORY_MIB, MIN_JOB_MEMORY_MIB, type CiRequest, type QueueGate } from "./awai-repo-ci-gad.mts";
 import { newerHead, parseUse, settledReceipt, useCommand, useTrap, type StepUse } from "./awai-repo-ci-settled.mts";
-import { gadSource, placesOf, sendCommit, unpackCommand } from "./awai-repo-ci-source.mts";
+import { fetchOnGad, gadSource, placesOf, sendCommit, unpackCommand } from "./awai-repo-ci-source.mts";
 import { evaluateCiExecutionPlane } from "./pipeline-functions.mts";
 
 export const AWAI_REPO_CI_SCHEMA = "awai-repo-ci.v1" as const;
@@ -618,8 +618,8 @@ export async function runRepoCi(target: Target, opts: RunOptions): Promise<Recor
   for (const job of jobs) {
     // room for the longest name of a phase, so a container's name always starts with its run's
     const runId = `rci-${target.sha.slice(0, 12)}-${job.id.slice(0, 24)}-${Date.now().toString(36)}`;
-    // A private repository is sent while the run waits, so its slot is not spent on the upload.
-    const sending = isPublic ? null : sendCommit(target.sha, placesOf(target.ref.slug)).catch((e: Error) => e);
+    // The commit is brought to gad while the run waits, so its slot is not spent on that.
+    const sending = (isPublic ? fetchOnGad : sendCommit)(target.sha, placesOf(target.ref.slug)).catch((e: Error) => e);
     const got = await takeLease({ runId, repo: target.ref.slug, sha: target.sha, job: job.id, memoryMiB: job.memoryMiB ?? JOB_MEMORY_MIB }, opts.waitMs ?? DEFAULT_WAIT_MS);
     if (!("lease" in got)) return refusal(got.refused, { ok: false, code: got.error ? "QUEUE_UNREACHABLE" : "WAIT_TIMEOUT", ...(got.error ? { error: got.error } : {}) });
     const { lease } = got;
@@ -647,14 +647,15 @@ export async function runRepoCi(target: Target, opts: RunOptions): Promise<Recor
         `cd ${q(workDir)} && git init -q && mkdir -p .awai-ci && echo .awai-ci/ >> .git/info/exclude`,
         `git add -A && git -c user.name=awai-repo-ci -c user.email=awai-repo-ci@awai.invalid -c commit.gpgsign=false commit -q -m ${q(`awai-repo-ci snapshot ${target.sha}`)}`,
       ].join(" && ");
-      if (isPublic) {
-        // a public repository: gad fetches the tarball itself and checks its commit id
+      if (!((sent = await sending) instanceof Error)) {
+        const up = gad(`mkdir -p ${q(workDir)} ${q(repoCiStoreDir(workDir))} && ${unpackCommand(gadSource(target.ref.slug), target.sha, workDir)} && ${snapshot}`, undefined, 300_000);
+        if (up.status !== 0) throw new Error(`unpacking on gad failed: ${up.stderr.trim().slice(-400)}`);
+      } else if (isPublic) {
+        // gad fetches the tarball itself and checks its commit id
+        console.error(`the commit was not fetched by git (${sent.message}); its archive is fetched instead`);
         const t = 900_000;
         const up = gad(`${publicStageFetch(target.ref.slug, target.sha, workDir, t / 1000)} && ${snapshot}`, undefined, t + 60_000);
         if (up.status !== 0) throw new Error(`stage on gad failed: ${up.stderr.trim().slice(-400)}`);
-      } else if (!((sent = await sending) instanceof Error)) {
-        const up = gad(`mkdir -p ${q(workDir)} ${q(repoCiStoreDir(workDir))} && ${unpackCommand(gadSource(target.ref.slug), target.sha, workDir)} && ${snapshot}`, undefined, 300_000);
-        if (up.status !== 0) throw new Error(`unpacking on gad failed: ${up.stderr.trim().slice(-400)}`);
       } else {
         console.error(`the commit was not sent by git (${sent.message}); its archive is sent instead`);
         // a private one: streamed from 21mbp through a temporary file (no in-memory bound on its size)
