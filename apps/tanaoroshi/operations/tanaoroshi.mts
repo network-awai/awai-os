@@ -15,7 +15,7 @@ export const app = { appId: "network.itonami.tanaoroshi", title: "Tanaoroshi", v
   description: "Inventory of disks: where every file and directory came from, and the evidence. Stays on this device." };
 
 const dataDir = platform() === "darwin" ? join(homedir(), "Library", "Application Support") : process.env.XDG_DATA_HOME ?? join(homedir(), ".local", "share");
-const home = () => process.env.TANAOROSHI_HOME ?? join(dataDir, app.appId);
+export const home = () => process.env.TANAOROSHI_HOME ?? join(dataDir, app.appId);
 const iso = (t: unknown) => (typeof t === "number" ? new Date(t * 1000).toISOString().replace(".000Z", "Z") : null);
 const fail = (code: string, message: string): never => { throw Object.assign(new Error(message), { code }); };
 
@@ -41,11 +41,36 @@ function volumes(): Map<string, Vol> {
 }
 const volume = (id: unknown): Vol => volumes().get(String(id)) ?? fail("no-volume", `no ledger for volume ${id}`);
 
+const IMAGE = /\.(ext4|btrfs|img|qcow2|raw|vhdx|vmdk|vdi|dmg|iso|squashfs|erofs)$/i, ENCRYPTED = /\.(age|gpg)$/i, UNOPENED_MIN = 64 * 1024 ** 2;
+export type Unopened = { path: string; bytes: number; reason: "image" | "encrypted" };
+const unopenedOf = new WeakMap<DatabaseSync, Unopened[]>();
+/** Large images and encrypted files whose contents no ledger holds: the ledger knows the file, not what is inside it. */
+function unopened(v: Vol): Unopened[] {
+  let all = unopenedOf.get(v.db);
+  if (!all) {
+    const rows = v.db.prepare("SELECT id,name,alloc FROM entry WHERE kind='f' AND alloc>=? ORDER BY alloc DESC").all(UNOPENED_MIN) as any[];
+    all = rows.filter((r) => IMAGE.test(r.name) || ENCRYPTED.test(r.name)).map((r) => ({ path: pathOf(v, r.id), bytes: r.alloc, reason: ENCRYPTED.test(r.name) ? "encrypted" as const : "image" as const }));
+    unopenedOf.set(v.db, all);
+  }
+  const containers = new Set([...volumes().values()].map((x) => x.container));
+  return all.filter((u) => !containers.has(u.path));
+}
+
 /** Disks hold volumes: an image file on a disk is a volume too, and its bytes are already counted in the file. */
 function describe(v: Vol) {
   const rows = (v.db.prepare("SELECT grade,entries,bytes FROM summary ORDER BY grade DESC").all() as any[]).map((r) => [r.grade, r.entries, r.bytes ?? 0]);
   return { id: v.id, host: v.host, root: v.display_root, container: v.container, size: v.size, free: v.free, scannedAt: v.scanned_at, unreadable: v.errors,
-    grades: rows.map(([grade, entries, bytes]) => ({ grade, label: domain.label(grade), entries, bytes })), coverage: domain.coverage(rows) };
+    grades: rows.map(([grade, entries, bytes]) => ({ grade, label: domain.label(grade), entries, bytes })), coverage: domain.coverage(rows), unopened: unopened(v) };
+}
+
+/** The share of a volume whose origin is known, as the ProvenanceReading object of supervisor/ontology.mts. */
+export function provenanceReading(v: Pick<ReturnType<typeof describe>, "id" | "host" | "scannedAt" | "unreadable" | "grades" | "unopened">) {
+  const sum = (key: "entries" | "bytes", from = 0) => v.grades.filter((g) => g.grade >= from).reduce((s, g) => s + g[key], 0);
+  const share = (key: "entries" | "bytes", from: number) => (sum(key) > 0 ? sum(key, from) / sum(key) : null);
+  return { provenanceReadingId: `${v.id}@${v.scannedAt}`, volumeId: v.id, host: v.host, scannedAt: v.scannedAt, entries: sum("entries"), bytes: sum("bytes"),
+    knownByteShare: share("bytes", domain.inferred), evidencedByteShare: share("bytes", domain.inherited), recordedByteShare: share("bytes", domain.recorded),
+    knownEntryShare: share("entries", domain.inferred), evidencedEntryShare: share("entries", domain.inherited), recordedEntryShare: share("entries", domain.recorded),
+    unreadable: v.unreadable, unopenedFiles: v.unopened.length, unopenedBytes: v.unopened.reduce((s, u) => s + u.bytes, 0) };
 }
 
 function lookup(v: Vol, path: unknown): { row: any; chain: any[]; path: string } {
@@ -127,6 +152,7 @@ export const operations = [
   { ...read, name: "list", title: "フォルダーの中を見る", input: obj({ volume: text(200), path: text(4096) }, ["volume"]) },
   { ...read, name: "why", title: "来歴を調べる", input: obj({ volume: text(200), path: text(4096) }, ["volume", "path"]) },
   { ...read, name: "find", title: "名前で探す", input: obj({ volume: text(200), name: text(200) }, ["volume", "name"]) },
+  { ...read, name: "provenance", title: "来歴の判明率を見る", input: obj({}) },
   { ...read, name: "gaps", title: "来歴が不明な場所を見る", input: obj({ volume: text(200) }, ["volume"]) },
   { ...read, name: "history", title: "前回からの変化を見る", input: obj({ volume: text(200) }, ["volume"]) },
   { name: "record", title: "来歴を書き足す", readOnly: false, destructive: false, openWorld: false, screen: "app",
@@ -139,6 +165,10 @@ export function call(name: string, a: any): { text: string; structured: any } {
   if (name === "volumes") {
     const vols = [...volumes().values()].map(describe);
     return { text: vols.map((v) => `${v.id}: ${domain.size(v.coverage.bytes)}, 来歴判明 ${domain.percent(v.coverage.known)}（根拠あり ${domain.percent(v.coverage.evidenced)}）`).join("\n") || "台帳はまだありません。", structured: { volumes: vols } };
+  }
+  if (name === "provenance") {
+    const readings = [...volumes().values()].map(describe).map(provenanceReading);
+    return { text: readings.map((r) => `${r.volumeId}: 来歴判明 容量 ${domain.percent(r.knownByteShare)}・件数 ${domain.percent(r.knownEntryShare)}、開いていないファイル ${r.unopenedFiles} 個（${domain.size(r.unopenedBytes)}）`).join("\n") || "台帳はまだありません。", structured: { readings } };
   }
   if (name === "supervise") {
     const file = join(home(), "supervisor", "latest.json");

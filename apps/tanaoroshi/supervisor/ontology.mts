@@ -185,6 +185,20 @@ export const diskVolume = defineObject({
     safeBytes: double, protectedBytes: double },
 });
 
+export const provenanceReading = defineObject({
+  apiName: "ProvenanceReading", displayName: "Provenance Reading", pluralDisplayName: "Provenance Readings",
+  description: "How much of one volume's ledger has a known origin, by bytes and by entries, for one scan (AWAI-4392). Shares are empty when the ledger is empty. Files that were not opened are counted beside it, because their contents are not in the shares.",
+  primaryKeyPropertyApiName: "provenanceReadingId", titlePropertyApiName: "volumeId",
+  properties: { provenanceReadingId: string, volumeId: string, host: string, scannedAt: timestamp, entries: double, bytes: double,
+    /** Any grade but unknown; more than a name; a record that names the file itself. 0 to 1. */
+    knownByteShare: { ...double, nullability: nullable }, evidencedByteShare: { ...double, nullability: nullable }, recordedByteShare: { ...double, nullability: nullable },
+    knownEntryShare: { ...double, nullability: nullable }, evidencedEntryShare: { ...double, nullability: nullable }, recordedEntryShare: { ...double, nullability: nullable },
+    /** Places the scan could not read. */
+    unreadable: integer,
+    /** Disk images and encrypted files of 64 MiB or more whose contents no ledger holds. */
+    unopenedFiles: integer, unopenedBytes: double },
+});
+
 export const diskConsumer = defineObject({
   apiName: "DiskConsumer", displayName: "Disk Consumer", pluralDisplayName: "Disk Consumers",
   description: "What takes space on a volume (worktree, stash, branch, cache, build output, writer), with a deterministic cleanup score and its growth since the previous snapshot. Recording never removes anything.",
@@ -272,6 +286,7 @@ export const recordRemoval = record(worktreeRemoval, "record-worktree-removal", 
 export const recordActivity = record(activityReading, "record-activity-reading", "Record Activity Reading");
 export const recordUse = record(activityUse, "record-activity-use", "Record Activity Use");
 export const recordVolume = record(diskVolume, "record-disk-volume", "Record Disk Volume");
+export const recordProvenance = record(provenanceReading, "record-provenance-reading", "Record Provenance Reading");
 export const recordConsumer = record(diskConsumer, "record-disk-consumer", "Record Disk Consumer");
 export const recordSecondCopy = record(evidenceSecondCopy, "record-evidence-second-copy", "Record Evidence Second Copy");
 export const recordZone = record(folderZone, "record-folder-zone", "Record Folder Zone");
