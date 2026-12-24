@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AWAI-3563: licence notices keep the original names; these are not notices. -->
+<resources>
+    <string name="lineageos_system_label">Awai OS System</string>
+    <string name="permdesc_useHardwareFramework">Allows an app access to the Awai OS hardware framework.</string>
+    <string name="permlab_writeSettings">modify Awai OS system settings</string>
+    <string name="permdesc_writeSettings">Allows an app to modify Awai OS system settings.</string>
+    <string name="permlab_writeSecureSettings">modify Awai OS secure system settings</string>
+    <string name="permdesc_writeSecureSettings">Allows an app to modify Awai OS secure system settings. Not for use by normal apps.</string>
+    <string name="lineage_api_level">Platform SDK level</string>
+    <string name="lineage_updates">Awai OS updates</string>
+    <string name="lineage_version">Awai OS build</string>
+</resources>

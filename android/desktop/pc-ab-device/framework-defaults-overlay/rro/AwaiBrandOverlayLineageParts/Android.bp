@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: Apache-2.0
+// AWAI-3563: names and links that a person reads in org.lineageos.lineageparts, on the product partition.
+
+runtime_resource_overlay {
+    name: "AwaiBrandOverlayLineageParts",
+    product_specific: true,
+}

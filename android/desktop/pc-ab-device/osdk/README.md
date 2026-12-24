@@ -133,6 +133,20 @@ The result is `results.json` in the evidence folder: `complete` only with steps 
 - `over` lists earlier builds that are installed and used first, for example the published build or the old package of a
   handover. `carried` is the entry saved there; if the new build does not show it, the problem is `data-lost-on-update`.
 
+### Does an app's data come back: `cuttlefish-storage-check` (AWAI-4117)
+
+One Action checks that Memo keeps its notes in the storage host of Awai Drive. It takes two runs on two throwaway
+Cuttlefish devices and four APKs named by their SHA-256: Drive, Memo and a probe app signed with one test key, and the
+same probe signed with another key (`tauri/test/host-probe/build.mts` in network-awai/app-hozon makes them).
+
+- `role: "write"`: save a note, kill every process with SIGKILL, read the note again. The probe apps try to reach it.
+  Then a backup is made, and an older volume, an older copy of all of Drive and changed blocks must each be refused.
+- `role: "restore"`: on an empty device, a changed backup, a mistyped key and somebody else's key must be refused.
+  The right key brings the note back, and Memo goes on saving.
+- `carry` is a directory on the host that holds the backup and its key between the runs. The notes and the key are made
+  up. The key is removed from the evidence. Delete `carry` afterwards.
+- Every check is one entry in `results.json`; one that fails makes the run fail.
+
 ## Gates: every check through one Action (item 1336, decisions-gates)
 
 `gates.mts` holds every CI gate, verifier and audit program as a gate with a fixed program list.

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AWAI-3563: static product overlay for com.android.dialer. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="network.awai.overlay.brand.dialer">
+    <application android:hasCode="false" />
+    <overlay
+        android:isStatic="true"
+        android:priority="510"
+        android:targetPackage="com.android.dialer" />
+</manifest>

@@ -42,6 +42,7 @@ VENDOR_LINEAGE_PATCHES = (
     "vendor-lineage-kernel-output-prefix.patch",
     "vendor-lineage-stats-default-off.patch",
     "vendor-lineage-exclude-audiofx.patch",
+    "vendor-lineage-no-upstream-legal-link.patch",
 )
 
 

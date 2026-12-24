@@ -1,0 +1,60 @@
+{
+ "schema": "awai.storage-check.v1",
+ "role": "restore",
+ "date": "2026-12-24",
+ "product": "aosp_cf_x86_64_only_phone",
+ "apks": {
+  "drive": "139404d5d9a1204fe7400e0b025d3600edaad09bf09e06173afea52089c57087",
+  "memo": "a968c24c1a82d5db24eb3da5c9513cb91e9bfd007e5fee3dcbc5065f07ddec59",
+  "probe": "60fcbdbf8150f647c8a800be7094e7eaeb6ab7482b2bf4b9af7ffb1e34bad84b",
+  "foreign": "2a00f0a4a5f6a96e8435ab97cf69041feb62b4616ae7a868fe5ffef613515c49"
+ },
+ "checks": [
+  {
+   "check": "memo may use the storage host, installed after it",
+   "ok": true
+  },
+  {
+   "check": "the second device starts without the note",
+   "ok": true
+  },
+  {
+   "check": "a changed backup is refused",
+   "ok": true
+  },
+  {
+   "check": "a mistyped key is refused",
+   "ok": true
+  },
+  {
+   "check": "the key of somebody else is refused",
+   "ok": true
+  },
+  {
+   "check": "nothing was written by the refused attempts",
+   "ok": true
+  },
+  {
+   "check": "the note of the first device is here",
+   "ok": true
+  },
+  {
+   "check": "it is still here after a kill",
+   "ok": true
+  },
+  {
+   "check": "Memo goes on saving on the second device",
+   "ok": true
+  },
+  {
+   "check": "no app crashed",
+   "ok": true,
+   "lines": []
+  },
+  {
+   "check": "the device log has neither the note nor the key",
+   "ok": true,
+   "lines": []
+  }
+ ]
+}
