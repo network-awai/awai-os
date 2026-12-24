@@ -1,5 +1,7 @@
 # Itonami GMS / Store core — P0
 
+> Record only since 2026-12-25: replaced by Awai Services (`docs/otehon/awai-services-design-20261224.md`).
+
 Independent **Itonami device services**, with an Android compatibility adapter planned alongside the common Store. This is the Otehon edition, separate from the selfhost native profile. The name does not assert Google certification, a Google license or complete Google Play Services compatibility.
 
 Implemented here: pure `.cljc` artifact selection and version-bound observation reporting, offline local-file integrity inspection, and an opt-in NixOS module source. This is **not yet a functioning app store, Google API implementation, Android service APK, installer or background service**.
