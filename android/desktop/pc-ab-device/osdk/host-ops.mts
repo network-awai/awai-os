@@ -56,6 +56,8 @@ export const HOST_OPS: Gate[] = [
   { id: "pxe-install-generate-disk-plan", kind: "action", runsOn: "gad", passthrough: true, description: "Generate the PXE install disk plan from the recorded GPT", programs: ["android/desktop/pxe-install/generate-disk-plan.py", "android/desktop/pc-ab-device/awai-pc-install.py"], steps: [{ argv: ["python3", "android/desktop/pxe-install/generate-disk-plan.py"] }] },
   // store.itonami.app DNS cutover (docs/otehon/store-site-dns-cutover-runbook.md)
   nodeOp("store-site-cutover", "action", "operator-mac", "store/site/gad-cutover.mts", "Ask for the Cloudflare DNS token without echo, publish the uploaded store site from gad and turn its sync timer on, or turn the timer off: activate | stop-timer"),
+  // a private adb server on gad that asks for a device that is gone
+  nodeOp("adb-dead-address", "action", "operator-mac", "android/desktop/pc-ab-device/osdk/adb-dead-address.mts", "Disconnect a dead vsock address from a private adb server on gad; refused while anything uses it: --socket /dev/shm/<folder>/adb.sock --address vsock:<cid>:<port>"),
   // initrd payloads (never run on the host)
   { id: "netboot-initrd", kind: "payload", runsOn: "device-initrd", description: "BusyBox /init of the LAN netboot (read-only NBD export, temporary userdata)", programs: [`${N}/init.sh`], steps: [] },
   { id: "persistence-install-initrd", kind: "payload", runsOn: "device-initrd", description: "BusyBox /init of the PXE install profile and its bounded boot-log stream", programs: [`${P}/init-install.sh`, `${P}/stream-boot-log.sh`], steps: [] },
