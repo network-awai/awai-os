@@ -328,10 +328,11 @@ class MainlineGenericAppliersTest(unittest.TestCase):
         p1 = self.mg / "patches/setupwizard-awai-desktop-welcome.patch"
         p2 = self.mg / "patches/setupwizard-close-factory-reset.patch"
         p3 = self.mg / "patches/setupwizard-awai-minimal-branding.patch"
+        p4 = self.mg / "patches/setupwizard-region-time-zone.patch"
         dev = self.src / "device/mainline/generic"
         wiz = self.src / "packages/apps/SetupWizard"
         init_git_repo(dev, [], fake_head="3d402dc58aa2086a960abd076204836259387a79")
-        init_git_repo(wiz, [p1, p2, p3], fake_head="1d158e23847b5d9f9523ce6cfc51df2b0c54f6cd")
+        init_git_repo(wiz, [p1, p2, p3, p4], fake_head="1d158e23847b5d9f9523ce6cfc51df2b0c54f6cd")
         drawables = wiz / "app/src/main/res/drawable-nodpi"
         drawables.mkdir(parents=True, exist_ok=True)
         dest = drawables / "awai_desktop_welcome_mark.png"

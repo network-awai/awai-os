@@ -117,6 +117,11 @@ on PCs already past setup too. Settings then says a reset is not available, and 
 requests. It does not cover a reset that Android starts by itself (RescueParty, storage or encryption failure),
 a restart to Recovery from the power menu or adb, or a forced request from system code. Android keeps the
 restriction, so a build that can erase its data must set it to `false`.
+
+`setupwizard-region-time-zone.patch` (same script) sets the time zone from the region chosen with the language
+(AWAI-4095): 日本語 gives Asia/Tokyo. It acts only while the zone is still UTC and only for a region with one zone;
+for the others the person chooses on the date and time page, which always shows the zone and lets it be changed.
+
 Fleet-ops `stage-setupwizard-apk` ([`../pc-ab-device/osdk/README.md`](../pc-ab-device/osdk/README.md); replaces [`stage-setupwizard.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/mainline-generic/stage-setupwizard.sh), AWAI-4377) puts the signed APK into an RC's target files.
 
 Use the Mainline Generic Welcome patch for this target. The earlier

@@ -1816,6 +1816,7 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
       "android/desktop/mainline-generic/patches/setupwizard-awai-desktop-welcome.patch",
       "android/desktop/mainline-generic/patches/setupwizard-close-factory-reset.patch",
       "android/desktop/mainline-generic/patches/setupwizard-awai-minimal-branding.patch",
+      "android/desktop/mainline-generic/patches/setupwizard-region-time-zone.patch",
       "android/client/assets/awai-startup-mark.png",
     ],
   },
