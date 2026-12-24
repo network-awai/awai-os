@@ -798,7 +798,7 @@ async function decideCmd(apply: boolean, only?: string[]) {
   if (!existsSync(file)) throw new Error("no score yet: run score first");
   const snap = dc.decideAll(JSON.parse(readFileSync(file, "utf8")) as dc.Snapshot), ssh = new Map(dc.hosts().map((h) => [h.host, h.ssh]));
   const out: any[] = [];
-  for (const c of snap.consumers.filter((x) => x.decision?.action === "remove" && x.decision.via === "rm").sort((a, b) => b.bytes - a.bytes)) {
+  for (const c of snap.consumers.filter((x) => x.decision?.action === "remove" && x.decision.via === "rm" && (!only || only.includes(x.host))).sort((a, b) => b.bytes - a.bytes)) {
     const row: any = { at: new Date().toISOString(), id: c.id, bytes: c.bytes, ...c.decision, removed: false };
     if (apply) {
       const min = dc.MIN_IDLE_HOURS[c.decision!.rebuild as "low" | "medium" | "high"];
@@ -856,11 +856,11 @@ const SERVICES = '/etc/systemd /home/*/.config/systemd /root/.config/systemd /et
  *  nothing in it was touched within the idle window, no filesystem is mounted on or under it (rm would reach into it), no file
  *  of 1 MiB or more has another hard link (its bytes stay with the other name; gad AOSP out/, 2026-12-16), and no process has
  *  a file or working directory in it, under this name or under a bind mount of it. Without a readable mount table or lsof nothing is called unused.
- *  A service or timer that names the folder's parent keeps it too: between two runs it has no process (gad kotobase-client/node_modules
+ *  A service or timer that names the folder's parent (in a home folder: the folder) keeps it too: between two runs it has no process (gad kotobase-client/node_modules
  *  of a oneshot service, 2026-12-25). It prints the volume's
  *  free KiB before and after (for a folder in an image file: of the volume that holds the image), and the KiB in smaller hard-linked files that the removal does not free. */
 export const REMOVE_CHECK = (idleHours: number, services = SERVICES) => `p="$1"; [ -d "$p" ] && [ ! -L "$p" ] || { echo gone; exit 3; }
-o=$(dirname "$p"); for u in ${services}; do [ -e "$u" ] || continue
+o=$(dirname "$p"); case "$o" in /root|/home/*/*|/Users/*/*) ;; /home/*|/Users/*) o="$p";; esac; [ "$o" = /root ] && o="$p"; for u in ${services}; do [ -e "$u" ] || continue
   if grep -rhF -- "$o" "$u" 2>/dev/null | awk -v o="$o" '{s=$0; while (i=index(s, o)) {c=substr(s, i+length(o), 1); if (c !~ /[A-Za-z0-9._-]/) f=1; s=substr(s, i+length(o))}} END {exit !f}'; then echo "a service names its folder"; exit 9; fi; done
 if [ -n "$(find "$p" -maxdepth 2 -mmin -${idleHours * 60} -print -quit 2>/dev/null)" ]; then echo recent; exit 4; fi
 mounts=$(mount 2>/dev/null); [ -n "$mounts" ] || { echo "mounts unknown"; exit 7; }
