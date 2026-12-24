@@ -126,6 +126,35 @@ export const RC147_COMPOSITION_INPUTS: CompositionManifest = {
   seedBytes: EXPECTED_SEED_BYTES,
 };
 
+/** Verified composition inputs & outputs for Awai-7735HS-1796450148-Factory-RC.raw.zst (AWAI-4683 / AWAI-4593). */
+export const RC148_COMPOSITION_INPUTS: CompositionManifest = {
+  build: "1796450148",
+  diskGuid: FLEET_DISK_GUID,
+  rawBytes: EXPECTED_FACTORY_RAW_BYTES,
+  rawSha256: "3b59ad9af6e48f358238e706221325aa573960d40474bc090f47c6cd948863ee",
+  zstBytes: 1_472_898_609,
+  zstSha256: "f414a962a2120418eddc0f8ed4904c42398ce91196aa99b555508ad501c081af",
+  baseV4RawSha256: "51c577fd6a26decc1d0fd126052dba4ca719215d80438fe229a735d9111cba22",
+  baseV4EspSha256: "b3696fbcecbfe16835c5d107a5063cfbcf137072dfc5993c73972ccf2af626d8",
+  espSha256: "9549482051d5a695641c3d0b5abdcab8db2ea73b1a554e4b963f6402bbc9bbc8",
+  gblSha256: FRESH_TPM_GBL_SHA256,
+  superZstSha256: "520adbf4372a65959268476fd355c32097e545bf0ac6091bce01f3e8e7c9af18",
+  superRawSha256: "e2e41fdd09c1229af88cef0d4bdb4be1e3d0a52f3cc2dc953c4cf9034b2bfb34",
+  miscZeroSha256: ZERO_1MIB_SHA256,
+  metadataZstSha256: "d370bd51e033d2b4f99813e3e29842e142716c01893f633f9dcebeddbdef230c",
+  metadataRawSha256: "29c8c26671f01c9a1c16241e1fca05f903245939f9467782b9de6df20c3e6636",
+  vendorBootSha256: "8104466390c863808fdd836ba1bca9b238509c2487e88b644219e1a4534f929e",
+  vendorBootBytes: EXPECTED_VENDOR_BOOT_BYTES,
+  bootSha256: "0323e894feacf8807ef470c4b8ff9c3d6e1c1d22fb8cac5834c6d1fd7b90a26a",
+  bootBytes: EXPECTED_BOOT_BYTES,
+  vbmetaSha256: "27189b5519ed58690fd4770cb629e4d0d1f1c9a0ce1a652ca3107f9010b16488",
+  vbmetaBytes: EXPECTED_VBMETA_BYTES,
+  userdataZstSha256: "ad3ac0cc5410c8b6c1a9f8d813db6207712c8a2c4f527ce2f6d5dfc1f9315087",
+  userdataRawSha256: "ca2d5cc3be14c209cf19ee34c62baff785c265e6e2e683aa92f19e15fb3ca384",
+  seedSha256: "feb31fc68b9c2fd6469e910fa592ef6fb728b5f2357d57f0a7a19e0be55eeda9",
+  seedBytes: EXPECTED_SEED_BYTES,
+};
+
 const SHA256_RE = /^[0-9a-f]{64}$/;
 const BUILD_RE = /^\d{8,14}$/;
 const GUID_RE = /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/;
@@ -410,13 +439,24 @@ function parseFlags(argv: string[]): { cmd: string; flags: Record<string, string
   return { cmd, flags };
 }
 
+const COMPOSITION_MANIFESTS: Record<string, CompositionManifest> = {
+  "7735hs-fleet-rc147": RC147_COMPOSITION_INPUTS,
+  "7735hs-fleet-rc148": RC148_COMPOSITION_INPUTS,
+};
+
+function selectComposition(fleet: FleetConfig): CompositionManifest {
+  const m = COMPOSITION_MANIFESTS[fleet.fleetId];
+  if (!m) throw new Error(`No composition manifest registered for fleetId: ${fleet.fleetId}`);
+  return m;
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const { cmd, flags } = parseFlags(process.argv.slice(2));
   if (cmd === "render") {
     if (!flags.fleet || !flags.out) throw new Error("Usage: render --fleet FILE --out FILE");
     const fleet = JSON.parse(readFileSync(flags.fleet, "utf8")) as FleetConfig;
     const autorunText = renderFleetAutorun(fleet);
-    const check = verifyFleetInstallerPayload({ fleet, autorunText, composition: RC147_COMPOSITION_INPUTS });
+    const check = verifyFleetInstallerPayload({ fleet, autorunText, composition: selectComposition(fleet) });
     if (!check.ok) throw new Error(`Rendered fleet autorun failed verification: ${check.errors.join("; ")}`);
     mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
     writeFileSync(flags.out, autorunText, { mode: 0o755 });
@@ -425,7 +465,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     if (!flags.fleet || !flags.autorun) throw new Error("Usage: verify --fleet FILE --autorun FILE");
     const fleet = JSON.parse(readFileSync(flags.fleet, "utf8")) as FleetConfig;
     const autorunText = readFileSync(flags.autorun, "utf8");
-    const res = verifyFleetInstallerPayload({ fleet, autorunText, composition: RC147_COMPOSITION_INPUTS });
+    const res = verifyFleetInstallerPayload({ fleet, autorunText, composition: selectComposition(fleet) });
     console.log(JSON.stringify(res, null, 2));
     if (!res.ok) process.exitCode = 1;
   } else {
