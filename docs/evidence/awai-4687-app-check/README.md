@@ -56,8 +56,12 @@ Seven small test apps, each a WebView with a page served inside the app and the 
 | the same, `setImportantForAutofill(NO_EXCLUDE_DESCENDANTS)` | yes |
 
 So the WebView asks as soon as a page has an input field, about 16 KB per start, and these settings do not stop it. The
-apps without the INTERNET permission did not connect at all. Not tested yet: a proxy override in the app
-(`ProxyController`). The content of the request was not read.
+apps without the INTERNET permission did not connect at all. The content of the request was not read.
+
+One thing does stop it: a proxy override in the app. A second pair of test apps loaded `https://awai.network/` and showed
+the same form. The one that sends every host except its own to a closed local port (`ProxyController` of
+`androidx.webkit`, reverse bypass list) connected only to `awai.network`; the one without it also called
+`content-autofill.googleapis.com`.
 
 ## What the problems mean
 
@@ -88,6 +92,34 @@ handled by then. Raw results: [`stopped-early.json`](stopped-early.json).
 An earlier version of this page said that seven apps lose saved data. That was wrong: the app was stopped at the same
 moment as the tap, before it could handle it. Drive, Hozon, Torihiki and Renrakusaki were not checked at 0.7 seconds.
 
+
+## The listed web apps, opened in the WebView of the device
+
+Date: 2026-12-24. Every listed Itonami app, bot and main web site with a page was opened in a plain WebView app on the same device
+(shell `883d8719…`). Raw results: [`web-results.json`](web-results.json).
+
+| Group | opened | page loaded | something to use | only something to read | other problems |
+| --- | --- | --- | --- | --- | --- |
+| Itonami apps on itonami.cloud | 60 | 60 | 6 | 54 | 0 |
+| Bots on aozora.app | 4 | 4 | 4 | 0 | 0 |
+| Main web sites | 8 | 8 | 7 | 1 | 7 |
+
+Seven of the eight main web sites had a problem; every page can still be read:
+
+| Site | What the device saw |
+| --- | --- |
+| `awai.network` | loads a visitor counter from `static.cloudflareinsights.com`, which Cloudflare adds to the page |
+| `itonami.app`, `shinshi.club`, `yataverse.com` | the same counter is added, and the page's own rule blocks it |
+| `aozora.app`, `itonami.app` | still showed a loading state when the check looked |
+| `murakumo.cloud` | its own `/api/v1/insight` answered 422 |
+| `store.itonami.app`, `yataverse.com` | no `favicon.ico` (404) |
+
+Six listed Itonami apps have no address, so there is nothing to open: `egov`, `hyakka-chishiki`, `kinyu-kessai`,
+`soshiki`, `warifu`, `yakuwari`. `auth.awai.network` and `relay.awai.network` are services without a page. Two extra
+entries (`button:…`) tap 「開く」 on an app's information page; both opened.
+
+`nothing-to-use` means: the page opened without an error, but it has no input field and no button. These pages describe
+a finished run of the business; a visitor can only read them.
 
 ## Limits
 
