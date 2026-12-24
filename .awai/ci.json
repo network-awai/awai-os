@@ -150,6 +150,14 @@
     {
       "id": "apk",
       "tier": "main",
+      "paths": [
+        "apps/payment-drafts/",
+        "apps/securities-drafts/",
+        "packages/",
+        "scripts/ci/draft-apks.mts",
+        "android/desktop/pc-ab-device/osdk/gates.mts",
+        "android/desktop/pc-ab-device/osdk/ci-images/"
+      ],
       "install": [
         "npm ci --prefix apps/payment-drafts --no-audit --no-fund",
         "npm --prefix apps/payment-drafts run build:android",
