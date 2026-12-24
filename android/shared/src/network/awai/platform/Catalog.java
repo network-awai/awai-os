@@ -30,6 +30,7 @@ public final class Catalog {
     private final JSONObject value;
     private byte[] signedOnlineBytes;
     private byte[] signedOnlineSignature;
+    private final byte[][] signedEvidence;
     public final boolean online;
     private final boolean bundledAssoc;
     private final JSONObject bundledCalendar;
@@ -71,6 +72,7 @@ public final class Catalog {
         online=admitted!=null;
         value = online ? admitted : bundled;
         if(value.getLong("revision")<Math.max(bundledFloor.getLong("revision"),saved.getLong("highest",0)))throw new SecurityException("catalog-rollback");
+        signedEvidence = new byte[][]{online ? signedOnlineBytes : bytes, online ? signedOnlineSignature : sig, keys.raw(), keys.signature()};
         JSONArray activeApps = value.getJSONArray("apps");
         for (int i = 0; i < activeApps.length(); i++) {
             JSONObject entry = activeApps.getJSONObject(i);
@@ -94,6 +96,14 @@ public final class Catalog {
             }
         }
     }
+    /** The active catalog as it was signed, with the root-signed key list, so that Home can check both itself. */
+    void putEvidence(android.os.Bundle target) {
+        target.putByteArray("catalog", signedEvidence[0]);
+        target.putByteArray("catalogSignature", signedEvidence[1]);
+        target.putByteArray("keys", signedEvidence[2]);
+        target.putByteArray("keysSignature", signedEvidence[3]);
+    }
+
     public byte[] signedOnlineBytes() {
         if (!online) throw new SecurityException("online-catalog-required");
         return signedOnlineBytes.clone();

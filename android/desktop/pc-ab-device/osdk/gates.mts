@@ -63,7 +63,7 @@ const py = (...a: string[]) => ["python3", ...a];
 
 export const GATES: Gate[] = [
   // ---------- .awai/ci.json gates ----------
-  { id: "android-qa-scope", kind: "ci", runsOn: "awai-ci", ciStep: "android-qa-scope", description: "Android QA scope check", programs: ["scripts/ci/android-qa-scope.mts"], steps: [{ argv: node("scripts/ci/android-qa-scope.mts") }] },
+  { id: "android-qa-scope", kind: "ci", runsOn: "awai-ci", ciStep: "android-qa-scope", description: "Android QA scope check, and the table of approved age classes", programs: ["scripts/ci/android-qa-scope.mts", "android/tests/age-classes.test.mts"], steps: [{ argv: node("scripts/ci/android-qa-scope.mts") }, { argv: node("--test", "android/tests/age-classes.test.mts") }] },
   { id: "kiken-saito-webview157", kind: "ci", runsOn: "awai-ci", ciStep: "kiken-saito-webview157", description: "Kiken Saito WebView 157 gate (offline)", programs: ["scripts/ci/kiken-saito-webview157-gate.mts"], steps: [{ argv: node("scripts/ci/kiken-saito-webview157-gate.mts", "--offline") }] },
   { id: "sagi-bougyo-v2", kind: "ci", runsOn: "awai-ci", ciStep: "sagi-bougyo-v2", description: "Sagi Bougyo v2 gate (offline)", programs: ["scripts/ci/sagi-bougyo-v2-gate.mts"], steps: [{ argv: node("scripts/ci/sagi-bougyo-v2-gate.mts", "--offline") }] },
   { id: "kiken-saito-delta", kind: "ci", runsOn: "awai-ci", ciStep: "kiken-saito-delta", description: "Kiken Saito delta gate (offline)", programs: ["scripts/ci/kiken-saito-delta-gate.mts"], steps: [{ argv: node("scripts/ci/kiken-saito-delta-gate.mts", "--offline") }] },

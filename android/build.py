@@ -430,6 +430,7 @@ def main():
     ap=argparse.ArgumentParser();ap.add_argument('--version',type=int,default=1);ap.add_argument('--sdk',type=pathlib.Path,default=pathlib.Path.home()/'Library/Android/sdk');ap.add_argument('--java',type=pathlib.Path,default=pathlib.Path('/opt/homebrew/opt/openjdk/bin'));ap.add_argument('--out',type=pathlib.Path,default=ROOT/'.agent-output/android');ap.add_argument('--skip-cljs',action='store_true');ap.add_argument('--online-pins',type=pathlib.Path);ap.add_argument('--catalog-revision',type=int,default=None);ap.add_argument('--itonami-apk',type=pathlib.Path,default=None);ap.add_argument('--torihiki-bot-apk',type=pathlib.Path,default=None);ap.add_argument('--yotei-apk',type=pathlib.Path,default=None,help='network.awai.yotei APK from network-awai/app-yotei');ap.add_argument('--yotei-handover-apk',type=pathlib.Path,default=None,help='final network.itonami.yotei handover APK from network-awai/app-yotei (AWAI_PACKAGE_ROLE=legacy)');ap.add_argument('--in-repo-yotei',action='store_true',help='development only: bundle the in-repo android/yotei build instead of the app-yotei APKs');ap.add_argument('--tabi-mikake-apk',type=pathlib.Path,default=None);ap.add_argument('--deai-apk',type=pathlib.Path,default=None);ap.add_argument('--hiring-apk',type=pathlib.Path,default=None);ap.add_argument('--kumade-apk',type=pathlib.Path,default=None);ap.add_argument('--payment-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/payment-drafts (AWAI-3157/3159)');ap.add_argument('--securities-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/securities-drafts (AWAI-3158/3159)');ap.add_argument('--local-apps-dir',type=pathlib.Path,default=None);ap.add_argument('--home-only',action='store_true')
     ap.add_argument('--fdroid-update-config', type=pathlib.Path,
                     help='Public Awai Store HTTPS repository and Android installer trust pins')
+    ap.add_argument('--age-classes', type=pathlib.Path, help='Table of approved age classes for a debuggable Home with a throwaway key list')
     ap.add_argument('--vm-tls-ca', type=pathlib.Path,
                     help='PEM CA of a throwaway app repository below .test, for a debuggable Store with a test key list on a disposable VM')
     ap.add_argument('--agent-trace-apk', type=pathlib.Path, help='Development-signed APK from app-itonami-agent-trace')
@@ -626,6 +627,9 @@ def main():
                 raise ValueError('invalid timestamp window')
         except (OSError, ValueError, KeyError, TypeError) as invalid:
             ap.error(f'--fdroid-update-config: {invalid}')
+    if args.age_classes and (args.release or unsigned_output or not args.home_only
+            or key_list['root'] in (digest(ROOT/'store/keys/store-root.der'), PRODUCTION_STORE_ROOT)):
+        ap.error('--age-classes is for a debuggable --home-only build with a throwaway key list')
     if args.vm_tls_ca:
         if args.release or unsigned_output or not args.store_only or fdroid_config is None:
             ap.error('--vm-tls-ca is for a debuggable --store-only build with --fdroid-update-config')
@@ -767,6 +771,12 @@ def main():
                     re.fullmatch(r'/[a-zA-Z0-9_-]+/',s['prefix']) for s in sources):
                 raise SystemExit('invalid Home document routes')
             shutil.copyfile(routes,staged_assets/'web-routes.json')
+            # AWAI-4261: Home checks the signed catalog that states an app's age class, and holds the classes the owner approved.
+            # An unsigned Home built without --key-list trusts no catalog: it then approves no app of the Store.
+            for name in ('store-root.der','keys.txt','keys.sig'):
+                if args.key_list:shutil.copyfile(args.key_list/name,staged_assets/name)
+            if not args.key_list:print('NOTE: this Home has no --key-list, so it refuses every app of the Store (AWAI-4261)',file=sys.stderr)
+            shutil.copyfile(args.age_classes or ROOT/'android/home/reviewed-age-classes.json',staged_assets/'age-classes.json')
             connect="connect-src https://relay.awai.network "+' '.join(s['origin'] for s in sources)
             html=(staged_assets/'index.html').read_text().replace("connect-src 'none'",connect)
             html=html.replace('<html lang="en">',f'<html lang="en" data-setup-engine="{args.setup_engine}">',1)

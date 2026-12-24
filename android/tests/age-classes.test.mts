@@ -1,0 +1,35 @@
+// The table of approved age classes that ships in Home (AWAI-4261, AWAI-181). Only the owner approves a class; a row that
+// waits for the owner has `approval: null`, and Home treats it like no row at all.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+
+test("every row of the table can be read by Home, and an approval names where the owner gave it", () => {
+  const table = JSON.parse(read("home/reviewed-age-classes.json")) as { schema: string; classes: Array<Record<string, unknown>> };
+  const reader = read("shared/src/network/awai/platform/AgeClasses.java");
+  assert.equal(table.schema, /SCHEMA = "([^"]+)"/.exec(reader)![1]);
+  const codes = [...reader.matchAll(/"([\w-]+)"\.equals\(code\)/g)].map((m) => m[1]);
+  assert.deepEqual(codes, ["under-13", "13-17", "18-plus"]);
+  const seen = new Set<string>();
+  for (const row of table.classes) {
+    const key = `${row.package}/${row.signerSha256}`;
+    assert.match(key, /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+\/[0-9a-f]{64}$/);
+    assert.ok(!seen.has(key), `${key} is there twice`);
+    seen.add(key);
+    assert.ok(codes.includes(row.minimum as string), key);
+    assert.equal(row.region, "neutral", key);
+    assert.ok(row.approval === null || /^https:\/\/linear\.app\/kotobalabs\/issue\//.test(row.approval as string), `${key}: approval`);
+  }
+});
+
+test("the three refusals have a sentence of their own in both languages", () => {
+  const names = [...read("shared/src/network/awai/platform/HostActivity.java").matchAll(/"(store_age_\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(names, ["store_age_not_approved", "store_age_not_set", "store_age_too_young"]);
+  for (const lang of ["values", "values-ja"]) {
+    const texts = names.map((n) => new RegExp(`name="${n}">([^<]{15,})<`).exec(read(`shared/res/${lang}/shared_strings.xml`))?.[1]);
+    assert.equal(new Set(texts).size, 3, lang);
+    assert.ok(!texts.includes(undefined), lang);
+  }
+});

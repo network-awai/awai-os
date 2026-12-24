@@ -37,7 +37,7 @@ public final class AccountGate {
             if (YOTEI.equals(id) && catalog.matchesBundledCalendar(app) &&
                     noDeclaredOperations(app) && artifact.getString("signerSha256").equals(hostSigner(context)))
                 return Decision.ALLOW;
-            return request(context, id, action, app.getLong("versionCode"), artifact.getString("sha256"));
+            return request(context, id, action, app.getLong("versionCode"), artifact.getString("sha256"), catalog);
         } catch (Exception unavailable) {
             return Decision.UNAVAILABLE;
         }
@@ -46,7 +46,7 @@ public final class AccountGate {
     public static boolean useTorihiki(Context context) {
         // This app has no verified installed-artifact binding to a reviewed rule.
         return TORIHIKI.equals(context.getPackageName()) &&
-                request(context, TORIHIKI, Action.USE, 0, null) == Decision.ALLOW;
+                request(context, TORIHIKI, Action.USE, 0, null, null) == Decision.ALLOW;
     }
 
     /** Who may open what (AWAI-181). Home sets the source; anything else stays unknown and opens nothing. */
@@ -145,12 +145,13 @@ public final class AccountGate {
         return Integrity.sha256(signers[0].toByteArray());
     }
 
-    private static Decision request(Context c, String id, Action action, long version, String digest) {
+    private static Decision request(Context c, String id, Action action, long version, String digest, Catalog catalog) {
         try {
             Bundle target = new Bundle();
             target.putString("action", action.name());
             target.putLong("version", version);
             target.putString("digest", digest);
+            if (catalog != null) catalog.putEvidence(target);
             Bundle response = c.getContentResolver().call(URI, METHOD, id, target);
             return response == null ? Decision.UNAVAILABLE : Decision.valueOf(response.getString("decision"));
         } catch (RuntimeException unavailable) {

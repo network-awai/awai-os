@@ -37,6 +37,9 @@
     <string name="store_send_online_suffix"> (IP address and request details are sent during download)</string>
     <string name="store_confirm_torihiki_note">\nWhen using this app: read requests and signed devnet transactions sent to the devnet node (confirmed each time)</string>
     <string name="store_confirm_install_body">Publisher: %1$s\nVersion: %2$s\nSource: %3$s\nExternal data sent: None%4$s%5$s\n\nAfter verifying the signature and SHA-256 digest, Android\'s installer will open.\n\nSHA-256\n%6$s</string>
+    <string name="store_age_not_approved">The age group of this app is not approved yet. It cannot be added or updated until then.</string>
+    <string name="store_age_not_set">Your age group could not be checked. Set a screen lock, choose your age group in the account settings of Awai Home, then try again.</string>
+    <string name="store_age_too_young">This app is not available for the age group set on this device.</string>
     <string name="store_catalog_or_publisher_invalid">Unable to verify the publisher or catalog. Installation stopped.</string>
     <string name="store_wait_android_install">Waiting for Android install confirmation.</string>
     <string name="store_file_verify_failed">Unable to verify the file signature or integrity. Installation stopped.</string>
