@@ -1,0 +1,495 @@
+{
+ "v26-signed": {
+  "runId": "cuttlefish-daily-use-qa.20261224143605",
+  "receipt": "a057da4067a81daa5ba105618d218e8caf8eacee06b7fbbc389851f00ccdf8b0",
+  "state": "done",
+  "checks": {
+   "bootCompleted": true,
+   "gpuMode": "gfxstream_guest_angle",
+   "product": "lineage_cf_phone_x86_64",
+   "fingerprint": "generic/lineage_cf_phone_x86_64/vsoc_x86_64:17/CP2A.260605.016/eng.gad:userdebug/test-keys",
+   "setupWizardState": "package:org.lineageos.setupwizard",
+   "installs": {
+    "homeApk": {
+     "rc": 0,
+     "out": "Performing Streamed Install\nSuccess"
+    },
+    "itonamiApk": {
+     "rc": 0,
+     "out": "Performing Streamed Install\nSuccess"
+    }
+   },
+   "before": {
+    "locale": "en-US",
+    "timezone": "Etc/UTC",
+    "autoTimeZone": "1",
+    "night": "Night mode: yes",
+    "fontScale": "1.0",
+    "homeRole": "com.android.launcher3"
+   },
+   "setupTaps": [
+    "Set up later"
+   ],
+   "homeIsTop": true,
+   "homeLabels": [
+    "2:37",
+    "2:37 PM",
+    "All apps",
+    "Android System notification: ",
+    "Android Virtual Operator, one bar.",
+    "Apps",
+    "Awai Launcher",
+    "BOT",
+    "Back",
+    "Battery charging, 85 percent.",
+    "Home",
+    "M Manimani 営 · 端末内ガイド",
+    "Manimani",
+    "Manimani is unavailable",
+    "Manimani の接続状況　端末内ガイド",
+    "Open apps",
+    "Recents",
+    "Settings",
+    "Web で公開文書を読む",
+    "この端末のアプリ一覧には17 件あります。一覧をメモにまとめたり、アプリを探したりできます。",
+    "アプリ",
+    "アプリを調べる",
+    "セッション",
+    "一覧をメモに",
+    "予定を確認",
+    "今日は何をしましょう？",
+    "会話",
+    "会話の保存と復元",
+    "保存していない会話は Home の終了時に消えます",
+    "営",
+    "営を開く",
+    "操作履歴",
+    "新しい会話",
+    "新しい会話 Manimani · 発言 1 件 · タブ 0 件",
+    "検索",
+    "端末のテキストファイルを開く",
+    "端末内",
+    "端末内の操作のみ · 営の会話サービスは未接続",
+    "設定",
+    "送信"
+   ],
+   "inputMethods": "mId=com.android.inputmethod.latin/.LatinIME mSettingsActivityName=com.android.inputmethod.latin.settings.SettingsActivity mLanguageSettingsActivityName=null mIsVrOnly=false mIsVirtualDeviceOnly=false mSupportsSwitchingToNextInputMethod=true mInlineSuggestionsEnabled=true mSupportsInlineSuggestionsWithTouchExploration=false mSuppressesSpellChecker=false mShowInInputMethodPicker=true mSupportsStylusHandwriting=false mSupportsConnectionlessStylusHandwriting=false mStylusHandwritingSettingsActivityAttr=null",
+   "screenReaders": "",
+   "a11yPackages": "package:com.android.systemui.accessibility.accessibilitymenu",
+   "tts": "No services found",
+   "webview": "Current WebView package (name, version): (com.android.webview, 157.0.8103.78)",
+   "validatedNetworks": "11",
+   "browser": "org.lineageos.jelly/.MainActivity",
+   "timezoneAfterLanguage": "Etc/UTC",
+   "rebootPersistence": {
+    "language": true,
+    "night": true,
+    "homeRole": true
+   },
+   "unlockedAfterRestart": true,
+   "afterLanguage": {
+    "locale": "ja-JP",
+    "timezone": "Etc/UTC",
+    "autoTimeZone": "1",
+    "night": "Night mode: yes",
+    "fontScale": "1.0",
+    "homeRole": "network.awai.home"
+   },
+   "timezoneFollowsLanguage": false,
+   "timezoneSet": "Asia/Tokyo",
+   "apps": [
+    {
+     "app": "com.android.calculator2/.Calculator",
+     "totalMs": 464,
+     "resumed": true
+    },
+    {
+     "app": "com.android.contacts/.activities.PeopleActivity",
+     "totalMs": null,
+     "resumed": false
+    },
+    {
+     "app": "com.android.deskclock/.DeskClock",
+     "totalMs": 410,
+     "resumed": true
+    },
+    {
+     "app": "com.android.dialer/.main.impl.MainActivity",
+     "totalMs": 389,
+     "resumed": true
+    },
+    {
+     "app": "com.android.documentsui/.LauncherActivity",
+     "totalMs": 529,
+     "resumed": true
+    },
+    {
+     "app": "com.android.messaging/.ui.conversationlist.ConversationListActivity",
+     "totalMs": 427,
+     "resumed": true
+    },
+    {
+     "app": "com.android.settings/.Settings",
+     "totalMs": 645,
+     "resumed": true
+    },
+    {
+     "app": "com.android.stk/.StkMain",
+     "totalMs": null,
+     "resumed": true
+    },
+    {
+     "app": "com.android.threadnetwork.demoapp/.MainActivity",
+     "totalMs": 438,
+     "resumed": true
+    },
+    {
+     "app": "network.awai.home/.HomeActivity",
+     "totalMs": 769,
+     "resumed": true
+    },
+    {
+     "app": "network.itonami.app/.MainActivity",
+     "totalMs": 341,
+     "resumed": true
+    },
+    {
+     "app": "org.lineageos.aperture/.CameraLauncher",
+     "totalMs": 845,
+     "resumed": true
+    },
+    {
+     "app": "org.lineageos.audiofx/.activity.ActivityMusic",
+     "totalMs": 353,
+     "resumed": true
+    },
+    {
+     "app": "org.lineageos.etar/com.android.calendar.AllInOneActivity",
+     "totalMs": 681,
+     "resumed": true
+    },
+    {
+     "app": "org.lineageos.glimpse/.MainActivity",
+     "totalMs": 491,
+     "resumed": true
+    },
+    {
+     "app": "org.lineageos.jelly/.MainActivity",
+     "totalMs": 690,
+     "resumed": true
+    },
+    {
+     "app": "org.lineageos.recorder/.RecorderActivity",
+     "totalMs": 381,
+     "resumed": true
+    },
+    {
+     "app": "org.lineageos.twelve/.MainActivity",
+     "totalMs": 571,
+     "resumed": true
+    }
+   ],
+   "soak": {
+    "seconds": 600,
+    "trips": 20,
+    "returnsToHome": 20,
+    "homePidStable": true,
+    "fatalExceptions": 0,
+    "homeFatal": 0,
+    "anr": 0,
+    "missingDisclosureLines": [],
+    "logLinesRead": 14854
+   },
+   "steps": [
+    {
+     "step": "01-home-setup",
+     "pngSha256": "96501c62163d7c75c511810f5fa2d5b2ce95ea1fce5dcae2e1f44009e428d4ad",
+     "pngBytes": 227102
+    },
+    {
+     "step": "02-home",
+     "pngSha256": "72c0704e0a12fc5fe5eca46383e62ff3c694248eabf445111d9a3606e05c4b90",
+     "pngBytes": 107881
+    },
+    {
+     "step": "03-home-ja-dark",
+     "pngSha256": "4c948fad709f79ea99cb9b51e867f3a75ed1d1f9f38393910c3c7fd817b56fc8",
+     "pngBytes": 109379
+    },
+    {
+     "step": "04-settings-ja",
+     "pngSha256": "30d1d37f8a030b6298c05ae388f23f5fd54135c2aa9e1619447724db808e9ebb",
+     "pngBytes": 112293
+    },
+    {
+     "step": "05-home-large-text",
+     "pngSha256": "819b047cf83a618f3e4274f7c48327646262b8b78541c788c13fe246c7328387",
+     "pngBytes": 138870
+    },
+    {
+     "step": "06-shade",
+     "pngSha256": "1e88bb53224b5589d03e26cd17186fb32efdb632da5d1e4be57725f8a239865e",
+     "pngBytes": 180451
+    },
+    {
+     "step": "07-home-after-soak",
+     "pngSha256": "b9fd755cd2eaa89b03bbb387a3677ba9ad79a449e21be6ba51412388f2c0dcb0",
+     "pngBytes": 135799
+    }
+   ]
+  },
+  "runtimeRemoved": true,
+  "homeSha256": "f0110423fc70ddb353ba5f1729a17e67bd191a4e15845d968b81a4bda996b3b4"
+ },
+ "v27-from-main": {
+  "runId": "cuttlefish-daily-use-qa.20261224150114",
+  "receipt": "cb0731760b53a4fc85976cec8f2b971d2aab333eaa36a434173fc4426a2dbf2b",
+  "state": "done",
+  "checks": {
+   "headroom": {
+    "shmAvailGiB": 22.8,
+    "memAvailGiB": 67.6,
+    "minShmGiB": 6,
+    "minMemGiB": 8
+   },
+   "bootCompleted": true,
+   "gpuMode": "gfxstream_guest_angle",
+   "product": "lineage_cf_phone_x86_64",
+   "fingerprint": "generic/lineage_cf_phone_x86_64/vsoc_x86_64:17/CP2A.260605.016/eng.gad:userdebug/test-keys",
+   "setupWizardState": "package:org.lineageos.setupwizard",
+   "installs": {
+    "homeApk": {
+     "rc": 0,
+     "out": "Performing Streamed Install\nSuccess"
+    },
+    "itonamiApk": {
+     "rc": 0,
+     "out": "Performing Streamed Install\nSuccess"
+    }
+   },
+   "before": {
+    "locale": "en-US",
+    "timezone": "Etc/UTC",
+    "autoTimeZone": "1",
+    "night": "Night mode: yes",
+    "fontScale": "1.0",
+    "homeRole": "com.android.launcher3"
+   },
+   "setupTaps": [
+    "Set up later"
+   ],
+   "homeIsTop": true,
+   "homeLabels": [
+    "3:02",
+    "3:02 PM",
+    "All apps",
+    "Android System notification: ",
+    "Android Virtual Operator, one bar.",
+    "Apps",
+    "Awai Launcher",
+    "BOT",
+    "Back",
+    "Battery charging, 85 percent.",
+    "Home",
+    "M Manimani 営 · 端末内ガイド",
+    "Manimani",
+    "Manimani is unavailable",
+    "Manimani の接続状況　端末内ガイド",
+    "Open apps",
+    "Recents",
+    "Settings",
+    "Web で公開文書を読む",
+    "この端末のアプリ一覧には17 件あります。一覧をメモにまとめたり、アプリを探したりできます。",
+    "アプリ",
+    "アプリを調べる",
+    "セッション",
+    "一覧をメモに",
+    "予定を確認",
+    "今日は何をしましょう？",
+    "会話",
+    "会話の保存と復元",
+    "保存していない会話は Home の終了時に消えます",
+    "営",
+    "営を開く",
+    "操作履歴",
+    "新しい会話",
+    "新しい会話 Manimani · 発言 1 件 · タブ 0 件",
+    "検索",
+    "端末のテキストファイルを開く",
+    "端末内",
+    "端末内の操作のみ · 営の会話サービスは未接続",
+    "設定",
+    "送信"
+   ],
+   "inputMethods": "mId=com.android.inputmethod.latin/.LatinIME mSettingsActivityName=com.android.inputmethod.latin.settings.SettingsActivity mLanguageSettingsActivityName=null mIsVrOnly=false mIsVirtualDeviceOnly=false mSupportsSwitchingToNextInputMethod=true mInlineSuggestionsEnabled=true mSupportsInlineSuggestionsWithTouchExploration=false mSuppressesSpellChecker=false mShowInInputMethodPicker=true mSupportsStylusHandwriting=false mSupportsConnectionlessStylusHandwriting=false mStylusHandwritingSettingsActivityAttr=null",
+   "screenReaders": "",
+   "a11yPackages": "package:com.android.systemui.accessibility.accessibilitymenu",
+   "tts": "No services found",
+   "webview": "Current WebView package (name, version): (com.android.webview, 157.0.8103.78)",
+   "validatedNetworks": "11",
+   "browser": "org.lineageos.jelly/.MainActivity",
+   "timezoneAfterLanguage": "Etc/UTC",
+   "rebootPersistence": {
+    "language": true,
+    "night": true,
+    "homeRole": true
+   },
+   "unlockedAfterRestart": true,
+   "afterLanguage": {
+    "locale": "ja-JP",
+    "timezone": "Etc/UTC",
+    "autoTimeZone": "1",
+    "night": "Night mode: yes",
+    "fontScale": "1.0",
+    "homeRole": "network.awai.home"
+   },
+   "timezoneFollowsLanguage": false,
+   "timezoneSet": "Asia/Tokyo",
+   "apps": [
+    {
+     "app": "com.android.calculator2/.Calculator",
+     "totalMs": 468,
+     "resumed": true
+    },
+    {
+     "app": "com.android.contacts/.activities.PeopleActivity",
+     "totalMs": null,
+     "resumed": false,
+     "front": "topResumedActivity=ActivityRecord{197509773 u0 com.android.permissioncontroller/.permission.ui.GrantPermissionsActivity t11}\n  ResumedActivity: ActivityRecord{197509773 u0 com.android.permissioncontroller/.permission.ui.GrantPermissionsActivity t11}"
+    },
+    {
+     "app": "com.android.deskclock/.DeskClock",
+     "totalMs": 560,
+     "resumed": true
+    },
+    {
+     "app": "com.android.dialer/.main.impl.MainActivity",
+     "totalMs": 360,
+     "resumed": true
+    },
+    {
+     "app": "com.android.documentsui/.LauncherActivity",
+     "totalMs": 511,
+     "resumed": true
+    },
+    {
+     "app": "com.android.messaging/.ui.conversationlist.ConversationListActivity",
+     "totalMs": 429,
+     "resumed": true
+    },
+    {
+     "app": "com.android.settings/.Settings",
+     "totalMs": 683,
+     "resumed": true
+    },
+    {
+     "app": "com.android.stk/.StkMain",
+     "totalMs": null,
+     "resumed": true
+    },
+    {
+     "app": "com.android.threadnetwork.demoapp/.MainActivity",
+     "totalMs": 346,
+     "resumed": true
+    },
+    {
+     "app": "network.awai.home/.HomeActivity",
+     "totalMs": 730,
+     "resumed": true
+    },
+    {
+     "app": "network.itonami.app/.MainActivity",
+     "totalMs": 338,
+     "resumed": true
+    },
+    {
+     "app": "org.lineageos.aperture/.CameraLauncher",
+     "totalMs": 889,
+     "resumed": true
+    },
+    {
+     "app": "org.lineageos.audiofx/.activity.ActivityMusic",
+     "totalMs": 266,
+     "resumed": true
+    },
+    {
+     "app": "org.lineageos.etar/com.android.calendar.AllInOneActivity",
+     "totalMs": 609,
+     "resumed": true
+    },
+    {
+     "app": "org.lineageos.glimpse/.MainActivity",
+     "totalMs": 392,
+     "resumed": true
+    },
+    {
+     "app": "org.lineageos.jelly/.MainActivity",
+     "totalMs": 612,
+     "resumed": true
+    },
+    {
+     "app": "org.lineageos.recorder/.RecorderActivity",
+     "totalMs": 344,
+     "resumed": true
+    },
+    {
+     "app": "org.lineageos.twelve/.MainActivity",
+     "totalMs": 574,
+     "resumed": true
+    }
+   ],
+   "soak": {
+    "seconds": 600,
+    "trips": 20,
+    "returnsToHome": 20,
+    "homePidStable": true,
+    "fatalExceptions": 0,
+    "homeFatal": 0,
+    "anr": 0,
+    "anrIn": [],
+    "missingDisclosureLines": [],
+    "logLinesRead": 14555
+   },
+   "problems": [],
+   "steps": [
+    {
+     "step": "01-home-setup",
+     "pngSha256": "943c2f9683eb823182be54aabf0a5127996263416887c225262ec719878d55d0",
+     "pngBytes": 227180
+    },
+    {
+     "step": "02-home",
+     "pngSha256": "f4a4980e15a3b61c327c5e13d2fec332198d411d9f19113e44e49965dd8fc7ca",
+     "pngBytes": 107967
+    },
+    {
+     "step": "03-home-ja-dark",
+     "pngSha256": "a517d5d7cc1283556301488ec68a28cb42d700c81429472da56350c5e87469d7",
+     "pngBytes": 109421
+    },
+    {
+     "step": "04-settings-ja",
+     "pngSha256": "de878bf5d7dffc8cff696ec241dca35019b799f297652d3f54b9c7f4dda93f0a",
+     "pngBytes": 112335
+    },
+    {
+     "step": "05-home-large-text",
+     "pngSha256": "4419f433135c504df0b5e63dcf2ef8d7d0e2a9005adca5464636c96a0207b733",
+     "pngBytes": 189603
+    },
+    {
+     "step": "06-shade",
+     "pngSha256": "e1961c83bf631a6ce901dc718aa49286f78903792c9c1d7000bbfb437bc11063",
+     "pngBytes": 180137
+    },
+    {
+     "step": "07-home-after-soak",
+     "pngSha256": "6c4284ce657e0d7112832eca25f332d13d7b63798dde7af20a9dbd310a1bc9ef",
+     "pngBytes": 109254
+    }
+   ]
+  },
+  "runtimeRemoved": true,
+  "homeSha256": "98e76af38e24b1db74888b5065fd1b2ded99ffc4ca67b8794e0fb02ebd56f45d"
+ }
+}

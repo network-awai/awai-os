@@ -167,3 +167,10 @@ test("Next event time follows the 24-hour setting like the clock (AWAI-4358 D48)
   const home = fs.readFileSync(new URL("../src/AgentHome.tsx", import.meta.url), "utf8");
   assert.match(home, /formatEventTime\(new Date\(nextEvent\.at\), t\.locale, d\.is24Hour\)/);
 });
+
+// AWAI-168: at Android font size 150 % the session Home kept its text size on WebView 157. HostActivity leaves the text
+// zoom alone from WebView 146 on, and there only rem follows the system font size.
+test("text sizes are never fixed in px, so they follow the Android font size", () => {
+  const css = fs.readFileSync(new URL("../agent-home.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.deepEqual([...css.matchAll(/font(?:-size)?:[^;}]*\dpx[^;}]*/g)].map((m) => m[0]), []);
+});

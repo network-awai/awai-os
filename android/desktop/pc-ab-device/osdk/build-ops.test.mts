@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { MURAKUMO_PIN,
-  ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, BUILD_RECORD_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  CUTTLEFISH_DAILY_USE_QA_STEP, ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, BUILD_RECORD_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, FRAMEWORK_DEFAULTS_RRO_MODULES, FRAMEWORK_DEFAULTS_RRO_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, LINEAGE_SETUPWIZARD_TARGETS, CUTTLEFISH_RC148_4BUG_QA_STEP, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -344,6 +344,66 @@ test("cuttlefish-boot-check refuses an instance whose adb port already listens (
     assert.match(String(r.error), /instance 9 is in use/);
     assert.equal(existsSync(path.join(shm, "awai-build-t2")), false);
   } finally { srv.close(); }
+});
+
+test("cuttlefish-daily-use-qa: checks the staged Home, counts missing-disclosure lines and app starts, refuses a wrong digest", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cfdaily-"));
+  const host = path.join(dir, "host");
+  mkdirSync(path.join(host, "bin"), { recursive: true });
+  writeFileSync(path.join(host, "bin/launch_cvd"), "#!/usr/bin/env python3\n");
+  writeFileSync(path.join(host, "bin/stop_cvd"), "#!/usr/bin/env python3\n");
+  const fakeAdb = (bad: boolean, locked = "0") => writeFileSync(path.join(host, "bin/adb"), `#!/usr/bin/env python3
+import sys
+BAD = ${bad ? "True" : "False"}
+args = sys.argv[1:]
+if args[:1] == ["-s"]: args = args[2:]
+if args[:1] == ["exec-out"]: sys.stdout.buffer.write(b"\\x89PNG fake"); sys.exit(0)
+if args[:1] != ["shell"]: sys.exit(0)
+c = args[1]
+if "topResumedActivity" in c: print("topResumedActivity=ActivityRecord{1 u0 network.awai.home/.MainActivity t1}")
+elif c.startswith("cmd package query-activities"): print("1 activities found:\\n  network.awai.home/.MainActivity\\n")
+elif c.startswith("am start -W -n"): print("Status: ok\\nTotalTime: 321\\nComplete")
+elif c.startswith("logcat -b crash"): print("FATAL EXCEPTION: main\\nProcess: network.awai.home, PID: 1" if BAD else "FATAL EXCEPTION: main\\nProcess: com.example.other, PID: 9")
+elif c.startswith("logcat -d"): print("ANR in com.example.other\\n" + ("chromium: missing-disclosure network.awai.home\\nok" if BAD else "ok"))
+else: print({"getprop sys.boot_completed": "1", "getprop persist.sys.timezone": "GMT", "pidof network.awai.home": "42", "cmd uimode night": "Night mode: yes",
+  "cmd locale get-device-locale": "ja-JP", "dumpsys trust | grep deviceLocked": "deviceLocked=${locked}", "cmd role get-role-holders --user 0 android.app.role.HOME": "network.awai.home",
+  "cat /data/local/tmp/awai-qa.xml": '<hierarchy><node text="Open Awai" bounds="[0,0][10,10]"/></hierarchy>'}.get(c, ""))
+`);
+  fakeAdb(false);
+  for (const b of ["launch_cvd", "stop_cvd", "adb"]) chmodSync(path.join(host, "bin", b), 0o755);
+  const shm = path.join(dir, "shm"); mkdirSync(shm);
+  const apk = path.join(dir, "home.apk"); writeFileSync(apk, "home");
+  const base = { hostPackage: host, images: dir, runTag: "d1", timeoutSec: 30, soakSec: 0, shmRoot: shm, baseInstanceNum: "8", flags: ["--daemon"],
+    netRoot: fakeTaps(path.join(dir, "net"), 8), setupRestart: false, homeApk: apk, homeSha256: hex("home") };
+  const r = runStep(CUTTLEFISH_DAILY_USE_QA_STEP, { ...base, evidence: path.join(dir, "ev") });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const k = r.checks as Record<string, any>;
+  assert.equal(k.homeIsTop, true);
+  assert.deepEqual(k.rebootPersistence, { language: true, night: true, homeRole: true });
+  assert.equal(k.timezoneFollowsLanguage, false);
+  assert.deepEqual([k.unlockedAfterRestart, k.setupTaps], [true, ["Open Awai"]]);
+  assert.deepEqual(k.apps, [{ app: "network.awai.home/.MainActivity", totalMs: 321, resumed: true }]);
+  assert.deepEqual([k.soak.trips, k.soak.returnsToHome, k.soak.homePidStable, k.soak.fatalExceptions, k.soak.homeFatal, k.soak.missingDisclosureLines.length], [1, 1, true, 1, 0, 0]);
+  assert.deepEqual([k.problems, k.soak.anrIn], [[], ["com.example.other"]]);
+  assert.equal(r.runtimeRemoved, true);
+  // A crash of Home or a refused descriptor is not a pass, and a device that stayed locked measured nothing.
+  fakeAdb(true);
+  const broken = runStep(CUTTLEFISH_DAILY_USE_QA_STEP, { ...base, runTag: "d3", evidence: path.join(dir, "ev3") });
+  assert.equal(broken.ok, false);
+  assert.deepEqual((broken.checks as Record<string, any>).problems, ["home-crashed", "missing-disclosure"]);
+  fakeAdb(false, "1");
+  const locked = runStep(CUTTLEFISH_DAILY_USE_QA_STEP, { ...base, runTag: "d4", evidence: path.join(dir, "ev4") });
+  assert.equal(locked.ok, false);
+  assert.match(String(locked.error), /stayed locked/);
+  fakeAdb(false);
+  assert.match(String(runStep(CUTTLEFISH_DAILY_USE_QA_STEP, { ...base, runTag: "d2", homeSha256: hex("other"), evidence: path.join(dir, "ev2") }).error), /homeApk does not match/);
+  const c = ctx();
+  const W = "/home/gad/github/workspaces/x/";
+  const ok = { hostPackage: W + "host", images: W + "images", evidence: W + "ev", homeApk: W + "h.apk", homeSha256: hex("home"), runTag: "d1", baseInstanceNum: "9" };
+  assert.equal((await validate(c, "cuttlefish-daily-use-qa", ok)).decision, "allow-execute");
+  for (const bad of [{ homeApk: "/tmp/h.apk" }, { homeSha256: "x" }, { soakSec: "1; id" }]) {
+    assert.equal((await validate(c, "cuttlefish-daily-use-qa", { ...ok, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
+  }
 });
 
 test("cuttlefish-launcher-qa: boot_completed required, fixed adb sequence over a private server, rail found and tapped", async () => {
