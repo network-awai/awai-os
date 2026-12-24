@@ -28,6 +28,8 @@ export type Consumer = {
   /** The decision rule's verdict on this consumer (decide below), recorded with its evidence. */
   decision?: Decision;
   zone?: string;
+  /** Build output found inside a task folder by the file its own build tool wrote there (BUILD_MARKERS). */
+  marker?: string;
 };
 /** ship: work that is not on GitHub yet; push it to a branch first, then it can be released (shipped = done). */
 export type Decision = { action: "remove" | "keep" | "ship"; rule: string; reason: string; rebuild: "low" | "medium" | "high" | "none"; via: "rm" | "collect" | null };
@@ -82,6 +84,9 @@ export function safe(c: Omit<Consumer, "safe" | "score" | "id">): boolean {
 export const TARGET_FREE_GIB = 300;
 /** Build output a removal may take, by its own folder name. Anything else of kind build stays. */
 const BUILD_LEAF = /\/(out|target|node_modules|\.next|\.wrangler)$/;
+/** What a build tool writes into its own output folder. A folder with one of these is build output whatever its name, so the
+ *  probe lists it apart from the task folder it lies in (2026-12-25: 43 GiB of a finished AOSP build counted as "worktree"). */
+export const BUILD_MARKERS = ["soong", "cargo", "cmake", "node-modules"];
 /** Caches a removal may take: one application's folder in ~/Library/Caches, or Xcode DerivedData. Mixed folders such as ~/.cache
  *  (models live there too), package stores (pruned by their own tools) and ~/.gitlibs (needs the mirror check) stay. */
 const CACHE_LEAF = /(\/Library\/Caches\/[^/]+|\/DerivedData)$/;
@@ -106,7 +111,7 @@ export function decide(c: Omit<Consumer, "decision" | "id">, volumeFreeGiB: numb
     if (c.shipped === false) return { action: "ship", rule: "wip-unshipped", reason: "not on GitHub: push to a branch first", rebuild: "none", via: null };
     return keep("shipped-recent", `on GitHub, idle ${c.ageHours} h, under 48`);
   }
-  const leaf = c.kind === "build" ? BUILD_LEAF.test(c.path) : c.kind === "cache" ? CACHE_LEAF.test(c.path) : false;
+  const leaf = c.kind === "build" ? BUILD_LEAF.test(c.path) || BUILD_MARKERS.includes(c.marker ?? "") : c.kind === "cache" ? CACHE_LEAF.test(c.path) : false;
   if (!c.regenerable || !leaf || c.path.endsWith("/(files)")) return keep("no-rule", c.kind === "cache" || c.kind === "build" ? "not a folder the rule may take" : `kind ${c.kind}`);
   const rebuild = c.kind === "cache" ? "low" : c.bytes >= 10 * GiB ? "high" : "medium";
   if (c.ageHours < MIN_IDLE_HOURS[rebuild]) return keep("recent", `idle ${c.ageHours} h, ${rebuild} rebuild cost needs ${MIN_IDLE_HOURS[rebuild]}`, rebuild);
@@ -218,7 +223,8 @@ export const PROBES: Record<string, string[]> = {
   extreme: ["2|/Volumes/Extreme SSD"],
   /** Images on the Mac and its external SSD, by glob only: quick, unlike a walk of the whole SSD. */
   macImages: ["i|/Volumes/Extreme SSD/*", "i|/Volumes/Extreme SSD/*/*", "i|/Volumes/Extreme SSD/*/*/*", "i|/Volumes/Extreme SSD/*/*/*/*", "i|~/*", "i|~/*/*", "i|~/github/workspaces/*/*/*", "i|~/github/wt/*/*/*"],
-  gad: ["i|/mnt/gad-extreme-ro/*", "i|/mnt/gad-extreme-ro/*/*", "i|/home/gad/*", "i|/home/gad/*/*", "i|/home/gad/github/workspaces/*/*/*", "i|/home/gad/github/workspaces/*/*/*/*", "g|/home/gad/github/workspaces/*/*", "2|/home/gad/github/workspaces", "0|/home/gad/*", "0|/home/gad/.[!.]*", "1|/home/gad/awai-desktop-e0b6e768/src", "0|/root/.[!.]*", "1|/var/lib", "0|/nix/store", "0|/var/log"],
+  gad: ["i|/mnt/gad-extreme-ro/*", "i|/mnt/gad-extreme-ro/*/*", "i|/home/gad/*", "i|/home/gad/*/*", "i|/home/gad/github/workspaces/*/*/*", "i|/home/gad/github/workspaces/*/*/*/*", "g|/home/gad/github/workspaces/*/*", "2|/home/gad/github/workspaces", "0|/home/gad/*", "0|/home/gad/.[!.]*", "1|/home/gad/awai-desktop-e0b6e768/src", "0|/root/.[!.]*", "1|/var/lib", "0|/nix/store", "0|/var/log",
+    "1|/root/github/wt/*", "1|/root/github/workspaces/*", "1|/tmp", "b|/home/gad/github/workspaces/*/*", "b|/home/gad/github/workspaces/*/*/btrfs", "b|/home/gad/[!.]*", "b|/root/github/*/*/*"],
   mini: ["2|~/github", "0|~/*", "0|~/.[!.]*", "1|~/Library", "1|~/Library/Application Support", "1|~/Library/Caches", "0|/opt/homebrew"],
 };
 
@@ -230,7 +236,7 @@ TAB=$(printf '\t')
 deep=''
 for spec in "$@"; do d=$(printf %s "$spec" | cut -d'|' -f1); g=$(printf %s "$spec" | cut -d'|' -f2-)
   case "$g" in "~"*) g="$HOME$(printf %s "$g" | cut -c2-)";; esac
-  case "$d" in g|i) continue;; esac
+  case "$d" in g|i|b) continue;; esac
   [ "$d" -gt 0 ] && for root in $g; do deep="$deep$root
 "; done
 done
@@ -238,7 +244,7 @@ df -Pk 2>/dev/null | awk 'NR>1 && $2>10000000 && $6 !~ /^\/(System\/Volumes\/(VM
 for spec in "$@"; do
   d=$(printf %s "$spec" | cut -d'|' -f1); g=$(printf %s "$spec" | cut -d'|' -f2-)
   case "$g" in "~"*) g="$HOME$(printf %s "$g" | cut -c2-)";; esac
-  case "$d" in g|i) continue;; esac
+  case "$d" in g|i|b) continue;; esac
   for root in $g; do
     [ -e "$root" ] || continue
     [ -L "$root" ] && continue
@@ -279,6 +285,31 @@ for spec in "$@"; do
     printf '#git\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$w" "$repos" "$other" "$dirty" "$unpushed" "$stashes" "$loose"
   done
 done
+# Build output inside task folders ("b|glob"): the folder a build tool marked as its own, up to 4 levels down, on the same
+# filesystem, outside .git and .agent-output. Its age is the newest entry in its first two levels, as the removal check reads
+# it. A folder that is a repository, or a CMake build made in its own source folder, is not output.
+for spec in "$@"; do
+  d=$(printf %s "$spec" | cut -d'|' -f1); g=$(printf %s "$spec" | cut -d'|' -f2-)
+  [ "$d" = b ] || continue
+  case "$g" in "~"*) g="$HOME$(printf %s "$g" | cut -c2-)";; esac
+  for root in $g; do
+    [ -d "$root" ] && [ ! -L "$root" ] || continue
+    case "$root" in */github|*/awai-desktop-*) continue;; esac
+    find "$root" -xdev -maxdepth 4 \( -name .git -o -name .agent-output \) -prune -o \( -name .module_paths -o -name .rustc_info.json -o -name CMakeCache.txt -o -name .modules.yaml -o -name .package-lock.json \) -print 2>/dev/null |
+    while read -r mark; do
+      b=$(dirname "$mark"); [ "$b" != "$root" ] && [ ! -e "$b/.git" ] || continue
+      case "$(basename "$mark")" in
+        .module_paths) [ -d "$b/soong" ] && kind=soong || continue;;
+        .rustc_info.json) kind=cargo;;
+        CMakeCache.txt) [ ! -e "$b/CMakeLists.txt" ] && kind=cmake || continue;;
+        *) [ "$(basename "$b")" = node_modules ] && kind=node-modules || continue;;
+      esac
+      k=$(du -xsk "$b" 2>/dev/null | cut -f1)
+      m=$(find "$b" -maxdepth 2 -exec stat -c %Y {} + 2>/dev/null | sort -n | tail -1); [ -n "$m" ] || m=$(find "$b" -maxdepth 2 -exec stat -f %m {} + 2>/dev/null | sort -n | tail -1)
+      [ -n "$k" ] && [ -n "$m" ] && printf '#build\t%s\t%s\t%s\t%s\n' "$k" "$m" "$kind" "$b"
+    done
+  done
+done
 # Disk images ("i|glob"): files of 1 GiB or more with an image suffix, and the names of the files next to each (receipts, sums).
 for spec in "$@"; do
   d=$(printf %s "$spec" | cut -d'|' -f1); g=$(printf %s "$spec" | cut -d'|' -f2-)
@@ -312,20 +343,22 @@ else lsof -a -d cwd -Fn 2>/dev/null | sed -n 's/^n/#cwd	/p' | sort -u; fi
 export type GitState = { path: string; repos: number; other: number; dirty: number; unpushed: number; stashes: number; loose: number };
 export type Reserve = { mount: string; device: string; blocks: number; reserved: number; blockSize: number };
 export type Image = { path: string; bytes: number; apparent: number; mtime: number; siblings: string[] };
-export type Probe = { volumes: Volume[]; entries: { path: string; bytes: number; mtime: number }[]; cwds: string[]; git?: GitState[]; reserve?: Reserve[]; images?: Image[]; uses?: string[] };
+export type Probe = { volumes: Volume[]; entries: { path: string; bytes: number; mtime: number }[]; cwds: string[]; git?: GitState[]; reserve?: Reserve[]; images?: Image[]; uses?: string[]; builds?: BuildOutput[] };
+export type BuildOutput = { path: string; bytes: number; mtime: number; marker: string };
 export function parseProbe(host: string, out: string): Probe {
-  const vs: Volume[] = [], entries: Probe["entries"] = [], cwds: string[] = [], git: GitState[] = [], reserve: Reserve[] = [], images: Image[] = [], uses: string[] = [];
+  const vs: Volume[] = [], entries: Probe["entries"] = [], cwds: string[] = [], git: GitState[] = [], reserve: Reserve[] = [], images: Image[] = [], uses: string[] = [], builds: BuildOutput[] = [];
   for (const line of out.split("\n")) {
     const f = line.split("\t");
     if (f[0] === "#vol" && f.length >= 4) vs.push({ id: f[3], host, mount: f[3], sizeGiB: Math.round((Number(f[1]) / 1048576) * 10) / 10, freeGiB: Math.round((Number(f[2]) / 1048576) * 10) / 10 });
     else if (f[0] === "#cwd" && f[1]) cwds.push(f[1]);
     else if (f[0] === "#git" && f.length >= 8) { const [repos, other, dirty, unpushed, stashes, loose] = f.slice(2, 8).map(Number); if ([repos, other, dirty, unpushed, stashes, loose].every(Number.isFinite)) git.push({ path: f[1], repos, other, dirty, unpushed, stashes, loose }); }
     else if (f[0] === "#img" && f.length >= 5 && /^\d+$/.test(f[1])) images.push({ bytes: Number(f[1]) * 1024, apparent: Number(f[2]) || 0, mtime: Number(f[3]) || 0, path: f[4], siblings: (f[5] ?? "").split(" ").filter(Boolean) });
+    else if (f[0] === "#build" && f.length >= 5 && /^\d+$/.test(f[1]) && /^\d+$/.test(f[2]) && BUILD_MARKERS.includes(f[3])) { const path = f.slice(4).join("\t"); if (!builds.some((b) => b.path === path)) builds.push({ path, bytes: Number(f[1]) * 1024, mtime: Number(f[2]), marker: f[3] }); }
     else if (f[0] === "#use" && f[1]) uses.push(f[1]);
     else if (f[0] === "#reserve" && f.length >= 6) reserve.push({ mount: f[1], device: f[2], blocks: Number(f[3]), reserved: Number(f[4]), blockSize: Number(f[5]) });
     else if (f.length >= 3 && /^\d+$/.test(f[0])) entries.push({ bytes: Number(f[0]) * 1024, mtime: Number(f[1]) || 0, path: f.slice(2).join("\t") });
   }
-  return { volumes: volumes(host, vs), entries, cwds, git, reserve, images, uses };
+  return { volumes: volumes(host, vs), entries, cwds, git, reserve, images, uses, builds };
 }
 
 /** Make one host's consumers from a probe. `git` adds what is known of worktrees on that host (only the Mac for now). */
@@ -345,8 +378,21 @@ export function consumersOf(host: string, p: Probe, now: number, git: Map<string
   const kids = new Map<string, number>();
   for (const e of all) { const parent = e.path.slice(0, e.path.lastIndexOf("/")); if (at.has(parent)) kids.set(parent, (kids.get(parent) ?? 0) + e.bytes); }
   const rest = [...kids].map(([path, sum]) => ({ ...at.get(path)!, path: `${path}/(files)`, bytes: at.get(path)!.bytes - sum })).filter((e) => e.bytes >= 64 << 20);
-  const raw = [...all, ...rest];
-  return leaves(raw.map((e) => ({ ...e, host }))).map((e) => {
+  // Marked build output is a consumer of its own; the folders that hold it on the same volume count without it.
+  const vol = (path: string) => volumeOf(p.volumes, host, path);
+  const builds = (p.builds ?? []).filter((b) => !at.has(b.path) && !(p.builds ?? []).some((o) => o !== b && b.path.startsWith(o.path + "/")));
+  const raw = [...all, ...rest].map((e) => ({ ...e, bytes: e.bytes - builds.filter((b) => b.path.startsWith(e.path.replace(/\/\(files\)$/, "") + "/") && vol(b.path) === vol(e.path)).reduce((a, b) => a + b.bytes, 0) })).map((e) => ({ ...e, bytes: Math.max(0, e.bytes) }));
+  const inTask = (b: BuildOutput): Consumer => {
+    const r = classify(b.path);
+    // A process anywhere in the task folder keeps its build output: the build may be about to use it.
+    const ups: string[] = []; for (let up = b.path.slice(0, b.path.lastIndexOf("/")); up; up = up.slice(0, up.lastIndexOf("/"))) ups.push(up);
+    const task = ups.find(isTaskFolder) ?? ups.find((up) => at.has(up)) ?? ups[0];
+    const kind = r.protectedBy ? r.kind : "build" as const;
+    const base = { host, volume: vol(b.path), path: b.path, kind, bytes: b.bytes, ageHours: Math.max(0, Math.round((now - b.mtime * 1000) / 3.6e6)), shipped: null, uniqueWip: null,
+      liveAgent: p.cwds.some((c) => c === task || c.startsWith(task + "/")), regenerable: !r.protectedBy, protectedBy: r.protectedBy, basis: `${b.marker} build output`, marker: b.marker };
+    return { id: `${host}:${b.path}`, ...base, score: score(base), safe: safe(base) };
+  };
+  return [...builds.map(inTask), ...leaves(raw.map((e) => ({ ...e, host }))).map((e) => {
     const r = classify(e.path), live = p.cwds.some((c) => c === e.path || c.startsWith(e.path + "/"));
     const inside = [...git.entries()].filter(([w]) => w === e.path || w.startsWith(e.path + "/")).map(([, v]) => v);
     const known = inside.length > 0;
@@ -356,7 +402,7 @@ export function consumersOf(host: string, p: Probe, now: number, git: Map<string
       shipped: known ? inside.every((v) => v.shipped) : null, liveAgent: live || inside.some((v) => v.busy), uniqueWip: known ? inside.some((v) => v.uniqueWip) : null,
       regenerable: r.regenerable, protectedBy: r.protectedBy, basis: r.basis };
     return { id: `${host}:${e.path}`, ...base, score: score(base), safe: safe(base) };
-  });
+  })];
 }
 
 export type Stash = { repo: string; sha: string; at: number; subject: string; inPushed: boolean };
