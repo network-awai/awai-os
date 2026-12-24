@@ -514,6 +514,9 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
 - **CI images and kept files (AWAI-3834).** `awai-ci-android` builds debug APKs. It holds the Android SDK, the NDK,
   JDK 21 and Rust, and no signing key. A job may name `artifacts`: when every step passed, `gad` keeps each file under
   `/home/gad/awai-ci-artifacts/<sha256>/`, reads it back, and the receipt and the commit status carry its SHA-256.
+  All Android jobs sign with one debug key kept on gad, so two builds of one commit give the same file.
+  `node awai-repo-ci-b2.mts publish --repo R --sha S --job apk` copies the kept files to the private B2 bucket, reads
+  them back and links them from the commit status; it runs on 21mbp, and gad holds no B2 key.
 - **Dead runs (AWAI-4687).** Before admission, the first waiting run sweeps gad (`awai-repo-ci-gad.mts`; alone:
   `node awai-repo-ci.mts sweep`). It removes an `rci-*` folder and its `.store` in `/dev/shm/awai-pr-ci` only when the
   run has no container, no process uses the folder and nothing in it was written for 60 minutes. It also removes an
