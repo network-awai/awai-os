@@ -1,0 +1,291 @@
+{
+ "image": "Awai-7735HS-1796450147-Factory-RC.raw",
+ "imageSha256": "0853ab1c1f02890471c3f418c332d3beffe59a0ff705f3ea265d8829e24771d6",
+ "where": "QEMU 8.2.2 + OVMF Secure Boot + swtpm on gad",
+ "cases": {
+  "first-start": {
+   "verdict": "android",
+   "kernelAt": 3.3,
+   "pictureAt": 13,
+   "ended": "time",
+   "seconds": 150,
+   "lines": [
+    "BdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+    "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+    "AWAI_EFI_TPM2_NV=COMMISSIONED",
+    "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+    "[2.7776] Boot mode from BCB: Normal",
+    "[2.8746] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+    "[2.9368] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd16018"
+   ],
+   "dataBefore": {
+    "userdataNamesItself": "ext4",
+    "userdataHead": "b2d7b5d7333179e1eda7a449859f25d0f973f6d841146000009d85db19353d4a",
+    "metadataFilesystem": "ext4",
+    "keyBytes": 0,
+    "keySha256": null
+   },
+   "dataAfter": {
+    "userdataNamesItself": null,
+    "userdataHead": "951165555f3c19cd056a2099a086efec03eb9590ee379af5a7657b015926bfb1",
+    "metadataFilesystem": "ext4",
+    "keyBytes": 92,
+    "keySha256": "4070f2429988c7e35ca528b484c3c21bf3d61c007f5be201783d5a006c51cfeb"
+   }
+  },
+  "second-start": {
+   "how": "nothing changed; power cut after the first start",
+   "prepared": {
+    "userdataNamesItself": null,
+    "userdataHead": "951165555f3c19cd056a2099a086efec03eb9590ee379af5a7657b015926bfb1",
+    "metadataFilesystem": "ext4",
+    "keyBytes": 92,
+    "keySha256": "4070f2429988c7e35ca528b484c3c21bf3d61c007f5be201783d5a006c51cfeb"
+   },
+   "verdict": "android",
+   "kernelAt": 6.3,
+   "pictureAt": 41,
+   "ended": "time",
+   "seconds": 90.1,
+   "lines": [
+    "BdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+    "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+    "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+    "[4.8105] Boot mode from BCB: Normal",
+    "[4.9170] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+    "[5.0082] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd36018"
+   ],
+   "dataAfter": {
+    "userdataNamesItself": null,
+    "userdataHead": "10fa7117078984bac437cfff8940a00fffb824c1f78c06189db048889900c7ca",
+    "metadataFilesystem": "ext4",
+    "keyBytes": 92,
+    "keySha256": "4070f2429988c7e35ca528b484c3c21bf3d61c007f5be201783d5a006c51cfeb"
+   }
+  },
+  "same-bytes": {
+   "how": "control: every place the other cases change is written again with its own bytes",
+   "prepared": {
+    "counters": 2
+   },
+   "verdict": "android",
+   "kernelAt": 5.3,
+   "pictureAt": 43,
+   "ended": "time",
+   "seconds": 75,
+   "lines": [
+    "BdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+    "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+    "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+    "[4.7578] Boot mode from BCB: Normal",
+    "[4.8365] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+    "[4.9335] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd36018"
+   ]
+  },
+  "changed-loader": {
+   "how": "one byte of the loader changed on the ESP, Secure Boot on",
+   "verdict": "refused-by-firmware",
+   "kernelAt": null,
+   "pictureAt": null,
+   "ended": "time",
+   "seconds": 75.2,
+   "lines": [
+    "BdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+    "BdsDxe: failed to load Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C): Access Denied",
+    "BdsDxe: No bootable option or device was found.",
+    "BdsDxe: Press any key to enter the Boot Manager Menu."
+   ]
+  },
+  "wrong-key": {
+   "how": "both vbmeta signed with a key made for this run, same contents",
+   "prepared": {
+    "info": [
+     "Public key (sha1):        ec527452f2b81387ec03927794ee2a1be1e96f04",
+     "Algorithm:                SHA256_RSA4096",
+     "Rollback Index:           5",
+     "      Hash Algorithm:        sha256",
+     "      Hash Algorithm:        sha256",
+     "      Hash Algorithm:        sha1",
+     "      Hash Algorithm:        sha1",
+     "      Hash Algorithm:        sha1",
+     "      Hash Algorithm:        sha1"
+    ]
+   },
+   "verdict": "refused-by-loader",
+   "kernelAt": null,
+   "pictureAt": null,
+   "ended": "reset",
+   "seconds": 4,
+   "lines": [
+    "BdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+    "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+    "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+    "[3.7225] Boot mode from BCB: Normal",
+    "[3.7342] AVB verification failed with Public key rejected or data not signed. Device is unlocked: false. Color: red. Cannot continue boot.",
+    "Fatal error! panicked at external/gbl+/efi/app/main.rs:183:21:",
+    "called `Result::unwrap()` on an `Err` value: AvbIoError(Io)"
+   ]
+  },
+  "changed-vbmeta": {
+   "how": "one byte of both vbmeta changed",
+   "verdict": "refused-by-loader",
+   "kernelAt": null,
+   "pictureAt": null,
+   "ended": "reset",
+   "seconds": 4,
+   "lines": [
+    "BdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+    "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+    "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+    "[3.7853] Boot mode from BCB: Normal",
+    "external\\gbl++gbl_new_local_repository+avb\\libavb\\avb_slot_verify.c:850: ERROR: vbmeta_a: Error verifying vbmeta image: HASH_MISMATCH",
+    "[3.8000] AVB verification failed with Verification failure. Device is unlocked: false. Color: red. Cannot continue boot.",
+    "Fatal error! panicked at external/gbl+/efi/app/main.rs:183:21:",
+    "called `Result::unwrap()` on an `Err` value: AvbIoError(Io)"
+   ]
+  },
+  "changed-kernel": {
+   "how": "one byte of the kernel changed in both slots",
+   "verdict": "refused-by-loader",
+   "kernelAt": null,
+   "pictureAt": null,
+   "ended": "reset",
+   "seconds": 4.3,
+   "lines": [
+    "BdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+    "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+    "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+    "[3.5953] Boot mode from BCB: Normal",
+    "[3.6597] AVB verification failed with Verification failure. Device is unlocked: false. Color: red. Cannot continue boot.",
+    "Fatal error! panicked at external/gbl+/efi/app/main.rs:183:21:",
+    "called `Result::unwrap()` on an `Err` value: AvbIoError(Io)"
+   ]
+  },
+  "older-image": {
+   "how": "the TPM already accepted rollback index 6; the image has 5",
+   "prepared": {
+    "counters": 1
+   },
+   "verdict": "refused-by-loader",
+   "kernelAt": null,
+   "pictureAt": null,
+   "ended": "reset",
+   "seconds": 2,
+   "lines": [
+    "BdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+    "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+    "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+    "[1.6851] Boot mode from BCB: Normal",
+    "[1.6991] AVB verification failed with Rollback index violation. Device is unlocked: false. Color: red. Cannot continue boot.",
+    "Fatal error! panicked at external/gbl+/efi/app/main.rs:183:21:",
+    "called `Result::unwrap()` on an `Err` value: AvbIoError(Io)"
+   ]
+  },
+  "counter-below-floor": {
+   "how": "the TPM holds index 4, below the floor of 5 the loader was built with",
+   "prepared": {
+    "counters": 1
+   },
+   "verdict": "refused-by-loader",
+   "kernelAt": null,
+   "pictureAt": null,
+   "ended": "reset",
+   "seconds": 7.6,
+   "lines": [
+    "BdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+    "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+    "[6.1537] AWAI_EFI_REFUSED=SLOT_STORAGE",
+    "Fatal error! panicked at external/gbl+/efi/app/main.rs:183:21:",
+    "called `Result::unwrap()` on an `Err` value: UnificationError(Unsupported)"
+   ]
+  },
+  "changed-system": {
+   "how": "the first 32 MiB of system_a overwritten, more than the image's error correction can repair",
+   "verdict": "kernel-only",
+   "kernelAt": 2,
+   "pictureAt": null,
+   "ended": "reset",
+   "seconds": 3.6,
+   "lines": [
+    "BdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+    "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+    "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+    "[1.5734] Boot mode from BCB: Normal",
+    "[1.6293] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+    "[1.6914] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd36018"
+   ]
+  },
+  "system-one-byte": {
+   "how": "one byte of system_a and vendor_a changed; dm-verity may repair it from the parity in the image",
+   "prepared": {
+    "places": [
+     1048576,
+     1484783616
+    ]
+   },
+   "verdict": "android",
+   "kernelAt": 1.8,
+   "pictureAt": 37,
+   "ended": "time",
+   "seconds": 80,
+   "lines": [
+    "BdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+    "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+    "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+    "[1.5385] Boot mode from BCB: Normal",
+    "[1.5972] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+    "[1.6586] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd36018"
+   ]
+  },
+  "reset-request": {
+   "how": "misc asks for recovery with --wipe_data, as Settings writes it",
+   "verdict": "refused-by-loader",
+   "kernelAt": null,
+   "pictureAt": null,
+   "ended": "reset",
+   "seconds": 6.5,
+   "lines": [
+    "BdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+    "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+    "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+    "[5.8010] Boot mode from BCB: Recovery",
+    "[6.0916] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+    "Fatal error! panicked at external/gbl+/efi/app/main.rs:183:21:",
+    "called `Result::unwrap()` on an `Err` value: UnificationError(SecurityViolation)"
+   ],
+   "again": {
+    "verdict": "refused-by-loader",
+    "kernelAt": null,
+    "pictureAt": null,
+    "ended": "reset",
+    "seconds": 7.2,
+    "lines": [
+     "BdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+     "[5.3331] Boot mode from BCB: Recovery",
+     "[5.4501] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+     "Fatal error! panicked at external/gbl+/efi/app/main.rs:183:21:",
+     "called `Result::unwrap()` on an `Err` value: UnificationError(SecurityViolation)"
+    ],
+    "screens": []
+   },
+   "afterClearing": {
+    "verdict": "kernel-only",
+    "kernelAt": 6.6,
+    "pictureAt": null,
+    "ended": "time",
+    "seconds": 60.2,
+    "lines": [
+     "BdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+     "[6.0513] Boot mode from BCB: Normal",
+     "[6.1736] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+     "[6.3424] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd36018"
+    ],
+    "screens": []
+   }
+  }
+ }
+}

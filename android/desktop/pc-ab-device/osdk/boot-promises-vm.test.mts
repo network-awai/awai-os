@@ -27,7 +27,7 @@ test("a logical partition is found through its first extent", () => {
 });
 
 test("counters, reset request, file system and first picture", () => {
-  assert.deepEqual(counterPlaces(Buffer.from("ff000000000000000500000000000000050a", "hex"), 5), [1, 9]);
+  assert.deepEqual(counterPlaces(Buffer.from("000000110000000000000005" + "ff" + "00000008" + "0000000000000005" + "0a", "hex"), 5), [17]);
   const r = resetRequest();
   assert.equal(r.length, 2048);
   assert.equal(r.toString("latin1", 0, 13), "boot-recovery");

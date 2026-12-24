@@ -9,7 +9,7 @@
 // Runs on gad as root: two VMs at most, no network, everything in --work. `result.json` holds what each case showed.
 // A pass here is a pass in a VM. It says nothing about the TPM, the firmware or the disk of a real PC.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { copyFileSync, cpSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
@@ -54,11 +54,11 @@ export function logicalStart(sup: Buffer, name: string): number | null {
   return null;
 }
 
-/** Where the TPM's saved state holds the counter `value` as eight bytes, high byte first. */
+/** Where the TPM's saved state holds an NV index of eight bytes with this value: its length, then the value, high byte first. */
 export function counterPlaces(state: Buffer, value: number): number[] {
-  const want = Buffer.alloc(8), out: number[] = [];
-  want.writeBigUInt64BE(BigInt(value));
-  for (let at = state.indexOf(want); at >= 0; at = state.indexOf(want, at + 1)) out.push(at);
+  const want = Buffer.alloc(12), out: number[] = [];
+  want.writeUInt32BE(8); want.writeBigUInt64BE(BigInt(value), 4);
+  for (let at = state.indexOf(want); at >= 0; at = state.indexOf(want, at + 1)) out.push(at + 4);
   return out;
 }
 
@@ -285,7 +285,7 @@ async function main(argv: string[]): Promise<number> {
   };
   const counter = (m: Machine, from: number, to: number) => {
     const file = join(m.tpm, "tpm2-00.permall"), state = readFileSync(file), places = counterPlaces(state, from);
-    if (places.length === 0) throw new Error(`the TPM holds no counter with ${from}`);
+    if (places.length !== 1) throw new Error(`the TPM holds ${places.length} counters with ${from}`);
     for (const p of places) state.writeBigUInt64BE(BigInt(to), p);
     writeFileSync(file, state); return places.length;
   };
@@ -301,13 +301,18 @@ async function main(argv: string[]): Promise<number> {
     } },
     "changed-vbmeta": { how: "one byte of both vbmeta changed", prepare: (m) => both(m, AT.vbmetaA, AT.vbmetaB, flip(vbmeta, 4096)) },
     "changed-kernel": { how: "one byte of the kernel changed in both slots", prepare: (m) => both(m, AT.bootA, AT.bootB, flip(bootHead, 2 * MIB)) },
-    "changed-system": { how: "first block of system_a and vendor_a changed inside super", prepare: (m) => {
+    "changed-system": { how: "the first 32 MiB of system_a overwritten, more than the image's error correction can repair", prepare: (m) => {
+      const p = logicalStart(superHead, "system_a"); if (p === null) throw new Error("no system_a in super");
+      for (let i = 0; i < 8; i++) writeDisk(m.disk, AT.super * SECTOR + p + i * 4 * MIB, randomBytes(4 * MIB));
+    }, seconds },
+    "system-one-byte": { how: "one byte of system_a and vendor_a changed; dm-verity may repair it from the parity in the image", prepare: (m) => {
       const places = ["system_a", "vendor_a"].map((n) => logicalStart(superHead, n)).filter((x): x is number => x !== null);
       if (places.length === 0) throw new Error("no system_a in super");
-      for (const p of places) { const b = readDisk(m.disk, AT.super + p / SECTOR, 65536); writeDisk(m.disk, AT.super * SECTOR + p, flip(b, 1024 + 5)); }
+      for (const p of places) writeDisk(m.disk, AT.super * SECTOR + p, flip(readDisk(m.disk, AT.super + p / SECTOR, 65536), 1024 + 5));
       return { places };
     }, seconds },
     "older-image": { how: "the TPM already accepted rollback index 6; the image has 5", prepare: (m) => ({ counters: counter(m, 5, 6) }) },
+    "counter-below-floor": { how: "the TPM holds index 4, below the floor of 5 the loader was built with", prepare: (m) => ({ counters: counter(m, 5, 4) }) },
     "changed-loader": { how: "one byte of the loader changed on the ESP, Secure Boot on", prepare: (m) => changeLoader(m, 0xff) },
     "reset-request": { how: "misc asks for recovery with --wipe_data, as Settings writes it", prepare: (m) => writeDisk(m.disk, AT.misc * SECTOR, resetRequest()) },
   };
