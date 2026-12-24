@@ -44,6 +44,7 @@ public final class HomeActivity extends network.awai.platform.HostActivity {
         view.addJavascriptInterface(search, "AwaiSavedSearch");
     }
     @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
+        if (preferences != null && preferences.receive(request, result)) return;
         if (session == null || !session.receive(request, result, data)) super.onActivityResult(request, result, data);
     }
     @Override protected void onPause() {

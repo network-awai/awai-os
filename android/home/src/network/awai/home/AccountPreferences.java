@@ -2,6 +2,8 @@ package network.awai.home;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.KeyguardManager;
+import android.content.Intent;
 import android.os.Build;
 import android.view.View;
 import android.view.WindowManager;
@@ -28,16 +30,19 @@ final class AccountPreferences {
                 "国別のおすすめや案内を選ばずに使います。サービスの利用条件と、安全・法令上の制限は引き続き適用されます。"),
         AGE("Self-declared age group", "年齢区分（自己申告）"),
         UNDER_13("Under 13", "13歳未満"), TEEN("13–17", "13〜17歳"), ADULT("18 and over", "18歳以上"),
-        IMMUTABLE("You can’t change your age group after saving.", "年齢区分は保存すると変更できません。"),
+        LOCK_NEEDED("Changing or removing your age group asks for your screen lock.", "年齢区分の変更と削除では、画面ロックを確認します。"),
+        REMOVE("Remove age group", "年齢区分を削除"), REMOVE_NOW("Remove", "削除"),
+        REMOVE_BODY("This erases the age group and country of this account from this device. Some apps and features are limited until you save your age group again.",
+                "このアカウントの年齢区分と国・地域を、この端末から消します。もう一度保存するまで、一部のアプリや機能が制限されます。"),
         RESTRICTED("Some apps and features are limited until you save your age group.",
                 "年齢区分を保存するまで、一部のアプリや機能が制限されます。"),
         DATA("Storage, correction and deletion", "保存・訂正・削除について"),
         PURPOSE("This device uses your country for display preferences and your self-declared age group for local restrictions. These settings stay on this device for each account.",
                 "国は表示や案内の選好に、自己申告した年齢区分はこの端末の制限に使います。アカウントごとに、この端末内に保存します。"),
-        CORRECTION("Age review covers mistakes, a different primary user, requests from parents or guardians, and reaching a new age group. The review service is pending.",
-                "誤入力、別の利用者の区分、保護者からの申出、年齢到達は訂正・再評価の対象です。受付は準備中です。"),
-        DELETION("Removing an Android user or profile erases its local settings. Individual Awai account deletion is pending.",
-                "Android のユーザーやプロファイルを削除すると、その範囲の端末内設定が消去されます。Awai アカウント単位の削除は準備中です。"),
+        CORRECTION("You can correct your age group here, for example after a mistake or when you reach a new age group. The new choice applies to the Store right away.",
+                "誤入力や年齢到達のときは、この画面で年齢区分を訂正できます。ストアの制限はすぐに切り替わります。"),
+        DELETION("Removing the age group erases it for this account only. Removing an Android user or profile erases its local settings.",
+                "年齢区分を削除すると、このアカウントの分だけが消えます。Android のユーザーやプロファイルを削除すると、その範囲の端末内設定が消去されます。"),
         UNAVAILABLE("Unlock your device and check your account link, then try again.",
                 "ロックを解除し、アカウントの連携を確認してから再試行してください。"),
         SAVE_FAILED("Couldn’t save. Close and reopen account settings to try again.",
@@ -50,9 +55,11 @@ final class AccountPreferences {
         Text(String en, String ja) { this.en = en; this.ja = ja; }
     }
 
+    private static final int CONFIRM = 0x181;
     private final Activity activity;
     private final Locale locale;
     private boolean active;
+    private java.util.function.Consumer<Boolean> confirming;
 
     AccountPreferences(Activity activity) {
         this.activity = activity;
@@ -91,6 +98,31 @@ final class AccountPreferences {
         }, "awai-account-preferences").start();
     }
 
+    /** Asks for the screen lock now; an unlocked device alone is not enough. */
+    private void confirmLock(java.util.function.Consumer<Boolean> answer) {
+        KeyguardManager keyguard = activity.getSystemService(KeyguardManager.class);
+        Intent ask = keyguard == null ? null : keyguard.createConfirmDeviceCredentialIntent(t(Text.TITLE), t(Text.LOCK_NEEDED));
+        if (ask == null) {
+            answer.accept(false);
+            return;
+        }
+        confirming = answer;
+        try {
+            activity.startActivityForResult(ask, CONFIRM);
+        } catch (RuntimeException unavailable) {
+            confirming = null;
+            answer.accept(false);
+        }
+    }
+
+    boolean receive(int request, int result) {
+        if (request != CONFIRM) return false;
+        java.util.function.Consumer<Boolean> answer = confirming;
+        confirming = null;
+        if (answer != null) answer.accept(result == Activity.RESULT_OK);
+        return true;
+    }
+
     private boolean gone() { return activity.isFinishing() || activity.isDestroyed(); }
     private int dp(int n) { return Math.round(n * activity.getResources().getDisplayMetrics().density); }
 
@@ -122,22 +154,23 @@ final class AccountPreferences {
         TextView conditions = line(content, t(Text.CONDITIONS));
         line(content, t(Text.AGE));
         RadioGroup ages = new RadioGroup(activity);
-        if (profile.age == null) {
-            for (AccountProfile.Age age : AccountProfile.Age.values()) {
-                RadioButton choice = new RadioButton(activity);
-                choice.setId(View.generateViewId());
-                choice.setTag(age);
-                choice.setText(ageLabel(age));
-                choice.setMinHeight(dp(48));
-                ages.addView(choice);
-            }
-            content.addView(ages, new LinearLayout.LayoutParams(-1, -2));
-            if (setupComplete == null) line(content, t(Text.RESTRICTED));
-            line(content, t(Text.IMMUTABLE));
-        } else {
-            line(content, ageLabel(profile.age));
-            line(content, t(Text.IMMUTABLE));
+        for (AccountProfile.Age age : AccountProfile.Age.values()) {
+            RadioButton choice = new RadioButton(activity);
+            choice.setId(View.generateViewId());
+            choice.setTag(age);
+            choice.setText(ageLabel(age));
+            choice.setMinHeight(dp(48));
+            ages.addView(choice);
+            if (age == profile.age) ages.check(choice.getId());
         }
+        content.addView(ages, new LinearLayout.LayoutParams(-1, -2));
+        if (profile.age == null && setupComplete == null) line(content, t(Text.RESTRICTED));
+        line(content, t(Text.LOCK_NEEDED));
+        Button remove = new Button(activity, null, android.R.attr.borderlessButtonStyle);
+        remove.setAllCaps(false);
+        remove.setMinHeight(dp(48));
+        remove.setText(t(Text.REMOVE));
+        if (profile.age != null) content.addView(remove, new LinearLayout.LayoutParams(-1, -2));
         Button data = new Button(activity, null, android.R.attr.borderlessButtonStyle);
         data.setAllCaps(false);
         data.setMinHeight(dp(48));
@@ -158,7 +191,7 @@ final class AccountPreferences {
         Runnable update = () -> {
             country.setText(selected[0] == null ? t(Text.CHOOSE) : countryLabel(selected[0]));
             conditions.setVisibility(AccountProfile.EARTH.equals(selected[0]) ? View.VISIBLE : View.GONE);
-            save.setEnabled(selected[0] != null && (profile.age != null || ages.getCheckedRadioButtonId() != -1));
+            save.setEnabled(selected[0] != null && ages.getCheckedRadioButtonId() != -1);
         };
         update.run();
         country.setOnClickListener(v -> chooseCountry(selected[0], choice -> {
@@ -166,23 +199,22 @@ final class AccountPreferences {
             update.run();
         }));
         ages.setOnCheckedChangeListener((group, id) -> update.run());
-        save.setOnClickListener(v -> {
-            View choice = ages.findViewById(ages.getCheckedRadioButtonId());
-            AccountProfile.Age declaration = choice == null ? null : (AccountProfile.Age) choice.getTag();
-            dialog.setCancelable(false);
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
-            save.setEnabled(false);
-            country.setEnabled(false);
-            data.setEnabled(false);
-            for (int index = 0; index < ages.getChildCount(); index++) ages.getChildAt(index).setEnabled(false);
+        java.util.function.Consumer<Boolean> enable = on -> {
+            dialog.setCancelable(on);
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(on);
+            country.setEnabled(on);
+            data.setEnabled(on);
+            remove.setEnabled(on);
+            for (int index = 0; index < ages.getChildCount(); index++) ages.getChildAt(index).setEnabled(on);
+            if (on) update.run(); else save.setEnabled(false);
+        };
+        java.util.function.Consumer<Change> commit = change -> {
             status.setText(t(Text.SAVING));
             status.setVisibility(View.VISIBLE);
-            String destination = selected[0];
             new Thread(() -> {
                 boolean saved = false;
                 try {
-                    saved = Objects.equals(key, HostAccountProvider.profileKey(activity)) &&
-                            AccountProfile.save(activity, key, declaration, destination);
+                    saved = Objects.equals(key, HostAccountProvider.profileKey(activity)) && change.apply();
                 } catch (Exception unavailable) { /* Present the fixed refusal below. */ }
                 boolean committed = saved;
                 activity.runOnUiThread(() -> {
@@ -191,15 +223,35 @@ final class AccountPreferences {
                         dialog.dismiss();
                         if (setupComplete != null) setupComplete.run();
                     } else {
+                        // Reopening reads the record again; nothing is retried on an old view of it.
                         status.setText(t(Text.SAVE_FAILED));
-                        status.setVisibility(View.VISIBLE);
                         dialog.setCancelable(true);
                         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);
                     }
                 });
             }, "awai-save-account-preferences").start();
+        };
+        java.util.function.Consumer<Change> confirmed = change -> confirmLock(ok -> {
+            if (gone() || !dialog.isShowing()) return;
+            if (ok) commit.accept(change); else enable.accept(true);
         });
+        save.setOnClickListener(v -> {
+            AccountProfile.Age age = (AccountProfile.Age) ages.findViewById(ages.getCheckedRadioButtonId()).getTag();
+            String destination = selected[0];
+            enable.accept(false);
+            if (profile.age == null) commit.accept(() -> AccountProfile.save(activity, key, age, destination));
+            else if (profile.age == age) commit.accept(() -> AccountProfile.save(activity, key, null, destination));
+            else confirmed.accept(() -> AccountProfile.correct(activity, key, profile.age, age, destination));
+        });
+        remove.setOnClickListener(v -> showPrivate(new AlertDialog.Builder(activity).setTitle(t(Text.REMOVE))
+                .setMessage(t(Text.REMOVE_BODY)).setNegativeButton(t(Text.CANCEL), null)
+                .setPositiveButton(t(Text.REMOVE_NOW), (d, w) -> {
+                    enable.accept(false);
+                    confirmed.accept(() -> AccountProfile.remove(activity, key, profile.age));
+                }).create()));
     }
+
+    private interface Change { boolean apply() throws Exception; }
 
     private void chooseCountry(String selected, java.util.function.Consumer<String> picked) {
         Collator collation = Collator.getInstance(locale);

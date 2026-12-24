@@ -39,10 +39,11 @@ public final class AccountProfileInstrumentation extends Instrumentation {
         Bundle result = new Bundle();
         try {
             check("1".equals(options.getString("disposable")) &&
-                    android.os.Build.HARDWARE.contains("ranchu"), "disposable Android SDK guest");
+                    (android.os.Build.HARDWARE.contains("ranchu") || android.os.Build.HARDWARE.contains("cutf")), "disposable Android guest");
             String phase = options.getString("phase", "create");
             switch (phase) {
                 case "create": create(); break;
+                case "corrected": corrected(); break;
                 case "reopened": reopened(); break;
                 case "isolated": isolated(); break;
                 case "locked": locked(); break;
@@ -88,6 +89,29 @@ public final class AccountProfileInstrumentation extends Instrumentation {
                 "wrong package refused even with Home signature");
         check(context.getContentResolver().call(uri, "save-age", "network.itonami.yotei", target) == null,
                 "no mutation IPC");
+    }
+
+    /** The Store's decision follows a correction and a removal at once; other accounts keep theirs. */
+    private void corrected() throws Exception {
+        long now = System.currentTimeMillis();
+        Rule adultOnly = new Rule(Age.ADULT, 0);
+        String account = key("fix");
+        String other = key("other");
+        check(AccountProfile.save(context, account, Age.ADULT, "JP") && AccountProfile.save(context, other, Age.ADULT, "FR"), "two accounts");
+        decision(AccountProfile.load(context, account), adultOnly, null, null, now, Decision.ALLOW);
+        check(AccountProfile.correct(context, account, Age.ADULT, Age.TEEN, "JP"), "corrected to 13-17");
+        decision(AccountProfile.load(context, account), adultOnly, null, null, now, Decision.AGE_RESTRICTED);
+        check(!AccountProfile.correct(context, account, Age.ADULT, Age.UNDER_13, "JP"), "correction of an old view refused");
+        check(!AccountProfile.correct(context, account, Age.TEEN, Age.ADULT, "ZZ"), "invalid country refused");
+        check(!AccountProfile.remove(context, account, Age.ADULT), "removal from an old view refused");
+        check(AccountProfile.load(context, account).age == Age.TEEN, "refusals change nothing");
+        check(AccountProfile.remove(context, account, Age.TEEN), "removed");
+        decision(AccountProfile.load(context, account), adultOnly, null, null, now, Decision.ACCOUNT_REQUIRED);
+        check(AccountProfile.load(context, account).country == null, "country removed too");
+        check(!AccountProfile.remove(context, account, Age.TEEN) && !AccountProfile.correct(context, account, Age.TEEN, Age.ADULT, "JP"), "nothing left to change");
+        check(AccountProfile.load(context, other).age == Age.ADULT && "FR".equals(AccountProfile.load(context, other).country), "other account untouched");
+        check(AccountProfile.save(context, account, Age.TEEN, "JP"), "declared again");
+        check(AccountProfile.remove(context, account, Age.TEEN) && AccountProfile.remove(context, other, Age.ADULT), "clean up");
     }
 
     private void profiles() throws Exception {

@@ -18,6 +18,7 @@ import network.awai.systembars.SystemBars;
  *  AWAI-4072: PC desktop shows Awai original on home + lock and exposes screensaver. */
 public final class AppearanceActivity extends Activity {
     private WallpaperApply wallpaper;
+    private AccountPreferences account;
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
     private String str(String key){return Strings.get(this, key);}
     // AWAI-4358 D28: Awai palette (build.py writes awai_* colours for light and dark) instead of the default grey widgets.
@@ -63,7 +64,7 @@ public final class AppearanceActivity extends Activity {
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(24),dp(16),dp(24),dp(24));scroll.addView(page);frame.addView(scroll,new FrameLayout.LayoutParams(-1,-1));setContentView(frame);
         action(page,str("home_appearance_back"),Kind.TEXT,v->finish());
         text(page,str("home_appearance_title"),28);text(page,str("home_appearance_tagline"),16);
-        AccountPreferences account = new AccountPreferences(this);
+        account = new AccountPreferences(this);
         action(page, AccountPreferences.title(this), Kind.TONAL, v -> account.open(null));
         ImageView image=new ImageView(this);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         try(InputStream in=getAssets().open("assets/awai-original-source-wallpaper.png")){image.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}
@@ -98,6 +99,7 @@ public final class AppearanceActivity extends Activity {
         action(page,str("home_appearance_screen_lock"),Kind.TONAL,v->settings(new Intent(Settings.ACTION_SECURITY_SETTINGS)));
         action(page,str("home_appearance_android_settings"),Kind.TONAL,v->settings(new Intent(Settings.ACTION_SETTINGS)));
     }
+    @Override protected void onActivityResult(int request,int result,Intent data){if(!account.receive(request,result))super.onActivityResult(request,result,data);}
     @Override public Object onRetainNonConfigurationInstance(){return wallpaper;}
     @Override protected void onDestroy(){wallpaper.detach();super.onDestroy();}
     @Override public void onConfigurationChanged(Configuration next){

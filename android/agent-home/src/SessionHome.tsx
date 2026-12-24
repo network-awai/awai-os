@@ -7,6 +7,7 @@ import {startReview, finishReview, type Review} from "./agenda.ts";
 import {changeSource, describeEvent} from "./changes.ts";
 import {bindPlanner,type PlannerState} from "./planner.ts";
 import {InferenceStatus} from "./InferenceStatus.tsx";
+import {HomeStatus} from "./HomeStatus.tsx";
 import {readModelState, type Route, type ModelState, inspect, canRequest, routeRow, describeResult} from "./inference.ts";
 import {chooseMaterial,type Material} from "./topic-material.ts";
 import {composerRequest, startTopic, topicBundle, trackTopic, type Topic} from "./topic.ts";
@@ -1226,6 +1227,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         <label>
           <input
             type="checkbox"
+            aria-label={msg("nav.watch")} // WebView leaves a name out that comes from a wrapping label
             checked={s.watching}
             onChange={() => {
               s.watching = !s.watching;
@@ -1290,6 +1292,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       store={actions.openStore} settings={actions.openSettings}
                       model={model ? ()=>send(msg("request.openApp",{app:"Murakumo"}),model) : undefined}/>
                   </OsdkProvider>}
+                  <HomeStatus />
                   {query.error || tools.error ? (
                     <p role="alert">
                       {msg("thread.appsFailed")}<button onClick={() => go("apps")}>{msg("thread.toApps")}</button>

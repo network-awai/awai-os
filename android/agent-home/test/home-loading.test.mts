@@ -49,3 +49,9 @@ test("the host's PC hint picks the layout before the device loads", () => {
 test("the styles define the visually hidden status and the placeholders", () => {
   for (const cls of [".ah-sr", ".ah-skel", ".ah-skel-agent", ".ah-skel-agenda"]) assert.ok(css.includes(cls), cls);
 });
+
+test("AWAI-168: every checkbox says its name to a screen reader", () => {
+  const boxes = [...session.matchAll(/<input\s[^]*?\/>/g)].map(m => m[0]).filter(tag => tag.includes('type="checkbox"'));
+  assert.ok(boxes.length > 0);
+  for (const box of boxes) assert.match(box, /aria-label=/);
+});

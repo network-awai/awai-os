@@ -38,3 +38,18 @@ test("Home packaging and recording checks ignore a parent workspace's TypeScript
   assert.doesNotMatch(changed.toString(),/outside/);
   assert.deepEqual(Buffer.from(await expectedHomeScript()),changed);
 });
+
+test("Home answers the Store's age question: the provider the Store asks is in the manifest, for signed callers only (AWAI-181)",()=>{
+  const xml=execFileSync("python3",["-c",[
+    "import importlib.util, pathlib",
+    "spec=importlib.util.spec_from_file_location('build', pathlib.Path('android/build.py'))",
+    "b=importlib.util.module_from_spec(spec); spec.loader.exec_module(b)",
+    "print(b.manifest('network.awai.home','network.awai.home.HomeActivity',1,'home'))",
+  ].join("\n")],{cwd:fileURLToPath(new URL("../../..",import.meta.url)),encoding:"utf8"});
+  const gate=readFileSync(new URL("../../shared/src/network/awai/platform/AccountGate.java",import.meta.url),"utf8");
+  const authority=/AUTHORITY = "([^"]+)"/.exec(gate)![1];
+  const provider=xml.match(/<provider [^>]*AccountEligibilityProvider[^>]*>/)?.[0] ?? "";
+  assert.ok(provider.includes(`android:authorities="${authority}"`),provider);
+  assert.match(provider,/android:permission="network\.awai\.permission\.ACCOUNT_ELIGIBILITY"/);
+  assert.match(xml,/<permission android:name="network\.awai\.permission\.ACCOUNT_ELIGIBILITY" android:protectionLevel="signature"\/>/);
+});
