@@ -3,10 +3,12 @@
 import {readFileSync, realpathSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 
-const MAX_PIN_APPS = 64;
-const MAX_PIN_BYTES = 32768;
-const MAX_CATALOG_BYTES = 131072;
-const MAX_APK_BYTES = 64 * 1024 * 1024;
+// AWAI-4156: one source for the limits.
+const LIMITS = JSON.parse(readFileSync(new URL('./store-limits.json', import.meta.url), 'utf8'));
+const MAX_PIN_APPS: number = LIMITS.maxPinnedApps;
+const MAX_PIN_BYTES: number = LIMITS.maxPinsBytes;
+const MAX_CATALOG_BYTES: number = LIMITS.maxCatalogBytes;
+const MAX_APK_BYTES: number = LIMITS.maxApkBytes;
 const INT64_MIN = -(1n << 63n);
 const INT64_MAX = (1n << 63n) - 1n;
 const DISTRIBUTION_PREFIX = 'https://raw.githubusercontent.com/network-awai/awai-os/';

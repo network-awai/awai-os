@@ -49,7 +49,11 @@ def main():
     if True:
         checked = subprocess.run([sys.executable, ROOT / 'android/key-list.py', 'verify', '--dir', a.key_list], capture_output=True, text=True)
         if checked.returncode != 0: sys.exit(checked.stderr.strip() or 'key list refused')
-        listed = json.loads(checked.stdout)['pointerKeys']
+        key_list = json.loads(checked.stdout)
+        listed = key_list['pointerKeys']
+        # AWAI-3776: a pointer is signed at least every 30 days, so this is where an ending key list is noticed.
+        days = (key_list['expiresAt'] - int(time.time())) // 86400
+        if days < 45: print(f'warning: the key list ends in {days} days; sign the next one (store/keys/OPERATIONS.md)', file=sys.stderr)
     if a.out.exists():
         current = json.loads(json.loads(a.out.read_text())['raw'])['sequence']
         if a.sequence <= current: sys.exit(f'sequence must be above the published {current}')

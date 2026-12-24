@@ -2,6 +2,8 @@
 
 No private key belongs in this directory or anywhere in this repository.
 
+How to issue, replace and withdraw keys, and what happens before a list ends: [OPERATIONS.md](OPERATIONS.md).
+
 ## Key list root (AWAI-3775)
 
 `store-root.der` is the public key (X.509 SubjectPublicKeyInfo, DER) of the **development** root that signs the

@@ -37,6 +37,11 @@
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {
+          "id": "save-contract",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci save-contract"
+        },
+        {
           "id": "osdk-coverage",
           "parallel": true,
           "run": "node --test osdk-coverage.test.mts run-guard.test.mts gates.test.mts host-ops.test.mts && node maturity.mts osdk-coverage --check osdk-coverage-baseline.json",
@@ -63,6 +68,16 @@
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci kiken-saito-delta"
         },
         {
+          "id": "store-limits",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci store-limits"
+        },
+        {
+          "id": "horei",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci horei"
+        },
+        {
           "id": "kiken-saito-device-preflight",
           "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci kiken-saito-device-preflight"
@@ -86,6 +101,11 @@
           "id": "otehon-yotei-fast",
           "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci otehon-yotei-fast"
+        },
+        {
+          "id": "store-site",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci store-site"
         },
         {
           "id": "bengoshi",

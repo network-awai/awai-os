@@ -60,14 +60,16 @@ function siteChecks(manifest, manifestBytes, localFiles) {
       throw new Error(`local production file differs from manifest: ${file}`);
     }
   }
-  const files = [
-    {target: '/site-manifest.json', sha256: digest(manifestBytes), bytes: manifestBytes.length,
-      mediaType: 'application/json'},
-    {target: '/style.css', sha256: manifest.files['style.css'], bytes: localFiles['style.css'].length,
-      mediaType: 'text/css'},
-    {target: '/logo.png', sha256: manifest.files['logo.png'], bytes: localFiles['logo.png'].length,
-      mediaType: 'image/png'},
-  ];
+  return storeChecks({
+    'site-manifest.json': {sha256: digest(manifestBytes), bytes: manifestBytes.length},
+    ...Object.fromEntries(FILES.map(file => [file, {sha256: manifest.files[file], bytes: localFiles[file].length}])),
+  });
+}
+
+// Every Store response that must equal a fixed file: `expected` maps a file name to its SHA-256 and byte length.
+export function storeChecks(expected) {
+  const files = [['site-manifest.json', 'application/json'], ['style.css', 'text/css'], ['logo.png', 'image/png']]
+    .map(([file, mediaType]) => ({target: '/' + file, ...expected[file], mediaType}));
   const profiles = [
     {profile: 'default-accept', accept: '*/*'},
     {profile: 'no-accept'},
@@ -78,7 +80,7 @@ function siteChecks(manifest, manifestBytes, localFiles) {
     ['identity', 'gzip'].map(encoding => ({...profile, encoding})));
   variants.push({profile: 'chrome-navigation', accept: CHROME_ACCEPT, encoding: CHROME_ENCODINGS});
   const html = ['/', '/index.html'].flatMap(target => variants.map(variant => ({
-    target, sha256: manifest.files['index.html'], bytes: localFiles['index.html'].length,
+    target, ...expected['index.html'],
     mediaType: 'text/html', ...variant,
   })));
   return [
@@ -192,6 +194,14 @@ export async function verifyPublication(manifestBytes, {downloadsOnly = false, l
   const downloads = downloadChecks(manifest);
   const checks = downloadsOnly ? downloads : [...siteChecks(manifest, manifestBytes, localFiles), ...downloads];
   const startedAt = new Date().toISOString();
+  const results = await readbackAll(checks, open);
+  return {schema: 'awai.store-publication-readback.v1', ok: results.every(result => result.ok),
+    mode: downloadsOnly ? 'downloads' : 'published', sourceRevision: manifest.sourceRevision,
+    pointerSequence: manifest.pointerSequence, catalogRevision: manifest.catalogRevision,
+    manifestSha256: digest(manifestBytes), startedAt, finishedAt: new Date().toISOString(), results};
+}
+
+export async function readbackAll(checks, open = request) {
   const results = [];
   const revalidations = [];
   for (const check of checks) {
@@ -220,10 +230,7 @@ export async function verifyPublication(manifestBytes, {downloadsOnly = false, l
       result.reason = 'cache-revalidation';
     }
   }
-  return {schema: 'awai.store-publication-readback.v1', ok: results.every(result => result.ok),
-    mode: downloadsOnly ? 'downloads' : 'published', sourceRevision: manifest.sourceRevision,
-    pointerSequence: manifest.pointerSequence, catalogRevision: manifest.catalogRevision,
-    manifestSha256: digest(manifestBytes), startedAt, finishedAt: new Date().toISOString(), results};
+  return results;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
