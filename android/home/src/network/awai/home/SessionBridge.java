@@ -9,6 +9,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.ResultReceiver;
 import android.os.SystemClock;
+import network.awai.platform.AccountGate;
+import network.awai.platform.LaunchRule;
 import network.awai.platform.SessionLaunch;
 import network.awai.platform.SessionPublishers;
 import network.awai.platform.StoreSequence;
@@ -26,7 +28,7 @@ import org.json.JSONObject;
 public final class SessionBridge {
     private static final String ITONAMI=ManimaniRoute.APP;
     private static final int TURN=4534, OPEN=4535, SAVE=4536;
-    private final Activity owner;
+    private final HomeActivity owner;
     private final WebView view;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private String pending, bytes, handoff;
@@ -35,7 +37,7 @@ public final class SessionBridge {
     private final PlannerHandoff planner=new PlannerHandoff();
     private AlertDialog review;
     private static final String ORIGIN="https://appassets.androidplatform.net";
-    SessionBridge(Activity owner,WebView view) { this.owner=owner; this.view=view; }
+    SessionBridge(HomeActivity owner,WebView view) { this.owner=owner; this.view=view; }
 
     private ManimaniRoute inspectRoute() {
         ManimaniRoute route=ManimaniRoute.inspect(owner);
@@ -85,6 +87,11 @@ public final class SessionBridge {
                     + JSONObject.quote(pkg) + "," + JSONObject.quote(state) + ")", null);
             };
             if (pending != null) { reply.accept("blocked"); return; }
+            LaunchRule.Outcome why = AccountGate.launch(owner, pkg);
+            if (why != LaunchRule.Outcome.OPEN) {
+                owner.explainClosedApp(pkg, why, () -> launch(id, pkg, requireScreenReceipt), () -> reply.accept("blocked"));
+                return;
+            }
             SessionLaunch.start(owner, view, pkg, reply, requireScreenReceipt,
                 (channel, sequences) -> offerStoreReview(id, pkg, channel, sequences));
         });

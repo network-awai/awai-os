@@ -295,7 +295,8 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
                  '<activity android:name="network.awai.home.AppearanceActivity" android:exported="false" android:label="@string/home_appearance_title"/>'
                  '<activity android:name="network.awai.home.AccountBrokerActivity" android:exported="true" android:excludeFromRecents="true" android:label="@string/home_account_title"/>'
                  '<provider android:name="network.awai.home.HostAccountProvider" android:authorities="network.awai.home.account" android:exported="true" android:permission="network.awai.permission.HOST_ACCOUNT"/>'
-                 '<provider android:name="network.awai.home.AccountEligibilityProvider" android:authorities="network.awai.home.eligibility" android:exported="true" android:permission="network.awai.permission.ACCOUNT_ELIGIBILITY"/>')
+                 '<provider android:name="network.awai.home.AccountEligibilityProvider" android:authorities="network.awai.home.eligibility" android:exported="true" android:permission="network.awai.permission.ACCOUNT_ELIGIBILITY"/>'
+                 '<provider android:name="network.awai.home.LaunchRuleProvider" android:authorities="network.awai.home.launch" android:exported="true" android:permission="android.permission.MANAGE_ACTIVITY_TASKS"/>')
         # AWAI-4094: the platform has no default-HOME config (roles.xml gives HOME no
         # defaultHolders), so RoleControllerServiceImpl falls back to the unique
         # highest-priority HOME filter (HomeRoleBehavior.getFallbackHolderAsUser), and

@@ -21,4 +21,13 @@
     <string name="home_account_share">%1$s のスナップショット共有票に署名しますか？\n\n宛先 %2$s</string>
     <string name="home_account_cancel">キャンセル</string>
     <string name="home_account_approve">承認</string>
+    <string name="home_closed_title">「%1$s」はまだ開けません</string>
+    <string name="home_closed_declare">開くには、アカウント設定で年齢区分を設定してください。</string>
+    <string name="home_closed_not_reviewed">このアプリは、設定した年齢区分での確認がまだ済んでいません。</string>
+    <string name="home_closed_too_young">このアプリは、設定した年齢区分より上の方向けです。</string>
+    <string name="home_closed_store">ストアから入れたアプリは、年齢区分の確認が済むまで開けません。</string>
+    <string name="home_closed_settings">アカウント設定</string>
+    <string name="home_closed_close">閉じる</string>
+    <string name="home_closed_link">開くには、アカウントを連携して年齢区分を設定してください。</string>
+    <string name="home_closed_link_step">アカウントを連携</string>
 </resources>

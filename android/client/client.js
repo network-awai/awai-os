@@ -540,6 +540,8 @@ window.awaiRefresh=()=>{const focused=document.activeElement;try{render();if(nat
   if(focused&&focused!==document.body&&focused.isConnected&&document.activeElement!==focused)focused.focus({preventScroll:true});
   // AWAI-4358 D20: render() replaces the search box (rotation, resume); put focus and the caret back in the new one.
   else if(focused instanceof HTMLInputElement&&focused.type==='search'&&!focused.isConnected){const s=root.querySelector('input[type=search]');if(s){s.focus({preventScroll:true});const n=s.value.length;s.setSelectionRange(Math.min(focused.selectionStart??n,n),Math.min(focused.selectionEnd??n,n));}}};
+// AWAI-181: an app that needs an age group leads a person without an account to the account step of the setup.
+window.awaiLinkAccount=()=>{if(mode!=='home'||!setup.canLinkAccount())return false;setup.openAccountLink();return true;};
 window.awaiGoHome=()=>{window.awaiSessionHome?.();navigate('home');};
 // AWAI-4358 D67: system Back on Torihiki's Chart or Account tab closed the app; it returns to the start tab (Trade)
 // first, as Android's navigation principles ask for top-level destinations.

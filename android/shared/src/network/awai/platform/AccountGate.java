@@ -1,6 +1,7 @@
 package network.awai.platform;
 
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
@@ -48,21 +49,44 @@ public final class AccountGate {
                 request(context, TORIHIKI, Action.USE, 0, null) == Decision.ALLOW;
     }
 
+    /** Who may open what (AWAI-181). Home sets the source; anything else stays unknown and opens nothing. */
+    public interface DeclaredAge { LaunchRule.Declared now(Context context); }
+    private static volatile DeclaredAge declaredAge = context -> LaunchRule.Declared.UNREADABLE;
+    public static void useDeclaredAge(DeclaredAge source) { declaredAge = source; }
+
     public static boolean canLaunch(Context context, String id) {
-        if (YOTEI.equals(id)) {
-            try {
-                PackageInfo installed = context.getPackageManager().getPackageInfo(id,
-                        PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_PERMISSIONS);
-                return isOfflineCalendar(installed) && matchesApprovedCalendar(context, installed);
-            } catch (Exception unavailable) {
-                return false;
-            }
-        }
+        return launch(context, id) == LaunchRule.Outcome.OPEN;
+    }
+
+    public static LaunchRule.Outcome launch(Context context, String id) {
+        if (YOTEI.equals(id) && isApprovedCalendar(context)) return LaunchRule.Outcome.OPEN;
+        boolean listed;
         try {
             Catalog.assetFor(id);
-            return false;
+            listed = true;
         } catch (SecurityException outsideStore) {
-            return true;
+            listed = YOTEI.equals(id);
+        }
+        // No class is approved yet (android/home/reviewed-age-classes.json, AWAI-4261), so none is passed.
+        return LaunchRule.decide(listed, inSystemImage(context, id), null, declaredAge.now(context));
+    }
+
+    private static boolean isApprovedCalendar(Context context) {
+        try {
+            PackageInfo installed = context.getPackageManager().getPackageInfo(YOTEI,
+                    PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_PERMISSIONS);
+            return isOfflineCalendar(installed) && matchesApprovedCalendar(context, installed);
+        } catch (Exception unavailable) {
+            return false;
+        }
+    }
+
+    /** Android sets the flag from the read-only image and keeps the image's signer for every update of such an app. */
+    private static boolean inSystemImage(Context context, String id) {
+        try {
+            return (context.getPackageManager().getApplicationInfo(id, 0).flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+        } catch (PackageManager.NameNotFoundException missing) {
+            return false;
         }
     }
 

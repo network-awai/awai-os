@@ -1,0 +1,39 @@
+package network.awai.platform;
+
+import network.awai.platform.LaunchRule.Declared;
+import network.awai.platform.LaunchRule.Outcome;
+
+/** AWAI-181: the three age groups, "not declared" and "unreadable", for each kind of app. */
+public final class LaunchRuleCases {
+    private static int failed;
+
+    private static void same(String what, Object expected, Object actual) {
+        if (expected != actual) { failed++; System.out.println(what + ": expected " + expected + ", got " + actual); }
+    }
+
+    /** The rule before AWAI-181: every app of Awai's own list stayed closed, for everybody. */
+    private static boolean before(boolean listed) { return !listed; }
+
+    public static void main(String[] none) {
+        for (Declared who : Declared.values()) {
+            boolean known = who != Declared.NONE && who != Declared.UNREADABLE;
+            Outcome unreviewed = who == Declared.ADULT ? Outcome.OPEN : known ? Outcome.NOT_REVIEWED : Outcome.DECLARE_AGE;
+            same("system app, " + who, unreviewed, LaunchRule.decide(true, true, null, who));
+            same("Store app, " + who, Outcome.STORE_APP, LaunchRule.decide(true, false, null, who));
+            same("Store app with a class, " + who, Outcome.STORE_APP, LaunchRule.decide(true, false, 0, who));
+            same("Android app outside the list, " + who, Outcome.OPEN, LaunchRule.decide(false, true, null, who));
+            same("system app for all ages, " + who, Outcome.OPEN, LaunchRule.decide(true, true, 0, who));
+        }
+        same("13 and over, under 13", Outcome.TOO_YOUNG, LaunchRule.decide(true, true, 13, Declared.UNDER_13));
+        same("13 and over, 13 to 17", Outcome.OPEN, LaunchRule.decide(true, true, 13, Declared.TEEN));
+        same("18 and over, 13 to 17", Outcome.TOO_YOUNG, LaunchRule.decide(true, true, 18, Declared.TEEN));
+        same("18 and over, not declared", Outcome.DECLARE_AGE, LaunchRule.decide(true, true, 18, Declared.NONE));
+        same("18 and over, unreadable", Outcome.DECLARE_AGE, LaunchRule.decide(true, true, 18, Declared.UNREADABLE));
+        same("no answer at all", Outcome.DECLARE_AGE, LaunchRule.decide(true, true, 13, null));
+        // Control: the old rule kept an adult out of an app of the system image.
+        if (before(true) || LaunchRule.decide(true, true, null, Declared.ADULT) != Outcome.OPEN) {
+            failed++; System.out.println("control: the old rule and the new one agree about an adult");
+        }
+        System.out.println(failed == 0 ? "OK" : failed + " failed");
+    }
+}
