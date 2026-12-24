@@ -2380,6 +2380,172 @@ export const CUTTLEFISH_PREOTA_RC_QA_STEP = CF_QA_HEAD + String.raw`    apks = h
     out = {"ok": True, "checks": checks, "steps": steps}
 ` + CF_QA_TAIL;
 
+/**
+ * cuttlefish-store-yotei-qa (as gad, cvd groups; AWAI-4685): disposable rootable AOSP 17 Cuttlefish check for
+ * (1) rebuilt network.awai.yotei (AwaiShellPlugin JSONObject.NULL fix, zero startup error banner) and
+ * (2) Store v18 (RC 147, expires 2026-12-27) vs Store v19 (testkey-resigned disposable copy of unsigned v19)
+ * across guest clock advances past each bundled catalog's expiresAt (AWAI-4412 recovery button verification).
+ * Always restores guest clock / auto_time and removes its /dev/shm runtime.
+ */
+export const CUTTLEFISH_STORE_YOTEI_QA_STEP = CF_QA_HEAD + String.raw`    yotei = host_path(a["yoteiApk"], "yoteiApk")
+    store_v18 = host_path(a["storeRc147Apk"], "storeRc147Apk")
+    store_v19_unsigned = host_path(a["storeV19UnsignedApk"], "storeV19UnsignedApk")
+    keys = host_path(a["testKeyDir"], "testKeyDir")
+    signer = host_path(a["apksigner"], "apksigner")
+    if sha256_file(yotei) != a["yoteiSha256"]:
+        raise ValueError("yoteiApk digest mismatch")
+    if sha256_file(store_v18) != a["storeRc147Sha256"]:
+        raise ValueError("storeRc147Apk digest mismatch")
+    if sha256_file(store_v19_unsigned) != a["storeV19UnsignedSha256"]:
+        raise ValueError("storeV19UnsignedApk digest mismatch")
+    burauza = None
+    if a.get("burauzaApk"):
+        burauza = host_path(a["burauzaApk"], "burauzaApk")
+        if sha256_file(burauza) != a["burauzaSha256"]:
+            raise ValueError("burauzaApk digest mismatch")
+    sh("svc power stayon true")
+    sh("settings put system screen_off_timeout 1800000")
+    uid = sh("id -u").strip()
+    if uid != "0":
+        adb("root", timeout=60); time.sleep(0 if allow_any else 4); boot_wait(60)
+        uid = sh("id -u").strip()
+    checks["rootUid"] = uid
+    if not allow_any and uid != "0":
+        raise RuntimeError("expected root uid 0 for Store clock-expiry QA, got %s" % uid)
+    def install(path):
+        rc, out_i = adb("install", "-r", "-t", "-g", path, timeout=300)
+        return {"rc": rc, "out": out_i.strip()[:400]}
+    def set_clock(mmddhhmmyyyy, min_epoch):
+        sh("settings put global auto_time 0")
+        sh("cmd time_detector set_auto_detection_enabled false")
+        sh("date -u " + mmddhhmmyyyy)
+        ep_s = sh("date +%s").strip()
+        ep = int(ep_s) if ep_s.isdigit() else 0
+        if ep < min_epoch:
+            sh("toybox date -u " + mmddhhmmyyyy)
+            ep_s = sh("date +%s").strip()
+            ep = int(ep_s) if ep_s.isdigit() else 0
+        if ep < min_epoch:
+            sh("cmd time_detector suggest_manual_time --unix_epoch_time_millis %d" % (min_epoch * 1000))
+            ep_s = sh("date +%s").strip()
+            ep = int(ep_s) if ep_s.isdigit() else 0
+        return (ep >= min_epoch, ep)
+    orig_epoch_s = sh("date +%s").strip()
+    orig_epoch = int(orig_epoch_s) if orig_epoch_s.isdigit() else 1798120000
+    checks["origEpoch"] = orig_epoch
+    def restore_clock():
+        sh("toybox date -u @%d" % orig_epoch)
+        sh("cmd time_detector set_auto_detection_enabled true")
+        sh("settings put global auto_time 1")
+    try:
+        # --- Pass A: Yotei fixed APK (JSONObject.NULL) ---
+        adb("logcat", "-c")
+        pa = {}
+        pa["install"] = install(yotei)
+        sh("am force-stop network.awai.yotei")
+        pa["start"] = sh("am start -W -n network.awai.yotei/.MainActivity").strip()[:600]
+        time.sleep(0 if allow_any else 8)
+        pa["top"] = capture("10-yotei-fixed", 1)["top"]
+        ns_y = nodes("10-yotei-fixed")
+        pa["labels"] = labels(ns_y)
+        pa["crashLog"] = sh("logcat -d -b crash").strip()[:2000]
+        pa["appLog"] = sh("logcat -d | grep -iE 'AwaiShellPlugin|legacyAgenda|yotei|chromium|CONSOLE' | tail -40").strip()[:2000]
+        checks["yotei"] = pa
+        # --- Pass C: Burauza PR #19 (PendingBrowse.kt) cold ACTION_VIEW https://auth.awai.network/ ---
+        if burauza is not None:
+            pc = {}
+            pc["install"] = install(burauza)
+            pc["roleBefore"] = sh("cmd role get-role-holders android.app.role.BROWSER").strip()[:200]
+            pc["roleSet"] = sh("cmd role add-role-holder android.app.role.BROWSER network.awai.burauza 0").strip()[:200]
+            pc["authViewResolve"] = sh("cmd package resolve-activity --brief -a android.intent.action.VIEW -d https://auth.awai.network/").strip()[:300]
+            adb("logcat", "-c")
+            sh("am force-stop network.awai.burauza")
+            pc["authViewStart"] = sh("am start -W -a android.intent.action.VIEW -d https://auth.awai.network/").strip()[:600]
+            time.sleep(0 if allow_any else 8)
+            pc["top"] = capture("15-burauza-auth", 1)["top"]
+            ns_b = nodes("15-burauza-auth")
+            pc["labels"] = labels(ns_b)
+            pc["crashLog"] = sh("logcat -d -b crash").strip()[:2000]
+            pc["appLog"] = sh("logcat -d | grep -iE 'burauza|PendingBrowse|chromium|WebView|auth\\.awai' | tail -40").strip()[:2000]
+            checks["burauza"] = pc
+        # --- Pass B: Store v18 (RC 147) vs Store v19 (testkey-resigned unsigned v19) ---
+        pb = {}
+        sh("pm uninstall network.awai.store")
+        pb["installV18"] = install(store_v18)
+        sh("am force-stop network.awai.store")
+        pb["startV18Now"] = sh("am start -W -n network.awai.store/.StoreActivity").strip()[:400]
+        time.sleep(0 if allow_any else 5)
+        capture("20-store-v18-now", 1)
+        pb["v18NowLabels"] = labels(nodes("20-store-v18-now"))
+        v18_ok, v18_ep = set_clock("122800002026.00", 1798416000)
+        pb["v18ClockOk"], pb["v18Epoch"] = v18_ok, v18_ep
+        sh("am force-stop network.awai.store")
+        sh("am start -W -n network.awai.store/.StoreActivity")
+        time.sleep(0 if allow_any else 5)
+        capture("21-store-v18-expired", 1)
+        pb["v18ExpiredLabels"] = labels(nodes("21-store-v18-expired"))
+        restore_clock()
+        sh("pm uninstall network.awai.store")
+        signed_v19 = os.path.join(run, "AwaiStandardItonamiStore-v19-testkey.apk")
+        sres = subprocess.run([signer, "sign", "--key", os.path.join(keys, "testkey.pk8"), "--cert", os.path.join(keys, "testkey.x509.pem"), "--out", signed_v19, store_v19_unsigned], capture_output=True, text=True, timeout=120)
+        if sres.returncode != 0:
+            raise RuntimeError("apksigner testkey failed on v19: " + (sres.stderr or sres.stdout)[-500:])
+        pb["installV19"] = install(signed_v19)
+        sh("am force-stop network.awai.store")
+        pb["startV19Now"] = sh("am start -W -n network.awai.store/.StoreActivity").strip()[:400]
+        time.sleep(0 if allow_any else 5)
+        capture("22-store-v19-now", 1)
+        pb["v19NowLabels"] = labels(nodes("22-store-v19-now"))
+        v19_ok, v19_ep = set_clock("020100002027.00", 1801440000)
+        pb["v19ClockOk"], pb["v19Epoch"] = v19_ok, v19_ep
+        sh("am force-stop network.awai.store")
+        sh("am start -W -n network.awai.store/.StoreActivity")
+        time.sleep(0 if allow_any else 5)
+        capture("23-store-v19-expired", 1)
+        ns_19e = nodes("23-store-v19-expired")
+        pb["v19ExpiredLabels"] = labels(ns_19e)
+        rec_btn = find(ns_19e, "オンラインカタログ", "署名付きカタログ", "カタログを確認", "Check signed catalog", "Check catalog", "Check online", "再確認", contains=True)
+        pb["v19RecoveryButton"] = list(rec_btn) if rec_btn else None
+        if rec_btn:
+            sh("input tap %d %d" % rec_btn)
+            time.sleep(0 if allow_any else 3)
+            capture("24-store-v19-recovery-dialog", 1)
+            pb["v19RecoveryDialogLabels"] = labels(nodes("24-store-v19-recovery-dialog"))
+        checks["store"] = pb
+    finally:
+        restore_clock()
+        checks["clockRestored"] = sh("date +%s").strip()
+    crash = sh("logcat -d -b crash")
+    open(os.path.join(ev, "logcat-crash.txt"), "w").write(crash)
+    checks["crashLines"] = sum(1 for l in crash.splitlines() if "FATAL EXCEPTION" in l)
+    v18_exp_txt = " ".join(checks["store"]["v18ExpiredLabels"])
+    v19_exp_txt = " ".join(checks["store"]["v19ExpiredLabels"])
+    yotei_txt = " ".join(checks["yotei"]["labels"])
+    checks["verdicts"] = {
+        "rootUidIsZero": checks["rootUid"] == "0",
+        "yoteiInstalled": checks["yotei"]["install"]["rc"] == 0,
+        "yoteiZeroCrash": "FATAL EXCEPTION" not in checks["yotei"]["crashLog"] and "network.awai.yotei" in checks["yotei"]["top"],
+        "yoteiNoErrorBanner": "処理を完了できませんでした" not in yotei_txt,
+        "storeV18ClockAdvanced": bool(checks["store"]["v18ClockOk"]),
+        "storeV18ExpiredShown": any(k in v18_exp_txt for k in ("追加を停止しました", "Installation paused", "期限", "expired")),
+        "storeV19ClockAdvanced": bool(checks["store"]["v19ClockOk"]),
+        "storeV19ExpiredShown": any(k in v19_exp_txt for k in ("追加を停止しました", "Installation paused", "期限", "expired")),
+        "storeV19RecoveryButtonShown": bool(checks["store"]["v19RecoveryButton"]),
+        "zeroFatalCrashes": checks["crashLines"] == 0,
+    }
+    if "burauza" in checks:
+        b = checks["burauza"]
+        b_txt = " ".join(b["labels"])
+        checks["verdicts"]["burauzaAuthResolved"] = "network.awai.burauza" in b["authViewResolve"]
+        checks["verdicts"]["burauzaStayedResumed"] = "network.awai.burauza" in b["top"]
+        checks["verdicts"]["burauzaZeroCrash"] = "FATAL EXCEPTION" not in b["crashLog"]
+        checks["verdicts"]["burauzaNotEmptyHistory"] = (
+            "0件の履歴があります" not in b_txt
+            and any(k in b_txt for k in ("auth.awai.network", "ERR_", "Webpage", "ウェブページ", "サインイン", "Sign in", "Awai"))
+        )
+    out = {"ok": True, "checks": checks, "steps": steps}
+` + CF_QA_TAIL;
+
 /** rebuild-uki (as gad): lab/misc-recovery/rebuild-uki.py from the pinned tree on pinned inputs; unsigned output. */
 export const REBUILD_UKI_STEP = PRELUDE_PY + String.raw`
 try:
@@ -2465,7 +2631,7 @@ export const INSTALLER_PAYLOAD = [
 ].map((f) => `android/desktop/pc-ab-device/installer/${f}`).concat("android/desktop/pc-ab-device/awai-pc-install.py");
 
 export const BUILD_HOST_PROGRAMS = {
-  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_RC148_4BUG_QA_STEP, IMAGE_APK_INVENTORY_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
+  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_RC148_4BUG_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, IMAGE_APK_INVENTORY_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
 };
 
 // ---------------------------------------------------------------------------------------------- the Actions
@@ -2835,6 +3001,36 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       },
     },
     replaces: ["pre-Touch-ID disposable Cuttlefish verification of RC 148 APKs, Store expiry, and standard dApps (AWAI-4685)"],
+  },
+  "cuttlefish-store-yotei-qa": {
+    effect: "read-only", stage: "boot-check",
+    params: {
+      hostPackage: host("Cuttlefish host package (bin/launch_cvd, bin/adb)"), images: host("rootable AOSP 17 Cuttlefish images directory"),
+      evidence: host("new directory for screenshots, window dumps and logcat excerpt"),
+      yoteiApk: host("rebuilt network.awai.yotei APK path"), yoteiSha256: digest("yoteiApk SHA-256"),
+      storeRc147Apk: host("RC 147 AwaiStandardItonamiStore.apk path"), storeRc147Sha256: digest("RC 147 Store APK SHA-256"),
+      storeV19UnsignedApk: host("AwaiStandardItonamiStore-v19-unsigned.apk path"), storeV19UnsignedSha256: digest("Store v19 unsigned APK SHA-256"),
+      burauzaApk: host("optional restaged AwaiStandardBurauza APK path", false), burauzaSha256: digest("optional Burauza APK SHA-256", false),
+      testKeyDir: host("directory with the public AOSP testkey.pk8 / testkey.x509.pem; never a release key"),
+      apksigner: host("apksigner wrapper"),
+      runTag: { re: RE.label, required: true }, timeoutSec: { re: /^\d{2,4}$/, default: "900" },
+      baseInstanceNum: { re: /^([1-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance (never 1)" },
+      gpuMode: { re: /^(gfxstream_guest_angle|guest_swiftshader)$/, default: "guest_swiftshader" },
+    },
+    impl: {
+      kind: "hosted", step: CUTTLEFISH_STORE_YOTEI_QA_STEP, user: "gad-cvd", timeoutMs: 3600_000,
+      input: (p) => ({
+        hostPackage: p.hostPackage, images: p.images, evidence: p.evidence, runTag: p.runTag, timeoutSec: Number(p.timeoutSec),
+        baseInstanceNum: p.baseInstanceNum, setupRestart: false,
+        yoteiApk: p.yoteiApk, yoteiSha256: p.yoteiSha256,
+        storeRc147Apk: p.storeRc147Apk, storeRc147Sha256: p.storeRc147Sha256,
+        storeV19UnsignedApk: p.storeV19UnsignedApk, storeV19UnsignedSha256: p.storeV19UnsignedSha256,
+        ...(p.burauzaApk ? { burauzaApk: p.burauzaApk, burauzaSha256: p.burauzaSha256 } : {}),
+        testKeyDir: p.testKeyDir, apksigner: p.apksigner,
+        flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)),
+      }),
+    },
+    replaces: ["manual rootable Cuttlefish verification of Yotei JSONObject.NULL and Store v18/v19 clock expiry (AWAI-4685)"],
   },
   "rebuild-uki": {
     effect: "state-changing", stage: "installer",

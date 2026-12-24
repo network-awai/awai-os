@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
-  ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, FRAMEWORK_DEFAULTS_RRO_MODULES, FRAMEWORK_DEFAULTS_RRO_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, LINEAGE_SETUPWIZARD_TARGETS, CUTTLEFISH_RC148_4BUG_QA_STEP, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -1671,4 +1671,79 @@ test("AWAI-4683: stage-target-files addApps, DocumentsUI oat cleanup, LineageSet
   assert.match(readFileSync(path.join(dir, "staged/META/apkcerts.txt"), "utf8"), /name="AwaiStandardKagitaba\.apk" certificate="PRESIGNED"/);
   assert.doesNotMatch(readFileSync(path.join(dir, "staged/META/filesystem_config.txt"), "utf8"), /DocumentsUI\.odex/);
   assert.doesNotMatch(readFileSync(path.join(dir, "staged/META/filesystem_config.txt"), "utf8"), /DocumentsUI\/oat/);
+});
+
+test("cuttlefish-store-yotei-qa: digest gate, rootable clock expiry v18/v19, Yotei banner check, runtime removed", () => {
+  assert.equal(typeof BUILD_HOST_PROGRAMS.CUTTLEFISH_STORE_YOTEI_QA_STEP, "string");
+  assert.equal(BUILD_ACTIONS["cuttlefish-store-yotei-qa"].effect, "read-only");
+  const dir = mkdtempSync(path.join(tmpdir(), "cf-sy-qa-"));
+  const host = path.join(dir, "host"), bin = path.join(host, "bin"), images = path.join(dir, "images"), ev = path.join(dir, "ev");
+  const keys = path.join(dir, "keys"), shm = path.join(dir, "shm"), net = path.join(dir, "net");
+  for (const d of [bin, images, keys, shm, path.join(net, "cvd-mtap-08"), path.join(net, "cvd-etap-08"), path.join(net, "cvd-wtap-08")]) {
+    mkdirSync(d, { recursive: true });
+  }
+  for (const k of ["mtap", "etap", "wtap"]) writeFileSync(path.join(net, `cvd-${k}-08/carrier`), "0\n");
+  writeFileSync(path.join(keys, "testkey.pk8"), "pk8");
+  writeFileSync(path.join(keys, "testkey.x509.pem"), "pem");
+  const yoteiApk = path.join(dir, "awai-yotei-fixed.apk");
+  const burauzaApk = path.join(dir, "AwaiStandardBurauza-v1000-signed.apk");
+  const v18Apk = path.join(dir, "AwaiStandardItonamiStore.apk");
+  const v19Apk = path.join(dir, "AwaiStandardItonamiStore-v19-unsigned.apk");
+  writeFileSync(yoteiApk, "yotei");
+  writeFileSync(burauzaApk, "burauza");
+  writeFileSync(v18Apk, "store18");
+  writeFileSync(v19Apk, "store19");
+  const launch = path.join(bin, "launch_cvd"), stop = path.join(bin, "stop_cvd"), adb = path.join(bin, "adb"), apksigner = path.join(bin, "apksigner");
+  writeFileSync(launch, "#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n");
+  writeFileSync(stop, "#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n");
+  writeFileSync(apksigner, "#!/usr/bin/env python3\nimport pathlib, sys\nif 'sign' in sys.argv:\n pathlib.Path(sys.argv[sys.argv.index('--out')+1]).write_bytes(b'signed-v19')\n");
+  const fakeXml = (txt: string) => `<hierarchy><node text="${txt}" content-desc="" bounds="[100,100][300,200]"/></hierarchy>`;
+  const stateFile = path.join(dir, "state.json");
+  writeFileSync(stateFile, JSON.stringify({ epoch: 1798120000, pkg: "yotei", expired: false }));
+  writeFileSync(adb, `#!/usr/bin/env python3
+import json, pathlib, sys
+args = sys.argv[1:]
+sf = pathlib.Path(${JSON.stringify(stateFile)})
+st = json.loads(sf.read_text())
+if "shell" in args:
+    cmd = " ".join(args[args.index("shell")+1:])
+    if "sys.boot_completed" in cmd: print("1")
+    elif cmd.startswith("id -u"): print("0")
+    elif cmd.startswith("date +%s"): print(str(st["epoch"]))
+    elif "122800002026.00" in cmd: st["epoch"] = 1798416000; st["expired"] = True; sf.write_text(json.dumps(st))
+    elif "020100002027.00" in cmd: st["epoch"] = 1801440000; st["expired"] = True; sf.write_text(json.dumps(st))
+    elif "date -u @" in cmd: st["epoch"] = 1798120000; st["expired"] = False; sf.write_text(json.dumps(st))
+    elif "am start" in cmd and "yotei" in cmd: st["pkg"] = "yotei"; sf.write_text(json.dumps(st)); print("Status: ok")
+    elif "resolve-activity" in cmd and "auth.awai.network" in cmd: print("network.awai.burauza/.MainActivity")
+    elif "am start" in cmd and "auth.awai.network" in cmd: st["pkg"] = "burauza"; sf.write_text(json.dumps(st)); print("Status: ok")
+    elif "am start" in cmd and "store" in cmd: st["pkg"] = "store"; sf.write_text(json.dumps(st)); print("Status: ok")
+    elif "topResumedActivity" in cmd:
+        if st["pkg"] == "yotei": print("topResumedActivity=ActivityRecord{1 u0 network.awai.yotei/.MainActivity t9}")
+        elif st["pkg"] == "burauza": print("topResumedActivity=ActivityRecord{3 u0 network.awai.burauza/.MainActivity t11}")
+        else: print("topResumedActivity=ActivityRecord{2 u0 network.awai.store/.StoreActivity t10}")
+    elif "cat /data/local/tmp/awai-qa.xml" in cmd:
+        if st["pkg"] == "yotei": print(${JSON.stringify(fakeXml("予定一覧 (0)"))})
+        elif st["pkg"] == "burauza": print(${JSON.stringify(fakeXml("https://auth.awai.network/ ERR_NAME_NOT_RESOLVED"))})
+        elif st["expired"]: print(${JSON.stringify(fakeXml("追加を停止しました オンラインカタログを確認"))})
+        else: print(${JSON.stringify(fakeXml("itonami Store"))})
+    elif "logcat -d -b crash" in cmd: print("")
+elif "exec-out" in args:
+    sys.stdout.buffer.write(b"\\x89PNG")
+elif "install" in args:
+    print("Success")
+`);
+  for (const f of [launch, stop, adb, apksigner]) chmodSync(f, 0o755);
+  const res = runStep(CUTTLEFISH_STORE_YOTEI_QA_STEP, {
+    hostPackage: host, images, evidence: ev, runTag: "sy-test-1", timeoutSec: 60,
+    baseInstanceNum: "8", setupRestart: false,
+    yoteiApk, yoteiSha256: hex("yotei"),
+    burauzaApk, burauzaSha256: hex("burauza"),
+    storeRc147Apk: v18Apk, storeRc147Sha256: hex("store18"),
+    storeV19UnsignedApk: v19Apk, storeV19UnsignedSha256: hex("store19"),
+    testKeyDir: keys, apksigner, shmRoot: shm, netRoot: net, flags: ["--gpu_mode=guest_swiftshader"],
+  });
+  assert.equal(res.ok, true, JSON.stringify(res));
+  assert.equal(res.runtimeRemoved, true);
+  const v = (res.checks as { verdicts: Record<string, boolean> }).verdicts;
+  for (const [k, val] of Object.entries(v)) assert.equal(val, true, `verdict ${k} should be true`);
 });

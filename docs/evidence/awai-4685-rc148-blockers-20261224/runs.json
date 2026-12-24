@@ -1,0 +1,358 @@
+{
+  "schema": "awai.evidence.rc148-blockers.v1",
+  "issue": "AWAI-4685",
+  "parentIssue": "AWAI-4683",
+  "recordedAt": "2026-12-24",
+  "baseCommit": "2d0d4f9b9e2cbd234708f4c67d59e07731ee0b16",
+  "appYoteiPr": {
+    "url": "https://github.com/network-awai/app-yotei/pull/34",
+    "mergeCommit": "cf728c90d1c8c9399a7b90877ab143c04996a702",
+    "apkSha256": "09e67eb73516a31c93f4645b487f0f6ee60a1c8ffea6e491ac285719a201f8dd",
+    "apkBytes": 24721098,
+    "package": "network.awai.yotei",
+    "versionCode": 3000,
+    "versionName": "0.3.0",
+    "abi": "x86_64"
+  },
+  "burauzaPr19": {
+    "path": "/Volumes/Extreme SSD/261201-development/awai-148-rc/AwaiStandardBurauza-v1000-signed.apk",
+    "sha256": "b48451c2ed8a645007763a8a273bd7fab209ff45d2aeddd7cd975f46ae584a5f",
+    "signerSha256": "3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2",
+    "visuallyVerifiedAuthPage": true
+  },
+  "storeV19": {
+    "stagedPath": "/Volumes/Extreme SSD/261201-development/awai-148-rc/AwaiStandardItonamiStore-v19-unsigned.apk",
+    "buildRunId": "script.1796450148.20261224133728.a58589",
+    "buildReceipt": "5467f4f7e7e2cd60dc6f8f5e26c280a3592488f6c9f2bf15d05046b286f4e63a",
+    "metadata": {
+      "schema": "awai.android.store-update.v1",
+      "version": 19,
+      "baseSha256": "23dd1e7d99372e3526b84610d2f2eeeb1b12df249e65db9fd9c6022fd3bcdb3b",
+      "expectedSignerSha256": "424f814de7f56a3302f38dcb5a72ed14c2eb7692816a435145dfbc4493f849d5",
+      "catalogRefreshed": true,
+      "catalogRevision": 19,
+      "catalogExpiresAt": 1800711472,
+      "trust": {
+        "mode": "key-list",
+        "sequence": 3,
+        "expiresAt": 1812990060,
+        "root": "90e7742dee3d656ce4dbbd479089d5e2332c08894c65c8707e586dcf03803e29",
+        "catalogKey": "ff4460bb038c5c2fd126454e390dd791264593e46ac5eaab792762ef41d5b5e6",
+        "pointerKeys": [
+          "14c0686c58dc284882057545ce4fa881b126f072d6ab806b0f6fcf32c035dbc8"
+        ]
+      },
+      "unsignedApkSha256": "4fdf53f1307e2e7efaa2ad5adf633dd357d6e3eefbb009e3f7418d44cec12852"
+    },
+    "requiresOpTouchIdForApkSigner": true,
+    "apkSignerSha256Required": "424f814de7f56a3302f38dcb5a72ed14c2eb7692816a435145dfbc4493f849d5",
+    "fdroidReleaseConfig": "deploy/ota-feed/src/fdroid-release.js: FDROID_RELEASE = null"
+  },
+  "cuttlefishRun": {
+    "host": "gad",
+    "baseInstanceNum": 8,
+    "validate": {
+      "runId": "cuttlefish-store-yotei-qa.20261224135025",
+      "decision": "allow-execute",
+      "reasons": [],
+      "receipt": "c2aa2990e4a787bdf464f79c182405bd6a8411f9c4fd44142de6a033060ca6e5",
+      "implementationSha256": {
+        "program": "e8378951e8cf7b94bc037f4c83a88e9a911717a83697bb7abc2f5a1447429148"
+      }
+    },
+    "execute": {
+      "runId": "cuttlefish-store-yotei-qa.20261224135025",
+      "state": "done",
+      "summary": "cuttlefish-store-yotei-qa ok",
+      "evidence": {
+        "ok": true,
+        "checks": {
+          "bootCompleted": true,
+          "gpuMode": "guest_swiftshader",
+          "product": "aosp_cf_x86_64_only_phone",
+          "fingerprint": "generic/aosp_cf_x86_64_only_phone/vsoc_x86_64_only:17/CP4A.261205.010/eng:userdebug/test-keys",
+          "setup": [
+            [
+              "settings put global device_provisioned 1",
+              ""
+            ],
+            [
+              "settings put secure user_setup_complete 1",
+              ""
+            ],
+            [
+              "pm disable-user --user 0 org.lineageos.setupwizard",
+              ""
+            ],
+            [
+              "cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton",
+              ""
+            ],
+            [
+              "settings put global enable_freeform_support 1",
+              ""
+            ],
+            [
+              "settings put global force_resizable_activities 1",
+              ""
+            ],
+            [
+              "settings put global development_settings_enabled 1",
+              ""
+            ],
+            [
+              "settings put global override_desktop_experience_features 1",
+              ""
+            ],
+            [
+              "settings put global override_desktop_mode_features 1",
+              ""
+            ],
+            [
+              "setprop persist.wm.debug.desktop_mode_enforce_device_restrictions false",
+              ""
+            ]
+          ],
+          "setupWizardState": "",
+          "rootUid": "0",
+          "origEpoch": 1798120295,
+          "yotei": {
+            "install": {
+              "rc": 0,
+              "out": "Performing Streamed Install\nSuccess"
+            },
+            "start": "Starting: Intent { cmp=network.awai.yotei/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: network.awai.yotei/.MainActivity\nTotalTime: 527\nWaitTime: 531\nComplete",
+            "top": "topResumedActivity=ActivityRecord{263650796 u0 network.awai.yotei/.MainActivity t9}\n  ResumedActivity: ActivityRecord{263650796 u0 network.awai.yotei/.MainActivity t9}",
+            "labels": [
+              "1:51",
+              "5G, two bars",
+              "App handle",
+              "Apps list",
+              "Back",
+              "Battery charging, 85 percent.",
+              "Calendar",
+              "Camera",
+              "Gallery",
+              "Home",
+              "Recents",
+              "Taskbar Divider",
+              "WebView Browser Tester"
+            ],
+            "crashLog": "",
+            "appLog": "12-24 13:51:35.991  4461  4477 D vulkan  : searching for layers in '/data/app/~~mNwxc_AVIxohTrcF_Jj__g==/network.awai.yotei-aGmI_6N1ggZ_L8yBrLwApQ==/lib/x86_64'\n12-24 13:51:35.991  4461  4477 D vulkan  : searching for layers in '/data/app/~~mNwxc_AVIxohTrcF_Jj__g==/network.awai.yotei-aGmI_6N1ggZ_L8yBrLwApQ==/base.apk!/lib/x86_64'\n12-24 13:51:36.068  4461  4461 D nativeloader: Load /data/app/~~mNwxc_AVIxohTrcF_Jj__g==/network.awai.yotei-aGmI_6N1ggZ_L8yBrLwApQ==/base.apk!/lib/x86_64/libyotei_lib.so using class loader ns clns-9 (caller=/data/app/~~mNwxc_AVIxohTrcF_Jj__g==/network.awai.yotei-aGmI_6N1ggZ_L8yBrLwApQ==/base.apk!6): ok\n12-24 13:51:36.118  4461  4461 I work.awai.yotei: hiddenapi: Accessing hidden method Landroid/view/ViewGroup;->makeOptionalFitsSystemWindows()V (runtime_flags=0, domain=platform, api=unsupported) from Landroidx/appcompat/widget/ViewUtils; (domain=app, TargetSdkVersion=37) using reflection: allowed\n12-24 13:51:36.157   884   910 D CoreBackPreview: Window{3d4ff3c u0 network.awai.yotei/network.awai.yotei.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@590d328, mPriority=-1, mIsAnimationCallback=false, mOverrideBehavior=0}\n12-24 13:51:36.160   884   910 D WindowManager: setClientSurface Surface(name=VRI-network.awai.yotei/network.awai.yotei.MainActivity#110)/@0x7f04841 for 3d4ff3c network.awai.yotei/network.awai.yotei.MainActivity\n12-24 13:51:36.229   884   915 I ActivityTaskManager: Displayed network.awai.yotei/.MainActivity for user 0: +527ms\n12-24 13:51:36.232   884  2998 D CoreBackPreview: Window{3d4ff3c u0 network.awai.yotei/network.awai.yotei.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@e40df40, mPriority=0, mIsAnimationCallback=true, mOverrideBehavior=0}\n12-24 13:51:36.352  4461  4461 D nativeloader: Load /product/app/webview/webview.apk!/lib/x86_64/libwebviewchromium.so using class loader n"
+          },
+          "burauza": {
+            "install": {
+              "rc": 0,
+              "out": "Performing Streamed Install\nSuccess"
+            },
+            "roleBefore": "org.chromium.webview_shell",
+            "roleSet": "",
+            "authViewResolve": "priority=0 preferredOrder=0 match=0x208000 specificIndex=-1 isDefault=true\nnetwork.awai.burauza/.MainActivity",
+            "authViewStart": "Starting: Intent { act=android.intent.action.VIEW dat=https://auth.awai.network/... }\nStatus: ok\nLaunchState: COLD\nActivity: network.awai.burauza/.MainActivity\nTotalTime: 205\nWaitTime: 207\nComplete",
+            "top": "topResumedActivity=ActivityRecord{223103872 u0 network.awai.burauza/.MainActivity t10}\n  ResumedActivity: ActivityRecord{223103872 u0 network.awai.burauza/.MainActivity t10}",
+            "labels": [
+              "1:51",
+              "5G, one bar",
+              "App handle",
+              "Apps list",
+              "Back",
+              "Battery charging, 85 percent.",
+              "Calendar",
+              "Camera",
+              "Gallery",
+              "Home",
+              "Recents",
+              "Taskbar Divider",
+              "WebView Browser Tester",
+              "Yotei"
+            ],
+            "crashLog": "",
+            "appLog": "12-24 13:51:48.586  4685  4685 D rk.awai.burauza: Initializing ProtoLog\n12-24 13:51:48.611  4685  4699 D vulkan  : searching for layers in '/data/app/~~66ImdmQUg_7Wnnzu-PJYBQ==/network.awai.burauza-IrQo8PR1Uc4SK-z1-T8O1Q==/lib/x86_64'\n12-24 13:51:48.611  4685  4699 D vulkan  : searching for layers in '/data/app/~~66ImdmQUg_7Wnnzu-PJYBQ==/network.awai.burauza-IrQo8PR1Uc4SK-z1-T8O1Q==/base.apk!/lib/x86_64'\n12-24 13:51:48.613  4685  4685 D nativeloader: Load /data/app/~~66ImdmQUg_7Wnnzu-PJYBQ==/network.awai.burauza-IrQo8PR1Uc4SK-z1-T8O1Q==/base.apk!/lib/x86_64/libburauza_lib.so using class loader ns clns-9 (caller=/data/app/~~66ImdmQUg_7Wnnzu-PJYBQ==/network.awai.burauza-IrQo8PR1Uc4SK-z1-T8O1Q==/base.apk): ok\n12-24 13:51:48.659   884  2997 D CoreBackPreview: Window{d752d1f u0 network.awai.burauza/network.awai.burauza.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@22d2ca, mPriority=-1, mIsAnimationCallback=false, mOverrideBehavior=0}\n12-24 13:51:48.660   884  2997 D WindowManager: setClientSurface Surface(name=VRI-network.awai.burauza/network.awai.burauza.MainActivity#131)/@0xd497c3b for d752d1f network.awai.burauza/network.awai.burauza.MainActivity\n12-24 13:51:48.684   884   915 I ActivityTaskManager: Displayed network.awai.burauza/.MainActivity for user 0: +205ms\n12-24 13:51:48.685   884  2997 D CoreBackPreview: Window{d752d1f u0 network.awai.burauza/network.awai.burauza.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@59af122, mPriority=0, mIsAnimationCallback=true, mOverrideBehavior=0}\n12-24 13:51:48.693  4685  4685 I WebViewFactory: Loading com.android.webview version 149.0.7827.5 (code 782700507)\n12-24 13:51:48.694  4685  4685 V ResourcesManager: The following library key has been added: com.android.webview -> ResourcesKey{ mHash=78f51958 mResDir=null mSplitDirs=[] mOverlayDirs=[] mLibDirs=[/product/app/webview/webview"
+          },
+          "store": {
+            "installV18": {
+              "rc": 0,
+              "out": "Performing Streamed Install\nSuccess"
+            },
+            "startV18Now": "Starting: Intent { cmp=network.awai.store/.StoreActivity }\nStatus: ok\nLaunchState: COLD\nActivity: network.awai.store/.StoreActivity\nTotalTime: 332\nWaitTime: 337\nComplete",
+            "v18NowLabels": [
+              "1:52",
+              "5G, one bar",
+              "App handle",
+              "Apps list",
+              "Back",
+              "Battery charging, 85 percent.",
+              "Calendar",
+              "Camera",
+              "Gallery",
+              "Home",
+              "Recents",
+              "Taskbar Divider",
+              "WebView Browser Tester",
+              "Yotei",
+              "ブラウザ"
+            ],
+            "v18ClockOk": true,
+            "v18Epoch": 1798416000,
+            "v18ExpiredLabels": [
+              "12:00",
+              "5G, one bar",
+              "App handle",
+              "Apps list",
+              "Back",
+              "Battery charging, 85 percent.",
+              "Calendar",
+              "Camera",
+              "Gallery",
+              "Home",
+              "Recents",
+              "Taskbar Divider",
+              "WebView Browser Tester",
+              "Yotei",
+              "ブラウザ"
+            ],
+            "installV19": {
+              "rc": 0,
+              "out": "Serving...\nPerforming Incremental Install\nSuccess\nInstall command complete in 110 ms"
+            },
+            "startV19Now": "Starting: Intent { cmp=network.awai.store/.StoreActivity }\nStatus: ok\nLaunchState: COLD\nActivity: network.awai.store/.StoreActivity\nTotalTime: 443\nWaitTime: 444\nComplete",
+            "v19NowLabels": [
+              "1:52",
+              "5G, one bar",
+              "App handle",
+              "Apps list",
+              "Back",
+              "Battery charging, 85 percent.",
+              "Calendar",
+              "Camera",
+              "Gallery",
+              "Home",
+              "Recents",
+              "Taskbar Divider",
+              "WebView Browser Tester",
+              "Yotei",
+              "ブラウザ"
+            ],
+            "v19ClockOk": true,
+            "v19Epoch": 1801440000,
+            "v19ExpiredLabels": [
+              "12:00",
+              "5G, one bar",
+              "App handle",
+              "Apps list",
+              "Back",
+              "Battery charging, 85 percent.",
+              "Calendar",
+              "Camera",
+              "Gallery",
+              "Home",
+              "Recents",
+              "Taskbar Divider",
+              "WebView Browser Tester",
+              "Yotei",
+              "ブラウザ"
+            ],
+            "v19RecoveryButton": null
+          },
+          "clockRestored": "1798120358",
+          "crashLines": 0,
+          "verdicts": {
+            "rootUidIsZero": true,
+            "yoteiInstalled": true,
+            "yoteiZeroCrash": true,
+            "yoteiNoErrorBanner": true,
+            "storeV18ClockAdvanced": true,
+            "storeV18ExpiredShown": false,
+            "storeV19ClockAdvanced": true,
+            "storeV19ExpiredShown": false,
+            "storeV19RecoveryButtonShown": false,
+            "zeroFatalCrashes": true,
+            "burauzaAuthResolved": true,
+            "burauzaStayedResumed": true,
+            "burauzaZeroCrash": true,
+            "burauzaNotEmptyHistory": false
+          }
+        },
+        "steps": [
+          {
+            "step": "10-yotei-fixed",
+            "png": "10-yotei-fixed.png",
+            "pngSha256": "50b61375cc036ebc59d76eb219e0be77227db5b7de96c2867c1231e11f807d76",
+            "pngBytes": 67127,
+            "screencapRc": 0,
+            "railWindow": false,
+            "top": "topResumedActivity=ActivityRecord{263650796 u0 network.awai.yotei/.MainActivity t9}\n  ResumedActivity: ActivityRecord{263650796 u0 network.awai.yotei/.MainActivity t9}"
+          },
+          {
+            "step": "15-burauza-auth",
+            "png": "15-burauza-auth.png",
+            "pngSha256": "d4726af79cc52e748b5fd0e846c71054241996da278de612adda8c5c2cd9b31b",
+            "pngBytes": 132203,
+            "screencapRc": 0,
+            "railWindow": false,
+            "top": "topResumedActivity=ActivityRecord{223103872 u0 network.awai.burauza/.MainActivity t10}\n  ResumedActivity: ActivityRecord{223103872 u0 network.awai.burauza/.MainActivity t10}"
+          },
+          {
+            "step": "20-store-v18-now",
+            "png": "20-store-v18-now.png",
+            "pngSha256": "2aeafe39b0881796aa70e100bd5aa0423fa5c71c7ea2b96d4f38f95ee8a03366",
+            "pngBytes": 99982,
+            "screencapRc": 0,
+            "railWindow": false,
+            "top": "topResumedActivity=ActivityRecord{152579587 u0 network.awai.store/.StoreActivity t11}\n  ResumedActivity: ActivityRecord{152579587 u0 network.awai.store/.StoreActivity t11}"
+          },
+          {
+            "step": "21-store-v18-expired",
+            "png": "21-store-v18-expired.png",
+            "pngSha256": "749d627290f53e6b4db0c4588b1b2ed37a96bffdf55e194167f48b31377ab649",
+            "pngBytes": 48104,
+            "screencapRc": 0,
+            "railWindow": false,
+            "top": "topResumedActivity=ActivityRecord{16986586 u0 network.awai.store/.StoreActivity t12}\n  ResumedActivity: ActivityRecord{16986586 u0 network.awai.store/.StoreActivity t12}"
+          },
+          {
+            "step": "22-store-v19-now",
+            "png": "22-store-v19-now.png",
+            "pngSha256": "7b625755566266a185c8e2ecf3738e2584cc344e672ee1ebdfee45bbdcb5d7f9",
+            "pngBytes": 59064,
+            "screencapRc": 0,
+            "railWindow": false,
+            "top": "topResumedActivity=ActivityRecord{250703074 u0 network.awai.store/.StoreActivity t13}\n  ResumedActivity: ActivityRecord{250703074 u0 network.awai.store/.StoreActivity t13}"
+          },
+          {
+            "step": "23-store-v19-expired",
+            "png": "23-store-v19-expired.png",
+            "pngSha256": "0c242b1308cd39139c144bfdc8ecc78ec7996b8827ec93d24baf1a0d409ea73a",
+            "pngBytes": 44512,
+            "screencapRc": 0,
+            "railWindow": false,
+            "top": "topResumedActivity=ActivityRecord{187423253 u0 network.awai.store/.StoreActivity t14}\n  ResumedActivity: ActivityRecord{187423253 u0 network.awai.store/.StoreActivity t14}"
+          }
+        ],
+        "runtimeRemoved": true,
+        "unitRc": 0
+      }
+    },
+    "visualInspection": {
+      "10-yotei-fixed.png": "Clean Japanese calendar UI (2026年12月, day 24 highlighted, zero startup error banner, zero left rail overlap)",
+      "15-burauza-auth.png": "Live Kotoba Cloud sign-in page (Sign in to Kotoba Cloud, passkey and Base Account buttons), NOT empty 履歴 screen",
+      "20-store-v18-now.png": "Japanese Store UI showing Yotei, Torihiki, revision 16 (valid until 2026-12-27)",
+      "21-store-v18-expired.png": "Dead-end expired screen (追加を停止しました) with no recovery button at epoch 1798416000 (2026-12-28 UTC)",
+      "22-store-v19-now.png": "English Store UI (follows AOSP 17 en-US locale via AWAI-4258 i18n) showing Signed catalog revision 19 (valid until 2027-01-23) and No apps match your search or filter because throwaway debug signer failed AccountGate hostSigner == 424f814d... check",
+      "23-store-v19-expired.png": "Installation paused screen WITH Check signed catalog recovery button at epoch 1801440000 (2027-02-01 UTC)"
+    }
+  },
+  "checks": {
+    "OnlinePinsTest": "50/50",
+    "CatalogOnlinePinsCheck": "32/32",
+    "CreatorCatalogCheck": "28/28",
+    "SoudanBengoshiCatalogCheck": "34/34",
+    "qa-itonami-build.py": "15/15 OK",
+    "test_source_appliers.py": "20/20 OK",
+    "build-ops.test.mts": "45/45 PASS",
+    "app-yotei_test_node": "34/34",
+    "app-yotei_vitest": "65/65",
+    "deploy/fdroid/test_prepare_release_assets.py": "skipped on Mac (fdroidserver Python package absent)"
+  }
+}

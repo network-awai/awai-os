@@ -400,6 +400,11 @@ class MainlineGenericAppliersTest(unittest.TestCase):
         self.assertTrue((launcher / "quickstep/res/values-ja/strings_itonami.xml").is_file())
         again = self.run_py(script, str(self.src))
         self.assertEqual(again.returncode, 0, again.stderr)
+        taskbar = dst_java.read_text(encoding="utf-8")
+        self.assertIn("HOME_PACKAGE.equals(task.topActivity.getPackageName())", taskbar)
+        self.assertIn("overlapsRailFreeform(task)", taskbar)
+        self.assertIn("bounds.left < display.left + insets.left + dp(RAIL_WIDTH_DP)", taskbar)
+        self.assertIn("insets.left + dp(RAIL_WIDTH_DP) + margin", taskbar)
 
 
 class BootanimationAndTargetFilesAppliersTest(unittest.TestCase):

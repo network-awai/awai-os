@@ -247,7 +247,7 @@ test("store.build checks the guarded pilot update without a help probe or a sign
     "--store-base-sha256", pilot143.packages.store.sha256, "--store-base-signer-sha256", publishers.store[2]];
   // This fixture is deliberately not the signed APK. Its hash must be the
   // only failure, including when the base pin uses the inline flag form.
-  for (const flags of [args, [...args.slice(0, 6), args[6]+"="+args[7], ...args.slice(8), "--skip-cljs"]]) {
+  for (const flags of [args, [...args.slice(0, 6), args[6]+"="+args[7], ...args.slice(8), "--skip-cljs", "--refresh-catalog-keychain"]]) {
     const result = await check(flags);
     assert.equal(result.decision, "fail-closed-block");
     assert.deepEqual(result.reasons, ["sha256-mismatch:--unsigned-store-update"]);
@@ -258,6 +258,7 @@ test("store.build checks the guarded pilot update without a help probe or a sign
     [[...args.slice(0,-1), publishers.home[2]], "value-not-allowed:--store-base-signer-sha256"],
     [[...args, "--unsigned-store-update", file], "duplicate-flag:--unsigned-store-update"],
     [[...args, "--out", join(dir,"other")], "duplicate-flag:--out"],
+    [[...args, "--refresh-catalog-keychain=yes"], "unexpected-value:--refresh-catalog-keychain"],
     [[...args, "--release"], "flag-not-declared:--release"],
     [[...args, "--java", dir], "flag-not-declared:--java"],
     [args.map(a => a === "19" ? "18" : a), "store-version-not-newer"],

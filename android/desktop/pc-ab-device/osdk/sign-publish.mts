@@ -1167,7 +1167,7 @@ function scriptPlan(ctx: Ctx, p: Record<string, string>): { plan?: ScriptPlan; r
     (args.includes(base.sha256) || args.includes("--store-base-sha256=" + base.sha256));
   if (pilotUpdate) {
     const required = ["--version", "--out", "--unsigned-store-update", "--store-base-sha256", "--store-base-signer-sha256"];
-    spec = { ...spec, flags: [...required.map(f => f + "="), "--skip-cljs"], require: required,
+    spec = { ...spec, flags: [...required.map(f => f + "="), "--skip-cljs", "--refresh-catalog-keychain"], require: required,
       positional: [0, 0], outputs: ["--out"], values: {
         "--version": /^[1-9][0-9]{0,8}$/, "--out": /^\/[^\r\n\0]+$/, "--unsigned-store-update": /^\/[^\r\n\0]+\.apk$/,
         "--store-base-sha256": new RegExp("^" + base.sha256 + "$"),
@@ -1191,6 +1191,7 @@ function scriptPlan(ctx: Ctx, p: Record<string, string>): { plan?: ScriptPlan; r
     for (const [flag, values] of parsed.flags) if (values.length !== 1) reasons.push("duplicate-flag:" + flag);
     if (Number(refValue("--version", parsed, env)) <= base.versionCode) reasons.push("store-version-not-newer");
     if (refValue("--skip-cljs", parsed, env)) reasons.push("unexpected-value:--skip-cljs");
+    if (refValue("--refresh-catalog-keychain", parsed, env)) reasons.push("unexpected-value:--refresh-catalog-keychain");
   }
   for (const u of parsed.unknown) reasons.push(`flag-not-declared:${u}`);
   for (const f of spec.forbid ?? []) if (parsed.flags.has(f)) reasons.push(`flag-forbidden:${f}`);

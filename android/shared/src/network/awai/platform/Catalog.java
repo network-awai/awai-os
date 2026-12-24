@@ -126,7 +126,7 @@ public final class Catalog {
         return edit.commit();
     }
 
-    /** Admit the authenticated six-app catalog fetched from the product repository. */
+    /** Admit the authenticated six-app (or seven-app drive/hozon handover) catalog fetched from the product repository. */
     public static synchronized void admitFdroidCatalog(Context context, String raw, String encodedSignature)
             throws Exception {
         if (!STORE_PACKAGE.equals(context.getPackageName()) || !hasFdroidRepository(context))
@@ -140,11 +140,12 @@ public final class Catalog {
         if (keys.expiresAt <= now) throw new SecurityException("keys-expired");
         JSONObject catalog = verifyMetadata(bytes, signature, keys, now, true);
         JSONArray apps = catalog.getJSONArray("apps");
-        if (apps.length() != 6) throw new SecurityException("fdroid-catalog-apps");
+        if (apps.length() < 6 || apps.length() > 7) throw new SecurityException("fdroid-catalog-apps");
+        Set<String> seen = new HashSet<>();
         for (int i = 0; i < apps.length(); i++) {
             JSONObject app = apps.getJSONObject(i);
             String id = app.getString("id");
-            if (!isFdroidProductApp(id) || app.getJSONArray("artifacts").length() != 1)
+            if (!seen.add(id) || !isFdroidProductApp(id) || app.getJSONArray("artifacts").length() != 1)
                 throw new SecurityException("fdroid-catalog-apps");
             JSONObject apk = androidArtifact(id, app);
             long size = apk.getLong("bytes");
@@ -153,6 +154,11 @@ public final class Catalog {
                     || !apk.getString("signerSha256").matches("[0-9a-f]{64}"))
                 throw new SecurityException("fdroid-catalog-artifact");
         }
+        if (!seen.contains(STORE_PACKAGE) || !seen.contains("network.awai.gaka")
+                || !seen.contains("network.awai.murakumo") || !seen.contains("network.itonami.app")
+                || !seen.contains("network.itonami.dougaka")
+                || (!seen.contains("network.awai.drive") && !seen.contains("network.awai.hozon")))
+            throw new SecurityException("fdroid-catalog-apps");
         JSONObject bundled = verifyBundledFloor(Integrity.read(context.getAssets().open("catalog.json"), 131072),
                 Integrity.read(context.getAssets().open("catalog.sig"), 4096), keys);
         android.content.SharedPreferences saved = context.getSharedPreferences("online", 0);
@@ -373,6 +379,7 @@ public final class Catalog {
         if ("network.awai.murakumo.net".equals(id)) return "packages/awai-murakumo-net.apk";
         if ("network.awai.yataverse".equals(id)) return "packages/awai-yataverse.apk";
         if ("network.awai.kagitaba".equals(id)) return "packages/awai-kagitaba.apk";
+        if ("network.awai.burauza".equals(id)) return "packages/awai-burauza.apk";
         if ("network.awai.kekkai".equals(id)) return "packages/awai-kekkai.apk";
         String local = localSuffix(id);
         if (local != null) return "packages/" + local + ".apk";
@@ -413,6 +420,7 @@ public final class Catalog {
         if ("network.awai.murakumo.net".equals(id)) return "online-awai-murakumo-net.apk";
         if ("network.awai.yataverse".equals(id)) return "online-awai-yataverse.apk";
         if ("network.awai.kagitaba".equals(id)) return "online-awai-kagitaba.apk";
+        if ("network.awai.burauza".equals(id)) return "online-awai-burauza.apk";
         if ("network.awai.kekkai".equals(id)) return "online-awai-kekkai.apk";
         // Also include these signed-catalog IDs in the build-time Android package queries.
         if ("network.itonami.browser".equals(id)) return "online-browser.apk";
@@ -471,7 +479,8 @@ public final class Catalog {
         if ("network.awai.yotei".equals(id)) return 40 * 1024 * 1024;
         if ("network.awai.drive".equals(id) || "network.awai.hozon".equals(id) || "network.awai.murakumo".equals(id)
                 || "network.awai.murakumo.net".equals(id) || "network.awai.yataverse".equals(id)
-                || "network.awai.kagitaba".equals(id) || "network.awai.kekkai".equals(id))
+                || "network.awai.kagitaba".equals(id) || "network.awai.burauza".equals(id)
+                || "network.awai.kekkai".equals(id))
             return MAX_CATALOG_APP_BYTES;
         if (catalogSuffix(id) != null) return MAX_CATALOG_APP_BYTES;
         throw new SecurityException("unknown-app");

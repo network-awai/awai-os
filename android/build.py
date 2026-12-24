@@ -418,6 +418,8 @@ def main():
                     help='Explicit Home setup implementation: react (agent-home bundle, default) or legacy (setup.js)')
     ap.add_argument('--unsigned-store-update', type=pathlib.Path,
                     help='prepare an unsigned Store update using the trusted assets from this signed base Store APK')
+    ap.add_argument('--refresh-catalog-keychain', action='store_true',
+                    help='with --unsigned-store-update, re-sign a renewed catalog (revision=max(base+1,version), +30d) using the sequence-3 keychain catalog key')
     ap.add_argument('--store-base-sha256')
     ap.add_argument('--store-base-signer-sha256')
     ap.add_argument('--dapp-distribution', type=pathlib.Path)
@@ -498,6 +500,8 @@ def main():
             ap.error('--unsigned-store-update requires an empty output directory')
     elif args.store_base_sha256 or args.store_base_signer_sha256:
         ap.error('base Store pins require --unsigned-store-update')
+    elif args.refresh_catalog_keychain:
+        ap.error('--refresh-catalog-keychain requires --unsigned-store-update')
     unsigned_output = args.unsigned_home or args.unsigned_store_update is not None
     if bool(args.agent_trace_apk) != bool(args.agent_trace_sha256):
         ap.error('--agent-trace-apk and --agent-trace-sha256 must be supplied together')
@@ -804,12 +808,59 @@ def main():
             destination = assets / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(content)
-        store = build('store', args.store_package, 'network.awai.store.StoreActivity')
         report = {
             'schema': 'awai.android.store-update.v1', 'version': args.version,
             'baseSha256': args.store_base_sha256, 'expectedSignerSha256': args.store_base_signer_sha256,
-            'unsignedApkSha256': digest(store),
         }
+        if args.refresh_catalog_keychain:
+            key_list_dir = out / 'key-list'
+            key_list_dir.mkdir(exist_ok=True)
+            shutil.copyfile(ROOT / 'store/keys/store-root.der', key_list_dir / 'store-root.der')
+            published = json.loads((ROOT / 'store/latest/keys-envelope.json').read_text())
+            (key_list_dir / 'keys.txt').write_bytes(published['raw'].encode('ascii'))
+            (key_list_dir / 'keys.sig').write_bytes(base64.b64decode(published['signature']))
+            verified_kl = json.loads(run(
+                ['node', ROOT / 'android/desktop/pc-ab-device/osdk/sign-publish.mts',
+                 'function', 'script', '--spec', 'key-list.verify', '--', '--dir', key_list_dir],
+                capture_output=True).stdout)
+            base_catalog = json.loads(inherited_store_assets['catalog.json'].decode('utf-8'))
+            if base_catalog.get('schema') != 'itonami.store.bundled.v1' or not base_catalog.get('apps'):
+                raise SystemExit('base Store catalog is invalid or empty')
+            new_rev = max(int(base_catalog['revision']) + 1, args.version)
+            new_exp = int(time.time()) + 30 * 86400
+            refreshed = {
+                'schema': 'itonami.store.bundled.v1',
+                'revision': new_rev,
+                'expiresAt': new_exp,
+                'apps': base_catalog['apps'],
+            }
+            raw_cat = json.dumps(refreshed, ensure_ascii=False, separators=(',', ':'))
+            (assets / 'catalog.json').write_text(raw_cat, encoding='utf-8')
+            catalog_label = store_keychain.label(store_keychain.DEFAULT_LABELS['catalog'])
+            catalog_key_id = store_keychain.sign(
+                catalog_label, assets / 'catalog.json', out / 'catalog-role-key.der', assets / 'catalog.sig')
+            if catalog_key_id not in verified_kl['catalogKeys']:
+                raise SystemExit('the keychain catalog key is not listed for the catalog role')
+            for name in ('store-root.der', 'keys.txt', 'keys.sig'):
+                shutil.copyfile(key_list_dir / name, assets / name)
+            b64 = lambda name: base64.b64encode((assets / name).read_bytes()).decode()
+            trust_js = 'window.ItonamiKeyList=' + json.dumps(
+                {'root': b64('store-root.der'), 'raw': b64('keys.txt'), 'signature': b64('keys.sig')}) + ';'
+            (assets / 'catalog-data.js').write_text(
+                'window.ItonamiCatalogRaw=' + json.dumps(raw_cat, ensure_ascii=False)
+                + ';window.ItonamiCatalog=JSON.parse(window.ItonamiCatalogRaw);window.ItonamiCatalogSignature='
+                + json.dumps(base64.b64encode((assets / 'catalog.sig').read_bytes()).decode())
+                + ';' + trust_js + '\n', encoding='utf-8')
+            report['catalogRefreshed'] = True
+            report['catalogRevision'] = new_rev
+            report['catalogExpiresAt'] = new_exp
+            report['trust'] = {
+                'mode': 'key-list', 'sequence': verified_kl['sequence'],
+                'expiresAt': verified_kl['expiresAt'], 'root': verified_kl['root'],
+                'catalogKey': catalog_key_id, 'pointerKeys': verified_kl['pointerKeys'],
+            }
+        store = build('store', args.store_package, 'network.awai.store.StoreActivity')
+        report['unsignedApkSha256'] = digest(store)
         (out / f'store-update-v{args.version}.json').write_text(json.dumps(report, indent=2)+'\n')
         print(json.dumps(report, indent=2))
         return

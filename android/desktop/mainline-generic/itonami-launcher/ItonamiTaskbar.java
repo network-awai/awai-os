@@ -193,15 +193,18 @@ final class ItonamiTaskbar {
                     || task.getActivityType() == ACTIVITY_TYPE_ASSISTANT) {
                 continue;
             }
-            return task.getActivityType() != ACTIVITY_TYPE_HOME
-                    && task.getActivityType() != ACTIVITY_TYPE_RECENTS
+            if (task.getActivityType() == ACTIVITY_TYPE_HOME) {
+                return task.topActivity != null
+                        && HOME_PACKAGE.equals(task.topActivity.getPackageName());
+            }
+            return task.getActivityType() != ACTIVITY_TYPE_RECENTS
                     && (task.getWindowingMode() == WINDOWING_MODE_FULLSCREEN
-                            || isFullWidthFreeform(task));
+                            || overlapsRailFreeform(task));
         }
         return false;
     }
 
-    private boolean isFullWidthFreeform(RunningTaskInfo task) {
+    private boolean overlapsRailFreeform(RunningTaskInfo task) {
         if (task.getWindowingMode() != WINDOWING_MODE_FREEFORM) {
             return false;
         }
@@ -210,8 +213,7 @@ final class ItonamiTaskbar {
         Insets insets = metrics.getWindowInsets().getInsetsIgnoringVisibility(
                 WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
         Rect bounds = task.configuration.windowConfiguration.getBounds();
-        return bounds.left <= display.left + insets.left
-                && bounds.right >= display.right - insets.right;
+        return bounds.left < display.left + insets.left + dp(RAIL_WIDTH_DP);
     }
 
     private void show() {

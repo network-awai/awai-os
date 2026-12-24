@@ -115,9 +115,10 @@ public final class CatalogOnlinePinsCheck {
                 preview.allowedUrls.isEmpty() && "SecurityException: unknown-app".equals(preview.error));
 
         String[][] coreApps = {
-            {"network.awai.drive", "awai-drive"}, {"network.awai.murakumo", "awai-murakumo"},
-            {"network.awai.murakumo.net", "awai-murakumo-net"}, {"network.awai.yataverse", "awai-yataverse"},
-            {"network.awai.kagitaba", "awai-kagitaba"}, {"network.awai.kekkai", "awai-kekkai"},
+            {"network.awai.drive", "awai-drive"}, {"network.awai.hozon", "awai-hozon"},
+            {"network.awai.murakumo", "awai-murakumo"}, {"network.awai.murakumo.net", "awai-murakumo-net"},
+            {"network.awai.yataverse", "awai-yataverse"}, {"network.awai.kagitaba", "awai-kagitaba"},
+            {"network.awai.burauza", "awai-burauza"}, {"network.awai.kekkai", "awai-kekkai"},
             {"network.itonami.browser", "browser"}, {"network.itonami.x402", "x402"},
         };
         for (String[] app : coreApps) {
@@ -129,6 +130,18 @@ public final class CatalogOnlinePinsCheck {
         }
         ok("similarly named classification apps do not share a staged file",
                 !Catalog.onlineFileFor("network.itonami.drive").equals(Catalog.onlineFileFor("network.awai.drive")));
+        ok("burauza maps to dedicated assets and 64 MiB ceiling",
+                "packages/awai-burauza.apk".equals(Catalog.assetFor("network.awai.burauza"))
+                && "online-awai-burauza.apk".equals(Catalog.onlineFileFor("network.awai.burauza"))
+                && Catalog.maxApkBytes("network.awai.burauza") == Catalog.MAX_CATALOG_APP_BYTES);
+        String[] fdroidIds = {
+            Catalog.STORE_PACKAGE, "network.awai.drive", "network.awai.hozon",
+            "network.awai.gaka", "network.awai.murakumo", "network.itonami.app", "network.itonami.dougaka",
+        };
+        for (String id : fdroidIds) {
+            ok("isFdroidProductApp and maxFdroidApkBytes accept " + id,
+                    Catalog.isFdroidProductApp(id) && Catalog.maxFdroidApkBytes(id) > 0);
+        }
 
         System.out.println(checks + " checks, " + failures + " failures");
         if (failures > 0) System.exit(1);
