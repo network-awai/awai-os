@@ -1,0 +1,1871 @@
+{
+ "schema": "awai.app-check.v1",
+ "date": "2026-12-24",
+ "product": "aosp_cf_x86_64_only_phone",
+ "bootCompleted": true,
+ "apps": [
+  {
+   "package": "network.awai.store",
+   "sha256": "23dd1e7d99372e3526b84610d2f2eeeb1b12df249e65db9fd9c6022fd3bcdb3b",
+   "problems": [
+    "unexpected-network"
+   ],
+   "labels": {},
+   "abis": [],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 18,
+   "internetPermission": true,
+   "activity": "network.awai.store/.StoreActivity",
+   "coldStartMs": 708,
+   "startLabels": [
+    "Awai Otehon",
+    "Torihiki v0.1.15 · 同梱アプリ",
+    "Yotei",
+    "Yotei を見る",
+    "itonami Store",
+    "おすすめ",
+    "この端末で使える",
+    "つながる",
+    "ライブラリ",
+    "予定を、手元に。",
+    "取得",
+    "同梱アプリはオフラインで追加できます。オンライン確認では取得ごとに確認画面が開きます。",
+    "大切な時間を、自分のペースで。予定の作成・表示はこの端末で。",
+    "暮らし",
+    "更新",
+    "署名付きカタログを確認",
+    "署名済みカタログ revision 16（2026-12-27 まで有効）。リンクを押すまで外部と通信しません。",
+    "見つける"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 1302,
+   "againLabels": [
+    "Awai Otehon",
+    "Torihiki v0.1.15 · 同梱アプリ",
+    "Yotei",
+    "Yotei を見る",
+    "itonami Store",
+    "おすすめ",
+    "この端末で使える",
+    "つながる",
+    "ライブラリ",
+    "予定を、手元に。",
+    "取得",
+    "同梱アプリはオフラインで追加できます。オンライン確認では取得ごとに確認画面が開きます。",
+    "大切な時間を、自分のペースで。予定の作成・表示はこの端末で。",
+    "暮らし",
+    "更新",
+    "署名付きカタログを確認",
+    "署名済みカタログ revision 16（2026-12-27 まで有効）。リンクを押すまで外部と通信しません。",
+    "見つける"
+   ],
+   "network": {
+    "uid": "10124",
+    "bytesBefore": null,
+    "bytesAfter": [
+     16497,
+     30,
+     7103,
+     32
+    ],
+    "remotes": [
+     "0471D9AC:01BB"
+    ],
+    "hosts": [
+     "content-autofill.googleapis.com"
+    ],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": false,
+   "run": "net1a"
+  },
+  {
+   "package": "network.awai.drive",
+   "sha256": "714fb49e93b1d23b1ffcc86587a853526b734b75086dcff4c88d0b2d0fad8774",
+   "problems": [
+    "unexpected-network"
+   ],
+   "labels": {},
+   "abis": [
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": true,
+   "activity": "network.awai.drive/.MainActivity",
+   "coldStartMs": 332,
+   "startLabels": [
+    "Awai Drive",
+    "この端末",
+    "この端末 · AwaiFS 未接続",
+    "すべて",
+    "その他",
+    "クリア",
+    "テキストを保存",
+    "ファイル",
+    "ファイルはまだありません。",
+    "ファイルを追加",
+    "ファイル名で検索",
+    "フォルダを作成",
+    "保存先について",
+    "動画",
+    "更新",
+    "検索",
+    "画像",
+    "種類",
+    "端末"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 558,
+   "dataFoundAgain": true,
+   "againLabels": [
+    "Awai Drive",
+    "▸ Check4687 フォルダ",
+    "この端末",
+    "この端末 · AwaiFS 未接続",
+    "すべて",
+    "その他",
+    "クリア",
+    "テキストを保存",
+    "ファイル",
+    "ファイルを追加",
+    "ファイル名で検索",
+    "フォルダを作成",
+    "保存先について",
+    "動画",
+    "更新",
+    "検索",
+    "画像",
+    "種類",
+    "端末"
+   ],
+   "network": {
+    "uid": "10124",
+    "bytesBefore": null,
+    "bytesAfter": [
+     16275,
+     28,
+     6892,
+     30
+    ],
+    "remotes": [
+     "0477D9AC:01BB"
+    ],
+    "hosts": [
+     "content-autofill.googleapis.com"
+    ],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": false,
+   "run": "net1b"
+  },
+  {
+   "package": "network.awai.hozon",
+   "sha256": "bb5dd5cb9de713e0eb4b3ef82a4806d70d3bf2f4be1cf22586dd9ee9130ef2d6",
+   "problems": [
+    "unexpected-network"
+   ],
+   "labels": {},
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 2000,
+   "internetPermission": true,
+   "activity": "network.awai.hozon/.MainActivity",
+   "coldStartMs": 1042,
+   "startLabels": [
+    "Awai Drive",
+    "この端末",
+    "この端末 · AwaiFS 未接続",
+    "すべて",
+    "その他",
+    "クリア",
+    "テキストを保存",
+    "ファイル",
+    "ファイルはまだありません。",
+    "ファイルを追加",
+    "ファイル名で検索",
+    "フォルダを作成",
+    "保存先について",
+    "動画",
+    "更新",
+    "検索",
+    "画像",
+    "種類",
+    "端末"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 1020,
+   "dataFoundAgain": true,
+   "againLabels": [
+    "Awai Drive",
+    "▸ Check4687 フォルダ",
+    "この端末",
+    "この端末 · AwaiFS 未接続",
+    "すべて",
+    "その他",
+    "クリア",
+    "テキストを保存",
+    "ファイル",
+    "ファイルを追加",
+    "ファイル名で検索",
+    "フォルダを作成",
+    "保存先について",
+    "動画",
+    "更新",
+    "検索",
+    "画像",
+    "種類",
+    "端末"
+   ],
+   "network": {
+    "uid": "10125",
+    "bytesBefore": null,
+    "bytesAfter": [
+     16593,
+     32,
+     7710,
+     35
+    ],
+    "remotes": [
+     "0471D9AC:01BB"
+    ],
+    "hosts": [
+     "content-autofill.googleapis.com"
+    ],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": false,
+   "run": "net1a"
+  },
+  {
+   "package": "network.itonami.yotei",
+   "sha256": "bdd8d01dba52af852372b8cb3424419efd772cf9e00fd700887e3fe464df71cd",
+   "problems": [
+    "saved-data-not-found-after-forced-stop"
+   ],
+   "labels": {},
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 3000,
+   "internetPermission": false,
+   "activity": "network.itonami.yotei/network.awai.yotei.MainActivity",
+   "coldStartMs": 507,
+   "startLabels": [
+    "2026-12-24T18:09",
+    "Awai Shell / Tauri v3 · 端末内に保存 · OSDK リアクティブ",
+    "Yotei",
+    "まだ予定はありません。",
+    "ダーク",
+    "データの保全・移行",
+    "ライト",
+    "一覧から予定を選ぶと、詳細・変更提案・リマインダーの確認と編集ができます。",
+    "予定の名前（必須）",
+    "予定の詳細",
+    "予定を保存",
+    "予定を検索",
+    "予定を追加",
+    "予定一覧 (0)",
+    "再読込みする",
+    "処理を完了できませんでした。入力・バックアップの形式と保存領域を確認してください。",
+    "即時保存",
+    "所要時間（分）",
+    "日時（必須）",
+    "端末内のみ・外部送信なし",
+    "自動",
+    "通知配信・外部同期は未対応です。予定はこのアプリの保存領域に保存します。"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 672,
+   "dataFoundAgain": false,
+   "reopenStoppedAt": null,
+   "againLabels": [
+    "2026-12-24T18:10",
+    "Awai Shell / Tauri v3 · 端末内に保存 · OSDK リアクティブ",
+    "Yotei",
+    "まだ予定はありません。",
+    "ダーク",
+    "データの保全・移行",
+    "ライト",
+    "一覧から予定を選ぶと、詳細・変更提案・リマインダーの確認と編集ができます。",
+    "予定の名前（必須）",
+    "予定の詳細",
+    "予定を保存",
+    "予定を検索",
+    "予定を追加",
+    "予定一覧 (0)",
+    "再読込みする",
+    "処理を完了できませんでした。入力・バックアップの形式と保存領域を確認してください。",
+    "即時保存",
+    "所要時間（分）",
+    "日時（必須）",
+    "端末内のみ・外部送信なし",
+    "自動",
+    "通知配信・外部同期は未対応です。予定はこのアプリの保存領域に保存します。"
+   ],
+   "network": {
+    "uid": "10125",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": false,
+   "run": "final1b"
+  },
+  {
+   "package": "network.awai.yotei",
+   "sha256": "2127f38f613ea96cf3002cfc561a1791ea33e429fc396085619767ec1e6f5b8d",
+   "problems": [
+    "saved-data-not-found-after-forced-stop"
+   ],
+   "labels": {},
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 3000,
+   "internetPermission": false,
+   "activity": "network.awai.yotei/.MainActivity",
+   "coldStartMs": 650,
+   "startLabels": [
+    "2026-12-24T18:10",
+    "Awai Shell / Tauri v3 · 端末内に保存 · OSDK リアクティブ",
+    "Yotei",
+    "まだ予定はありません。",
+    "ダーク",
+    "データの保全・移行",
+    "ライト",
+    "一覧から予定を選ぶと、詳細・変更提案・リマインダーの確認と編集ができます。",
+    "予定の名前（必須）",
+    "予定の詳細",
+    "予定を保存",
+    "予定を検索",
+    "予定を追加",
+    "予定一覧 (0)",
+    "再読込みする",
+    "処理を完了できませんでした。入力・バックアップの形式と保存領域を確認してください。",
+    "即時保存",
+    "所要時間（分）",
+    "日時（必須）",
+    "端末内のみ・外部送信なし",
+    "自動",
+    "通知配信・外部同期は未対応です。予定はこのアプリの保存領域に保存します。"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 818,
+   "dataFoundAgain": false,
+   "reopenStoppedAt": null,
+   "againLabels": [
+    "2026-12-24T18:10",
+    "Awai Shell / Tauri v3 · 端末内に保存 · OSDK リアクティブ",
+    "Yotei",
+    "まだ予定はありません。",
+    "ダーク",
+    "データの保全・移行",
+    "ライト",
+    "一覧から予定を選ぶと、詳細・変更提案・リマインダーの確認と編集ができます。",
+    "予定の名前（必須）",
+    "予定の詳細",
+    "予定を保存",
+    "予定を検索",
+    "予定を追加",
+    "予定一覧 (0)",
+    "再読込みする",
+    "処理を完了できませんでした。入力・バックアップの形式と保存領域を確認してください。",
+    "即時保存",
+    "所要時間（分）",
+    "日時（必須）",
+    "端末内のみ・外部送信なし",
+    "自動",
+    "通知配信・外部同期は未対応です。予定はこのアプリの保存領域に保存します。"
+   ],
+   "network": {
+    "uid": "10126",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": false,
+   "run": "final1a"
+  },
+  {
+   "package": "network.awai.kagitaba",
+   "sha256": "1a3d64919d7883ddcb38ef20343cbad09d9e91edb50dcd6e9a927041307f085b",
+   "problems": [
+    "main-screen-step-failed"
+   ],
+   "labels": {},
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": true,
+   "activity": "network.awai.kagitaba/.MainActivity",
+   "coldStartMs": 653,
+   "startLabels": [
+    "Kagitaba",
+    "vault を作る",
+    "この端末に vault を作ります。鍵はこの端末の鍵庫（macOS Keychain / Android Keystore）に置かれます。",
+    "日本語",
+    "端末の鍵庫: android-keystore",
+    "言語",
+    "鍵と秘密を、この端末の鍵庫で守ります。値は開示のたびに台帳に記録されます。",
+    "鍵束"
+   ],
+   "inFront": true,
+   "mainScreenUsed": false,
+   "stoppedAt": "not on screen: ~鍵を追加",
+   "stoppedLabels": [
+    "Kagitaba",
+    "host の呼び出しに失敗しました。",
+    "presence check is not available on this platform",
+    "vault を作る",
+    "もう一度",
+    "エラー",
+    "日本語",
+    "端末の鍵庫: android-keystore",
+    "言語",
+    "鍵と秘密を、この端末の鍵庫で守ります。値は開示のたびに台帳に記録されます。",
+    "鍵束"
+   ],
+   "warmRestartMs": 715,
+   "againLabels": [
+    "Kagitaba",
+    "vault を作る",
+    "この端末に vault を作ります。鍵はこの端末の鍵庫（macOS Keychain / Android Keystore）に置かれます。",
+    "日本語",
+    "端末の鍵庫: android-keystore",
+    "言語",
+    "鍵と秘密を、この端末の鍵庫で守ります。値は開示のたびに台帳に記録されます。",
+    "鍵束"
+   ],
+   "network": {
+    "uid": "10126",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": false,
+   "run": "final1b"
+  },
+  {
+   "package": "network.awai.burauza",
+   "sha256": "b48451c2ed8a645007763a8a273bd7fab209ff45d2aeddd7cd975f46ae584a5f",
+   "problems": [],
+   "labels": {},
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": true,
+   "activity": "network.awai.burauza/.MainActivity",
+   "coldStartMs": 500,
+   "startLabels": [
+    "0件の履歴があります。",
+    "30日より前",
+    "7日より前",
+    "すべての期間",
+    "まだありません。",
+    "サイトごと",
+    "ブラウザ",
+    "再読み込み",
+    "履歴",
+    "日付ごと",
+    "閲覧データを削除"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 761,
+   "againLabels": [
+    "0件の履歴があります。",
+    "30日より前",
+    "7日より前",
+    "すべての期間",
+    "まだありません。",
+    "サイトごと",
+    "ブラウザ",
+    "再読み込み",
+    "履歴",
+    "日付ごと",
+    "閲覧データを削除"
+   ],
+   "network": {
+    "uid": "10127",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true,
+   "run": "final1a"
+  },
+  {
+   "package": "network.awai.murakumo",
+   "sha256": "69cde32b417f2867387094dd8c7392f92519b12754de493e1236a724c31018b5",
+   "problems": [],
+   "labels": {},
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1001,
+   "internetPermission": false,
+   "activity": "network.awai.murakumo/.MainActivity",
+   "coldStartMs": 550,
+   "startLabels": [
+    "1.7 GiB / 3.8 GiB",
+    "Android · 3.8 GiB · 推奨 Qwen3 · 0.6B",
+    "Murakumo",
+    "Murakumo Net で取得",
+    "Q8_0 · 609.8 MiB · 推定 1.1 GiB",
+    "Qwen3 · 0.6B　推奨",
+    "RAM",
+    "RAM1.7 GiB / 3.8 GiBこのアプリの CPU3 % · 端末全体の CPU は読めませんGPUローカル CPU エンジン（ブローカー未接続）ディスク7.5 GiB 空き / 8 GiB",
+    "この端末",
+    "この端末で推論",
+    "この端末に収まらないモデル",
+    "この端末の推奨：Qwen3 · 0.6B（推定 1.1 GiB / 予算 1.5 GiB）",
+    "テキスト推論を試す",
+    "ファイルから取り込む",
+    "メモリから解放",
+    "モデル",
+    "全端末",
+    "各端末が署名して送った報告",
+    "報告 今",
+    "快適",
+    "推定 = ファイル + context 2048 のメモリ + 0.3 GiB。予算は RAM の 40 %。",
+    "登録した端末はありません",
+    "読み込み中",
+    "読み込み中のモデルなし"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 607,
+   "againLabels": [
+    "1.7 GiB / 3.8 GiB",
+    "Android · 3.8 GiB · 推奨 Qwen3 · 0.6B",
+    "Murakumo",
+    "Murakumo Net で取得",
+    "Q8_0 · 609.8 MiB · 推定 1.1 GiB",
+    "Qwen3 · 0.6B　推奨",
+    "RAM",
+    "RAM1.7 GiB / 3.8 GiBこのアプリの CPU1 % · 端末全体の CPU は読めませんGPUローカル CPU エンジン（ブローカー未接続）ディスク7.5 GiB 空き / 8 GiB",
+    "この端末",
+    "この端末で推論",
+    "この端末に収まらないモデル",
+    "この端末の推奨：Qwen3 · 0.6B（推定 1.1 GiB / 予算 1.5 GiB）",
+    "テキスト推論を試す",
+    "ファイルから取り込む",
+    "メモリから解放",
+    "モデル",
+    "全端末",
+    "各端末が署名して送った報告",
+    "報告 今",
+    "快適",
+    "推定 = ファイル + context 2048 のメモリ + 0.3 GiB。予算は RAM の 40 %。",
+    "登録した端末はありません",
+    "読み込み中",
+    "読み込み中のモデルなし"
+   ],
+   "network": {
+    "uid": "10127",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true,
+   "run": "final1b"
+  },
+  {
+   "package": "network.awai.murakumo.net",
+   "sha256": "720728f84b9132173f81bcaa5c4a03bb6c3fcacf4faf219c58debd106c8da640",
+   "problems": [],
+   "labels": {},
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": true,
+   "activity": "network.awai.murakumo.net/.MainActivity",
+   "coldStartMs": 654,
+   "startLabels": [
+    "Murakumo Net",
+    "Q4_K_M · 17.3 GiB · 推定 17.8 GiB",
+    "Q4_K_M · 2.3 GiB · 推定 2.9 GiB",
+    "Q4_K_M · 4.7 GiB · 推定 5.3 GiB",
+    "Q4_K_M · 8.4 GiB · 推定 9 GiB",
+    "Q8_0 · 1.7 GiB · 推定 2.2 GiB",
+    "Q8_0 · 609.8 MiB · 推定 1.1 GiB",
+    "Qwen3 · 0.6B",
+    "Qwen3 · 1.7B",
+    "Qwen3 · 14B",
+    "Qwen3 · 30B-A3B",
+    "Qwen3 · 4B",
+    "Qwen3 · 8B",
+    "RAM不明このアプリの CPU不明GPUローカル CPU エンジン（ブローカー未接続）ディスク不明",
+    "この端末",
+    "この端末の RAM が分からないため、推奨できません。",
+    "ダウンロード",
+    "モデル",
+    "モデルの取得と端末の報告",
+    "不明",
+    "全端末",
+    "各端末が署名して送った報告",
+    "報告を読む",
+    "推定 = ファイル + context 2048 のメモリ + 0.3 GiB。予算は RAM の 40 %。",
+    "読み込み中",
+    "読み込み中のモデルなし"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 853,
+   "againLabels": [
+    "Murakumo Net",
+    "Q4_K_M · 17.3 GiB · 推定 17.8 GiB",
+    "Q4_K_M · 2.3 GiB · 推定 2.9 GiB",
+    "Q4_K_M · 4.7 GiB · 推定 5.3 GiB",
+    "Q4_K_M · 8.4 GiB · 推定 9 GiB",
+    "Q8_0 · 1.7 GiB · 推定 2.2 GiB",
+    "Q8_0 · 609.8 MiB · 推定 1.1 GiB",
+    "Qwen3 · 0.6B",
+    "Qwen3 · 1.7B",
+    "Qwen3 · 14B",
+    "Qwen3 · 30B-A3B",
+    "Qwen3 · 4B",
+    "Qwen3 · 8B",
+    "RAM不明このアプリの CPU不明GPUローカル CPU エンジン（ブローカー未接続）ディスク不明",
+    "この端末",
+    "この端末の RAM が分からないため、推奨できません。",
+    "ダウンロード",
+    "モデル",
+    "モデルの取得と端末の報告",
+    "不明",
+    "全端末",
+    "各端末が署名して送った報告",
+    "報告を読む",
+    "推定 = ファイル + context 2048 のメモリ + 0.3 GiB。予算は RAM の 40 %。",
+    "読み込み中",
+    "読み込み中のモデルなし"
+   ],
+   "network": {
+    "uid": "10128",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true,
+   "run": "final1a"
+  },
+  {
+   "package": "network.awai.gaka",
+   "sha256": "c918c5657fe2f4e64a60c5fe23188d68d4b8a5f5b6d55fe8d47f7f80589d23cc",
+   "problems": [],
+   "labels": {},
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1001,
+   "internetPermission": false,
+   "activity": "network.awai.gaka/.MainActivity",
+   "coldStartMs": 694,
+   "startLabels": [
+    "Murakumo · 端末内画像生成",
+    "どんな画像をつくりますか？",
+    "再確認",
+    "商用利用可能な画像モデルの切り替え待ちのため、製品ビルドでは画像生成を無効にしています。",
+    "画像を生成",
+    "画家"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 285,
+   "againLabels": [
+    "Murakumo · 端末内画像生成",
+    "どんな画像をつくりますか？",
+    "再確認",
+    "商用利用可能な画像モデルの切り替え待ちのため、製品ビルドでは画像生成を無効にしています。",
+    "画像を生成",
+    "画家"
+   ],
+   "network": {
+    "uid": "10128",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true,
+   "run": "final1b"
+  },
+  {
+   "package": "network.itonami.dougaka",
+   "sha256": "aaaec712f8aa9636e49274e7aa3b29198ed50e2997ecdf8be7a35d5ecd975dff",
+   "problems": [
+    "unexpected-network"
+   ],
+   "labels": {},
+   "abis": [
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": true,
+   "activity": "network.itonami.dougaka/.MainActivity",
+   "coldStartMs": 266,
+   "startLabels": [
+    "0 件",
+    "0 候補モデル",
+    "ITONAMI / DOUGAKA",
+    "Murakumo access token",
+    "Studio",
+    "dougaka Studio — Itonami メディア制作",
+    "seed",
+    "このタブの制作",
+    "ジョブを中止",
+    "トークンは保存しません。外部操作の前に送信先と内容を確認できます。",
+    "ナレーション",
+    "ブラウザから直接接続 · 操作ごとに確認",
+    "プロンプト",
+    "モデル",
+    "モデルを更新",
+    "モデルカタログを読み込むと制作を始められます。",
+    "制作管理",
+    "効果音",
+    "動画",
+    "対応モデルがありません",
+    "横 16:9",
+    "状況を更新",
+    "生成した作品がここに並びます。",
+    "生成ジョブを送る",
+    "画像",
+    "画像をつくる",
+    "画像・動画・声・音を Itonami のモデル基盤でつくる。",
+    "画面比",
+    "結果を確認",
+    "解除",
+    "設定",
+    "長さ（秒）",
+    "音楽"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 452,
+   "againLabels": [
+    "0 件",
+    "0 候補モデル",
+    "ITONAMI / DOUGAKA",
+    "Murakumo access token",
+    "Studio",
+    "dougaka Studio — Itonami メディア制作",
+    "seed",
+    "このタブの制作",
+    "ジョブを中止",
+    "トークンは保存しません。外部操作の前に送信先と内容を確認できます。",
+    "ナレーション",
+    "ブラウザから直接接続 · 操作ごとに確認",
+    "プロンプト",
+    "モデル",
+    "モデルを更新",
+    "モデルカタログを読み込むと制作を始められます。",
+    "制作管理",
+    "効果音",
+    "動画",
+    "対応モデルがありません",
+    "横 16:9",
+    "状況を更新",
+    "生成した作品がここに並びます。",
+    "生成ジョブを送る",
+    "画像",
+    "画像をつくる",
+    "画像・動画・声・音を Itonami のモデル基盤でつくる。",
+    "画面比",
+    "結果を確認",
+    "解除",
+    "設定",
+    "長さ（秒）",
+    "音楽"
+   ],
+   "network": {
+    "uid": "10126",
+    "bytesBefore": null,
+    "bytesAfter": [
+     17921,
+     40,
+     7642,
+     34
+    ],
+    "remotes": [
+     "0471D9AC:01BB"
+    ],
+    "hosts": [
+     "content-autofill.googleapis.com"
+    ],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": false,
+   "run": "net1a"
+  },
+  {
+   "package": "network.itonami.torihiki",
+   "sha256": "0717795a3c05934d70a7791edaa2848d8264210ba1af6e2b2d01f0429a7cf86f",
+   "problems": [
+    "unexpected-network"
+   ],
+   "labels": {},
+   "abis": [],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1,
+   "internetPermission": true,
+   "activity": "network.itonami.torihiki/.TorihikiActivity",
+   "coldStartMs": 835,
+   "startLabels": [
+    "Awai Otehon",
+    "Torihiki",
+    "devnet・デモ専用",
+    "まだ取得していません。",
+    "ノードの状態を取得",
+    "価格を取得",
+    "取引所 devnet の状態を読み取り、devnet で発注できます。実際の資産は扱いません。",
+    "接続先: https://torihiki-node.04-feasts-minded.workers.dev（単一シーケンサー・担保は裏付けなし）。通信のたびに確認画面が開き、拒否すると何も送信しません。",
+    "板を取得",
+    "発注にはこの端末の鍵が必要です。鍵の秘密部分は端末の外へ出せない形で保存され、送信されるのは公開鍵と署名だけです。",
+    "発注（devnet）",
+    "鍵を作成"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 1154,
+   "dataFoundAgain": true,
+   "againLabels": [
+    "10469736387732",
+    "Awai Otehon",
+    "Torihiki",
+    "WhUHWWuWWHtwsVb/…",
+    "devnet 資金を受け取る",
+    "devnet・デモ専用",
+    "ノードの状態を取得",
+    "価格を取得",
+    "価格（レベル）",
+    "公開鍵",
+    "取引所 devnet の状態を読み取り、devnet で発注できます。実際の資産は扱いません。",
+    "受け取る devnet 資金",
+    "口座を取得",
+    "口座番号",
+    "売買",
+    "接続先: https://torihiki-node.04-feasts-minded.workers.dev（単一シーケンサー・担保は裏付けなし）。通信のたびに確認画面が開き、拒否すると何も送信しません。",
+    "板を取得",
+    "発注の前に「口座を取得」で順番番号を確認します。",
+    "発注（devnet）",
+    "署名の前に「ノードの状態を取得」で、接続先が devnet であることを確認します。",
+    "買い"
+   ],
+   "network": {
+    "uid": "10125",
+    "bytesBefore": null,
+    "bytesAfter": [
+     16168,
+     27,
+     6716,
+     30
+    ],
+    "remotes": [
+     "0477D9AC:01BB"
+    ],
+    "hosts": [
+     "content-autofill.googleapis.com"
+    ],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": false,
+   "run": "net1b"
+  },
+  {
+   "package": "network.itonami.hiring",
+   "sha256": "2003428177fedbf812a45ece64f3062e42bd5051a1c944e84126aeef28c0e5d4",
+   "problems": [],
+   "labels": {},
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1001,
+   "internetPermission": false,
+   "activity": "network.itonami.hiring/.MainActivity",
+   "coldStartMs": 650,
+   "startLabels": [
+    " と、本文の ",
+    " を選びます。本文は下書きに記録された SHA-256 と一致したときだけ確認済みになります。",
+    ".blocked.edn",
+    ".draft.edn",
+    ".plan.edn",
+    ".txt",
+    "bot が作った下書きを確かめ、承認か差し戻しを決めます。記録はこの端末の中だけに残り、どこにも送信しません。",
+    "bot の作業場所にある ",
+    "この端末の記録を消す",
+    "まだ読み込んでいません。",
+    "ファイルを選ぶ",
+    "・",
+    "下書き",
+    "下書きを読み込む",
+    "架空のサンプルを読み込む",
+    "求職・求人の下書き確認",
+    "記録",
+    "選択されていません"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 1324,
+   "againLabels": [
+    " と、本文の ",
+    " を選びます。本文は下書きに記録された SHA-256 と一致したときだけ確認済みになります。",
+    ".blocked.edn",
+    ".draft.edn",
+    ".plan.edn",
+    ".txt",
+    "Backend Engineer — Example Logistics KK",
+    "apply-backend-engineer ・ application-letter",
+    "blocked-age-criterion",
+    "bot が作った下書きを確かめ、承認か差し戻しを決めます。記録はこの端末の中だけに残り、どこにも送信しません。",
+    "bot が止めた依頼",
+    "bot の作業場所にある ",
+    "✓ draft/claims-from-own-record",
+    "✓ intake/fixture-or-own-data",
+    "✓ intake/posting-not-scraped",
+    "✓ intake/self-only",
+    "✓ match/no-protected-criteria",
+    "✓ status/draft-only",
+    "この下書きが確かめていないこと",
+    "ファイルを選ぶ",
+    "・",
+    "下書き",
+    "下書きを読み込む",
+    "差し戻す",
+    "必須スキル: 合う Clojure, PostgreSQL ／ 足りない なし",
+    "承認する",
+    "本文: SHA-256 が一致しました",
+    "架空のサンプルを読み込む",
+    "求職・求人の下書き確認",
+    "求職（自分の応募）",
+    "選択されていません"
+   ],
+   "network": {
+    "uid": "10130",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true,
+   "run": "final1a"
+  },
+  {
+   "package": "network.itonami.shirohan",
+   "sha256": "cbe5122d22b050360a2f22e7a3e3573f35311e33b3d0b8b0583c1e8a2767494c",
+   "problems": [],
+   "labels": {},
+   "abis": [],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1,
+   "internetPermission": false,
+   "activity": "network.itonami.shirohan/.ShirohanActivity",
+   "coldStartMs": 1554,
+   "startLabels": [
+    "4 版を生成しました。",
+    "Shirohan 白版",
+    "プレビュー",
+    "刷り幅（mm）",
+    "図案から白インクの下地と色版を作り、版下を SVG で保存します。",
+    "図案（SVG・PNG・JPEG・WebP）",
+    "版の確認",
+    "版を生成",
+    "版下を保存",
+    "画像から色版も作る",
+    "白版",
+    "白版の縮み代（mm）",
+    "選択されていません",
+    "選択した版のプレビュー"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 610,
+   "againLabels": [
+    "4 版を生成しました。",
+    "Shirohan 白版",
+    "プレビュー",
+    "刷り幅（mm）",
+    "図案から白インクの下地と色版を作り、版下を SVG で保存します。",
+    "図案（SVG・PNG・JPEG・WebP）",
+    "版の確認",
+    "版を生成",
+    "版下を保存",
+    "画像から色版も作る",
+    "白版",
+    "白版の縮み代（mm）",
+    "選択されていません",
+    "選択した版のプレビュー"
+   ],
+   "network": {
+    "uid": "10130",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true,
+   "run": "final1b"
+  },
+  {
+   "package": "network.awai.kensaku",
+   "sha256": "5112b67161f7dd238e6270ca39bfcba991a84dfb08c536012647214efbb19a3c",
+   "problems": [],
+   "labels": {},
+   "abis": [
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": false,
+   "activity": "network.awai.kensaku/.MainActivity",
+   "coldStartMs": 579,
+   "startLabels": [
+    "empty",
+    "一覧から項目を選んでください。",
+    "再読み込み",
+    "最初の項目を作ると、ここに表示されます。",
+    "検索",
+    "検索する",
+    "検索する言葉",
+    "検索の詳細",
+    "検索はまだありません。",
+    "検索結果"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 687,
+   "againLabels": [
+    "empty",
+    "一覧から項目を選んでください。",
+    "再読み込み",
+    "最初の項目を作ると、ここに表示されます。",
+    "検索",
+    "検索する",
+    "検索する言葉",
+    "検索の詳細",
+    "検索はまだありません。",
+    "検索結果"
+   ],
+   "network": {
+    "uid": "10131",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true,
+   "run": "final1a"
+  },
+  {
+   "package": "network.awai.memo",
+   "sha256": "c3032a2857bac9177cf59601ff8cedf71d2b63a931187f5f096c7f06ada85b6d",
+   "problems": [
+    "saved-data-not-found-after-forced-stop"
+   ],
+   "labels": {},
+   "abis": [
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": false,
+   "activity": "network.awai.memo/.MainActivity",
+   "coldStartMs": 932,
+   "startLabels": [
+    "empty",
+    "メモ",
+    "メモはまだありません。",
+    "新しいメモ",
+    "最初のメモを書くと、ここに表示されます。"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 1457,
+   "dataFoundAgain": false,
+   "reopenStoppedAt": null,
+   "againLabels": [
+    "ready",
+    "アーカイブ",
+    "メモ",
+    "メモを検索",
+    "リマインダー",
+    "一覧",
+    "上に固定",
+    "共有",
+    "再読み込み",
+    "新しいメモ",
+    "新しいメモ active",
+    "編集",
+    "詳細と編集"
+   ],
+   "network": {
+    "uid": "10126",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": false,
+   "run": "net1b"
+  },
+  {
+   "package": "network.awai.yoro",
+   "sha256": "22efc23d3f8a407bed82d8bb89414a25c940a6c6b327def3b5ea4567537b1d76",
+   "problems": [
+    "saved-data-not-found-after-forced-stop"
+   ],
+   "labels": {},
+   "abis": [
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": false,
+   "activity": "network.awai.yoro/.MainActivity",
+   "coldStartMs": 699,
+   "startLabels": [
+    "Murakumo の接続先が未設定のため、応答は取得しません（fail-closed・外部送信オフ）。",
+    "Murakumo 経路: 未設定（fail-closed・外部送信オフ）",
+    "empty",
+    "まだチャットはありません。最初のスペースを作ってください。",
+    "よろ",
+    "エージェントチャット",
+    "エージェントチャットはまだありません。",
+    "スペース",
+    "スペースとチャット",
+    "スペースの一覧、メッセージ、スレッド、リアクション、エージェントチャットをこの画面で管理します。",
+    "チャットを検索",
+    "再読み込み",
+    "新しいエージェントチャット",
+    "新しいチャット"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 1915,
+   "dataFoundAgain": false,
+   "reopenStoppedAt": null,
+   "againLabels": [
+    "Murakumo の接続先が未設定のため、応答は取得しません（fail-closed・外部送信オフ）。",
+    "Murakumo 経路: 未設定（fail-closed・外部送信オフ）",
+    "empty",
+    "まだチャットはありません。最初のスペースを作ってください。",
+    "よろ",
+    "エージェントチャット",
+    "エージェントチャットはまだありません。",
+    "スペース",
+    "スペースとチャット",
+    "スペースの一覧、メッセージ、スレッド、リアクション、エージェントチャットをこの画面で管理します。",
+    "チャットを検索",
+    "再読み込み",
+    "新しいエージェントチャット",
+    "新しいチャット"
+   ],
+   "network": {
+    "uid": "10124",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": false,
+   "run": "apps2"
+  },
+  {
+   "package": "network.awai.renrakusaki",
+   "sha256": "7929d4653519200b8d09c6985d03cfe5d800759b9f0670ab528ffa3b42bf5c42",
+   "problems": [
+    "saved-data-not-found-after-forced-stop"
+   ],
+   "labels": {},
+   "abis": [
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": false,
+   "activity": "network.awai.renrakusaki/.MainActivity",
+   "coldStartMs": 1063,
+   "startLabels": [
+    "empty",
+    "れんらくさき",
+    "一覧から項目を選んでください。",
+    "再読み込み",
+    "新しい連絡先",
+    "最初の項目を作ると、ここに表示されます。",
+    "連絡先",
+    "連絡先の詳細",
+    "連絡先はまだありません。",
+    "連絡先を検索",
+    "連絡先一覧"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 1492,
+   "dataFoundAgain": false,
+   "reopenStoppedAt": null,
+   "againLabels": [
+    "empty",
+    "れんらくさき",
+    "一覧から項目を選んでください。",
+    "再読み込み",
+    "新しい連絡先",
+    "最初の項目を作ると、ここに表示されます。",
+    "連絡先",
+    "連絡先の詳細",
+    "連絡先はまだありません。",
+    "連絡先を検索",
+    "連絡先一覧"
+   ],
+   "network": {
+    "uid": "10125",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": false,
+   "run": "apps2"
+  },
+  {
+   "package": "network.awai.chosei",
+   "sha256": "d224194ceb09bae88dbcd3f53e8ac4a64f36c80c443e22d01d80cfc2e72295a5",
+   "problems": [
+    "saved-data-not-found-after-forced-stop"
+   ],
+   "labels": {},
+   "abis": [
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": false,
+   "activity": "network.awai.chosei/.MainActivity",
+   "coldStartMs": 647,
+   "startLabels": [
+    "empty",
+    "日程調整はまだありません。",
+    "日程調整を作る",
+    "最初の日程調整を作ると、ここに表示されます。",
+    "調整"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 1082,
+   "dataFoundAgain": false,
+   "reopenStoppedAt": null,
+   "againLabels": [
+    "empty",
+    "日程調整はまだありません。",
+    "日程調整を作る",
+    "最初の日程調整を作ると、ここに表示されます。",
+    "調整"
+   ],
+   "network": {
+    "uid": "10126",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": false,
+   "run": "apps2"
+  },
+  {
+   "package": "network.awai.ongaku",
+   "sha256": "88edc1d7027f781c49d434bdb3e21c15118e6e15220ee2b090716ff783e84f5f",
+   "problems": [
+    "saved-data-not-found-after-forced-stop"
+   ],
+   "labels": {},
+   "abis": [
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": false,
+   "activity": "network.awai.ongaku/.MainActivity",
+   "coldStartMs": 522,
+   "startLabels": [
+    "empty",
+    "新しいプレイリストを作る",
+    "最初のアーティストやプレイリストを追加すると、ここに表示されます。",
+    "端末のライブラリを読み込む",
+    "端末の音楽ライブラリ",
+    "音楽",
+    "音楽はまだありません。"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "warmRestartMs": 1700,
+   "dataFoundAgain": false,
+   "reopenStoppedAt": null,
+   "againLabels": [
+    "empty",
+    "新しいプレイリストを作る",
+    "最初のアーティストやプレイリストを追加すると、ここに表示されます。",
+    "端末のライブラリを読み込む",
+    "端末の音楽ライブラリ",
+    "音楽",
+    "音楽はまだありません。"
+   ],
+   "network": {
+    "uid": "10124",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": false,
+   "run": "ongaku2"
+  },
+  {
+   "package": "network.itonami.torihiki.bot",
+   "sha256": "797013c7abbd395eb09a75551838018a90211864b7012d0d7ccba1326556f99c",
+   "problems": [
+    "not-in-front-after-start",
+    "no-x86-64-code"
+   ],
+   "labels": {},
+   "abis": [
+    "arm64-v8a"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": true,
+   "activity": "network.itonami.torihiki.bot/.MainActivity",
+   "coldStartMs": null,
+   "startLabels": [],
+   "inFront": false,
+   "front": "topResumedActivity=ActivityRecord{249460867 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}\n  ResumedActivity: ActivityRecord{249460867 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}",
+   "warmRestartMs": null,
+   "againLabels": [],
+   "network": {
+    "uid": "10131",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 2,
+   "anrs": 0,
+   "complete": false,
+   "run": "final1b"
+  },
+  {
+   "package": "network.itonami.deai",
+   "sha256": "c34527953fe95ddfe1c43c061b39be9b15db9a653116146942d4ed07cb50cffe",
+   "problems": [
+    "not-in-front-after-start",
+    "no-x86-64-code"
+   ],
+   "labels": {},
+   "abis": [
+    "arm64-v8a"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": false,
+   "activity": "network.itonami.deai/.MainActivity",
+   "coldStartMs": null,
+   "startLabels": [],
+   "inFront": false,
+   "front": "topResumedActivity=ActivityRecord{233403026 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}\n  ResumedActivity: ActivityRecord{233403026 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}",
+   "warmRestartMs": null,
+   "againLabels": [],
+   "network": {
+    "uid": "10132",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 2,
+   "anrs": 0,
+   "complete": false,
+   "run": "final1a"
+  },
+  {
+   "package": "network.itonami.registry.assoc",
+   "sha256": "c731003027201adc5cd5b5c0da9972f9541cfae3785d48258069586bb69239f8",
+   "problems": [
+    "not-in-front-after-start",
+    "no-x86-64-code"
+   ],
+   "labels": {},
+   "abis": [
+    "arm64-v8a"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1001,
+   "internetPermission": false,
+   "activity": "network.itonami.registry.assoc/.MainActivity",
+   "coldStartMs": null,
+   "startLabels": [],
+   "inFront": false,
+   "front": "topResumedActivity=ActivityRecord{249460867 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}\n  ResumedActivity: ActivityRecord{249460867 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}",
+   "warmRestartMs": null,
+   "againLabels": [],
+   "network": {
+    "uid": "10132",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 2,
+   "anrs": 0,
+   "complete": false,
+   "run": "final1b"
+  },
+  {
+   "package": "network.itonami.paymentdrafts",
+   "sha256": "2637069876b59e9ac8e6cfc7138e3a6a7885d3b26e3727e007e697bf9acaaa28",
+   "problems": [
+    "not-in-front-after-start",
+    "no-x86-64-code"
+   ],
+   "labels": {},
+   "abis": [
+    "arm64-v8a"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": false,
+   "activity": "network.itonami.paymentdrafts/.MainActivity",
+   "coldStartMs": null,
+   "startLabels": [],
+   "inFront": false,
+   "front": "topResumedActivity=ActivityRecord{233403026 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}\n  ResumedActivity: ActivityRecord{233403026 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}",
+   "warmRestartMs": null,
+   "againLabels": [],
+   "network": {
+    "uid": "10133",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 2,
+   "anrs": 0,
+   "complete": false,
+   "run": "final1a"
+  },
+  {
+   "package": "network.itonami.securitiesdrafts",
+   "sha256": "b246bf08434302c8f8a6f793d8bb97f63cea35dbd19a1fd46f829e4929446062",
+   "problems": [
+    "not-in-front-after-start",
+    "no-x86-64-code"
+   ],
+   "labels": {},
+   "abis": [
+    "arm64-v8a"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": false,
+   "activity": "network.itonami.securitiesdrafts/.MainActivity",
+   "coldStartMs": null,
+   "startLabels": [],
+   "inFront": false,
+   "front": "topResumedActivity=ActivityRecord{249460867 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}\n  ResumedActivity: ActivityRecord{249460867 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}",
+   "warmRestartMs": null,
+   "againLabels": [],
+   "network": {
+    "uid": "10133",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 2,
+   "anrs": 0,
+   "complete": false,
+   "run": "final1b"
+  },
+  {
+   "package": "network.itonami.animeka",
+   "sha256": "ab1398625a682e256cbcf4c129cc3d0624eb3cea50b7df6be410c7f3280899ef",
+   "problems": [
+    "not-in-front-after-start",
+    "no-x86-64-code"
+   ],
+   "labels": {},
+   "abis": [
+    "arm64-v8a"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": true,
+   "activity": "network.itonami.animeka/.MainActivity",
+   "coldStartMs": null,
+   "startLabels": [],
+   "inFront": false,
+   "front": "topResumedActivity=ActivityRecord{233403026 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}\n  ResumedActivity: ActivityRecord{233403026 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}",
+   "warmRestartMs": null,
+   "againLabels": [],
+   "network": {
+    "uid": "10134",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 2,
+   "anrs": 0,
+   "complete": false,
+   "run": "final1a"
+  },
+  {
+   "package": "network.itonami.gameka",
+   "sha256": "98cc34e8e4bdee8861319e2dac34dccd6f89da2ed5c8b68fabaa2ae2272837b9",
+   "problems": [
+    "not-in-front-after-start",
+    "no-x86-64-code"
+   ],
+   "labels": {},
+   "abis": [
+    "arm64-v8a"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": true,
+   "activity": "network.itonami.gameka/.MainActivity",
+   "coldStartMs": null,
+   "startLabels": [],
+   "inFront": false,
+   "front": "topResumedActivity=ActivityRecord{249460867 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}\n  ResumedActivity: ActivityRecord{249460867 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}",
+   "warmRestartMs": null,
+   "againLabels": [],
+   "network": {
+    "uid": "10134",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 2,
+   "anrs": 0,
+   "complete": false,
+   "run": "final1b"
+  },
+  {
+   "package": "network.itonami.isco2641",
+   "sha256": "e50b41fe057f5067b276c529fc752939a8ed1c7a8f68baddfd5fb8114c179675",
+   "problems": [
+    "not-in-front-after-start",
+    "no-x86-64-code"
+   ],
+   "labels": {},
+   "abis": [
+    "arm64-v8a"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": false,
+   "activity": "network.itonami.isco2641/.MainActivity",
+   "coldStartMs": null,
+   "startLabels": [],
+   "inFront": false,
+   "front": "topResumedActivity=ActivityRecord{233403026 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}\n  ResumedActivity: ActivityRecord{233403026 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}",
+   "warmRestartMs": null,
+   "againLabels": [],
+   "network": {
+    "uid": "10135",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 2,
+   "anrs": 0,
+   "complete": false,
+   "run": "final1a"
+  },
+  {
+   "package": "network.itonami.mangaka",
+   "sha256": "25ed2f70c38ed5c51335f92d028b187b521ef3493191c79e7bf5016b1eafbbcf",
+   "problems": [
+    "not-in-front-after-start",
+    "no-x86-64-code"
+   ],
+   "labels": {},
+   "abis": [
+    "arm64-v8a"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": true,
+   "activity": "network.itonami.mangaka/.MainActivity",
+   "coldStartMs": null,
+   "startLabels": [],
+   "inFront": false,
+   "front": "topResumedActivity=ActivityRecord{249460867 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}\n  ResumedActivity: ActivityRecord{249460867 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}",
+   "warmRestartMs": null,
+   "againLabels": [],
+   "network": {
+    "uid": "10135",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 2,
+   "anrs": 0,
+   "complete": false,
+   "run": "final1b"
+  },
+  {
+   "package": "network.itonami.ongakuka",
+   "sha256": "4fb20e8c4d9493d03f8fe507d8f733198fcd09b117144883b44cfb021b2fadfb",
+   "problems": [
+    "not-in-front-after-start",
+    "no-x86-64-code"
+   ],
+   "labels": {},
+   "abis": [
+    "arm64-v8a"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": true,
+   "activity": "network.itonami.ongakuka/.MainActivity",
+   "coldStartMs": null,
+   "startLabels": [],
+   "inFront": false,
+   "front": "topResumedActivity=ActivityRecord{233403026 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}\n  ResumedActivity: ActivityRecord{233403026 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t8}",
+   "warmRestartMs": null,
+   "againLabels": [],
+   "network": {
+    "uid": "10136",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 2,
+   "anrs": 0,
+   "complete": false,
+   "run": "final1a"
+  }
+ ]
+}

@@ -336,17 +336,9 @@
    "steps": [
     {
      "tap": "新しいプレイリストを作る"
-    },
-    {
-     "type": "Check 4687",
-     "into": "プレイリスト名"
-    },
-    {
-     "tap": "作る",
-     "pick": "last"
     }
    ],
-   "proof": "~Check 4687"
+   "proof": "新しいプレイリスト private"
   },
   {
    "package": "network.itonami.torihiki.bot",
