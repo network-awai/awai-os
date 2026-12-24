@@ -115,7 +115,25 @@ export const SERVICES_ARTIFACTS = [
 ] as const;
 export const DOCUMENTSUI_TARGETS = "DocumentsUI";
 export const LINEAGE_SETUPWIZARD_TARGETS = "LineageSetupWizard";
-export const REMOVABLE_ENTRY = /^SYSTEM\/(?:system_ext\/(?:priv-app\/AudioFX\/(?:AudioFX\.apk|oat\/x86_64\/AudioFX\.(?:odex|vdex))|etc\/permissions\/AudioFX\.xml)|priv-app\/DocumentsUI\/oat\/x86_64\/DocumentsUI\.(?:odex|vdex))$/;
+/**
+ * AWAI-4694: Launcher3QuickStep (com.android.launcher3) alone, so an RC can take a rebuilt launcher without a full
+ * target-files build. RC 148 still carried the RC 128 launcher, built without the AWAI-4094 single-app launch patch and
+ * the Itonami rail: taps in the taskbar and its All Apps drawer did nothing while Awai Home was the home app.
+ */
+export const LAUNCHER3_QUICKSTEP_TARGETS = "Launcher3QuickStep";
+/** Source and dex markers a Launcher3QuickStep build must carry (AWAI-4094 #554, AWAI-4244, AWAI-4685 #1412). */
+export const LAUNCHER3_SOURCE_MARKERS = {
+  singleAppWithoutRecents: ["quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java", "if (recents == null && !isPrimaryDisplay()"],
+  itonamiTaskbarHook: ["quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java", "mItonamiTaskbar = navigationBarPanelContext != null"],
+  railOverlapFix: ["quickstep/src/com/android/launcher3/taskbar/ItonamiTaskbar.java", "overlapsRailFreeform(task)"],
+  homePriorityFallback: ["quickstep/AndroidManifest-launcher.xml", '<intent-filter android:priority="-1">'],
+} as const;
+export const LAUNCHER3_DEX_MARKERS = ["ItonamiTaskbar", "overlapsRailFreeform"] as const;
+export const REMOVABLE_ENTRY = /^SYSTEM\/(?:system_ext\/(?:priv-app\/AudioFX\/(?:AudioFX\.apk|oat\/x86_64\/AudioFX\.(?:odex|vdex))|etc\/permissions\/AudioFX\.xml|priv-app\/Launcher3QuickStep\/oat\/x86_64\/Launcher3QuickStep\.(?:odex|vdex))|priv-app\/DocumentsUI\/oat\/x86_64\/DocumentsUI\.(?:odex|vdex))$/;
+export const LAUNCHER3_OAT_REMOVE_ENTRIES = [
+  "SYSTEM/system_ext/priv-app/Launcher3QuickStep/oat/x86_64/Launcher3QuickStep.odex",
+  "SYSTEM/system_ext/priv-app/Launcher3QuickStep/oat/x86_64/Launcher3QuickStep.vdex",
+] as const;
 export const ADD_APP_ENTRY = /^SYSTEM\/product\/app\/AwaiStandard[A-Za-z0-9]+\/AwaiStandard[A-Za-z0-9]+\.apk$/;
 export const AUDIOFX_REMOVE_ENTRIES = [
   "SYSTEM/system_ext/priv-app/AudioFX/AudioFX.apk",
@@ -270,6 +288,7 @@ ALLOWED_TARGETS = (
     "${SERVICES_TARGETS}",
     "${DOCUMENTSUI_TARGETS}",
     "${LINEAGE_SETUPWIZARD_TARGETS}",
+    "${LAUNCHER3_QUICKSTEP_TARGETS}",
 )
 def rel_ok(r):
     return isinstance(r, str) and re.fullmatch(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*", r) and not {".", ".."} & set(r.split("/"))
@@ -575,6 +594,45 @@ try:
         out["artifacts"] = artifacts
         if "LineageSetupWizard.apk" not in artifacts:
             out.update({"ok": False, "error": "missing built LineageSetupWizard.apk"})
+    elif rc == 0 and targets_str == "${LAUNCHER3_QUICKSTEP_TARGETS}":
+        # AWAI-4694: the launcher APK, and proof from the tree it was built from and from its dex that it carries the
+        # single-app launch patch, the Itonami rail hook and the rail overlap fix. A missing marker fails the run.
+        out_dir = os.path.join(root, "out")
+        os.makedirs(out_dir, exist_ok=True)
+        artifacts = {}
+        gad = None if allow_any else __import__("pwd").getpwnam("gad")
+        l3_matches = (
+            sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/system/system_ext/priv-app/Launcher3QuickStep/Launcher3QuickStep.apk")))
+            + sorted(glob.glob(os.path.join(merged, a["outDirName"], "soong/.intermediates/packages/apps/Launcher3/Launcher3QuickStep/android_common/Launcher3QuickStep.apk")))
+        )
+        uns_matches = sorted(glob.glob(os.path.join(merged, a["outDirName"], "soong/.intermediates/packages/apps/Launcher3/Launcher3QuickStep/android_common/Launcher3QuickStep-unsigned.apk")))
+        for name, matches in (("Launcher3QuickStep.apk", l3_matches), ("Launcher3QuickStep-unsigned.apk", uns_matches)):
+            if not matches or not os.path.isfile(matches[-1]):
+                continue
+            dst_path = os.path.join(out_dir, name)
+            shutil.copyfile(matches[-1], dst_path)
+            os.chmod(dst_path, 0o644)
+            if gad:
+                os.chown(dst_path, gad.pw_uid, gad.pw_gid)
+            artifacts[name] = {"path": dst_path, "sha256": sha256_file(dst_path), "bytes": os.path.getsize(dst_path)}
+        if gad:
+            os.chown(out_dir, gad.pw_uid, gad.pw_gid)
+        out["artifacts"] = artifacts
+        checks = {}
+        for key, (rel, marker) in ${JSON.stringify(LAUNCHER3_SOURCE_MARKERS)}.items():
+            f = os.path.join(merged, "packages/apps/Launcher3", rel)
+            checks[key] = os.path.isfile(f) and marker in open(f, encoding="utf-8", errors="replace").read()
+        if "Launcher3QuickStep.apk" in artifacts and zipfile.is_zipfile(artifacts["Launcher3QuickStep.apk"]["path"]):
+            with zipfile.ZipFile(artifacts["Launcher3QuickStep.apk"]["path"]) as z:
+                dex = b"".join(z.read(n) for n in z.namelist() if n.endswith(".dex"))
+            for m in ${JSON.stringify(LAUNCHER3_DEX_MARKERS)}:
+                checks["dex:" + m] = m.encode() in dex
+        out["launcherChecks"] = checks
+        failed = sorted(k for k, v in checks.items() if not v)
+        if "Launcher3QuickStep.apk" not in artifacts:
+            out.update({"ok": False, "error": "missing built Launcher3QuickStep.apk"})
+        elif failed or not any(k.startswith("dex:") for k in checks):
+            out.update({"ok": False, "error": "Launcher3QuickStep lacks required patches: " + ", ".join(failed or ["dex"])})
     elif rc == 0 and targets_str == CF_TARGETS:
         # Copy the Cuttlefish images and unpack the host package into layerRoot/out/cf, readable by the QA Action.
         prod = os.path.join(merged, a["outDirName"], "target/product/vsoc_x86_64")
@@ -638,7 +696,7 @@ ENTRY = r"(SYSTEM(?:/(?:system_ext|product))?|SYSTEM_EXT|PRODUCT|VENDOR)/(app|pr
 ETC_ENTRY = r"(SYSTEM(?:/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)/etc/(permissions|sysconfig|default-permissions)/[A-Za-z0-9._-]+\.xml"
 OVERLAY_ENTRY = r"(SYSTEM/product|PRODUCT|VENDOR)/overlay/[A-Za-z0-9._-]+\.apk"
 FRAMEWORK_ENTRY = r"SYSTEM/framework/(?:services\.jar(?:\.prof)?(?:\.fsv_meta)?|oat/x86_64/services\.(?:art|odex|vdex)(?:\.fsv_meta)?)"
-REMOVABLE_ENTRY = r"SYSTEM/(?:system_ext/(?:priv-app/AudioFX/(?:AudioFX\.apk|oat/x86_64/AudioFX\.(?:odex|vdex))|etc/permissions/AudioFX\.xml)|priv-app/DocumentsUI/oat/x86_64/DocumentsUI\.(?:odex|vdex))"
+REMOVABLE_ENTRY = r"SYSTEM/(?:system_ext/(?:priv-app/AudioFX/(?:AudioFX\.apk|oat/x86_64/AudioFX\.(?:odex|vdex))|etc/permissions/AudioFX\.xml|priv-app/Launcher3QuickStep/oat/x86_64/Launcher3QuickStep\.(?:odex|vdex))|priv-app/DocumentsUI/oat/x86_64/DocumentsUI\.(?:odex|vdex))"
 ADD_APP_ENTRY = r"SYSTEM/product/app/AwaiStandard[A-Za-z0-9]+/AwaiStandard[A-Za-z0-9]+\.apk"
 PROP_KEY = r"ro\.([a-z_]+\.)?build\.(version\.incremental|fingerprint|description|display\.id|date\.utc)"
 PRESERVED_IMAGES = ("boot.img", "vendor_boot.img", "super_empty.img", "unsparse_super_empty.img")
@@ -873,7 +931,8 @@ try:
             head, tail = rm.split("/", 1)
             removed_fs_paths.add(head.lower() + "/" + tail)
         removed_entries.append({"entry": rm, "existed": existed, "before": before})
-    for clean_root in (audiofx_root, os.path.join(tree, "SYSTEM/priv-app/DocumentsUI/oat")):
+    for clean_root in (audiofx_root, os.path.join(tree, "SYSTEM/priv-app/DocumentsUI/oat"),
+                       os.path.join(tree, "SYSTEM/system_ext/priv-app/Launcher3QuickStep/oat")):
         if os.path.isdir(clean_root):
             for dirpath, _, _ in os.walk(clean_root, topdown=False):
                 if not os.listdir(dirpath):
@@ -3843,7 +3902,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64|lineage_cf_phone_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab", doc: "lineage_cf_phone_x86_64: development Cuttlefish for the launcher QA only, with targets=\"droid hosttar\"" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
       targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
-      targets: { re: new RegExp(`^(target-files-package otatools|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${FRAMEWORK_DEFAULTS_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS}|${LINEAGE_SETUPWIZARD_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
+      targets: { re: new RegExp(`^(target-files-package otatools|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${FRAMEWORK_DEFAULTS_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS}|${LINEAGE_SETUPWIZARD_TARGETS}|${LAUNCHER3_QUICKSTEP_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
       minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
     },
     impl: {

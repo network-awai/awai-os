@@ -12,6 +12,7 @@ import { MURAKUMO_PIN,
   CUTTLEFISH_DAILY_USE_QA_STEP, CUTTLEFISH_APP_CHECK_STEP, CUTTLEFISH_STORAGE_CHECK_STEP, ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_DEV_IMAGE_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, BUILD_RECORD_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, FRAMEWORK_DEFAULTS_RRO_MODULES, FRAMEWORK_DEFAULTS_RRO_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, LINEAGE_SETUPWIZARD_TARGETS, CUTTLEFISH_RC148_4BUG_QA_STEP, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
+import { LAUNCHER3_OAT_REMOVE_ENTRIES, LAUNCHER3_QUICKSTEP_TARGETS, LAUNCHER3_SOURCE_MARKERS, REMOVABLE_ENTRY } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
 import { cli as guardCli } from "./run-guard.mts";
 import { TARGET_FILES_ENTRY_PY } from "./build-recipes.mts";
@@ -2038,6 +2039,87 @@ test("AWAI-4683: stage-target-files addApps, DocumentsUI oat cleanup, LineageSet
   assert.match(readFileSync(path.join(dir, "staged/META/apkcerts.txt"), "utf8"), /name="AwaiStandardKagitaba\.apk" certificate="PRESIGNED"/);
   assert.doesNotMatch(readFileSync(path.join(dir, "staged/META/filesystem_config.txt"), "utf8"), /DocumentsUI\.odex/);
   assert.doesNotMatch(readFileSync(path.join(dir, "staged/META/filesystem_config.txt"), "utf8"), /DocumentsUI\/oat/);
+});
+
+test("AWAI-4694: source-build-overlay builds Launcher3QuickStep only with the required patches, stage-target-files drops its stale oat", async () => {
+  assert.equal(BUILD_ACTIONS["source-build-overlay"].params.targets.re.test(LAUNCHER3_QUICKSTEP_TARGETS), true);
+  assert.equal(BUILD_ACTIONS["source-build-overlay"].params.targets.re.test("Launcher3QuickStep Launcher3"), false);
+  const c = ctx();
+  const val = await validate(c, "source-build-overlay", {
+    lowerSource: "/home/gad/awai-desktop-e0b6e768/src", layerRoot: "/home/gad/github/workspaces/x/layer-l3", targets: LAUNCHER3_QUICKSTEP_TARGETS,
+  }, { runId: "ov-l3" });
+  assert.equal(val.decision, "allow-execute", val.reasons.join());
+  for (const e of LAUNCHER3_OAT_REMOVE_ENTRIES) assert.match(e, REMOVABLE_ENTRY);
+  assert.doesNotMatch("SYSTEM/system_ext/priv-app/Launcher3QuickStep/Launcher3QuickStep.apk", REMOVABLE_ENTRY);
+
+  const build = (name: string, withPatches: boolean, dexText: string) => {
+    const dir = mkdtempSync(path.join(tmpdir(), `l3-${name}-`));
+    const src = path.join(dir, "src");
+    mkdirSync(path.join(src, "build/soong"), { recursive: true });
+    for (const [rel, marker] of Object.values(LAUNCHER3_SOURCE_MARKERS)) {
+      const f = path.join(src, "packages/apps/Launcher3", rel);
+      mkdirSync(path.dirname(f), { recursive: true });
+      writeFileSync(f, (existsSync(f) ? readFileSync(f, "utf8") : "upstream\n") + (withPatches ? `${marker}\n` : ""));
+    }
+    writeFileSync(path.join(src, "build/soong/soong_ui.bash"), `#!/usr/bin/env python3
+import os, sys, zipfile
+assert sys.argv[3:] == ["Launcher3QuickStep"], sys.argv
+out = os.path.join(os.environ["OUT_DIR"], "target/product/Generic_x86_64/system/system_ext/priv-app/Launcher3QuickStep")
+os.makedirs(out, exist_ok=True)
+with zipfile.ZipFile(os.path.join(out, "Launcher3QuickStep.apk"), "w") as z:
+    z.writestr("classes.dex", ${JSON.stringify(dexText)})
+`);
+    chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
+    return runStep(SOURCE_BUILD_OVERLAY_STEP, {
+      lowerSource: src, lowerLayers: [], layerRoot: path.join(dir, "l"), hide: [], binds: [],
+      product: "lineage_Generic_x86_64_awai_ab", variant: "user", jobs: 4, outDirName: "out_awai_ab",
+      targets: LAUNCHER3_QUICKSTEP_TARGETS, minFreeGiB: 0, stopBelowGiB: 0,
+    });
+  };
+  const good = build("good", true, "dex ItonamiTaskbar overlapsRailFreeform");
+  assert.equal(good.ok, true, JSON.stringify(good));
+  assert.ok((good.artifacts as Record<string, { sha256: string }>)["Launcher3QuickStep.apk"].sha256.match(/^[0-9a-f]{64}$/));
+  assert.deepEqual(Object.values(good.launcherChecks as Record<string, boolean>).every(Boolean), true);
+  // RC 148's launcher: built from an unpatched tree, no Itonami rail in its dex.
+  const stale = build("stale", false, "dex upstream");
+  assert.equal(stale.ok, false);
+  assert.match(String(stale.error), /lacks required patches: .*singleAppWithoutRecents/);
+  assert.match(String(stale.error), /dex:ItonamiTaskbar/);
+  const noRail = build("norail", true, "dex ItonamiTaskbar");
+  assert.equal(noRail.ok, false);
+  assert.match(String(noRail.error), /dex:overlapsRailFreeform/);
+
+  const dir = mkdtempSync(path.join(tmpdir(), "awai-rc149-l3-stage-"));
+  const donor = path.join(dir, "donor");
+  const l3 = "SYSTEM/system_ext/priv-app/Launcher3QuickStep";
+  mkdirSync(path.join(donor, "META"), { recursive: true });
+  mkdirSync(path.join(donor, "IMAGES"), { recursive: true });
+  mkdirSync(path.join(donor, l3, "oat/x86_64"), { recursive: true });
+  writeFileSync(path.join(donor, "IMAGES/boot.img"), "boot");
+  writeFileSync(path.join(donor, "META/misc_info.txt"), "x=1\n");
+  writeFileSync(path.join(donor, "META/filesystem_config.txt"),
+    "system/system_ext/priv-app/Launcher3QuickStep/Launcher3QuickStep.apk 0 0 644 capabilities=0x0\n" +
+    "system/system_ext/priv-app/Launcher3QuickStep/oat/x86_64/Launcher3QuickStep.odex 0 0 644 capabilities=0x0\n" +
+    "system/system_ext/priv-app/Launcher3QuickStep/oat/x86_64/Launcher3QuickStep.vdex 0 0 644 capabilities=0x0\n" +
+    "system/system_ext/priv-app/Launcher3QuickStep/oat/x86_64 0 0 755 capabilities=0x0\n" +
+    "system/system_ext/priv-app/Launcher3QuickStep/oat 0 0 755 capabilities=0x0\n");
+  writeFileSync(path.join(donor, "META/apkcerts.txt"), 'name="Launcher3QuickStep.apk" certificate="build/make/target/product/security/platform.x509.pem" private_key="build/make/target/product/security/platform.pk8"\n');
+  writeFileSync(path.join(donor, l3, "Launcher3QuickStep.apk"), "apk:rc148");
+  writeFileSync(path.join(donor, l3, "oat/x86_64/Launcher3QuickStep.odex"), "old-odex");
+  writeFileSync(path.join(donor, l3, "oat/x86_64/Launcher3QuickStep.vdex"), "old-vdex");
+  const rebuilt = path.join(dir, "Launcher3QuickStep.apk");
+  writeFileSync(rebuilt, "apk:rc149");
+  const staged = runStep(STAGE_TARGET_FILES_STEP, {
+    previousTree: donor, previousBootSha256: hex("boot"), tree: path.join(dir, "staged"),
+    replacements: [{ entry: `${l3}/Launcher3QuickStep.apk`, source: rebuilt, sha256: hex("apk:rc149") }],
+    removeEntries: [...LAUNCHER3_OAT_REMOVE_ENTRIES],
+  });
+  assert.equal(staged.ok, true, String(staged.error));
+  assert.equal(readFileSync(path.join(dir, "staged", l3, "Launcher3QuickStep.apk"), "utf8"), "apk:rc149");
+  assert.equal(existsSync(path.join(dir, "staged", l3, "oat")), false);
+  const fsCfg = readFileSync(path.join(dir, "staged/META/filesystem_config.txt"), "utf8");
+  assert.match(fsCfg, /Launcher3QuickStep\/Launcher3QuickStep\.apk 0 0 644/);
+  assert.doesNotMatch(fsCfg, /Launcher3QuickStep\/oat/);
 });
 
 test("cuttlefish-store-yotei-qa: digest gate, rootable clock expiry v18/v19, Yotei banner check, runtime removed", () => {
