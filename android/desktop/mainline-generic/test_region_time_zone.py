@@ -20,7 +20,8 @@ class RegionTimeZonePatchTest(unittest.TestCase):
 
     def test_zone_is_set_before_the_page_shows_it(self):
         added = [ln[1:].strip() for ln in PATCH.read_text(encoding="utf-8").splitlines() if re.match(r"\+(?!\+\+ )", ln)]
-        self.assertIn("RegionTimeZone.toApply(Locale.getDefault().country, TimeZone.getDefault().id)?.let {", added)
+        self.assertIn("RegionTimeZone.toApply(Locale.getDefault(), TimeZone.getDefault().id)?.let {", added)
+        self.assertIn("val region = ULocale.addLikelySubtags(ULocale.forLocale(locale)).country", added)  # plain "ja" is Japan
         self.assertIn("if (current !in UNSET && current != applied) return null", added)
         self.assertTrue(any(ln.endswith(".singleOrNull() ?: return null") for ln in added))
 

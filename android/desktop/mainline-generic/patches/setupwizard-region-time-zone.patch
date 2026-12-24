@@ -14,7 +14,7 @@ index 84e91b2..64756d8 100644
          super.onCreate(savedInstanceState)
          setDescriptionText(getString(R.string.date_time_summary))
  
-+        RegionTimeZone.toApply(Locale.getDefault().country, TimeZone.getDefault().id)?.let {
++        RegionTimeZone.toApply(Locale.getDefault(), TimeZone.getDefault().id)?.let {
 +            setTimeZone(this, it)
 +            TimeZone.setDefault(TimeZone.getTimeZone(it)) // the page is drawn before the change is announced
 +        }
@@ -27,7 +27,7 @@ new file mode 100644
 index 0000000..45d26f7
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/setupwizard/time/RegionTimeZone.kt
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,36 @@
 +/*
 + * SPDX-License-Identifier: Apache-2.0
 + */
@@ -36,10 +36,13 @@ index 0000000..45d26f7
 +
 +import android.icu.util.TimeZone.SystemTimeZoneType
 +import android.icu.util.TimeZone as IcuTimeZone
++import android.icu.util.ULocale
++import java.util.Locale
 +
 +/**
 + * The time zone of the region chosen with the language (AWAI-4095). It needs no network.
 + *
++ * A language picked without a region stands for its main region: "ja" is Japan.
 + * Only a region with a single zone gives an answer; for the others the person chooses on the date and time page.
 + */
 +object RegionTimeZone {
@@ -50,8 +53,9 @@ index 0000000..45d26f7
 +    /** The zone set by this object last; the person may go back and choose another region. */
 +    private var applied: String? = null
 +
-+    fun toApply(region: String, current: String, zones: (String) -> Set<String> = ::zonesOf): String? {
++    fun toApply(locale: Locale, current: String, zones: (String) -> Set<String> = ::zonesOf): String? {
 +        if (current !in UNSET && current != applied) return null
++        val region = ULocale.addLikelySubtags(ULocale.forLocale(locale)).country
 +        val zone = (if (region.isEmpty()) emptySet() else zones(region)).singleOrNull() ?: return null
 +        applied = zone
 +        return zone.takeIf { it != current }

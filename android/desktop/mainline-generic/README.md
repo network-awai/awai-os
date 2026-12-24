@@ -119,7 +119,7 @@ a restart to Recovery from the power menu or adb, or a forced request from syste
 restriction, so a build that can erase its data must set it to `false`.
 
 `setupwizard-region-time-zone.patch` (same script) sets the time zone from the region chosen with the language
-(AWAI-4095): 日本語 gives Asia/Tokyo. It acts only while the zone is still UTC and only for a region with one zone;
+(AWAI-4095): 日本語, with or without 日本, gives Asia/Tokyo. It acts only while the zone is still UTC and only for a region with one zone;
 for the others the person chooses on the date and time page, which always shows the zone and lets it be changed.
 
 Fleet-ops `stage-setupwizard-apk` ([`../pc-ab-device/osdk/README.md`](../pc-ab-device/osdk/README.md); replaces [`stage-setupwizard.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/mainline-generic/stage-setupwizard.sh), AWAI-4377) puts the signed APK into an RC's target files.
