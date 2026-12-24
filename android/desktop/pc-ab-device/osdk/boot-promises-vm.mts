@@ -6,11 +6,14 @@
 //   node host-ops.mts plan boot-promises-vm -- --work <new folder> --image <factory.raw.zst> --sha256 <digest of the raw>
 //   node host-ops.mts run  boot-promises-vm --receipt <digest> -- <the same> [--only case,case] [--seconds n]
 //
+// With --loader <unsigned GBL .efi> every case starts that loader instead of the shipped one. It is signed with a key made
+// for the run, which only the VM's own firmware trusts.
+//
 // Runs on gad as root: two VMs at most, no network, everything in --work. `result.json` holds what each case showed.
 // A pass here is a pass in a VM. It says nothing about the TPM, the firmware or the disk of a real PC.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { copyFileSync, cpSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -63,9 +66,9 @@ export function counterPlaces(state: Buffer, value: number): number[] {
 }
 
 /** The bootloader message that asks for a reset, as Android's Settings writes it. */
-export function resetRequest(): Buffer {
+export function resetRequest(command = "boot-recovery"): Buffer {
   const b = Buffer.alloc(2048);
-  b.write("boot-recovery", 0, "latin1");
+  b.write(command, 0, "latin1");
   b.write("recovery\n--wipe_data\n--reason=MasterClearConfirm\n", 64, "latin1");
   return b;
 }
@@ -107,7 +110,8 @@ const writeDisk = (disk: string, byte: number, data: Buffer) => {
   must(["qemu-io", "-f", "qcow2", "-c", `write -q -s ${tmp} ${byte} ${data.length}`, disk]); rmSync(tmp);
 };
 
-async function qmp(socket: string, commands: object[]): Promise<void> {
+async function qmp(socket: string, commands: object[]): Promise<string[]> {
+  const said: string[] = [];
   await new Promise<void>((done) => {
     const c = connect(socket), queue = [{ execute: "qmp_capabilities" }, ...commands];
     const end = () => { c.destroy(); done(); };
@@ -118,12 +122,33 @@ async function qmp(socket: string, commands: object[]): Promise<void> {
       for (let nl = text.indexOf("\n"); nl >= 0; nl = text.indexOf("\n")) {
         const line = JSON.parse(text.slice(0, nl)); text = text.slice(nl + 1);
         if (!("QMP" in line) && !("return" in line) && !("error" in line)) continue;
+        if (line.return?.status) said.push(line.return.status);
         const next = queue.shift();
         if (!next) return end();
         c.write(JSON.stringify(next) + "\n");
       }
     });
   });
+  return said;
+}
+
+/** What the guest's memory says while the VM is paused or runs: kernel messages about verity, and Android's properties. */
+export interface Memory { kernel: string[]; properties: Record<string, string> }
+const PROPERTIES = ["ro.crypto.state", "ro.crypto.type", "ro.boot.veritymode", "ro.boot.verifiedbootstate", "ro.boot.awai_recovery_request", "ro.boot.slot_suffix", "ro.boot.bootreason", "sys.boot.reason", "sys.boot_completed"];
+/** A property lies in memory as its value, exactly 92 bytes with zeros behind it, then its name. */
+export function propertiesIn(found: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [, value, name] of found.matchAll(/(?=([\x20-\x7e]{1,91}\0+)([a-z][\w.]+)\0)/g)) if (value!.length === 92 && PROPERTIES.includes(name!)) out[name!] ??= value!.replace(/\0+$/, "");
+  return out;
+}
+/** The kernel's own format strings are in memory too; a message that was written names a device or a reason. */
+export const kernelLines = (found: string): string[] => [...new Set(found.split("\n").map((l) => l.replace(/[^\x20-\x7e].*$/s, "").replace(/(corrected \d+ errors|is corrupted|erasures\)|device corrupted').*/, "$1").trim()).filter((l) => /\d+:\d+: |syncing: \S|command '\w/.test(l) && !/%[a-z\d]/.test(l)))].slice(0, 24);
+function memory(pid: number): Memory {
+  const fd = readdirSync(`/proc/${pid}/fd`).find((f) => { try { return readlinkSync(`/proc/${pid}/fd/${f}`).includes("memfd:"); } catch { return false; } });
+  if (!fd) return { kernel: [], properties: {} };
+  const rg = (pattern: string) => spawnSync("rg", ["-a", "-o", "-N", "--no-unicode", pattern, `/proc/${pid}/fd/${fd}`], { maxBuffer: 64 * MIB, encoding: "latin1", timeout: 60_000 }).stdout ?? "";
+  const [kernel, props] = [rg("(device-mapper: verity|Kernel panic - not syncing|reboot: Restarting system|verity: )[\\x20-\\x7e]{0,180}"), rg(`[\\x00\\x20-\\x7e]{92}(${PROPERTIES.map((x) => x.replaceAll(".", "\\.")).join("|")})\\x00`)];
+  return { kernel: kernelLines(kernel), properties: propertiesIn(props) };
 }
 
 // The vendor policy knows the graphics card only at the 7735HS's own PCI path 08.1/05:00.0; elsewhere SurfaceFlinger dies
@@ -175,24 +200,28 @@ function png({ width, height, rgb }: Screen): Buffer {
 
 interface Machine { dir: string; disk: string; vars: string; tpm: string }
 
-/** One start of the VM. Ends at `seconds`, or when the guest resets (-no-reboot). */
-async function boot(m: Machine, name: string, seconds: number, pictures: boolean): Promise<Seen & { ended: "time" | "reset"; seconds: number; screens: Array<{ at: number; file: string; colours: number }> }> {
+/** One start of the VM. Ends at `seconds`, when the guest resets, or `cut.after` ms after the loader has said `cut.said`. */
+async function boot(m: Machine, name: string, seconds: number, pictures: boolean, cut?: { said: RegExp; after: number }): Promise<Seen & { memory: Memory; ended: "time" | "reset" | "firmware"; seconds: number; screens: Array<{ at: number; file: string; colours: number }> }> {
   const at = (f: string) => join(m.dir, f), serial = at(`${name}.serial.log`);
   for (const f of ["tpm.sock", "qmp.sock", "vnc.sock"]) rmSync(at(f), { force: true });
   must(["swtpm", "socket", "--tpm2", "--tpmstate", `dir=${m.tpm}`, "--ctrl", `type=unixio,path=${at("tpm.sock")}`, "--pid", `file=${at("tpm.pid")}`, "--daemon"], ENV);
-  const q: ChildProcess = spawn("qemu-system-x86_64", ["-nodefaults", "-machine", "q35,accel=kvm,smm=on", "-cpu", "host", "-smp", "4", "-m", "6144",
+  const q: ChildProcess = spawn("qemu-system-x86_64", ["-nodefaults", "-machine", "q35,accel=kvm,smm=on,memory-backend=ram", "-object", "memory-backend-memfd,id=ram,size=6G", "-cpu", "host", "-smp", "4", "-m", "6144",
     "-global", "driver=cfi.pflash01,property=secure,value=on",
     "-drive", "if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd", "-drive", `if=pflash,format=raw,unit=1,file=${m.vars}`,
     "-drive", `if=none,id=disk,format=qcow2,file=${m.disk}`, "-device", "nvme,id=awai,serial=LAB-PRODUCT,addr=0x6,bootindex=1", "-device", "nvme-ns,drive=disk,bus=awai,nsid=1,eui64=0x9c84c9aa4d619cbf",
     "-object", "rng-random,id=rnd,filename=/dev/urandom", "-device", "virtio-rng-pci,rng=rnd", ...GPU, "-smbios", "type=1,uuid=E17C4588-8669-66FC-1CAF-0C47A9609CBF",
     "-chardev", `socket,id=ctpm,path=${at("tpm.sock")}`, "-tpmdev", "emulator,id=tpm0,chardev=ctpm", "-device", "tpm-tis,tpmdev=tpm0",
-    "-vnc", `unix:${at("vnc.sock")}`, "-no-reboot", "-serial", `file:${serial}`, "-qmp", `unix:${at("qmp.sock")},server=on,wait=off`],
+    "-vnc", `unix:${at("vnc.sock")}`, "-action", "reboot=shutdown,shutdown=pause", "-serial", `file:${serial}`, "-qmp", `unix:${at("qmp.sock")},server=on,wait=off`],
   { env: ENV, stdio: ["ignore", "ignore", openSync(at(`${name}.qemu.log`), "w")] });
   const t0 = Date.now(), s = () => (Date.now() - t0) / 1000, screens: Array<{ at: number; file: string; colours: number }> = [];
-  let kernelAt: number | null = null, ended: "time" | "reset" = "time", next = 0;
+  let kernelAt: number | null = null, ended: "time" | "reset" | "firmware" = "time", next = 0, asked = 2;
   const text = () => (existsSync(serial) ? readFileSync(serial, "utf8").replace(/\r/g, "") : "");
   while (s() < seconds) {
-    if (q.exitCode !== null) { ended = "reset"; break; }
+    // a guest that resets stays paused, so that its memory can still be read
+    if (q.exitCode !== null || (s() >= asked && ((asked = s() + 1), (await qmp(at("qmp.sock"), [{ execute: "query-status" }])).includes("shutdown")))) { ended = "reset"; break; }
+    // a loader that refuses hands back to the firmware, which then waits for a person
+    if (/No bootable option or device was found/.test(text())) { ended = "firmware"; break; }
+    if (cut && cut.said.test(text())) { await sleep(cut.after); break; }
     if (kernelAt === null && /Booting kernel/.test(text())) kernelAt = Math.round(s() * 10) / 10;
     if (pictures && kernelAt !== null && s() >= next) {
       const when = Math.round(s()), file = at(`${name}.${String(when).padStart(3, "0")}.png`), seen = await screen(at("vnc.sock"));
@@ -201,12 +230,12 @@ async function boot(m: Machine, name: string, seconds: number, pictures: boolean
     }
     await sleep(250);
   }
-  const took = Math.round(s() * 10) / 10;
+  const took = Math.round(s() * 10) / 10, seen: Memory = q.exitCode === null && kernelAt !== null && !cut ? memory(q.pid!) : { kernel: [], properties: {} };
   // the power is cut, as when somebody pulls the plug; ACPI would let Android write first
   if (q.exitCode === null) { await qmp(at("qmp.sock"), [{ execute: "quit" }]); await sleep(1500); if (q.exitCode === null) q.kill("SIGKILL"); }
   spawnSync("swtpm_ioctl", ["--unix", at("tpm.sock"), "-s"], { env: ENV });
   await sleep(500);
-  return { serial: text(), kernelAt, pictureAt: firstPicture(screens), ended, seconds: took, screens };
+  return { serial: text(), kernelAt, pictureAt: firstPicture(screens), ended, seconds: took, screens, memory: seen };
 }
 
 /** How many colours a screen has. The console has a handful, the start animation about 180, the first setup screen 3,384 (RC 147). */
@@ -217,7 +246,7 @@ export function colours(rgb: Buffer): number {
 }
 export const firstPicture = (screens: Array<{ at: number; colours: number }>, enough = 1000): number | null => screens.find((x) => x.colours >= enough)?.at ?? null;
 
-const lines = (serial: string) => serial.split("\n").filter((l) => /AWAI_EFI_(REFUSED|SECURE_BOOT|TPM2_NV|BOOT_PROVIDERS)|AVB |Boot mode|Booting kernel|Fatal|panicked|Err\(|Error|Denied|Violation|BdsDxe/.test(l)).map((l) => l.slice(0, 200)).slice(0, 14);
+const lines = (serial: string) => serial.split("\n").filter((l) => /AWAI_EFI_(REFUSED|RECOVERY_REQUEST|RETURN_TO|SECURE_BOOT|TPM2_NV|BOOT_PROVIDERS)|AVB |Boot mode|Booting kernel|Fatal|panicked|Err\(|Error|Denied|Violation|BdsDxe/.test(l)).map((l) => l.slice(0, 200)).slice(0, 14);
 
 /** The keys Android made for the encrypted volume, read from the metadata partition while the VM is off. */
 function dataFacts(m: Machine) {
@@ -231,8 +260,8 @@ function dataFacts(m: Machine) {
 
 async function main(argv: string[]): Promise<number> {
   const flag = (n: string) => { const i = argv.indexOf(n); return i < 0 ? undefined : argv[i + 1]; };
-  const work = flag("--work") ?? "", image = flag("--image") ?? "", want = flag("--sha256") ?? "", only = flag("--only")?.split(","), seconds = Number(flag("--seconds") ?? 150);
-  if (!/^\/home\/gad\/github\/workspaces\/claude\/[\w.-]+$/.test(work) || !/^[0-9a-f]{64}$/.test(want) || !(seconds >= 30 && seconds <= 600)) throw new Error("usage: --work /home/gad/github/workspaces/claude/<new folder> --image <raw.zst> --sha256 <64 hex> [--only a,b] [--seconds 30..600]");
+  const work = flag("--work") ?? "", image = flag("--image") ?? "", want = flag("--sha256") ?? "", only = flag("--only")?.split(","), loader = flag("--loader"), seconds = Number(flag("--seconds") ?? 150);
+  if (!/^\/home\/gad\/github\/workspaces\/claude\/[\w.-]+$/.test(work) || !/^[0-9a-f]{64}$/.test(want) || !(seconds >= 30 && seconds <= 600)) throw new Error("usage: --work /home/gad/github/workspaces/claude/<new folder> --image <raw.zst> --sha256 <64 hex> [--loader <unsigned.efi>] [--only a,b] [--seconds 30..600]");
   const at = (f: string) => join(work, f);
   const free = Number(must(["df", "-B1", "--output=avail", "/home/gad"]).split("\n")[1]) / 2 ** 30;
   if (free < 40) throw new Error(`${free.toFixed(0)} GiB free on gad; this needs 40 before it starts`);
@@ -248,17 +277,31 @@ async function main(argv: string[]): Promise<number> {
     must([`${VARS_TOOL}/usr/bin/virt-fw-vars`, "--input", "/usr/share/OVMF/OVMF_VARS_4M.fd", "--output", at("vars.fd"), "--set-pk", g, `${CERTS}/7735hs-PK-v1.pem`, "--add-kek", g, `${CERTS}/7735hs-KEK-v1.pem`,
       ...readdirSync(CERTS).filter((f) => /-db-v\d\.pem$/.test(f)).flatMap((f) => ["--add-db", g, `${CERTS}/${f}`]), "--secure-boot"], { ...process.env, PYTHONPATH: `${VARS_TOOL}/usr/lib/python3/dist-packages` });
   }
+  // Another loader, signed with a key of this run: the image and the firmware's list of trusted keys get it, the product keys stay.
+  if (loader && !existsSync(at("loader.qcow2"))) {
+    const key = at("loader.key"), cert = at("loader.pem"), signed = at("loader.efi"), esp = at("esp.img"), dir = at("esp"), g = "1cb716c7-5bd2-4c57-893e-90c1432038ec";
+    must(["openssl", "req", "-new", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "7", "-subj", "/CN=boot-promises throwaway/", "-keyout", key, "-out", cert]);
+    must(["sbsign", "--key", key, "--cert", cert, "--output", signed, loader]); rmSync(key);
+    must([`${VARS_TOOL}/usr/bin/virt-fw-vars`, "--inplace", at("vars.fd"), "--add-db", g, cert], { ...process.env, PYTHONPATH: `${VARS_TOOL}/usr/lib/python3/dist-packages` });
+    must(["qemu-img", "create", "-q", "-f", "qcow2", "-F", "raw", "-b", at("base.raw"), at("loader.new.qcow2")]);
+    writeFileSync(esp, readDisk(at("loader.new.qcow2"), AT.esp, 128 * MIB)); mkdirSync(dir, { recursive: true });
+    must(["mount", "-o", "loop", esp, dir]);
+    try { for (const f of ["BOOTX64.EFI", "AWAI-NVME-V4.EFI"]) copyFileSync(signed, join(dir, "EFI/BOOT", f)); } finally { must(["umount", dir]); }
+    writeDisk(at("loader.new.qcow2"), AT.esp * SECTOR, readFileSync(esp)); rmSync(esp);
+    must(["qemu-img", "create", "-q", "-f", "qcow2", "-F", "raw", "-b", at("base.raw"), at("shipped.qcow2")]);
+    must(["mv", at("loader.new.qcow2"), at("loader.qcow2")]);
+  }
   const machine = (name: string, from?: Machine): Machine => {
     const dir = at(name); rmSync(dir, { recursive: true, force: true }); mkdirSync(join(dir, "tpm"), { recursive: true });
     const m = { dir, disk: join(dir, "disk.qcow2"), vars: join(dir, "vars.fd"), tpm: join(dir, "tpm") };
-    must(["qemu-img", "create", "-q", "-f", "qcow2", "-F", from ? "qcow2" : "raw", "-b", from?.disk ?? at("base.raw"), m.disk]);
+    must(["qemu-img", "create", "-q", "-f", "qcow2", "-F", from || loader ? "qcow2" : "raw", "-b", from?.disk ?? at(loader ? "loader.qcow2" : "base.raw"), m.disk]);
     copyFileSync(from?.vars ?? at("vars.fd"), m.vars);
     if (from) cpSync(from.tpm, m.tpm, { recursive: true });
     return m;
   };
   const results: Record<string, unknown> = existsSync(at("result.json")) ? JSON.parse(readFileSync(at("result.json"), "utf8")) : {};
   const keep = (name: string, r: unknown) => { results[name] = r; writeFileSync(at("result.json"), JSON.stringify(results, null, 1)); console.log(JSON.stringify({ [name]: r })); };
-  const told = (s: Awaited<ReturnType<typeof boot>>) => ({ verdict: verdict(s), kernelAt: s.kernelAt, pictureAt: s.pictureAt, ended: s.ended, seconds: s.seconds, lines: lines(s.serial), screens: s.screens.map((x) => [x.at, x.colours]) });
+  const told = (s: Awaited<ReturnType<typeof boot>>) => ({ verdict: verdict(s), kernelAt: s.kernelAt, pictureAt: s.pictureAt, ended: s.ended, seconds: s.seconds, lines: lines(s.serial), memory: s.memory, screens: s.screens.map((x) => [x.at, x.colours]) });
 
   // The unit as it leaves the factory: empty TPM, first start, then a second start after the power was cut.
   const unit: Machine = existsSync(at("unit/done")) ? { dir: at("unit"), disk: at("unit/disk.qcow2"), vars: at("unit/vars.fd"), tpm: at("unit/tpm") } : machine("unit");
@@ -289,7 +332,9 @@ async function main(argv: string[]): Promise<number> {
     for (const p of places) state.writeBigUInt64BE(BigInt(to), p);
     writeFileSync(file, state); return places.length;
   };
-  const cases: Record<string, { how: string; prepare: (m: Machine) => unknown; seconds?: number }> = {
+  const ask = (m: Machine, message = resetRequest()) => writeDisk(m.disk, AT.misc * SECTOR, message);
+  const asked = (m: Machine) => { const b = readDisk(m.disk, AT.misc, 2048); return { command: b.subarray(0, 32).toString("latin1").replace(/\0.*$/s, ""), empty: b.every((x) => x === 0) }; };
+  const cases: Record<string, { how: string; prepare: (m: Machine) => unknown; seconds?: number; then?: (m: Machine) => Promise<Record<string, unknown>> }> = {
     "second-start": { how: "nothing changed; power cut after the first start", prepare: () => dataFacts(unit), seconds },
     "same-bytes": { how: "control: every place the other cases change is written again with its own bytes", prepare: (m) => { both(m, AT.vbmetaA, AT.vbmetaB, vbmeta); both(m, AT.bootA, AT.bootB, bootHead); changeLoader(m, 0); return { counters: counter(m, 5, 5) }; } },
     "wrong-key": { how: "both vbmeta signed with a key made for this run, same contents", prepare: (m) => {
@@ -311,10 +356,40 @@ async function main(argv: string[]): Promise<number> {
       for (const p of places) writeDisk(m.disk, AT.super * SECTOR + p, flip(readDisk(m.disk, AT.super + p / SECTOR, 65536), 1024 + 5));
       return { places };
     }, seconds },
+    "system-beyond-repair": { how: "32 MiB in the middle of system_a overwritten: Android starts, then reads blocks nothing can repair; nine starts", prepare: (m) => {
+      const p = logicalStart(superHead, "system_a"); if (p === null) throw new Error("no system_a in super");
+      for (let i = 0; i < 8; i++) writeDisk(m.disk, AT.super * SECTOR + p + (256 + i * 4) * MIB, randomBytes(4 * MIB));
+    }, seconds, then: async (m) => {
+      const next = []; for (let i = 2; i <= 9; i++) { const s = await boot(m, `start-${i}`, seconds, true); next.push({ start: i, verdict: verdict(s), slot: /Booting slot (\w)|slot[_ ]([ab])\b/i.exec(s.serial)?.[0] ?? null, seconds: s.seconds, ended: s.ended, lines: lines(s.serial).slice(-4), kernel: s.memory.kernel.slice(-2) }); }
+      return { next };
+    } },
     "older-image": { how: "the TPM already accepted rollback index 6; the image has 5", prepare: (m) => ({ counters: counter(m, 5, 6) }) },
     "counter-below-floor": { how: "the TPM holds index 4, below the floor of 5 the loader was built with", prepare: (m) => ({ counters: counter(m, 5, 4) }) },
     "changed-loader": { how: "one byte of the loader changed on the ESP, Secure Boot on", prepare: (m) => changeLoader(m, 0xff) },
-    "reset-request": { how: "misc asks for recovery with --wipe_data, as Settings writes it", prepare: (m) => writeDisk(m.disk, AT.misc * SECTOR, resetRequest()) },
+    "reset-request": { how: "misc asks for recovery with --wipe_data, as Settings writes it; a second start follows", prepare: (m) => ask(m), seconds, then: async (m) => {
+      const left = asked(m), again = told(await boot(m, "again", seconds, true));
+      if (left.empty) return { misc: left, again };
+      ask(m, Buffer.alloc(2048));
+      return { misc: left, again, afterClearing: told(await boot(m, "cleared", seconds, true)) };
+    } },
+    "reset-twice": { how: "a request, a start, the same request again, a start", prepare: (m) => ask(m), then: async (m) => {
+      const first = asked(m); ask(m);
+      const second = told(await boot(m, "second", 75, true)); return { misc: first, second, miscAfterSecond: asked(m) };
+    } },
+    "reset-damaged": { how: "misc holds a request without an end, then one with an unknown command", prepare: (m) => { const b = resetRequest(); b.fill(0xff, 13, 64); ask(m, b); }, then: async (m) => {
+      ask(m, resetRequest("boot-recoverx")); return { unknown: told(await boot(m, "unknown", 75, true)) };
+    } },
+    "reset-power-cut": { how: "a request, and the power is cut when the loader reads it, when it has cleared it, and 3 s into the kernel; then a start", prepare: (m) => ask(m), seconds: 30, then: async (m) => {
+      const cuts: unknown[] = [];
+      for (const [name, said, after] of [["read", /Boot mode from BCB: Recovery/, 0], ["cleared", /RECOVERY_REQUEST=/, 0], ["kernel", /Booting kernel/, 3000]] as const) {
+        ask(m); const s = await boot(m, `cut-${name}`, 40, false, { said, after }); cuts.push({ at: name, seconds: s.seconds, misc: asked(m) });
+      }
+      return { cuts, afterwards: told(await boot(m, "afterwards", seconds, true)), misc: asked(m) };
+    } },
+    "reset-wrong-key": { how: "a request together with vbmeta signed by another key", prepare: (m) => { ask(m); return cases["wrong-key"]!.prepare(m); } },
+    "reset-changed-kernel": { how: "a request together with a changed kernel in both slots", prepare: (m) => { ask(m); return cases["changed-kernel"]!.prepare(m); } },
+    "bootloader-request": { how: "misc asks for the bootloader (adb reboot bootloader)", prepare: (m) => ask(m, resetRequest("bootonce-bootloader")), then: async (m) => ({ misc: asked(m), again: told(await boot(m, "again", 75, true)) }) },
+    ...(loader ? { "other-loader": { how: "the shipped loader on a unit whose TPM another loader has set up", prepare: (m: Machine) => writeDisk(m.disk, AT.esp * SECTOR, readDisk(at("shipped.qcow2"), AT.esp, 128 * MIB)) } } : {}),
   };
   const names = Object.keys(cases).filter((n) => !only || only.includes(n));
   const run = async (name: string) => {
@@ -323,10 +398,7 @@ async function main(argv: string[]): Promise<number> {
       const prepared = c.prepare(m), s = await boot(m, "boot", c.seconds ?? 75, true);
       const r: Record<string, unknown> = { how: c.how, prepared, ...told(s) };
       if (name === "second-start") r.dataAfter = dataFacts(m);
-      if (name === "reset-request") {
-        const again = await boot(m, "again", 60, false); r.again = told(again);
-        writeDisk(m.disk, AT.misc * SECTOR, Buffer.alloc(2048)); r.afterClearing = told(await boot(m, "cleared", 60, false));
-      }
+      if (c.then) Object.assign(r, await c.then(m));
       keep(name, r);
     } catch (e) { keep(name, { how: c.how, error: (e as Error).message }); }
     finally { rmSync(m.disk, { force: true }); }

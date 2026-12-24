@@ -49,7 +49,8 @@
 //                      "control flag control" with raw + rawSha256 boots a development disk that must fail those checks
 //   gbl-build          --artifact NEW, params efiRev (awai-os commit), [profile, profileSha256]: sends the efi tree of
 //                      efiRev, stages it into the pinned GBL (stage_pinned_gbl.py), runs check_host.py and the bazel
-//                      product build as user gad, stores the EFI by SHA-256 and records the EfiArtifact
+//                      build of the loader library's tests and the product, as user gad, stores the EFI by SHA-256 and
+//                      records the EfiArtifact; a missing toolchain is fetched at its pinned revisions first
 //   vm-sign            --artifact SOURCE, param as=NEW: signs SOURCE with the VM-only db key into NEW (signerKey vm-only)
 //   vm-uefi-keys-test  param scenario=enroll (uki, [signed]) or append (dbUki, dbxUki, v2, v1): OVMF boots of UEFI key
 //                      enrollment/append UKIs from a USB stick, each with an expected verdict (runs, refused, starts)
@@ -472,8 +473,20 @@ w, store = a["workdir"], a["store"]
 PIN = "f0b55183f5bff06ebe0d7b6877ef35c4d35c91a5"
 AGENT = "/home/gad/github/workspaces/codex/awai-3064-mainline-real-build/.agent-output"
 LAB = AGENT + "/awai-3612-gbl-commission.MLJHfpBE/pinned-gbl"
-SRC = AGENT + "/awai-3612-gbl-native.weqSMvcy/source"
-OUTPUT_BASE = "/home/gad/github/workspaces/claude/awai-4327-gbl/bazel-out-base"
+NATIVE = AGENT + "/awai-3612-gbl-native.weqSMvcy/source"
+SRC = "/home/gad/awai-gbl-source"
+OUTPUT_BASE = SRC + ".bazel"
+# The toolchain, at the revisions of the source's manifest-resolved.xml (e8d7c2cd...). NATIVE lost its copy on 2026-12-20.
+# Only the folders this build reads, about 8 GB; a folder with its revision in .awai-revision is complete.
+AOSP = "https://android.googlesource.com/"
+PREBUILTS = [
+    ("platform/prebuilts/clang/host/linux-x86", "73e0cbdc73d200e2bd0ccb3cab71ba6db7675a91", "clang/host/linux-x86", ["clang-r596125", "kleaf"]),
+    ("platform/prebuilts/rust-toolchain/linux-musl-x86", "f03315a3e9d549d5473df39c3df11548d00931df", "rust-toolchain/linux-musl-x86", ["1.98.1.p1"]),
+    ("kernel/prebuilts/build-tools", "65847ca9e3668584f4079698b93bb3ff2a60ed8c", "kernel-build-tools", []),
+    ("platform/prebuilts/build-tools", "ff5048d4ead9d00fc6b09ca5d0136c3465435f29", "build-tools", ["linux_musl-x86", "linux-x86", "common", "path"]),
+    ("platform/prebuilts/clang-tools", "6cf10f22dc76e430b5f5afd1eed77b09752ff4af", "clang-tools", ["linux-x86"]),
+    ("platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8", "d89e395a950596540faa0d440bdfa3b36f77a77d", "gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8", []),
+]
 RUSTC = "/home/gad/.cargo/bin/rustc"
 steps = []
 def finish(out):
@@ -483,6 +496,24 @@ def run(name, argv, cwd=None, timeout=3600):
     steps.append({"step": name, "rc": p.returncode, "tail": (p.stdout + p.stderr)[-2000:]})
     if p.returncode: finish({"ok": False, "error": name + " failed"})
     return p.stdout
+def toolchain():
+    """Fill SRC: the retained source without its build output, and every pinned prebuilt that is missing."""
+    os.makedirs(SRC, exist_ok=True)
+    for name in ("bootable", "external", "tools", ".bazelrc", "MODULE.bazel"):
+        if not os.path.lexists(os.path.join(SRC, name)): run("copy " + name, ["cp", "-a", os.path.join(NATIVE, name), SRC + "/"])
+    for project, revision, folder, only in PREBUILTS:
+        path = os.path.join(SRC, "prebuilts", folder); mark = os.path.join(path, ".awai-revision")
+        if os.path.exists(mark) and open(mark).read() == revision: continue
+        if shutil.disk_usage("/home/gad").free < 40 << 30: finish({"ok": False, "error": "less than 40 GiB free; the loader toolchain needs 8"})
+        shutil.rmtree(path, ignore_errors=True); os.makedirs(path)
+        git = ["git", "-C", path]
+        run("init", git + ["init", "-q"]); run("remote", git + ["remote", "add", "origin", AOSP + project])
+        for key, value in (("promisor", "true"), ("partialclonefilter", "blob:none")): run("filter", git + ["config", "remote.origin." + key, value])
+        if only: run("folders", git + ["sparse-checkout", "set", *only])
+        run("fetch " + folder, git + ["fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", revision])
+        run("checkout " + folder, git + ["-c", "advice.detachedHead=false", "checkout", "-q", "--detach", revision])
+        if run("revision", git + ["rev-parse", "HEAD"]).strip() != revision: finish({"ok": False, "error": folder + " is not at its pinned revision"})
+        shutil.rmtree(os.path.join(path, ".git")); open(mark, "w").write(revision)
 tree = base64.b64decode(a["tree"])
 if hashlib.sha256(tree).hexdigest() != a["treeSha256"]: finish({"ok": False, "error": "tree digest mismatch"})
 src = os.path.join(w, "src"); shutil.rmtree(src, ignore_errors=True)
@@ -496,9 +527,13 @@ profile = [a["profile"], a["profileSha256"]] if a.get("profile") else []
 backend = json.loads(run("stage", [sys.executable, "-I", os.path.join(efi, "stage_pinned_gbl.py"), gbl, *profile, "--json"]).strip().splitlines()[-1])
 run("host-check", [sys.executable, "-I", os.path.join(efi, "check_host.py"), gbl, RUSTC, os.path.join(w, "host-out"), "--json"])
 # tools/bazel in the GBL source is a wrapper that runs bazel.py with the bundled interpreter; call them directly.
-run("bazel", [SRC + "/prebuilts/build-tools/linux_musl-x86/bin/py3-cmd", SRC + "/bootable/libbootloader/gbl/bazel.py",
-              "--output_base=" + OUTPUT_BASE, "build", "--jobs=8", "--lockfile_mode=off", "--symlink_prefix=" + w + "/bazel-",
-              "--override_module=gbl=" + gbl + "/gbl", "@gbl//efi:x86_64_prod"], cwd=SRC, timeout=4 * 3600)
+toolchain()
+def bazel(verb, link, target):
+    run("bazel " + verb, [SRC + "/prebuilts/build-tools/linux_musl-x86/bin/py3-cmd", SRC + "/bootable/libbootloader/gbl/bazel.py",
+                  "--output_base=" + OUTPUT_BASE, verb, "--jobs=8", "--lockfile_mode=off", "--symlink_prefix=" + os.path.join(w, link),
+                  "--override_module=gbl=" + gbl + "/gbl", target], cwd=SRC, timeout=4 * 3600)
+bazel("test", "test-", "@gbl//libgbl:libgbl_test")
+bazel("build", "bazel-", "@gbl//efi:x86_64_prod")
 data = open(os.path.join(w, "bazel-bin", "external", "gbl+", "efi", "gbl_x86_64_prod.efi"), "rb").read()
 digest = hashlib.sha256(data).hexdigest()
 target = os.path.join(store, digest + ".efi")

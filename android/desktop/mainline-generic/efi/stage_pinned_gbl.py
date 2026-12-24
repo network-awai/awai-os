@@ -26,7 +26,7 @@ PROVIDER_FILES = (
     "tpm-nv-tcg2.c", "tpm-nv-tcg2.h", "boot-state-record.c", "boot-state-record.h", "boot-state-efi.c",
     "boot-state-efi.h",
 )
-PATCHES = ("verified-generic-handoff.patch", "product-boot-console.patch")
+PATCHES = ("verified-generic-handoff.patch", "product-boot-console.patch", "recovery-request.patch")
 
 
 class StageError(Exception):
@@ -71,8 +71,9 @@ def stage(root: Path, backend: Path | None = None, backend_sha256: str | None = 
                 or backend.read_bytes() == none.read_bytes()):
             raise StageError("product staging requires a separate backend C source and its SHA-256")
 
-    patches = [str(HERE / name) for name in PATCHES]
-    subprocess.run(["git", "-C", str(root), "apply", "--index", "--check", *patches], check=True)
+    # One stream, because recovery-request.patch changes lines the first patch adds.
+    patches = b"".join((HERE / name).read_bytes() for name in PATCHES)
+    subprocess.run(["git", "-C", str(root), "apply", "--index", "--check"], input=patches, check=True)
     # Hash the staged copy so the compiled source is the one checked.
     fd, scratch = tempfile.mkstemp(prefix=".linked-backend.", dir=provider)
     try:
@@ -82,7 +83,7 @@ def stage(root: Path, backend: Path | None = None, backend_sha256: str | None = 
         digest = hashlib.sha256(Path(scratch).read_bytes()).hexdigest()
         if mode == "product" and digest != backend_sha256:
             raise StageError("product backend SHA-256 does not match")
-        subprocess.run(["git", "-C", str(root), "apply", *patches], check=True)
+        subprocess.run(["git", "-C", str(root), "apply"], input=patches, check=True)
         os.replace(scratch, profile)
     finally:
         if os.path.exists(scratch):

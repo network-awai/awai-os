@@ -1,0 +1,210 @@
+diff --git a/gbl/efi/src/awai_provider.rs b/gbl/efi/src/awai_provider.rs
+index 0dcb485..706ab1d 100644
+--- a/gbl/efi/src/awai_provider.rs
++++ b/gbl/efi/src/awai_provider.rs
+@@ -136,6 +136,8 @@ pub(crate) struct RegisteredDisk {
+     boot: [[u8; 16]; 2],
+     persist: PartitionIdentity,
+     boot_state: PartitionIdentity,
++    /// This start dropped a recovery request (AWAI-4308).
++    pub(crate) recovery_refused: bool,
+ }
+ 
+ impl RegisteredDisk {
+@@ -149,6 +151,7 @@ impl RegisteredDisk {
+             boot: self.boot[index],
+             persist: self.persist.guid,
+             boot_state: self.boot_state.guid,
++            recovery_refused: self.recovery_refused,
+         })
+     }
+ }
+@@ -196,7 +199,7 @@ fn selected_partitions(disk: &EfiGblDisk<'_>) -> Result<RegisteredDisk> {
+             }
+         }
+     }
+-    Ok(RegisteredDisk { boot: [a.guid, b.guid], persist, boot_state })
++    Ok(RegisteredDisk { boot: [a.guid, b.guid], persist, boot_state, recovery_refused: false })
+ }
+ 
+ pub(crate) fn register_selected_disk(
+diff --git a/gbl/efi/src/ops.rs b/gbl/efi/src/ops.rs
+index 0194249..a64b297 100644
+--- a/gbl/efi/src/ops.rs
++++ b/gbl/efi/src/ops.rs
+@@ -868,6 +868,11 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
+         Ok(Some(disk.for_slot(slot.suffix.as_char())?))
+     }
+ 
++    #[cfg(all(target_arch = "x86_64", not(test)))]
++    fn awai_refuse_recovery(&mut self) -> bool {
++        self.awai_registered_disk.as_mut().map(|disk| disk.recovery_refused = true).is_some()
++    }
++
+     fn fixup_bootconfig<'c>(
+         &mut self,
+         bootconfig: &[u8],
+diff --git a/gbl/libgbl/src/android_boot/mod.rs b/gbl/libgbl/src/android_boot/mod.rs
+index 80107a8..4d8417e 100644
+--- a/gbl/libgbl/src/android_boot/mod.rs
++++ b/gbl/libgbl/src/android_boot/mod.rs
+@@ -35,6 +35,7 @@ use libbuild_number::{format_build_fingerprint, format_build_vcs_info, BUILD_NUM
+ use liberror::Error;
+ use libgblutils::shared::Shared;
+ use misc::AndroidBootMode;
++use zerocopy::FromZeros;
+ 
+ mod avf;
+ pub mod awai_generic;
+@@ -78,6 +79,22 @@ pub const STANDARD_PARTITIONS: &[LoadPartition] = &[
+     // LINT.ThenChange(/gbl/docs/gbl_efi_avb_protocol.md:always_verify_partitions)
+ ];
+ 
++/// Clears the whole bootloader message after a refused recovery request (AWAI-4308).
++///
++/// The arguments go too: Android keeps them when it writes a later request, so a `--wipe_data` left
++/// behind would come back with it. A failed write does not stop the start. The request is then
++/// still there at the next start and is refused again.
++fn clear_refused_recovery<'a>(ops: &mut impl GblOps<'a>, scratch: &mut [u8]) {
++    let cleared = read_bootloader_message_to(ops, scratch).and_then(|bcb| {
++        bcb.zero();
++        write_bootloader_message(ops, bcb)
++    });
++    match cleared {
++        Ok(()) => gbl_println!(ops, "AWAI_EFI_RECOVERY_REQUEST=REFUSED_AND_CLEARED"),
++        Err(e) => gbl_println!(ops, "AWAI_EFI_RECOVERY_REQUEST=REFUSED_NOT_CLEARED {e}"),
++    }
++}
++
+ /// Loads Android images from the given slot on disk and fixes up bootconfig, commandline, and FDT.
+ ///
+ /// On success, returns a tuple of (ramdisk, fdt, kernel).
+@@ -742,8 +759,15 @@ pub fn android_main<'a, 'b, G: GblOps<'a>>(
+             Ok(info.clone())
+         }
+         _ => {
+-            let is_recovery = boot_mode.should_enter_recovery()
++            let mut is_recovery = boot_mode.should_enter_recovery()
+                 || matches!(one_shot_boot_mode, Some(OneShotBootMode::Recovery));
++            // AWAI (AWAI-4308): the Awai Generic images carry no recovery. A request for one, left
++            // in misc, would stop this and every later start. Drop it and start normally instead;
++            // the start itself is verified exactly as it is without a request.
++            if is_recovery && ops.awai_refuse_recovery() {
++                clear_refused_recovery(ops, boot_buffer.scratch());
++                is_recovery = false;
++            }
+             slot_res.and_then(|slot| {
+                 let slot = ops.prepare_android_boot_slot(slot, is_recovery)?;
+                 android_load_verify_fixup(ops, slot, is_recovery, boot_buffer.as_borrowed()).map(
+@@ -2662,6 +2686,73 @@ pub(crate) mod tests {
+         checks_loaded_v2_slot_a_recovery_mode(ramdisk, kernel.raw())
+     }
+ 
++    /// Starts slot A with `request` in misc, on the Awai Generic profile when `awai` is set.
++    fn start_with_request(ops: &mut FakeGblOps, awai: bool, request: &[u8]) -> Result<()> {
++        ops.write_to_partition_sync("misc", 0, &mut request.to_vec()).unwrap();
++        ops.awai_profile = awai;
++        let mut buffers = TestBootBuffer::new();
++        let (ramdisk, _, kernel, _) = android_main(ops, buffers.get(), |_| {})?;
++        checks_loaded_v2_slot_a_normal_mode(ramdisk, kernel.raw());
++        Ok(())
++    }
++
++    /// The message Android's settings write for a reset.
++    fn reset_request(command: &[u8]) -> Vec<u8> {
++        let mut request = vec![0u8; 2048];
++        request[..command.len()].copy_from_slice(command);
++        let args = b"recovery\n--wipe_data\n";
++        request[64..64 + args.len()].copy_from_slice(args);
++        request
++    }
++
++    #[test]
++    fn test_android_main_awai_recovery_request_is_cleared_and_starts_normally() {
++        for command in [&b"boot-recovery"[..], b"boot-fastboot", b"boot-rescue"] {
++            let mut storage = FakeGblOpsStorage::default();
++            storage.add_raw_device(c"boot_a", read_test_data("android/boot_v2_a.img"));
++            storage.add_raw_device(c"vbmeta_a", read_test_data("android/vbmeta_v2_a.img"));
++            storage.add_raw_device(c"misc", vec![0xa5u8; 4 * 1024 * 1024]);
++            let mut ops = default_test_gbl_ops(&storage);
++            // Twice in a row: a later request is handled like the first.
++            for _ in 0..2 {
++                start_with_request(&mut ops, true, &reset_request(command)).unwrap();
++                let mut head = [0u8; 2049];
++                ops.read_from_partition_sync("misc", 0, &mut head[..]).unwrap();
++                assert_eq!(head[..2048], [0u8; 2048]);
++                // Nothing behind the message changes.
++                assert_eq!(head[2048], 0xa5);
++            }
++        }
++    }
++
++    #[test]
++    fn test_android_main_awai_recovery_request_that_cannot_be_cleared_still_starts() {
++        let mut storage = FakeGblOpsStorage::default();
++        storage.add_raw_device(c"boot_a", read_test_data("android/boot_v2_a.img"));
++        storage.add_raw_device(c"vbmeta_a", read_test_data("android/vbmeta_v2_a.img"));
++        let mut misc = vec![0u8; 4 * 1024 * 1024];
++        misc[..2048].copy_from_slice(&reset_request(b"boot-recovery"));
++        storage.add_raw_device(c"misc", misc);
++        let mut ops = default_test_gbl_ops(&storage);
++        ops.awai_profile = true;
++        ops.write_partition_error = Some(Error::DeviceError);
++        let mut buffers = TestBootBuffer::new();
++        let (ramdisk, _, kernel, _) = android_main(&mut ops, buffers.get(), |_| {}).unwrap();
++        checks_loaded_v2_slot_a_normal_mode(ramdisk, kernel.raw());
++    }
++
++    #[test]
++    fn test_android_main_awai_recovery_request_does_not_excuse_a_changed_image() {
++        let mut storage = FakeGblOpsStorage::default();
++        let mut boot = read_test_data("android/boot_v2_a.img");
++        boot[8192] ^= 0xff;
++        storage.add_raw_device(c"boot_a", boot);
++        storage.add_raw_device(c"vbmeta_a", read_test_data("android/vbmeta_v2_a.img"));
++        storage.add_raw_device(c"misc", vec![0u8; 4 * 1024 * 1024]);
++        let mut ops = default_test_gbl_ops(&storage);
++        assert!(start_with_request(&mut ops, true, &reset_request(b"boot-recovery")).is_err());
++    }
++
+     /// Helper for checking V2 image loaded from slot B and in normal mode.
+     pub(crate) fn checks_loaded_v2_slot_b_normal_mode(ramdisk: &[u8], kernel: &[u8]) {
+         let expected_bootconfig = ExpectedBootconfigBuilder::new()
+diff --git a/gbl/libgbl/src/ops.rs b/gbl/libgbl/src/ops.rs
+index 834e4eb..5056496 100644
+--- a/gbl/libgbl/src/ops.rs
++++ b/gbl/libgbl/src/ops.rs
+@@ -476,6 +476,12 @@ pub trait GblOps<'a> {
+         Ok(None)
+     }
+ 
++    /// Refuses a recovery start on the registered Awai Generic profile and remembers it for
++    /// [GblOps::awai_generic_partitions]. Returns false on every other profile.
++    fn awai_refuse_recovery(&mut self) -> bool {
++        false
++    }
++
+     /// Requests an OS bootconfig to be used alongside the one built by GBL.
+     ///
+     /// The returned bootconfig will be verified and appended on top of the bootconfig
+@@ -1351,6 +1357,9 @@ pub(crate) mod test {
+         /// If set, returned by `Self::write_to_partition_sync()`.
+         pub write_partition_error: Option<Error>,
+ 
++        /// Acts as the registered Awai Generic profile in `Self::awai_refuse_recovery()`.
++        pub awai_profile: bool,
++
+         /// For return by `Self::avb_read_partition_attributes_raw()`
+         pub avb_partition_attributes: Option<AvbIoResult<Vec<SpecializedPartition>>>,
+ 
+@@ -1779,6 +1788,10 @@ pub(crate) mod test {
+             self.get_boot_buffer_handler.as_ref().ok_or(Error::NotFound)?(ty)
+         }
+ 
++        fn awai_refuse_recovery(&mut self) -> bool {
++            self.awai_profile
++        }
++
+         fn sync_partition_buffer(&mut self, sync: bool) -> Result<(), Error> {
+             let mut f = self.sync_partition_buffer_handler.take();
+             let res = f.as_mut().map(|v| (*v)(self, sync)).unwrap_or(Ok(()));

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { colours, counterPlaces, firstPicture, logicalStart, plainFilesystem, resetRequest, verdict } from "./boot-promises-vm.mts";
+import { colours, counterPlaces, firstPicture, kernelLines, logicalStart, plainFilesystem, propertiesIn, resetRequest, verdict } from "./boot-promises-vm.mts";
 
 const seen = (serial: string, kernelAt: number | null = null, pictureAt: number | null = null) => ({ serial, kernelAt, pictureAt });
 
@@ -38,4 +38,12 @@ test("counters, reset request, file system and first picture", () => {
   assert.equal(firstPicture([{ at: 3, colours: 3 }, { at: 9, colours: 3384 }]), 9);
   assert.equal(firstPicture([{ at: 3, colours: 3 }]), null);
   assert.equal(colours(Buffer.from([0, 0, 0, 1, 1, 1, 0, 0, 0])), 2);
+});
+
+test("guest memory: a property needs its 92-byte value, a kernel message its device", () => {
+  const prop = (v: string, n: string) => v.padEnd(92, "\0") + n + "\0";
+  assert.deepEqual(propertiesIn("junk" + prop("encrypted", "ro.crypto.state") + "\n" + prop("a", "ro.boot.slot_suffix") + "Failed to open\0ro.crypto.type\0"),
+    { "ro.crypto.state": "encrypted", "ro.boot.slot_suffix": "a" });
+  assert.deepEqual(kernelLines("device-mapper: verity: unaligned io\ndevice-mapper: verity-fec: 252:5: FEC 0: corrected 1 errors\ndevice-mapper: verity: 252:5: data block 9 is corrupted\x01x\nKernel panic - not syncing: \ndevice-mapper: verity: 252:5: data block 9 is corrupted"),
+    ["device-mapper: verity-fec: 252:5: FEC 0: corrected 1 errors", "device-mapper: verity: 252:5: data block 9 is corrupted"]);
 });
