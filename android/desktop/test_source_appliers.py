@@ -623,6 +623,7 @@ class PcAbDeviceAppliersTest(unittest.TestCase):
             p / "vendor-lineage-kernel-output-prefix.patch",
             p / "vendor-lineage-stats-default-off.patch",
             p / "vendor-lineage-exclude-audiofx.patch",
+            p / "vendor-lineage-no-upstream-legal-link.patch",
         ])
 
     def test_apply_py_both_fstab_variants_and_idempotency(self):

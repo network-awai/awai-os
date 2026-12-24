@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { createServer } from "node:net";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -1890,8 +1890,8 @@ print("Signer #1 certificate SHA-256 digest: " + "ab" * 32)
 });
 
 test("source-build-overlay validates and collects AwaiFrameworkDefaultsOverlay and stage-target-files installs it", async () => {
-  assert.deepEqual(FRAMEWORK_DEFAULTS_RRO_MODULES, ["AwaiFrameworkDefaultsOverlay"]);
-  assert.equal(FRAMEWORK_DEFAULTS_RRO_TARGETS, "AwaiFrameworkDefaultsOverlay");
+  const brand = readdirSync(new URL("../framework-defaults-overlay/rro", import.meta.url)).sort();
+  assert.deepEqual([...FRAMEWORK_DEFAULTS_RRO_MODULES].sort(), brand);
   const c = ctx();
   const base = {
     lowerSource: "/home/gad/awai-desktop-e0b6e768/src",
@@ -1911,9 +1911,10 @@ test("source-build-overlay validates and collects AwaiFrameworkDefaultsOverlay a
     path.join(src, "build/soong/soong_ui.bash"),
     `#!/usr/bin/env python3
 import os, pathlib, sys
-p = pathlib.Path(os.getcwd()) / "out_awai_ab/target/product/Generic_x86_64/system/product/overlay/AwaiFrameworkDefaultsOverlay.apk"
-p.parent.mkdir(parents=True, exist_ok=True)
-p.write_bytes(b"apk:AwaiFrameworkDefaultsOverlay")
+for m in ${JSON.stringify(FRAMEWORK_DEFAULTS_RRO_MODULES)}:
+    p = pathlib.Path(os.getcwd()) / ("out_awai_ab/target/product/Generic_x86_64/system/product/overlay/" + m + ".apk")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(b"apk:" + m.encode())
 `,
   );
   chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
@@ -1925,7 +1926,7 @@ p.write_bytes(b"apk:AwaiFrameworkDefaultsOverlay")
   });
   assert.equal(ovRes.ok, true, JSON.stringify(ovRes));
   const artifacts = ovRes.artifacts as Record<string, { sha256: string }>;
-  assert.deepEqual(Object.keys(artifacts), ["AwaiFrameworkDefaultsOverlay.apk"]);
+  assert.deepEqual(Object.keys(artifacts), FRAMEWORK_DEFAULTS_RRO_MODULES.map((m) => `${m}.apk`));
   assert.equal(artifacts["AwaiFrameworkDefaultsOverlay.apk"].sha256, hex("apk:AwaiFrameworkDefaultsOverlay"));
 
   const donor = path.join(dir, "donor");

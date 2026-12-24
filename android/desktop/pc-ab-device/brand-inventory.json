@@ -1,0 +1,268 @@
+{
+ "schema": "awai.brand-inventory.v1",
+ "issue": "AWAI-3563",
+ "source": "aapt2 dump resources of the 153 APKs of the development Cuttlefish image (LineageOS 24.0, Android 17), default and Japanese texts that hold the word, 2026-12-25",
+ "packages": {
+  "com.android.dialer": {
+   "helplines_contact_url": {
+    "langs": [
+     "en"
+    ]
+   }
+  },
+  "com.android.settings": {
+   "lineagelicense_title": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   }
+  },
+  "lineageos.platform": {
+   "config_externalSystemServer": {
+    "langs": [
+     "en"
+    ],
+    "internal": "class name"
+   },
+   "lineage_api_level": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "lineage_updates": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "lineage_version": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "lineageos_system_label": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "permdesc_useHardwareFramework": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "permdesc_writeSecureSettings": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "permdesc_writeSettings": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "permlab_writeSecureSettings": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "permlab_writeSettings": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   }
+  },
+  "org.lineageos.etar": {
+   "search_authority": {
+    "langs": [
+     "en"
+    ],
+    "internal": "content authority"
+   }
+  },
+  "org.lineageos.lineageparts": {
+   "anonymous_statistics_summary": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "anonymous_statistics_title": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "anonymous_statistics_warning": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "egg_title": {
+    "langs": [
+     "en"
+    ]
+   },
+   "lineageparts_title": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "privacy_settings_category": {
+    "langs": [
+     "en"
+    ]
+   },
+   "stats_lineage_url": {
+    "langs": [
+     "en"
+    ],
+    "internal": "address of the upstream project; used only after a person turns the statistics on"
+   },
+   "trust_feature_security_patches_explain": {
+    "langs": [
+     "en"
+    ]
+   }
+  },
+  "org.lineageos.lineagesettings": {
+   "app_name": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   }
+  },
+  "org.lineageos.setupwizard": {
+   "lineage_wizard_script_managed_profile_uri": {
+    "langs": [
+     "en"
+    ],
+    "internal": "resource address"
+   },
+   "lineage_wizard_script_uri": {
+    "langs": [
+     "en"
+    ],
+    "internal": "resource address"
+   },
+   "lineage_wizard_script_user_uri": {
+    "langs": [
+     "en"
+    ],
+    "internal": "resource address"
+   },
+   "os_name": {
+    "langs": [
+     "en"
+    ]
+   },
+   "services_privacy_policy_uri": {
+    "langs": [
+     "en"
+    ]
+   },
+   "setup_services": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "update_recovery_description": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "update_recovery_setting": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "update_recovery_title": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "wizard_script_uri": {
+    "langs": [
+     "en"
+    ],
+    "internal": "resource address"
+   },
+   "wizard_script_user_uri": {
+    "langs": [
+     "en"
+    ],
+    "internal": "resource address"
+   }
+  },
+  "org.lineageos.updater": {
+   "blocked_update_info_url": {
+    "langs": [
+     "en"
+    ]
+   },
+   "brand_name": {
+    "langs": [
+     "en"
+    ]
+   },
+   "download_path": {
+    "langs": [
+     "en"
+    ],
+    "internal": "folder on /data"
+   },
+   "header_build_version": {
+    "langs": [
+     "en"
+    ]
+   },
+   "header_download_url": {
+    "langs": [
+     "en"
+    ]
+   },
+   "list_build_version": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "list_build_version_date": {
+    "langs": [
+     "en",
+     "ja"
+    ]
+   },
+   "menu_changelog_url": {
+    "langs": [
+     "en"
+    ]
+   },
+   "menu_downloads_url": {
+    "langs": [
+     "en"
+    ]
+   },
+   "report_issue_url": {
+    "langs": [
+     "en"
+    ]
+   }
+  }
+ }
+}

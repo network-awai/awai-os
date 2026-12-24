@@ -152,6 +152,13 @@ export const WAGARA_RRO_TARGETS = WAGARA_RRO_MODULES.join(" ");
 /** AWAI-4593 / AWAI-4683: static product RRO for framework-res CredentialManager and default browser. */
 export const FRAMEWORK_DEFAULTS_RRO_MODULES = [
   "AwaiFrameworkDefaultsOverlay",
+  // AWAI-3563: Awai OS names and links in the system apps a person can open.
+  "AwaiBrandOverlayDialer",
+  "AwaiBrandOverlayLineageParts",
+  "AwaiBrandOverlayLineagePlatform",
+  "AwaiBrandOverlayLineageSettingsProvider",
+  "AwaiBrandOverlaySettings",
+  "AwaiBrandOverlayUpdater",
 ] as const;
 export const FRAMEWORK_DEFAULTS_RRO_TARGETS = FRAMEWORK_DEFAULTS_RRO_MODULES.join(" ");
 /** Values that may never be an Action parameter: key material, vault paths, raw block devices. */
@@ -469,7 +476,7 @@ try:
                 sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/system/product/overlay/" + name)))
                 + sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/product/overlay/" + name)))
                 + sorted(glob.glob(os.path.join(merged, a["outDirName"], "soong/.intermediates/**/AwaiWagaraIconOverlay*/android_common/" + name), recursive=True))
-                + sorted(glob.glob(os.path.join(merged, a["outDirName"], "soong/.intermediates/**/AwaiFrameworkDefaultsOverlay/android_common/" + name), recursive=True))
+                + sorted(glob.glob(os.path.join(merged, a["outDirName"], "soong/.intermediates/**/" + mod + "/android_common/" + name), recursive=True))
             )
             matches = [p for p in candidates if os.path.basename(p) == name and os.path.isfile(p)]
             if not matches:

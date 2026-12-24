@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AWAI-3563: licence notices keep the original names; these are not notices. -->
+<resources>
+    <string name="lineageparts_title">Awai OS の設定</string>
+    <string name="anonymous_statistics_title">開発元プロジェクトの統計</string>
+    <string name="anonymous_statistics_summary">初期設定はオフです。Awai OS はこの統計を集めません</string>
+    <string name="anonymous_statistics_warning">オンにすると、この端末のインストール情報が、Awai ではなく、Awai OS の土台になっているオープンソースのプロジェクトに送られます。固有の ID が含まれ、起動するたびに送られます。\n\n送られる内容の例は［データをプレビュー］で確認できます。</string>
+    <string name="trust_feature_security_patches_explain">セキュリティ パッチは、悪意のあるアプリがセキュリティ制限を回避するのに使う欠陥を直すために、毎月公開されます。端末のメーカーが作った部分は、そのメーカーだけが直せます。安全に使うために、Awai OS を最新の状態にしてください。</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AWAI-3563: licence notices keep the original names; these are not notices. -->
+<resources>
+    <string name="lineageparts_title">Awai OS Settings</string>
+    <string name="anonymous_statistics_title">Upstream project statistics</string>
+    <string name="anonymous_statistics_summary">Off by default. Awai OS does not collect these statistics</string>
+    <string name="anonymous_statistics_warning">If you turn this on, data about this installation is sent to the open source project that Awai OS is built on, not to Awai. It includes a unique identifier, and is sent at each start.\n\nTap Preview data to see an example of what would be sent.</string>
+    <string name="trust_feature_security_patches_explain">Security patches are released every month to fix flaws that harmful apps could use to get around security restrictions. The parts made by the maker of your device can only be fixed by that maker. To keep your device safe, keep Awai OS up to date.</string>
+    <string name="privacy_settings_category" translatable="false">Awai OS</string>
+    <string name="egg_title" translatable="false">Awai OS</string>
+</resources>
