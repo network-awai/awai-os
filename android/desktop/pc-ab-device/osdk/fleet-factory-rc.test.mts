@@ -10,6 +10,7 @@ import {
   FLEET_FACTORY_PARTITIONS,
   FORBIDDEN_609D34_GBL_SHA256,
   RC147_COMPOSITION_INPUTS,
+  RC148_COMPOSITION_INPUTS,
   renderFleetAutorun,
   validateCompositionManifest,
   verifyFleetInstallerPayload,
@@ -136,4 +137,23 @@ test("CLI render and verify round-trip cleanly", () => {
   });
   assert.equal(JSON.parse(verifyOut).ok, true);
   assert.match(readFileSync(out, "utf8"), /AWAI_FACTORY_WRITTEN/);
+});
+
+test("7735hs-fleet-rc148 renders valid BusyBox script passing all fail-closed checks (AWAI-4683)", () => {
+  const rc148Path = fileURLToPath(
+    new URL("../devices/fleets/7735hs-fleet-rc148.json", import.meta.url),
+  );
+  const fleet = JSON.parse(readFileSync(rc148Path, "utf8")) as FleetConfig;
+  const autorunText = renderFleetAutorun(fleet);
+  const res = verifyFleetInstallerPayload({
+    fleet,
+    autorunText,
+    composition: RC148_COMPOSITION_INPUTS,
+  });
+  assert.deepEqual(res, { ok: true, errors: [] });
+  assert.deepEqual(validateCompositionManifest(RC148_COMPOSITION_INPUTS), []);
+  const dir = mkdtempSync(path.join(tmpdir(), "awai-rc148-"));
+  const p = path.join(dir, "autorun.sh");
+  writeFileSync(p, autorunText);
+  execFileSync("/bin/sh", ["-n", p]);
 });

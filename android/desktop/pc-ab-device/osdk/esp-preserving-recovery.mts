@@ -2,13 +2,14 @@
 // Awai OS recovery payloads (AWAI-4315 / item:1483, e.g. 7735hs-609d34 with TPM NV 0x01500028/29 + v4mig-609d34).
 //
 //   node esp-preserving-recovery.mts render --manifest-json IN.json --out-dir DIR [--unit 7735hs-609d34]
-//   node esp-preserving-recovery.mts verify --manifest recovery-manifest --script root-install-nvme.sh --expected-json IN.json
+//   node esp-preserving-recovery.mts verify --manifest recovery-manifest --script root-install-nvme.sh --expected-json IN.json [--unit 7735hs-609d34]
 //
 // Never touches ESP (p1 EFI), persist (p4), firmware (p6), GPT layout, or TPM NV/efivars.
 // Never uses generic installer-fleet-rc.efi (which overwrites ESP with a fresh-TPM GBL).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { espPreservingTarget, loadDevice } from "./device-profile.mts";
 
 export interface PartitionSpec {
   number: number;
@@ -55,31 +56,8 @@ export const EXPECTED_VENDOR_BOOT_BYTES = 134_217_728;
 export const EXPECTED_VBMETA_BYTES = 8_192;
 export const EXPECTED_SEED_BYTES = 1_048_576;
 
-export const UNIT_609D34_TARGET: RecoveryTargetSpec = {
-  unitId: "7735hs-609d34",
-  wiredMac: "0c:47:a9:60:9d:34",
-  smbiosUuid: "C918AE26-AFDD-61FE-9693-0C47A9609D34",
-  nvmeWwids: ["eui.541d61c0310e2930", "eui.30290e31c0611d54"],
-  diskBytes: 256_060_514_304,
-  sectorBytes: 512,
-  diskGuid: "DE8E770F-775E-4D96-8ACD-E3AF4ED8DF1D",
-  espGblSha256: "224dec9bb5040191cdf4c110ef1c9688da135d32e26cbcf80774d0c9e3065b34",
-  tpmNvIndexes: ["0x01500028", "0x01500029"],
-  preservedPartitions: [1, 4, 6],
-  writablePartitions: [
-    { number: 2, name: "super", start: 264_192, sectors: 25_165_824 },
-    { number: 3, name: "misc", start: 25_430_016, sectors: 2_048 },
-    { number: 5, name: "awai_ab_metadata", start: 25_563_136, sectors: 131_072 },
-    { number: 7, name: "vendor_boot_a", start: 25_825_280, sectors: 262_144 },
-    { number: 8, name: "vendor_boot_b", start: 26_087_424, sectors: 262_144 },
-    { number: 9, name: "boot_a", start: 26_349_568, sectors: 262_144 },
-    { number: 10, name: "boot_b", start: 26_611_712, sectors: 262_144 },
-    { number: 11, name: "vbmeta_a", start: 26_873_856, sectors: 2_048 },
-    { number: 12, name: "vbmeta_b", start: 26_875_904, sectors: 2_048 },
-    { number: 13, name: "userdata", start: 26_877_952, sectors: 33_554_432 },
-    { number: 14, name: "awai_boot_state", start: 60_432_384, sectors: 2_048 },
-  ],
-};
+/** From devices/7735hs-609d34.json; no unit value is typed here (AWAI-4313). */
+export const UNIT_609D34_TARGET: RecoveryTargetSpec = espPreservingTarget(loadDevice("7735hs-609d34"));
 
 const SHA256_RE = /^[0-9a-f]{64}$/;
 const BUILD_RE = /^\d{8,14}$/;
@@ -395,11 +373,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     const outDir = flags["out-dir"];
     const unit = flags.unit ?? UNIT_609D34_TARGET.unitId;
     if (!manifestJson || !outDir) throw new Error("Usage: render --manifest-json FILE --out-dir DIR [--unit 7735hs-609d34]");
-    if (unit !== UNIT_609D34_TARGET.unitId) throw new Error(`Unsupported unit target: ${unit}`);
+    const target: RecoveryTargetSpec = espPreservingTarget(loadDevice(unit));
     const input = JSON.parse(readFileSync(manifestJson, "utf8")) as RecoveryManifestInput;
     const manifestText = renderRecoveryManifest(input);
-    const scriptText = renderRootInstallScript(UNIT_609D34_TARGET);
-    const check = verifyRecoveryPayload({ manifestText, scriptText, target: UNIT_609D34_TARGET, expectedHashes: input });
+    const scriptText = renderRootInstallScript(target);
+    const check = verifyRecoveryPayload({ manifestText, scriptText, target, expectedHashes: input });
     if (!check.ok) throw new Error(`Rendered payload failed self-check: ${check.errors.join("; ")}`);
     mkdirSync(outDir, { recursive: true });
     writeFileSync(path.join(outDir, "recovery-manifest"), manifestText, { mode: 0o644 });
@@ -415,7 +393,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     const manifestText = readFileSync(manifestPath, "utf8");
     const scriptText = readFileSync(scriptPath, "utf8");
     const expectedHashes = JSON.parse(readFileSync(expectedJson, "utf8")) as RecoveryManifestInput;
-    const res = verifyRecoveryPayload({ manifestText, scriptText, target: UNIT_609D34_TARGET, expectedHashes });
+    const target: RecoveryTargetSpec = flags.unit ? espPreservingTarget(loadDevice(flags.unit)) : UNIT_609D34_TARGET;
+    const res = verifyRecoveryPayload({ manifestText, scriptText, target, expectedHashes });
     console.log(JSON.stringify(res, null, 2));
     if (!res.ok) process.exitCode = 1;
   } else {

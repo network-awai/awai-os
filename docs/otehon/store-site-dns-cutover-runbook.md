@@ -39,11 +39,14 @@ Create one Custom API Token in Cloudflare Dashboard (`cloud-kotoba` account) and
 
 ## 3. Single-Command Cutover & Auto-Sync Activation
 
-Run this once from your Mac TTY (reads the token silently with `read -rs`; never puts the token in argv, shell history, or output). It writes `/home/gad/.config/awai-store-site-sync.env` (`0600`), triggers the immediate r115 cutover using the already-uploaded CID, enables `awai-store-site-sync.timer` (every 30 min), and verifies live `site-manifest.json`:
+Run this once from your Mac TTY. It asks for the token without echo and sends it over ssh stdin; the token is never in argv, shell history, or output ([`gad-cutover.mts`](../../store/site/gad-cutover.mts)). It writes `/home/gad/.config/awai-store-site-sync.env` (`0600`), triggers the immediate r115 cutover using the already-uploaded CID, and enables `awai-store-site-sync.timer` (every 30 min):
 
 ```sh
-(read -rs -p 'Cloudflare DNS token (itonami.app): ' T; echo; printf 'CLOUDFLARE_ZONE_ID=ec18ec8afbbb85f0c0aabaaceeba5890\nYATAVERSE_CLI=/home/gad/workspaces/app-itonami-yataverse/bin/yataverse.mts\nAWAI_STORE_PUBLISH=1\nCLOUDFLARE_API_TOKEN=%s\n' "$T" | ssh gad 'umask 077 && cat > /home/gad/.config/awai-store-site-sync.env && chown gad:gad /home/gad/.config/awai-store-site-sync.env && sudo -u gad XDG_RUNTIME_DIR=/run/user/1000 AWAI_STORE_NOW=1798114703 env -C /home/gad/workspaces/awai-os /bin/sh -c "set -a; . /home/gad/.config/awai-store-site-sync.env; set +a; /home/gad/.local/bin/node store/site/sync-from-pointer.mts --publish --out /dev/shm/awai-store-site-sync --receipt-out /home/gad/.local/state/awai-store-site/last-receipt.json; rm -rf /dev/shm/awai-store-site-sync /dev/shm/awai-store-site-sync-cars" && sudo -u gad XDG_RUNTIME_DIR=/run/user/1000 systemctl --user enable --now awai-store-site-sync.timer' && unset T && sleep 5 && curl -sS https://store.itonami.app/site-manifest.json)
+node android/desktop/pc-ab-device/osdk/host-ops.mts plan store-site-cutover -- activate
+node android/desktop/pc-ab-device/osdk/host-ops.mts run store-site-cutover --receipt <receiptDigest> -- activate
 ```
+
+Then read `https://store.itonami.app/site-manifest.json`.
 
 Expected live verification:
 - `pointerSequence >= 6`, `catalogRevision >= 115`, `apps.length == 20`, `validity.expiresAtIso == "2027-01-15T16:34:45Z"`.
@@ -60,7 +63,8 @@ dnslink=/ipfs/bafybeig2il3xsh5otravyl7pwsy6qy2cxo73gteij6hercxsepxsv4glpy
 And disable the timer on `gad` if needed:
 
 ```sh
-ssh gad 'sudo -u gad XDG_RUNTIME_DIR=/run/user/1000 systemctl --user disable --now awai-store-site-sync.timer'
+node android/desktop/pc-ab-device/osdk/host-ops.mts plan store-site-cutover -- stop-timer
+node android/desktop/pc-ab-device/osdk/host-ops.mts run store-site-cutover --receipt <receiptDigest> -- stop-timer
 ```
 
 ## 5. Future `r116+` Autonomous Snapshot Uploads on `gad`

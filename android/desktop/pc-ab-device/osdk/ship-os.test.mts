@@ -81,4 +81,9 @@ test("the 7735HS profile: RC 147, RC 146 and RC 145 reach 8/8 ship (pilot only f
   assert.equal(c144.passed, 7);
   assert.deepEqual(c144.failed, ["ota-from-installed"]);
   assert.deepEqual(c144.unknown, []);
+  const c148 = r.find(a => a.build === "1796450148")!;
+  assert.equal(c148.verdict, "unknown");
+  assert.equal(c148.passed, 4);
+  assert.deepEqual(c148.failed, []);
+  assert.deepEqual(c148.unknown, ["product-signed-ota", "boots-on-fleet-unit", "ota-from-installed", "data-full-disk"]);
 });

@@ -474,6 +474,52 @@
           "source": "Live 1796450147 readback-device.7735hs-609cbf.20261221095737684013 and boot-reports boot/7735hs-609cbf/2026-12-21T09:44:50.974Z: userdataBlock nvme0n1p13, dataSizeKib 216198876 (full 256 GB disk preserved across 146->147, matching 143/144/145/146 precedent)"
         }
       }
+    },
+    {
+      "build": "1796450148",
+      "label": "RC 1796450148 (pre-pilot staged; Burauza b48451c2, Store v18 retained, manifest signing & pilot deploy pending)",
+      "measurements": {
+        "user-release-keys": {
+          "value": "pass",
+          "at": "2026-12-24T14:19:50Z",
+          "source": "tf-1796450148.zip (3506824468 B, sha256 2b17d79b33f59f4680d2becb4ee41587a5ed9fbfded91404425e24c833821c8c): ro.build.type=user, ro.build.tags=release-keys, ro.build.version.incremental=1796450148; LineageSetupWizard v5 (982d3ca5..., f4387023..., ledger #131, FactoryResetReceiver exported=false, 0 EN/JA LineageOS hits); DocumentsUI v37 (88fe5b99..., f4387023..., ledger #130, OVERLAYABLE icons, oat removed); AwaiHome v26 (f0110423..., c1bb6041..., Option B 2-step PC setup + /v1/ relay); Updater v3 (f3f6d023...); services.jar (7e536996...); AudioFX absent"
+        },
+        "avb-ab": {
+          "value": "pass",
+          "at": "2026-12-24T14:19:50Z",
+          "source": "product-vbmeta-1796450148.img (8192 B, sha256 27189b5519ed58690fd4770cb629e4d0d1f1c9a0ce1a652ca3107f9010b16488, delegated ledger #133, rollback index 5): 7/7 AVB partitions verified GREEN via avbtool verify_image --follow_chain_partitions; gate148prod (op-2026-12-24-2106367d, AVB green, BOOT_COMPLETED=yes in 174s, UPDATER_PERIODIC_SCHEDULED=yes); fac148disk (op-2026-12-24-2fe343bb, AWAI_EFI_TPM2_NV=COMMISSIONED, AVB green); rehearsal 147->1796450908 upgrade (op-2026-12-24-cb8af311, AVB green, BOOT_COMPLETED=yes in 228s)"
+        },
+        "standard-apps": {
+          "value": "pass",
+          "at": "2026-12-24T14:03:00Z",
+          "source": "image-apk-inventory (rc148-inventory-02) on super-1796450148.raw.zst (520adbf4372a65959268476fd355c32097e545bf0ac6091bce01f3e8e7c9af18): all 9 standard APKs + AwaiHome v26 verified signatureVerified=true debuggable=false — Store v18 (23dd1e7d...), Itonami v1005 offline (ddfc3e90...), Murakumo v1001 (69cde32b...), MurakumoNet v1000 (720728f8...), Gaka v1001 (c918c565...), Dougaka v1000 (aaaec712...), Drive v1000 (714fb49e...), Kagitaba v1000 (1a3d6491..., 82976432...), Burauza v1000 (b48451c2..., 3c60dcdb..., app-burauza#19 PendingBrowse.kt); 23 Awai overlays (22 classical kamon RROs + AwaiFrameworkDefaultsOverlay); 0 AudioFX; Cuttlefish instance 9 (rc148-cf-ipc-09, rc148-cf-4bug-09) visually verified all 4 fixes including cold ACTION_VIEW https://auth.awai.network/sign-in"
+        },
+        "agent-access": {
+          "value": "pass",
+          "at": "2026-12-24T14:03:00Z",
+          "source": "image-apk-inventory (rc148-inventory-02) confirms AwaiAgentAccess v3 (90501 B, c2c5a498bbc3293e1810979719de31ec6526ec27257ebdf0f6db633fcd2b8284, signer a27a93b0...) and 3 allowlist XMLs preserved from RC 146/147"
+        },
+        "product-signed-ota": {
+          "value": "unknown",
+          "at": "2026-12-24T14:17:51Z",
+          "source": "ota-1796450148-full.zip (1336791278 B, f28abec4..., ledger #134-#136) and ota-1796450148-inc147.zip (61374718 B, 5161acfe..., ledger #137-#139) passed verify-ota --require-streaming, but release-2026-12 Ed25519 manifest signing, prerelease upload, and pilot/customer feed deploy have NOT yet run"
+        },
+        "boots-on-fleet-unit": {
+          "value": "unknown",
+          "at": "2026-12-24T14:19:50Z",
+          "source": "no fleet unit booted 1796450148 yet; read-only 7735hs-609cbf check shows control-paths available=[] stale=[wifi-adb,comet-hid], adb-mdns seen=false, 10.10.10.98 unreachable"
+        },
+        "ota-from-installed": {
+          "value": "unknown",
+          "at": "2026-12-24T14:19:50Z",
+          "source": "rehearsal QEMU 147->1796450908 (op-2026-12-24-cb8af311) passed with identical DocumentsUI platform-apk signer f4387023, but no real-unit OTA readback from installed 147 to 148 recorded yet"
+        },
+        "data-full-disk": {
+          "value": "unknown",
+          "at": "2026-12-24T14:19:50Z",
+          "source": "no real-unit /data readback on 1796450148 recorded yet; factory image retains 16 GiB p13 pending post-boot installer-relocate-userdata.efi"
+        }
+      }
     }
   ],
   "platformConstraints": [

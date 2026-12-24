@@ -7,12 +7,13 @@ per-unit values live here instead of in hand-edited copies.
 | Field | Meaning |
 |---|---|
 | `deviceId` | Same as the file name. |
-| `model` | CPU, BIOS, NVMe model, LAN MAC as read from the unit. `unknown` when not read. |
+| `model` | CPU, BIOS, NVMe model, LAN MAC as read from the unit; `product` and `abi` for the OSDK record. `unknown` when not read. |
 | `identity` | SMBIOS UUID, NVMe EUIs, disk size: what an installer or recovery tool must check before writing. |
 | `gpt` | The disk GUID and every partition (name, first LBA, sectors, unique GUID, type GUID). |
 | `uefiKeys` | Which UEFI db the unit trusts: `product`, `lab`, or `undecided`. |
 | `efiProfiles` | Named GBL EFI backend profiles for this unit (see below). |
 | `installers` | Named factory LAN installers for this unit (see below). Optional. |
+| `recovery` | `miscScript`: the misc-only Recovery script written for this unit. `espPreserving`: the ESP digest, TPM indexes and partitions that Recovery must keep. Optional. |
 | `status` | One line about the unit's state. |
 
 ## EFI backend profile
@@ -51,6 +52,19 @@ the image's. An installer entry gives:
 
 `golden/DEVICE.INSTALLER.autorun.sh` holds the reviewed output; `test_gen_installer_autorun.py` checks it
 regenerates byte for byte. Building the UKI (replacing its `.initrd`) is outside this generator.
+
+## Recovery and the OSDK record
+
+`osdk/device-profile.mts` derives the rest from the same files:
+
+- `lab/misc-recovery/clear-misc.sh`, for the unit whose file has `recovery.miscScript`;
+- the target of `osdk/esp-preserving-recovery.mts`, from `recovery.espPreserving`;
+- `deviceId`, `unitId`, `model`, `abi` and `wiredMac` of every Device in `osdk/device-ops.json`
+  (`model.product`, `model.abi` and `model.lanMac` here).
+
+After changing a device file run `node device-profile.mts --write` in `osdk/`. CI runs the same comparison
+(`device-profile.test.mts`) and also checks the partition numbers typed into the host programs. A file whose
+SMBIOS UUID, NVMe EUI or disk size is not known gives no tool that writes to a disk.
 
 ## Adding a unit
 
