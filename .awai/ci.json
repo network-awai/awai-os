@@ -98,6 +98,11 @@
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci system-bars"
         },
         {
+          "id": "webview-privacy",
+          "parallel": true,
+          "run": "node --test packages/awai-webview-privacy/test/form-service-off.test.mts"
+        },
+        {
           "id": "otehon-shell-unit",
           "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci otehon-shell-unit"

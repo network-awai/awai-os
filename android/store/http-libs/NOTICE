@@ -1,4 +1,4 @@
-Online Store HTTP dependencies, Apache License 2.0.
+Online Store HTTP and WebView dependencies, Apache License 2.0.
 
 - OkHttp 4.12.1, Square, Inc.
   https://github.com/square/okhttp/tree/parent-4.12.1
@@ -12,6 +12,10 @@ Online Store HTTP dependencies, Apache License 2.0.
   https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/1.9.10/
 - JetBrains Annotations 13.0, JetBrains s.r.o.
   https://repo.maven.apache.org/maven2/org/jetbrains/annotations/13.0/
+- AndroidX WebKit 1.14.0, The Android Open Source Project and The Chromium
+  Authors. webkit-1.14.0-classes.jar is classes.jar of webkit-1.14.0.aar
+  (SHA-256 265604786ea1c9679e3f860f7f13072375c141f46db9092ed8ef5ecd599a516d).
+  https://dl.google.com/android/maven2/androidx/webkit/webkit/1.14.0/
 
 The Kotlin jdk7/jdk8 supplement artifacts in the upstream dependency graph
 contain module metadata only. The JVM standard library JAR provides their
