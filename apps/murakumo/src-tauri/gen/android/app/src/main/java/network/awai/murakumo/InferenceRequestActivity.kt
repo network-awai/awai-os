@@ -58,25 +58,26 @@ class InferenceRequestActivity:Activity(){
     backCallback=cancel
     onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,cancel)
     Models.worker.execute{
-     val outcome=runCatching{
-      val data=if(imageJob){
-       val image=ImageModels.generate(this,requestId,prompt)
-       val uri=android.net.Uri.parse(image.getString("uri"))
-       Intent().setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        .putExtra("modality","image").putExtra("engine","stable-diffusion.cpp").putExtra("image",image.toString())
-      }else{
-       if (caller == "network.itonami.app") Models.prepareItonamiTextRequest(this, requestId)
-       // Capture on the same serialized job as generation, never from a later status probe.
-       val modelId=if(itonamiTurn) Models.loadedId else null
-       val text=Models.generate(prompt,tokens)
-       Intent().putExtra("modality","text").putExtra("engine","llama.cpp").putExtra("text",text).putExtra("outputTokens",Engine.tokens())
-        .apply { if(modelId!=null) putExtra("modelId",modelId) }
-      }
-      data.putExtra("schema","awai.inference.result.v1").putExtra("requestId",requestId)
-     }
+     val outcome=runJob(caller,prompt,tokens)
      runOnUiThread{complete(caller,outcome)}
     }
    }.create().apply{secure(window!!)}.show()
+ }
+ private fun runJob(caller:String,prompt:String,tokens:Int):Result<Intent> = runCatching{
+  val data=if(imageJob){
+   val image=ImageModels.generate(this,requestId,prompt)
+   val uri=android.net.Uri.parse(image.getString("uri"))
+   Intent().setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    .putExtra("modality","image").putExtra("engine","stable-diffusion.cpp").putExtra("image",image.toString())
+  }else{
+   if (caller == "network.itonami.app") Models.prepareItonamiTextRequest(this, requestId)
+   // Capture on the same serialized job as generation, never from a later status probe.
+   val modelId=if(itonamiTurn) Models.loadedId else null
+   val text=Models.generate(prompt,tokens)
+   Intent().putExtra("modality","text").putExtra("engine","llama.cpp").putExtra("text",text).putExtra("outputTokens",Engine.tokens())
+    .apply { if(modelId!=null) putExtra("modelId",modelId) }
+  }
+  data.putExtra("schema","awai.inference.result.v1").putExtra("requestId",requestId)
  }
  private fun complete(caller:String,outcome:Result<Intent>){
   // Close cancellation and select the result together, before a new job can reset the engines.

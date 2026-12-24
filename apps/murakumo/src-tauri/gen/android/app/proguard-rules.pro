@@ -19,3 +19,9 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# AWAI-4683: keep InferenceRequestActivity turn-protocol wire literals directly on
+# the Activity class so session-apk.mts inspection succeeds under R8 optimization.
+-keepclassmembers class network.awai.murakumo.InferenceRequestActivity {
+    *;
+}
