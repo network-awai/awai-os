@@ -405,12 +405,18 @@ public abstract class HostActivity extends Activity {
     @Override public void onTrimMemory(int level) { super.onTrimMemory(level); if(level>=TRIM_MEMORY_UI_HIDDEN)cachedApps=null; }
     // kiken-saito-delta/v1 pull (AWAI-4497): https://yataverse.com/ontology/v2/kiken-saito/latest, then the
     // delta it names, through the store's five fail-closed checks and atomic swap. Off the main thread, at start
-    // and every 6 hours; only for apps that hold INTERNET and while egress is not local-only. A failed pull keeps
+    // and every 6 hours; only after the person turned it on (AWAI-4687: it is off until then, and off means no
+    // request), for apps that hold INTERNET and while egress is not local-only. A failed pull keeps
     // the active snapshot; an applied delta is used from the next WebView start.
     static final long KIKEN_SAITO_PULL_INTERVAL_MS = 6L * 60 * 60 * 1000;
     private java.util.concurrent.ScheduledExecutorService kikenSaitoPuller;
-    private void startKikenSaitoDeltaPull() {
-        if (kikenSaitoPuller != null) return;
+    private static final String THREAT_LIST_UPDATES_PREF = "threat-list-updates";
+    private boolean threatListUpdates() { return getSharedPreferences("host", 0).getBoolean(THREAT_LIST_UPDATES_PREF, false); }
+    private synchronized void stopKikenSaitoDeltaPull() {
+        if (kikenSaitoPuller != null) { kikenSaitoPuller.shutdownNow(); kikenSaitoPuller = null; }
+    }
+    private synchronized void startKikenSaitoDeltaPull() {
+        if (kikenSaitoPuller != null || !threatListUpdates()) return;
         if (checkSelfPermission(android.Manifest.permission.INTERNET) != PackageManager.PERMISSION_GRANTED) return;
         final File filesDir = getFilesDir();
         kikenSaitoPuller = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
@@ -418,6 +424,7 @@ public abstract class HostActivity extends Activity {
         });
         kikenSaitoPuller.scheduleWithFixedDelay(() -> {
             try {
+                if (!threatListUpdates()) return;
                 if (sagiBougyoEgressConfig.egressMode == SagiBougyoGaibuShokai.HogoEgressMode.LOCAL_ONLY) return;
                 KikenSaitoDeltaPuller.Result r = KikenSaitoDeltaPuller.pull(new KikenSaitoDeltaStore(filesDir), new KikenSaitoHttpsFetcher());
                 android.util.Log.i("AwaiKikenSaito", "kiken-saito pull " + r.summary());
@@ -427,7 +434,7 @@ public abstract class HostActivity extends Activity {
         }, 0, KIKEN_SAITO_PULL_INTERVAL_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
-    @Override protected void onDestroy() { if(kikenSaitoPuller!=null){kikenSaitoPuller.shutdownNow();kikenSaitoPuller=null;} if(web!=null){web.removeJavascriptInterface("AwaiHost");web.removeJavascriptInterface(KikenSaitoWebViewKanshi.BRIDGE_NAME);web.destroy();}super.onDestroy(); }
+    @Override protected void onDestroy() { stopKikenSaitoDeltaPull(); if(web!=null){web.removeJavascriptInterface("AwaiHost");web.removeJavascriptInterface(KikenSaitoWebViewKanshi.BRIDGE_NAME);web.destroy();}super.onDestroy(); }
     private void recordGaibuReceipts(List<SagiBougyoGaibuShokai.GaibuShokaiReceipt> receipts) {
         if (receipts == null || receipts.isEmpty()) return;
         synchronized (gaibuShokaiReceipts) {
@@ -576,6 +583,14 @@ public abstract class HostActivity extends Activity {
                 }
                 return o.toString();
             } catch (Exception unavailable) { return "{\"ready\":false}"; }
+        }
+        @JavascriptInterface public boolean getThreatListUpdates() { return threatListUpdates(); }
+        /** The person's choice on Home. Returns what is stored now; turning it off ends the schedule at once. */
+        @JavascriptInterface public boolean setThreatListUpdates(boolean on) {
+            if (!"home".equals(mode())) return threatListUpdates();
+            getSharedPreferences("host", 0).edit().putBoolean(THREAT_LIST_UPDATES_PREF, on).commit();
+            if (threatListUpdates()) startKikenSaitoDeltaPull(); else stopKikenSaitoDeltaPull();
+            return threatListUpdates();
         }
         @JavascriptInterface public String getSagiBougyoEgressMode() {
             return sagiBougyoEgressConfig.egressMode.wireValue;

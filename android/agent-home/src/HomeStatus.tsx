@@ -1,6 +1,7 @@
 import {msg} from "./messages.ts";
 import {useOsdkObjects} from "@osdk/react";
 import {HomeAgent,HomeApp,HomeDevice} from "./ontology.ts";
+import {ThreatListConsent} from "./ThreatListConsent.tsx";
 
 type Row=Record<string,string>;
 const rows=(q:{data?:unknown})=>q.data as Row[]|undefined;
@@ -28,5 +29,6 @@ export function HomeStatus(){
       <dt>{msg("unit.otherBots")}</dt><dd>{none}</dd>
     </dl>
     <p>{msg("unit.note")}</p>
+    <ThreatListConsent />
   </details>;
 }

@@ -22,3 +22,15 @@ test("a value the device did not report is not guessed",async()=>{
   for(const pair of ["This device and bots Not measured","Apps|Not measured","Data|Not measured","Manimani|Not installed","Other bots|Not measured"])
     assert.ok(bare.includes(pair),pair+" in "+bare);
 });
+
+test("the list of dangerous sites is fetched only after the person turned it on",async()=>{
+  const {render}=await loadHome();
+  const at=(host:unknown)=>render({locale:"ja-JP",apps:[memo]},{host});
+  const box=(html:string)=>/<label class="ms-consent">.*?<\/label>/s.exec(html)?.[0] ?? "";
+  const off=box(await at({getThreatListUpdates:()=>false,setThreatListUpdates:()=>true}));
+  assert.match(off,/yataverse\.com/);
+  assert.match(off,/IP アドレス/);
+  assert.doesNotMatch(off,/checked/);
+  assert.match(box(await at({getThreatListUpdates:()=>true,setThreatListUpdates:()=>true})),/checked/);
+  assert.equal(box(await at({})),"","an older host has no setting to show");
+});
