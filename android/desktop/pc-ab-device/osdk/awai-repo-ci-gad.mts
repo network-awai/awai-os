@@ -170,7 +170,7 @@ export const TICKET_SCHEMA = "awai-repo-ci-ticket.v1";
  * Jobs at once, by DesignDecision awai-4687.ci-slots (README "Tickets and slots"). A number in `<QUEUE_DIR>/max` lowers it
  * for every client at once (0 = admit nobody, let the running jobs end); it can not raise it.
  */
-export const MAX_SLOTS = 5;
+export const MAX_SLOTS = 7;
 /** Clients from before the queue admit themselves while fewer than this many `awai.pr-ci=1` containers run. */
 export const OLD_CLIENT_MAX = 2;
 /** What one job may take: the `--memory` of its container (a job may declare less in .awai/ci.json), and its folder and store in shared memory (itonami: 2.5 GiB). */
