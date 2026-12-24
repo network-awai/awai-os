@@ -1456,7 +1456,7 @@ export function indexSha256s(file: string, keys: string[]): string[] {
   return keys.flatMap((k) => JSON.stringify(idx[k] ?? null).match(/[0-9a-f]{64}/g) ?? []);
 }
 export function diffKeys(a: Record<string, unknown>, b: Record<string, unknown>): string[] {
-  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).sort();
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !isDeepStrictEqual(a[k], b[k])).sort();
 }
 
 /** Function feed-readback: the live pilot index for device/incr (or device/iso) against the repository's index. */
