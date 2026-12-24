@@ -14,6 +14,7 @@ import {
   findWifiConsentAllowButton, hasAgentAccessLeaseNotification, isValidIpv4Port, mdnsPairingEndpoint, mdnsSeesDevice, otaWindowOpenAt, parseAapt2Badging, parseAccessibilityBinding, parseAgentAccessPackage, parseAgentAccessUi, parseApksignerCerts, parseDfKib, parseInstalledUpdaterPackage, parseJobDurationMs, parseLeaseOverlayBar, parseLeaseOverlayDump, parsePackagePermissionAudit, parseRedactedHierarchySummary, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, redactSensitiveLogLine, extractPairingCodeFromLines, rowSource, sizeMatches, summarizeUpdaterUi, updaterInstall, updaterReboot, updaterUiStep, verifyAgentAccessLeaseWindow, verifyAgentAccessPairing, verifyUpdaterLedger, workDelayed, cli as deviceOpsCli, enrolledControllers, planControllerRevocation, ENROLLED_CONTROLLER_DANGO_WIRE, dangoControllerScopeDigest, renderControllerDangoCaveats, type AgentAccessState, type EnrolledControllerRecord, type InstalledUpdaterInfo, type LocalApkInfo, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
 } from "./device-ops.mts";
+import { platformState } from "./platform-state.mts";
 import { FleetError, Journal, PXE_PROGRAM, act, main as fleetMain, runOperation, type Gate, type HostRunner, type Writer } from "./fleet-ops.mts";
 
 const SERIAL = "LXYMQR720265220";
@@ -86,6 +87,7 @@ const port = (log: string[], mdns: string[] = []): DevicePort => ({
     detail: "ok",
   }),
   adbPair: (e, c) => (log.push(`pair ${e} digits=${c.length}`), { ok: true, detail: "Successfully paired" }),
+  platformState: (_endpoint, now) => platformState(() => "", now),
   agentAccessDiagnostics: () => ({ ok: true, totalLines: 1, lines: ["I AwaiAgentAccess: pairing session requested"], detail: "redacted lines=1/1", redaction: "ADR-0093" }),
 });
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");

@@ -128,6 +128,14 @@ const READ_ONLY_TOOLS: ToolDefinition[] = [
     inputSchema: { type: "object", properties: { deviceId: { type: "string" } }, required: ["deviceId"], additionalProperties: false },
   },
   {
+    name: "platform_state",
+    title: "Platform state",
+    description: "Read the GPU renderer, encryption state, ADB settings, Vulkan features and the last WebGPU probe result of a registered device. Changes nothing.",
+    readOnly: true, destructive: false, openWorld: false, ownerGated: false,
+    backingModule: "device-ops", backingName: "platform-state",
+    inputSchema: { type: "object", properties: { deviceId: { type: "string" } }, required: ["deviceId"], additionalProperties: false },
+  },
+  {
     name: "updater_jobs",
     title: "Updater WorkManager jobs",
     description: "Read scheduled Updater check jobs and next earliest run times (shortened job ids).",

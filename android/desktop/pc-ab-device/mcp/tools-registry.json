@@ -11,6 +11,7 @@
     { "name": "adb_mdns", "mode": "read-only", "backingModule": "device-ops", "backingName": "adb-mdns", "ownerGated": false, "redaction": "ADR-0093" },
     { "name": "agent_access_state", "mode": "read-only", "backingModule": "device-ops", "backingName": "agent-access-state", "ownerGated": false, "redaction": "ADR-0093" },
     { "name": "screen_nav_state", "mode": "read-only", "backingModule": "device-ops", "backingName": "screen-nav-state", "ownerGated": false, "redaction": "ADR-0093" },
+    { "name": "platform_state", "mode": "read-only", "backingModule": "device-ops", "backingName": "platform-state", "ownerGated": false, "redaction": "ADR-0093" },
     { "name": "updater_jobs", "mode": "read-only", "backingModule": "device-ops", "backingName": "updater-jobs", "ownerGated": false, "redaction": "ADR-0093" },
     { "name": "updater_diagnostics", "mode": "read-only", "backingModule": "device-procedures", "backingName": "updater-diagnostics", "ownerGated": false, "redaction": "ADR-0093" },
     { "name": "updater_ui", "mode": "read-only", "backingModule": "device-ops", "backingName": "updater-ui", "ownerGated": false, "redaction": "ADR-0093" },
