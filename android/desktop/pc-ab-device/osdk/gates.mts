@@ -94,6 +94,8 @@ export const GATES: Gate[] = [
       { argv: ["pnpm", "test"], cwd: "android/agent-home" },
       { argv: ["pnpm", "run", "build"], cwd: "android/agent-home" },
     ] },
+  { id: "store-site", kind: "ci", runsOn: "awai-ci", ciStep: "store-site", description: "The public Store returns the published bytes, and the key-list procedure works (AWAI-4208, AWAI-3776)", programs: ["store/site/identity.test.mts", "store/site/verify-publication.test.mjs", "store/latest/key-operations.test.mts"],
+    steps: [{ argv: node("--test", "store/site/identity.test.mts", "store/site/verify-publication.test.mjs", "store/latest/key-operations.test.mts") }] },
   { id: "bengoshi", kind: "ci", runsOn: "awai-ci", migratedFrom: ".github/workflows/bengoshi.yml", description: "Bengoshi web build, tests and public check", programs: ["apps/bengoshi/scripts/build.mts", "apps/bengoshi/scripts/check-public.mts"],
     steps: [{ argv: node("scripts/build.mts"), cwd: "apps/bengoshi" }, { argv: node("--test", "test/*.test.mts"), cwd: "apps/bengoshi" }, { argv: node("scripts/check-public.mts"), cwd: "apps/bengoshi" }] },
   { id: "robotnix-eval", kind: "ci", runsOn: "nix-host", migratedFrom: ".github/workflows/cicscd-toc-osdk.yml", description: "Robotnix zero-fetch flake check, summary, EFI golden and prebuilt overlay checks", programs: ["android/desktop/mainline-generic/robotnix/flake.nix"],

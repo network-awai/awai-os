@@ -88,6 +88,11 @@
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci otehon-yotei-fast"
         },
         {
+          "id": "store-site",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci store-site"
+        },
+        {
           "id": "bengoshi",
           "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci bengoshi"
