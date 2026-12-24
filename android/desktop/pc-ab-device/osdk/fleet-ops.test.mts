@@ -928,7 +928,8 @@ test("AWAI-4377 Python steps direct execution: build-derived-images & compose-rc
   const rcBin = path.join(rcRoot, "bin");
   makeFakeBin(rcBin, {
     cp: `/bin/cp "$2" "$3"`,
-    zstd: `case "$*" in *"-dc"*) cat "$3" ;; *"-t"*) exit 0 ;; *"-o"*) /bin/cp "$6" "$5" ;; esac`,
+    // whole words only: the temporary folder's random name can itself contain "-dc", "-t" or "-o"
+    zstd: `case " $* " in *" -dc "*) cat "$3" ;; *" -t "*) exit 0 ;; *" -o "*) /bin/cp "$6" "$5" ;; esac`,
     mount: `mkdir -p "$4/EFI/BOOT"; echo old > "$4/EFI/BOOT/BOOTX64.EFI"; echo old > "$4/EFI/BOOT/AWAI-NVME-V4.EFI"`,
     umount: `exit 0`,
     sgdisk: `echo "Disk identifier (GUID): DE8E770F-775E-4D96-8ACD-E3AF4ED8DF1D"`,

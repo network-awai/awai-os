@@ -15,15 +15,18 @@ import java.util.regex.Pattern;
  * Commit-pinned online distribution allowlist ({@code online-pins.json}, AWAI-3729).
  *
  * <p>Pure Java (no Android framework or {@code org.json} dependency) so the same parser and bounds
- * enforced by {@link HostActivity} run directly in plain JVM regression tests. Keep {@link #MAX_APPS}
- * and {@link #MAX_BYTES} aligned with {@link LatestPointer#MAX_APPS}, {@code android/build.py},
- * {@code android/online-csp.mts}, and {@code android/client/online.js}.
+ * enforced by {@link HostActivity} run directly in plain JVM regression tests. The limits are the values in
+ * {@code android/store-limits.json}; {@code android/tests/store-limits.test.mts} fails when they differ.
  */
 public final class OnlinePins {
     public static final int MAX_APPS = 64;
     /** Byte ceiling for {@code online-pins.json}: fits {@link #MAX_APPS} pinned APKs plus the catalog pin. */
     public static final int MAX_BYTES = 32768;
     public static final int MAX_CATALOG_BYTES = 131072;
+    public static final int MAX_CATALOG_SIGNATURE_CHARS = 8192;
+    /** What a build without download pins writes (AWAI-4156). Older builds wrote the literal {@code null}. */
+    public static final String OFFLINE_DOCUMENT = "{\"state\":\"offline\"}";
+    public static final String READY = "ready", OFFLINE = "offline", INVALID = "invalid";
     public static final int MAX_APK_BYTES = 64 * 1024 * 1024;
     public static final String DISTRIBUTION_PREFIX = "https://raw.githubusercontent.com/network-awai/awai-os/";
     private static final Pattern SAFE_REL_PATH = Pattern.compile("[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*");
@@ -48,7 +51,11 @@ public final class OnlinePins {
         public final Set<String> allowedUrls;
         public final String error;
 
-        LoadResult(Set<String> allowedUrls, String error) {
+        /** {@link #READY}, {@link #OFFLINE} or {@link #INVALID}. */
+        public final String state;
+
+        LoadResult(Set<String> allowedUrls, String error, String state) {
+            this.state = state;
             this.allowedUrls = allowedUrls;
             this.error = error;
         }
@@ -73,15 +80,15 @@ public final class OnlinePins {
     }
 
     /**
-     * Parses {@code online-pins.json} text. Returns {@code null} when the asset is the literal
-     * JSON {@code null} written by offline builds; throws {@link SecurityException} on any
+     * Parses {@code online-pins.json} text. Returns {@code null} when the asset is
+     * {@link #OFFLINE_DOCUMENT} (or the literal {@code null} of older offline builds); throws {@link SecurityException} on any
      * malformed, invalid, unknown-app, extra-key, or out-of-bounds pin document.
      */
     public static OnlinePins parseOrNull(String json, AppValidator validator) {
         if (json == null) throw new SecurityException("pins-empty");
         String trimmed = trimJsonWs(json);
         if (trimmed.isEmpty()) throw new SecurityException("pins-empty");
-        if ("null".equals(trimmed)) return null;
+        if ("null".equals(trimmed) || OFFLINE_DOCUMENT.equals(trimmed)) return null;
         return parse(json, validator);
     }
 
@@ -117,17 +124,22 @@ public final class OnlinePins {
 
     /**
      * Fail-closed loader for {@link HostActivity#onCreate}: returns the allowed URL set on success
-     * (empty with {@code error == null} for offline {@code "null"} builds), or an empty set plus a
+     * (empty with {@code error == null} for offline builds), or an empty set plus a
      * secret-free diagnostic summary on any validation/parse error.
      */
     public static LoadResult loadAllowlist(String json, AppValidator validator) {
         try {
             OnlinePins pins = parseOrNull(json, validator);
-            if (pins == null) return new LoadResult(Collections.<String>emptySet(), null);
-            return new LoadResult(pins.allowedUrls, null);
+            if (pins == null) return new LoadResult(Collections.<String>emptySet(), null, OFFLINE);
+            return new LoadResult(pins.allowedUrls, null, READY);
         } catch (Exception invalid) {
-            return new LoadResult(Collections.<String>emptySet(), errorSummary(invalid));
+            return invalid(invalid);
         }
+    }
+
+    /** The result for pins that could not be read or checked: nothing is allowed and the state says why. */
+    public static LoadResult invalid(Throwable error) {
+        return new LoadResult(Collections.<String>emptySet(), errorSummary(error), INVALID);
     }
 
     /** Secret-free single-line summary suitable for {@code android.util.Log.e}. */

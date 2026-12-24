@@ -5,6 +5,7 @@
 - `initialize()` verifies native protocol identity; never silently downgrade a detected native host to Web.
 - `info()` returns app ID, runtime and explicit capabilities. Unsupported notification/sync/install operations stay false. `peerSnapshots` is true only when the native host explicitly advertises `awai.shell.peer.v1`; this indicates availability, not consent or automatic synchronization.
 - `read()` returns `{schema, revision, data}`. Revision zero means no state; invalid stored bytes are preserved and refused.
+- Saving, resetting and deleting follow [CONTRACT.md](CONTRACT.md) (generated from `contract.mts`): use `createSaver` of `save.js`, and run `conformance.mts` from the app's tests.
 - `write({expectedRevision,data})` is bounded to 128KiB UTF-8, app-scoped, and serialized through Web Locks. Mismatched revisions fail with `state-conflict`; absent locks refuse writes. Browser/WebView user-state remains local.
 - `legacyAgenda()` reads the preserved old Android snapshot; the UI must validate it and obtain an explicit local import choice. No automatic reset or merge.
 - `projectAgenda(events)` updates only the app-private Android projection exposed through a signature-protected provider. It grants no account, network or installer capability.

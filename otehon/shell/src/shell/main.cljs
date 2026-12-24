@@ -20,7 +20,8 @@
             [shell.setup :refer [setup]]
             ["../setup-state.js" :refer [setupState]]
             ["../identity/host-account.js" :refer [readHostAccount]]
-            ["../identity/device.js" :refer [clearSession deviceDid loadProofs loadSession saveProof sessionRetention]]
+            ["../identity/account-choice.js" :refer [accountSource chooseAccount restoreLinkedAccount]]
+            ["../identity/device.js" :refer [clearSession deviceDid loadProofs saveProof sessionRetention]]
             ["../runtime.js" :refer [createBroker osOperations readPassport readWalletBalance]]
             ["../media.js" :refer [MEDIA_ORIGIN describeMessage requestImage requestSpeech
                                    settleSavedItem useMediaCapabilities]]
@@ -500,11 +501,12 @@
         [did-ready set-did-ready] (useState false)
         [app-account set-account] (useState nil)
         [route set-route] (useState nil)
-        android? (androidInferenceAvailable)
+        source (accountSource)
+        android? (= source "os")
         [host-paused set-host-paused] (useState #(try (= "true" (.getItem js/localStorage host-account-paused-key))
                                                       (catch :default _ false)))
-        [host-account host-checking] (use-host-account (and android? (not host-paused) (nil? app-account)))
-        account (or app-account host-account)
+        [host-account host-checking] (use-host-account (and android? (not host-paused)))
+        account (chooseAccount source app-account host-account)
         [finished set-finished] (useState false)
         [setup-error set-setup-error] (useState nil)
         [proofs set-proofs] (useState loadProofs)
@@ -521,7 +523,7 @@
        (-> (deviceDid)
            (.catch (fn [_] (set-setup-error :deviceKeyUnavailable) nil))
            (.then (fn [value]
-                    (-> (if value (loadSession value) (js/Promise.resolve nil))
+                    (-> (restoreLinkedAccount source value)
                         (.then set-account)
                         (.catch (fn [_] (set-setup-error :accountStateUnavailable)))
                         (.then (fn [_]
