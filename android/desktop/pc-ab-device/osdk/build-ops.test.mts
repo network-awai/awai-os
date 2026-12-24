@@ -571,6 +571,7 @@ test("cuttlefish-app-check: a web entry opens in the WebView shell; a page with 
     text: [{ event: "request", host: "a.example" }, { event: "finished" }, facts({}), facts({})],
     leaks: [{ event: "request", host: "cdn.example" }, { event: "request", host: "ok.example" }, { event: "finished" }, facts({ buttons: 1 }), facts({ buttons: 1 })],
     broken: [{ event: "console-error", text: "boom", line: 1 }, { event: "finished" }, facts({ text: 0 }), facts({ text: 0 })],
+    waits: [{ event: "finished" }, facts({ buttons: 1, loading: true }), facts({ buttons: 1, loading: true })],
     gone: [{ event: "http-error", main: true, host: "a.example", path: "/gone", status: 404 }, { event: "finished" }, facts({}), facts({})],
   };
   writeFileSync(path.join(host, "bin/adb"), `#!/usr/bin/env python3
@@ -604,10 +605,10 @@ json.dump(s, open(state, "w"))
   assert.equal(r.ok, true, JSON.stringify(r));
   const got = Object.fromEntries((r.checks as Record<string, any>).apps.map((a: any) => [a.id.slice(5), a]));
   assert.deepEqual(Object.fromEntries(Object.entries(got).map(([k, v]: any) => [k, v.problems])), {
-    tool: [], text: ["nothing-to-use"], leaks: ["undeclared-hosts"], broken: ["first-screen-empty", "page-errors"], gone: ["page-did-not-load"] });
+    tool: [], text: ["nothing-to-use"], leaks: ["undeclared-hosts"], broken: ["first-screen-empty", "page-errors"], waits: ["still-loading"], gone: ["page-did-not-load"] });
   assert.deepEqual([got.tool.complete, got.text.complete, got.leaks.web.undeclaredHosts, got.tool.web.facts.fields], [true, false, ["cdn.example"], 2]);
   const log = JSON.parse(readFileSync(path.join(dir, "state.json"), "utf8")).log as string[];
-  assert.deepEqual([log.filter((c) => c === "install").length, log.filter((c) => c === "pm clear network.awai.webcheck").length], [1, 4], "one install, clean data for every further page");
+  assert.deepEqual([log.filter((c) => c === "install").length, log.filter((c) => c === "pm clear network.awai.webcheck").length], [1, 5], "one install, clean data for every further page");
   const refused = (tag: string, e: object) => String(runStep(CUTTLEFISH_APP_CHECK_STEP, { ...base, ...plan([{ ...page("tool"), ...e }]), runTag: tag, evidence: path.join(dir, tag) }).error);
   assert.match(refused("w2", { web: "https://a.example/$(reboot)" }), /web entry refused/);
   assert.match(refused("w3", { web: "http://a.example/x" }), /web entry refused/);

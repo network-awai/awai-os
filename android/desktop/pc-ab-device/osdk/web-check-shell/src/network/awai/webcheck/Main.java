@@ -15,7 +15,8 @@ public class Main extends android.app.Activity {
       + "function(e){return e.getClientRects().length>0}).length};return JSON.stringify({title:document.title.slice(0,120),"
       + "text:(document.body?document.body.innerText:'').trim().length,fields:q('input:not([type=hidden]),textarea,select,[contenteditable=true]'),"
       + "buttons:q('button,[role=button],input[type=submit],summary'),scripts:document.scripts.length,links:q('a[href]'),"
-      + "saved:(function(){try{return localStorage.length}catch(e){return -1}})(),path:location.pathname})})()";
+      + "saved:(function(){try{return localStorage.length}catch(e){return -1}})(),path:location.pathname,"
+      + "loading:/読み込み中|読込中|ロード中|\\bloading\\b/i.test(document.body?document.body.innerText:'')})})()";
 
   static void say(Object... kv) {
     try {
@@ -58,7 +59,7 @@ public class Main extends android.app.Activity {
       }
       @Override public void onPageFinished(WebView v, String url) {
         say("event", "finished");
-        for (int ms : new int[] {1500, 5000}) v.postDelayed(() -> v.evaluateJavascript(FACTS, j -> {
+        for (int ms : new int[] {1500, 5000, 12000, 25000}) v.postDelayed(() -> v.evaluateJavascript(FACTS, j -> {
           try { say("event", "facts", "facts", new JSONObject((String) new org.json.JSONTokener(j).nextValue())); }
           catch (org.json.JSONException | ClassCastException e) { say("event", "facts-unreadable"); }
         }), ms);

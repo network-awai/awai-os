@@ -127,7 +127,8 @@ The result is `results.json` in the evidence folder: `complete` only with steps 
 - `maturity.json` on awai.network reads the committed `docs/evidence/awai-4687-app-check/results.json`.
 - An entry with `web` and `id` is a page instead of an APK. `web-check-shell/` (built by its `build.mts`, pinned by SHA-256)
   opens the address in the device's WebView. The result says whether it loads without an error, what the first screen
-  offers to use, and which hosts it asks. Problems: `page-did-not-load`, `first-screen-empty`, `nothing-to-use` (no field
+  offers to use, and which hosts it asks. Problems: `page-did-not-load`, `first-screen-empty`, `still-loading` (the page still says so 25 s
+  after it finished), `nothing-to-use` (no field
   and no button), `page-errors`, `undeclared-hosts`. Steps and the forced stop work as for an app.
 - `over` lists earlier builds that are installed and used first, for example the published build or the old package of a
   handover. `carried` is the entry saved there; if the new build does not show it, the problem is `data-lost-on-update`.
