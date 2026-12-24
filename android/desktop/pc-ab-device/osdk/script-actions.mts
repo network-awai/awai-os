@@ -52,6 +52,9 @@ const UF = "android/desktop/pc-ab-device/updater-feed.py";
 const RS = "android/release-signing";
 const UK = "android/desktop/pc-ab-device/uefi-keys";
 
+const VM_TRUST = ["--version", "--sdk", "--java", "--out", "--fdroid-update-config", "--vm-tls-ca", "--key-list", "--catalog-keystore", "--catalog-key-alias", "--catalog-pass-env",
+  "--keystore", "--key-alias", "--keystore-pass-env"];
+
 export const SCRIPT_SPECS: ScriptSpec[] = [
   // ---- Updater feed and A/B OTA (pc-ab-device README "Updater feed in the release build"). stage-build-candidate,
   // check-ota-source, make-tf-disk and pc-firmware are build-ops.mts Actions (codex:osdk-build).
@@ -96,6 +99,15 @@ export const SCRIPT_SPECS: ScriptSpec[] = [
     note: "Unsigned local Home verification only. No signing, publishing or custom program paths." },
   { id: "store.build", script: "android/build.py", run: "python3", effect: "action", flags: "help", hashes: [["--unsigned-store-update", "--store-base-sha256"]], guarded: true,
     runs: ["android/build-identity.mts", "android/agent-home/build.mts", "android/online-csp.mts"], note: "Build Store / Home APKs (keystore passwords only by env name)" },
+  // The Store of a disposable VM check (AWAI-4261): every trust input is given and fixed to the throwaway names of
+  // android/tests/store-fdroid-fixture.mts, so this subset cannot reach a product key, the keychain or a release build.
+  { id: "store.build-vm-trust", script: "android/build.py", run: "python3", effect: "action", guarded: true, positional: [0, 0],
+    flags: ["--store-only", "--skip-cljs", "--in-repo-yotei", ...VM_TRUST.map((f) => `${f}=`)], require: ["--store-only", "--in-repo-yotei", ...VM_TRUST],
+    values: { "--version": /^[1-9][0-9]{0,8}$/, "--java": /^\/usr\/lib\/jvm\/[A-Za-z0-9._-]+\/bin$/, "--catalog-key-alias": /^test$/, "--key-alias": /^test$/,
+      "--catalog-pass-env": /^AWAI_TEST_PASS$/, "--keystore-pass-env": /^AWAI_TEST_PASS$/ },
+    inputs: ["--fdroid-update-config", "--vm-tls-ca", "--key-list", "--catalog-keystore", "--keystore"], outputs: ["--out"],
+    runs: ["android/build-identity.mts", "android/agent-home/build.mts", "android/online-csp.mts"],
+    note: "Build a debuggable Store with throwaway trust for the app repository check on a disposable VM" },
   { id: "store.build-tests", script: "android/build-tests.py", run: "python3", effect: "action", flags: "help", note: "Build the Store instrumentation tests" },
   { id: "key-list.export", script: "android/key-list.py", run: "python3", sub: ["export"], effect: "action", flags: "help", require: ["--out"], outputs: ["--out"], note: "Export a public key of the Store key list" },
   { id: "key-list.prepare", script: "android/key-list.py", run: "python3", sub: ["prepare"], effect: "action", flags: "help", require: ["--out"], outputs: ["--out"], note: "Prepare the Store key list text" },

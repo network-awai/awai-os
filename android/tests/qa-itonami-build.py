@@ -268,5 +268,36 @@ class QaStoreBuild(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
 
+
+class VmTestStore(unittest.TestCase):
+    """--vm-tls-ca: only a debuggable Store trusts a throwaway repository, and only below .test (AWAI-4261)."""
+    def test_trusts_only_a_test_host(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / 'ca.pem').write_text('fixture')
+            for host in ('ota.awai.network', 'repo.awai.test.example', '127.0.0.1', '', None, 'a"/>.test'):
+                with self.subTest(host=host), self.assertRaises(ValueError):
+                    build.write_vm_test_network_config(root, root / 'ca.pem', host)
+            build.write_vm_test_network_config(root, root / 'ca.pem', 'repo.awai.test')
+            domains = [d.text for d in ET.parse(root / 'xml/vm_test_network.xml').iter('domain')]
+            self.assertEqual(domains, ['repo.awai.test'])
+
+    def test_only_a_debuggable_store_gets_it(self):
+        store = ('network.awai.store', 'network.awai.store.StoreActivity', 1, 'store')
+        self.assertIn('@xml/vm_test_network', build.manifest(*store, vm_test=True))
+        self.assertNotIn('networkSecurityConfig', build.manifest(*store))
+        with self.assertRaises(ValueError):
+            build.manifest(*store, debuggable=False, vm_test=True)
+        with self.assertRaises(ValueError):
+            build.manifest('network.awai.home', 'x.Home', 1, 'home', vm_test=True)
+
+class EligibilityQuery(unittest.TestCase):
+    def test_the_store_may_see_the_rule_check_of_home(self):
+        # without the entry Android hides the provider, and the Store refuses every install (AWAI-4261)
+        entry = '<provider android:authorities="network.awai.home.eligibility"/>'
+        store = build.manifest('network.awai.store', 'network.awai.store.StoreActivity', 1, 'store')
+        self.assertIn(entry, store[store.index('<queries>'):store.index('</queries>')])
+        self.assertNotIn(entry, build.manifest('network.itonami.yotei', 'x.Yotei', 1, 'yotei'))
+
 if __name__ == '__main__':
     unittest.main()

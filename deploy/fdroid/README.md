@@ -63,6 +63,19 @@ secrets and the keystore out of the deployed `repo/` directory.
    and fingerprint to the release record and use that fingerprint in the
    Store's repository trust list.
 
+## Try the update path before the real keys sign anything
+
+`android/tests/store-fdroid-fixture.mts` builds a Store with throwaway trust and one repository per case, with fdroidserver as above.
+`android/tests/store-fdroid-vm.e2e.mts` then runs that Store on a disposable virtual device, presses the two confirmations
+a person presses, and checks what is refused and that the good repository updates the app. No product key is used and nothing is published.
+
+```sh
+node android/tests/store-fdroid-fixture.mts "$WORK" "$ANDROID_SDK"           # Linux, Java 21, fdroidserver 2.4.6
+ADB_SERIAL=<serial> node android/tests/store-fdroid-vm.e2e.mts "$WORK"       # writes $WORK/result.json
+```
+
+[The first run and what it found](../../docs/evidence/awai-4261-20261225/README.md).
+
 [F-Droid repository setup](https://f-droid.org/en/docs/Setup_an_F-Droid_App_Repo/)
 and [signed index protocol](https://f-droid.org/docs/All_our_APIs/).
 
