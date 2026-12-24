@@ -39,7 +39,7 @@
         {
           "id": "osdk-coverage",
           "parallel": true,
-          "run": "node --test osdk-coverage.test.mts run-guard.test.mts gates.test.mts host-ops.test.mts && node maturity.mts osdk-coverage --check osdk-coverage-baseline.json",
+          "run": "node --test osdk-coverage.test.mts run-guard.test.mts gates.test.mts draft-apks.test.mts host-ops.test.mts && node maturity.mts osdk-coverage --check osdk-coverage-baseline.json",
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {
@@ -138,22 +138,9 @@
       ],
       "steps": [
         {
-          "id": "payment-drafts",
-          "run": "npm --prefix apps/payment-drafts run build:android && mkdir -p release-apk && cp apps/payment-drafts/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk release-apk/paymentdrafts-unsigned.apk",
-          "timeoutSec": 1800
-        },
-        {
-          "id": "payment-drafts-abis",
-          "run": "\"$ANDROID_HOME\"/build-tools/36.0.0/aapt2 dump badging release-apk/paymentdrafts-unsigned.apk > /tmp/badging && head -n 3 /tmp/badging && grep native-code /tmp/badging && grep -q \"^package: name='network.itonami.paymentdrafts' versionCode='2000' versionName='0.2.0'\" /tmp/badging && grep -q \"^native-code: 'arm64-v8a' 'x86_64'$\" /tmp/badging"
-        },
-        {
-          "id": "securities-drafts",
-          "run": "npm --prefix apps/securities-drafts run build:android && mkdir -p release-apk && cp apps/securities-drafts/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk release-apk/securitiesdrafts-unsigned.apk",
-          "timeoutSec": 1800
-        },
-        {
-          "id": "securities-drafts-abis",
-          "run": "\"$ANDROID_HOME\"/build-tools/36.0.0/aapt2 dump badging release-apk/securitiesdrafts-unsigned.apk > /tmp/badging && head -n 3 /tmp/badging && grep native-code /tmp/badging && grep -q \"^package: name='network.itonami.securitiesdrafts' versionCode='2000' versionName='0.2.0'\" /tmp/badging && grep -q \"^native-code: 'arm64-v8a' 'x86_64'$\" /tmp/badging"
+          "id": "draft-apks",
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci draft-apks",
+          "timeoutSec": 3600
         }
       ],
       "artifacts": [
