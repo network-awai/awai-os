@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AWAI-3563: licence notices keep the original names; these are not notices. -->
+<resources>
+    <string name="list_build_version">Awai OS %1$s</string>
+    <string name="list_build_version_date">Awai OS %1$s - %2$s</string>
+</resources>

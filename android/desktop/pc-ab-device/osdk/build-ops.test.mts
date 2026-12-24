@@ -4,12 +4,12 @@ import { once } from "node:events";
 import { createServer } from "node:net";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { MURAKUMO_PIN,
-  CUTTLEFISH_DAILY_USE_QA_STEP, CUTTLEFISH_APP_CHECK_STEP, ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, BUILD_RECORD_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  CUTTLEFISH_DAILY_USE_QA_STEP, CUTTLEFISH_APP_CHECK_STEP, CUTTLEFISH_STORAGE_CHECK_STEP, ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, BUILD_RECORD_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, FRAMEWORK_DEFAULTS_RRO_MODULES, FRAMEWORK_DEFAULTS_RRO_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, LINEAGE_SETUPWIZARD_TARGETS, CUTTLEFISH_RC148_4BUG_QA_STEP, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -1890,8 +1890,8 @@ print("Signer #1 certificate SHA-256 digest: " + "ab" * 32)
 });
 
 test("source-build-overlay validates and collects AwaiFrameworkDefaultsOverlay and stage-target-files installs it", async () => {
-  assert.deepEqual(FRAMEWORK_DEFAULTS_RRO_MODULES, ["AwaiFrameworkDefaultsOverlay"]);
-  assert.equal(FRAMEWORK_DEFAULTS_RRO_TARGETS, "AwaiFrameworkDefaultsOverlay");
+  const brand = readdirSync(new URL("../framework-defaults-overlay/rro", import.meta.url)).sort();
+  assert.deepEqual([...FRAMEWORK_DEFAULTS_RRO_MODULES].sort(), brand);
   const c = ctx();
   const base = {
     lowerSource: "/home/gad/awai-desktop-e0b6e768/src",
@@ -1911,9 +1911,10 @@ test("source-build-overlay validates and collects AwaiFrameworkDefaultsOverlay a
     path.join(src, "build/soong/soong_ui.bash"),
     `#!/usr/bin/env python3
 import os, pathlib, sys
-p = pathlib.Path(os.getcwd()) / "out_awai_ab/target/product/Generic_x86_64/system/product/overlay/AwaiFrameworkDefaultsOverlay.apk"
-p.parent.mkdir(parents=True, exist_ok=True)
-p.write_bytes(b"apk:AwaiFrameworkDefaultsOverlay")
+for m in ${JSON.stringify(FRAMEWORK_DEFAULTS_RRO_MODULES)}:
+    p = pathlib.Path(os.getcwd()) / ("out_awai_ab/target/product/Generic_x86_64/system/product/overlay/" + m + ".apk")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(b"apk:" + m.encode())
 `,
   );
   chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
@@ -1925,7 +1926,7 @@ p.write_bytes(b"apk:AwaiFrameworkDefaultsOverlay")
   });
   assert.equal(ovRes.ok, true, JSON.stringify(ovRes));
   const artifacts = ovRes.artifacts as Record<string, { sha256: string }>;
-  assert.deepEqual(Object.keys(artifacts), ["AwaiFrameworkDefaultsOverlay.apk"]);
+  assert.deepEqual(Object.keys(artifacts), FRAMEWORK_DEFAULTS_RRO_MODULES.map((m) => `${m}.apk`));
   assert.equal(artifacts["AwaiFrameworkDefaultsOverlay.apk"].sha256, hex("apk:AwaiFrameworkDefaultsOverlay"));
 
   const donor = path.join(dir, "donor");
@@ -2082,4 +2083,32 @@ test("cuttlefish-manimani-ipc-qa: only the pinned Murakumo GGUF may be staged, w
   assert.deepEqual([given.modelId, given.modelBytes, given.minShmGiB, given.minMemGiB], [MURAKUMO_PIN.id, MURAKUMO_PIN.bytes, 6, 8]);
   const none = input.input({ ...base, model: "", minShmGiB: "6", minMemGiB: "8", timeoutSec: "900", gpuMode: "gfxstream_guest_angle" });
   assert.equal(none.model, undefined);
+});
+
+test("cuttlefish-storage-check: refuses wrong APKs, a wrong role and an instance in use before it starts a device", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cfstore-"));
+  const host = path.join(dir, "host");
+  mkdirSync(path.join(host, "bin"), { recursive: true });
+  // A device that boots and shows nothing: the check must fail and say which part, never pass on an empty screen.
+  for (const b of ["launch_cvd", "stop_cvd"]) writeFileSync(path.join(host, "bin", b), "#!/usr/bin/env python3\n");
+  writeFileSync(path.join(host, "bin/adb"), "#!/usr/bin/env python3\nimport sys\nif 'getprop sys.boot_completed' in sys.argv: print('1')\n");
+  for (const b of ["launch_cvd", "stop_cvd", "adb"]) chmodSync(path.join(host, "bin", b), 0o755);
+  const shm = path.join(dir, "shm"), carry = path.join(dir, "carry"); mkdirSync(shm); mkdirSync(carry);
+  const apks: Record<string, string> = {};
+  for (const n of ["drive", "memo", "probe", "foreign"]) { const f = path.join(dir, n + ".apk"); writeFileSync(f, n); apks[n + "Apk"] = f; apks[n + "Sha256"] = hex(n); }
+  const base = { hostPackage: host, images: dir, timeoutSec: 30, shmRoot: shm, baseInstanceNum: "8", flags: ["--daemon"], netRoot: fakeTaps(path.join(dir, "net"), 8), setupRestart: false, carry, ...apks };
+  const run = (tag: string, input: Record<string, unknown>) => runStep(CUTTLEFISH_STORAGE_CHECK_STEP, { ...base, role: "write", runTag: tag, evidence: path.join(dir, tag), ...input });
+  assert.match(String(run("s1", { memoSha256: hex("other") }).error), /memo APK does not match/);
+  assert.match(String(run("s2", { role: "wipe" }).error), /role is write or restore/);
+  const empty = run("s3", {});
+  assert.equal(empty.ok, false);
+  assert.match(String(empty.error), /not on screen: 新しいメモ/);
+  assert.equal(empty.runtimeRemoved, true);
+  const c = ctx(), W = "/home/gad/github/workspaces/x/";
+  const ok = { hostPackage: W + "host", images: W + "images", evidence: W + "ev", role: "restore", carry: W + "carry", runTag: "s1", baseInstanceNum: "4",
+    ...Object.fromEntries(["drive", "memo", "probe", "foreign"].flatMap((n) => [[n + "Apk", W + n + ".apk"], [n + "Sha256", hex(n)]])) };
+  assert.equal((await validate(c, "cuttlefish-storage-check", ok)).decision, "allow-execute");
+  for (const bad of [{ baseInstanceNum: "1" }, { role: "wipe" }, { carry: "/tmp/x" }]) {
+    assert.equal((await validate(c, "cuttlefish-storage-check", { ...ok, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
+  }
 });
