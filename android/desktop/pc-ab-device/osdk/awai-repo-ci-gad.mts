@@ -1,0 +1,624 @@
+#!/usr/bin/env node
+// The gad side of the repository CI (AWAI-4687): awai-repo-ci.mts sends this file to gad and runs it there with Node 22.
+// It imports Node modules only, because it runs alone.
+//
+//   node awai-repo-ci-gad.mts sweep     remove what dead runs left in /dev/shm/awai-pr-ci, one receipt line per removal
+//   node awai-repo-ci-gad.mts hold <request JSON>   take a ticket, wait for a slot, keep it until stdin closes, clean up
+//   node awai-repo-ci-gad.mts queue     print the tickets and the gates a new job would meet now
+//
+// `hold` lives as long as the client: the client keeps the ssh session open, and when it ends or is killed, stdin closes
+// here. Then the ticket goes, and so do the containers and folders of the run. The oldest waiting ticket is the only one
+// that may take a slot, and it does so under one lock file, so two clients never take the same one.
+//
+// A run's folder is `<root>/rci-<12 hex>-<job>-<base36 time>` and its pnpm store is the same name plus `.store`. The client
+// removes both when it ends. When the client is killed they stay, in shared memory: on 2026-12-24 six of them held 12.4 GB
+// and no run was admitted any more.
+
+import { execFileSync, spawn } from "node:child_process";
+import { appendFileSync, lstatSync, mkdirSync, opendirSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+export const CI_ROOT = "/dev/shm/awai-pr-ci";
+export const SWEEP_LEDGER = "/home/gad/.local/state/itonami-vm/awai-repo-ci-sweep.jsonl";
+export const SWEEP_SCHEMA = "awai-repo-ci-sweep.v1";
+/** A folder is dead only when nothing in it was written for this long. */
+export const QUIET_MS = 60 * 60 * 1000;
+/** No step may run longer than 3600 s (validateRepoCiSpec), so an older container has no client that still waits for it. */
+export const MAX_CONTAINER_MS = 2 * 60 * 60 * 1000;
+
+const RUN_NAME = /^rci-[0-9a-f]{12}-[a-z0-9][a-z0-9._-]*$/;
+const DEAD_PREFIX = ".dead-";
+
+export interface CiContainer {
+  name: string;
+  createdAtMs: number;
+}
+
+export interface SweepDeps {
+  root: string;
+  nowMs: number;
+  /** Every container whose name starts with `rci-`, stopped ones too. Throws when Docker cannot say. */
+  containers: () => CiContainer[];
+  /** The working directory and the open files of every process on the host. Throws when some cannot be read. */
+  processPaths: () => string[];
+  removeContainer: (name: string) => void;
+  receipt: (line: Record<string, unknown>) => void;
+}
+
+/** The run a folder name belongs to, or null when the name is not one of this CI. */
+export function runOf(entry: string): string | null {
+  const run = entry.endsWith(".store") ? entry.slice(0, -".store".length) : entry;
+  return RUN_NAME.test(run) ? run : null;
+}
+
+/** Whether a container belongs to a run: `<run>-<phase>`, cut at 63 characters. */
+export function containerOfRun(container: string, run: string): boolean {
+  return container.startsWith(`${run}-`) || (container.length === 63 && run.startsWith(container));
+}
+
+/**
+ * Whether anything under `path` was written after `sinceMs`. An unpacked archive keeps the old file times of the commit, so
+ * the change time counts too. An entry that cannot be read counts as new.
+ */
+export function writtenSince(path: string, sinceMs: number): boolean {
+  let st;
+  try {
+    st = lstatSync(path);
+  } catch {
+    return true;
+  }
+  if (Math.max(st.mtimeMs, st.ctimeMs) > sinceMs) return true;
+  if (!st.isDirectory()) return false;
+  let dir;
+  try {
+    dir = opendirSync(path);
+  } catch {
+    return true;
+  }
+  try {
+    for (let e = dir.readSync(); e; e = dir.readSync()) if (writtenSince(join(path, e.name), sinceMs)) return true;
+  } catch {
+    return true;
+  } finally {
+    dir.closeSync();
+  }
+  return false;
+}
+
+function treeBytes(path: string): number {
+  const st = lstatSync(path);
+  if (!st.isDirectory()) return st.blocks * 512 / Math.max(1, st.nlink);
+  return readdirSync(path).reduce((n, e) => n + treeBytes(join(path, e)), 0);
+}
+
+const inside = (path: string, dir: string) => path === dir || path.startsWith(`${dir}/`);
+
+/**
+ * Removes the folders of dead runs. A run is dead when no container of it exists, no process has a file or its working
+ * directory in its folders, and nothing in them was written for QUIET_MS. A folder is renamed first, so of two sweeps only
+ * one removes it and writes the receipt. Anything that cannot be checked stays.
+ */
+export function sweep(d: SweepDeps): Array<Record<string, unknown>> {
+  const out: Array<Record<string, unknown>> = [];
+  const note = (line: Record<string, unknown>) => {
+    const r = { schema: SWEEP_SCHEMA, ...line, at: new Date(d.nowMs).toISOString() };
+    d.receipt(r);
+    out.push(r);
+  };
+  let live: CiContainer[];
+  try {
+    live = d.containers();
+  } catch {
+    return out;
+  }
+  live = live.filter((c) => {
+    if (!c.name.startsWith("rci-") || !(d.nowMs - c.createdAtMs > MAX_CONTAINER_MS)) return true;
+    try {
+      d.removeContainer(c.name);
+    } catch {
+      return true;
+    }
+    note({ removed: "container", name: c.name, ageMin: Math.round((d.nowMs - c.createdAtMs) / 60_000) });
+    return false;
+  });
+
+  let entries: string[];
+  try {
+    entries = readdirSync(d.root);
+  } catch {
+    return out;
+  }
+  const runs = new Map<string, string[]>();
+  for (const e of entries) {
+    const run = runOf(e.startsWith(DEAD_PREFIX) ? e.slice(DEAD_PREFIX.length) : e);
+    if (run) runs.set(run, [...(runs.get(run) ?? []), e]);
+  }
+  const quiet = [...runs].filter(([run, dirs]) =>
+    !live.some((c) => containerOfRun(c.name, run)) && !dirs.some((e) => writtenSince(join(d.root, e), d.nowMs - QUIET_MS)));
+  if (quiet.length === 0) return out;
+  let open: string[];
+  try {
+    open = d.processPaths();
+  } catch {
+    return out;
+  }
+  for (const [run, dirs] of quiet) {
+    if (dirs.some((e) => open.some((p) => inside(p, join(d.root, e))))) continue;
+    for (const e of dirs) {
+      const dead = e.startsWith(DEAD_PREFIX) ? e : `${DEAD_PREFIX}${e}`;
+      try {
+        if (dead !== e) renameSync(join(d.root, e), join(d.root, dead));
+        const bytes = Math.round(treeBytes(join(d.root, dead)));
+        rmSync(join(d.root, dead), { recursive: true, force: true });
+        note({ removed: "folder", name: e, run, bytes });
+      } catch {
+        // another sweep has it, or it cannot be removed; the next sweep looks again
+      }
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Tickets and slots
+// ---------------------------------------------------------------------------
+
+export const QUEUE_DIR = "/home/gad/.local/state/itonami-vm/awai-repo-ci-queue-v1";
+export const TICKET_SCHEMA = "awai-repo-ci-ticket.v1";
+/**
+ * Jobs at once, by DesignDecision awai-4687.ci-slots (README "Tickets and slots"). A number in `<QUEUE_DIR>/max` lowers it
+ * for every client at once (0 = admit nobody, let the running jobs end); it can not raise it.
+ */
+export const MAX_SLOTS = 5;
+/** Clients from before the queue admit themselves while fewer than this many `awai.pr-ci=1` containers run. */
+export const OLD_CLIENT_MAX = 2;
+/** What one job may take: the `--memory` of its container (a job may declare less in .awai/ci.json), and its folder and store in shared memory (itonami: 2.5 GiB). */
+export const JOB_MEMORY_MIB = 6144;
+export const MIN_JOB_MEMORY_MIB = 1024;
+export const JOB_FOLDER_MIB = 3072;
+/** The reserves of SANDBOX_LIMITS (awai-pr-ci.mts), unchanged. A test keeps both the same. */
+export const RESERVE = { murakumoMiB: 8192, floorMiB: 1024, shmFreeMiB: 8192, rootFreeMiB: 30720 } as const;
+/** A client that lost its connection gets its place back when it asks again within this time. */
+export const PLACE_KEPT_MS = 10 * 60 * 1000;
+const POLL_MS = 5_000, BEAT_MS = 30_000, SWEEP_EVERY_MS = 5 * 60 * 1000;
+/** A holder writes every BEAT_MS. One that is gone and silent for this long was killed. */
+export const SILENT_MS = 4 * BEAT_MS;
+
+export interface CiRequest {
+  runId: string;
+  repo: string;
+  sha: string;
+  job: string;
+  /** The `--memory` of the job's containers: what it may take, so what the memory gate keeps for it. */
+  memoryMiB: number;
+}
+
+export interface Ticket extends CiRequest {
+  schema: typeof TICKET_SCHEMA;
+  requestedAtMs: number;
+  /** `left`: the client went away while it waited; only its place is kept. */
+  state: "waiting" | "running" | "left";
+  /** The process that holds it: boot id, pid and start time, so a pid used again is not mistaken for it. */
+  holder: string;
+  beatAtMs: number;
+  slot: number | null;
+  startedAtMs: number | null;
+  folderMiB: number;
+}
+
+export interface QueueGate {
+  id: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface QueueView {
+  tickets: Ticket[];
+  alive: (t: Ticket) => boolean;
+  /** Memory in use by the container of a run, by run id. */
+  usedMiB: ReadonlyMap<string, number>;
+  /** Runs of clients from before the queue (and of awai-pr-ci.mts): they hold no ticket. */
+  foreign: Array<{ name: string; memoryMiB: number }>;
+  host: { memAvailableMiB: number; shmFreeMiB: number; rootFreeMiB: number };
+  max: number;
+}
+
+const GiB = (mib: number) => `${(mib / 1024).toFixed(1)}GiB`;
+
+export const waitingInOrder = (v: Pick<QueueView, "tickets" | "alive">): Ticket[] =>
+  v.tickets.filter((t) => t.state === "waiting" && v.alive(t)).sort((a, b) => a.requestedAtMs - b.requestedAtMs || (a.runId < b.runId ? -1 : 1));
+
+/**
+ * The gates for one waiting run; `runId` null asks for a job that would come now. A job counts with everything it may still
+ * take: the memory gate wants the reserves and the new job's full share free after every admitted job took the rest of its own.
+ */
+export function queueGates(v: QueueView, runId: string | null): { gates: QueueGate[]; slot: number | null; oldLabel: boolean } {
+  const order = waitingInOrder(v);
+  const at = runId === null ? order.length : order.findIndex((t) => t.runId === runId);
+  const running = v.tickets.filter((t) => t.state === "running");
+  const active = running.length + v.foreign.length;
+  const memoryOwed = running.reduce((n, t) => n + Math.max(0, t.memoryMiB - (v.usedMiB.get(t.runId) ?? 0)), 0)
+    + v.foreign.reduce((n, f) => n + Math.max(0, JOB_MEMORY_MIB - f.memoryMiB), 0);
+  const folderOwed = running.reduce((n, t) => n + Math.max(0, JOB_FOLDER_MIB - t.folderMiB), 0) + v.foreign.length * JOB_FOLDER_MIB;
+  const memoryLeft = v.host.memAvailableMiB - memoryOwed - folderOwed;
+  const memoryNeed = (order[at]?.memoryMiB ?? JOB_MEMORY_MIB) + JOB_FOLDER_MIB + RESERVE.floorMiB + RESERVE.murakumoMiB;
+  const shmLeft = v.host.shmFreeMiB - folderOwed;
+  const shmNeed = JOB_FOLDER_MIB + RESERVE.shmFreeMiB;
+  const used = new Set(running.map((t) => t.slot));
+  let slot = 1;
+  while (used.has(slot)) slot++;
+  const gates: QueueGate[] = [
+    { id: "g0-first-come", passed: at === 0, detail: at < 0 ? "no ticket" : `position=${at + 1} waiting=${order.length}` },
+    {
+      id: "g3-memory-murakumo-headroom",
+      passed: memoryLeft >= memoryNeed,
+      detail: `available=${GiB(v.host.memAvailableMiB)} admitted-jobs-may-take=${GiB(memoryOwed + folderOwed)} left=${GiB(memoryLeft)} need>=${GiB(memoryNeed)} (job+folder+floor+Murakumo reserve)`,
+    },
+    {
+      id: "g4-storage",
+      passed: shmLeft >= shmNeed && v.host.rootFreeMiB >= RESERVE.rootFreeMiB,
+      detail: `shm=${GiB(v.host.shmFreeMiB)} admitted-jobs-may-take=${GiB(folderOwed)} need>=${GiB(shmNeed)}; root=${GiB(v.host.rootFreeMiB)} need>=${GiB(RESERVE.rootFreeMiB)}`,
+    },
+    { id: "g5-concurrency", passed: active < v.max && slot <= v.max, detail: `active=${active} (${v.foreign.length} without ticket) max=${v.max}` },
+  ];
+  const go = gates.every((g) => g.passed);
+  // The top slots carry the label that old clients count, so they stop admitting themselves before the total passes max.
+  return { gates, slot: go ? slot : null, oldLabel: slot > v.max - OLD_CLIENT_MAX };
+}
+
+/** Whether a dead ticket still counts, and what to do with it. */
+export function deadTicket(t: Ticket, alive: boolean, nowMs: number): "keep" | "drop" | "clean-run" {
+  if (alive && t.state !== "left") return "keep";
+  if (t.state === "running") return nowMs - t.beatAtMs > SILENT_MS ? "clean-run" : "keep";
+  return nowMs - t.beatAtMs > PLACE_KEPT_MS ? "drop" : "keep";
+}
+
+export interface QueueDeps {
+  dir: string;
+  root: string;
+  now: () => number;
+  /** This process, as Ticket.holder. */
+  self: string;
+  alive: (holder: string) => boolean;
+  /** The CI containers of the host with the memory each has in use. Throws when Docker cannot say. */
+  containers: () => Array<{ name: string; memoryMiB: number }>;
+  host: () => QueueView["host"];
+  removeContainer: (name: string) => void;
+  receipt: (line: Record<string, unknown>) => void;
+  /** Runs `f` while no other process on the host does. */
+  locked: <T>(f: () => T) => Promise<T>;
+}
+
+const ticketFile = (d: Pick<QueueDeps, "dir">, runId: string) => join(d.dir, "tickets", `${runId}.json`);
+
+export function readTickets(d: Pick<QueueDeps, "dir">): Ticket[] {
+  let names: string[];
+  try {
+    names = readdirSync(join(d.dir, "tickets"));
+  } catch {
+    return [];
+  }
+  return names.filter((n) => n.endsWith(".json")).flatMap((n) => {
+    try {
+      const t = JSON.parse(readFileSync(join(d.dir, "tickets", n), "utf8")) as Ticket;
+      return t.schema === TICKET_SCHEMA && `${t.runId}.json` === n ? [t] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/** Written beside and renamed, so a reader never sees half a ticket. */
+export function writeTicket(d: Pick<QueueDeps, "dir">, t: Ticket): void {
+  mkdirSync(join(d.dir, "tickets"), { recursive: true });
+  const f = ticketFile(d, t.runId);
+  writeFileSync(`${f}.part`, JSON.stringify(t));
+  renameSync(`${f}.part`, f);
+}
+
+const dropTicket = (d: Pick<QueueDeps, "dir">, runId: string) => rmSync(ticketFile(d, runId), { force: true });
+
+export function readMax(d: Pick<QueueDeps, "dir">): number {
+  try {
+    const n = Number(readFileSync(join(d.dir, "max"), "utf8").trim() || NaN);
+    if (Number.isInteger(n) && n >= 0 && n <= MAX_SLOTS) return n;
+  } catch {
+    // no file: the default
+  }
+  return MAX_SLOTS;
+}
+
+export function queueView(d: QueueDeps): QueueView {
+  const tickets = readTickets(d);
+  const containers = d.containers();
+  const held = tickets.filter((t) => t.state === "running").map((t) => t.runId);
+  const usedMiB = new Map(held.map((r) => [r, containers.filter((c) => containerOfRun(c.name, r)).reduce((n, c) => n + c.memoryMiB, 0)]));
+  // An old client's run is a container, or between two phases only a folder that was written a moment ago.
+  const foreign = new Map<string, number>();
+  let folders: string[] = [];
+  try {
+    folders = readdirSync(d.root).filter((e) => runOf(e) === e && !held.includes(e));
+  } catch {
+    // no run yet
+  }
+  for (const c of containers) {
+    if (held.some((r) => containerOfRun(c.name, r))) continue;
+    const name = folders.find((f) => containerOfRun(c.name, f)) ?? c.name;
+    foreign.set(name, (foreign.get(name) ?? 0) + c.memoryMiB);
+  }
+  for (const f of folders) {
+    const busy = [f, `${f}/.awai-ci`, `${f}.store`].some((p) => {
+      try {
+        return lstatSync(join(d.root, p)).ctimeMs > d.now() - SILENT_MS;
+      } catch {
+        return false;
+      }
+    });
+    if (busy && !foreign.has(f)) foreign.set(f, 0);
+  }
+  return { tickets, alive: (t) => d.alive(t.holder), usedMiB, foreign: [...foreign].map(([name, m]) => ({ name, memoryMiB: m })), host: d.host(), max: readMax(d) };
+}
+
+/** Removes the containers and folders of a run whose client is gone. A client that ended by itself left none. */
+export function cleanRun(d: QueueDeps, runId: string, why: string): void {
+  const removed: string[] = [];
+  try {
+    for (const c of d.containers()) {
+      if (!containerOfRun(c.name, runId)) continue;
+      d.removeContainer(c.name);
+      removed.push(c.name);
+    }
+  } catch {
+    // the sweep removes a container that stays behind
+  }
+  for (const e of [runId, `${runId}.store`]) {
+    if (runOf(e) !== runId) continue;
+    try {
+      lstatSync(join(d.root, e));
+      // An upload of the dead client may still be unpacking into it; without its folder it can write nothing more.
+      rmSync(join(d.root, e), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      removed.push(e);
+    } catch {
+      // not there
+    }
+  }
+  if (removed.length) d.receipt({ schema: SWEEP_SCHEMA, removed: "run", name: runId, why, parts: removed, at: new Date(d.now()).toISOString() });
+}
+
+/** Puts a request in the queue. The same job of the same commit keeps the place of a client that went away. */
+export function takeTicket(d: QueueDeps, r: CiRequest): Ticket {
+  const now = d.now();
+  let requestedAtMs = now;
+  for (const t of readTickets(d)) {
+    const gone = t.state === "left" || (t.state === "waiting" && !d.alive(t.holder));
+    if (!gone || t.repo !== r.repo || t.sha !== r.sha || t.job !== r.job) continue;
+    if (deadTicket(t, false, now) === "keep") requestedAtMs = Math.min(requestedAtMs, t.requestedAtMs);
+    dropTicket(d, t.runId);
+  }
+  const ticket: Ticket = { schema: TICKET_SCHEMA, ...r, requestedAtMs, state: "waiting", holder: d.self, beatAtMs: now, slot: null, startedAtMs: null, folderMiB: 0 };
+  writeTicket(d, ticket);
+  return ticket;
+}
+
+/** One try to take a slot; call it under the lock. */
+export function tryTakeSlot(d: QueueDeps, mine: Ticket): { ticket: Ticket; gates: QueueGate[]; oldLabel: boolean } {
+  const now = d.now();
+  for (const t of readTickets(d)) {
+    const todo = t.runId === mine.runId ? "keep" : deadTicket(t, d.alive(t.holder), now);
+    if (todo === "keep") continue;
+    if (todo === "clean-run") cleanRun(d, t.runId, "holder-killed");
+    dropTicket(d, t.runId);
+  }
+  const { gates, slot, oldLabel } = queueGates(queueView(d), mine.runId);
+  if (slot === null) return { ticket: mine, gates, oldLabel };
+  const ticket: Ticket = { ...mine, state: "running", slot, startedAtMs: now, beatAtMs: now };
+  writeTicket(d, ticket);
+  return { ticket, gates, oldLabel };
+}
+
+export function parseRequest(raw: string): CiRequest {
+  const r = JSON.parse(raw) as CiRequest;
+  if (runOf(r?.runId ?? "") !== r.runId || r.runId.endsWith(".store") || r.runId.length > 63) throw new Error("runId");
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(r.repo) || !/^[0-9a-f]{40}$/.test(r.sha) || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(r.job)) throw new Error("request");
+  if (!Number.isInteger(r.memoryMiB) || r.memoryMiB < MIN_JOB_MEMORY_MIB || r.memoryMiB > JOB_MEMORY_MIB) throw new Error("memoryMiB");
+  return { runId: r.runId, repo: r.repo, sha: r.sha, job: r.job, memoryMiB: r.memoryMiB };
+}
+
+/**
+ * Waits for a slot and keeps it until `gone` settles. Writes one JSON line when the gate it waits for changes, one when it
+ * may start, and one per BEAT_MS: writing to a connection that is dead ends it, and then `gone` settles too.
+ */
+export async function hold(d: QueueDeps, r: CiRequest, gone: Promise<void>, say: (line: Record<string, unknown>) => void, doSweep: () => void, pollMs = POLL_MS): Promise<void> {
+  let left = false;
+  void gone.then(() => (left = true));
+  const pause = (ms: number) => {
+    let timer: NodeJS.Timeout;
+    return Promise.race([gone, new Promise<void>((ok) => (timer = setTimeout(ok, ms)))]).finally(() => clearTimeout(timer));
+  };
+  let ticket = await d.locked(() => takeTicket(d, r));
+  try {
+    let last = "", saidAt = 0, sweptAt = -Infinity;
+    while (!left && ticket.state === "waiting") {
+      const ahead = waitingInOrder({ tickets: readTickets(d), alive: (t) => d.alive(t.holder) }).findIndex((t) => t.runId === r.runId);
+      let gates: QueueGate[] = [{ id: "g0-first-come", passed: false, detail: `position=${ahead + 1}` }];
+      if (ahead === 0) {
+        if (d.now() - sweptAt > SWEEP_EVERY_MS) {
+          sweptAt = d.now();
+          doSweep();
+        }
+        try {
+          const t = await d.locked(() => tryTakeSlot(d, ticket));
+          ticket = t.ticket;
+          gates = t.gates;
+          if (ticket.state === "running") {
+            say({ go: true, slot: ticket.slot, oldLabel: t.oldLabel, gates, requestedAtMs: ticket.requestedAtMs, startedAtMs: ticket.startedAtMs });
+            break;
+          }
+        } catch (e) {
+          gates = [{ id: "g2-host-allowlist", passed: false, detail: `gad cannot be measured: ${e instanceof Error ? e.message.split("\n")[0] : e}` }];
+        }
+      }
+      const waitsFor = gates.filter((g) => !g.passed);
+      const key = `${ahead} ${waitsFor.map((g) => g.id)}`;
+      if (key !== last || d.now() - saidAt > BEAT_MS) {
+        last = key;
+        saidAt = d.now();
+        ticket = { ...ticket, beatAtMs: saidAt };
+        writeTicket(d, ticket);
+        say({ wait: true, position: ahead + 1, gates, sinceMs: saidAt - ticket.requestedAtMs });
+      }
+      await pause(pollMs);
+    }
+    while (!left) {
+      await pause(BEAT_MS);
+      if (left) break;
+      let folderMiB = ticket.folderMiB;
+      try {
+        folderMiB = Math.round([r.runId, `${r.runId}.store`].reduce((n, e) => n + treeBytes(join(d.root, e)), 0) / 1048576);
+      } catch {
+        // written to at this moment, or not there yet: keep the last size
+      }
+      ticket = { ...ticket, beatAtMs: d.now(), folderMiB };
+      writeTicket(d, ticket);
+      say({ beat: true, folderMiB });
+    }
+  } finally {
+    if (ticket.state === "running") {
+      cleanRun(d, r.runId, "client-gone");
+      dropTicket(d, r.runId);
+    } else {
+      writeTicket(d, { ...ticket, state: "left", beatAtMs: d.now() });
+    }
+  }
+}
+
+const run = (cmd: string, args: string[]) => execFileSync(cmd, args, { encoding: "utf8", timeout: 60_000, maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
+
+function hostContainers(): CiContainer[] {
+  const names = run("docker", ["ps", "-a", "--filter", "name=rci-", "--format", "{{.Names}}"]).split("\n").filter(Boolean);
+  if (names.length === 0) return [];
+  // a container that ends between the two calls makes inspect fail; then this sweep does nothing
+  return run("docker", ["inspect", "--format", "{{.Name}} {{.Created}}", ...names]).split("\n").filter(Boolean).map((l) => {
+    const [name, created] = l.split(" ");
+    return { name: name!.replace(/^\//, ""), createdAtMs: Date.parse(created!) };
+  });
+}
+
+/** Read as root: a process of another user could otherwise hide a file it has open. */
+function hostProcessPaths(): string[] {
+  // a process that ends while it is listed makes ls exit with 1 or 2; no output at all means that sudo refused
+  const text = run("sudo", ["-n", "bash", "-c", "ls -l /proc/[0-9]*/cwd /proc/[0-9]*/fd 2>/dev/null; true"]);
+  if (!text.includes(" -> ")) throw new Error("the processes of the host cannot be read");
+  return text.split("\n").map((l) => l.split(" -> ")[1] ?? "").filter((p) => p.startsWith("/"));
+}
+
+export function hostDeps(): SweepDeps {
+  return {
+    root: CI_ROOT,
+    nowMs: Date.now(),
+    containers: hostContainers,
+    processPaths: hostProcessPaths,
+    removeContainer: (name) => void run("docker", ["rm", "-f", name]),
+    receipt: (line) => {
+      mkdirSync(dirname(SWEEP_LEDGER), { recursive: true });
+      appendFileSync(SWEEP_LEDGER, `${JSON.stringify(line)}\n`);
+    },
+  };
+}
+
+const bootId = () => readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim();
+
+/** `<boot id> <pid> <start time>`; null when there is no such process. */
+function processId(pid: number): string | null {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    return `${bootId()} ${pid} ${stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]}`;
+  } catch {
+    return null;
+  }
+}
+
+function hostMemory(): Array<{ name: string; memoryMiB: number }> {
+  const ids = run("docker", ["ps", "--no-trunc", "--filter", "name=rci-", "--format", "{{.ID}} {{.Names}}"]); // finds prci- too
+  const seen = new Map<string, number>();
+  for (const l of ids.split("\n").filter(Boolean)) {
+    const [id, name] = l.split(" ") as [string, string];
+    if (!/^p?rci-/.test(name)) continue;
+    let used = 0;
+    try {
+      // the page cache is left out: it counts as available already
+      const stat = readFileSync(`/sys/fs/cgroup/system.slice/docker-${id}.scope/memory.stat`, "utf8");
+      used = [...stat.matchAll(/^(?:anon|shmem) (\d+)$/gm)].reduce((n, m) => n + Number(m[1]), 0) / 1048576;
+    } catch {
+      // ends or starts right now: counted with its full share
+    }
+    seen.set(name, used);
+  }
+  return [...seen].map(([name, memoryMiB]) => ({ name, memoryMiB }));
+}
+
+/** `flock` holds the lock as long as its `cat` reads; when this process dies, the pipe closes and the lock is free. */
+export function flockOn(file: string) {
+  return async <T>(f: () => T): Promise<T> => {
+    mkdirSync(dirname(file), { recursive: true });
+    const p = spawn("flock", ["-x", "-w", "120", file, "sh", "-c", "echo locked; exec cat"], { stdio: ["pipe", "pipe", "ignore"] });
+    const closed = new Promise<void>((ok) => p.once("close", () => ok()));
+    try {
+      await new Promise<void>((ok, fail) => {
+        p.stdout.once("data", () => ok());
+        p.once("error", fail);
+        p.once("exit", () => fail(new Error("the queue lock was not free for 120 s")));
+      });
+      return f();
+    } finally {
+      p.stdin.end();
+      await closed;
+    }
+  };
+}
+
+export function hostQueueDeps(): QueueDeps {
+  const free = (path: string) => {
+    const s = statfsSync(path);
+    return (s.bavail * s.bsize) / 1048576;
+  };
+  return {
+    dir: QUEUE_DIR,
+    root: CI_ROOT,
+    now: Date.now,
+    self: processId(process.pid)!,
+    alive: (h) => processId(Number(h.split(" ")[1])) === h,
+    containers: hostMemory,
+    host: () => ({
+      memAvailableMiB: Number(/^MemAvailable:\s+(\d+)/m.exec(readFileSync("/proc/meminfo", "utf8"))![1]) / 1024,
+      shmFreeMiB: free("/dev/shm"),
+      rootFreeMiB: free("/"),
+    }),
+    removeContainer: (name) => void run("docker", ["rm", "-f", name]),
+    receipt: hostDeps().receipt,
+    locked: flockOn(join(QUEUE_DIR, "lock")),
+  };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [, , cmd, arg] = process.argv;
+  if (cmd === "sweep") {
+    console.log(JSON.stringify({ removed: sweep(hostDeps()) }));
+  } else if (cmd === "queue") {
+    const v = queueView(hostQueueDeps());
+    const view = v.tickets.map((t) => ({ runId: t.runId, repo: t.repo, state: t.state, slot: t.slot, alive: v.alive(t), requestedAt: new Date(t.requestedAtMs).toISOString(), folderMiB: t.folderMiB, memoryMiB: t.memoryMiB, usedMiB: Math.round(v.usedMiB.get(t.runId) ?? 0) }));
+    console.log(JSON.stringify({ gates: queueGates(v, null).gates, tickets: view, withoutTicket: v.foreign.map((f) => f.name) }));
+  } else if (cmd === "hold" && arg) {
+    const gone = new Promise<void>((ok) => {
+      process.stdin.on("end", ok).on("close", ok).on("error", () => ok()).resume();
+      process.stdout.on("error", () => ok());
+      for (const s of ["SIGHUP", "SIGTERM", "SIGINT"] as const) process.on(s, () => ok());
+    });
+    await hold(hostQueueDeps(), parseRequest(arg), gone, (l) => void process.stdout.write(`${JSON.stringify(l)}\n`), () => void sweep(hostDeps()));
+    process.exit(0);
+  } else {
+    console.error("usage: awai-repo-ci-gad.mts sweep | queue | hold <request JSON>");
+    process.exit(2);
+  }
+}

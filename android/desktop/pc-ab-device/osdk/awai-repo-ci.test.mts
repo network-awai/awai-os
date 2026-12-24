@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { buildRepoCiDockerArgs, buildRepoCiReceipt, joinWorkdir, keepArtifactCommand, logTailCommand, parseKeptArtifact, pendingRepoCiJobs, publicStageFetch, publicTarballUrl, REPO_CI_RETRY_POLICY, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec } from "./awai-repo-ci.mts";
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, gadHelperCommand, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, mergeJobOutcomes, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, publicStageFetch, publicTarballUrl, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
 
 const good = {
   schema: "awai-repo-ci.v1",
@@ -35,6 +35,8 @@ test("repo CI spec validation is fail-closed", () => {
   assert.equal(bad((s) => (s.jobs[0].steps[0].run = "bash build" + ".sh")), false);
   assert.equal(bad((s) => s.jobs[0].steps.push({ id: "check", run: "x" })), false);
   assert.equal(bad((s) => (s.schema = "v0")), false);
+  assert.equal(bad((s) => (s.jobs[0].memoryMiB = 3072)), true);
+  for (const wrong of [512, 8192, 2048.5, "2048"]) assert.equal(bad((s) => (s.jobs[0].memoryMiB = wrong)), false);
 });
 
 test("the committed awai-os .awai/ci.json is valid", () => {
@@ -48,6 +50,8 @@ test("steps run egress-off; install gets reviewed egress; never root", () => {
   const at = (a: string[], k: string) => a[a.indexOf(k) + 1];
   assert.equal(at(step, "--network"), "none");
   assert.equal(at(step, "--user"), "1000:1000");
+  assert.equal(at(step, "--memory"), "6144m");
+  assert.equal(at(buildRepoCiDockerArgs({ name: "n", workDir: "/w", image: "i", workdir: "/w", network: "none", command: "x", memoryMiB: 2048 }), "--memory"), "2048m");
   assert.equal(at(step, "--cap-drop"), "ALL");
   assert.equal(at(step, "--workdir"), "/w/pkg");
   assert.ok(step.includes("--read-only"));
@@ -212,4 +216,58 @@ test("one long line at the end of a log does not hide the error before it", () =
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a phase ends with its container removed on gad, and keeps its exit code (AWAI-4687)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "rci-phase-"));
+  try {
+    // stand-ins for `docker` and `timeout` that write what they were asked
+    writeFileSync(join(dir, "docker"), `#!/bin/bash\necho "$1 $2 $3" >> ${dir}/calls\n[ "$1" = run ] && exit 7\nexit 0\n`, { mode: 0o755 });
+    writeFileSync(join(dir, "timeout"), "#!/bin/bash\nshift 3\nexec \"$@\"\n", { mode: 0o755 });
+    const r = spawnSync("bash", ["-c", phaseCommand(["run", "--rm", "x"], "rci-x-test", join(dir, "log"), 900)], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}` } });
+    assert.equal(r.status, 7);
+    assert.equal(readFileSync(join(dir, "calls"), "utf8"), "run --rm x\nrm -f rci-x-test\n");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the gad helper is stored under its own hash", () => {
+  const c = gadHelperCommand("console.log(1)\n", ["sweep"]);
+  assert.ok(c.includes(`${createHash("sha256").update("console.log(1)\n").digest("hex")}.mts`));
+  assert.ok(c.endsWith(`"$f" 'sweep'`));
+});
+
+test("admission takes memory, storage and concurrency from gad's measurement under the lock (AWAI-4687)", () => {
+  const ref = { org: "network-awai", repo: "awai-os", slug: "network-awai/awai-os", number: 1 };
+  const gate = (id: string, passed = true) => ({ id, passed, detail: "" });
+  const base = { admitted: false, digest: "", gates: [gate("g1-owned-scope"), gate("g3-memory-murakumo-headroom", false), gate("g4-storage"), gate("g5-concurrency", false), gate("g7-owned-device-verification")] };
+  const measured = [gate("g0-first-come"), gate("g3-memory-murakumo-headroom"), gate("g4-storage"), gate("g5-concurrency")];
+  assert.equal(repoCiAdmission(ref, base, measured).admitted, true);
+  assert.equal(repoCiAdmission(ref, base, []).admitted, false);
+  assert.equal(repoCiAdmission(ref, base, measured.map((g) => (g.id === "g4-storage" ? gate(g.id, false) : g))).admitted, false);
+  assert.equal(repoCiAdmission(ref, { ...base, gates: [gate("g7-owned-device-verification", false)] }, measured).admitted, false);
+});
+
+test("jobs that ran side by side give one result; a missing one is never a success", () => {
+  const ran = (job: string, state = "success") => ({ ok: state === "success", phase: "VALIDATE_AND_EXECUTE", results: [{ job, state }] });
+  const refused = { ok: false, phase: "VALIDATE_ONLY", code: "WAIT_TIMEOUT", admission: {} };
+  assert.equal(mergeJobOutcomes("a/b", "s", ["x", "y"], [ran("x"), ran("y")]).ok, true);
+  assert.equal(mergeJobOutcomes("a/b", "s", ["x", "y"], [ran("x"), ran("y", "failure")]).ok, false);
+  const half = mergeJobOutcomes("a/b", "s", ["x", "y"], [ran("x"), refused]) as any;
+  assert.deepEqual([half.ok, half.results[1].job, half.results[1].state, half.results[1].code], [false, "y", "not-run", "WAIT_TIMEOUT"]);
+  assert.equal(mergeJobOutcomes("a/b", "s", ["x", "y"], [ran("x"), { error: "no result" }]).ok, false);
+  // clients that wait by themselves look for this phase and ask again
+  assert.equal(mergeJobOutcomes("a/b", "s", ["x", "y"], [refused, refused]).phase, "VALIDATE_ONLY");
+});
+
+test("the holder's output is read line by line, without a line still being written", () => {
+  const text = '{"wait":true,"position":2}\nssh noise\n{"wait":true,"position":1}\n{"go":true,"sl';
+  assert.equal(lastLine(text, "wait")!.position, 1);
+  assert.equal(lastLine(text, "go"), null);
+});
+
+test("--wait-min is 0..600 minutes", () => {
+  assert.deepEqual([waitMsOf(undefined), waitMsOf("0"), waitMsOf("30")], [7_200_000, 0, 1_800_000]);
+  for (const v of ["-1", "601", "x", ""]) assert.throws(() => waitMsOf(v));
 });
