@@ -100,7 +100,7 @@
         {
           "id": "webview-privacy",
           "parallel": true,
-          "run": "node --test packages/awai-webview-privacy/test/form-service-off.test.mts"
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci webview-privacy"
         },
         {
           "id": "otehon-shell-unit",
