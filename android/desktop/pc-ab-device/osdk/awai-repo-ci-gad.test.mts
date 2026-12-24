@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { containerOfRun, MAX_CONTAINER_MS, QUIET_MS, runOf, sweep, type SweepDeps } from "./awai-repo-ci-gad.mts";
+import { containerOfRun, deadTicket, flockOn, hold, JOB_FOLDER_MIB, JOB_MEMORY_MIB, MAX_CONTAINER_MS, MAX_SLOTS, OLD_CLIENT_MAX, parseRequest, PLACE_KEPT_MS, queueGates, queueView, QUIET_MS, readMax, readTickets, RESERVE, runOf, SILENT_MS, sweep, takeTicket, tryTakeSlot, writeTicket, type QueueDeps, type QueueView, type SweepDeps, type Ticket } from "./awai-repo-ci-gad.mts";
+import { SANDBOX_LIMITS } from "./awai-pr-ci.mts";
+import { buildRepoCiDockerArgs } from "./awai-repo-ci.mts";
 
 const RUN = "rci-0123456789ab-web-my1sexx4";
 const LATER = Date.now() + QUIET_MS + 60_000;
@@ -95,4 +97,219 @@ test("a container name that Docker's limit cut still belongs to its run", () => 
   assert.ok(containerOfRun(`${long}-install-1`.slice(0, 63), long));
   assert.ok(containerOfRun(`${RUN}-install-1`, RUN));
   assert.equal(containerOfRun(`${RUN}0-test`, RUN), false);
+});
+
+// ---------------------------------------------------------------------------
+// Tickets and slots
+// ---------------------------------------------------------------------------
+
+const SHA = "0123456789abcdef0123456789abcdef01234567";
+const runId = (n: number) => `rci-0123456789ab-job${n}-my1sexx${n}`;
+const request = (n: number) => ({ runId: runId(n), repo: "network-awai/awai-os", sha: SHA, job: `job${n}`, memoryMiB: JOB_MEMORY_MIB });
+const roomy = { memAvailableMiB: 80 * 1024, shmFreeMiB: 40 * 1024, rootFreeMiB: 45 * 1024 };
+
+function queue(t: TestContext, patch: Partial<QueueDeps> = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "rci-queue-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "root");
+  mkdirSync(root);
+  const dead = new Set<string>(), receipts: Array<Record<string, unknown>> = [];
+  let clock = 1_000_000, chain: Promise<unknown> = Promise.resolve();
+  const deps: QueueDeps = {
+    dir, root, now: () => clock, self: "boot 1 1", alive: (h) => !dead.has(h), containers: () => [], host: () => roomy,
+    removeContainer: () => {}, receipt: (r) => void receipts.push(r),
+    locked: (f) => {
+      const r = chain.then(f);
+      chain = r.catch(() => {});
+      return r;
+    },
+    ...patch,
+  };
+  /** Takes a ticket as process `n`, at a later moment than the one before. */
+  const ask = (n: number) => (clock++, takeTicket({ ...deps, self: `boot ${n} ${n}` }, request(n)));
+  return { deps, dead, receipts, ask, root, tick: (ms: number) => void (clock += ms), try: (n: number) => tryTakeSlot(deps, readTickets(deps).find((x) => x.runId === runId(n))!) };
+}
+
+const failed = (r: { gates: Array<{ id: string; passed: boolean }> }) => r.gates.filter((g) => !g.passed).map((g) => g.id);
+
+test("the oldest request goes first, whoever asks", (t) => {
+  const q = queue(t);
+  q.ask(1), q.ask(2), q.ask(3);
+  assert.deepEqual(failed(q.try(3)), ["g0-first-come"]);
+  assert.deepEqual(failed(q.try(2)), ["g0-first-come"]);
+  assert.equal(q.try(1).ticket.slot, 1);
+  assert.equal(q.try(3).ticket.slot, null);
+  assert.equal(q.try(2).ticket.slot, 2);
+  assert.equal(q.try(3).ticket.slot, 3);
+});
+
+test("a dead ticket blocks nobody; its place is kept ten minutes for the same job", (t) => {
+  const q = queue(t);
+  q.ask(1), q.ask(2);
+  q.dead.add("boot 1 1");
+  assert.equal(q.try(2).ticket.slot, 1);
+  q.ask(3);
+  const again = takeTicket({ ...q.deps, self: "boot 9 9" }, { ...request(1), runId: runId(9) });
+  assert.deepEqual([again.requestedAtMs, q.try(9).ticket.slot], [1_000_001, 2]);
+  assert.equal(readTickets(q.deps).some((x) => x.runId === runId(1)), false);
+
+  q.dead.add("boot 3 3");
+  q.tick(PLACE_KEPT_MS + 1);
+  assert.equal(takeTicket({ ...q.deps, self: "boot 8 8" }, { ...request(3), runId: runId(8) }).requestedAtMs, q.deps.now());
+});
+
+test("never more than MAX_SLOTS, and `max` on gad can lower it at once but not raise it", (t) => {
+  const q = queue(t, { host: () => ({ ...roomy, memAvailableMiB: 1e6, shmFreeMiB: 1e6 }) });
+  for (let n = 1; n <= MAX_SLOTS + 1; n++) q.ask(n);
+  for (let n = 1; n <= MAX_SLOTS; n++) assert.equal(q.try(n).ticket.slot, n);
+  assert.deepEqual(failed(q.try(MAX_SLOTS + 1)), ["g5-concurrency"]);
+  const set = (v: string) => (writeFileSync(join(q.deps.dir, "max"), v), readMax(q.deps));
+  assert.deepEqual(["2\n", "0", "99", "", "x", "-1"].map(set), [2, 0, MAX_SLOTS, MAX_SLOTS, MAX_SLOTS, MAX_SLOTS]);
+});
+
+function view(running: number, patch: Partial<QueueView> = {}): QueueView {
+  const tickets = Array.from({ length: running }, (_, i) => ({ ...request(i + 1), schema: "awai-repo-ci-ticket.v1", state: "running", slot: i + 1, requestedAtMs: 0, holder: "", beatAtMs: 0, startedAtMs: 0, folderMiB: 0 }) as Ticket);
+  return { tickets, alive: () => true, usedMiB: new Map(), foreign: [], host: roomy, max: MAX_SLOTS, ...patch };
+}
+
+test("the memory gate counts what the admitted jobs may still take", () => {
+  const job = JOB_MEMORY_MIB + JOB_FOLDER_MIB, need = job + RESERVE.floorMiB + RESERVE.murakumoMiB;
+  const at = (memAvailableMiB: number, v: QueueView) => failed(queueGates({ ...v, host: { ...roomy, memAvailableMiB } }, null));
+  assert.deepEqual(at(need, view(0)), []);
+  assert.deepEqual(at(need - 1, view(0)), ["g3-memory-murakumo-headroom"]);
+  assert.deepEqual(at(need + 2 * job - 1, view(2)), ["g3-memory-murakumo-headroom"]);
+  assert.deepEqual(at(need + 2 * job, view(2)), []);
+  // what a job already uses is gone from `available`, so it is not counted twice
+  const half = view(1, { usedMiB: new Map([[runId(1), 4096]]) });
+  half.tickets[0]!.folderMiB = 2048;
+  assert.deepEqual(at(need + job - 6144, half), []);
+  assert.deepEqual(at(need + job - 6145, half), ["g3-memory-murakumo-headroom"]);
+  // a job that declares less memory is kept less
+  const small = view(1);
+  small.tickets[0]!.memoryMiB = 2048;
+  assert.deepEqual(at(need + 2048 + JOB_FOLDER_MIB, small), []);
+  // a run without a ticket counts too
+  assert.deepEqual(at(need + job - 1, view(0, { foreign: [{ name: "rci-x", memoryMiB: 0 }] })), ["g3-memory-murakumo-headroom"]);
+});
+
+test("the storage floors stay, and count the folders that admitted jobs may still fill", () => {
+  const at = (host: Partial<QueueView["host"]>, n = 0) => failed(queueGates({ ...view(n), host: { ...roomy, memAvailableMiB: 1e6, ...host } }, null));
+  const need = RESERVE.shmFreeMiB + JOB_FOLDER_MIB;
+  assert.deepEqual([at({ shmFreeMiB: need }), at({ shmFreeMiB: need - 1 }), at({ shmFreeMiB: need + JOB_FOLDER_MIB - 1 }, 1)], [[], ["g4-storage"], ["g4-storage"]]);
+  assert.deepEqual([at({ rootFreeMiB: RESERVE.rootFreeMiB }), at({ rootFreeMiB: RESERVE.rootFreeMiB - 1 })], [[], ["g4-storage"]]);
+});
+
+test("the reserves are those of SANDBOX_LIMITS, and a job's share is the limit of its container", () => {
+  assert.deepEqual(RESERVE, { murakumoMiB: SANDBOX_LIMITS.murakumoReserveGiB * 1024, floorMiB: SANDBOX_LIMITS.minReclaimableGiBAfterAlloc * 1024, shmFreeMiB: SANDBOX_LIMITS.minShmFreeGiB * 1024, rootFreeMiB: SANDBOX_LIMITS.minRootFreeGiB * 1024 });
+  assert.equal(OLD_CLIENT_MAX, SANDBOX_LIMITS.maxConcurrentRuns);
+  const argv = buildRepoCiDockerArgs({ name: "n", workDir: "/w", image: "i", workdir: "/w", network: "none", command: "x" });
+  assert.equal(argv[argv.indexOf("--memory") + 1], `${JOB_MEMORY_MIB}m`);
+});
+
+test("clients from before the queue: with them the total never passes the maximum", () => {
+  // An old client enters while fewer than OLD_CLIENT_MAX labelled containers run. Every order of arrivals and ends is tried.
+  const seen = new Set<string>();
+  const walk = (slots: number[], old: number) => {
+    const key = `${[...slots].sort()}|${old}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    assert.ok(slots.length + old <= MAX_SLOTS, key);
+    const v = view(0, { foreign: Array.from({ length: old }, (_, i) => ({ name: `rci-${i}`, memoryMiB: 0 })), host: { memAvailableMiB: 1e6, shmFreeMiB: 1e6, rootFreeMiB: 1e6 } });
+    v.tickets = slots.map((slot, i) => ({ ...view(1).tickets[0]!, runId: runId(i), slot }));
+    const { slot } = queueGates(v, null);
+    if (slot) walk([...slots, slot], old);
+    if (old + slots.filter((s) => s > MAX_SLOTS - OLD_CLIENT_MAX).length < OLD_CLIENT_MAX) walk(slots, old + 1);
+    slots.forEach((s) => walk(slots.filter((x) => x !== s), old));
+    if (old) walk(slots, old - 1);
+  };
+  walk([], 0);
+  assert.ok(seen.size > 20);
+});
+
+test("an old client's run is seen by its container, and between two phases by its folder", (t) => {
+  const old = "rci-ba9876543210-web-my1seqh7";
+  const q = queue(t, { containers: () => [{ name: `${old}-test`, memoryMiB: 1000 }, { name: `${runId(1)}-test`, memoryMiB: 500 }, { name: "prci-ba9876543210-my1seqh8", memoryMiB: 10 }], now: Date.now });
+  q.ask(1);
+  tryTakeSlot(q.deps, readTickets(q.deps)[0]!);
+  mkdirSync(join(q.root, old));
+  mkdirSync(join(q.root, runId(1)));
+  mkdirSync(join(q.root, "rci-aaaaaaaaaaaa-oac-my1seqh9"));
+  const v = queueView(q.deps);
+  assert.deepEqual(v.foreign.sort((a, b) => (a.name < b.name ? -1 : 1)), [{ name: "prci-ba9876543210-my1seqh8", memoryMiB: 10 }, { name: "rci-aaaaaaaaaaaa-oac-my1seqh9", memoryMiB: 0 }, { name: old, memoryMiB: 1000 }]);
+  assert.equal(v.usedMiB.get(runId(1)), 500);
+  assert.equal(queueView({ ...q.deps, now: () => Date.now() + SILENT_MS + 1000 }).foreign.length, 2);
+});
+
+test("a slot is freed only when its holder is gone and silent; then the run is ended", (t) => {
+  const q = queue(t);
+  q.ask(1);
+  const mine = q.try(1).ticket;
+  mkdirSync(join(q.root, runId(1)));
+  assert.equal(deadTicket(mine, true, q.deps.now() + 1e9), "keep");
+  q.dead.add("boot 1 1");
+  q.ask(2);
+  assert.equal(q.try(2).ticket.slot, 2);
+  assert.ok(existsSync(join(q.root, runId(1))));
+  q.tick(SILENT_MS + 1);
+  q.ask(3);
+  assert.equal(q.try(3).ticket.slot, 1);
+  assert.equal(existsSync(join(q.root, runId(1))), false);
+  assert.deepEqual(q.receipts.map((r) => [r.name, r.why]), [[runId(1), "holder-killed"]]);
+});
+
+test("hold: waits, starts, and when its client goes away it ends the run and lets the next one in", async (t) => {
+  const live = new Set<string>();
+  const q = queue(t, { containers: () => [...live].map((name) => ({ name, memoryMiB: 1 })), removeContainer: (n) => void live.delete(n) });
+  writeFileSync(join(q.deps.dir, "max"), "1");
+  const start = (n: number) => {
+    const lines: Array<Record<string, any>> = [];
+    let go!: () => void, leave!: () => void;
+    const started = new Promise<void>((ok) => (go = ok));
+    const gone = new Promise<void>((ok) => (leave = ok));
+    const done = hold({ ...q.deps, self: `boot ${n} ${n}` }, request(n), gone, (l) => { lines.push(l); if (l.go) go(); }, () => {}, 5);
+    return { lines, started, leave, done };
+  };
+  const a = start(1);
+  await a.started;
+  live.add(`${runId(1)}-test`);
+  mkdirSync(join(q.root, runId(1)));
+  q.tick(1);
+  const b = start(2);
+  while (!b.lines.length) await new Promise((ok) => setTimeout(ok, 5));
+  assert.deepEqual(failed(b.lines[0] as any), ["g5-concurrency"]);
+  a.leave();
+  await a.done;
+  assert.deepEqual([live.size, readdirSync(q.root).length, q.receipts[0]!.why], [0, 0, "client-gone"]);
+  await b.started;
+  b.leave();
+  await b.done;
+  assert.deepEqual(readTickets(q.deps), []);
+  assert.equal(q.receipts.length, 1);
+});
+
+test("hold: a client that goes away while it waits leaves only its place", async (t) => {
+  const q = queue(t);
+  writeFileSync(join(q.deps.dir, "max"), "0");
+  const lines: unknown[] = [];
+  await hold(q.deps, request(1), new Promise((ok) => setTimeout(ok, 30)), (l) => void lines.push(l), () => {}, 5);
+  assert.equal(lines.length, 1);
+  assert.deepEqual(readTickets(q.deps).map((x) => x.state), ["left"]);
+});
+
+test("a request with an unsafe name is refused", () => {
+  assert.deepEqual(parseRequest(JSON.stringify(request(1))), request(1));
+  for (const bad of [{ runId: "../x" }, { runId: `${runId(1)}.store` }, { runId: `rci-0123456789ab-${"a".repeat(60)}` }, { repo: "x" }, { sha: "main" }, { job: "a b" }, { memoryMiB: 6145 }, { memoryMiB: 512 }, { memoryMiB: undefined }]) assert.throws(() => parseRequest(JSON.stringify({ ...request(1), ...bad })));
+});
+
+test("the lock file lets one process in at a time", { skip: process.platform !== "linux" }, async (t) => {
+  const q = queue(t);
+  const file = join(q.deps.dir, "n");
+  writeFileSync(file, "0");
+  const locks = Array.from({ length: 12 }, () => flockOn(join(q.deps.dir, "lock"))(() => {
+    const n = Number(readFileSync(file, "utf8"));
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+    writeFileSync(file, String(n + 1));
+  }));
+  await Promise.all(locks);
+  assert.equal(readFileSync(file, "utf8"), "12");
 });
