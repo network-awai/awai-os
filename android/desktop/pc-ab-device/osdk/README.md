@@ -548,6 +548,13 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   slow suites run once per merge instead of on every PR. `run --job ID` runs
   any job explicitly. Every tier runs on gad, and owner-gates
   `evaluatePqCiTestVectors` (ci-tiering) accepts that plane.
+- **Jobs a pull request does not need (AWAI-4687).** A job may name in `paths` what it depends on: a folder (`src/`), a file,
+  or names in one folder (`ontology/lib/kansei-*`). `run --pr` compares them with the files that differ from the default
+  branch. A job with no changed file under its paths takes no ticket. Its check is green and reads `not needed: no changed
+  file under …`, and `~/.local/state/itonami-vm/awai-repo-ci-not-needed.jsonl` on gad keeps one line for it. Every job runs
+  when `.awai/`, a lock file or a build file in the root changes, when GitHub does not list the change completely (300
+  files or more, or a refusal), and on the default branch. A job without `paths` always runs, and so does one asked for with
+  `--job`. Leave a path in when it is not clear that the job is independent of it.
 - **CI images and kept files (AWAI-3834).** `awai-ci-android` builds debug APKs. It holds the Android SDK, the NDK,
   JDK 21 and Rust, and no signing key. A job may name `artifacts`: when every step passed, `gad` keeps each file under
   `/home/gad/awai-ci-artifacts/<sha256>/`, reads it back, and the receipt and the commit status carry its SHA-256.
@@ -563,12 +570,13 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   `rci-*` container older than 2 hours, because no step may run longer than one. Each removal is one line in
   `~/.local/state/itonami-vm/awai-repo-ci-sweep.jsonl` on gad. When a check cannot be made, nothing is removed.
 - **Tickets and slots (AWAI-4687).** `run --execute` takes a ticket on gad and waits for its turn (`--wait-min`, default
-  120). The oldest request goes first. While it waits it says on stderr which gate it waits for, and
+  120). The shortest job goes first, by the median of its last nine successful runs in the ledger (5 minutes when there is
+  none). A request that waited 25 minutes goes before all of them, the oldest first, so no job starves. While it waits it says on stderr which gate it waits for, and
   `node awai-repo-ci.mts queue` lists who runs and who waits. The jobs of one repository run side by side, each with its
   own ticket. The holder process on gad lives as long as the client's ssh session. When the client ends or is killed, the
   holder ends the run's containers, removes its folders and frees the slot; a client that was still waiting keeps its
   place for 10 minutes. The slot is taken under one lock file.
-  - At most 5 jobs run at once (`DesignDecision` `awai-4687.ci-slots`, criteria set `design-default@2026-12-18.2`). The
+  - At most 7 jobs run at once (`DesignDecision` `awai-4687.ci-slots`, criteria set `design-default@2026-12-18.2`). The
     Murakumo reserve (8 GiB), the memory floor (1 GiB) and the shared-memory (8 GiB) and disk (30 GiB) floors are those of
     `SANDBOX_LIMITS`. Memory and shared memory must also hold what the admitted jobs may still take: the memory limit of
     each container and 3 GiB for its folder. A job may set `memoryMiB` (1024 to 6144, the limit of its containers) in
@@ -579,6 +587,10 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
     newer commit (result `outdated`, nothing is published), or another run finished the same job of the same commit with
     success while this one waited (its receipt is used, `reused`). A red result is never reused, and a job asked for again
     after a result always runs. When GitHub or the ledger gives no clear answer, the job runs.
+  - When a request for another commit of the same pull request arrives, a run that still waits asks GitHub which commit is
+    the head, and leaves the queue as `outdated` when it is not its own. A run that has started ends normally.
+  - Clients from before the order by length only know "the oldest first". New clients pass them by until such a client is the
+    oldest of all and waited 25 minutes; then they wait for it. So neither waits for the other.
   - Steps with `"parallel": true` in `.awai/ci.json` run three at a time with their marked neighbours. Mark a step only when it
     needs nothing from those neighbours and changes no file they read. Each gets a third of the job's memory, so the
     reservation stays the same. All of them run to their end; the first failure in order is shown.
@@ -589,7 +601,7 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   - Only GitHub's 404 means that a commit has no `.awai/ci.json`. Any other refusal is asked again for a minute and then
     reported as `GITHUB_REFUSED`.
   - A client from before the queue keeps working: its runs count in all gates, and the two top slots carry the
-    label it counts, so both kinds together never plan more than 5.
+    label it counts, so both kinds together never plan more than 7.
   - To go back at once: `echo 2 > ~/.local/state/itonami-vm/awai-repo-ci-queue-v1/max` on gad lowers the number for every
     client that uses tickets (`0` lets the running jobs end and admits none). Then revert the commit.
 - **Watch agent.** `awai-repo-ci-watch.json` lists the repositories the watch

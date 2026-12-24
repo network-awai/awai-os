@@ -7,15 +7,15 @@
 //   node awai-repo-ci-gad.mts queue     print the tickets and the gates a new job would meet now
 //
 // `hold` lives as long as the client: the client keeps the ssh session open, and when it ends or is killed, stdin closes
-// here. Then the ticket goes, and so do the containers and folders of the run. The oldest waiting ticket is the only one
-// that may take a slot, and it does so under one lock file, so two clients never take the same one.
+// here. Then the ticket goes, and so do the containers and folders of the run. The first ticket in the order (waitingInOrder)
+// is the only one that may take a slot, and it does so under one lock file, so two clients never take the same one.
 //
 // A run's folder is `<root>/rci-<12 hex>-<job>-<base36 time>` and its pnpm store is the same name plus `.store`. The client
 // removes both when it ends. When the client is killed they stay, in shared memory: on 2026-12-24 six of them held 12.4 GB
 // and no run was admitted any more.
 
 import { execFileSync, spawn } from "node:child_process";
-import { appendFileSync, lstatSync, mkdirSync, opendirSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, fstatSync, lstatSync, mkdirSync, opendirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -170,7 +170,7 @@ export const TICKET_SCHEMA = "awai-repo-ci-ticket.v1";
  * Jobs at once, by DesignDecision awai-4687.ci-slots (README "Tickets and slots"). A number in `<QUEUE_DIR>/max` lowers it
  * for every client at once (0 = admit nobody, let the running jobs end); it can not raise it.
  */
-export const MAX_SLOTS = 5;
+export const MAX_SLOTS = 7;
 /** Clients from before the queue admit themselves while fewer than this many `awai.pr-ci=1` containers run. */
 export const OLD_CLIENT_MAX = 2;
 /** What one job may take: the `--memory` of its container (a job may declare less in .awai/ci.json), and its folder and store in shared memory (itonami: 2.5 GiB). */
@@ -184,6 +184,13 @@ export const PLACE_KEPT_MS = 10 * 60 * 1000;
 const POLL_MS = 5_000, BEAT_MS = 30_000, SWEEP_EVERY_MS = 5 * 60 * 1000;
 /** A holder writes every BEAT_MS. One that is gone and silent for this long was killed. */
 export const SILENT_MS = 4 * BEAT_MS;
+/** A request that waited this long goes before all shorter ones, so a long job always gets its turn. */
+export const LATE_MS = 25 * 60 * 1000;
+/** The receipts of the runs (REPO_CI_LEDGER in awai-repo-ci.mts; a test keeps both the same). */
+export const RUN_LEDGER = "/home/gad/.local/state/itonami-vm/awai-repo-ci-ledger.jsonl";
+/** What a job is expected to take when no run of it succeeded yet. */
+export const UNKNOWN_JOB_MS = 5 * 60 * 1000;
+const LAST_RUNS = 9, LEDGER_TAIL_BYTES = 8 * 1024 * 1024;
 
 export interface CiRequest {
   runId: string;
@@ -192,6 +199,8 @@ export interface CiRequest {
   job: string;
   /** The `--memory` of the job's containers: what it may take, so what the memory gate keeps for it. */
   memoryMiB: number;
+  /** The pull request it runs for. */
+  pr?: number;
 }
 
 export interface Ticket extends CiRequest {
@@ -205,6 +214,8 @@ export interface Ticket extends CiRequest {
   slot: number | null;
   startedAtMs: number | null;
   folderMiB: number;
+  /** How long the job takes as a rule. Missing: the client is from before the order by length. */
+  expectedMs?: number;
 }
 
 export interface QueueGate {
@@ -222,12 +233,43 @@ export interface QueueView {
   foreign: Array<{ name: string; memoryMiB: number }>;
   host: { memAvailableMiB: number; shmFreeMiB: number; rootFreeMiB: number };
   max: number;
+  nowMs: number;
 }
 
 const GiB = (mib: number) => `${(mib / 1024).toFixed(1)}GiB`;
 
-export const waitingInOrder = (v: Pick<QueueView, "tickets" | "alive">): Ticket[] =>
-  v.tickets.filter((t) => t.state === "waiting" && v.alive(t)).sort((a, b) => a.requestedAtMs - b.requestedAtMs || (a.runId < b.runId ? -1 : 1));
+/**
+ * Who goes first: the oldest of those that waited LATE_MS, then the shortest job, then clients from before this order.
+ * Those know only "the oldest first". Were they sorted in by length, a new client could wait for an old one that in turn
+ * waits for the new one. Here an old client is waited for only when it is late and the oldest of all, and then it goes too.
+ */
+export function waitingInOrder(v: Pick<QueueView, "tickets" | "alive" | "nowMs">): Ticket[] {
+  const group = (t: Ticket) => (v.nowMs - t.requestedAtMs > LATE_MS ? 0 : t.expectedMs !== undefined ? 1 : 2);
+  return v.tickets.filter((t) => t.state === "waiting" && v.alive(t)).sort((a, b) =>
+    group(a) - group(b) || (group(a) === 1 ? a.expectedMs! - b.expectedMs! : 0) || a.requestedAtMs - b.requestedAtMs || (a.runId < b.runId ? -1 : 1));
+}
+
+/** The median length of the last successful runs of a job, from the lines of the ledger; a failed run may have ended early. */
+export function expectedMsOf(ledger: string, repo: string, job: string): number {
+  const last: number[] = [];
+  for (const l of ledger.split("\n").reverse()) {
+    if (!l.includes(`"awai-vm/${job}"`) || !l.includes(`"${repo}"`)) continue;
+    try {
+      const r = JSON.parse(l) as { repo: string; context: string; state: string; durationMs: number };
+      if (r.repo === repo && r.context === `awai-vm/${job}` && r.state === "success" && r.durationMs > 0 && last.push(r.durationMs) === LAST_RUNS) break;
+    } catch {
+      // the first line of the tail is cut
+    }
+  }
+  return last.length ? last.sort((a, b) => a - b)[Math.floor(last.length / 2)]! : UNKNOWN_JOB_MS;
+}
+
+/** A later request for another commit of the same pull request: this one is probably outdated. The client asks GitHub. */
+export function newerRequest(tickets: Ticket[], mine: Ticket): string | null {
+  if (mine.pr === undefined) return null;
+  const later = tickets.filter((t) => t.repo === mine.repo && t.pr === mine.pr && t.sha !== mine.sha && t.requestedAtMs > mine.requestedAtMs);
+  return later.sort((a, b) => b.requestedAtMs - a.requestedAtMs)[0]?.sha ?? null;
+}
 
 /**
  * The gates for one waiting run; `runId` null asks for a job that would come now. A job counts with everything it may still
@@ -286,6 +328,7 @@ export interface QueueDeps {
   host: () => QueueView["host"];
   removeContainer: (name: string) => void;
   receipt: (line: Record<string, unknown>) => void;
+  expectedMs: (repo: string, job: string) => number;
   /** Who takes most of what a gate is short of, in a few words; "" when that cannot be seen. */
   largest: (short: "memory" | "shm" | "root") => string;
   /** Runs `f` while no other process on the host does. */
@@ -359,7 +402,7 @@ export function queueView(d: QueueDeps): QueueView {
     });
     if (busy && !foreign.has(f)) foreign.set(f, 0);
   }
-  return { tickets, alive: (t) => d.alive(t.holder), usedMiB, foreign: [...foreign].map(([name, m]) => ({ name, memoryMiB: m })), host: d.host(), max: readMax(d) };
+  return { tickets, alive: (t) => d.alive(t.holder), usedMiB, foreign: [...foreign].map(([name, m]) => ({ name, memoryMiB: m })), host: d.host(), max: readMax(d), nowMs: d.now() };
 }
 
 /** Removes the containers and folders of a run whose client is gone. A client that ended by itself left none. */
@@ -398,7 +441,7 @@ export function takeTicket(d: QueueDeps, r: CiRequest): Ticket {
     if (deadTicket(t, false, now) === "keep") requestedAtMs = Math.min(requestedAtMs, t.requestedAtMs);
     dropTicket(d, t.runId);
   }
-  const ticket: Ticket = { schema: TICKET_SCHEMA, ...r, requestedAtMs, state: "waiting", holder: d.self, beatAtMs: now, slot: null, startedAtMs: null, folderMiB: 0 };
+  const ticket: Ticket = { schema: TICKET_SCHEMA, ...r, requestedAtMs, state: "waiting", holder: d.self, beatAtMs: now, slot: null, startedAtMs: null, folderMiB: 0, expectedMs: d.expectedMs(r.repo, r.job) };
   writeTicket(d, ticket);
   return ticket;
 }
@@ -435,7 +478,8 @@ export function parseRequest(raw: string): CiRequest {
   if (runOf(r?.runId ?? "") !== r.runId || r.runId.endsWith(".store") || r.runId.length > 63) throw new Error("runId");
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(r.repo) || !/^[0-9a-f]{40}$/.test(r.sha) || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(r.job)) throw new Error("request");
   if (!Number.isInteger(r.memoryMiB) || r.memoryMiB < MIN_JOB_MEMORY_MIB || r.memoryMiB > JOB_MEMORY_MIB) throw new Error("memoryMiB");
-  return { runId: r.runId, repo: r.repo, sha: r.sha, job: r.job, memoryMiB: r.memoryMiB };
+  if (r.pr !== undefined && (!Number.isInteger(r.pr) || r.pr < 1)) throw new Error("pr");
+  return { runId: r.runId, repo: r.repo, sha: r.sha, job: r.job, memoryMiB: r.memoryMiB, ...(r.pr === undefined ? {} : { pr: r.pr }) };
 }
 
 /**
@@ -451,9 +495,11 @@ export async function hold(d: QueueDeps, r: CiRequest, gone: Promise<void>, say:
   };
   let ticket = await d.locked(() => takeTicket(d, r));
   try {
-    let last = "", saidAt = 0, sweptAt = -Infinity;
+    let last = "", saidAt = 0, sweptAt = -Infinity, newer: string | null = null;
     while (!left && ticket.state === "waiting") {
-      const ahead = waitingInOrder({ tickets: readTickets(d), alive: (t) => d.alive(t.holder) }).findIndex((t) => t.runId === r.runId);
+      const tickets = readTickets(d), later = newerRequest(tickets, ticket);
+      if (later && later !== newer) say({ newer: (newer = later) });
+      const ahead = waitingInOrder({ tickets, alive: (t) => d.alive(t.holder), nowMs: d.now() }).findIndex((t) => t.runId === r.runId);
       let gates: QueueGate[] = [{ id: "g0-first-come", passed: false, detail: `position=${ahead + 1}` }];
       if (ahead === 0) {
         if (d.now() - sweptAt > SWEEP_EVERY_MS) {
@@ -636,6 +682,17 @@ export function flockOn(file: string) {
   };
 }
 
+/** The last bytes of a file as text. */
+function tailOf(file: string, bytes: number): string {
+  const fd = openSync(file, "r");
+  try {
+    const size = fstatSync(fd).size, buffer = Buffer.alloc(Math.min(size, bytes));
+    return buffer.toString("utf8", 0, readSync(fd, buffer, 0, buffer.length, size - buffer.length));
+  } finally {
+    closeSync(fd);
+  }
+}
+
 export function hostQueueDeps(): QueueDeps {
   const free = (path: string) => {
     const s = statfsSync(path);
@@ -655,6 +712,13 @@ export function hostQueueDeps(): QueueDeps {
     }),
     removeContainer: (name) => void run("docker", ["rm", "-f", name]),
     receipt: hostDeps().receipt,
+    expectedMs: (repo, job) => {
+      try {
+        return expectedMsOf(tailOf(RUN_LEDGER, LEDGER_TAIL_BYTES), repo, job);
+      } catch {
+        return UNKNOWN_JOB_MS;
+      }
+    },
     largest: remembered(hostLargest, Date.now),
     locked: flockOn(join(QUEUE_DIR, "lock")),
   };
@@ -666,7 +730,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(JSON.stringify({ removed: sweep(hostDeps()) }));
   } else if (cmd === "queue") {
     const d = hostQueueDeps(), v = queueView(d);
-    const view = v.tickets.map((t) => ({ runId: t.runId, repo: t.repo, state: t.state, slot: t.slot, alive: v.alive(t), requestedAt: new Date(t.requestedAtMs).toISOString(), folderMiB: t.folderMiB, memoryMiB: t.memoryMiB, usedMiB: Math.round(v.usedMiB.get(t.runId) ?? 0) }));
+    const order = waitingInOrder(v), place = (t: Ticket) => order.indexOf(t) + 1 || null;
+    const view = [...v.tickets.filter((t) => !order.includes(t)), ...order].map((t) => ({ runId: t.runId, repo: t.repo, pr: t.pr ?? null, position: place(t), expectedMin: t.expectedMs === undefined ? null : Math.round(t.expectedMs / 6_000) / 10, state: t.state, slot: t.slot, alive: v.alive(t), requestedAt: new Date(t.requestedAtMs).toISOString(), folderMiB: t.folderMiB, memoryMiB: t.memoryMiB, usedMiB: Math.round(v.usedMiB.get(t.runId) ?? 0) }));
     console.log(JSON.stringify({ gates: nameLargest(queueGates(v, null).gates, v.host, d.largest), tickets: view, withoutTicket: v.foreign.map((f) => f.name) }));
   } else if (cmd === "hold" && arg) {
     const gone = new Promise<void>((ok) => {

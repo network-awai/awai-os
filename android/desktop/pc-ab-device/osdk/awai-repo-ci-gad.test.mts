@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { cleanRun, containerOfRun, deadTicket, flockOn, hold, JOB_FOLDER_MIB, JOB_MEMORY_MIB, MAX_CONTAINER_MS, MAX_SLOTS, nameLargest, OLD_CLIENT_MAX, parseRequest, perProcess, PLACE_KEPT_MS, queueGates, queueView, QUIET_MS, readMax, readTickets, remembered, RESERVE, runOf, SILENT_MS, sweep, takeTicket, topOf, tryTakeSlot, writeTicket, type QueueDeps, type QueueView, type SweepDeps, type Ticket } from "./awai-repo-ci-gad.mts";
+import { cleanRun, containerOfRun, deadTicket, expectedMsOf, flockOn, hold, JOB_FOLDER_MIB, JOB_MEMORY_MIB, LATE_MS, MAX_CONTAINER_MS, MAX_SLOTS, nameLargest, newerRequest, OLD_CLIENT_MAX, parseRequest, perProcess, PLACE_KEPT_MS, queueGates, queueView, QUIET_MS, readMax, readTickets, remembered, RESERVE, RUN_LEDGER, runOf, SILENT_MS, sweep, takeTicket, topOf, tryTakeSlot, UNKNOWN_JOB_MS, waitingInOrder, writeTicket, type QueueDeps, type QueueView, type SweepDeps, type Ticket } from "./awai-repo-ci-gad.mts";
 import { SANDBOX_LIMITS } from "./awai-pr-ci.mts";
-import { buildRepoCiDockerArgs } from "./awai-repo-ci.mts";
+import { buildRepoCiDockerArgs, REPO_CI_LEDGER } from "./awai-repo-ci.mts";
 
 const RUN = "rci-0123456789ab-web-my1sexx4";
 const LATER = Date.now() + QUIET_MS + 60_000;
@@ -118,7 +118,7 @@ function queue(t: TestContext, patch: Partial<QueueDeps> = {}) {
   let clock = 1_000_000, chain: Promise<unknown> = Promise.resolve();
   const deps: QueueDeps = {
     dir, root, now: () => clock, self: "boot 1 1", alive: (h) => !dead.has(h), containers: () => [], host: () => roomy,
-    removeContainer: () => {}, receipt: (r) => void receipts.push(r), largest: () => "",
+    removeContainer: () => {}, receipt: (r) => void receipts.push(r), largest: () => "", expectedMs: () => 60_000,
     locked: (f) => {
       const r = chain.then(f);
       chain = r.catch(() => {});
@@ -133,7 +133,7 @@ function queue(t: TestContext, patch: Partial<QueueDeps> = {}) {
 
 const failed = (r: { gates: Array<{ id: string; passed: boolean }> }) => r.gates.filter((g) => !g.passed).map((g) => g.id);
 
-test("the oldest request goes first, whoever asks", (t) => {
+test("of jobs with the same length the oldest request goes first, whoever asks", (t) => {
   const q = queue(t);
   q.ask(1), q.ask(2), q.ask(3);
   assert.deepEqual(failed(q.try(3)), ["g0-first-come"]);
@@ -142,6 +142,64 @@ test("the oldest request goes first, whoever asks", (t) => {
   assert.equal(q.try(3).ticket.slot, null);
   assert.equal(q.try(2).ticket.slot, 2);
   assert.equal(q.try(3).ticket.slot, 3);
+});
+
+const waiting = (n: number, requestedAtMs: number, expectedMs?: number, more: Partial<Ticket> = {}): Ticket =>
+  ({ schema: "awai-repo-ci-ticket.v1", ...request(n), requestedAtMs, state: "waiting", holder: "", beatAtMs: 0, slot: null, startedAtMs: null, folderMiB: 0, ...(expectedMs === undefined ? {} : { expectedMs }), ...more });
+const orderOf = (nowMs: number, tickets: Ticket[]) => waitingInOrder({ tickets, alive: () => true, nowMs }).map((x) => Number(/job(\d+)/.exec(x.job)![1]));
+
+test("the shortest job goes first; one that waited LATE_MS goes before all, the oldest first", () => {
+  const long = waiting(1, 0, 900_000), short = waiting(2, 60_000, 5_000), middle = waiting(3, 30_000, 60_000), same = waiting(4, 20_000, 60_000);
+  assert.deepEqual(orderOf(100_000, [long, short, middle, same]), [2, 4, 3, 1]);
+  assert.deepEqual(orderOf(LATE_MS, [long, short, middle, same]), [2, 4, 3, 1]);
+  assert.deepEqual(orderOf(LATE_MS + 1, [long, short, middle, same]), [1, 2, 4, 3]);
+  assert.deepEqual(orderOf(LATE_MS + 60_001, [long, short, middle, same]), [1, 4, 3, 2]);
+});
+
+test("old clients, who know only the oldest first, and new ones never wait for each other", () => {
+  // An old client goes when it is the oldest of all waiting tickets, a new one when it is first in the new order.
+  let checked = 0;
+  for (let mask = 0; mask < 3 ** 5; mask++) {
+    const kinds = Array.from({ length: 5 }, (_, i) => Math.floor(mask / 3 ** i) % 3); // 0 old, 1 new and long, 2 new and short
+    const tickets = kinds.map((k, i) => waiting(i, i * 400_000, k === 0 ? undefined : k === 1 ? 900_000 : 1_000));
+    for (let nowMs = 0; nowMs <= LATE_MS + 5 * 400_000; nowMs += 100_000) {
+      const oldGoes = tickets[0]!.expectedMs === undefined, first = waitingInOrder({ tickets, alive: () => true, nowMs })[0]!;
+      assert.ok(oldGoes || first.expectedMs !== undefined, `${kinds} at ${nowMs}`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 5000);
+  // an old client that is late is not passed by any more
+  assert.deepEqual(orderOf(LATE_MS + 1, [waiting(1, 0), waiting(2, 10, 1_000)]), [1, 2]);
+  assert.deepEqual(orderOf(LATE_MS - 1, [waiting(1, 0), waiting(2, 10, 1_000)]), [2, 1]);
+});
+
+test("the expected length is the median of the last nine successful runs of this job in this repository", () => {
+  const line = (durationMs: number, more = {}) => JSON.stringify({ repo: "o/r", context: "awai-vm/web", state: "success", durationMs, ...more });
+  const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => line(n * 1000));
+  assert.equal(expectedMsOf([line(999_000), ...nine, ""].join("\n"), "o/r", "web"), 5000);
+  assert.equal(expectedMsOf(['cut"awai-vm/web" "o/r"', line(7000), line(1, { state: "failure" }), line(2, { repo: "o/r2" }), line(3, { context: "awai-vm/web-tests" })].join("\n"), "o/r", "web"), 7000);
+  assert.equal(expectedMsOf("", "o/r", "web"), UNKNOWN_JOB_MS);
+  assert.equal(RUN_LEDGER, REPO_CI_LEDGER);
+});
+
+test("a later request for another commit of the same pull request is named, nothing else", () => {
+  const other = "f".repeat(40), mine = waiting(1, 100, 1, { pr: 7 });
+  assert.equal(newerRequest([mine, waiting(2, 200, 1, { pr: 7, sha: other })], mine), other);
+  for (const t of [waiting(2, 200, 1, { pr: 7 }), waiting(2, 50, 1, { pr: 7, sha: other }), waiting(2, 200, 1, { pr: 8, sha: other }), waiting(2, 200, 1, { sha: other }), waiting(2, 200, 1, { pr: 7, sha: other, repo: "o/r" })]) assert.equal(newerRequest([mine, t], mine), null);
+  assert.equal(newerRequest([waiting(2, 200, 1, { sha: other })], waiting(1, 100, 1)), null);
+});
+
+test("hold tells its client once that a newer commit asked", async (t) => {
+  const q = queue(t);
+  writeFileSync(join(q.deps.dir, "max"), "0");
+  const lines: Array<Record<string, unknown>> = [];
+  const done = hold(q.deps, { ...request(1), pr: 7 }, new Promise((ok) => setTimeout(ok, 80)), (l) => void lines.push(l), () => {}, 5);
+  await new Promise((ok) => setTimeout(ok, 20));
+  q.tick(1);
+  takeTicket({ ...q.deps, self: "boot 2 2" }, { ...request(2), pr: 7, sha: "f".repeat(40) });
+  await done;
+  assert.deepEqual(lines.filter((l) => l.newer), [{ newer: "f".repeat(40) }]);
 });
 
 test("a dead ticket blocks nobody; its place is kept ten minutes for the same job", (t) => {
@@ -170,7 +228,7 @@ test("never more than MAX_SLOTS, and `max` on gad can lower it at once but not r
 
 function view(running: number, patch: Partial<QueueView> = {}): QueueView {
   const tickets = Array.from({ length: running }, (_, i) => ({ ...request(i + 1), schema: "awai-repo-ci-ticket.v1", state: "running", slot: i + 1, requestedAtMs: 0, holder: "", beatAtMs: 0, startedAtMs: 0, folderMiB: 0 }) as Ticket);
-  return { tickets, alive: () => true, usedMiB: new Map(), foreign: [], host: roomy, max: MAX_SLOTS, ...patch };
+  return { tickets, alive: () => true, usedMiB: new Map(), foreign: [], host: roomy, max: MAX_SLOTS, nowMs: 0, ...patch };
 }
 
 test("the memory gate counts what the admitted jobs may still take", () => {
@@ -312,7 +370,7 @@ test("hold: a client that goes away while it waits leaves only its place", async
 
 test("a request with an unsafe name is refused", () => {
   assert.deepEqual(parseRequest(JSON.stringify(request(1))), request(1));
-  for (const bad of [{ runId: "../x" }, { runId: `${runId(1)}.store` }, { runId: `rci-0123456789ab-${"a".repeat(60)}` }, { repo: "x" }, { sha: "main" }, { job: "a b" }, { memoryMiB: 6145 }, { memoryMiB: 512 }, { memoryMiB: undefined }]) assert.throws(() => parseRequest(JSON.stringify({ ...request(1), ...bad })));
+  for (const bad of [{ runId: "../x" }, { runId: `${runId(1)}.store` }, { runId: `rci-0123456789ab-${"a".repeat(60)}` }, { repo: "x" }, { sha: "main" }, { job: "a b" }, { memoryMiB: 6145 }, { memoryMiB: 512 }, { memoryMiB: undefined }, { pr: 0 }, { pr: "7" }]) assert.throws(() => parseRequest(JSON.stringify({ ...request(1), ...bad })));
 });
 
 test("the lock file lets one process in at a time", { skip: process.platform !== "linux" }, async (t) => {
