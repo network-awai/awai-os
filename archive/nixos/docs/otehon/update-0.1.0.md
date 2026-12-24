@@ -15,7 +15,7 @@ for AIUEOS Otehon. It is modelled on A/B updates, but uses NixOS generations.
 The module is `archive/nixos/otehon/update.nix`, and the command is `archive/nixos/otehon/update.sh`. An image that
 imports the module must set `otehon.update.baseVersion`, `publicKey` and `cacheKey`.
 
-`archive/nixos/otehon/fixtures/update` holds test keys for local check VMs. They sign nothing else.
+`archive/nixos/otehon/fixtures/update` held test keys for local check VMs. They were removed; see the README in `fixtures/`.
 
 ## Check
 

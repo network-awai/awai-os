@@ -18,8 +18,8 @@ cache) and `lost+found`. The keys come from the key disk on a new disk, not from
 There is no schedule: `otehon.backup.timerConfig` is `null`, and the backup runs with
 `systemctl start restic-backups-otehon`. Restore is `restic-otehon restore latest --target /`.
 
-`archive/nixos/otehon/fixtures/backup/` holds two test repository keys, `test-restic.key` and
-`test-wrong-restic.key`. They protect only check repositories made on the Mac.
+`archive/nixos/otehon/fixtures/backup/` held two test repository keys, `test-restic.key` and
+`test-wrong-restic.key`. They were removed; see the README in `fixtures/`.
 `base-make-key-disk.sh` takes an optional third argument that adds `restic.key` to the key disk.
 `backup-check.nix` is not a release: it has no login, network, SSH or Hermes Agent.
 
