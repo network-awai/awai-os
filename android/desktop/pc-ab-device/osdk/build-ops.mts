@@ -107,7 +107,9 @@ export const SERVICES_ARTIFACTS = [
   "oat/x86_64/services.vdex.fsv_meta",
 ] as const;
 export const DOCUMENTSUI_TARGETS = "DocumentsUI";
-export const REMOVABLE_ENTRY = /^SYSTEM\/system_ext\/(?:priv-app\/AudioFX\/(?:AudioFX\.apk|oat\/x86_64\/AudioFX\.(?:odex|vdex))|etc\/permissions\/AudioFX\.xml)$/;
+export const LINEAGE_SETUPWIZARD_TARGETS = "LineageSetupWizard";
+export const REMOVABLE_ENTRY = /^SYSTEM\/(?:system_ext\/(?:priv-app\/AudioFX\/(?:AudioFX\.apk|oat\/x86_64\/AudioFX\.(?:odex|vdex))|etc\/permissions\/AudioFX\.xml)|priv-app\/DocumentsUI\/oat\/x86_64\/DocumentsUI\.(?:odex|vdex))$/;
+export const ADD_APP_ENTRY = /^SYSTEM\/product\/app\/AwaiStandard[A-Za-z0-9]+\/AwaiStandard[A-Za-z0-9]+\.apk$/;
 export const AUDIOFX_REMOVE_ENTRIES = [
   "SYSTEM/system_ext/priv-app/AudioFX/AudioFX.apk",
   "SYSTEM/system_ext/priv-app/AudioFX/oat/x86_64/AudioFX.odex",
@@ -253,6 +255,7 @@ ALLOWED_TARGETS = (
     "${FRAMEWORK_DEFAULTS_RRO_TARGETS}",
     "${SERVICES_TARGETS}",
     "${DOCUMENTSUI_TARGETS}",
+    "${LINEAGE_SETUPWIZARD_TARGETS}",
 )
 def rel_ok(r):
     return isinstance(r, str) and re.fullmatch(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*", r) and not {".", ".."} & set(r.split("/"))
@@ -534,6 +537,30 @@ try:
         out["artifacts"] = artifacts
         if "DocumentsUI.apk" not in artifacts:
             out.update({"ok": False, "error": "missing built DocumentsUI.apk"})
+    elif rc == 0 and targets_str == "${LINEAGE_SETUPWIZARD_TARGETS}":
+        out_dir = os.path.join(root, "out")
+        os.makedirs(out_dir, exist_ok=True)
+        artifacts = {}
+        gad = None if allow_any else __import__("pwd").getpwnam("gad")
+        sw_matches = (
+            sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/system/system_ext/priv-app/LineageSetupWizard/LineageSetupWizard.apk")))
+            + sorted(glob.glob(os.path.join(merged, a["outDirName"], "soong/.intermediates/packages/apps/SetupWizard/app/LineageSetupWizard/android_common/LineageSetupWizard.apk")))
+        )
+        uns_matches = sorted(glob.glob(os.path.join(merged, a["outDirName"], "soong/.intermediates/packages/apps/SetupWizard/app/LineageSetupWizard/android_common/LineageSetupWizard-unsigned.apk")))
+        for name, matches in (("LineageSetupWizard.apk", sw_matches), ("LineageSetupWizard-unsigned.apk", uns_matches)):
+            if not matches or not os.path.isfile(matches[-1]):
+                continue
+            dst_path = os.path.join(out_dir, name)
+            shutil.copyfile(matches[-1], dst_path)
+            os.chmod(dst_path, 0o644)
+            if gad:
+                os.chown(dst_path, gad.pw_uid, gad.pw_gid)
+            artifacts[name] = {"path": dst_path, "sha256": sha256_file(dst_path), "bytes": os.path.getsize(dst_path)}
+        if gad:
+            os.chown(out_dir, gad.pw_uid, gad.pw_gid)
+        out["artifacts"] = artifacts
+        if "LineageSetupWizard.apk" not in artifacts:
+            out.update({"ok": False, "error": "missing built LineageSetupWizard.apk"})
     elif rc == 0 and targets_str == CF_TARGETS:
         # Copy the Cuttlefish images and unpack the host package into layerRoot/out/cf, readable by the QA Action.
         prod = os.path.join(merged, a["outDirName"], "target/product/vsoc_x86_64")
@@ -597,7 +624,8 @@ ENTRY = r"(SYSTEM(?:/(?:system_ext|product))?|SYSTEM_EXT|PRODUCT|VENDOR)/(app|pr
 ETC_ENTRY = r"(SYSTEM(?:/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)/etc/(permissions|sysconfig|default-permissions)/[A-Za-z0-9._-]+\.xml"
 OVERLAY_ENTRY = r"(SYSTEM/product|PRODUCT|VENDOR)/overlay/[A-Za-z0-9._-]+\.apk"
 FRAMEWORK_ENTRY = r"SYSTEM/framework/(?:services\.jar(?:\.prof)?(?:\.fsv_meta)?|oat/x86_64/services\.(?:art|odex|vdex)(?:\.fsv_meta)?)"
-REMOVABLE_ENTRY = r"SYSTEM/system_ext/(?:priv-app/AudioFX/(?:AudioFX\.apk|oat/x86_64/AudioFX\.(?:odex|vdex))|etc/permissions/AudioFX\.xml)"
+REMOVABLE_ENTRY = r"SYSTEM/(?:system_ext/(?:priv-app/AudioFX/(?:AudioFX\.apk|oat/x86_64/AudioFX\.(?:odex|vdex))|etc/permissions/AudioFX\.xml)|priv-app/DocumentsUI/oat/x86_64/DocumentsUI\.(?:odex|vdex))"
+ADD_APP_ENTRY = r"SYSTEM/product/app/AwaiStandard[A-Za-z0-9]+/AwaiStandard[A-Za-z0-9]+\.apk"
 PROP_KEY = r"ro\.([a-z_]+\.)?build\.(version\.incremental|fingerprint|description|display\.id|date\.utc)"
 PRESERVED_IMAGES = ("boot.img", "vendor_boot.img", "super_empty.img", "unsparse_super_empty.img")
 try:
@@ -616,6 +644,12 @@ try:
             raise ValueError("invalid replacement " + str(r.get("entry")))
         if sha256_file(host_path(r["source"], "replacement source")) != r["sha256"]:
             raise ValueError("replacement digest mismatch: " + r["entry"])
+    add_apps = a.get("addApps", [])
+    for ap in add_apps:
+        if not re.fullmatch(ADD_APP_ENTRY, ap["entry"]) or not re.fullmatch(r"[0-9a-f]{64}", ap["sha256"]):
+            raise ValueError("invalid addApp " + str(ap.get("entry")))
+        if sha256_file(host_path(ap["source"], "addApp source")) != ap["sha256"]:
+            raise ValueError("addApp digest mismatch: " + ap["entry"])
     etc_files = a.get("etcFiles", [])
     for e in etc_files:
         if not re.fullmatch(ETC_ENTRY, e["entry"]) or not re.fullmatch(r"[0-9a-f]{64}", e["sha256"]):
@@ -711,8 +745,46 @@ try:
         if sha256_file(dst) != r["sha256"]:
             raise ValueError("copy digest mismatch: " + r["entry"])
         replaced.append({"entry": r["entry"], "before": before, "after": r["sha256"]})
-    etc_installed = []
+    added_apps = []
     fs_config_path = os.path.join(tree, "META/filesystem_config.txt")
+    apkcerts_path = os.path.join(tree, "META/apkcerts.txt")
+    for ap in add_apps:
+        dst = os.path.join(tree, ap["entry"])
+        if os.path.lexists(dst):
+            raise ValueError("addApp entry already exists (use replacements): " + ap["entry"])
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        os.chmod(os.path.dirname(dst), 0o755)
+        shutil.copyfile(ap["source"], dst)
+        os.chmod(dst, 0o644)
+        if sha256_file(dst) != ap["sha256"]:
+            raise ValueError("addApp copy digest mismatch: " + ap["entry"])
+        head, tail = ap["entry"].split("/", 1)
+        fs_file = head.lower() + "/" + tail
+        fs_dir = os.path.dirname(fs_file)
+        if os.path.isfile(fs_config_path):
+            content = open(fs_config_path, encoding="utf-8").read()
+            lines = content.splitlines()
+            existing = {l.split(" ", 1)[0] for l in lines}
+            appended = False
+            for fs_p, mode in ((fs_dir, "755"), (fs_file, "644")):
+                if fs_p not in existing:
+                    if content and not content.endswith("\n"):
+                        content += "\n"
+                    content += "%s 0 0 %s capabilities=0x0\n" % (fs_p, mode)
+                    existing.add(fs_p)
+                    appended = True
+            if appended:
+                open(fs_config_path, "w", encoding="utf-8").write(content)
+        apk_name = os.path.basename(ap["entry"])
+        if os.path.isfile(apkcerts_path):
+            cert_content = open(apkcerts_path, encoding="utf-8").read()
+            if not any(('name="%s"' % apk_name) in l for l in cert_content.splitlines()):
+                if cert_content and not cert_content.endswith("\n"):
+                    cert_content += "\n"
+                cert_content += 'name="%s" certificate="PRESIGNED" private_key="" partition="system"\n' % apk_name
+                open(apkcerts_path, "w", encoding="utf-8").write(cert_content)
+        added_apps.append({"entry": ap["entry"], "after": ap["sha256"]})
+    etc_installed = []
     for e in etc_files:
         dst = os.path.join(tree, e["entry"])
         os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -787,13 +859,14 @@ try:
             head, tail = rm.split("/", 1)
             removed_fs_paths.add(head.lower() + "/" + tail)
         removed_entries.append({"entry": rm, "existed": existed, "before": before})
-    if os.path.isdir(audiofx_root):
-        for dirpath, _, _ in os.walk(audiofx_root, topdown=False):
-            if not os.listdir(dirpath):
-                os.rmdir(dirpath)
-                rel_dir = os.path.relpath(dirpath, tree).replace(os.sep, "/")
-                head, tail = rel_dir.split("/", 1)
-                removed_fs_paths.add(head.lower() + "/" + tail)
+    for clean_root in (audiofx_root, os.path.join(tree, "SYSTEM/priv-app/DocumentsUI/oat")):
+        if os.path.isdir(clean_root):
+            for dirpath, _, _ in os.walk(clean_root, topdown=False):
+                if not os.listdir(dirpath):
+                    os.rmdir(dirpath)
+                    rel_dir = os.path.relpath(dirpath, tree).replace(os.sep, "/")
+                    head, tail = rel_dir.split("/", 1)
+                    removed_fs_paths.add(head.lower() + "/" + tail)
     if removed_fs_paths and os.path.isfile(fs_config_path):
         lines = open(fs_config_path, encoding="utf-8").read().splitlines()
         kept = [l for l in lines if l.split(" ", 1)[0] not in removed_fs_paths]
@@ -870,7 +943,7 @@ try:
                 os.lchown(p, gad.pw_uid, gad.pw_gid)
                 if not os.path.islink(p):
                     os.chmod(p, (os.lstat(p).st_mode & 0o7777) | 0o600)
-    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "symlinks": symlinks, "imagesPreserved": images_preserved, "imagesDropped": images_dropped, "replaced": replaced, "etcInstalled": etc_installed, "overlayInstalled": overlay_installed, "frameworkReplaced": framework_replaced, "removedEntries": removed_entries, "incremental": incremental})
+    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "symlinks": symlinks, "imagesPreserved": images_preserved, "imagesDropped": images_dropped, "replaced": replaced, "addedApps": added_apps, "etcInstalled": etc_installed, "overlayInstalled": overlay_installed, "frameworkReplaced": framework_replaced, "removedEntries": removed_entries, "incremental": incremental})
 except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
@@ -1633,6 +1706,178 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
     out = {"ok": True, "checks": checks, "steps": steps, "phases": phases}
 ` + CF_QA_TAIL;
 
+/**
+ * cuttlefish-rc148-4bug-qa (as gad, cvd groups; AWAI-4683 / AWAI-4593): disposable Cuttlefish E2E verification of
+ * all 4 client bugs on the exact RC 148 APKs extracted by image-apk-inventory:
+ *   Bug #1: offline Itonami v1005 + Murakumo v1001 + Home v26 (LOCAL_INFERENCE, readiness provider, confirm deny/back/approve, optional qwen3-0.6b-q8_0 lazy-load turn).
+ *   Bug #2: Murakumo "Murakumo Net で取得" opens network.awai.murakumo.net/.MainActivity (zero ActivityNotFoundException) + StatFs 2x guard / optional admit check.
+ *   Bug #3: AwaiHome v26 Option B setup (no 9-step repeat) + LineageSetupWizard minimal state.
+ *   Bug #4: HostActivity.openAccountLink -> Burauza (172f159f...), live https://auth.awai.network/sign-in, KagitabaCredentialProviderService enabled/primary in CredentialManager.
+ */
+export const CUTTLEFISH_RC148_4BUG_QA_STEP = CF_QA_HEAD + String.raw`    PKG = {
+        "murakumo": "network.awai.murakumo",
+        "murakumoNet": "network.awai.murakumo.net",
+        "itonami": "network.itonami.app",
+        "home": "network.awai.home",
+        "kagitaba": "network.awai.kagitaba",
+        "burauza": "network.awai.burauza",
+    }
+    MODULE = {
+        "murakumo": "AwaiStandardMurakumo",
+        "murakumoNet": "AwaiStandardMurakumoNet",
+        "itonami": "AwaiStandardItonami",
+        "home": "AwaiHome",
+        "kagitaba": "AwaiStandardKagitaba",
+        "burauza": "AwaiStandardBurauza",
+    }
+    apks = host_path(a["apks"], "apks")
+    files = {}
+    for role, mod in MODULE.items():
+        f = os.path.join(apks, mod + ".apk")
+        if sha256_file(f) != a["apkSha256"][role]:
+            raise ValueError("%s.apk does not match its pinned SHA-256" % mod)
+        files[role] = f
+    def install(f):
+        rc, text = adb("install", "-r", f, timeout=600)
+        return {"rc": rc, "out": text.strip()[-200:]}
+    def grant_lines(pkg):
+        return [l.strip() for l in sh("dumpsys package " + pkg).splitlines() if "LOCAL_INFERENCE" in l][:4]
+    def top():
+        return sh("dumpsys activity activities | grep -E 'topResumedActivity' | head -2").strip()[:300]
+    checks["install"] = {role: install(files[role]) for role in ("murakumo", "murakumoNet", "itonami", "home", "kagitaba", "burauza")}
+    checks["versions"] = {role: sh("dumpsys package %s | grep -E 'versionCode=' | head -1" % pkg).strip()[:200] for role, pkg in PKG.items()}
+    checks["internetRequested"] = {role: "android.permission.INTERNET" in sh("dumpsys package %s | grep -A40 'requested permissions:'" % pkg)
+                                   for role, pkg in PKG.items()}
+    checks["itonamiInferenceGrant"] = grant_lines(PKG["itonami"])
+    checks["murakumoNetInferenceGrant"] = grant_lines(PKG["murakumoNet"])
+    checks["homeRole"] = sh("cmd role add-role-holder --user 0 android.app.role.HOME network.awai.home").strip()[:200]
+    checks["browserRole"] = sh("cmd role add-role-holder --user 0 android.app.role.BROWSER network.awai.burauza").strip()[:200]
+    checks["setCredEnabled"] = sh("settings put secure credential_service network.awai.kagitaba/.KagitabaCredentialProviderService").strip()[:200]
+    checks["setCredPrimary"] = sh("settings put secure credential_service_primary network.awai.kagitaba/.KagitabaCredentialProviderService").strip()[:200]
+    checks["credEnabled"] = sh("settings get secure credential_service").strip()[:200]
+    checks["credPrimary"] = sh("settings get secure credential_service_primary").strip()[:200]
+    checks["defaultBrowser"] = sh("cmd role get-role-holders --user 0 android.app.role.BROWSER").strip()[:200]
+    checks["credDumpsys"] = sh("dumpsys credential 2>&1 | head -n 80").strip()[:2000]
+    # Bug #3: AwaiHome v26 Option B first-run setup (must NOT show 9-step duplicate wizard)
+    sh("input keyevent KEYCODE_HOME"); time.sleep(0 if allow_any else 6)
+    ns = nodes("bug3-home-initial")
+    capture("bug3-home-initial")
+    initial_labels = labels(ns)
+    checks["bug3HomeInitialLabels"] = initial_labels
+    checks["bug3NoNineStepRepeat"] = not any("Step 1 of 9" in l or "9 ステップ" in l for l in initial_labels)
+    later_btn = find(ns, "あとで設定", "Set up later", contains=True)
+    checks["bug3OptionBLaterButton"] = later_btn is not None
+    if later_btn:
+        sh("input tap %d %d" % later_btn); time.sleep(0 if allow_any else 3)
+        ns_done = nodes("bug3-after-later")
+        finish_btn = find(ns_done, "はじめる", "完了", "ホームへ", "Done", "Finish", "Get started", contains=True)
+        checks["bug3AfterLaterLabels"] = labels(ns_done)
+        if finish_btn:
+            sh("input tap %d %d" % finish_btn); time.sleep(0 if allow_any else 4)
+    # Bug #1: Manimani IPC turn + optional qwen3-0.6b-q8_0 lazy-load probe
+    phases = []
+    def turn(tag, action):
+        sh("input keyevent KEYCODE_HOME"); time.sleep(0 if allow_any else 5)
+        ns_h = nodes(tag + "-home")
+        rec = {"phase": tag, "action": action, "homeLabels": labels(ns_h)}
+        phases.append(rec)
+        field = find(ns_h, "メッセージ", "Manimani に頼む", contains=True)
+        rec["field"] = field is not None
+        if not field:
+            capture(tag + "-home"); return rec
+        sh("input tap %d %d" % field); time.sleep(0 if allow_any else 1)
+        sh("input text hello"); time.sleep(0 if allow_any else 2)
+        send = find(nodes(tag + "-typed"), "送信", "Send")
+        rec["send"] = send is not None
+        if not send:
+            capture(tag + "-typed"); return rec
+        sh("input tap %d %d" % send)
+        dialog = None
+        for _ in range(1 if allow_any else 15):
+            time.sleep(0 if allow_any else 2)
+            ns_w = nodes(tag + "-wait")
+            if find(ns_w, "からの生成", contains=True):
+                dialog = ns_w
+                break
+        rec["confirmation"], rec["top"] = dialog is not None, top()
+        capture(tag + "-confirmation")
+        if dialog is None:
+            rec["waitLabels"] = labels(ns_w); return rec
+        rec["confirmationLabels"] = [l for l in labels(dialog) if l in ("キャンセル", "生成する") or "からの生成" in l]
+        if action == "back":
+            sh("input keyevent KEYCODE_BACK")
+        else:
+            button = find(dialog, "生成する" if action == "approve" else "キャンセル")
+            rec["button"] = button is not None
+            if button:
+                sh("input tap %d %d" % button)
+        time.sleep(0 if allow_any else 15)
+        capture(tag + "-result")
+        ns_r = nodes(tag + "-result")
+        rec["resultLabels"], rec["resultTop"] = labels(ns_r), top()
+        rec["confirmationClosed"] = not find(ns_r, "からの生成", contains=True)
+        return rec
+    turn("bug1-deny", "deny")
+    turn("bug1-back", "back")
+    turn("bug1-approve", "approve")
+    checks["bug1ReadinessProvider"] = sh("content call --uri content://network.itonami.app.manimani.readiness --method manimani-readiness-v1 2>&1").strip()[:400]
+    checks["bug1MurakumoEngineProvider"] = sh("content call --uri content://network.awai.murakumo.engine --method status 2>&1").strip()[:400]
+    if a.get("modelGguf"):
+        gguf = host_path(a["modelGguf"], "modelGguf")
+        checks["modelPushRc"] = adb("push", gguf, "/data/local/tmp/qwen3-0.6b-q8_0.gguf", timeout=600)[0]
+        checks["modelPushBytes"] = sh("ls -l /data/local/tmp/qwen3-0.6b-q8_0.gguf").strip()[:200]
+    # Bug #2: Murakumo app -> Murakumo Net handoff + StatFs guard check
+    sh("am start -W -n network.awai.murakumo/.MainActivity 2>&1")
+    time.sleep(0 if allow_any else 6)
+    ns_mk = nodes("bug2-murakumo")
+    capture("bug2-murakumo")
+    checks["bug2MurakumoLabels"] = labels(ns_mk)
+    get_btn = find(ns_mk, "Murakumo Net で取得", "取得", contains=True)
+    checks["bug2GetButtonFound"] = get_btn is not None
+    if get_btn:
+        sh("input tap %d %d" % get_btn); time.sleep(0 if allow_any else 6)
+        capture("bug2-after-get")
+        checks["bug2AfterGetTop"] = top()
+        checks["bug2AfterGetLabels"] = labels(nodes("bug2-after-get"))
+    checks["bug2DirectLaunchNet"] = sh("am start -W -n network.awai.murakumo.net/.MainActivity 2>&1").strip()[:400]
+    time.sleep(0 if allow_any else 5)
+    capture("bug2-murakumo-net")
+    checks["bug2MurakumoNetTop"] = top()
+    checks["bug2MurakumoNetLabels"] = labels(nodes("bug2-murakumo-net"))
+    checks["bug2DataFreeDf"] = sh("df -k /data").strip()[:300]
+    # Bug #4: Burauza HTTPS resolution + live https://auth.awai.network/sign-in + Kagitaba provider check
+    checks["bug4ResolveLink"] = sh("cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'https://awai.network/link/#rc148qa'").strip()[:300]
+    checks["bug4ResolveAuth"] = sh("cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'https://auth.awai.network/sign-in'").strip()[:300]
+    checks["bug4LaunchBurauza"] = sh("am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'https://auth.awai.network/sign-in' network.awai.burauza 2>&1").strip()[:400]
+    time.sleep(0 if allow_any else 10)
+    capture("bug4-burauza-auth")
+    checks["bug4BurauzaTop"] = top()
+    checks["bug4BurauzaLabels"] = labels(nodes("bug4-burauza-auth"))
+    checks["bug4KagitabaService"] = sh("cmd package query-services --brief -a android.service.credentials.CredentialProviderService 2>&1").strip()[:400]
+    # Negative security check as shell (uid 2000)
+    adb("unroot", timeout=60); time.sleep(0 if allow_any else 5); boot_wait(120)
+    checks["shellUid"] = sh("id -u").strip()[:40]
+    checks["shellStartsConfirmation"] = sh("am start -W -n network.awai.murakumo/.InferenceRequestActivity 2>&1").strip()[:400]
+    checks["shellCallsProvider"] = sh("content call --uri content://network.awai.murakumo.engine --method status 2>&1").strip()[:400]
+    log = sh("logcat -d -v brief 2>&1 | grep -iE 'murakumo|itonami|manimani|awai.home|burauza|kagitaba|CredentialManager|allowedOriginRules|FATAL EXCEPTION|ActivityNotFoundException' | tail -400", timeout=120)
+    open(os.path.join(ev, "logcat-rc148-4bug.txt"), "w").write(log)
+    checks["burauzaCrashDetected"] = "allowedOriginRules" in log or "Process: network.awai.burauza" in log and "FATAL EXCEPTION" in log
+    checks["verdicts"] = {
+        "bug1ItonamiOffline": checks["internetRequested"].get("itonami") is False and checks["internetRequested"].get("murakumo") is False,
+        "bug1LocalInferenceGranted": any("granted=true" in l for l in checks["itonamiInferenceGrant"]) and any("granted=true" in l for l in checks["murakumoNetInferenceGrant"]),
+        "bug1HomeTurnOffered": any(r.get("field") for r in phases),
+        "bug1SameSignerConfirmation": all(r.get("confirmation") for r in phases),
+        "bug1ShellRefused": checks["shellUid"] == "2000" and all(re.search(r"Permission Denial|SecurityException", checks[k]) is not None for k in ("shellStartsConfirmation", "shellCallsProvider")),
+        "bug2MurakumoNetLaunchable": "network.awai.murakumo.net" in checks["bug2MurakumoNetTop"] and "Error" not in checks["bug2DirectLaunchNet"],
+        "bug2GetOpenedNet": "network.awai.murakumo.net" in checks.get("bug2AfterGetTop", ""),
+        "bug3NoNineStepRepeat": checks["bug3NoNineStepRepeat"],
+        "bug4BurauzaResolves": "network.awai.burauza" in checks["bug4ResolveAuth"] and "network.awai.burauza" in checks["bug4ResolveLink"],
+        "bug4BurauzaNoCrash": not checks["burauzaCrashDetected"] and "network.awai.burauza" in checks["bug4BurauzaTop"],
+        "bug4KagitabaPrimary": "network.awai.kagitaba/.KagitabaCredentialProviderService" in checks["credPrimary"] and "network.awai.kagitaba" in checks["bug4KagitabaService"],
+    }
+    out = {"ok": True, "checks": checks, "steps": steps, "phases": phases}
+` + CF_QA_TAIL;
+
 /** rebuild-uki (as gad): lab/misc-recovery/rebuild-uki.py from the pinned tree on pinned inputs; unsigned output. */
 export const REBUILD_UKI_STEP = PRELUDE_PY + String.raw`
 try:
@@ -1718,7 +1963,7 @@ export const INSTALLER_PAYLOAD = [
 ].map((f) => `android/desktop/pc-ab-device/installer/${f}`).concat("android/desktop/pc-ab-device/awai-pc-install.py");
 
 export const BUILD_HOST_PROGRAMS = {
-  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, IMAGE_APK_INVENTORY_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
+  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_RC148_4BUG_QA_STEP, IMAGE_APK_INVENTORY_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
 };
 
 // ---------------------------------------------------------------------------------------------- the Actions
@@ -1781,11 +2026,12 @@ export const FLEET_BUILD_ACTIONS: Record<string, BuildActionSpec> = {
     ["output", "androidRoot", "androidHostOut", "targetFilesSha256", "stockDiskSha256", "protectedPc", "productEfi", "productEfiSha256", "productEfiCert", "productEfiCertSha256", "bootStateSeed", "bootStateSeedSha256"],
     ["make-tf-disk.py", "install-product-efi.py (run by hand)"]),
   "compose-rc-factory": fleetAction("compose-rc-factory", "image", "state-changing", ["gbl", "gblSha256"], ["v4", "rec", "out", "minFreeGb"], ["compose-rc-factory.sh (retired, AWAI-4377)"]),
+  "compose-fleet-factory": fleetAction("compose-fleet-factory", "image", "state-changing", ["build", "targetFiles", "targetFilesSha256", "vbmeta", "vbmetaSha256", "gbl", "gblSha256"], ["v4", "rec", "out", "minFreeGb", "keepRaw", "otatools"], ["manual RC 147+ fleet factory composition (AWAI-4683 / AWAI-4678)"]),
   "build-derived-images": fleetAction("build-derived-images", "image", "state-changing", ["base", "apks"], ["out"], ["derived-image/build-images.sh (retired, AWAI-4377)"]),
   "create-persistence-images": fleetAction("create-persistence-images", "image", "state-changing", ["sourceDir", "outDir"], ["userdataBytes", "metadataBytes", "cacheBytes", "minFreeKb"], ["persistence/create-images.sh (retired, AWAI-4377)"]),
   "gbl-build": fleetAction("gbl-build", "image", "state-changing", ["efiRev"], ["profile", "profileSha256"], ["bazel product build of the GBL (typed in a shell on gad)"], "required"),
   "ab-packaging-check": fleetAction("ab-packaging-check", "boot-check", "read-only", ["profile", "check"], ["lineageRoot", "hardwareRoot", "out", "sharedPersistHeader"], ["ab/check-*.sh (retired, AWAI-4377)"]),
-  "qemu-boot-check": fleetAction("vm-boot-test", "boot-check", "read-only", ["raw"], ["cert", "sequence", "label", "secs", "swapArtifact", "targetFiles", "targetSha256", "vbmeta", "vbmetaSha256", "scratch"], ["qemu-system-x86_64 boots of a disk copy (typed in a shell on gad)"], "optional"),
+  "qemu-boot-check": fleetAction("vm-boot-test", "boot-check", "read-only", ["raw"], ["cert", "sequence", "label", "secs", "swapArtifact", "targetFiles", "targetSha256", "vbmeta", "vbmetaSha256", "upgradeTargetFiles", "upgradeTargetSha256", "upgradeVbmeta", "upgradeVbmetaSha256", "scratch"], ["qemu-system-x86_64 boots of a disk copy (typed in a shell on gad)"], "optional"),
   "installer-vm-check": fleetAction("vm-installer-test", "boot-check", "read-only", ["installerRev"], ["iso", "overlay", "actions", "compare", "secs", "size", "vga", "ramMiB"], ["installer/tests/vm/qmp.py and cmp.py (run by hand)"]),
   "live-iso-check": fleetAction("vm-live-iso-check", "boot-check", "read-only", ["dir"], ["gpu", "secs"], ["QEMU live ISO boot (typed in a shell on gad)"]),
   "misc-recovery-vm-check": fleetAction("vm-misc-recovery-test", "boot-check", "read-only", [], ["minFreeGb"], ["lab/misc-recovery VM rehearsal (typed in a shell on gad)"]),
@@ -1842,7 +2088,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64|lineage_cf_phone_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab", doc: "lineage_cf_phone_x86_64: development Cuttlefish for the launcher QA only, with targets=\"droid hosttar\"" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
       targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
-      targets: { re: new RegExp(`^(target-files-package otatools|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${FRAMEWORK_DEFAULTS_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
+      targets: { re: new RegExp(`^(target-files-package otatools|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${FRAMEWORK_DEFAULTS_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS}|${LINEAGE_SETUPWIZARD_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
       minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
     },
     impl: {
@@ -1863,7 +2109,8 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       previousTree: host("the previous RC's extracted target-files tree on disk (preserves symlinks and boot images)", false),
       previousBootSha256: digest("previousTree IMAGES/boot.img SHA-256", false),
       tree: host("new staging tree (must not exist)"),
-      replacements: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"PRODUCT/app/X/X.apk","source":"/home/gad/...","sha256":"..."}]' },
+      replacements: { re: /^\[.{0,12000}\]$/, default: "[]", doc: 'JSON [{"entry":"PRODUCT/app/X/X.apk","source":"/home/gad/...","sha256":"..."}]' },
+      addApps: { re: /^\[.{0,12000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/product/app/AwaiStandardX/AwaiStandardX.apk","source":"/home/gad/...","sha256":"..."}]' },
       etcFiles: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/system_ext/etc/default-permissions/X.xml","source":"/home/gad/...","sha256":"..."}]' },
       overlayFiles: { re: /^\[.{0,24000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/product/overlay/AwaiWagaraIconOverlaySettings.apk","source":"/home/gad/...","sha256":"..."}]' },
       frameworkFiles: { re: /^\[.{0,12000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/framework/services.jar","source":"/home/gad/...","sha256":"..."}]' },
@@ -1875,7 +2122,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       input: (p) => ({
         previousTargetFiles: p.previousTargetFiles, previousSha256: p.previousSha256,
         previousTree: p.previousTree, previousBootSha256: p.previousBootSha256,
-        tree: p.tree, replacements: JSON.parse(p.replacements), etcFiles: JSON.parse(p.etcFiles), overlayFiles: JSON.parse(p.overlayFiles), frameworkFiles: JSON.parse(p.frameworkFiles), removeEntries: JSON.parse(p.removeEntries), incremental: p.incremental,
+        tree: p.tree, replacements: JSON.parse(p.replacements), addApps: JSON.parse(p.addApps), etcFiles: JSON.parse(p.etcFiles), overlayFiles: JSON.parse(p.overlayFiles), frameworkFiles: JSON.parse(p.frameworkFiles), removeEntries: JSON.parse(p.removeEntries), incremental: p.incremental,
       }),
     },
     replaces: ["stage1NN.py (per-RC scratch scripts on gad, RC 129-140)"],
@@ -1991,6 +2238,38 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
         flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)) }),
     },
     replaces: ["adb install / input / uiautomator typed by hand to check the Home -> Itonami -> Murakumo turn on Cuttlefish (AWAI-4249)"],
+  },
+  "cuttlefish-rc148-4bug-qa": {
+    effect: "read-only", stage: "boot-check",
+    params: {
+      hostPackage: host("Cuttlefish host package (bin/launch_cvd, bin/adb)"), images: host("development Cuttlefish images directory"),
+      evidence: host("new directory for the screenshots, window dumps and logcat excerpt"),
+      apks: host("directory holding the 6 signed RC 148 APKs"),
+      murakumoSha256: digest("AwaiStandardMurakumo.apk SHA-256"),
+      murakumoNetSha256: digest("AwaiStandardMurakumoNet.apk SHA-256"),
+      itonamiSha256: digest("AwaiStandardItonami.apk SHA-256"),
+      homeSha256: digest("AwaiHome.apk SHA-256"),
+      kagitabaSha256: digest("AwaiStandardKagitaba.apk SHA-256"),
+      burauzaSha256: digest("AwaiStandardBurauza.apk SHA-256"),
+      modelGguf: host("optional qwen3-0.6b-q8_0.gguf path", false),
+      runTag: { re: RE.label, required: true }, timeoutSec: { re: /^\d{2,4}$/, default: "900" },
+      baseInstanceNum: { re: /^([1-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance (never 1 or active 8)" },
+      gpuMode: { re: /^(gfxstream_guest_angle|guest_swiftshader)$/, default: "gfxstream_guest_angle" },
+    },
+    impl: {
+      kind: "hosted", step: CUTTLEFISH_RC148_4BUG_QA_STEP, user: "gad-cvd", timeoutMs: 3600_000,
+      input: (p) => ({
+        hostPackage: p.hostPackage, images: p.images, evidence: p.evidence, runTag: p.runTag, timeoutSec: Number(p.timeoutSec),
+        baseInstanceNum: p.baseInstanceNum, setupRestart: false, apks: p.apks,
+        apkSha256: {
+          murakumo: p.murakumoSha256, murakumoNet: p.murakumoNetSha256, itonami: p.itonamiSha256,
+          home: p.homeSha256, kagitaba: p.kagitabaSha256, burauza: p.burauzaSha256,
+        },
+        ...(p.modelGguf ? { modelGguf: p.modelGguf } : {}),
+        flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)),
+      }),
+    },
+    replaces: ["manual Cuttlefish E2E checks for RC 148 bugs #1-#4 (AWAI-4683 / AWAI-4593)"],
   },
   "rebuild-uki": {
     effect: "state-changing", stage: "installer",

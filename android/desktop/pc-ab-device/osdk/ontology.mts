@@ -47,6 +47,7 @@ export const FLEET_OPERATION_KINDS = [
   "vm-installer-test",
   "build-derived-images",
   "compose-rc-factory",
+  "compose-fleet-factory",
   "make-tf-disk",
   "build-uefi-keys-uki",
   "build-misc-recovery",

@@ -17,6 +17,7 @@ const ANDROID = path.resolve(DESKTOP, "..");
 export const BUILDER_OPERATION_KINDS = [
   "build-derived-images",
   "compose-rc-factory",
+  "compose-fleet-factory",
   "make-tf-disk",
   "build-uefi-keys-uki",
   "build-misc-recovery",
@@ -426,6 +427,277 @@ finally:
         subprocess.run(["umount", os.path.join(esp_dir, "m")], capture_output=True)
     if esp_dir:
         shutil.rmtree(esp_dir, ignore_errors=True)
+json.dump({"ok": ok, "error": error, **info}, open(result, "w"))
+`;
+
+export const COMPOSE_FLEET_FACTORY_STEP = String.raw`
+import hashlib, json, os, re, shutil, subprocess, sys, time, zipfile
+a = json.load(open(sys.argv[1])); result = sys.argv[2]
+w = a["workdir"]
+` + SHA256_FILE_PY + VALIDATE_HOST_PATH_PY + String.raw`
+RAW_PIN = "51c577fd6a26decc1d0fd126052dba4ca719215d80438fe229a735d9111cba22"
+ESP_PIN = "b3696fbcecbfe16835c5d107a5063cfbcf137072dfc5993c73972ccf2af626d8"
+FRESH_GBL_PIN = "fa58f262cea4f52829cc1ccda1929aec2b774bcbe22fe00d963b130b90982645"
+FORBIDDEN_609D34_GBL = "224dec9bb5040191cdf4c110ef1c9688da135d32e26cbcf80774d0c9e3065b34"
+EXPECTED_GUID = "DE8E770F-775E-4D96-8ACD-E3AF4ED8DF1D"
+OTA_TOOLS_DEFAULT = "/home/gad/github/workspaces/codex/awai-3064-mainline-real-build/.agent-output/dev-ota-native-1796280975.Kq895owe/tools"
+SECTOR = 512
+
+def check_pin(expected, path, label):
+    got = sha256_file(path)
+    if got != expected:
+        raise RuntimeError("pin mismatch for %s: got %s expected %s" % (label, got, expected))
+
+def write_stream_at(target_path, sector, src_stream):
+    with open(target_path, "r+b") as dst:
+        dst.seek(sector * SECTOR)
+        while True:
+            chunk = src_stream.read(4 << 20)
+            if not chunk:
+                break
+            dst.write(chunk)
+        dst.flush()
+        os.fsync(dst.fileno())
+
+def write_file_at(target_path, sector, src_path):
+    with open(src_path, "rb") as s:
+        write_stream_at(target_path, sector, s)
+
+def write_zst_at(target_path, sector, zst_path):
+    p = subprocess.Popen(["zstd", "-q", "-dc", zst_path], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        write_stream_at(target_path, sector, p.stdout)
+    finally:
+        _, err = p.communicate()
+    if p.returncode != 0:
+        raise RuntimeError("zstd decompress failed on %s: %s" % (zst_path, err.decode("utf-8", "replace")))
+
+def readback_sha(target_path, sector, count):
+    h = hashlib.sha256()
+    left = count * SECTOR
+    with open(target_path, "rb") as f:
+        f.seek(sector * SECTOR)
+        while left:
+            chunk = f.read(min(left, 8 << 20))
+            if not chunk:
+                raise RuntimeError("short readback at sector %d" % sector)
+            h.update(chunk)
+            left -= len(chunk)
+    return h.hexdigest()
+
+def readback_bytes_sha(target_path, sector, byte_len):
+    h = hashlib.sha256()
+    left = byte_len
+    with open(target_path, "rb") as f:
+        f.seek(sector * SECTOR)
+        while left:
+            chunk = f.read(min(left, 8 << 20))
+            if not chunk:
+                raise RuntimeError("short readback at sector %d" % sector)
+            h.update(chunk)
+            left -= len(chunk)
+    return h.hexdigest()
+
+allow_any = bool(a.get("testMode"))
+t0 = time.time()
+out = a.get("out") or os.path.join(w, "out")
+esp_dir = None
+esp_loop = None
+esp_mounted = False
+ok, error, info = False, None, {}
+try:
+    build = a["build"]
+    if not re.fullmatch(r"\d{8,14}", build):
+        raise ValueError("invalid build")
+    tf = check_host_path(a["targetFiles"], "targetFiles", allow_any)
+    tf_sha = a["targetFilesSha256"]
+    vbmeta = check_host_path(a["vbmeta"], "vbmeta", allow_any)
+    vbmeta_sha = a["vbmetaSha256"]
+    gbl = check_host_path(a["gbl"], "gbl", allow_any)
+    gbl_sha = a["gblSha256"]
+    if gbl_sha == FORBIDDEN_609D34_GBL:
+        raise RuntimeError("forbidden 609d34 migration GBL refused")
+    if not allow_any and gbl_sha != FRESH_GBL_PIN:
+        raise RuntimeError("gblSha256 must be fresh-TPM db-v2 GBL")
+    v4 = check_host_path(a["v4"], "v4", allow_any)
+    rec = check_host_path(a["rec"], "rec", allow_any)
+    out = check_host_path(out, "out", allow_any)
+    otatools = check_host_path(a.get("otatools") or OTA_TOOLS_DEFAULT, "otatools", allow_any)
+    min_free_gb = int(a.get("minFreeGb", 35))
+    os.makedirs(out, exist_ok=True)
+    if (os.statvfs(out).f_bavail * os.statvfs(out).f_frsize) < (min_free_gb << 30):
+        raise RuntimeError("insufficient free space in %s: need >= %d GiB" % (out, min_free_gb))
+    name = "Awai-7735HS-%s-Factory-RC" % build
+    raw_out = os.path.join(out, name + ".raw")
+    part_out = raw_out + ".part"
+    if os.path.exists(raw_out) or os.path.islink(raw_out):
+        raise RuntimeError("output already exists: " + raw_out)
+    raw_in = os.path.join(v4, "Awai-7735HS-1796368467-Factory-V4.raw")
+    esp_in = os.path.join(v4, "product-esp.img")
+    meta_zst = os.path.join(rec, "assets-1796450117", "metadata-factory.raw.zst")
+    user_zst = os.path.join(rec, "assets-1796450117", "userdata-factory.raw.zst")
+    seed_img = os.path.join(rec, "ram-v12", "bootstate.seed")
+    check_pin(a.get("rawPin", RAW_PIN) if allow_any else RAW_PIN, raw_in, "raw_in")
+    check_pin(a.get("espPin", ESP_PIN) if allow_any else ESP_PIN, esp_in, "esp_in")
+    check_pin(tf_sha, tf, "targetFiles")
+    check_pin(vbmeta_sha, vbmeta, "vbmeta")
+    check_pin(gbl_sha, gbl, "gbl")
+    for p in (meta_zst, user_zst, seed_img):
+        if not os.path.isfile(p):
+            raise RuntimeError("missing recovery input: " + p)
+    tmp_work = os.path.join(out, ".compose-tmp-" + build)
+    shutil.rmtree(tmp_work, ignore_errors=True)
+    os.makedirs(tmp_work)
+    try:
+        super_raw = os.path.join(tmp_work, "super-" + build + ".raw")
+        super_zst = os.path.join(out, "super-" + build + ".raw.zst")
+        boot_img = os.path.join(tmp_work, "boot.img")
+        vboot_img = os.path.join(tmp_work, "vendor_boot.img")
+        with zipfile.ZipFile(tf) as z:
+            for nm, dst in (("boot", boot_img), ("vendor_boot", vboot_img)):
+                with z.open("IMAGES/%s.img" % nm) as src, open(dst, "wb") as f:
+                    shutil.copyfileobj(src, f, 4 << 20)
+        env = dict(os.environ, PATH=otatools + "/bin:" + os.environ.get("PATH", "/usr/bin:/bin"), LD_LIBRARY_PATH=otatools + "/lib64", TMPDIR=tmp_work)
+        subprocess.run(["build_super_image", tf, super_raw], env=env, check=True, capture_output=True)
+        super_raw_sha = sha256_file(super_raw)
+        subprocess.run(["zstd", "-q", "-T0", "-12", "-f", "-o", super_zst, super_raw], check=True, capture_output=True)
+        super_zst_sha = sha256_file(super_zst)
+        boot_sha = sha256_file(boot_img)
+        vboot_sha = sha256_file(vboot_img)
+        def zst_raw_sha256(zp):
+            h = hashlib.sha256()
+            p = subprocess.Popen(["zstd", "-q", "-dc", zp], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            try:
+                while True:
+                    chunk = p.stdout.read(4 << 20)
+                    if not chunk:
+                        break
+                    h.update(chunk)
+            finally:
+                _, err = p.communicate()
+            if p.returncode != 0:
+                raise RuntimeError("zstd decompress failed on %s: %s" % (zp, err.decode("utf-8", "replace")))
+            return h.hexdigest()
+        meta_raw_sha = zst_raw_sha256(meta_zst)
+        user_raw_sha = zst_raw_sha256(user_zst)
+        meta_zst_sha = sha256_file(meta_zst)
+        user_zst_sha = sha256_file(user_zst)
+        seed_sha = sha256_file(seed_img)
+        subprocess.run(["cp", "--sparse=always", raw_in, part_out], check=True, capture_output=True)
+        write_file_at(part_out, 264192, super_raw)
+        for sec in (25825280, 26087424):
+            write_file_at(part_out, sec, vboot_img)
+        for sec in (26349568, 26611712):
+            write_file_at(part_out, sec, boot_img)
+        vbmeta_len = os.path.getsize(vbmeta)
+        for sec in (26873856, 26875904):
+            write_file_at(part_out, sec, vbmeta)
+        with open(part_out, "r+b") as f:
+            f.seek(25430016 * SECTOR)
+            f.write(bytes(1048576))
+            f.flush(); os.fsync(f.fileno())
+        write_zst_at(part_out, 25563136, meta_zst)
+        write_zst_at(part_out, 26877952, user_zst)
+        write_file_at(part_out, 60432384, seed_img)
+        esp_dir = os.path.join(tmp_work, "esp-work")
+        os.makedirs(os.path.join(esp_dir, "m"))
+        esp_copy = os.path.join(esp_dir, "esp.img")
+        subprocess.run(["cp", "--sparse=always", esp_in, esp_copy], check=True, capture_output=True)
+        esp_loop = subprocess.run(["losetup", "--show", "-f", esp_copy], check=True, capture_output=True, text=True).stdout.strip()
+        subprocess.run(["mount", esp_loop, os.path.join(esp_dir, "m")], check=True, capture_output=True)
+        esp_mounted = True
+        for ef in ("BOOTX64.EFI", "AWAI-NVME-V4.EFI"):
+            dst = os.path.join(esp_dir, "m", "EFI", "BOOT", ef)
+            if not os.path.isfile(dst):
+                raise RuntimeError("missing %s in product-esp.img" % ef)
+            shutil.copyfile(gbl, dst)
+        os.sync()
+        for ef in ("BOOTX64.EFI", "AWAI-NVME-V4.EFI"):
+            check_pin(gbl_sha, os.path.join(esp_dir, "m", "EFI", "BOOT", ef), "esp/" + ef)
+        subprocess.run(["umount", os.path.join(esp_dir, "m")], check=True, capture_output=True)
+        esp_mounted = False
+        subprocess.run(["losetup", "-d", esp_loop], check=True, capture_output=True)
+        esp_loop = None
+        esp_sha = sha256_file(esp_copy)
+        write_file_at(part_out, 2048, esp_copy)
+        super_len = os.path.getsize(super_raw)
+        if readback_bytes_sha(part_out, 264192, super_len) != super_raw_sha:
+            raise RuntimeError("super readback mismatch")
+        if readback_sha(part_out, 2048, 262144) != esp_sha:
+            raise RuntimeError("esp readback mismatch")
+        for sec in (25825280, 26087424):
+            if readback_bytes_sha(part_out, sec, os.path.getsize(vboot_img)) != vboot_sha:
+                raise RuntimeError("vendor_boot readback mismatch at %d" % sec)
+        for sec in (26349568, 26611712):
+            if readback_bytes_sha(part_out, sec, os.path.getsize(boot_img)) != boot_sha:
+                raise RuntimeError("boot readback mismatch at %d" % sec)
+        for sec in (26873856, 26875904):
+            if readback_bytes_sha(part_out, sec, vbmeta_len) != vbmeta_sha:
+                raise RuntimeError("vbmeta readback mismatch at %d" % sec)
+        misc_zero_sha = readback_sha(part_out, 25430016, 2048)
+        if misc_zero_sha != "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58":
+            raise RuntimeError("misc zero readback mismatch")
+        if readback_sha(part_out, 25563136, 131072) != meta_raw_sha:
+            raise RuntimeError("metadata readback mismatch")
+        if readback_sha(part_out, 26877952, 33554432) != user_raw_sha:
+            raise RuntimeError("userdata readback mismatch")
+        if readback_sha(part_out, 60432384, 2048) != seed_sha:
+            raise RuntimeError("seed readback mismatch")
+        gpt = subprocess.run(["sgdisk", "-p", part_out], check=True, capture_output=True, text=True).stdout
+        if ("Disk identifier (GUID): " + EXPECTED_GUID) not in gpt.splitlines():
+            raise RuntimeError("unexpected GPT disk GUID")
+        os.replace(part_out, raw_out)
+        raw_bytes = os.path.getsize(raw_out)
+        raw_sha = sha256_file(raw_out)
+        open(raw_out + ".sha256", "w").write("%s  %s.raw\n" % (raw_sha, name))
+        zst_out = raw_out + ".zst"
+        subprocess.run(["zstd", "-q", "-T0", "-12", "-o", zst_out, raw_out], check=True, capture_output=True)
+        subprocess.run(["zstd", "-q", "-t", zst_out], check=True, capture_output=True)
+        zst_bytes = os.path.getsize(zst_out)
+        zst_sha = sha256_file(zst_out)
+        open(zst_out + ".sha256", "w").write("%s  %s.raw.zst\n" % (zst_sha, name))
+        if not a.get("keepRaw", False):
+            os.remove(raw_out)
+        summary = {
+            "build": build,
+            "imageName": name + ".raw.zst",
+            "diskGuid": EXPECTED_GUID,
+            "rawBytes": raw_bytes,
+            "rawSha256": raw_sha,
+            "zstBytes": zst_bytes,
+            "zstSha256": zst_sha,
+            "baseV4RawSha256": RAW_PIN,
+            "baseV4EspSha256": ESP_PIN,
+            "espSha256": esp_sha,
+            "gblSha256": gbl_sha,
+            "superZstSha256": super_zst_sha,
+            "superRawSha256": super_raw_sha,
+            "miscZeroSha256": misc_zero_sha,
+            "metadataZstSha256": meta_zst_sha,
+            "metadataRawSha256": meta_raw_sha,
+            "vendorBootSha256": vboot_sha,
+            "vendorBootBytes": os.path.getsize(vboot_img),
+            "bootSha256": boot_sha,
+            "bootBytes": os.path.getsize(boot_img),
+            "vbmetaSha256": vbmeta_sha,
+            "vbmetaBytes": vbmeta_len,
+            "userdataZstSha256": user_zst_sha,
+            "userdataRawSha256": user_raw_sha,
+            "seedSha256": seed_sha,
+            "seedBytes": os.path.getsize(seed_img),
+            "elapsedSeconds": round(time.time() - t0, 1),
+        }
+        open(os.path.join(out, "composition-summary.json"), "w").write(json.dumps(summary, indent=2) + "\n")
+        info = {"raw": raw_out if a.get("keepRaw", False) else None, "zst": zst_out, "superZst": super_zst, "composition": summary, "marker": "FLEET_FACTORY_COMPOSED"}
+        ok = True
+    finally:
+        if esp_mounted and esp_dir:
+            subprocess.run(["umount", os.path.join(esp_dir, "m")], capture_output=True)
+        if esp_loop:
+            subprocess.run(["losetup", "-d", esp_loop], capture_output=True)
+        shutil.rmtree(tmp_work, ignore_errors=True)
+except (subprocess.CalledProcessError, OSError, RuntimeError, ValueError, KeyError, zipfile.BadZipFile) as exc:
+    error = (str(exc) + " " + str(getattr(exc, "stderr", "") or ""))[-2000:]
 json.dump({"ok": ok, "error": error, **info}, open(result, "w"))
 `;
 
@@ -1761,6 +2033,7 @@ json.dump({"ok": ok, "error": error, **out_data}, open(result, "w"))
 export const BUILDER_HOST_PROGRAMS = {
   BUILD_DERIVED_IMAGES_STEP,
   COMPOSE_RC_FACTORY_STEP,
+  COMPOSE_FLEET_FACTORY_STEP,
   MAKE_TF_DISK_STEP,
   BUILD_UEFI_KEYS_UKI_STEP,
   BUILD_MISC_RECOVERY_STEP,
@@ -1902,6 +2175,32 @@ export function executeBuilder(
         summary: res.ok
           ? `RC factory composed: raw=${String(res.rawSha256 ?? "").slice(0, 12)}, zst=${String(res.zstSha256 ?? "").slice(0, 12)}`
           : `compose-rc-factory failed: ${res.error}`,
+        evidence: JSON.stringify(res),
+      };
+    }
+
+    case "compose-fleet-factory": {
+      const build = h.need(params.build, /^\d{8,14}$/, "param build");
+      const targetFiles = needSafeHostPath(h, params.targetFiles, "param targetFiles");
+      const targetFilesSha256 = h.need(params.targetFilesSha256, RE_SHA256, "param targetFilesSha256");
+      const vbmeta = needSafeHostPath(h, params.vbmeta, "param vbmeta");
+      const vbmetaSha256 = h.need(params.vbmetaSha256, RE_SHA256, "param vbmetaSha256");
+      const gbl = needSafeHostPath(h, params.gbl, "param gbl");
+      const gblSha256 = h.need(params.gblSha256, RE_SHA256, "param gblSha256");
+      const v4 = needSafeHostPath(h, params.v4 ?? COMPOSE_RC_DEFAULTS.v4, "param v4");
+      const rec = needSafeHostPath(h, params.rec ?? COMPOSE_RC_DEFAULTS.rec, "param rec");
+      const out = optSafeHostPath(h, params.out, "param out");
+      const otatools = optSafeHostPath(h, params.otatools, "param otatools");
+      const minFreeGb = Number(h.need(params.minFreeGb ?? "35", /^\d{1,3}$/, "param minFreeGb"));
+      const keepRaw = h.need(params.keepRaw ?? "false", /^(true|false)$/, "param keepRaw") === "true";
+      const res = h.runHosted(operationId, COMPOSE_FLEET_FACTORY_STEP, "root",
+        { build, targetFiles, targetFilesSha256, vbmeta, vbmetaSha256, gbl, gblSha256, v4, rec, minFreeGb, keepRaw, ...(out ? { out } : {}), ...(otatools ? { otatools } : {}) }, 4 * 3600_000);
+      const comp = (res.composition ?? {}) as { rawSha256?: string; zstSha256?: string };
+      return {
+        ok: Boolean(res.ok),
+        summary: res.ok
+          ? `fleet factory ${build} composed: raw=${String(comp.rawSha256 ?? "").slice(0, 12)}, zst=${String(comp.zstSha256 ?? "").slice(0, 12)}`
+          : `compose-fleet-factory failed: ${res.error}`,
         evidence: JSON.stringify(res),
       };
     }

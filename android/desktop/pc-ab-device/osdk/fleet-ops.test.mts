@@ -710,7 +710,7 @@ test("AWAI-4377 builders: plan, run, strict param validation and SHA-256 recordi
     return runOperation({ writer: w, runner, gate: gate([]), loadFiles: fakeLoad }, op, "AWAI-4377 test");
   };
   const WS = "/home/gad/github/workspaces/claude/test";
-  assert.equal(BUILDER_OPERATION_KINDS.length, 13);
+  assert.equal(BUILDER_OPERATION_KINDS.length, 14);
 
   // 1. build-derived-images
   const derived = await exec(
@@ -1558,4 +1558,43 @@ test("AWAI-4332 relocate-userdata: plan, validation, noFormat opt-out, and direc
   });
   assert.equal(tampered.ok, false);
   assert.match(String(tampered.error), /digest mismatch/);
+});
+
+test("AWAI-4683: vm-boot-test supports upgrade sequence and compose-fleet-factory refuses forbidden GBL", async () => {
+  const parsed = splitVmBoots("== 1-android\nBOOT_COMPLETED=yes\n== 2-upgrade\nCOMPOSED target-files x\n== 3-android\nBOOT_COMPLETED=yes\n");
+  assert.deepEqual(parsed.map((b) => [b.bootIndex, b.bootKind]), [[1, "android"], [2, "upgrade"], [3, "android"]]);
+
+  const w = writer();
+  const WS = "/home/gad/github/workspaces/claude/test";
+  const missingUpgrade = String(await main(["plan", "--issue", "AWAI-4683", "--kind", "vm-boot-test",
+    "--param", `raw=${WS}/rc.raw`, "--param", "sequence=android upgrade android",
+    "--param", `targetFiles=${WS}/tf147.zip`, "--param", `targetSha256=${SHA("1")}`,
+    "--param", `vbmeta=${WS}/v147.img`, "--param", `vbmetaSha256=${SHA("2")}`], { writer: w }));
+  const rMissing = await runOperation({ writer: w, runner: () => assert.fail("must not run"), gate: gate([]) }, missingUpgrade, "AWAI-4683 test");
+  assert.equal(rMissing.state, "failed");
+
+  const op = String(await main(["plan", "--issue", "AWAI-4683", "--kind", "compose-fleet-factory",
+    "--param", "build=1796450148",
+    "--param", `targetFiles=${WS}/tf148.zip`, "--param", `targetFilesSha256=${SHA("1")}`,
+    "--param", `vbmeta=${WS}/v148.img`, "--param", `vbmetaSha256=${SHA("2")}`,
+    "--param", `gbl=${WS}/gbl.efi`, "--param", `gblSha256=${SHA("a")}`], { writer: w }));
+  const rOk = await runOperation({
+    writer: w, gate: gate([]),
+    runner: (_prog, input) => {
+      assert.equal(input.program, BUILDER_HOST_PROGRAMS.COMPOSE_FLEET_FACTORY_STEP);
+      assert.equal(input.user, "root");
+      return { ok: true, composition: { rawSha256: SHA("3"), zstSha256: SHA("4") } };
+    },
+  }, op, "AWAI-4683 test");
+  assert.equal(rOk.state, "done");
+  assert.match(rOk.summary, /fleet factory 1796450148 composed/);
+
+  const badGbl = runPyStep(BUILDER_HOST_PROGRAMS.COMPOSE_FLEET_FACTORY_STEP, {
+    build: "1796450148", targetFiles: `${WS}/tf.zip`, targetFilesSha256: SHA("1"),
+    vbmeta: `${WS}/v.img`, vbmetaSha256: SHA("2"), gbl: `${WS}/bad.efi`,
+    gblSha256: "224dec9bb5040191cdf4c110ef1c9688da135d32e26cbcf80774d0c9e3065b34",
+    v4: `${WS}/v4`, rec: `${WS}/rec`, out: `${WS}/out`,
+  });
+  assert.equal(badGbl.ok, false);
+  assert.match(String(badGbl.error), /forbidden 609d34/);
 });
