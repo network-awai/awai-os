@@ -529,6 +529,12 @@
       "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
     },
     {
+      "path": "android/desktop/pc-ab-device/test_brand_overlay.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
       "path": "android/desktop/pc-ab-device/test_home_apps.py",
       "disposition": "test",
       "before": "not-an-operation",
