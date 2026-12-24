@@ -51,6 +51,7 @@ import {
   type PrRef,
 } from "./awai-pr-ci.mts";
 import { JOB_MEMORY_MIB, MIN_JOB_MEMORY_MIB, type CiRequest, type QueueGate } from "./awai-repo-ci-gad.mts";
+import { compareArgs, notNeededText, parseChanged, pathsErrors, splitByPaths } from "./awai-repo-ci-paths.mts";
 import { newerHead, parseUse, settledReceipt, useCommand, useTrap, type StepUse } from "./awai-repo-ci-settled.mts";
 import { fetchOnGad, gadSource, placesOf, sendCommit, unpackCommand } from "./awai-repo-ci-source.mts";
 import { evaluateCiExecutionPlane } from "./pipeline-functions.mts";
@@ -79,6 +80,8 @@ export function debugKeyCommand(image: string): string {
 
 const MAX_ARTIFACTS = 5, MAX_ARTIFACT_BYTES = 200 * 1024 * 1024;
 export const REPO_CI_LEDGER = "/home/gad/.local/state/itonami-vm/awai-repo-ci-ledger.jsonl" as const;
+/** One line per job that a pull request did not need. Not in REPO_CI_LEDGER: that one holds runs. */
+export const REPO_CI_NOT_NEEDED = "/home/gad/.local/state/itonami-vm/awai-repo-ci-not-needed.jsonl" as const;
 export const MAX_STEPS = 40;
 export const DEFAULT_STEP_TIMEOUT_SEC = 900;
 
@@ -113,6 +116,8 @@ export interface RepoCiJob {
   steps: RepoCiStep[];
   /** Files to keep when every step passed, relative to the repository root. */
   artifacts?: string[];
+  /** What it depends on (awai-repo-ci-paths.mts). A pull request that changes none of it does not run the job. Missing: it always runs. */
+  paths?: string[];
   /** The memory limit of its containers, 1024..6144 (the default). A job that needs less gets its turn when memory is short. */
   memoryMiB?: number;
 }
@@ -157,6 +162,7 @@ export function validateRepoCiSpec(raw: unknown): { ok: true; spec: RepoCiSpec }
     if (j?.memoryMiB !== undefined && (!Number.isInteger(j.memoryMiB) || j.memoryMiB < MIN_JOB_MEMORY_MIB || j.memoryMiB > JOB_MEMORY_MIB)) {
       errors.push(`job ${j?.id}: memoryMiB must be ${MIN_JOB_MEMORY_MIB}..${JOB_MEMORY_MIB}`);
     }
+    errors.push(...pathsErrors(j?.paths).map((e) => `job ${j?.id}: ${e}`));
     if (!Array.isArray(j?.steps) || j.steps.length === 0) errors.push(`job ${j?.id}: steps must be non-empty`);
     const stepIds = new Set<string>();
     for (const st of j?.steps ?? []) {
@@ -549,10 +555,11 @@ async function takeLease(request: CiRequest, waitMs: number): Promise<{ lease: L
   }
 }
 
-/** Every job of a run in a process of its own, side by side; each waits for its own slot. */
-function publishStatus(target: Target, receipt: RepoCiReceipt): boolean {
-  return sh("gh", ["api", "-X", "POST", `repos/${target.ref.slug}/statuses/${target.sha}`, "-f", `state=${receipt.state}`, "-f", `context=${receipt.context}`, "-f", `description=${repoCiStatusDescription(receipt)}`], { timeoutMs: 30_000 }).status === 0;
+function postStatus(target: Target, state: string, context: string, description: string): boolean {
+  return sh("gh", ["api", "-X", "POST", `repos/${target.ref.slug}/statuses/${target.sha}`, "-f", `state=${state}`, "-f", `context=${context}`, "-f", `description=${description}`], { timeoutMs: 30_000 }).status === 0;
 }
+
+const publishStatus = (target: Target, receipt: RepoCiReceipt): boolean => postStatus(target, receipt.state, receipt.context, repoCiStatusDescription(receipt));
 
 /** Asked when the turn comes: a newer head of the pull request, or a success of the same job of the same commit while this run waited. */
 function whyNeedless(target: Target, job: RepoCiJob, requestedAtMs: number): { result: Record<string, unknown>; receipt?: RepoCiReceipt } | null {
@@ -568,6 +575,7 @@ function whyNeedless(target: Target, job: RepoCiJob, requestedAtMs: number): { r
   return { receipt, result: { state: "success", steps: `${receipt.stepsPassed}/${receipt.stepsTotal}`, failedStep: null, failedTail: null, error: null, receiptDigest: receipt.receiptDigest, reused: `another run finished this job of this commit at ${receipt.recordedAt}`, ...(receipt.artifacts?.length ? { artifacts: receipt.artifacts } : {}), readbackVerified: true } };
 }
 
+/** Every job of a run in a process of its own, side by side; each waits for its own slot. */
 async function runJobsSideBySide(target: Target, jobs: RepoCiJob[], opts: RunOptions) {
   const outcomes = await Promise.all(jobs.map((job) => new Promise<Record<string, any>>((ok) => {
     const args = ["--no-warnings", fileURLToPath(import.meta.url), "run", "--repo", target.ref.slug, "--sha", target.sha, "--job", job.id, "--execute", "--wait-min", String((opts.waitMs ?? DEFAULT_WAIT_MS) / 60_000)];
@@ -662,6 +670,39 @@ export async function runRepoCi(target: Target, opts: RunOptions): Promise<Recor
   if (!v.ok) return { ok: false, phase: "VALIDATE_ONLY", code: "INVALID_AWAI_CI_SPEC", errors: v.errors };
   const jobs = v.spec.jobs.filter((j) => !opts.onlyJob || j.id === opts.onlyJob);
   if (jobs.length === 0) return { ok: false, phase: "VALIDATE_ONLY", code: "NO_SUCH_JOB", job: opts.onlyJob };
+  // a job asked for by name always runs
+  const { needed, notNeeded } = opts.onlyJob ? { needed: jobs, notNeeded: [] } : splitByPaths(jobs, changedFiles(target, jobs));
+  if (notNeeded.length === 0) return runNeededJobs(target, v.spec, needed, opts);
+  const skipped = opts.execute ? sayNotNeeded(target, notNeeded, opts.publish) : notNeeded.map((j) => ({ job: j.id, state: "not-needed", reason: notNeededText(j.paths!) }));
+  const rest = needed.length ? await runNeededJobs(target, v.spec, needed, opts) : { ok: true, phase: opts.execute ? "VALIDATE_AND_EXECUTE" : "VALIDATE_ONLY", repo: target.ref.slug, sha: target.sha };
+  return { ...rest, ok: rest.ok === true && (!opts.execute || !opts.publish || skipped.every((s) => "published" in s && s.published)), notNeeded: skipped };
+}
+
+/** The files a pull request changes against the default branch, or null when that is not known completely. */
+function changedFiles(target: Target, jobs: RepoCiJob[]): string[] | null {
+  if (target.prNumber === null || !jobs.some((j) => j.paths)) return null;
+  const base = sh("gh", ["api", `repos/${target.ref.slug}`, "-q", ".default_branch"], { timeoutMs: 30_000 });
+  if (base.status !== 0) return null;
+  const r = sh("gh", compareArgs(target.ref.slug, base.stdout.toString("utf8").trim(), target.sha), { timeoutMs: 60_000 });
+  return r.status === 0 ? parseChanged(r.stdout.toString("utf8")) : null;
+}
+
+/** Records on gad that these jobs were not needed, reads the record back, and says so in their checks. */
+function sayNotNeeded(target: Target, jobs: RepoCiJob[], publish: boolean) {
+  const lines = jobs.map((j) => {
+    const base = { schema: "awai-repo-ci-not-needed.v1", repo: target.ref.slug, sha: target.sha, prNumber: target.prNumber, context: `awai-vm/${j.id}`, paths: j.paths!, recordedAt: new Date().toISOString() };
+    return { ...base, receiptDigest: sha256(stableStringify(base)) };
+  });
+  const kept = gad(`mkdir -p "$(dirname ${q(REPO_CI_NOT_NEEDED)})" && cat >> ${q(REPO_CI_NOT_NEEDED)} && grep -cE ${q(lines.map((l) => l.receiptDigest).join("|"))} ${q(REPO_CI_NOT_NEEDED)}`, Buffer.from(lines.map((l) => `${JSON.stringify(l)}\n`).join("")), 30_000);
+  const recorded = kept.status === 0 && Number(kept.stdout.toString("utf8").trim()) >= lines.length;
+  return lines.map((l) => {
+    const reason = notNeededText(l.paths);
+    const published = publish && recorded && postStatus(target, "success", l.context, reason);
+    return { job: l.context.slice("awai-vm/".length), state: "not-needed", reason, receiptDigest: l.receiptDigest, recorded, published };
+  });
+}
+
+async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[], opts: RunOptions): Promise<Record<string, unknown>> {
   if (opts.execute && jobs.length > 1) return runJobsSideBySide(target, jobs, opts);
   const probe = probeGad();
   const base = evaluateAdmission(target.ref, probe, GAD_HOST.hostId, gadDeviceDecision(probe));
@@ -673,8 +714,8 @@ export async function runRepoCi(target: Target, opts: RunOptions): Promise<Recor
   // what no turn can change is refused at once, without a ticket
   if (base.gates.some((g) => !g.passed && !/^g[345]-/.test(g.id))) return refusal([]);
 
-  const imageOk = gad(`docker image inspect ${q(v.spec.image)} >/dev/null 2>&1`, undefined, 30_000).status === 0;
-  if (!imageOk) return { ok: false, phase: "VALIDATE_AND_EXECUTE", code: "IMAGE_NOT_PROVISIONED", image: v.spec.image };
+  const imageOk = gad(`docker image inspect ${q(spec.image)} >/dev/null 2>&1`, undefined, 30_000).status === 0;
+  if (!imageOk) return { ok: false, phase: "VALIDATE_AND_EXECUTE", code: "IMAGE_NOT_PROVISIONED", image: spec.image };
 
   const isPublic = (sh("gh", ["api", `repos/${target.ref.slug}`, "-q", ".private"], { timeoutMs: 30_000 }).stdout.toString("utf8").trim()) === "false";
   const results: Array<Record<string, unknown>> = [];
@@ -744,8 +785,8 @@ export async function runRepoCi(target: Target, opts: RunOptions): Promise<Recor
         }
         if (up.status !== 0) throw new Error(`stage to gad failed: ${String(up.stderr ?? "").trim().slice(-400)}`);
       }
-      if (isAndroidImage(v.spec.image)) {
-        const key = gad(debugKeyCommand(v.spec.image), undefined, 120_000);
+      if (isAndroidImage(spec.image)) {
+        const key = gad(debugKeyCommand(spec.image), undefined, 120_000);
         if (key.status !== 0) throw new Error(`no debug key on gad: ${key.stderr.trim().slice(-200)}`);
       }
       const phases: Array<{ id: string; phase: "install" | "step"; run: string; workdir: string; network: "none" | "bridge"; env?: Record<string, string>; timeoutSec: number; parallel?: boolean }> = [
@@ -755,7 +796,7 @@ export async function runRepoCi(target: Target, opts: RunOptions): Promise<Recor
       const commandOf = (p: (typeof phases)[number], memoryMiB: number | undefined) => {
         // the number keeps names apart that are the same after the cut
         const name = `${runId}-${phases.indexOf(p)}-${p.id}`.slice(0, 63);
-        const argv = buildRepoCiDockerArgs({ name, workDir, image: v.spec.image, workdir: p.workdir, network: p.network, env: p.env, command: useTrap(p.id) + p.run, slot: lease.slot, oldLabel: lease.oldLabel, memoryMiB });
+        const argv = buildRepoCiDockerArgs({ name, workDir, image: spec.image, workdir: p.workdir, network: p.network, env: p.env, command: useTrap(p.id) + p.run, slot: lease.slot, oldLabel: lease.oldLabel, memoryMiB });
         return phaseCommand(argv, name, `${workDir}/.awai-ci/${p.id}.log`, p.timeoutSec);
       };
       for (const group of phaseGroups(phases)) {
@@ -948,14 +989,19 @@ export async function watchOnce(repos: string[], opts: { execute: boolean; waitM
       if (!spec.ok) continue;
       const statuses = commitStatuses(repo, t.sha);
       if (statuses === null) continue;
-      const owed = pendingRepoCiJobs(tierJobIds(spec.spec.jobs, t.prNumber === null ? "default-branch" : "pr"), statuses, Date.now());
+      const [org, name] = repo.split("/");
+      const target: Target = { ref: { org: org ?? "", repo: name ?? "", slug: repo, number: t.prNumber ?? 0 }, sha: t.sha, prNumber: t.prNumber };
+      let owed = pendingRepoCiJobs(tierJobIds(spec.spec.jobs, t.prNumber === null ? "default-branch" : "pr"), statuses, Date.now());
+      if (owed.length === 0) continue;
+      const owedJobs = spec.spec.jobs.filter((j) => owed.includes(j.id));
+      const { notNeeded } = splitByPaths(owedJobs, changedFiles(target, owedJobs));
+      owed = owed.filter((id) => !notNeeded.some((j) => j.id === id));
+      if (notNeeded.length) for (const s of opts.execute ? sayNotNeeded(target, notNeeded, true) : notNeeded.map((j) => ({ job: j.id, state: "not-needed" }))) out.push({ repo, sha: t.sha, prNumber: t.prNumber, ...s });
       if (owed.length === 0) continue;
       if (!opts.execute) {
         out.push({ repo, sha: t.sha, prNumber: t.prNumber, owed, phase: "VALIDATE_ONLY" });
         continue;
       }
-      const [org, name] = repo.split("/");
-      const target: Target = { ref: { org: org ?? "", repo: name ?? "", slug: repo, number: t.prNumber ?? 0 }, sha: t.sha, prNumber: t.prNumber };
       for (const job of owed) {
         sh("gh", ["api", "-X", "POST", `repos/${repo}/statuses/${t.sha}`, "-f", "state=pending", "-f", `context=awai-vm/${job}`, "-f", "description=queued on host:gad (awai-repo-ci watch)"], { timeoutMs: 30_000 });
         const r = await runRepoCi(target, { execute: true, publish: true, onlyJob: job, waitMs: opts.waitMs ?? 20 * 60_000 });

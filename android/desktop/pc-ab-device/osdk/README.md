@@ -548,6 +548,13 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   slow suites run once per merge instead of on every PR. `run --job ID` runs
   any job explicitly. Every tier runs on gad, and owner-gates
   `evaluatePqCiTestVectors` (ci-tiering) accepts that plane.
+- **Jobs a pull request does not need (AWAI-4687).** A job may name in `paths` what it depends on: a folder (`src/`), a file,
+  or names in one folder (`ontology/lib/kansei-*`). `run --pr` compares them with the files that differ from the default
+  branch. A job with no changed file under its paths takes no ticket. Its check is green and reads `not needed: no changed
+  file under …`, and `~/.local/state/itonami-vm/awai-repo-ci-not-needed.jsonl` on gad keeps one line for it. Every job runs
+  when `.awai/`, a lock file or a build file in the root changes, when GitHub does not list the change completely (300
+  files or more, or a refusal), and on the default branch. A job without `paths` always runs, and so does one asked for with
+  `--job`. Leave a path in when it is not clear that the job is independent of it.
 - **CI images and kept files (AWAI-3834).** `awai-ci-android` builds debug APKs. It holds the Android SDK, the NDK,
   JDK 21 and Rust, and no signing key. A job may name `artifacts`: when every step passed, `gad` keeps each file under
   `/home/gad/awai-ci-artifacts/<sha256>/`, reads it back, and the receipt and the commit status carry its SHA-256.
