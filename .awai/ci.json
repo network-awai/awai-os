@@ -1,6 +1,6 @@
 {
   "schema": "awai-repo-ci.v1",
-  "image": "awai-ci-node24:20261216",
+  "image": "awai-ci-android:20261224",
   "jobs": [
     {
       "id": "osdk-cicscd-toc",
@@ -120,6 +120,40 @@
           "run": "node pipeline-ops.mts run-all --state /tmp/ci-pipeline-state.json --skip-remote --json > /tmp/run-all.json",
           "workdir": "android/desktop/pc-ab-device/osdk"
         }
+      ]
+    },
+    {
+      "id": "apk",
+      "tier": "main",
+      "install": [
+        "npm ci --prefix apps/payment-drafts --no-audit --no-fund",
+        "npm --prefix apps/payment-drafts run build:android",
+        "npm ci --prefix apps/securities-drafts --no-audit --no-fund",
+        "npm --prefix apps/securities-drafts run build:android"
+      ],
+      "steps": [
+        {
+          "id": "payment-drafts",
+          "run": "npm --prefix apps/payment-drafts run build:android && mkdir -p release-apk && cp apps/payment-drafts/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk release-apk/paymentdrafts-unsigned.apk",
+          "timeoutSec": 1800
+        },
+        {
+          "id": "payment-drafts-abis",
+          "run": "\"$ANDROID_HOME\"/build-tools/36.0.0/aapt2 dump badging release-apk/paymentdrafts-unsigned.apk > /tmp/badging && head -n 3 /tmp/badging && grep native-code /tmp/badging && grep -q \"^package: name='network.itonami.paymentdrafts' versionCode='2000' versionName='0.2.0'\" /tmp/badging && grep -q \"^native-code: 'arm64-v8a' 'x86_64'$\" /tmp/badging"
+        },
+        {
+          "id": "securities-drafts",
+          "run": "npm --prefix apps/securities-drafts run build:android && mkdir -p release-apk && cp apps/securities-drafts/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk release-apk/securitiesdrafts-unsigned.apk",
+          "timeoutSec": 1800
+        },
+        {
+          "id": "securities-drafts-abis",
+          "run": "\"$ANDROID_HOME\"/build-tools/36.0.0/aapt2 dump badging release-apk/securitiesdrafts-unsigned.apk > /tmp/badging && head -n 3 /tmp/badging && grep native-code /tmp/badging && grep -q \"^package: name='network.itonami.securitiesdrafts' versionCode='2000' versionName='0.2.0'\" /tmp/badging && grep -q \"^native-code: 'arm64-v8a' 'x86_64'$\" /tmp/badging"
+        }
+      ],
+      "artifacts": [
+        "release-apk/paymentdrafts-unsigned.apk",
+        "release-apk/securitiesdrafts-unsigned.apk"
       ]
     }
   ]
