@@ -28,7 +28,7 @@ public final class LatestPointer {
     public static final int MAX_RAW_CHARS = 12288;
     public static final long MAX_LIFETIME_SECONDS = 31L * 24 * 60 * 60;
     public static final long CLOCK_SKEW_SECONDS = 300;
-    public static final int MAX_CATALOG_BYTES = 131072;
+    public static final int MAX_CATALOG_BYTES = OnlinePins.MAX_CATALOG_BYTES;
     public static final int MAX_APPS = OnlinePins.MAX_APPS;
 
     /** Background feed selected by the installed app identity, outside the signed input. */

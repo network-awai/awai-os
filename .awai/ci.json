@@ -63,6 +63,11 @@
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci kiken-saito-delta"
         },
         {
+          "id": "store-limits",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci store-limits"
+        },
+        {
           "id": "kiken-saito-device-preflight",
           "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci kiken-saito-device-preflight"

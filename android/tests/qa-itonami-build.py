@@ -135,7 +135,7 @@ class QaStoreBuild(unittest.TestCase):
                              ['assets/packages/itonami.apk'])
             self.assertEqual(apk.read('assets/packages/itonami.apk'), self.input.read_bytes())
             self.assertEqual(json.loads(apk.read('assets/catalog.json'))['apps'][0]['versionCode'], self.version)
-            self.assertEqual(apk.read('assets/online-pins.json'), b'null')
+            self.assertEqual(apk.read('assets/online-pins.json'), build.OFFLINE_PINS.encode())
 
     def test_v1000(self):
         self.assert_qa_build()
