@@ -16,6 +16,9 @@
 //     Staging the tarball on gad may take as long as its size needs at 256 KiB/s (at least 300 s);
 //     AWAI_REPO_CI_STAGE_TIMEOUT_SEC=<60..14400> sets it instead.
 //     Before admission a sweep on gad removes the folders of runs that died (awai-repo-ci-gad.mts).
+//     The run then waits for its turn (--wait-min 0..600, default 120): the oldest request goes first, and while it waits it
+//     says on stderr which gate it waits for. The jobs of a repository run side by side, each with a ticket of its own.
+//   node awai-repo-ci.mts queue       (who runs, who waits, and the gates a new job would meet)
 //   node awai-repo-ci.mts sweep       (the same sweep alone)
 //   node awai-repo-ci.mts image-build --image awai-ci-clj24:YYYYMMDD   (builds ./ci-images/<name>.Containerfile on gad)
 //   node awai-repo-ci.mts watch --repos-file <{repos:[]}> [--execute] [--once] [--interval 300]
@@ -26,7 +29,7 @@
 import { closeSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -44,8 +47,10 @@ import {
   sh,
   sha256,
   stableStringify,
+  type AdmissionResult,
   type PrRef,
 } from "./awai-pr-ci.mts";
+import { JOB_MEMORY_MIB, MIN_JOB_MEMORY_MIB, type CiRequest, type QueueGate } from "./awai-repo-ci-gad.mts";
 import { evaluateCiExecutionPlane } from "./pipeline-functions.mts";
 
 export const AWAI_REPO_CI_SCHEMA = "awai-repo-ci.v1" as const;
@@ -84,6 +89,8 @@ export interface RepoCiJob {
   steps: RepoCiStep[];
   /** Files to keep when every step passed, relative to the repository root. */
   artifacts?: string[];
+  /** The memory limit of its containers, 1024..6144 (the default). A job that needs less gets its turn when memory is short. */
+  memoryMiB?: number;
 }
 
 export interface RepoCiSpec {
@@ -122,6 +129,9 @@ export function validateRepoCiSpec(raw: unknown): { ok: true; spec: RepoCiSpec }
     if (j?.artifacts !== undefined && (!Array.isArray(j.artifacts) || j.artifacts.length === 0 || j.artifacts.length > MAX_ARTIFACTS
       || j.artifacts.some((f) => typeof f !== "string" || !safePath(f) || !SAFE_ARTIFACT_NAME.test(f.split("/").pop() ?? "")))) {
       errors.push(`job ${j?.id}: artifacts must be 1..${MAX_ARTIFACTS} safe repository paths`);
+    }
+    if (j?.memoryMiB !== undefined && (!Number.isInteger(j.memoryMiB) || j.memoryMiB < MIN_JOB_MEMORY_MIB || j.memoryMiB > JOB_MEMORY_MIB)) {
+      errors.push(`job ${j?.id}: memoryMiB must be ${MIN_JOB_MEMORY_MIB}..${JOB_MEMORY_MIB}`);
     }
     if (!Array.isArray(j?.steps) || j.steps.length === 0) errors.push(`job ${j?.id}: steps must be non-empty`);
     const stepIds = new Set<string>();
@@ -206,17 +216,22 @@ export function buildRepoCiDockerArgs(input: {
   network: "none" | "bridge";
   env?: Record<string, string>;
   command: string;
+  /** Slot of the run, and whether old clients must count it (awai-repo-ci-gad.mts, queueGates). */
+  slot?: number;
+  oldLabel?: boolean;
+  memoryMiB?: number;
 }): string[] {
   const args = [
     "run", "--rm", "--init",
     "--name", input.name,
-    "--label", "awai.pr-ci=1",
+    ...(input.oldLabel === false ? [] : ["--label", "awai.pr-ci=1"]),
+    "--label", `awai.repo-ci-slot=${input.slot ?? 0}`,
     "--label", `awai.network_policy=${input.network === "none" ? "egress-off" : "reviewed-egress"}`,
     "--user", GAD_HOST.user,
     "--network", input.network,
     "--cap-drop", "ALL",
     "--security-opt", "no-new-privileges",
-    "--memory", "6144m",
+    "--memory", `${input.memoryMiB ?? JOB_MEMORY_MIB}m`,
     "--cpus", "4",
     "--pids-limit", "1024",
     "--read-only",
@@ -297,6 +312,8 @@ export function buildRepoCiReceipt(input: {
   recordedAt: string;
   error?: string;
   artifacts?: RepoCiArtifact[];
+  /** When the job was asked for and when it got its slot, on gad's clock. */
+  queue?: { requestedAt: string; startedAt: string; waitMs: number; slot: number };
 }) {
   const plane = evaluateCiExecutionPlane({ executionPlane: GAD_HOST.executionPlane, phase: "ci", repo: input.repo });
   const passed = input.steps.filter((s) => s.passed).length;
@@ -321,6 +338,7 @@ export function buildRepoCiReceipt(input: {
     networkPolicy: "egress-off-steps+reviewed-egress-install",
     macosWorktreesCreated: 0,
     recordedAt: input.recordedAt,
+    ...(input.queue ? { queue: input.queue } : {}),
     ...(input.artifacts?.length ? { artifacts: input.artifacts } : {}),
   };
   return { ...base, receiptDigest: sha256(stableStringify(base)) };
@@ -353,6 +371,15 @@ function gadHelper(args: string[], timeoutMs: number) {
   return gad(gadHelperCommand(readFileSync(new URL("./awai-repo-ci-gad.mts", import.meta.url), "utf8"), args), undefined, timeoutMs);
 }
 
+function readQueue(): { gates: QueueGate[]; tickets: unknown[]; withoutTicket: string[] } | null {
+  const r = gadHelper(["queue"], 60_000);
+  try {
+    return r.status === 0 ? JSON.parse(r.stdout.toString("utf8")) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Removes what dead runs left on gad. A sweep that fails stops nothing: admission still checks the free memory. */
 function sweepDeadRuns(): unknown {
   const r = gadHelper(["sweep"], 180_000);
@@ -362,6 +389,140 @@ function sweepDeadRuns(): unknown {
     // reported below
   }
   return { error: `sweep on gad failed (${r.status}): ${r.stderr.trim().slice(-200)}` };
+}
+
+/** The checks that need no turn (scope, host, egress, owned device) with the gates that gad measured under its lock. */
+export function repoCiAdmission(ref: PrRef, base: AdmissionResult, queue: QueueGate[]): AdmissionResult {
+  const measured = new Set(["g3-memory-murakumo-headroom", "g4-storage", "g5-concurrency"]);
+  const gates = [...base.gates.filter((g) => !measured.has(g.id)), ...queue];
+  return { admitted: gates.every((g) => g.passed) && [...measured].every((id) => queue.some((g) => g.id === id)), gates, digest: sha256(stableStringify({ ref: ref.slug, n: ref.number, gates })) };
+}
+
+const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+
+interface Lease {
+  slot: number;
+  oldLabel: boolean;
+  gates: QueueGate[];
+  requestedAtMs: number;
+  startedAtMs: number;
+  /** Null while gad still holds the slot for this run. */
+  lost: () => Promise<string | null>;
+  release: () => void;
+}
+
+/** The last complete JSON line of a holder's output that has `key`. */
+export function lastLine(text: string, key: string): Record<string, any> | null {
+  for (const l of text.split("\n").slice(0, -1).reverse()) {
+    try {
+      const v = JSON.parse(l) as Record<string, any>;
+      if (v[key]) return v;
+    } catch {
+      // not a line of the holder
+    }
+  }
+  return null;
+}
+
+/**
+ * Takes a ticket on gad and waits for the slot. The holder on gad lives as long as this process keeps the ssh session, so
+ * when this client is killed, gad ends its containers and frees the slot. A lost connection asks again and keeps its place.
+ */
+async function takeLease(request: CiRequest, waitMs: number): Promise<{ lease: Lease } | { refused: QueueGate[]; error?: string }> {
+  const dir = mkdtempSync(join(tmpdir(), "awai-repo-ci-lease-"));
+  const end = Date.now() + waitMs;
+  const source = readFileSync(new URL("./awai-repo-ci-gad.mts", import.meta.url), "utf8");
+  let refused: QueueGate[] = [], said = "", saidAt = 0, error = "";
+  try {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      if (attempt) await sleep(10_000);
+      const out = join(dir, `out-${attempt}`), err = join(dir, `err-${attempt}`);
+      const fds = [openSync(out, "w"), openSync(err, "w")];
+      const child: ChildProcess = spawn("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=8", GAD_HOST.ssh, gadHelperCommand(source, ["hold", JSON.stringify(request)])], { stdio: ["pipe", fds[0]!, fds[1]!] });
+      fds.forEach(closeSync);
+      let ended: string | null = null;
+      child.once("error", (e) => (ended = e.message));
+      child.once("exit", (code, signal) => (ended = `the session with gad ended (${signal ?? code})`));
+      child.stdin!.on("error", () => {});
+      while (!ended) {
+        await sleep(1000);
+        const text = readFileSync(out, "utf8");
+        const go = lastLine(text, "go");
+        if (go) {
+          return { lease: {
+            slot: go.slot, oldLabel: go.oldLabel, gates: go.gates, requestedAtMs: go.requestedAtMs, startedAtMs: go.startedAtMs,
+            // the phases block this process, so let it take note of an exit first
+            lost: async () => (await sleep(50), ended),
+            release: () => void child.kill(),
+          } };
+        }
+        const wait = lastLine(text, "wait");
+        if (wait) {
+          refused = wait.gates;
+          const text = `${request.repo} ${request.job}: waits ${Math.round(wait.sinceMs / 60_000)} min, position ${wait.position}, for ${refused.filter((g) => !g.passed).map((g) => `${g.id} (${g.detail})`).join("; ")}`;
+          const key = `${wait.position} ${refused.filter((g) => !g.passed).map((g) => g.id)}`;
+          if (key !== said || Date.now() - saidAt > 120_000) {
+            said = key;
+            saidAt = Date.now();
+            console.error(text);
+          }
+        }
+        if (Date.now() > end && (wait || Date.now() > end + 60_000)) {
+          child.kill();
+          return { refused };
+        }
+      }
+      error = `${ended}: ${readFileSync(err, "utf8").trim().slice(-300)}`;
+      console.error(`${request.repo} ${request.job}: ${error}; asks again`);
+    }
+    return { refused, error };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Every job of a run in a process of its own, side by side; each waits for its own slot. */
+async function runJobsSideBySide(target: Target, jobs: RepoCiJob[], opts: RunOptions) {
+  const outcomes = await Promise.all(jobs.map((job) => new Promise<Record<string, any>>((ok) => {
+    const args = ["--no-warnings", fileURLToPath(import.meta.url), "run", "--repo", target.ref.slug, "--sha", target.sha, "--job", job.id, "--execute", "--wait-min", String((opts.waitMs ?? DEFAULT_WAIT_MS) / 60_000)];
+    if (opts.publish) args.push("--publish");
+    if (target.prNumber !== null) args.push("--for-pr", String(target.prNumber));
+    const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "inherit"] });
+    let text = "";
+    child.stdout.setEncoding("utf8").on("data", (d: string) => (text += d));
+    child.once("error", (e) => ok({ error: e.message }));
+    child.once("close", () => {
+      try {
+        ok(JSON.parse(text));
+      } catch {
+        ok({ error: "the run of this job gave no result" });
+      }
+    });
+  })));
+  return mergeJobOutcomes(target.ref.slug, target.sha, jobs.map((j) => j.id), outcomes);
+}
+
+/** One result for all jobs. A job that was not admitted, or gave no result, is never a success. */
+export function mergeJobOutcomes(repo: string, sha: string, jobs: string[], outcomes: Array<Record<string, any>>): Record<string, unknown> {
+  if (outcomes.every((o) => o.phase === "VALIDATE_ONLY")) return { ...outcomes[0], jobs };
+  const results = outcomes.flatMap((o, i) => (Array.isArray(o.results) && o.results.length ? o.results : [{ job: jobs[i], state: "not-run", code: o.code ?? null, error: o.error ?? null, admission: o.admission ?? null }]));
+  return { ok: outcomes.length === jobs.length && outcomes.every((o) => o.ok === true), phase: "VALIDATE_AND_EXECUTE", repo, sha, results };
+}
+
+export const DEFAULT_WAIT_MS = 120 * 60_000;
+
+/** `--wait-min`: how long a run waits for its turn. */
+export function waitMsOf(value: string | undefined): number {
+  if (value === undefined) return DEFAULT_WAIT_MS;
+  if (!/^\d+$/.test(value) || Number(value) > 600) throw new Error("--wait-min must be 0..600");
+  return Number(value) * 60_000;
+}
+
+interface RunOptions {
+  execute: boolean;
+  publish: boolean;
+  onlyJob?: string;
+  waitMs?: number;
 }
 
 interface Target {
@@ -383,10 +544,12 @@ function resolveTarget(args: string[]): Target {
   const sha = flag(args, "--sha") ?? "";
   if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("--sha must be a 40-char commit SHA");
   const [org, name] = repo.split("/");
-  return { ref: { org: org ?? "", repo: name ?? "", slug: repo, number: 0 }, sha, prNumber: null };
+  const forPr = flag(args, "--for-pr");
+  if (forPr !== undefined && !/^[1-9]\d*$/.test(forPr)) throw new Error("--for-pr must be a PR number");
+  return { ref: { org: org ?? "", repo: name ?? "", slug: repo, number: Number(forPr ?? 0) }, sha, prNumber: forPr ? Number(forPr) : null };
 }
 
-export function runRepoCi(target: Target, opts: { execute: boolean; publish: boolean; onlyJob?: string }) {
+export async function runRepoCi(target: Target, opts: RunOptions): Promise<Record<string, unknown>> {
   const scope = evaluateRepoScope(target.ref);
   if (!scope.ok) return { ok: false, phase: "VALIDATE_ONLY", code: "SCOPE_REJECTED", reason: scope.reason };
   const specRaw = sh("gh", ["api", `repos/${target.ref.slug}/contents/.awai/ci.json?ref=${target.sha}`, "-H", "Accept: application/vnd.github.raw"], { timeoutMs: 30_000 });
@@ -394,14 +557,17 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
   const v = validateRepoCiSpec(JSON.parse(specRaw.stdout.toString("utf8")));
   if (!v.ok) return { ok: false, phase: "VALIDATE_ONLY", code: "INVALID_AWAI_CI_SPEC", errors: v.errors };
   const jobs = v.spec.jobs.filter((j) => !opts.onlyJob || j.id === opts.onlyJob);
-  const swept = opts.execute ? sweepDeadRuns() : [];
-  if (!Array.isArray(swept) || swept.length) console.error(JSON.stringify({ sweep: swept }));
+  if (jobs.length === 0) return { ok: false, phase: "VALIDATE_ONLY", code: "NO_SUCH_JOB", job: opts.onlyJob };
+  if (opts.execute && jobs.length > 1) return runJobsSideBySide(target, jobs, opts);
   const probe = probeGad();
-  const device = gadDeviceDecision(probe);
-  const admission = evaluateAdmission(target.ref, probe, GAD_HOST.hostId, device);
-  if (!opts.execute || !admission.admitted) {
-    return { ok: admission.admitted, phase: "VALIDATE_ONLY", repo: target.ref.slug, sha: target.sha, jobs: jobs.map((j) => j.id), admission };
-  }
+  const base = evaluateAdmission(target.ref, probe, GAD_HOST.hostId, gadDeviceDecision(probe));
+  const refusal = (queue: QueueGate[], more: Record<string, unknown> = {}) => {
+    const admission = repoCiAdmission(target.ref, base, queue);
+    return { ok: admission.admitted, phase: "VALIDATE_ONLY", repo: target.ref.slug, sha: target.sha, jobs: jobs.map((j) => j.id), admission, ...more };
+  };
+  if (!opts.execute) return refusal(readQueue()?.gates ?? []);
+  // what no turn can change is refused at once, without a ticket
+  if (base.gates.some((g) => !g.passed && !/^g[345]-/.test(g.id))) return refusal([]);
 
   const imageOk = gad(`docker image inspect ${q(v.spec.image)} >/dev/null 2>&1`, undefined, 30_000).status === 0;
   if (!imageOk) return { ok: false, phase: "VALIDATE_AND_EXECUTE", code: "IMAGE_NOT_PROVISIONED", image: v.spec.image };
@@ -409,8 +575,13 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
   const results: Array<Record<string, unknown>> = [];
   const isPublic = (sh("gh", ["api", `repos/${target.ref.slug}`, "-q", ".private"], { timeoutMs: 30_000 }).stdout.toString("utf8").trim()) === "false";
   for (const job of jobs) {
+    // room for the longest name of a phase, so a container's name always starts with its run's
+    const runId = `rci-${target.sha.slice(0, 12)}-${job.id.slice(0, 24)}-${Date.now().toString(36)}`;
+    const got = await takeLease({ runId, repo: target.ref.slug, sha: target.sha, job: job.id, memoryMiB: job.memoryMiB ?? JOB_MEMORY_MIB }, opts.waitMs ?? DEFAULT_WAIT_MS);
+    if (!("lease" in got)) return refusal(got.refused, { ok: false, code: got.error ? "QUEUE_UNREACHABLE" : "WAIT_TIMEOUT", ...(got.error ? { error: got.error } : {}) });
+    const { lease } = got;
+    const admission = repoCiAdmission(target.ref, base, lease.gates);
     const started = Date.now();
-    const runId = `rci-${target.sha.slice(0, 12)}-${job.id}-${started.toString(36)}`.slice(0, 63);
     const workDir = `${GAD_HOST.ciRoot}/${runId}`;
     const steps: RepoCiStepResult[] = [];
     const totalSteps = (job.install?.length ?? 0) + job.steps.length;
@@ -461,8 +632,10 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
       for (const p of phases) {
         const t0 = Date.now();
         const name = `${runId}-${p.id}`.slice(0, 63);
-        const argv = buildRepoCiDockerArgs({ name, workDir, image: v.spec.image, workdir: p.workdir, network: p.network, env: p.env, command: p.run });
+        const argv = buildRepoCiDockerArgs({ name, workDir, image: v.spec.image, workdir: p.workdir, network: p.network, env: p.env, command: p.run, slot: lease.slot, oldLabel: lease.oldLabel, memoryMiB: job.memoryMiB });
         const r = gad(phaseCommand(argv, name, `${workDir}/.awai-ci/${p.id}.log`, p.timeoutSec), undefined, (p.timeoutSec + 60) * 1000);
+        const lost = await lease.lost();
+        if (lost) throw new Error(`${lost} during ${p.id}, and gad ended the run`);
         const passed = r.status === 0;
         steps.push({ id: p.id, phase: p.phase, passed, exitCode: r.status, durationMs: Date.now() - t0 });
         if (!passed) {
@@ -482,10 +655,12 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
     } finally {
       if (tmp) rmSync(tmp, { recursive: true, force: true });
       gad(`docker ps -aq --filter name=${q(runId)} | xargs -r docker rm -f >/dev/null 2>&1; rm -rf ${q(workDir)} ${q(repoCiStoreDir(workDir))} 2>/dev/null; true`, undefined, 120_000);
+      lease.release();
     }
     const receipt = buildRepoCiReceipt({
       repo: target.ref.slug, sha: target.sha, jobId: job.id, prNumber: target.prNumber, admissionDigest: admission.digest,
       steps, totalSteps, durationMs: Date.now() - started, recordedAt: new Date().toISOString(), error, artifacts,
+      queue: { requestedAt: new Date(lease.requestedAtMs).toISOString(), startedAt: new Date(lease.startedAtMs).toISOString(), waitMs: lease.startedAtMs - lease.requestedAtMs, slot: lease.slot },
     });
     const append = gad(`mkdir -p "$(dirname ${q(REPO_CI_LEDGER)})" && cat >> ${q(REPO_CI_LEDGER)} && grep -c ${q(receipt.receiptDigest)} ${q(REPO_CI_LEDGER)}`, Buffer.from(`${JSON.stringify(receipt)}\n`), 30_000);
     const readbackVerified = append.status === 0 && Number(append.stdout.toString("utf8").trim()) >= 1;
@@ -610,7 +785,7 @@ function commitStatuses(repo: string, sha: string, maxPages = 10): CommitStatus[
 }
 
 /** One watch pass over repos; returns per-target outcomes. */
-export function watchOnce(repos: string[], opts: { execute: boolean; admissionRetries?: number }) {
+export async function watchOnce(repos: string[], opts: { execute: boolean; waitMs?: number }) {
   const out: Array<Record<string, unknown>> = [];
   for (const repo of repos) {
     const meta = ghJson(`repos/${repo}`);
@@ -644,13 +819,7 @@ export function watchOnce(repos: string[], opts: { execute: boolean; admissionRe
       const target: Target = { ref: { org: org ?? "", repo: name ?? "", slug: repo, number: t.prNumber ?? 0 }, sha: t.sha, prNumber: t.prNumber };
       for (const job of owed) {
         sh("gh", ["api", "-X", "POST", `repos/${repo}/statuses/${t.sha}`, "-f", "state=pending", "-f", `context=awai-vm/${job}`, "-f", "description=queued on host:gad (awai-repo-ci watch)"], { timeoutMs: 30_000 });
-        let r: Record<string, unknown> = {};
-        for (let attempt = 0; attempt <= (opts.admissionRetries ?? 20); attempt++) {
-          r = runRepoCi(target, { execute: true, publish: true, onlyJob: job }) as Record<string, unknown>;
-          const adm = r.admission as { admitted?: boolean } | undefined;
-          if (r.phase !== "VALIDATE_ONLY" || adm?.admitted !== false) break;
-          spawnSync("sleep", ["60"]);
-        }
+        const r = await runRepoCi(target, { execute: true, publish: true, onlyJob: job, waitMs: opts.waitMs ?? 20 * 60_000 });
         const res = (r.results as Array<Record<string, unknown>> | undefined)?.[0];
         out.push({ repo, sha: t.sha, prNumber: t.prNumber, job, state: res?.state ?? r.code ?? "admission-refused", steps: res?.steps ?? null, receiptDigest: res?.receiptDigest ?? null, error: res?.error ?? null, at: new Date().toISOString() });
         console.log(JSON.stringify(out[out.length - 1]));
@@ -660,7 +829,7 @@ export function watchOnce(repos: string[], opts: { execute: boolean; admissionRe
   return out;
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const cmd = args[0] ?? "plan";
   if (cmd === "image-build") {
@@ -681,6 +850,11 @@ function main(): void {
     console.log(JSON.stringify({ ok: r.status === 0, image, imageId: r.stdout.toString("utf8").trim(), err: r.status === 0 ? null : r.stderr.toString("utf8").slice(-800) }));
     process.exit(r.status === 0 ? 0 : 1);
   }
+  if (cmd === "queue") {
+    const queue = readQueue();
+    console.log(JSON.stringify(queue ?? { error: "gad does not answer" }, null, 2));
+    process.exit(queue ? 0 : 1);
+  }
   if (cmd === "sweep") {
     const removed = sweepDeadRuns();
     console.log(JSON.stringify({ removed }));
@@ -691,21 +865,22 @@ function main(): void {
     for (;;) {
       // Re-read each pass so repos ported later join the watch without a restart.
       const repos = (JSON.parse(readFileSync(flag(args, "--repos-file") ?? "", "utf8")) as { repos: string[] }).repos;
-      const r = watchOnce(repos, { execute: args.includes("--execute") });
+      const r = await watchOnce(repos, { execute: args.includes("--execute") });
       console.log(JSON.stringify({ watchPass: true, targets: r.length, at: new Date().toISOString() }));
       if (args.includes("--once")) return;
       spawnSync("sleep", [String(interval)]);
     }
   }
   if (cmd !== "plan" && cmd !== "run") {
-    console.error("usage: awai-repo-ci.mts plan|run (--pr org/repo#N | --repo org/repo --sha SHA) [--execute] [--publish] [--job id] | watch --repos-file F [--execute] [--once]");
+    console.error("usage: awai-repo-ci.mts plan|run (--pr org/repo#N | --repo org/repo --sha SHA) [--execute] [--publish] [--job id] [--wait-min N] | queue | sweep | watch --repos-file F [--execute] [--once]");
     process.exit(2);
   }
   const target = resolveTarget(args);
-  const result = runRepoCi(target, {
+  const result = await runRepoCi(target, {
     execute: cmd === "run" && args.includes("--execute"),
     publish: args.includes("--publish"),
     onlyJob: flag(args, "--job"),
+    waitMs: waitMsOf(flag(args, "--wait-min")),
   });
   console.log(JSON.stringify(result, null, 2));
   process.exit(result.ok ? 0 : 1);
@@ -721,5 +896,5 @@ function isDirect(): boolean {
 
 if (isDirect()) {
   await initOwnerGates();
-  main();
+  await main();
 }
