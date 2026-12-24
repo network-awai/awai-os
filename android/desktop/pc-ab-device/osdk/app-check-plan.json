@@ -1,0 +1,306 @@
+{
+ "schema": "awai.app-check-plan.v1",
+ "note": "Steps use the Japanese labels of the app. An app without steps has no build for this device: only its start is checked.",
+ "apps": [
+  {
+   "package": "network.awai.store",
+   "sha256": "23dd1e7d99372e3526b84610d2f2eeeb1b12df249e65db9fd9c6022fd3bcdb3b",
+   "source": "RC 148 image input",
+   "network": "none",
+   "steps": [
+    {
+     "tap": "ライブラリ"
+    },
+    {
+     "see": "~追加したアプリ"
+    }
+   ]
+  },
+  {
+   "package": "network.awai.drive",
+   "sha256": "714fb49e93b1d23b1ffcc86587a853526b734b75086dcff4c88d0b2d0fad8774",
+   "source": "RC 148 image input",
+   "network": "none",
+   "steps": [
+    {
+     "tap": "フォルダを作成"
+    },
+    {
+     "type": "Check4687",
+     "into": "名前"
+    },
+    {
+     "tap": "保存",
+     "pick": "last"
+    }
+   ],
+   "proof": "~Check4687"
+  },
+  {
+   "package": "network.awai.hozon",
+   "sha256": "bb5dd5cb9de713e0eb4b3ef82a4806d70d3bf2f4be1cf22586dd9ee9130ef2d6",
+   "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261217-r115/awai-hozon.apk",
+   "network": "none",
+   "steps": [
+    {
+     "tap": "フォルダを作成"
+    },
+    {
+     "type": "Check4687",
+     "into": "名前"
+    },
+    {
+     "tap": "保存",
+     "pick": "last"
+    }
+   ],
+   "proof": "~Check4687"
+  },
+  {
+   "package": "network.itonami.yotei",
+   "sha256": "bdd8d01dba52af852372b8cb3424419efd772cf9e00fd700887e3fe464df71cd",
+   "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261217-r115/yotei.apk",
+   "network": "none",
+   "steps": [
+    {
+     "type": "Check 4687",
+     "into": "予定の名前（必須）"
+    },
+    {
+     "tap": "予定を保存",
+     "pick": "last"
+    }
+   ],
+   "proof": "~Check 4687"
+  },
+  {
+   "package": "network.awai.yotei",
+   "sha256": "2127f38f613ea96cf3002cfc561a1791ea33e429fc396085619767ec1e6f5b8d",
+   "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261217-r115/awai-yotei.apk",
+   "network": "none",
+   "steps": [
+    {
+     "type": "Check 4687",
+     "into": "予定の名前（必須）"
+    },
+    {
+     "tap": "予定を保存",
+     "pick": "last"
+    }
+   ],
+   "proof": "~Check 4687"
+  },
+  {
+   "package": "network.awai.kagitaba",
+   "sha256": "1a3d64919d7883ddcb38ef20343cbad09d9e91edb50dcd6e9a927041307f085b",
+   "source": "RC 148 image input",
+   "network": "none",
+   "steps": [
+    {
+     "tap": "vault を作る"
+    },
+    {
+     "see": "~鍵を追加"
+    }
+   ]
+  },
+  {
+   "package": "network.awai.burauza",
+   "sha256": "b48451c2ed8a645007763a8a273bd7fab209ff45d2aeddd7cd975f46ae584a5f",
+   "source": "RC 148 image input",
+   "network": "none",
+   "steps": [
+    {
+     "tap": "サイトごと"
+    },
+    {
+     "see": "~サイト: "
+    }
+   ]
+  },
+  {
+   "package": "network.awai.murakumo",
+   "sha256": "69cde32b417f2867387094dd8c7392f92519b12754de493e1236a724c31018b5",
+   "source": "RC 148 image input",
+   "network": "none",
+   "steps": [
+    {
+     "see": "~この端末の推奨"
+    },
+    {
+     "tap": "ファイルから取り込む"
+    },
+    {
+     "wait": 2
+    },
+    {
+     "key": "back"
+    }
+   ]
+  },
+  {
+   "package": "network.awai.murakumo.net",
+   "sha256": "720728f84b9132173f81bcaa5c4a03bb6c3fcacf4faf219c58debd106c8da640",
+   "source": "RC 148 image input",
+   "network": "none",
+   "steps": [
+    {
+     "tap": "ダウンロード"
+    },
+    {
+     "see": "外部への送信の確認"
+    },
+    {
+     "tap": "閉じる"
+    }
+   ]
+  },
+  {
+   "package": "network.awai.gaka",
+   "sha256": "c918c5657fe2f4e64a60c5fe23188d68d4b8a5f5b6d55fe8d47f7f80589d23cc",
+   "source": "RC 148 image input",
+   "network": "none",
+   "steps": [
+    {
+     "tap": "再確認"
+    },
+    {
+     "see": "~製品ビルドでは画像生成を無効"
+    }
+   ]
+  },
+  {
+   "package": "network.itonami.dougaka",
+   "sha256": "aaaec712f8aa9636e49274e7aa3b29198ed50e2997ecdf8be7a35d5ecd975dff",
+   "source": "RC 148 image input",
+   "network": "none",
+   "steps": [
+    {
+     "type": "a red kite",
+     "into": "プロンプト"
+    },
+    {
+     "see": "a red kite"
+    }
+   ]
+  },
+  {
+   "package": "network.itonami.torihiki",
+   "sha256": "0717795a3c05934d70a7791edaa2848d8264210ba1af6e2b2d01f0429a7cf86f",
+   "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261118-r103/torihiki.apk",
+   "network": "none",
+   "steps": [
+    {
+     "tap": "鍵を作成"
+    },
+    {
+     "see": "口座番号"
+    }
+   ],
+   "proof": "口座番号"
+  },
+  {
+   "package": "network.itonami.hiring",
+   "sha256": "2003428177fedbf812a45ece64f3062e42bd5051a1c944e84126aeef28c0e5d4",
+   "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261120-r107/hiring.apk",
+   "network": "none",
+   "steps": [
+    {
+     "tap": "架空のサンプルを読み込む"
+    },
+    {
+     "see": "~apply-backend-engineer"
+    }
+   ]
+  },
+  {
+   "package": "network.itonami.shirohan",
+   "sha256": "cbe5122d22b050360a2f22e7a3e3573f35311e33b3d0b8b0583c1e8a2767494c",
+   "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261121-r109/shirohan.apk",
+   "network": "none",
+   "steps": [
+    {
+     "tap": "版を生成"
+    },
+    {
+     "see": "~版を生成しました"
+    }
+   ]
+  },
+  {
+   "package": "network.awai.kensaku",
+   "sha256": "5112b67161f7dd238e6270ca39bfcba991a84dfb08c536012647214efbb19a3c",
+   "source": "debug build of network-awai/app-kensaku 30f851d07dbde9c4bc38b804fd010d0846b99ab7 on the Awai VM CI plane",
+   "network": "none",
+   "steps": [
+    {
+     "type": "check",
+     "into": "検索する言葉"
+    },
+    {
+     "tap": "検索する"
+    }
+   ]
+  },
+  {
+   "package": "network.itonami.torihiki.bot",
+   "sha256": "797013c7abbd395eb09a75551838018a90211864b7012d0d7ccba1326556f99c",
+   "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261118/torihiki-bot.apk",
+   "network": "none"
+  },
+  {
+   "package": "network.itonami.deai",
+   "sha256": "c34527953fe95ddfe1c43c061b39be9b15db9a653116146942d4ed07cb50cffe",
+   "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261118-r104/deai.apk",
+   "network": "none"
+  },
+  {
+   "package": "network.itonami.registry.assoc",
+   "sha256": "c731003027201adc5cd5b5c0da9972f9541cfae3785d48258069586bb69239f8",
+   "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261119-r105/registry-assoc.apk",
+   "network": "none"
+  },
+  {
+   "package": "network.itonami.paymentdrafts",
+   "sha256": "2637069876b59e9ac8e6cfc7138e3a6a7885d3b26e3727e007e697bf9acaaa28",
+   "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261123-r111/paymentdrafts.apk",
+   "network": "none"
+  },
+  {
+   "package": "network.itonami.securitiesdrafts",
+   "sha256": "b246bf08434302c8f8a6f793d8bb97f63cea35dbd19a1fd46f829e4929446062",
+   "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261123-r111/securitiesdrafts.apk",
+   "network": "none"
+  },
+  {
+   "package": "network.itonami.animeka",
+   "sha256": "ab1398625a682e256cbcf4c129cc3d0624eb3cea50b7df6be410c7f3280899ef",
+   "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261123-r112/animeka.apk",
+   "network": "none"
+  },
+  {
+   "package": "network.itonami.gameka",
+   "sha256": "98cc34e8e4bdee8861319e2dac34dccd6f89da2ed5c8b68fabaa2ae2272837b9",
+   "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261123-r112/gameka.apk",
+   "network": "none"
+  },
+  {
+   "package": "network.itonami.isco2641",
+   "sha256": "e50b41fe057f5067b276c529fc752939a8ed1c7a8f68baddfd5fb8114c179675",
+   "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261123-r112/isco2641.apk",
+   "network": "none"
+  },
+  {
+   "package": "network.itonami.mangaka",
+   "sha256": "25ed2f70c38ed5c51335f92d028b187b521ef3493191c79e7bf5016b1eafbbcf",
+   "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261123-r112/mangaka.apk",
+   "network": "none"
+  },
+  {
+   "package": "network.itonami.ongakuka",
+   "sha256": "4fb20e8c4d9493d03f8fe507d8f733198fcd09b117144883b44cfb021b2fadfb",
+   "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261123-r112/ongakuka.apk",
+   "network": "none"
+  }
+ ]
+}
