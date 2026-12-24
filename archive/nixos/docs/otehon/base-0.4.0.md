@@ -13,8 +13,8 @@ rolled back.
 | Generations | systemd-boot entries, Nix database registered on first boot | `archive/nixos/otehon/base-module.nix` |
 | Check image | Fixture secret, test listeners, update and rollback sequence | `archive/nixos/otehon/base.nix` |
 
-The keys in `archive/nixos/otehon/fixtures/` are for local check VMs only. They open only
-the fixture secret. `base.nix` is a check image, not a release: it has no login
+The test keys in `archive/nixos/otehon/fixtures/` were removed; see the README there. They opened
+only the fixture secret. `base.nix` is a check image, not a release: it has no login
 credentials, SSH or Hermes Agent, and it is not an Itonami OS release or a complete
 Awai Node.
 
