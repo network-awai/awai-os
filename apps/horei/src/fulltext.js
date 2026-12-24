@@ -5,8 +5,13 @@
 export const GATEWAY = 'https://yataverse.com';
 export const SELECTOR = Object.freeze({capability: 'itonami.horei.fulltext', service: 'awai.fs', operation: 'read-law-text'});
 // yataverse.com serves blocks itself and never redirects, so no redirect origin is declared.
+// What the consent dialog says (KOTOBA-159 finding 9). Awai Network LLC runs yataverse.com; the wording for its country
+// is the one Legal gave for the other operations of the same recipient (otehon/shell/src/awai-compute.js).
+export const DISCLOSURE = Object.freeze({recipient: 'Awai Network LLC', country: null, countryStatus: 'pending',
+  note: '登記国: 米国（デラウェア州）。外国にある送り先の説明ページは準備中', confirmCondition: '外国にある送り先の説明ページの公開（法務）',
+  data: ['読みたい法令の本文の番号（CID）'], 'special-care': false, purpose: '公開されている法令の本文を受け取るため', frequency: 'one-time'});
 export const OPERATION = Object.freeze({...SELECTOR, endpoint: {origin: GATEWAY, routes: [{method: 'GET', 'path-prefix': '/ipfs/', 'query-params': ['format'], 'query-values': {format: 'raw'}}]},
-  'data-categories': ['public-law-text-cid'], consent: 'each-operation'});
+  'data-categories': ['public-law-text-cid'], consent: 'each-operation', disclosure: DISCLOSURE});
 export function runtimeDescriptor() {
   return {schema: 'kotoba.app.client-runtime.v1', target: 'browser', profile: 'trusted-page-v1', entry: 'index.html',
     'local-state': {adapter: 'memory', schema: 'itonami.horei.state.v1', version: 1}, workers: [], operations: [OPERATION]};

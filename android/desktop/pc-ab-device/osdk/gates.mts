@@ -69,6 +69,8 @@ export const GATES: Gate[] = [
   { id: "kiken-saito-delta", kind: "ci", runsOn: "awai-ci", ciStep: "kiken-saito-delta", description: "Kiken Saito delta gate (offline)", programs: ["scripts/ci/kiken-saito-delta-gate.mts"], steps: [{ argv: node("scripts/ci/kiken-saito-delta-gate.mts", "--offline") }] },
   { id: "store-limits", kind: "ci", runsOn: "awai-ci", ciStep: "store-limits", description: "The Store's limits have one source; offline builds, refused pins and a dead network are told apart (AWAI-4156)", programs: ["android/tests/store-limits.test.mts"],
     steps: [{ argv: node("--test", "android/tests/store-limits.test.mts") }] },
+  { id: "horei", kind: "ci", runsOn: "awai-ci", ciStep: "horei", description: "Horei: the shared broker accepts its one operation, a refusal sends nothing, a changed block is not shown (AWAI-3329)", programs: ["apps/horei/scripts/build.mjs", "apps/horei/test/edn.test.mjs", "apps/horei/test/fulltext.test.mjs", "apps/horei/test/model.test.mjs"],
+    steps: [{ argv: node("--test", "apps/horei/test/edn.test.mjs", "apps/horei/test/fulltext.test.mjs", "apps/horei/test/model.test.mjs") }, { argv: node("apps/horei/scripts/build.mjs") }] },
   { id: "kiken-saito-device-preflight", kind: "ci", runsOn: "awai-ci", ciStep: "kiken-saito-device-preflight", description: "Kiken Saito device preflight and build identity", programs: ["android/tests/kiken-saito/kiken-saito-device-preflight.test.mts", "android/tests/build-identity.py"],
     steps: [{ argv: node("--test", "android/tests/kiken-saito/kiken-saito-device-preflight.test.mts") }, { argv: py("-I", "android/tests/build-identity.py") }] },
   { id: "operator-unit", kind: "ci", runsOn: "awai-ci", ciStep: "operator-unit", description: "Operator tool unit tests", programs: [],

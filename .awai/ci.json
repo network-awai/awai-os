@@ -73,6 +73,11 @@
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci store-limits"
         },
         {
+          "id": "horei",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci horei"
+        },
+        {
           "id": "kiken-saito-device-preflight",
           "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci kiken-saito-device-preflight"
