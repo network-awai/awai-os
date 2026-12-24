@@ -268,6 +268,10 @@ node sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 
 No key material passes through arguments, files, logs or the audit. The delegated ledger, its STOP file and its limits stay in `delegated-sign.py` and are unchanged. Pilot publish Actions (`upload-release-asset`, `publish-index`, `feed-pr`) refuse any device, URL, tag, key or file outside the pilot feed; customer feed promotion deploys only via `deploy-feed-worker --customer-change true` with owner approval (`--approval`). `pnpm sign-publish`; tests in `sign-publish.test.mts` (no key, network, gh or wrangler).
 
+## Apps that live in this repository (AWAI-4687)
+
+`android/{home,store,shirohan,torihiki,yotei}` and `apps/{itonami,murakumo,murakumo-net}` each have `osdk/ontology.mts` and the generated `osdk/ontology.json`. They import `app-ontology-kit.mts`, so `@osdk/maker` resolves from this package. State-changing operations are maker actions; reads, hand-offs to another screen and external operations are typed lists in the same file, each with the source symbol that implements it. After an edit run `pnpm app-ontologies`; `app-ontologies.test.mts` fails on a stale JSON, a missing symbol or an external operation in an app without INTERNET.
+
 ## Why actions record and do not trigger
 
 The resident Yataverse server has one bearer token and no users. Its acceptance rule (AWAI-4003) allows only shared data and previews without side effects there. So the OSDK actions record what was decided and observed, and the executor runs the operation locally under the gate. Running operations from the server itself needs a server with per-user authorization, which is an owner decision.
