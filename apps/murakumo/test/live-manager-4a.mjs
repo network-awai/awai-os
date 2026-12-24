@@ -43,6 +43,13 @@ const rows=`[...document.querySelectorAll('.model-row')].map(r=>({id:r.dataset.m
  check('a recommendation is shown for this RAM',/Qwen3 · 0\.6B/.test(rec),rec);
  check('the badges follow the shared fit (0.6B fits, 8B does not)',r[0].fit!=='no-fit'&&r.find(x=>x.id==='qwen3-8b-q4_k_m')?.fit==='no-fit',r.map(x=>x.fit));
  check('a model that does not fit cannot be loaded',r.find(x=>x.id==='qwen3-8b-q4_k_m')?.disabled===true);
+ // Back from the system picker is a cancel, shown as such and not as a fault (JUN-1338).
+ const importLabel=await c.evaluate(`({ja:'ファイルから取り込む',en:'Import from file'})[document.documentElement.lang]`);
+ await c.evaluate(`document.querySelector('.model-row[data-model="qwen3-0.6b-q8_0"]').scrollIntoView({block:'center'})`);await sleep(1500);
+ check('the import button is tapped in the WebView',await tapText(importLabel,20000));await sleep(3000);
+ adb('shell','input','keyevent','KEYCODE_BACK');await sleep(2500);
+ const back=await c.evaluate(`({state:document.getElementById('model-status').dataset.state,text:document.getElementById('model-status').textContent,generation:document.getElementById('generation-status').dataset.state})`);
+ ev.pickerBack=back;check('Back from the picker shows a cancel, not an error',back.state==='cancelled'&&back.generation==='cancelled'&&/モデルは変更していません|models are unchanged/.test(back.text),back);
  // Wrong file for 0.6B: refused by size/digest.
  fs.writeFileSync(path.join(opt.out,'wrong.gguf'),'not a model');adb('push',path.join(opt.out,'wrong.gguf'),'/sdcard/Download/wrong.gguf');
  adb('shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Download/wrong.gguf');
