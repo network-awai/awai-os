@@ -444,3 +444,23 @@ export const recordBootObservation = defineCreateObjectAction({
     rule(cmp("INTERSECTS", param("subject"), texts(["unit", "vm"])), "subject: unit or vm"),
   ],
 } as never);
+
+// ------------------------------------------------------------------------------------------- acceptance cases
+
+/**
+ * Valid runs of the actions with submission criteria, for the Yataverse acceptance smoke (AWAI-4331). Synthetic
+ * values cannot meet the criteria, so the smoke commits these in order: a later case uses the objects of an earlier one.
+ * They run only on a throwaway in-process server; the ids and digests are not real.
+ */
+const CASE_AT = "2026-12-24T00:00:00.000Z";
+const caseTransition = (seq: number, fromState: string, toState: string, more: Record<string, string> = {}) => ({
+  action: "apply-fleet-operation-transition",
+  params: { operation: "accept-op", transitionId: `accept-op-${seq}`, operationId: "accept-op", seq, fromState, toState, at: CASE_AT, actor: "osdk-accept", ...more },
+});
+export const acceptanceCases = [
+  { action: "record-efi-artifact", params: { artifactId: "accept-efi", displayName: "Acceptance EFI", kind: "gbl", unsignedSha256: "a".repeat(64) } },
+  { action: "record-efi-signing", params: { objectToModifyParameter: "accept-efi", signedSha256: "b".repeat(64), signerKey: "vm-only", approvalRef: "accept:approval", signedAt: CASE_AT } },
+  { action: "plan-fleet-operation", params: { operationId: "accept-op", kind: "network-check", state: "planned", requestedBy: "osdk-accept", createdAt: CASE_AT, lastTransitionSeq: 0 } },
+  caseTransition(1, "planned", "admitted", { gateAdmissionId: "accept:gate", approvalRef: "accept:approval" }),
+  { action: "record-boot-observation", params: { observationId: "accept-boot", summary: "Acceptance boot", subject: "vm" } },
+];
