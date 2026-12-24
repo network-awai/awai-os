@@ -4,6 +4,7 @@
   "jobs": [
     {
       "id": "osdk-cicscd-toc",
+      "memoryMiB": 4096,
       "install": [
         "pnpm --dir android/desktop/pc-ab-device/osdk install --frozen-lockfile",
         "npm ci --prefix packages/awai-ui --no-audit --no-fund",
