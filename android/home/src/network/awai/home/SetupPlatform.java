@@ -170,6 +170,7 @@ public final class SetupPlatform {
         String account = state.getString("account");
         boolean complete = state.getBoolean("complete");
         if ("relink".equals(action) && "linked".equals(account)) {
+            LaunchAge.forget(); // the next account may be somebody else's
             if (complete) return edit.putString("account","deferred").commit();
             return edit.putInt("stage",4).putBoolean("complete",false).putString("account","unlinked").commit();
         }

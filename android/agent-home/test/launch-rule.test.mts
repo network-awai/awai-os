@@ -1,0 +1,57 @@
+// AWAI-181: one rule decides whether an app opens from Home, whichever way it is started.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const file = (name: string) => fileURLToPath(new URL(name, import.meta.url));
+const read = (name: string) => fs.readFileSync(file(name), "utf8");
+const shared = "../../shared/src/network/awai/platform/";
+const home = "../../home/src/network/awai/home/";
+
+test("the three age groups, not declared and unreadable, for each kind of app", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "launch-rule-"));
+  try {
+    execFileSync("javac", ["--release", "17", "-encoding", "UTF-8", "-d", dir, file(shared + "LaunchRule.java"), file("java/LaunchRuleCases.java")]);
+    assert.equal(execFileSync("java", ["-cp", dir, "network.awai.platform.LaunchRuleCases"], { encoding: "utf8" }).trim(), "OK");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("every place in Home that opens another app's launcher screen asks the rule first", () => {
+  const host = read(shared + "HostActivity.java");
+  const launch = host.slice(host.indexOf("private void launchPackage("), host.indexOf("private void recordInstalled("));
+  assert.ok(launch.indexOf("AccountGate.launch(this,id)") > 0 && launch.indexOf("AccountGate.launch(this,id)") < launch.indexOf("startActivity("));
+  // The only launcher intents of the shared host are the one above and the icon lookup, which starts nothing.
+  assert.equal(host.split("getLaunchIntentForPackage(").length - 1, 2);
+  const session = read(shared + "SessionLaunch.java");
+  assert.ok(session.indexOf("!AccountGate.canLaunch(home, pkg)) { reply") < session.indexOf("home.startActivity("));
+  const bridge = read(home + "SessionBridge.java");
+  assert.ok(bridge.indexOf("AccountGate.launch(owner, pkg)") > 0 && bridge.indexOf("AccountGate.launch(owner, pkg)") < bridge.indexOf("SessionLaunch.start("));
+});
+
+test("a changed age group or account never leaves the old answer behind", () => {
+  const preferences = read(home + "AccountPreferences.java");
+  assert.ok(preferences.indexOf("LaunchAge.forget();") > 0 && preferences.indexOf("LaunchAge.forget();") < preferences.indexOf("change.apply()"));
+  assert.match(read(home + "SetupPlatform.java"), /"relink"\.equals\(action\)[^\n]*\n\s*LaunchAge\.forget\(\);/);
+});
+
+test("the system's bar asks the same rule, and only the platform and the recents component may ask", () => {
+  assert.match(read("../../build.py"), /home\.LaunchRuleProvider" android:authorities="network\.awai\.home\.launch" android:exported="true" android:permission="android\.permission\.MANAGE_ACTIVITY_TASKS"/);
+  const provider = read(home + "LaunchRuleProvider.java");
+  assert.match(provider, /AccountGate\.launch\(context, id\)/);
+  assert.deepEqual([...provider.matchAll(/answer\.put\w+\("(\w+)"/g)].map((m) => m[1]), ["open", "message"]);
+});
+
+test("each closed app is explained in one sentence, in Japanese and English", () => {
+  const names = [...read(home + "ClosedApp.java").matchAll(/"(home_closed_\w+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(names).size, 7);
+  for (const values of ["values", "values-ja"]) {
+    const xml = read(`../../home/res/${values}/strings.xml`);
+    for (const name of names) assert.match(xml, new RegExp(`<string name="${name}">[^<]+</string>`), `${values} ${name}`);
+  }
+});

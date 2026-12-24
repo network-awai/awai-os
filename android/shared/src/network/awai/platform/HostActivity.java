@@ -512,8 +512,12 @@ public abstract class HostActivity extends Activity {
             byte[] png=bytes.toByteArray();iconCache.put(key,png);return png;
         }catch(Exception unavailable){return null;}
     }
+    /** Home says why an app stays closed and offers the step that helps; the Store keeps its short message. */
+    protected void explainClosedApp(String id, LaunchRule.Outcome why, Runnable retry) { message(Strings.get(this, "awai_app_launch_failed")); }
     private void launchPackage(String id) {
-        try { if(!AccountGate.canLaunch(this,id))throw new SecurityException();
+        LaunchRule.Outcome why=AccountGate.launch(this,id);
+        if(why!=LaunchRule.Outcome.OPEN){explainClosedApp(id,why,()->launchPackage(id));return;}
+        try {
             boolean allowed=false;JSONArray list=launchable();for(int i=0;i<list.length();i++)if(id.equals(list.getJSONObject(i).getString("id")))allowed=true;
             if(!allowed)throw new SecurityException();Intent target=getPackageManager().getLaunchIntentForPackage(id);if(target==null)throw new SecurityException();startActivity(target);
         }catch(Exception e){message(Strings.get(this, "awai_app_launch_failed"));}
