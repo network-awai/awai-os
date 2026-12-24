@@ -575,7 +575,7 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   own ticket. The holder process on gad lives as long as the client's ssh session. When the client ends or is killed, the
   holder ends the run's containers, removes its folders and frees the slot; a client that was still waiting keeps its
   place for 10 minutes. The slot is taken under one lock file.
-  - At most 5 jobs run at once (`DesignDecision` `awai-4687.ci-slots`, criteria set `design-default@2026-12-18.2`). The
+  - At most 7 jobs run at once (`DesignDecision` `awai-4687.ci-slots`, criteria set `design-default@2026-12-18.2`). The
     Murakumo reserve (8 GiB), the memory floor (1 GiB) and the shared-memory (8 GiB) and disk (30 GiB) floors are those of
     `SANDBOX_LIMITS`. Memory and shared memory must also hold what the admitted jobs may still take: the memory limit of
     each container and 3 GiB for its folder. A job may set `memoryMiB` (1024 to 6144, the limit of its containers) in
@@ -596,7 +596,7 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   - Only GitHub's 404 means that a commit has no `.awai/ci.json`. Any other refusal is asked again for a minute and then
     reported as `GITHUB_REFUSED`.
   - A client from before the queue keeps working: its runs count in all gates, and the two top slots carry the
-    label it counts, so both kinds together never plan more than 5.
+    label it counts, so both kinds together never plan more than 7.
   - To go back at once: `echo 2 > ~/.local/state/itonami-vm/awai-repo-ci-queue-v1/max` on gad lowers the number for every
     client that uses tickets (`0` lets the running jobs end and admits none). Then revert the commit.
 - **Watch agent.** `awai-repo-ci-watch.json` lists the repositories the watch
