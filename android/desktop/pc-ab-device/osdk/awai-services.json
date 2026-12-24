@@ -1,0 +1,18 @@
+{
+ "schema": "awai.services.v1",
+ "issueKey": "AWAI-4337",
+ "modules": [
+  { "moduleId": "awai-nearby", "issueKey": "AWAI-4342", "replaces": "Nearby Connections, Fast Pair", "aidl": "network.awai.services.INearby", "recipient": "the unit the user picks from the list", "dataCategories": ["random session token", "pairing key exchange", "link request"], "consent": "each-operation", "defaultState": "off", "version": "0" },
+  { "moduleId": "awai-setup", "issueKey": "AWAI-4343", "replaces": "Quick Start, Smart Lock", "aidl": "network.awai.services.ISetupTransfer", "recipient": "the new unit, after pairing", "dataCategories": ["DID binding", "app list", "Wi-Fi network and password"], "consent": "each-operation", "defaultState": "off", "version": "0" },
+  { "moduleId": "awai-push", "issueKey": "AWAI-4344", "replaces": "Firebase Cloud Messaging", "aidl": "network.awai.services.IPush", "recipient": "the operator of the relay the user chooses", "dataCategories": ["push endpoint id", "connection time and IP address", "encrypted message"], "consent": "each-operation", "defaultState": "off", "version": "0" },
+  { "moduleId": "awai-identity", "issueKey": "AWAI-4345", "replaces": "Google Sign-In", "aidl": "network.awai.services.IIdentity", "recipient": "the app or site the user signs in to", "dataCategories": ["DID or passkey id", "signature"], "consent": "each-operation", "defaultState": "off", "version": "0" },
+  { "moduleId": "awai-attest", "issueKey": "AWAI-4345", "replaces": "Play Integrity, SafetyNet", "aidl": "network.awai.services.IAttest", "recipient": "the unit that asked", "dataCategories": ["key attestation certificate chain", "boot state"], "consent": "each-operation", "defaultState": "off", "version": "0" },
+  { "moduleId": "awai-location", "issueKey": "AWAI-4346", "replaces": "Fused Location Provider", "aidl": "network.awai.services.ILocation", "recipient": "", "dataCategories": [], "consent": "none-leaves-device", "defaultState": "local-only", "version": "0" },
+  { "moduleId": "awai-backup", "issueKey": "AWAI-4346", "replaces": "Android Backup Service", "aidl": "network.awai.services.IBackup", "recipient": "the storage or paired unit the user chooses", "dataCategories": ["encrypted backup", "backup size and time"], "consent": "each-operation", "defaultState": "off", "version": "0" }
+ ],
+ "nodes": [
+  { "nodeId": "6600h", "issueKey": "AWAI-3056", "source": "docs/otehon/nearby-device-pairing-design-20261117.md (pm list features); wired LAN in android/desktop/persistence/README.md", "measuredAt": "2026-11-17T00:00:00Z", "capabilities": { "lan": true, "ble": false, "wifiDirect": false, "wifiAware": false } },
+  { "nodeId": "moto-g05-lamul", "issueKey": "AWAI-3056", "source": "docs/otehon/nearby-device-pairing-design-20261117.md (pm list features); mDNS in device-inventory.json", "measuredAt": "2026-11-17T00:00:00Z", "capabilities": { "lan": true, "ble": true, "wifiDirect": true, "wifiAware": false, "screen": true } },
+  { "nodeId": "7735hs-mq", "issueKey": "AWAI-3379", "source": "device-inventory.json (adb over mDNS on the LAN); Bluetooth, Wi-Fi modes and audio not read", "measuredAt": "2026-12-16T03:45:11Z", "capabilities": { "lan": true } }
+ ]
+}

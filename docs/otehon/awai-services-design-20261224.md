@@ -1,0 +1,108 @@
+# Awai Services の設計（Google Play 開発者サービスの代わり）
+
+2026-12-24、[AWAI-4337](https://linear.app/kotobalabs/issue/AWAI-4337)。状態: **設計**。アプリも権限もまだ作っていない。
+方針（自前の特権システムサービスを作り、Google のサーバーは使わない）は owner が 2026-12-07 に決めた。
+
+- 型: [`awai-services-ontology.mts`](../../android/desktop/pc-ab-device/osdk/awai-services-ontology.mts)
+- 規則とテスト: [`awai-services.mts`](../../android/desktop/pc-ab-device/osdk/awai-services.mts)、`awai-services.test.mts`
+- モジュールと実測値: [`awai-services.json`](../../android/desktop/pc-ab-device/osdk/awai-services.json)
+
+## 結論
+
+- 1 つの特権アプリ `/system_ext/priv-app/AwaiServices`（`network.awai.services`）に、7 つのモジュールを置く。
+- 端末の外へ何かを送るモジュールは、すべて既定で off とし、操作ごとに同意を取る。
+- 最初に作るのは、同じ LAN での検出とペアリング（AWAI-4342）。実測値のある 6600H と moto g05 の組で、データを送れる経路は LAN だけだった。
+- 他の端末の状態を証明する機能（awai-attest）は、今の端末では合格しない。鍵がハードウェアで守られていないか、bootloader が開いているため。
+
+## モジュール
+
+| モジュール | 置き換えるもの | AIDL | 送り先 | issue |
+| --- | --- | --- | --- | --- |
+| awai-nearby | Nearby Connections、Fast Pair | `INearby` | 利用者が一覧から選んだ端末 | AWAI-4342 |
+| awai-setup | Quick Start、Smart Lock | `ISetupTransfer` | ペアリング済みの新しい端末 | AWAI-4343 |
+| awai-push | Firebase Cloud Messaging | `IPush` | 利用者が選んだ中継の運営者 | AWAI-4344 |
+| awai-identity | Google Sign-In | `IIdentity` | サインインする相手 | AWAI-4345 |
+| awai-attest | Play Integrity | `IAttest` | 尋ねてきた端末 | AWAI-4345 |
+| awai-location | Fused Location | `ILocation` | なし（端末内だけ） | AWAI-4346 |
+| awai-backup | Android Backup | `IBackup` | 利用者が選んだ保存先か端末 | AWAI-4346 |
+
+アプリの更新は既存の Awai Store と OTA を使う。地図、ML Kit、課金は範囲外。
+
+## AIDL の形
+
+各インターフェースは固定の操作だけを出す。URL、コマンド、任意のバイト列の送り先は引数に取らない。
+
+```text
+INearby         startBrowse(ICallback) / startAdvertise(ICallback) / connect(peerToken) / confirmCode(sessionId, boolean) / stop()
+ISetupTransfer  offer(linkId, category) / approve(offerId) / cancel(offerId)      category = did-binding | app-list | wifi
+IPush           listDistributors() / register(instance, ICallback) / unregister(instance)
+IIdentity       signChallenge(audience, challenge, ICallback)                     鍵は返さない
+IAttest         attest(linkId, challenge, ICallback)
+ILocation       lastKnown() / subscribe(minIntervalMs, ICallback)
+IBackup         listTargets() / backup(targetId, ICallback) / restore(targetId, snapshotId, ICallback)
+```
+
+- 呼び出し元は `Binder.getCallingUid()` から求めた package と署名で判定する。引数の package 名は信用しない。
+- 呼び出し元のアプリが Android の実行時権限（位置情報、近くのデバイスなど）を持つことも確かめる。Awai Services が権限を代わりに貸さない。
+- インターフェースごとに版を持ち、知らない版と知らない操作は拒否する。
+- microG のような署名の偽装はしない。`com.google.android.gms` を名乗らない。
+
+## 同意との対応
+
+1. 外部操作は `kotoba.app.client-runtime.v1` の descriptor に宣言する。宣言のない宛先は拒否する。
+2. 共有の同意 UI が、送り先、データの種類、頻度を出す。許可は 1 回の操作だけに効く。
+3. 断る、戻る、時間切れのどれでも、何も送らない。
+4. LAN の相手は origin を事前に書けない。[近接端末の設計](nearby-device-pairing-design-20261117.md) の「ローカルピア操作」の型を共有の broker に足すまで、awai-nearby は出荷しない。
+5. awai-push と、将来の遠隔の位置情報は、利用者が選んだ https の origin だけに接続する。選んでいなければ接続しない。
+
+awai-push の常時接続は、1 回の同意で接続が続く唯一の操作である。同意 UI には「off にするまで続く」と出し、off で接続を切って登録を消す。
+
+## ペアリングの条件
+
+次をすべて満たしたときだけ `MeshLink` を作る（`pairingRefusals`）。1 つでも欠けたらセッションを捨てる。
+
+- 両方の利用者が承認し、両方の画面の 6 桁が一致した。
+- nonce は 128 bit 以上で、一度も使われていない。
+- セッションは 120 秒以内（owner 決定 2026-11-17）。
+- 両方の端末鍵（DID）の署名が正しい。
+- 経路が両方の端末で実測済みで、使える。
+
+QR と超音波は、コードや nonce を渡すだけの補助の経路であり、データの経路にはしない。
+
+## 経路の選択
+
+順位は `decide.mts` の `q-proximity` が出す。`awai-services.mts transports <a> <b>` は、そこから 2 台が使えない経路を外す。測っていない機能は「使える」としない。
+
+| 組 | 使えるデータ経路 | 使えない | 未測定 |
+| --- | --- | --- | --- |
+| 6600H と moto g05 | LAN（mDNS） | BLE、Wi-Fi Direct（6600H にない）、Wi-Fi Aware（両方にない） | — |
+| 7735HS と moto g05 | LAN（mDNS） | Wi-Fi Aware（moto g05 にない） | BLE、Wi-Fi Direct（7735HS を読んでいない） |
+
+`q-proximity` 自体の状態は「測定待ち」のままである。7735HS の Bluetooth、Wi-Fi、マイク、スピーカーの読み取りと、経路ごとの 20 回の試行が残っている。順位が変わる可能性があるのはこの測定の後である。
+
+## 脅威と対策
+
+| 脅威 | 対策 | テスト |
+| --- | --- | --- |
+| 超音波や QR の録音・撮影による再送 | nonce は 1 回限りで 120 秒。録音しても、両方の承認、コードの一致、署名がなければ成立しない | `nonce-replayed`、`expired`、`transport-not-available` |
+| 中間者 | 鍵交換の記録から作った 6 桁を両方の画面で照合し、そのうえで署名を検証する | `code-mismatch`、`signature-invalid` |
+| 偽の中継（push） | 利用者が選び、descriptor に宣言された https の origin だけ。本文は端から端まで暗号化し、中継は中身を読めない | `not-declared`、`no-endpoint-chosen` |
+| 中継による追跡 | 登録 ID はアプリごとに別の乱数。中継には接続時刻と IP アドレスが見えるので、同意 UI に書く | 実装時に確認 |
+| 証明の使い回し | 確かめる側が毎回新しい challenge を出す | `challenge-mismatch` |
+| 開いた bootloader、別の OS | `Verified` かつ locked かつ Awai の AVB 鍵であること | `boot-not-verified`、`bootloader-unlocked`、`not-an-awai-image` |
+| ソフトウェアの鍵による偽の証明 | TrustedEnvironment か StrongBox だけを受け入れる | `software-key` |
+| 悪いアプリからの呼び出し | UID と署名で判定。権限を代わりに貸さない | 実装時に確認 |
+
+## 分かっている制限
+
+- **awai-attest は、今の端末ではどれも合格しない。** moto g05 は bootloader が開いている（12/16 の実測で orange）。PC は、鍵がハードウェアで守られている証拠がまだない。合格しない端末には「確認できません」と出し、信頼済みとは扱わない。
+- 鍵を差し替えて bootloader を閉じた端末は、Android では `Verified` ではなく `SelfSigned` と報告する。Awai の鍵が機体に最初から入っている場合だけ `Verified` になる。`SelfSigned` を受け入れるかは、対象の機体が決まったときに決め直す。
+- 相手の証明の根になる証明書と、失効の配り方は未定。AWAI-4345 で決める。
+- 共通の LAN がない 6600H とは、近接ではつなげない。既存の QR と中継の経路を利用者が選ぶ。
+
+## 作る順
+
+1. AWAI-4342（LAN の検出とペアリング）
+2. AWAI-4343（新しい端末の設定。4342 が前提）
+3. AWAI-4344 と AWAI-4346（互いに独立）
+4. AWAI-4345（ハードウェアの鍵を持つ端末が前提）
