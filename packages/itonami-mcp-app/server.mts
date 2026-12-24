@@ -18,16 +18,20 @@ import { bindOperations, projectApplications } from "../../apps/itonami/operatio
 import {call as libraryCall} from "../../apps/itonami/operations/itonami.mts";
 import { catalog,workspaceModules } from "../../apps/itonami/operations/owner/mcp.mts";
 import { classifyAppDataSource } from "./device-bridge.mts";
+import { loadAppWasmFromEntry, summarizeWasmHandle, type LoadedWasmModule, type WasmRuntimeMeta } from "./wasm-host.mts";
 projectApplications(catalog);
 const reg = JSON.parse(readFileSync(resolve(here, "apps.json"), "utf8"));
 const MIME = "text/html;profile=mcp-app";
 type Mod = { app: any; operations: any[]; screens: any[]; call: (n: string, a: any) => { text: string; structured: any } | Promise<{ text: string; structured: any }> };
-const apps: Array<{ prefix: string; mod: Mod; protocolAdapters: ReturnType<typeof createProtocolAdapters> }> = [];
+const apps: Array<{ prefix: string; mod: Mod; protocolAdapters: ReturnType<typeof createProtocolAdapters>; wasm?: LoadedWasmModule }> = [];
+const wasmStatusByApp = new Map<string, WasmRuntimeMeta>();
 for (const a of reg.apps) {
   const mod = await import(resolve(here, a.operations)) as Mod;
   if (mod.app.appId !== a.appId) throw new Error(`apps.json ${a.appId} does not match module ${mod.app.appId}`);
+  const wasm = await loadAppWasmFromEntry(a, here);
+  if (wasm) wasmStatusByApp.set(a.appId, summarizeWasmHandle(wasm));
   bindOperations(catalog,a.appId,a.prefix,mod.operations,mod.screens.map(s=>s.id));
-  apps.push({ prefix: a.prefix, mod, protocolAdapters: createProtocolAdapters(a.appId as StandardApp, a.prefix, mod as any, a.operations) });
+  apps.push({ prefix: a.prefix, mod, protocolAdapters: createProtocolAdapters(a.appId as StandardApp, a.prefix, mod as any, a.operations), ...(wasm ? { wasm } : {}) });
 }
 for(const {prefix,mod} of workspaceModules(libraryCall)){
   bindOperations(catalog,mod.app.appId,prefix,mod.operations,mod.screens.map(s=>s.id));
@@ -80,7 +84,8 @@ async function handle(m: any): Promise<any> {
       const t = findTool(m.params?.name);
       if (!t) throw Object.assign(new Error(`unknown tool ${m.params?.name}`), { code: -32602 });
       const args = m.params?.arguments ?? {};
-      const bridgeMeta = { awai: { dataSource: classifyAppDataSource(t.mod.app.appId).dataSource } };
+      const wasmMeta = wasmStatusByApp.get(t.mod.app.appId);
+      const bridgeMeta = { awai: { dataSource: classifyAppDataSource(t.mod.app.appId).dataSource, ...(wasmMeta ? { wasmRuntime: wasmMeta } : {}) } };
       if ((!t.o.readOnly || t.o.requiresConsent) && !(await consent(t.mod, t.o, args)))
         return { isError: true, structuredContent: { code: "consent-declined" }, _meta: bridgeMeta, content: [{ type: "text", text: clientElicits ? "ユーザーが許可しなかったので、何も変えていません。" : "この host は確認を出せないので、書き込みはしません。" }] };
       try { const r = await t.mod.call(t.o.name, args); return { content: [{ type: "text", text: r.text }], structuredContent: r.structured, _meta: bridgeMeta }; }
@@ -89,8 +94,10 @@ async function handle(m: any): Promise<any> {
     case "resources/list":
       return { resources: apps.flatMap(({ mod }) => mod.screens.map((s) => ({ uri: uri(mod, s.id), name: `${mod.app.appId}/${s.id}`, title: s.title, mimeType: MIME }))) };
     case "resources/read": {
-      for (const { mod } of apps) for (const s of mod.screens) if (uri(mod, s.id) === m.params?.uri)
-        return { contents: [{ uri: uri(mod, s.id), mimeType: MIME, text: s.html(), _meta: { ui: { csp: { connectDomains: s.connectDomains, resourceDomains: [] }, prefersBorder: true } } }] };
+      for (const { mod } of apps) for (const s of mod.screens) if (uri(mod, s.id) === m.params?.uri) {
+        const wasmMeta = wasmStatusByApp.get(mod.app.appId);
+        return { contents: [{ uri: uri(mod, s.id), mimeType: MIME, text: s.html(), _meta: { ui: { csp: { connectDomains: s.connectDomains, resourceDomains: [] }, prefersBorder: true }, ...(wasmMeta ? { awai: { wasmRuntime: wasmMeta } } : {}) } }] };
+      }
       throw Object.assign(new Error("unknown resource"), { code: -32002 });
     }
     default: throw Object.assign(new Error(`method not found: ${m.method}`), { code: -32601 });

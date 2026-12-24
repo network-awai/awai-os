@@ -1,0 +1,37 @@
+{
+  "schema": "kotoba.mcp-app.wasm-module.v1",
+  "appId": "network.awai.yotei",
+  "legacyAppIds": [
+    "network.itonami.yotei"
+  ],
+  "appVersion": "0.3.0",
+  "profile": "restricted-wasm-v1",
+  "target": "wasm32-unknown-unknown",
+  "artifactPath": "wasm/yotei-rules.wasm",
+  "sha256": "02974f2ce11497ff390df8ae1e8c1976c058f7f79e2bcbf993eef3aecba4d1da",
+  "byteLength": 733,
+  "imports": [],
+  "exports": [
+    "bounded_calendar_valid_limit",
+    "delete_judgment",
+    "duration_valid",
+    "event_valid",
+    "has_next_page",
+    "id_class",
+    "next_sequence",
+    "overlaps",
+    "page_default_limit",
+    "page_default_offset",
+    "patch_admissible",
+    "range_judgment",
+    "resolve_judgment",
+    "slug_form_ok",
+    "update_judgment"
+  ],
+  "budgets": {
+    "maxBytes": 65536,
+    "maxMemoryPages": 1
+  },
+  "uiResourceUri": "ui://network.awai.yotei/app",
+  "paritySource": "osdk/calendar-rules.mts"
+}
