@@ -546,6 +546,8 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
     `SANDBOX_LIMITS`. Memory and shared memory must also hold what the admitted jobs may still take: the memory limit of
     each container and 3 GiB for its folder. A job may set `memoryMiB` (1024 to 6144, the limit of its containers) in
     `.awai/ci.json`; with less, it gets its turn sooner when memory is short.
+  - A refusal for memory or storage names the three largest consumers: processes by resident memory, folders of
+    `/dev/shm` by size, and for the root disk the processes of the last 24 hours by bytes written.
   - A client from before the queue keeps working: its runs count in all gates, and the two top slots carry the
     label it counts, so both kinds together never plan more than 5.
   - To go back at once: `echo 2 > ~/.local/state/itonami-vm/awai-repo-ci-queue-v1/max` on gad lowers the number for every

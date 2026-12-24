@@ -214,10 +214,20 @@ class NativePins(unittest.TestCase):
    f={a:dict(v) for a,v in found.items()};f['arm64-v8a'][name]=logging;self.assertTrue(any('forbidden imports' in x for x in pins.check(f,p2)))
  def test_unpinned_library_in_an_apk_fails(self):
   p=json.loads((app/'native-pins.json').read_text());lib=b'\x7fELF'
-  ok={'arm64-v8a':{'libmurakumo_app_lib.so':lib,'libawai_diffusion.so':lib}}
+  ok={'arm64-v8a':{'libmurakumo_app_lib.so':lib}}
   self.assertFalse(any('not pinned' in x for x in pins.check(ok,p,present_abis_only=True)),'documented unpinned libraries pass')
   bad={'arm64-v8a':{'libnew_engine.so':lib}};self.assertTrue(any('libnew_engine.so: not pinned' in x for x in pins.check(bad,p,present_abis_only=True)))
   self.assertFalse(any('libnew_engine.so' in x for x in pins.check(bad,p)),'directory mode only reports it')
+ def test_pins_belong_to_the_committed_sources(self):
+  committed=json.loads((app/'native-pins.json').read_text())
+  self.assertEqual(committed['sources'],pins.source_digests(),'native sources changed: rebuild on Linux and renew the pins (verify-native-pins.py --write)')
+ def test_image_engine_may_be_absent_but_must_match(self):
+  import hashlib
+  lib=b'image engine';p={'abis':{'x86_64':{}},'imageEngine':{'x86_64':{'libawai_diffusion.so':hashlib.sha256(lib).hexdigest()}}}
+  self.assertEqual(pins.check({'x86_64':{}},p),[])
+  self.assertEqual(pins.check({'x86_64':{'libawai_diffusion.so':lib}},p,present_abis_only=True),[])
+  self.assertTrue(any('sha256' in x for x in pins.check({'x86_64':{'libawai_diffusion.so':lib+b'!'}},p)))
+  committed=json.loads((app/'native-pins.json').read_text());self.assertEqual(set(committed['imageEngine']),{'arm64-v8a','x86_64'})
  @staticmethod
  def with_import(data,old,new):
   """Overwrite an undefined dynamic symbol's name in place to simulate a forbidden import."""
