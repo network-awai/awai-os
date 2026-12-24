@@ -4,12 +4,13 @@ diff --git a/packages/LineageSettingsProvider/src/org/lineageos/lineagesettings/
 index 2057bee..6932057 100644
 --- a/packages/LineageSettingsProvider/src/org/lineageos/lineagesettings/LineageDatabaseHelper.java
 +++ b/packages/LineageSettingsProvider/src/org/lineageos/lineagesettings/LineageDatabaseHelper.java
-@@ -488,6 +488,9 @@ public class LineageDatabaseHelper extends SQLiteOpenHelper{
+@@ -488,6 +488,10 @@ public class LineageDatabaseHelper extends SQLiteOpenHelper{
              loadIntegerSetting(stmt, LineageSettings.System.STATUS_BAR_CLOCK,
                      R.integer.def_clock_position);
  
 +            // Awai OS: no welcome notification for the upstream project's Trust page.
 +            loadSetting(stmt, LineageSettings.System.TRUST_INTERFACE_HINTED, 1);
++            Log.i(TAG, "awai: no upstream Trust welcome"); // the release build looks for this text (AWAI-4687)
 +
              if (mContext.getResources().getBoolean(R.bool.def_notification_pulse_custom_enable)) {
                  loadStringSetting(stmt, LineageSettings.System.NOTIFICATION_LIGHT_PULSE_CUSTOM_VALUES,
