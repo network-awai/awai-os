@@ -2749,7 +2749,7 @@ export const CUTTLEFISH_DAILY_USE_QA_STEP = CF_QA_HEAD + String.raw`    HOME_PKG
 /**
  * cuttlefish-app-check (as gad, cvd groups; AWAI-4687): the same short check for every app that has an APK, on one
  * disposable development Cuttlefish. The plan (a digest-pinned JSON file, app-check-plan.json) names each APK by SHA-256 and
- * a few fixed UI steps. Per app: install, cold start, the steps, a forced stop right after the last one, a second start,
+ * a few fixed UI steps. Per app: install, cold start, the steps, a forced stop as soon as the app shows the saved text, a second start,
  * and the saved text looked for again; then crashes, ANRs, the app's sockets and its byte counters. One app's failure is
  * its result and the next app is still checked. Plans carry labels and ASCII text only, never a device command.
  */
@@ -2777,6 +2777,8 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
     for p in apps:
         if not PKG_RE.fullmatch(p["package"]) or not SHA_RE.fullmatch(p["sha256"]) or p.get("network", "none") not in ("none", "declared"):
             raise ValueError("plan entry refused: %s" % json.dumps(p)[:200])
+        if type(p.get("stopAfterMs", 1)) is not int or not 0 < p.get("stopAfterMs", 1) <= 10000:
+            raise ValueError("stopAfterMs is 1 to 10000")
         check_steps(p.get("steps", [])); check_steps(p.get("reopen", []))
     sh("svc power stayon true"); sh("settings put system screen_off_timeout 1800000")
     sh("cmd locale set-device-locale ja-JP"); wait(2)
@@ -2847,6 +2849,7 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
         text = sh("am start -W -n " + shlex.quote(comp), timeout=90)
         ms = re.search(r"TotalTime: (\d+)", text)
         return int(ms.group(1)) if ms else None
+    tapped = [0.0]
     def do(tag, steps_, uid, seen):
         for i, s in enumerate(steps_):
             name = "%s-%d" % (tag, i)
@@ -2874,7 +2877,8 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
                     return "not on screen: " + label
                 if "tap" in s:
                     sh("input tap %d %d" % center(got[-1] if s.get("pick") == "last" else got[0]))
-                    # No pause after the last step: the forced stop must come right after the save.
+                    tapped[0] = time.time()
+                    # No pause after the last step: the forced stop must come right after the app shows the save.
                     if s is not steps_[-1]:
                         wait(1.5)
             sockets(uid, seen)
@@ -2919,9 +2923,26 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
                 if stopped_at:
                     r["stoppedAt"] = stopped_at; bad("main-screen-step-failed")
                     capture(tag + "-stopped", 1); r["stoppedLabels"] = app_labels(tag + "-stopped", pkg)[:60]
+            ready = bool(p.get("steps") and p.get("proof") and not r.get("stoppedAt"))
+            if ready and "stopAfterMs" in p:
+                # Reading the screen takes seconds. A fixed delay reaches earlier than that; it proves a loss only next to
+                # another build of the same app that keeps the entry at the same delay.
+                r["stopAfterMs"] = p["stopAfterMs"]; time.sleep(0 if allow_any else max(0, tapped[0] + p["stopAfterMs"] / 1000 - time.time()))
+            elif ready:
+                # The app has to show the entry itself, outside the field it was typed into. Stopping it before that would
+                # only test whether a tap is handled in no time, not whether data shown as saved is kept.
+                shown = [n for n in look(tag + "-saved", p["proof"]) if not (n.get("class") or "").endswith("EditText")]
+                end = time.time() + (0 if allow_any else 20)
+                while not shown and time.time() < end:
+                    shown = [n for n in look(tag + "-saved", p["proof"], 1) if not (n.get("class") or "").endswith("EditText")]
+                r["savedShown"] = bool(shown)
+                if shown:
+                    r["savedShownMs"] = int((time.time() - tapped[0]) * 1000)
+                else:
+                    bad("save-not-shown"); capture(tag + "-unsaved", 1); r["unsavedLabels"] = app_labels(tag + "-unsaved", pkg)[:60]
             sh("am force-stop " + pkg)
             r["warmRestartMs"] = start(comp); wait(4)
-            if p.get("steps") and p.get("proof") and not r.get("stoppedAt"):
+            if r.get("savedShown") or "stopAfterMs" in r:
                 back = do(tag + "-again", p.get("reopen", []), uid, seen)
                 r["dataFoundAgain"] = back is None and bool(look(tag + "-proof", p["proof"]))
                 if not r["dataFoundAgain"]:

@@ -1,0 +1,87 @@
+{
+ "schema": "awai.app-check.v1",
+ "product": "aosp_cf_x86_64_only_phone",
+ "date": "2026-12-24",
+ "apps": [
+  {
+   "package": "network.awai.yotei",
+   "sha256": "7b46fe9d8899cb8f763bbe676866cc6ed37c769b606eaad153ea607502747def",
+   "stopAfterMs": 700,
+   "dataFoundAgain": true,
+   "problems": [],
+   "run": "early1"
+  },
+  {
+   "package": "network.awai.memo",
+   "sha256": "c3032a2857bac9177cf59601ff8cedf71d2b63a931187f5f096c7f06ada85b6d",
+   "stopAfterMs": 700,
+   "dataFoundAgain": false,
+   "problems": [
+    "saved-data-not-found-after-forced-stop"
+   ],
+   "run": "early1"
+  },
+  {
+   "package": "network.awai.yoro",
+   "sha256": "22efc23d3f8a407bed82d8bb89414a25c940a6c6b327def3b5ea4567537b1d76",
+   "stopAfterMs": 700,
+   "dataFoundAgain": false,
+   "problems": [
+    "saved-data-not-found-after-forced-stop"
+   ],
+   "run": "early1"
+  },
+  {
+   "package": "network.awai.ongaku",
+   "sha256": "88edc1d7027f781c49d434bdb3e21c15118e6e15220ee2b090716ff783e84f5f",
+   "stopAfterMs": 700,
+   "dataFoundAgain": false,
+   "problems": [
+    "saved-data-not-found-after-forced-stop"
+   ],
+   "run": "early1"
+  },
+  {
+   "package": "network.awai.memo",
+   "sha256": "74c5c22abd572eed51fde2999b204a2f4f264ed32d158deac0037ca167b8a924",
+   "stopAfterMs": 700,
+   "dataFoundAgain": true,
+   "problems": [],
+   "run": "early2"
+  },
+  {
+   "package": "network.awai.yoro",
+   "sha256": "6464ea07fe83cedda7aa2479159b0391fc68016209c03b52349c03799c6bddf3",
+   "stopAfterMs": 700,
+   "dataFoundAgain": true,
+   "problems": [],
+   "run": "early2"
+  },
+  {
+   "package": "network.awai.ongaku",
+   "sha256": "79cbaea609e1000d39ab7e24bd083e32342a048bbf2037c1395c764a81838dc3",
+   "stopAfterMs": 700,
+   "dataFoundAgain": true,
+   "problems": [],
+   "run": "early3"
+  },
+  {
+   "package": "network.awai.chosei",
+   "sha256": "d224194ceb09bae88dbcd3f53e8ac4a64f36c80c443e22d01d80cfc2e72295a5",
+   "stopAfterMs": 700,
+   "dataFoundAgain": false,
+   "problems": [
+    "saved-data-not-found-after-forced-stop"
+   ],
+   "run": "early3"
+  },
+  {
+   "package": "network.awai.chosei",
+   "sha256": "40c29da6b6e652a598595abd5b089008b83351924d039c10ca6cbd9e3fb93bb4",
+   "stopAfterMs": 700,
+   "dataFoundAgain": true,
+   "problems": [],
+   "run": "early3"
+  }
+ ]
+}

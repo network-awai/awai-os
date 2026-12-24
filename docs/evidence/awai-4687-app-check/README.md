@@ -4,16 +4,16 @@ Date: 2026-12-24. Device: a throwaway Cuttlefish (Android 17, `aosp_cf_x86_64_on
 How: the Action `cuttlefish-app-check` with `android/desktop/pc-ab-device/osdk/app-check-plan.json`. Raw results:
 [`results.json`](results.json).
 
-Each app was installed from the APK named by its SHA-256, started, used on its main screen, stopped by force directly
-after the last step, and started again. "Data found" is checked only where the steps save something.
+Each app was installed from the APK named by its SHA-256, started, used on its main screen, stopped by force as soon
+as it showed the saved entry, and started again. "Data found" is checked only where the steps save something.
 
 | App | versionCode | starts | main screen used | data found after a forced stop | problems |
 | --- | --- | --- | --- | --- | --- |
 | `network.awai.store` | 18 | yes | yes | not checked | unexpected-network, content-autofill.googleapis.com |
 | `network.awai.drive` | 1000 | yes | yes | yes | unexpected-network, content-autofill.googleapis.com |
 | `network.awai.hozon` | 2000 | yes | yes | yes | unexpected-network, content-autofill.googleapis.com |
-| `network.itonami.yotei` | 3000 | yes | yes | **no** | saved-data-not-found-after-forced-stop |
-| `network.awai.yotei` | 3000 | yes | yes | **no** | saved-data-not-found-after-forced-stop |
+| `network.itonami.yotei` | 3000 | yes | yes | not checked | save-not-shown |
+| `network.awai.yotei` | 3000 | yes | yes | not checked | save-not-shown |
 | `network.awai.kagitaba` | 1000 | yes | no | not checked | main-screen-step-failed, not on screen: ~鍵を追加 |
 | `network.awai.burauza` | 1000 | yes | yes | not checked | none |
 | `network.awai.murakumo` | 1001 | yes | yes | not checked | none |
@@ -24,11 +24,11 @@ after the last step, and started again. "Data found" is checked only where the s
 | `network.itonami.hiring` | 1001 | yes | yes | not checked | none |
 | `network.itonami.shirohan` | 1 | yes | yes | not checked | none |
 | `network.awai.kensaku` | 1000 | yes | yes | not checked | none |
-| `network.awai.memo` | 1000 | yes | yes | **no** | saved-data-not-found-after-forced-stop |
-| `network.awai.yoro` | 1000 | yes | yes | **no** | saved-data-not-found-after-forced-stop |
-| `network.awai.renrakusaki` | 1000 | yes | yes | **no** | saved-data-not-found-after-forced-stop |
-| `network.awai.chosei` | 1000 | yes | yes | **no** | saved-data-not-found-after-forced-stop |
-| `network.awai.ongaku` | 1000 | yes | yes | **no** | saved-data-not-found-after-forced-stop |
+| `network.awai.memo` | 1000 | yes | yes | yes | none |
+| `network.awai.yoro` | 1000 | yes | yes | yes | none |
+| `network.awai.renrakusaki` | 1000 | yes | yes | not checked | save-not-shown |
+| `network.awai.chosei` | 1000 | yes | yes | yes | none |
+| `network.awai.ongaku` | 1000 | yes | yes | yes | none |
 | `network.itonami.torihiki.bot` | 1000 | no | – | not checked | not-in-front-after-start, no-x86-64-code |
 | `network.itonami.deai` | 1000 | no | – | not checked | not-in-front-after-start, no-x86-64-code |
 | `network.itonami.registry.assoc` | 1001 | no | – | not checked | not-in-front-after-start, no-x86-64-code |
@@ -61,13 +61,33 @@ apps without the INTERNET permission did not connect at all. Not tested yet: a p
 
 ## What the problems mean
 
-- `saved-data-not-found-after-forced-stop`: the app said "saved", but the entry was gone after the restart. The page
-  storage of the WebView is written to disk some seconds later. The fix is AWAI-4391.
+- `save-not-shown`: the steps ran, but the app never showed the entry. This says nothing about lost data.
+  - Both published Yotei builds show an error at the first start and their save buttons are disabled. A build of
+    `app-yotei` main works, so a new release is needed.
+  - Renrakusaki stores nothing under the typed name: its dialog writes into the search field (AWAI-4687).
 - `unexpected-network`: the app connected to the internet although its plan says it needs no connection for these steps.
   The only host seen is `content-autofill.googleapis.com`, the form service of the Android WebView.
 - `no-x86-64-code`: the APK has code only for 64-bit ARM, so it cannot run on this device. This says nothing about an
   ARM phone. On an x86_64 PC the app does not work.
 - `main-screen-step-failed` (Kagitaba): creating the vault needs a screen lock, which this device does not have.
+
+## A stop right after saving loses data (AWAI-4391)
+
+Reading the screen takes over two seconds, so the check above cannot see what happens before that. This second check
+stops the app 0.7 seconds after the tap on "save". Each app ran in two builds; the fixed build shows that the tap was
+handled by then. Raw results: [`stopped-early.json`](stopped-early.json).
+
+| App | build without the fix | build with the fix |
+| --- | --- | --- |
+| Memo | entry lost | entry kept, network-awai/app-memo#15 |
+| Yoro | entry lost | entry kept, network-awai/app-yoro#20 |
+| Ongaku | entry lost | entry kept, network-awai/app-ongaku#16 |
+| Chosei | entry lost | entry kept, network-awai/app-chosei#8 |
+| Yotei | not measured (the published build cannot save) | entry kept, network-awai/app-yotei#35 |
+
+An earlier version of this page said that seven apps lose saved data. That was wrong: the app was stopped at the same
+moment as the tap, before it could handle it. Drive, Hozon, Torihiki and Renrakusaki were not checked at 0.7 seconds.
+
 
 ## Limits
 

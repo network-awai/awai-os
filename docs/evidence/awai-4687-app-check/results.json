@@ -103,7 +103,7 @@
    "versionCode": 1000,
    "internetPermission": true,
    "activity": "network.awai.drive/.MainActivity",
-   "coldStartMs": 332,
+   "coldStartMs": 746,
    "startLabels": [
     "Awai Drive",
     "この端末",
@@ -127,7 +127,9 @@
    ],
    "inFront": true,
    "mainScreenUsed": true,
-   "warmRestartMs": 558,
+   "savedShown": true,
+   "savedShownMs": 2750,
+   "warmRestartMs": 802,
    "dataFoundAgain": true,
    "againLabels": [
     "Awai Drive",
@@ -154,13 +156,13 @@
     "uid": "10124",
     "bytesBefore": null,
     "bytesAfter": [
-     16275,
-     28,
-     6892,
-     30
+     16751,
+     30,
+     7545,
+     32
     ],
     "remotes": [
-     "0477D9AC:01BB"
+     "0470D9AC:01BB"
     ],
     "hosts": [
      "content-autofill.googleapis.com"
@@ -171,7 +173,7 @@
    "crashes": 0,
    "anrs": 0,
    "complete": false,
-   "run": "net1b"
+   "run": "fair1"
   },
   {
    "package": "network.awai.hozon",
@@ -191,7 +193,7 @@
    "versionCode": 2000,
    "internetPermission": true,
    "activity": "network.awai.hozon/.MainActivity",
-   "coldStartMs": 1042,
+   "coldStartMs": 1082,
    "startLabels": [
     "Awai Drive",
     "この端末",
@@ -215,7 +217,9 @@
    ],
    "inFront": true,
    "mainScreenUsed": true,
-   "warmRestartMs": 1020,
+   "savedShown": true,
+   "savedShownMs": 2741,
+   "warmRestartMs": 1132,
    "dataFoundAgain": true,
    "againLabels": [
     "Awai Drive",
@@ -242,13 +246,14 @@
     "uid": "10125",
     "bytesBefore": null,
     "bytesAfter": [
-     16593,
-     32,
-     7710,
-     35
+     16469,
+     29,
+     6954,
+     30
     ],
     "remotes": [
-     "0471D9AC:01BB"
+     "0470D9AC:01BB",
+     "0477D9AC:01BB"
     ],
     "hosts": [
      "content-autofill.googleapis.com"
@@ -259,13 +264,13 @@
    "crashes": 0,
    "anrs": 0,
    "complete": false,
-   "run": "net1a"
+   "run": "fair1"
   },
   {
    "package": "network.itonami.yotei",
    "sha256": "bdd8d01dba52af852372b8cb3424419efd772cf9e00fd700887e3fe464df71cd",
    "problems": [
-    "saved-data-not-found-after-forced-stop"
+    "save-not-shown"
    ],
    "labels": {},
    "abis": [
@@ -279,9 +284,9 @@
    "versionCode": 3000,
    "internetPermission": false,
    "activity": "network.itonami.yotei/network.awai.yotei.MainActivity",
-   "coldStartMs": 507,
+   "coldStartMs": 985,
    "startLabels": [
-    "2026-12-24T18:09",
+    "2026-12-24T18:53",
     "Awai Shell / Tauri v3 · 端末内に保存 · OSDK リアクティブ",
     "Yotei",
     "まだ予定はありません。",
@@ -306,11 +311,9 @@
    ],
    "inFront": true,
    "mainScreenUsed": true,
-   "warmRestartMs": 672,
-   "dataFoundAgain": false,
-   "reopenStoppedAt": null,
-   "againLabels": [
-    "2026-12-24T18:10",
+   "savedShown": false,
+   "unsavedLabels": [
+    "2026-12-24T18:53",
     "Awai Shell / Tauri v3 · 端末内に保存 · OSDK リアクティブ",
     "Yotei",
     "まだ予定はありません。",
@@ -333,70 +336,9 @@
     "自動",
     "通知配信・外部同期は未対応です。予定はこのアプリの保存領域に保存します。"
    ],
-   "network": {
-    "uid": "10125",
-    "bytesBefore": null,
-    "bytesAfter": null,
-    "remotes": [],
-    "hosts": [],
-    "guestOnline": true,
-    "expected": "none"
-   },
-   "crashes": 0,
-   "anrs": 0,
-   "complete": false,
-   "run": "final1b"
-  },
-  {
-   "package": "network.awai.yotei",
-   "sha256": "2127f38f613ea96cf3002cfc561a1791ea33e429fc396085619767ec1e6f5b8d",
-   "problems": [
-    "saved-data-not-found-after-forced-stop"
-   ],
-   "labels": {},
-   "abis": [
-    "arm64-v8a",
-    "x86_64"
-   ],
-   "install": {
-    "rc": 0,
-    "out": "Performing Streamed Install\nSuccess"
-   },
-   "versionCode": 3000,
-   "internetPermission": false,
-   "activity": "network.awai.yotei/.MainActivity",
-   "coldStartMs": 650,
-   "startLabels": [
-    "2026-12-24T18:10",
-    "Awai Shell / Tauri v3 · 端末内に保存 · OSDK リアクティブ",
-    "Yotei",
-    "まだ予定はありません。",
-    "ダーク",
-    "データの保全・移行",
-    "ライト",
-    "一覧から予定を選ぶと、詳細・変更提案・リマインダーの確認と編集ができます。",
-    "予定の名前（必須）",
-    "予定の詳細",
-    "予定を保存",
-    "予定を検索",
-    "予定を追加",
-    "予定一覧 (0)",
-    "再読込みする",
-    "処理を完了できませんでした。入力・バックアップの形式と保存領域を確認してください。",
-    "即時保存",
-    "所要時間（分）",
-    "日時（必須）",
-    "端末内のみ・外部送信なし",
-    "自動",
-    "通知配信・外部同期は未対応です。予定はこのアプリの保存領域に保存します。"
-   ],
-   "inFront": true,
-   "mainScreenUsed": true,
-   "warmRestartMs": 818,
-   "dataFoundAgain": false,
-   "reopenStoppedAt": null,
+   "warmRestartMs": 1408,
    "againLabels": [
-    "2026-12-24T18:10",
+    "2026-12-24T18:54",
     "Awai Shell / Tauri v3 · 端末内に保存 · OSDK リアクティブ",
     "Yotei",
     "まだ予定はありません。",
@@ -431,7 +373,116 @@
    "crashes": 0,
    "anrs": 0,
    "complete": false,
-   "run": "final1a"
+   "run": "fair1"
+  },
+  {
+   "package": "network.awai.yotei",
+   "sha256": "2127f38f613ea96cf3002cfc561a1791ea33e429fc396085619767ec1e6f5b8d",
+   "problems": [
+    "save-not-shown"
+   ],
+   "labels": {},
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 3000,
+   "internetPermission": false,
+   "activity": "network.awai.yotei/.MainActivity",
+   "coldStartMs": 1651,
+   "startLabels": [
+    "2026-12-24T18:54",
+    "Awai Shell / Tauri v3 · 端末内に保存 · OSDK リアクティブ",
+    "Yotei",
+    "まだ予定はありません。",
+    "ダーク",
+    "データの保全・移行",
+    "ライト",
+    "一覧から予定を選ぶと、詳細・変更提案・リマインダーの確認と編集ができます。",
+    "予定の名前（必須）",
+    "予定の詳細",
+    "予定を保存",
+    "予定を検索",
+    "予定を追加",
+    "予定一覧 (0)",
+    "再読込みする",
+    "処理を完了できませんでした。入力・バックアップの形式と保存領域を確認してください。",
+    "即時保存",
+    "所要時間（分）",
+    "日時（必須）",
+    "端末内のみ・外部送信なし",
+    "自動",
+    "通知配信・外部同期は未対応です。予定はこのアプリの保存領域に保存します。"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "savedShown": false,
+   "unsavedLabels": [
+    "2026-12-24T18:54",
+    "Awai Shell / Tauri v3 · 端末内に保存 · OSDK リアクティブ",
+    "Yotei",
+    "まだ予定はありません。",
+    "ダーク",
+    "データの保全・移行",
+    "ライト",
+    "一覧から予定を選ぶと、詳細・変更提案・リマインダーの確認と編集ができます。",
+    "予定の名前（必須）",
+    "予定の詳細",
+    "予定を保存",
+    "予定を検索",
+    "予定を追加",
+    "予定一覧 (0)",
+    "再読込みする",
+    "処理を完了できませんでした。入力・バックアップの形式と保存領域を確認してください。",
+    "即時保存",
+    "所要時間（分）",
+    "日時（必須）",
+    "端末内のみ・外部送信なし",
+    "自動",
+    "通知配信・外部同期は未対応です。予定はこのアプリの保存領域に保存します。"
+   ],
+   "warmRestartMs": 1480,
+   "againLabels": [
+    "2026-12-24T18:55",
+    "Awai Shell / Tauri v3 · 端末内に保存 · OSDK リアクティブ",
+    "Yotei",
+    "まだ予定はありません。",
+    "ダーク",
+    "データの保全・移行",
+    "ライト",
+    "一覧から予定を選ぶと、詳細・変更提案・リマインダーの確認と編集ができます。",
+    "予定の名前（必須）",
+    "予定の詳細",
+    "予定を保存",
+    "予定を検索",
+    "予定を追加",
+    "予定一覧 (0)",
+    "再読込みする",
+    "処理を完了できませんでした。入力・バックアップの形式と保存領域を確認してください。",
+    "即時保存",
+    "所要時間（分）",
+    "日時（必須）",
+    "端末内のみ・外部送信なし",
+    "自動",
+    "通知配信・外部同期は未対応です。予定はこのアプリの保存領域に保存します。"
+   ],
+   "network": {
+    "uid": "10127",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": false,
+   "run": "fair1"
   },
   {
    "package": "network.awai.kagitaba",
@@ -918,7 +969,7 @@
    "versionCode": 1,
    "internetPermission": true,
    "activity": "network.itonami.torihiki/.TorihikiActivity",
-   "coldStartMs": 835,
+   "coldStartMs": 1405,
    "startLabels": [
     "Awai Otehon",
     "Torihiki",
@@ -935,13 +986,15 @@
    ],
    "inFront": true,
    "mainScreenUsed": true,
-   "warmRestartMs": 1154,
+   "savedShown": true,
+   "savedShownMs": 6980,
+   "warmRestartMs": 2594,
    "dataFoundAgain": true,
    "againLabels": [
-    "10469736387732",
+    "14879399268188",
     "Awai Otehon",
+    "EshTBFKuKAzZKwr3…",
     "Torihiki",
-    "WhUHWWuWWHtwsVb/…",
     "devnet 資金を受け取る",
     "devnet・デモ専用",
     "ノードの状態を取得",
@@ -961,13 +1014,13 @@
     "買い"
    ],
    "network": {
-    "uid": "10125",
+    "uid": "10128",
     "bytesBefore": null,
     "bytesAfter": [
-     16168,
-     27,
-     6716,
-     30
+     16449,
+     29,
+     6612,
+     29
     ],
     "remotes": [
      "0477D9AC:01BB"
@@ -981,7 +1034,7 @@
    "crashes": 0,
    "anrs": 0,
    "complete": false,
-   "run": "net1b"
+   "run": "fair1"
   },
   {
    "package": "network.itonami.hiring",
@@ -1193,9 +1246,7 @@
   {
    "package": "network.awai.memo",
    "sha256": "c3032a2857bac9177cf59601ff8cedf71d2b63a931187f5f096c7f06ada85b6d",
-   "problems": [
-    "saved-data-not-found-after-forced-stop"
-   ],
+   "problems": [],
    "labels": {},
    "abis": [
     "x86_64"
@@ -1207,7 +1258,7 @@
    "versionCode": 1000,
    "internetPermission": false,
    "activity": "network.awai.memo/.MainActivity",
-   "coldStartMs": 932,
+   "coldStartMs": 778,
    "startLabels": [
     "empty",
     "メモ",
@@ -1217,10 +1268,13 @@
    ],
    "inFront": true,
    "mainScreenUsed": true,
-   "warmRestartMs": 1457,
-   "dataFoundAgain": false,
-   "reopenStoppedAt": null,
+   "savedShown": true,
+   "savedShownMs": 2848,
+   "warmRestartMs": 1276,
+   "dataFoundAgain": true,
    "againLabels": [
+    "Check 4687新しいメモ",
+    "Check 4687新しいメモ active",
     "ready",
     "アーカイブ",
     "メモ",
@@ -1231,141 +1285,8 @@
     "共有",
     "再読み込み",
     "新しいメモ",
-    "新しいメモ active",
     "編集",
     "詳細と編集"
-   ],
-   "network": {
-    "uid": "10126",
-    "bytesBefore": null,
-    "bytesAfter": null,
-    "remotes": [],
-    "hosts": [],
-    "guestOnline": true,
-    "expected": "none"
-   },
-   "crashes": 0,
-   "anrs": 0,
-   "complete": false,
-   "run": "net1b"
-  },
-  {
-   "package": "network.awai.yoro",
-   "sha256": "22efc23d3f8a407bed82d8bb89414a25c940a6c6b327def3b5ea4567537b1d76",
-   "problems": [
-    "saved-data-not-found-after-forced-stop"
-   ],
-   "labels": {},
-   "abis": [
-    "x86_64"
-   ],
-   "install": {
-    "rc": 0,
-    "out": "Performing Streamed Install\nSuccess"
-   },
-   "versionCode": 1000,
-   "internetPermission": false,
-   "activity": "network.awai.yoro/.MainActivity",
-   "coldStartMs": 699,
-   "startLabels": [
-    "Murakumo の接続先が未設定のため、応答は取得しません（fail-closed・外部送信オフ）。",
-    "Murakumo 経路: 未設定（fail-closed・外部送信オフ）",
-    "empty",
-    "まだチャットはありません。最初のスペースを作ってください。",
-    "よろ",
-    "エージェントチャット",
-    "エージェントチャットはまだありません。",
-    "スペース",
-    "スペースとチャット",
-    "スペースの一覧、メッセージ、スレッド、リアクション、エージェントチャットをこの画面で管理します。",
-    "チャットを検索",
-    "再読み込み",
-    "新しいエージェントチャット",
-    "新しいチャット"
-   ],
-   "inFront": true,
-   "mainScreenUsed": true,
-   "warmRestartMs": 1915,
-   "dataFoundAgain": false,
-   "reopenStoppedAt": null,
-   "againLabels": [
-    "Murakumo の接続先が未設定のため、応答は取得しません（fail-closed・外部送信オフ）。",
-    "Murakumo 経路: 未設定（fail-closed・外部送信オフ）",
-    "empty",
-    "まだチャットはありません。最初のスペースを作ってください。",
-    "よろ",
-    "エージェントチャット",
-    "エージェントチャットはまだありません。",
-    "スペース",
-    "スペースとチャット",
-    "スペースの一覧、メッセージ、スレッド、リアクション、エージェントチャットをこの画面で管理します。",
-    "チャットを検索",
-    "再読み込み",
-    "新しいエージェントチャット",
-    "新しいチャット"
-   ],
-   "network": {
-    "uid": "10124",
-    "bytesBefore": null,
-    "bytesAfter": null,
-    "remotes": [],
-    "hosts": [],
-    "guestOnline": true,
-    "expected": "none"
-   },
-   "crashes": 0,
-   "anrs": 0,
-   "complete": false,
-   "run": "apps2"
-  },
-  {
-   "package": "network.awai.renrakusaki",
-   "sha256": "7929d4653519200b8d09c6985d03cfe5d800759b9f0670ab528ffa3b42bf5c42",
-   "problems": [
-    "saved-data-not-found-after-forced-stop"
-   ],
-   "labels": {},
-   "abis": [
-    "x86_64"
-   ],
-   "install": {
-    "rc": 0,
-    "out": "Performing Streamed Install\nSuccess"
-   },
-   "versionCode": 1000,
-   "internetPermission": false,
-   "activity": "network.awai.renrakusaki/.MainActivity",
-   "coldStartMs": 1063,
-   "startLabels": [
-    "empty",
-    "れんらくさき",
-    "一覧から項目を選んでください。",
-    "再読み込み",
-    "新しい連絡先",
-    "最初の項目を作ると、ここに表示されます。",
-    "連絡先",
-    "連絡先の詳細",
-    "連絡先はまだありません。",
-    "連絡先を検索",
-    "連絡先一覧"
-   ],
-   "inFront": true,
-   "mainScreenUsed": true,
-   "warmRestartMs": 1492,
-   "dataFoundAgain": false,
-   "reopenStoppedAt": null,
-   "againLabels": [
-    "empty",
-    "れんらくさき",
-    "一覧から項目を選んでください。",
-    "再読み込み",
-    "新しい連絡先",
-    "最初の項目を作ると、ここに表示されます。",
-    "連絡先",
-    "連絡先の詳細",
-    "連絡先はまだありません。",
-    "連絡先を検索",
-    "連絡先一覧"
    ],
    "network": {
     "uid": "10125",
@@ -1378,15 +1299,13 @@
    },
    "crashes": 0,
    "anrs": 0,
-   "complete": false,
-   "run": "apps2"
+   "complete": true,
+   "run": "fair2b"
   },
   {
-   "package": "network.awai.chosei",
-   "sha256": "d224194ceb09bae88dbcd3f53e8ac4a64f36c80c443e22d01d80cfc2e72295a5",
-   "problems": [
-    "saved-data-not-found-after-forced-stop"
-   ],
+   "package": "network.awai.yoro",
+   "sha256": "22efc23d3f8a407bed82d8bb89414a25c940a6c6b327def3b5ea4567537b1d76",
+   "problems": [],
    "labels": {},
    "abis": [
     "x86_64"
@@ -1397,26 +1316,51 @@
    },
    "versionCode": 1000,
    "internetPermission": false,
-   "activity": "network.awai.chosei/.MainActivity",
-   "coldStartMs": 647,
+   "activity": "network.awai.yoro/.MainActivity",
+   "coldStartMs": 1187,
    "startLabels": [
+    "Murakumo の接続先が未設定のため、応答は取得しません（fail-closed・外部送信オフ）。",
+    "Murakumo 経路: 未設定（fail-closed・外部送信オフ）",
     "empty",
-    "日程調整はまだありません。",
-    "日程調整を作る",
-    "最初の日程調整を作ると、ここに表示されます。",
-    "調整"
+    "まだチャットはありません。最初のスペースを作ってください。",
+    "よろ",
+    "エージェントチャット",
+    "エージェントチャットはまだありません。",
+    "スペース",
+    "スペースとチャット",
+    "スペースの一覧、メッセージ、スレッド、リアクション、エージェントチャットをこの画面で管理します。",
+    "チャットを検索",
+    "再読み込み",
+    "新しいエージェントチャット",
+    "新しいチャット"
    ],
    "inFront": true,
    "mainScreenUsed": true,
-   "warmRestartMs": 1082,
-   "dataFoundAgain": false,
-   "reopenStoppedAt": null,
+   "savedShown": true,
+   "savedShownMs": 2949,
+   "warmRestartMs": 1326,
+   "dataFoundAgain": true,
    "againLabels": [
-    "empty",
-    "日程調整はまだありません。",
-    "日程調整を作る",
-    "最初の日程調整を作ると、ここに表示されます。",
-    "調整"
+    "Check 4687 スペース",
+    "Murakumo の接続先が未設定のため、応答は取得しません（fail-closed・外部送信オフ）。",
+    "Murakumo 経路: 未設定（fail-closed・外部送信オフ）",
+    "ready",
+    "• ",
+    "よろ",
+    "アーカイブする",
+    "エージェントチャット",
+    "エージェントチャットはまだありません。",
+    "スペース",
+    "スペースとチャット",
+    "スペースの一覧、メッセージ、スレッド、リアクション、エージェントチャットをこの画面で管理します。",
+    "チャットを検索",
+    "メッセージとスレッドの管理",
+    "メンバー 0 人、メンション 0 件、リアクション 0 件、スレッド 0 件を読み込みます。",
+    "再読み込み",
+    "投稿する",
+    "投稿するメッセージ",
+    "新しいエージェントチャット",
+    "新しいチャット"
    ],
    "network": {
     "uid": "10126",
@@ -1429,14 +1373,14 @@
    },
    "crashes": 0,
    "anrs": 0,
-   "complete": false,
-   "run": "apps2"
+   "complete": true,
+   "run": "fair2b"
   },
   {
-   "package": "network.awai.ongaku",
-   "sha256": "88edc1d7027f781c49d434bdb3e21c15118e6e15220ee2b090716ff783e84f5f",
+   "package": "network.awai.renrakusaki",
+   "sha256": "7929d4653519200b8d09c6985d03cfe5d800759b9f0670ab528ffa3b42bf5c42",
    "problems": [
-    "saved-data-not-found-after-forced-stop"
+    "save-not-shown"
    ],
    "labels": {},
    "abis": [
@@ -1448,30 +1392,136 @@
    },
    "versionCode": 1000,
    "internetPermission": false,
-   "activity": "network.awai.ongaku/.MainActivity",
-   "coldStartMs": 522,
+   "activity": "network.awai.renrakusaki/.MainActivity",
+   "coldStartMs": 1520,
    "startLabels": [
     "empty",
-    "新しいプレイリストを作る",
-    "最初のアーティストやプレイリストを追加すると、ここに表示されます。",
-    "端末のライブラリを読み込む",
-    "端末の音楽ライブラリ",
-    "音楽",
-    "音楽はまだありません。"
+    "れんらくさき",
+    "一覧から項目を選んでください。",
+    "再読み込み",
+    "新しい連絡先",
+    "最初の項目を作ると、ここに表示されます。",
+    "連絡先",
+    "連絡先の詳細",
+    "連絡先はまだありません。",
+    "連絡先を検索",
+    "連絡先一覧"
    ],
    "inFront": true,
    "mainScreenUsed": true,
-   "warmRestartMs": 1700,
-   "dataFoundAgain": false,
-   "reopenStoppedAt": null,
+   "savedShown": false,
+   "unsavedLabels": [
+    "Check 4687",
+    "empty",
+    "れんらくさき",
+    "一覧から項目を選んでください。",
+    "再読み込み",
+    "新しい連絡先",
+    "最初の項目を作ると、ここに表示されます。",
+    "連絡先",
+    "連絡先の詳細",
+    "連絡先はまだありません。",
+    "連絡先を検索",
+    "連絡先一覧"
+   ],
+   "warmRestartMs": 1305,
    "againLabels": [
     "empty",
-    "新しいプレイリストを作る",
-    "最初のアーティストやプレイリストを追加すると、ここに表示されます。",
-    "端末のライブラリを読み込む",
-    "端末の音楽ライブラリ",
-    "音楽",
-    "音楽はまだありません。"
+    "れんらくさき",
+    "一覧から項目を選んでください。",
+    "再読み込み",
+    "新しい連絡先",
+    "最初の項目を作ると、ここに表示されます。",
+    "連絡先",
+    "連絡先の詳細",
+    "連絡先はまだありません。",
+    "連絡先を検索",
+    "連絡先一覧"
+   ],
+   "network": {
+    "uid": "10127",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": false,
+   "run": "fair2b"
+  },
+  {
+   "package": "network.awai.chosei",
+   "sha256": "d224194ceb09bae88dbcd3f53e8ac4a64f36c80c443e22d01d80cfc2e72295a5",
+   "problems": [],
+   "labels": {
+    "after": [
+     "1 時間",
+     "12月31日(木) 10:00",
+     "2026-12-27T18:00",
+     "2027-01-01T10:00",
+     "Check 4687",
+     "Close dialog",
+     "empty",
+     "やめる",
+     "保存する",
+     "候補に足す",
+     "候補の日時",
+     "名前",
+     "回答の締め切り",
+     "日程調整を作る",
+     "調整",
+     "足した候補",
+     "長さ"
+    ]
+   },
+   "abis": [
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": false,
+   "activity": "network.awai.chosei/.MainActivity",
+   "coldStartMs": 540,
+   "startLabels": [
+    "empty",
+    "日程調整はまだありません。",
+    "日程調整を作る",
+    "最初の日程調整を作ると、ここに表示されます。",
+    "調整"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "savedShown": true,
+   "savedShownMs": 2281,
+   "warmRestartMs": 730,
+   "dataFoundAgain": true,
+   "againLabels": [
+    "12月27日(日) 18:00・1 時間",
+    "12月31日(木) 10:00",
+    "Check 4687",
+    "Check 4687 12月27日(日) 18:00・1 時間",
+    "ready",
+    "この日時に決める",
+    "たぶん参加できる",
+    "わたし",
+    "候補の日時",
+    "共有する",
+    "共有の記録",
+    "共有の記録はありません。",
+    "再読み込み",
+    "参加できない",
+    "参加できる",
+    "取り消す",
+    "回答する人",
+    "日程調整の一覧",
+    "日程調整を作る",
+    "調整"
    ],
    "network": {
     "uid": "10124",
@@ -1484,8 +1534,77 @@
    },
    "crashes": 0,
    "anrs": 0,
-   "complete": false,
-   "run": "ongaku2"
+   "complete": true,
+   "run": "chosei6"
+  },
+  {
+   "package": "network.awai.ongaku",
+   "sha256": "88edc1d7027f781c49d434bdb3e21c15118e6e15220ee2b090716ff783e84f5f",
+   "problems": [],
+   "labels": {},
+   "abis": [
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 1000,
+   "internetPermission": false,
+   "activity": "network.awai.ongaku/.MainActivity",
+   "coldStartMs": 1336,
+   "startLabels": [
+    "empty",
+    "新しいプレイリストを作る",
+    "最初のアーティストやプレイリストを追加すると、ここに表示されます。",
+    "端末のライブラリを読み込む",
+    "端末の音楽ライブラリ",
+    "音楽",
+    "音楽はまだありません。"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "savedShown": true,
+   "savedShownMs": 2570,
+   "warmRestartMs": 1249,
+   "dataFoundAgain": true,
+   "againLabels": [
+    "private",
+    "ready",
+    "• ",
+    "アルバムを登録",
+    "アーティストを登録",
+    "プレイリスト",
+    "ライブラリ",
+    "ライブラリの許可",
+    "ライブラリを読む",
+    "公開",
+    "再読み込み",
+    "新しいプレイリスト",
+    "新しいプレイリスト private",
+    "新しいプレイリストを作る",
+    "曲",
+    "曲の再生状態はこの端末の OSDK に記録します。音声の出力は Awai の音声ホストが担当します。",
+    "端末のライブラリを読み込む",
+    "端末の音楽ライブラリ",
+    "詳細",
+    "音を出す",
+    "音楽",
+    "音楽を検索"
+   ],
+   "network": {
+    "uid": "10129",
+    "bytesBefore": null,
+    "bytesAfter": null,
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true,
+   "run": "fair2b"
   },
   {
    "package": "network.itonami.torihiki.bot",

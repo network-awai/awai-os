@@ -406,7 +406,7 @@ else: print({"getprop sys.boot_completed": "1", "getprop persist.sys.timezone": 
   }
 });
 
-test("cuttlefish-app-check: installs, uses, force-stops right after saving and finds the data again; one app's failure stays in its own result", async () => {
+test("cuttlefish-app-check: installs, uses, force-stops once the save is shown and finds the data again; one app's failure stays in its own result", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "cfapp-"));
   const host = path.join(dir, "host");
   mkdirSync(path.join(host, "bin"), { recursive: true });
@@ -427,7 +427,7 @@ if args[:1] == ["pull"]:
     rec = lambda b: bytes(8) + len(b).to_bytes(4, "little") * 2 + b
     open(args[2], "wb").write(bytes(20) + (276).to_bytes(4, "little") + rec(pkt([10, 1, 2, 3], b"example.com")) + rec(pkt([10, 9, 9, 9], b"other.example"))); sys.exit(0)
 if args[:1] != ["shell"]: sys.exit(0)
-c = args[1]; P = ["network.awai.good", "network.awai.loses", "network.awai.noisy", "network.awai.arm"]
+c = args[1]; P = ["network.awai.good", "network.awai.loses", "network.awai.noisy", "network.awai.arm", "network.awai.silent", "network.awai.early"]
 s["log"].append(c)
 if c.startswith("am start -W -n"): s["top"] = c.split()[-1].strip("'").split("/")[0]; print("TotalTime: 300")
 elif c.startswith("am force-stop"):
@@ -441,7 +441,7 @@ elif c == "dumpsys netstats": print("mAppUidStatsMap:\\n  10102 %d 2 3 4" % s["l
 elif c.startswith("cat /proc/net"): print("  0: 0100007F:1F90 00000000:0000 0A 0:0 00:0 0 10100 0 1\\n  1: 0100007F:1F90 0302010A:01BB 01 0:0 00:0 0 10102 0 1")
 elif c.startswith("cat /data/local/tmp"):
     n = '<node text="%s" package="' + s["top"] + '" bounds="[0,0][10,10]"/>'
-    print("<hierarchy>" + n % "Save" + (n % "my note" if s["saved"].get(s["top"]) else "") + "</hierarchy>")
+    print("<hierarchy>" + n % "Save" + (n % "my note" if s["saved"].get(s["top"]) and "silent" not in s["top"] else "") + (n % "my note").replace("<node", '<node class="android.widget.EditText"') * ("silent" in s["top"]) + "</hierarchy>")
 elif c == "getprop sys.boot_completed": print("1")
 json.dump(s, open(state, "w"))
 `);
@@ -460,22 +460,27 @@ json.dump(s, open(state, "w"))
     netRoot: fakeTaps(path.join(dir, "net"), 8), setupRestart: false, apkDir: apks };
   const good = entry("good");
   const missing = { ...good, package: "network.awai.missing", sha256: hex("missing") };
-  const all = planFile([good, entry("loses"), entry("noisy"), missing, entry("arm")]);
+  const all = planFile([good, entry("loses"), entry("noisy"), missing, entry("arm"), entry("silent"), { ...entry("early"), stopAfterMs: 500 }]);
   const r = runStep(CUTTLEFISH_APP_CHECK_STEP, { ...base, ...all, evidence: path.join(dir, "ev") });
   assert.equal(r.ok, true, JSON.stringify(r));
   const apps = Object.fromEntries((r.checks as Record<string, any>).apps.map((a: any) => [a.package.split(".").pop(), a]));
   assert.deepEqual([apps.good.problems, apps.good.complete, apps.good.dataFoundAgain, apps.good.versionCode, apps.good.coldStartMs], [[], true, true, 7, 300]);
   assert.deepEqual([apps.loses.problems, apps.loses.complete], [["saved-data-not-found-after-forced-stop"], false]);
+  assert.deepEqual([apps.good.savedShown, apps.loses.savedShown], [true, true]);
+  assert.deepEqual([apps.early.stopAfterMs, apps.early.savedShown, apps.early.dataFoundAgain], [500, undefined, true]);
+  assert.deepEqual([apps.silent.problems, apps.silent.dataFoundAgain], [["save-not-shown"], undefined], "text still only in its input field is not a save, and says nothing about lost data");
   assert.deepEqual([apps.noisy.problems, apps.noisy.network.hosts, apps.good.network.hosts], [["unexpected-network"], ["example.com"], []]);
   assert.deepEqual([apps.arm.abis, apps.arm.problems], [["arm64-v8a"], ["no-x86-64-code"]], "a crash of an APK without x86_64 code is named as that");
   const record = JSON.parse(readFileSync(path.join(dir, "ev", "results.json"), "utf8"));
-  assert.deepEqual([record.schema, record.bootCompleted, record.apps.length], ["awai.app-check.v1", true, 5]);
+  assert.deepEqual([record.schema, record.bootCompleted, record.apps.length], ["awai.app-check.v1", true, 7]);
   assert.deepEqual(apps.missing.problems, ["apk-missing-or-changed"]);
-  // The forced stop follows the save with nothing but the socket read in between.
+  // Between the save and the forced stop there is only the socket read and the one look at the screen that shows the entry.
   const log = JSON.parse(readFileSync(path.join(dir, "state.json"), "utf8")).log as string[];
   const save = log.findIndex((c) => c.startsWith("input tap"));
   assert.match(log[save + 1], /^cat \/proc\/net/);
-  assert.equal(log[save + 2], "am force-stop network.awai.good");
+  const stop = log.indexOf("am force-stop network.awai.good");
+  assert.ok(stop > save + 2, "the screen is read before the stop");
+  assert.deepEqual(log.slice(save + 2, stop).filter((c) => !/awai-qa\.xml/.test(c)), []);
   assert.equal(r.runtimeRemoved, true);
   // Refused: a changed plan, an app that is not in it, a step that is not a label or plain text.
   const again = (tag: string, input: Record<string, unknown>) => String(runStep(CUTTLEFISH_APP_CHECK_STEP, { ...base, ...all, runTag: tag, evidence: path.join(dir, tag), ...input }).error);
