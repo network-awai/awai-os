@@ -16,7 +16,7 @@
 //     Staging the tarball on gad may take as long as its size needs at 256 KiB/s (at least 300 s);
 //     AWAI_REPO_CI_STAGE_TIMEOUT_SEC=<60..14400> sets it instead.
 //     Before admission a sweep on gad removes the folders of runs that died (awai-repo-ci-gad.mts).
-//     The run then waits for its turn (--wait-min 0..600, default 120): the oldest request goes first, and while it waits it
+//     The run then waits for its turn (--wait-min 0..600, default 120): the shortest job goes first, and whoever waited 25 minutes before that. While it waits it
 //     says on stderr which gate it waits for. The jobs of a repository run side by side, each with a ticket of its own.
 //   node awai-repo-ci.mts queue       (who runs, who waits, and the gates a new job would meet)
 //   node awai-repo-ci.mts sweep       (the same sweep alone)
@@ -502,11 +502,11 @@ export function lastLine(text: string, key: string): Record<string, any> | null 
  * Takes a ticket on gad and waits for the slot. The holder on gad lives as long as this process keeps the ssh session, so
  * when this client is killed, gad ends its containers and frees the slot. A lost connection asks again and keeps its place.
  */
-async function takeLease(request: CiRequest, waitMs: number): Promise<{ lease: Lease } | { refused: QueueGate[]; error?: string }> {
+async function takeLease(request: CiRequest, waitMs: number, outdatedBy: () => string | null): Promise<{ lease: Lease } | { outdated: string } | { refused: QueueGate[]; error?: string }> {
   const dir = mkdtempSync(join(tmpdir(), "awai-repo-ci-lease-"));
   const end = Date.now() + waitMs;
   const source = readFileSync(new URL("./awai-repo-ci-gad.mts", import.meta.url), "utf8");
-  let refused: QueueGate[] = [], said = "", saidAt = 0, error = "";
+  let refused: QueueGate[] = [], said = "", saidAt = 0, error = "", asked = "";
   try {
     for (let attempt = 0; attempt < 6; attempt++) {
       if (attempt) await sleep(10_000);
@@ -529,6 +529,16 @@ async function takeLease(request: CiRequest, waitMs: number): Promise<{ lease: L
             lost: async () => (await sleep(50), ended),
             release: () => void child.kill(),
           } };
+        }
+        // a request for another commit of this pull request came: GitHub says which one is its head, asked once per commit
+        const newer = lastLine(text, "newer")?.newer as string | undefined;
+        if (newer && newer !== asked) {
+          asked = newer;
+          const outdated = outdatedBy();
+          if (outdated) {
+            child.kill();
+            return { outdated };
+          }
         }
         const wait = lastLine(text, "wait");
         if (wait) {
@@ -561,13 +571,19 @@ function postStatus(target: Target, state: string, context: string, description:
 
 const publishStatus = (target: Target, receipt: RepoCiReceipt): boolean => postStatus(target, receipt.state, receipt.context, repoCiStatusDescription(receipt));
 
+/** The head of the pull request on GitHub when it is another commit than this run's; null also when GitHub gives no clear answer. */
+function newerHeadOf(target: Target): string | null {
+  if (target.prNumber === null) return null;
+  const head = sh("gh", ["api", `repos/${target.ref.slug}/pulls/${target.prNumber}`, "-q", '.state+" "+.head.sha'], { timeoutMs: 30_000 });
+  return newerHead(target.sha, head.status === 0 ? head.stdout.toString("utf8") : null);
+}
+
+const outdatedResult = (newer: string) => ({ state: "outdated", readbackVerified: false, error: `the pull request has a newer commit, ${newer}; run that one` });
+
 /** Asked when the turn comes: a newer head of the pull request, or a success of the same job of the same commit while this run waited. */
 function whyNeedless(target: Target, job: RepoCiJob, requestedAtMs: number): { result: Record<string, unknown>; receipt?: RepoCiReceipt } | null {
-  if (target.prNumber !== null) {
-    const head = sh("gh", ["api", `repos/${target.ref.slug}/pulls/${target.prNumber}`, "-q", '.state+" "+.head.sha'], { timeoutMs: 30_000 });
-    const newer = newerHead(target.sha, head.status === 0 ? head.stdout.toString("utf8") : null);
-    if (newer) return { result: { state: "outdated", readbackVerified: false, error: `the pull request has a newer commit, ${newer}; run that one` } };
-  }
+  const newer = newerHeadOf(target);
+  if (newer) return { result: outdatedResult(newer) };
   const stepsTotal = (job.install?.length ?? 0) + job.steps.length;
   const lines = gad(`grep -F ${q(target.sha)} ${q(REPO_CI_LEDGER)} || true`, undefined, 30_000);
   const receipt = lines.status === 0 ? settledReceipt(lines.stdout.toString("utf8"), { repo: target.ref.slug, sha: target.sha, context: `awai-vm/${job.id}`, stepsTotal, requestedAtMs }) : null;
@@ -724,7 +740,12 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
     const runId = `rci-${target.sha.slice(0, 12)}-${job.id.slice(0, 24)}-${Date.now().toString(36)}`;
     // The commit is brought to gad while the run waits, so its slot is not spent on that.
     const sending = (isPublic ? fetchOnGad : sendCommit)(target.sha, placesOf(target.ref.slug)).catch((e: Error) => e);
-    const got = await takeLease({ runId, repo: target.ref.slug, sha: target.sha, job: job.id, memoryMiB: job.memoryMiB ?? JOB_MEMORY_MIB }, opts.waitMs ?? DEFAULT_WAIT_MS);
+    const got = await takeLease({ runId, repo: target.ref.slug, sha: target.sha, job: job.id, memoryMiB: job.memoryMiB ?? JOB_MEMORY_MIB, ...(target.prNumber === null ? {} : { pr: target.prNumber }) }, opts.waitMs ?? DEFAULT_WAIT_MS, () => newerHeadOf(target));
+    if ("outdated" in got) {
+      void sending;
+      results.push({ job: job.id, ...outdatedResult(got.outdated), published: false });
+      continue;
+    }
     if (!("lease" in got)) return refusal(got.refused, { ok: false, code: got.error ? "QUEUE_UNREACHABLE" : "WAIT_TIMEOUT", ...(got.error ? { error: got.error } : {}) });
     const { lease } = got;
     const settled = whyNeedless(target, job, lease.requestedAtMs);

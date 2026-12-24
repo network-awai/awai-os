@@ -570,7 +570,8 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   `rci-*` container older than 2 hours, because no step may run longer than one. Each removal is one line in
   `~/.local/state/itonami-vm/awai-repo-ci-sweep.jsonl` on gad. When a check cannot be made, nothing is removed.
 - **Tickets and slots (AWAI-4687).** `run --execute` takes a ticket on gad and waits for its turn (`--wait-min`, default
-  120). The oldest request goes first. While it waits it says on stderr which gate it waits for, and
+  120). The shortest job goes first, by the median of its last nine successful runs in the ledger (5 minutes when there is
+  none). A request that waited 25 minutes goes before all of them, the oldest first, so no job starves. While it waits it says on stderr which gate it waits for, and
   `node awai-repo-ci.mts queue` lists who runs and who waits. The jobs of one repository run side by side, each with its
   own ticket. The holder process on gad lives as long as the client's ssh session. When the client ends or is killed, the
   holder ends the run's containers, removes its folders and frees the slot; a client that was still waiting keeps its
@@ -586,6 +587,10 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
     newer commit (result `outdated`, nothing is published), or another run finished the same job of the same commit with
     success while this one waited (its receipt is used, `reused`). A red result is never reused, and a job asked for again
     after a result always runs. When GitHub or the ledger gives no clear answer, the job runs.
+  - When a request for another commit of the same pull request arrives, a run that still waits asks GitHub which commit is
+    the head, and leaves the queue as `outdated` when it is not its own. A run that has started ends normally.
+  - Clients from before the order by length only know "the oldest first". New clients pass them by until such a client is the
+    oldest of all and waited 25 minutes; then they wait for it. So neither waits for the other.
   - Steps with `"parallel": true` in `.awai/ci.json` run three at a time with their marked neighbours. Mark a step only when it
     needs nothing from those neighbours and changes no file they read. Each gets a third of the job's memory, so the
     reservation stays the same. All of them run to their end; the first failure in order is shown.
