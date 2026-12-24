@@ -114,6 +114,18 @@ node build-ops.mts function coverage                         # before/after of e
   directly. `kvm/con.py` is retired (removed).
 - History: `--history DIR` or `AWAI_BUILD_HISTORY`; fleet Actions also need `AWAI_FLEET_HISTORY`.
 
+### Does an app really work: `cuttlefish-app-check` (AWAI-4687)
+
+One Action checks every app that has an APK, on a throwaway Cuttlefish device. Per app it installs the APK named by its
+SHA-256, starts it, does the steps of `app-check-plan.json`, stops it by force directly after the last step, starts it
+again and looks for what was saved. It also records crashes, open connections, looked-up hosts and traffic of the app.
+The result is `results.json` in the evidence folder: `complete` only with steps done, data found and no `problems`.
+
+- An app's failure never fails the run; it is written down as that app's result.
+- `network: "none"` in the plan means the app must not connect to anything during these steps.
+- An APK without x86_64 code cannot run there; its result says `no-x86-64-code`.
+- `maturity.json` on awai.network reads the committed `docs/evidence/awai-4687-app-check/results.json`.
+
 ## Gates: every check through one Action (item 1336, decisions-gates)
 
 `gates.mts` holds every CI gate, verifier and audit program as a gate with a fixed program list.

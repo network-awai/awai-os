@@ -2747,6 +2747,235 @@ export const CUTTLEFISH_DAILY_USE_QA_STEP = CF_QA_HEAD + String.raw`    HOME_PKG
 ` + CF_QA_TAIL;
 
 /**
+ * cuttlefish-app-check (as gad, cvd groups; AWAI-4687): the same short check for every app that has an APK, on one
+ * disposable development Cuttlefish. The plan (a digest-pinned JSON file, app-check-plan.json) names each APK by SHA-256 and
+ * a few fixed UI steps. Per app: install, cold start, the steps, a forced stop as soon as the app shows the saved text, a second start,
+ * and the saved text looked for again; then crashes, ANRs, the app's sockets and its byte counters. One app's failure is
+ * its result and the next app is still checked. Plans carry labels and ASCII text only, never a device command.
+ */
+export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shlex, struct, zipfile
+    PKG_RE, SHA_RE = re.compile(r"[a-z][a-z0-9_]*(\.[a-z0-9_]+){1,6}"), re.compile(r"[0-9a-f]{64}")
+    KEYS = {"back": "KEYCODE_BACK", "enter": "KEYCODE_ENTER", "tab": "KEYCODE_TAB"}
+    wait = lambda secs: time.sleep(0 if allow_any else secs)
+    plan_path, apk_dir = host_path(a["plan"], "plan"), host_path(a["apkDir"], "apkDir")
+    if sha256_file(plan_path) != a["planSha256"]:
+        raise ValueError("plan does not match its expected digest")
+    plan = json.load(open(plan_path))
+    wanted = [p for p in str(a.get("only") or "").split(",") if p]
+    apps = [p for p in plan["apps"] if not wanted or p["package"] in wanted]
+    if not apps or set(wanted) - {p["package"] for p in apps}:
+        raise ValueError("the plan has no such app: %s" % ",".join(sorted(set(wanted) - {p["package"] for p in apps})))
+    def check_steps(steps_):
+        for s in steps_:
+            kind = [k for k in ("see", "tap", "type", "key", "swipe", "shot", "wait") if k in s]
+            if len(kind) != 1:
+                raise ValueError("a step has exactly one of see/tap/type/key/swipe/shot/wait: %s" % json.dumps(s)[:200])
+            k, v = kind[0], s[kind[0]]
+            if (k == "type" and not re.fullmatch(r"[A-Za-z0-9 .,@:/-]{1,60}", str(v))) or (k == "key" and v not in KEYS) or (k == "swipe" and v not in ("up", "down")) \
+                    or (k == "shot" and not re.fullmatch(r"[a-z0-9-]{1,40}", str(v))) or (k == "wait" and not 0 < int(v) <= 30):
+                raise ValueError("step value refused: %s" % json.dumps(s)[:200])
+    for p in apps:
+        if not PKG_RE.fullmatch(p["package"]) or not SHA_RE.fullmatch(p["sha256"]) or p.get("network", "none") not in ("none", "declared"):
+            raise ValueError("plan entry refused: %s" % json.dumps(p)[:200])
+        if type(p.get("stopAfterMs", 1)) is not int or not 0 < p.get("stopAfterMs", 1) <= 10000:
+            raise ValueError("stopAfterMs is 1 to 10000")
+        check_steps(p.get("steps", [])); check_steps(p.get("reopen", []))
+    sh("svc power stayon true"); sh("settings put system screen_off_timeout 1800000")
+    sh("cmd locale set-device-locale ja-JP"); wait(2)
+    checks["abilist"] = sh("getprop ro.product.cpu.abilist").strip()
+    checks["online"] = "VALIDATED" in sh("dumpsys connectivity | grep -m1 VALIDATED")
+    def top():
+        return sh("dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity:' | head -2").strip()[:300]
+    def hits(ns, label):
+        want, part = (label[1:], True) if label.startswith("~") else (label, False)
+        found = []
+        for n in ns:
+            vals = [n.get("text") or "", n.get("content-desc") or "", n.get("hint") or ""]
+            if any((want in v) if part else (want == v.strip()) for v in vals) and center(n):
+                x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+                if x2 > x1 and y2 > y1:
+                    found.append(n)
+        return found
+    def look(tag, label, secs=20):
+        end = time.time() + (0 if allow_any else secs)
+        while True:
+            got = hits(nodes(tag), label)
+            if got or time.time() >= end:
+                return got
+            time.sleep(1.5)
+    def app_labels(tag, pkg):
+        # A WebView fills the accessibility tree only after the first read, so an empty answer is read again.
+        for _ in range(1 if allow_any else 6):
+            got = labels([n for n in nodes(tag) if n.get("package") == pkg])
+            if got:
+                return got
+            time.sleep(2)
+        return []
+    def traffic(uid):
+        m = re.search(r"^\s*%s\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*$" % uid, sh("dumpsys netstats", timeout=60).split("mAppUidStatsMap", 1)[-1], re.M)
+        return [int(v) for v in m.groups()] if m else None
+    PCAP = "/data/local/tmp/app-check.pcap"
+    def names(tag, seen):
+        # The host name from the TLS hello of each connection to an address this app had open. Other apps' names stay out.
+        local = os.path.join(ev, tag + ".pcap")
+        try:
+            if adb("pull", PCAP, local, timeout=60)[0] or not os.path.isfile(local):
+                return []
+            d = open(local, "rb").read()
+        finally:
+            if os.path.isfile(local):
+                os.remove(local)
+        if len(d) < 24:
+            return []
+        mine = {socket.inet_ntoa(bytes.fromhex(x.split(":")[0][-8:])[::-1]) for x in seen}
+        head, at, found = {1: 14, 113: 16, 276: 20}.get(struct.unpack("<I", d[20:24])[0]), 24, set()
+        while head and at + 16 <= len(d):
+            size = struct.unpack("<I", d[at + 8:at + 12])[0]
+            ip, at = d[at + 16 + head:at + 16 + size], at + 16 + size
+            if len(ip) < 20 or ip[0] >> 4 != 4 or socket.inet_ntoa(ip[16:20]) not in mine:
+                continue
+            for m in re.finditer(rb"\x00\x00(..)(..)\x00(..)([a-z0-9.-]{4,253})", ip, re.S):
+                n = int.from_bytes(m[3], "big")
+                if int.from_bytes(m[2], "big") == n + 3 and int.from_bytes(m[1], "big") == n + 5 and n <= len(m[4]):
+                    found.add(m[4][:n].decode())
+        return sorted(found)
+    def sockets(uid, seen):
+        # Fields of /proc/net/tcp*: remote address in column 3, uid in column 8. The all-zero address is a listener.
+        for l in sh("cat /proc/net/tcp /proc/net/tcp6 /proc/net/udp /proc/net/udp6 2>/dev/null").splitlines():
+            f = l.split()
+            if len(f) > 8 and f[7] == uid and not re.match(r"^0+:", f[2]):
+                seen.add(f[2])
+    def start(comp):
+        text = sh("am start -W -n " + shlex.quote(comp), timeout=90)
+        ms = re.search(r"TotalTime: (\d+)", text)
+        return int(ms.group(1)) if ms else None
+    tapped = [0.0]
+    def do(tag, steps_, uid, seen):
+        for i, s in enumerate(steps_):
+            name = "%s-%d" % (tag, i)
+            if "wait" in s:
+                wait(int(s["wait"]))
+            elif "shot" in s:
+                capture(tag + "-" + s["shot"], 1); r["labels"][s["shot"]] = app_labels(tag + "-" + s["shot"], r["package"])[:60]
+            elif "key" in s:
+                sh("input keyevent " + KEYS[s["key"]]); wait(1)
+            elif "swipe" in s:
+                sh("input swipe 960 760 960 300 400" if s["swipe"] == "up" else "input swipe 960 300 960 760 400"); wait(1)
+            elif "type" in s:
+                if s.get("into"):
+                    got = look(name, s["into"])
+                    if not got:
+                        return "no field: " + s["into"]
+                    sh("input tap %d %d" % center(got[-1] if s.get("pick") == "last" else got[0])); wait(1)
+                sh("input text " + shlex.quote(str(s["type"]).replace(" ", "%s"))); wait(1)
+            else:
+                label = s.get("tap") or s["see"]
+                got = look(name, label, int(s.get("secs", 20)))
+                if not got:
+                    if s.get("optional"):
+                        continue
+                    return "not on screen: " + label
+                if "tap" in s:
+                    sh("input tap %d %d" % center(got[-1] if s.get("pick") == "last" else got[0]))
+                    tapped[0] = time.time()
+                    # No pause after the last step: the forced stop must come right after the app shows the save.
+                    if s is not steps_[-1]:
+                        wait(1.5)
+            sockets(uid, seen)
+        return None
+    results = []
+    for p in apps:
+        pkg, tag = p["package"], p["package"].split(".", 1)[1].replace(".", "-").replace("_", "-")
+        r = {"package": pkg, "sha256": p["sha256"], "problems": [], "labels": {}}
+        results.append(r)
+        bad = r["problems"].append
+        try:
+            apk = os.path.join(apk_dir, p["sha256"] + ".apk")
+            if not os.path.isfile(apk) or sha256_file(apk) != p["sha256"]:
+                bad("apk-missing-or-changed"); continue
+            with zipfile.ZipFile(apk) as z:
+                r["abis"] = sorted({n.split("/")[1] for n in z.namelist() if n.startswith("lib/") and n.count("/") == 2})
+            rc, text = adb("install", "-r", apk, timeout=600)
+            r["install"] = {"rc": rc, "out": text.strip()[-200:]}
+            if rc:
+                bad("install-failed"); continue
+            info = sh("dumpsys package " + pkg)
+            uid = (re.search(r"(?:appId|userId)=(\d+)", info) or [None, ""])[1]
+            r["versionCode"] = int((re.search(r"versionCode=(\d+)", info) or [0, 0])[1])
+            r["internetPermission"] = "android.permission.INTERNET" in info
+            comp = next(iter(re.findall(r"^\s*(%s/[A-Za-z0-9_.$]+)\s*$" % re.escape(pkg), sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER"), re.M)), None) \
+                or next(iter(re.findall(r"^\s*(%s/[A-Za-z0-9_.$]+)\s*$" % re.escape(pkg), sh("cmd package resolve-activity --brief " + pkg), re.M)), None)
+            r["activity"] = comp
+            if not comp:
+                bad("no-launcher-activity"); continue
+            sh("logcat -b all -c"); before, seen = traffic(uid), set()
+            sh("nohup tcpdump -i any -U -s 2048 -w %s 'tcp port 443' >/dev/null 2>&1 &" % PCAP); wait(1)
+            r["coldStartMs"] = start(comp); wait(6)
+            first = capture(tag + "-start", 1)
+            r["startLabels"] = app_labels(tag + "-start", pkg)[:60]
+            sockets(uid, seen)
+            r["inFront"] = pkg in first["top"]
+            if not r["inFront"]:
+                r["front"] = first["top"]; bad("not-in-front-after-start")
+            if p.get("steps"):
+                stopped_at = do(tag, p["steps"], uid, seen)
+                r["mainScreenUsed"] = stopped_at is None
+                if stopped_at:
+                    r["stoppedAt"] = stopped_at; bad("main-screen-step-failed")
+                    capture(tag + "-stopped", 1); r["stoppedLabels"] = app_labels(tag + "-stopped", pkg)[:60]
+            ready = bool(p.get("steps") and p.get("proof") and not r.get("stoppedAt"))
+            if ready and "stopAfterMs" in p:
+                # Reading the screen takes seconds. A fixed delay reaches earlier than that; it proves a loss only next to
+                # another build of the same app that keeps the entry at the same delay.
+                r["stopAfterMs"] = p["stopAfterMs"]; time.sleep(0 if allow_any else max(0, tapped[0] + p["stopAfterMs"] / 1000 - time.time()))
+            elif ready:
+                # The app has to show the entry itself, outside the field it was typed into. Stopping it before that would
+                # only test whether a tap is handled in no time, not whether data shown as saved is kept.
+                shown = [n for n in look(tag + "-saved", p["proof"]) if not (n.get("class") or "").endswith("EditText")]
+                end = time.time() + (0 if allow_any else 20)
+                while not shown and time.time() < end:
+                    shown = [n for n in look(tag + "-saved", p["proof"], 1) if not (n.get("class") or "").endswith("EditText")]
+                r["savedShown"] = bool(shown)
+                if shown:
+                    r["savedShownMs"] = int((time.time() - tapped[0]) * 1000)
+                else:
+                    bad("save-not-shown"); capture(tag + "-unsaved", 1); r["unsavedLabels"] = app_labels(tag + "-unsaved", pkg)[:60]
+            sh("am force-stop " + pkg)
+            r["warmRestartMs"] = start(comp); wait(4)
+            if r.get("savedShown") or "stopAfterMs" in r:
+                back = do(tag + "-again", p.get("reopen", []), uid, seen)
+                r["dataFoundAgain"] = back is None and bool(look(tag + "-proof", p["proof"]))
+                if not r["dataFoundAgain"]:
+                    r["reopenStoppedAt"] = back; bad("saved-data-not-found-after-forced-stop")
+            capture(tag + "-again", 1)
+            r["againLabels"] = app_labels(tag + "-again", pkg)[:60]
+            sockets(uid, seen)
+            after = traffic(uid); sh("pkill -INT tcpdump"); wait(1)
+            r["network"] = {"uid": uid, "bytesBefore": before, "bytesAfter": after, "remotes": sorted(seen)[:20], "hosts": names(tag, seen)[:20], "guestOnline": checks["online"], "expected": p.get("network", "none")}
+            if p.get("network", "none") == "none" and (seen or (after and after != before)):
+                bad("unexpected-network")
+                with open(os.path.join(ev, tag + "-network.txt"), "w") as f:
+                    f.write(sh("dumpsys dnsresolver", timeout=60)[-40000:] + sh("logcat -d -b main,system,events | grep -iE 'cr_|chromium|webview|dns|connect|%s'" % uid, timeout=120)[-40000:])
+            crash = sh("logcat -b crash -d", timeout=120)
+            r["crashes"], r["anrs"] = len(re.findall(r"Process: %s\b|>>> %s <<<" % (re.escape(pkg), re.escape(pkg)), crash)), sh("logcat -d -b system,main", timeout=180).count("ANR in " + pkg)
+            if r["crashes"] or r["anrs"]:
+                open(os.path.join(ev, tag + "-crash.txt"), "w").write(crash[-60000:]); bad("no-x86-64-code" if r["abis"] and "x86_64" not in r["abis"] else "crashed-or-not-responding")
+            # The next app starts on a clean device: no dialog left over this one, and none of its data.
+            for b in hits(nodes(tag + "-left"), "OK")[:1]:
+                if r["crashes"]:
+                    sh("input tap %d %d" % center(b))
+            sh("am force-stop " + pkg); adb("uninstall", pkg, timeout=120)
+        except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
+            r["error"] = str(exc)[-400:]; bad("check-stopped")
+        finally:
+            r["complete"] = not r["problems"] and bool(r.get("mainScreenUsed")) and r.get("dataFoundAgain") is not False
+            open(os.path.join(ev, "results.json"), "w").write(json.dumps({"schema": "awai.app-check.v1", "date": time.strftime("%Y-%m-%d", time.gmtime()), "product": checks.get("product"), "bootCompleted": checks.get("bootCompleted"), "apps": results}, ensure_ascii=False, indent=1))
+    checks["apps"] = results
+    # The check itself worked when every app has a result; an app's own failure is in its result, not hidden here.
+    out = {"ok": True, "checks": checks, "steps": steps}
+` + CF_QA_TAIL;
+
+/**
  * cuttlefish-store-yotei-qa (as gad, cvd groups; AWAI-4685): disposable rootable AOSP 17 Cuttlefish check for
  * (1) rebuilt network.awai.yotei (AwaiShellPlugin JSONObject.NULL fix, zero startup error banner) and
  * (2) Store v18 (RC 147, expires 2026-12-27) vs Store v19 (testkey-resigned disposable copy of unsigned v19)
@@ -2997,7 +3226,7 @@ export const INSTALLER_PAYLOAD = [
 ].map((f) => `android/desktop/pc-ab-device/installer/${f}`).concat("android/desktop/pc-ab-device/awai-pc-install.py");
 
 export const BUILD_HOST_PROGRAMS = {
-  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_RC148_4BUG_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, CUTTLEFISH_DAILY_USE_QA_STEP, IMAGE_APK_INVENTORY_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
+  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_RC148_4BUG_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_APP_CHECK_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, CUTTLEFISH_DAILY_USE_QA_STEP, IMAGE_APK_INVENTORY_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
 };
 
 // ---------------------------------------------------------------------------------------------- the Actions
@@ -3420,6 +3649,26 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
         flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)) }),
     },
     replaces: ["language, time zone, input, accessibility and app-start checks typed by hand against a Cuttlefish (AWAI-168)"],
+  },
+  "cuttlefish-app-check": {
+    effect: "read-only", stage: "boot-check",
+    params: {
+      hostPackage: host("Cuttlefish host package (bin/launch_cvd, bin/adb)"), images: host("development Cuttlefish images directory"),
+      evidence: host("new directory for the screenshots, window dumps and per-app results"),
+      apkDir: host("directory of the staged APKs, each named <sha256>.apk"),
+      plan: host("staged app-check-plan.json"), planSha256: digest("plan SHA-256"),
+      only: { re: /^[a-z0-9_.]{3,80}(,[a-z0-9_.]{3,80}){0,40}$/, doc: "packages of the plan to check, comma separated; all when absent" },
+      runTag: { re: RE.label, required: true }, timeoutSec: { re: /^\d{2,4}$/, default: "900" },
+      baseInstanceNum: { re: /^([2-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance (never 1), as for cuttlefish-launcher-qa" },
+      gpuMode: { re: /^(gfxstream_guest_angle|guest_swiftshader)$/, default: "gfxstream_guest_angle" },
+    },
+    impl: {
+      kind: "hosted", step: CUTTLEFISH_APP_CHECK_STEP, user: "gad-cvd", timeoutMs: 2 * 3600_000,
+      input: (p) => ({ hostPackage: p.hostPackage, images: p.images, evidence: p.evidence, runTag: p.runTag, timeoutSec: Number(p.timeoutSec),
+        baseInstanceNum: p.baseInstanceNum, setupRestart: false, apkDir: p.apkDir, plan: p.plan, planSha256: p.planSha256, only: p.only,
+        flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)) }),
+    },
+    replaces: ["adb install / input / force-stop typed by hand to see whether an app runs and keeps its data (AWAI-4687)"],
   },
   "cuttlefish-store-yotei-qa": {
     effect: "read-only", stage: "boot-check",

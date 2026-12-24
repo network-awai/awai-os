@@ -4,12 +4,12 @@ import { once } from "node:events";
 import { createServer } from "node:net";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { MURAKUMO_PIN,
-  CUTTLEFISH_DAILY_USE_QA_STEP, ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, BUILD_RECORD_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  CUTTLEFISH_DAILY_USE_QA_STEP, CUTTLEFISH_APP_CHECK_STEP, ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, BUILD_RECORD_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, FRAMEWORK_DEFAULTS_RRO_MODULES, FRAMEWORK_DEFAULTS_RRO_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, LINEAGE_SETUPWIZARD_TARGETS, CUTTLEFISH_RC148_4BUG_QA_STEP, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -403,6 +403,96 @@ else: print({"getprop sys.boot_completed": "1", "getprop persist.sys.timezone": 
   assert.equal((await validate(c, "cuttlefish-daily-use-qa", ok)).decision, "allow-execute");
   for (const bad of [{ homeApk: "/tmp/h.apk" }, { homeSha256: "x" }, { soakSec: "1; id" }]) {
     assert.equal((await validate(c, "cuttlefish-daily-use-qa", { ...ok, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
+  }
+});
+
+test("cuttlefish-app-check: installs, uses, force-stops once the save is shown and finds the data again; one app's failure stays in its own result", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cfapp-"));
+  const host = path.join(dir, "host");
+  mkdirSync(path.join(host, "bin"), { recursive: true });
+  for (const b of ["launch_cvd", "stop_cvd"]) writeFileSync(path.join(host, "bin", b), "#!/usr/bin/env python3\n");
+  // A fake device: "good" keeps its note over a forced stop, "loses" does not, "noisy" sends bytes it did not declare.
+  writeFileSync(path.join(host, "bin/adb"), `#!/usr/bin/env python3
+import json, os, sys
+state = os.path.join(${JSON.stringify(dir)}, "state.json")
+s = json.load(open(state)) if os.path.exists(state) else {"top": "", "saved": {}, "log": []}
+args = sys.argv[1:]
+if args[:1] == ["-s"]: args = args[2:]
+if args[:1] == ["exec-out"]: sys.stdout.buffer.write(b"\\x89PNG fake"); sys.exit(0)
+if args[:1] == ["install"]: print("Success"); sys.exit(0)
+if args[:1] == ["pull"]:
+    # Two TLS hellos: one to the address "noisy" has open (10.1.2.3), one of another app (10.9.9.9).
+    be = lambda v: v.to_bytes(2, "big")
+    pkt = lambda dst, name: bytes(20) + b"\\x45" + bytes(15) + bytes(dst) + bytes(20) + b"\\x00\\x00" + be(len(name) + 5) + be(len(name) + 3) + b"\\x00" + be(len(name)) + name + b"\\x00\\x17"
+    rec = lambda b: bytes(8) + len(b).to_bytes(4, "little") * 2 + b
+    open(args[2], "wb").write(bytes(20) + (276).to_bytes(4, "little") + rec(pkt([10, 1, 2, 3], b"example.com")) + rec(pkt([10, 9, 9, 9], b"other.example"))); sys.exit(0)
+if args[:1] != ["shell"]: sys.exit(0)
+c = args[1]; P = ["network.awai.good", "network.awai.loses", "network.awai.noisy", "network.awai.arm", "network.awai.silent", "network.awai.early"]
+s["log"].append(c)
+if c.startswith("am start -W -n"): s["top"] = c.split()[-1].strip("'").split("/")[0]; print("TotalTime: 300")
+elif c.startswith("am force-stop"):
+    if "loses" in c: s["saved"].pop("network.awai.loses", None)
+elif c.startswith("input tap"): s["saved"][s["top"]] = True
+elif "topResumedActivity" in c: print("topResumedActivity=" + s["top"] + "/.MainActivity")
+elif c.startswith("dumpsys package"): print("appId=%d versionCode=7 android.permission.INTERNET" % (10100 + P.index(c.split()[-1])))
+elif c.startswith("cmd package query-activities"): print("\\n".join("  %s/.MainActivity" % p for p in P))
+elif c.startswith("logcat -b crash -d") and "arm" in s["top"]: print("Process: network.awai.arm, PID: 1")
+elif c == "dumpsys netstats": print("mAppUidStatsMap:\\n  10102 %d 2 3 4" % s["log"].count(c))
+elif c.startswith("cat /proc/net"): print("  0: 0100007F:1F90 00000000:0000 0A 0:0 00:0 0 10100 0 1\\n  1: 0100007F:1F90 0302010A:01BB 01 0:0 00:0 0 10102 0 1")
+elif c.startswith("cat /data/local/tmp"):
+    n = '<node text="%s" package="' + s["top"] + '" bounds="[0,0][10,10]"/>'
+    print("<hierarchy>" + n % "Save" + (n % "my note" if s["saved"].get(s["top"]) and "silent" not in s["top"] else "") + (n % "my note").replace("<node", '<node class="android.widget.EditText"') * ("silent" in s["top"]) + "</hierarchy>")
+elif c == "getprop sys.boot_completed": print("1")
+json.dump(s, open(state, "w"))
+`);
+  for (const b of ["launch_cvd", "stop_cvd", "adb"]) chmodSync(path.join(host, "bin", b), 0o755);
+  const shm = path.join(dir, "shm"); mkdirSync(shm);
+  const apks = path.join(dir, "apks"); mkdirSync(apks);
+  const entry = (name: string) => {
+    const apk = path.join(apks, name);
+    execFileSync("python3", ["-I", "-c", "import sys,zipfile; zipfile.ZipFile(sys.argv[1],'w').writestr('lib/'+('arm64-v8a' if sys.argv[2]=='arm' else 'x86_64')+'/a.so', sys.argv[2])", apk, name]);
+    const sha256 = createHash("sha256").update(readFileSync(apk)).digest("hex");
+    renameSync(apk, path.join(apks, sha256 + ".apk"));
+    return { package: "network.awai." + name, sha256, steps: [{ see: "Save" }, { type: "my note" }, { tap: "Save" }], proof: "~note" };
+  };
+  const planFile = (apps: unknown[]) => { const f = path.join(dir, "plan.json"); const body = JSON.stringify({ apps }); writeFileSync(f, body); return { plan: f, planSha256: hex(body) }; };
+  const base = { hostPackage: host, images: dir, runTag: "a1", timeoutSec: 30, shmRoot: shm, baseInstanceNum: "8", flags: ["--daemon"],
+    netRoot: fakeTaps(path.join(dir, "net"), 8), setupRestart: false, apkDir: apks };
+  const good = entry("good");
+  const missing = { ...good, package: "network.awai.missing", sha256: hex("missing") };
+  const all = planFile([good, entry("loses"), entry("noisy"), missing, entry("arm"), entry("silent"), { ...entry("early"), stopAfterMs: 500 }]);
+  const r = runStep(CUTTLEFISH_APP_CHECK_STEP, { ...base, ...all, evidence: path.join(dir, "ev") });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const apps = Object.fromEntries((r.checks as Record<string, any>).apps.map((a: any) => [a.package.split(".").pop(), a]));
+  assert.deepEqual([apps.good.problems, apps.good.complete, apps.good.dataFoundAgain, apps.good.versionCode, apps.good.coldStartMs], [[], true, true, 7, 300]);
+  assert.deepEqual([apps.loses.problems, apps.loses.complete], [["saved-data-not-found-after-forced-stop"], false]);
+  assert.deepEqual([apps.good.savedShown, apps.loses.savedShown], [true, true]);
+  assert.deepEqual([apps.early.stopAfterMs, apps.early.savedShown, apps.early.dataFoundAgain], [500, undefined, true]);
+  assert.deepEqual([apps.silent.problems, apps.silent.dataFoundAgain], [["save-not-shown"], undefined], "text still only in its input field is not a save, and says nothing about lost data");
+  assert.deepEqual([apps.noisy.problems, apps.noisy.network.hosts, apps.good.network.hosts], [["unexpected-network"], ["example.com"], []]);
+  assert.deepEqual([apps.arm.abis, apps.arm.problems], [["arm64-v8a"], ["no-x86-64-code"]], "a crash of an APK without x86_64 code is named as that");
+  const record = JSON.parse(readFileSync(path.join(dir, "ev", "results.json"), "utf8"));
+  assert.deepEqual([record.schema, record.bootCompleted, record.apps.length], ["awai.app-check.v1", true, 7]);
+  assert.deepEqual(apps.missing.problems, ["apk-missing-or-changed"]);
+  // Between the save and the forced stop there is only the socket read and the one look at the screen that shows the entry.
+  const log = JSON.parse(readFileSync(path.join(dir, "state.json"), "utf8")).log as string[];
+  const save = log.findIndex((c) => c.startsWith("input tap"));
+  assert.match(log[save + 1], /^cat \/proc\/net/);
+  const stop = log.indexOf("am force-stop network.awai.good");
+  assert.ok(stop > save + 2, "the screen is read before the stop");
+  assert.deepEqual(log.slice(save + 2, stop).filter((c) => !/awai-qa\.xml/.test(c)), []);
+  assert.equal(r.runtimeRemoved, true);
+  // Refused: a changed plan, an app that is not in it, a step that is not a label or plain text.
+  const again = (tag: string, input: Record<string, unknown>) => String(runStep(CUTTLEFISH_APP_CHECK_STEP, { ...base, ...all, runTag: tag, evidence: path.join(dir, tag), ...input }).error);
+  assert.match(again("a2", { planSha256: hex("other") }), /plan does not match/);
+  assert.match(again("a3", { only: "network.awai.other" }), /no such app/);
+  assert.match(again("a4", planFile([{ ...good, steps: [{ type: "x; reboot" }] }])), /step value refused/);
+  const c = ctx();
+  const W = "/home/gad/github/workspaces/x/";
+  const ok = { hostPackage: W + "host", images: W + "images", evidence: W + "ev", apkDir: W + "apks", plan: W + "plan.json", planSha256: hex("p"), runTag: "a1", baseInstanceNum: "3" };
+  assert.equal((await validate(c, "cuttlefish-app-check", ok)).decision, "allow-execute");
+  for (const bad of [{ baseInstanceNum: "1" }, { only: "a b" }, { plan: "/tmp/p.json" }]) {
+    assert.equal((await validate(c, "cuttlefish-app-check", { ...ok, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
   }
 });
 
