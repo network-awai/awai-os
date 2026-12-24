@@ -17,7 +17,7 @@ import network.awai.systembars.SystemBars;
 /** Local appearance settings. Android SystemUI exclusively owns credentials and unlock.
  *  AWAI-4072: PC desktop shows Awai original on home + lock and exposes screensaver. */
 public final class AppearanceActivity extends Activity {
-    private boolean applying;
+    private WallpaperApply wallpaper;
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
     private String str(String key){return Strings.get(this, key);}
     // AWAI-4358 D28: Awai palette (build.py writes awai_* colours for light and dark) instead of the default grey widgets.
@@ -45,6 +45,8 @@ public final class AppearanceActivity extends Activity {
     private void settings(Intent intent){try{startActivity(intent);}catch(Exception unavailable){Toast.makeText(this,str("home_appearance_settings_unavailable"),Toast.LENGTH_LONG).show();}}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
+        Object kept=getLastNonConfigurationInstance();
+        wallpaper=kept instanceof WallpaperApply?(WallpaperApply)kept:new WallpaperApply();
         getWindow().setDecorFitsSystemWindows(false);
         SystemBars.applyForUiMode(this, getResources().getConfiguration());
         ScrollView scroll=new ScrollView(this);scroll.setDefaultFocusHighlightEnabled(false); // it takes the first focus, and Android would tint the whole page
@@ -70,29 +72,34 @@ public final class AppearanceActivity extends Activity {
         TextView status=new TextView(this);status.setTextColor(color("text",0xff182332));status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         action(page,str("home_appearance_apply_wallpaper"),Kind.PRIMARY,v->{
             // AWAI-4358 D103: disabling the button took the keyboard's focus to Back, so the next Enter left the screen.
-            if(applying)return;
-            applying=true;status.setText("");
+            if(!wallpaper.start())return;
+            status.setText("");
+            final WallpaperApply request=wallpaper;
             new Thread(()->{
-                String result;
+                String result; // a string key
                 WallpaperManager manager=WallpaperManager.getInstance(this);
                 try(InputStream in=getAssets().open("assets/awai-original-source-wallpaper.png")){
                     if(!manager.isWallpaperSupported()||!manager.isSetWallpaperAllowed())throw new IllegalStateException();
                     manager.setStream(in,null,false,WallpaperManager.FLAG_SYSTEM|WallpaperManager.FLAG_LOCK);
-                    result=str("home_appearance_wallpaper_applied");
-                }catch(Exception error){result=str("home_appearance_wallpaper_failed");}
-                final String message=result;runOnUiThread(()->{
-                    status.setText(message);applying=false;
-                    // The message is under the button, below the fold on a 1280x800 screen. Delayed, so its new height is known.
-                    status.postDelayed(()->status.requestRectangleOnScreen(new android.graphics.Rect(0,0,status.getWidth(),status.getHeight())),100);
-                });
+                    result="home_appearance_wallpaper_applied";
+                }catch(Exception error){result="home_appearance_wallpaper_failed";}
+                final String key=result;runOnUiThread(()->request.finish(key));
             },"awai-desktop-wallpaper").start();
         });page.addView(status);
+        // S67-D1: the new wallpaper changes the system colours and Android recreates this screen, before or after the result.
+        wallpaper.attach(()->{
+            status.setText(str(wallpaper.result()));
+            // The message is under the button, below the fold on a 1280x800 screen. Delayed, so its new height is known.
+            status.postDelayed(()->status.requestRectangleOnScreen(new android.graphics.Rect(0,0,status.getWidth(),status.getHeight())),100);
+        });
         text(page,str("home_appearance_clock_heading"),22);text(page,str("home_appearance_clock_body"),16);
         action(page,str("home_appearance_wallpaper_style"),Kind.TONAL,v->settings(new Intent(Intent.ACTION_SET_WALLPAPER)));
         action(page,str("home_appearance_screensaver"),Kind.TONAL,v->settings(new Intent(Settings.ACTION_DREAM_SETTINGS)));
         action(page,str("home_appearance_screen_lock"),Kind.TONAL,v->settings(new Intent(Settings.ACTION_SECURITY_SETTINGS)));
         action(page,str("home_appearance_android_settings"),Kind.TONAL,v->settings(new Intent(Settings.ACTION_SETTINGS)));
     }
+    @Override public Object onRetainNonConfigurationInstance(){return wallpaper;}
+    @Override protected void onDestroy(){wallpaper.detach();super.onDestroy();}
     @Override public void onConfigurationChanged(Configuration next){
         super.onConfigurationChanged(next);
         SystemBars.applyForUiMode(this, next);

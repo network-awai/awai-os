@@ -56,6 +56,7 @@ in
           (patches + "/setupwizard-awai-desktop-welcome.patch")
           (patches + "/setupwizard-close-factory-reset.patch")
           (patches + "/setupwizard-awai-minimal-branding.patch")
+          (patches + "/setupwizard-region-time-zone.patch")
         ];
         postPatch = ''
           install -m 0644 ${../../../client/assets/awai-startup-mark.png} \

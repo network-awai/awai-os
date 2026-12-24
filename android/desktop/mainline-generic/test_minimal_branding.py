@@ -12,6 +12,7 @@ OTHER_PATCHES = (
     "setupwizard-awai-desktop-welcome.patch",
     "setupwizard-close-factory-reset.patch",
     "setupwizard-itonami-taskbar-navigation.patch",
+    "setupwizard-region-time-zone.patch",
 )
 
 
