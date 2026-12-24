@@ -132,6 +132,11 @@ def main():
         'network.awai.drive': 'awai-drive', 'network.awai.murakumo': 'awai-murakumo',
         'network.awai.murakumo.net': 'awai-murakumo-net', 'network.awai.yataverse': 'awai-yataverse',
         'network.awai.kagitaba': 'awai-kagitaba', 'network.awai.kekkai': 'awai-kekkai',
+        'network.awai.bunsho': 'awai-bunsho', 'network.awai.chosei': 'awai-chosei',
+        'network.awai.fairu': 'awai-fairu', 'network.awai.kensaku': 'awai-kensaku',
+        'network.awai.memo': 'awai-memo', 'network.awai.ongaku': 'awai-ongaku',
+        'network.awai.otegami': 'awai-otegami', 'network.awai.renrakusaki': 'awai-renrakusaki',
+        'network.awai.shashin': 'awai-shashin', 'network.awai.yoro': 'awai-yoro',
         'network.itonami.browser': 'browser', 'network.itonami.x402': 'x402',
     }
     core_pins = make_pins_dict(1)
@@ -170,7 +175,7 @@ def main():
             src = ROOT / 'android/shared/src/network/awai/platform'
             subprocess.run([
                 str(java_bin / 'javac'), '--release', '8', '-Xlint:-options', '-encoding', 'UTF-8',
-                '-cp', str(android_jar), '-d', str(jvm_classes),
+                '-cp', str(android_jar), '-sourcepath', str(ROOT / 'android/shared/src'), '-d', str(jvm_classes),
                 str(src / 'Integrity.java'), str(src / 'KeyList.java'), str(src / 'StoreTrust.java'),
                 str(src / 'OnlinePins.java'), str(src / 'LatestPointer.java'), str(src / 'Catalog.java'),
                 str(ROOT / 'android/tests/jvm-pins/CatalogOnlinePinsCheck.java'),
