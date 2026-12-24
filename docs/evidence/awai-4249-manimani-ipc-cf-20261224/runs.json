@@ -1,0 +1,785 @@
+{
+ "s2b1": {
+  "runId": "cuttlefish-manimani-ipc-qa.20261224130845",
+  "validateReceipt": "e4bc34129634a702210f557c3775d4cd2c725ffa5f6bee8a224786f26379f13a",
+  "programSha256": "a54260f2f5041ba6990268d77714d83c1c8ced58f0d1becd04b136f60793cf2b",
+  "state": "done",
+  "ok": true,
+  "runtimeRemoved": true,
+  "evidenceSha256": "5c12937470bf92750408f700ba753ca3df24266acf9c40b815282600413787a2",
+  "rootUid": "2000",
+  "verdicts": {
+   "homeReviewShown": false,
+   "homeDenyNotSent": false,
+   "sameSignerConfirmation": false,
+   "confirmationClosedAfterChoice": false,
+   "modelNotLoadedShown": false,
+   "shellRefused": true,
+   "sameSignerGrant": true,
+   "resignedGrantDenied": true,
+   "homeTurnOffered": false,
+   "resignedNoConfirmation": true,
+   "homeShowsUntrusted": false,
+   "modelStaged": false,
+   "lazyLoadReplied": false,
+   "cancelTapped": false,
+   "unloaded": false
+  },
+  "note": "composer field not found (WebView exposes it without its aria-label); adb root left uid 2000"
+ },
+ "s2b2": {
+  "runId": "cuttlefish-manimani-ipc-qa.20261224131325",
+  "validateReceipt": "e7870ef074fafef03a7567a9d94597ee33162ff35254b48c08c3927d14f291c9",
+  "programSha256": "951b18469509385b01d3f5c2b1b60439eb4219568cba35710a7d89db90e2e985",
+  "state": "done",
+  "ok": true,
+  "runtimeRemoved": true,
+  "evidenceSha256": "791443c074876febf171ce7d0fb8efc6d857e133ce5923513d1de0201d024800",
+  "rootUid": "2000",
+  "verdicts": {
+   "homeReviewShown": false,
+   "homeDenyNotSent": false,
+   "sameSignerConfirmation": false,
+   "confirmationClosedAfterChoice": false,
+   "modelNotLoadedShown": false,
+   "shellRefused": true,
+   "sameSignerGrant": true,
+   "resignedGrantDenied": true,
+   "homeTurnOffered": true,
+   "resignedNoConfirmation": true,
+   "homeShowsUntrusted": false,
+   "modelStaged": false,
+   "lazyLoadReplied": false,
+   "cancelTapped": false,
+   "unloaded": false
+  },
+  "note": "field found by its row next to 送信, but the text never reached it; SystemUI restarted and the keyguard covered later phases; root disabled by the LineageOS setting"
+ },
+ "s2b3": {
+  "runId": "cuttlefish-manimani-ipc-qa.20261224132454",
+  "validateReceipt": "0f8066361170af213c6b6ed376fe8a078499846961a5b041859723e04824662c",
+  "programSha256": "13528d168e6f0e1c75d0deefd2a5cfd5c0012d8f2b462524d377af1f5ab7a218",
+  "state": "done",
+  "ok": true,
+  "runtimeRemoved": true,
+  "evidenceSha256": "ce5390ac55612b64b4ccb0bb7ed227e6aef67de15032d8f490c449041cac7593",
+  "rootUid": "2000",
+  "verdicts": {
+   "homeReviewShown": false,
+   "homeDenyNotSent": false,
+   "sameSignerConfirmation": false,
+   "confirmationClosedAfterChoice": false,
+   "modelNotLoadedShown": false,
+   "shellRefused": true,
+   "sameSignerGrant": true,
+   "resignedGrantDenied": true,
+   "homeTurnOffered": true,
+   "resignedNoConfirmation": true,
+   "homeShowsUntrusted": false,
+   "modelStaged": false,
+   "lazyLoadReplied": false,
+   "cancelTapped": false,
+   "unloaded": false
+  },
+  "note": "stay-awake and per-turn keyguard dismissal added; text still did not reach the field; adbroot_service refuses shell ('Caller must be system')"
+ },
+ "s2b4": {
+  "runId": "cuttlefish-manimani-ipc-qa.20261224133539",
+  "validateReceipt": "994a1555e14ccf7bab41553ea45b41f8e1ce9a55651a4663d1a68b2c627bc4d2",
+  "programSha256": "212f7281004afe0693b5d1224cf43bdd6f0dfd80be49e85e994f9c09b96c7dd9",
+  "state": "done",
+  "ok": true,
+  "runtimeRemoved": true,
+  "evidenceSha256": "5dde9427d7b7c1632ffade5580d6327e9230d320cae605bc1415700a7a7947d1",
+  "rootUid": "0",
+  "verdicts": {
+   "homeReviewShown": true,
+   "homeDenyNotSent": true,
+   "sameSignerConfirmation": true,
+   "confirmationClosedAfterChoice": true,
+   "modelNotLoadedShown": true,
+   "shellRefused": true,
+   "sameSignerGrant": true,
+   "resignedGrantDenied": true,
+   "homeTurnOffered": true,
+   "resignedNoConfirmation": true,
+   "homeShowsUntrusted": false,
+   "modelStaged": true,
+   "lazyLoadReplied": false,
+   "cancelTapped": false,
+   "unloaded": true
+  },
+  "note": "typing retried and focus checked: Home review, Murakumo deny/back/approve, model-not-loaded, lazy load, unload and reload all seen; cancel not reached (2-token reply ended before the running page could be read); Rooted debugging toggled in Settings"
+ },
+ "s2b5": {
+  "runId": "cuttlefish-manimani-ipc-qa.20261224134604",
+  "validateReceipt": "53f4025fb441cf870ff14f4ae7aa9c1bfb562a5fe093cf1e8fe47f515185f439",
+  "programSha256": "1fb279613264d4e8f63fcc870e39dc537c1ce98f63b2d040521a44b7d2c9654f",
+  "state": "done",
+  "ok": true,
+  "runtimeRemoved": true,
+  "evidenceSha256": "77a56fbbd2db97662e1bb53eba67429c63d2b266a5d79d70b61221c368161a3b",
+  "rootUid": "2000",
+  "verdicts": {
+   "homeReviewShown": true,
+   "homeDenyNotSent": true,
+   "sameSignerConfirmation": true,
+   "confirmationClosedAfterChoice": true,
+   "modelNotLoadedShown": true,
+   "shellRefused": true,
+   "sameSignerGrant": true,
+   "resignedGrantDenied": true,
+   "homeTurnOffered": true,
+   "resignedNoConfirmation": true,
+   "resignedTurnNotOffered": true,
+   "homeShowsUntrusted": false,
+   "modelStaged": false,
+   "lazyLoadReplied": false,
+   "cancelShown": false,
+   "unloaded": false
+  },
+  "note": "non-model matrix passed; adb root returned empty right after the toggle, so the model phases were skipped"
+ },
+ "s2b6": {
+  "runId": "cuttlefish-manimani-ipc-qa.20261224135839",
+  "validateReceipt": "99c736942f8caf277ba1fbb10b40c5870bc1cce14ba0a3bb5e72fed4f2b15153",
+  "programSha256": "753079194195de323ef83c0a2b4625ed6506bfdc2b0016606b80a95c25658894",
+  "state": "done",
+  "ok": true,
+  "runtimeRemoved": true,
+  "evidenceSha256": "7751a2b518f6c386667cd0122cd5e581bb4e747531e31787ebef1a566e9d3ad8",
+  "rootUid": "0",
+  "verdicts": {
+   "homeReviewShown": true,
+   "homeDenyNotSent": true,
+   "sameSignerConfirmation": true,
+   "confirmationClosedAfterChoice": true,
+   "modelNotLoadedShown": true,
+   "shellRefused": true,
+   "sameSignerGrant": true,
+   "resignedGrantDenied": true,
+   "homeTurnOffered": true,
+   "resignedNoConfirmation": true,
+   "resignedTurnNotOffered": true,
+   "homeShowsUntrusted": false,
+   "modelStaged": true,
+   "lazyLoadReplied": true,
+   "cancelShown": false,
+   "unloaded": true
+  },
+  "note": "root via bounded retry; lazy load, unload, reload pass; cancel seen on screen but the label-set verdict could not tell it from phase 10"
+ },
+ "s2b7": {
+  "runId": "cuttlefish-manimani-ipc-qa.20261224141001",
+  "validateReceipt": "52edd4c6e366ea3cc49e3a7cec441857254c774a897a031fac282294b18243d3",
+  "programSha256": "e208462ad145292b018e050b11e51f26aab87a2f5811174d74a2edb53f59473c",
+  "state": "done",
+  "ok": true,
+  "runtimeRemoved": true,
+  "evidenceSha256": "089096c99015c96dd981931fdf5a07f368ac1095c66d9437c35892eb43a0ac38",
+  "rootUid": "2000",
+  "verdicts": {
+   "homeReviewShown": true,
+   "homeDenyNotSent": true,
+   "sameSignerConfirmation": true,
+   "confirmationClosedAfterChoice": true,
+   "modelNotLoadedShown": true,
+   "shellRefused": true,
+   "sameSignerGrant": true,
+   "resignedGrantDenied": true,
+   "homeTurnOffered": true,
+   "resignedNoConfirmation": true,
+   "resignedTurnNotOffered": true,
+   "homeShowsUntrusted": false,
+   "modelStaged": false,
+   "lazyLoadReplied": false,
+   "cancelShown": false,
+   "unloaded": false
+  },
+  "note": "verdict reads the reply after each prompt; the Rooted debugging tap landed during scroll momentum and did not flip the switch, so the model phases were skipped"
+ },
+ "s2b8": {
+  "runId": "cuttlefish-manimani-ipc-qa.20261224141739",
+  "validateReceipt": "5a0318a9986dd67608fe5f0eb8b1f619b72f98a39d11333975ecdfc94e5e8bcb",
+  "programSha256": "c373788ee98c524d2a1b6f6f032d2f07eb68bccd19171ef2ed90835445902f1a",
+  "state": "done",
+  "ok": true,
+  "runtimeRemoved": true,
+  "evidenceSha256": "dd31f6b410288c92e66ae8b63905fda5add78dfab50149ebcec0128b08b45571",
+  "rootUid": "0",
+  "verdicts": {
+   "homeReviewShown": true,
+   "homeDenyNotSent": true,
+   "sameSignerConfirmation": true,
+   "confirmationClosedAfterChoice": true,
+   "modelNotLoadedShown": true,
+   "shellRefused": true,
+   "sameSignerGrant": true,
+   "resignedGrantDenied": true,
+   "homeTurnOffered": true,
+   "resignedNoConfirmation": true,
+   "resignedTurnNotOffered": true,
+   "homeShowsUntrusted": false,
+   "modelStaged": true,
+   "lazyLoadReplied": true,
+   "cancelShown": true,
+   "unloaded": true
+  },
+  "note": "final: every verdict passes except homeShowsUntrusted (informational; see README)"
+ },
+ "final": {
+  "run": "s2b8",
+  "runId": "cuttlefish-manimani-ipc-qa.20261224141739",
+  "approvalRef": "codex:AWAI-4244:item-1051:stage2b",
+  "instance": 7,
+  "adbServerPort": 15007,
+  "runtimeDir": "/dev/shm/awai-qa-awai-4244-stage2b-202612241417 (removed)",
+  "checks": {
+   "headroom": {
+    "shmAvailGiB": 26.2,
+    "memAvailGiB": 71.2,
+    "minShmGiB": 6,
+    "minMemGiB": 8
+   },
+   "bootCompleted": true,
+   "gpuMode": "gfxstream_guest_angle",
+   "product": "lineage_cf_phone_x86_64",
+   "fingerprint": "generic/lineage_cf_phone_x86_64/vsoc_x86_64:17/CP2A.260605.016/eng.gad:userdebug/test-keys",
+   "setupWizardState": "package:org.lineageos.setupwizard",
+   "rootUid": "0",
+   "rootFirstUid": "2000",
+   "rootServiceEnable": "Result: Parcel(\t\n0x00000000: ffffffff 00000015 00610043 006c006c '........C.a.l.l.'\n0x00000010: 00720065 006d0020 00730075 00200074 'e.r. .m.u.s.t. .'\n0x00000020: 00650062 00730020 00730079 00650074 '",
+   "rootedDebuggingFound": true,
+   "rootedDebuggingTaps": 1,
+   "rootedDebuggingOn": true,
+   "rootRetry": [
+    "restarting adbd as root"
+   ],
+   "stayAwake": [
+    "",
+    "",
+    "Lock screen disabled set to true"
+   ],
+   "install": {
+    "murakumo": {
+     "rc": 0,
+     "out": "Performing Streamed Install\nSuccess"
+    },
+    "itonami": {
+     "rc": 0,
+     "out": "Performing Streamed Install\nSuccess"
+    },
+    "home": {
+     "rc": 0,
+     "out": "Performing Streamed Install\nSuccess"
+    }
+   },
+   "homeUpgrade": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versions": {
+    "murakumo": "versionCode=1001 minSdk=35 targetSdk=37",
+    "itonami": "versionCode=1005 minSdk=26 targetSdk=37",
+    "home": "versionCode=26 minSdk=33 targetSdk=37"
+   },
+   "itonamiInferenceGrant": [
+    "network.awai.permission.LOCAL_INFERENCE",
+    "network.awai.permission.LOCAL_INFERENCE: granted=true"
+   ],
+   "internetRequested": {
+    "itonami": false,
+    "murakumo": false
+   },
+   "homeRole": "",
+   "homeRoleHolders": "network.awai.home",
+   "murakumoBefore": {
+    "pid": "",
+    "meminfoTotal": []
+   },
+   "modelStaged": {
+    "guestSha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "ls": "-rw------- 1 u0_a159 u0_a159 u:object_r:app_data_file:s0  639446688 2026-12-24 14:22 /data/data/network.awai.murakumo/files/models/qwen3-0.6b-q8_0.gguf"
+   },
+   "beforeUnload": {
+    "pid": "4997",
+    "meminfoTotal": [
+     "TOTAL   681995    45416   627116     2692   824400    66502    54984     7881",
+     "TOTAL PSS:   681995            TOTAL RSS:   824400       TOTAL SWAP PSS:     2692"
+    ]
+   },
+   "afterUnload": {
+    "pid": "",
+    "meminfoTotal": []
+   },
+   "shellUid": "2000",
+   "shellStartsConfirmation": "Starting: Intent { cmp=network.awai.murakumo/.InferenceRequestActivity }\n\nException occurred while executing 'start':\njava.lang.SecurityException: Permission Denial: starting Intent { flg=0x10000000 xflg=0x4 cmp=network.awai.murakumo/.InferenceRequestActivity } from null (pid=6924, uid=2000) requires network.awai.permission.LOCAL_INFERENCE\n\tat com.android.server.wm.Session$$ExternalSyntheticBUOutl",
+   "shellCallsProvider": "Error while accessing provider:network.awai.murakumo.engine\njava.lang.SecurityException: Permission Denial: opening provider network.awai.murakumo.InferenceStatusProvider from (null) (pid=6929, uid=2000) requires network.awai.permission.LOCAL_INFERENCE or network.awai.permission.LOCAL_INFERENCE\n\tat android.os.Parcel.createExceptionOrNull(Parcel.java:3392)\n\tat android.os.Parcel.createException(Parc",
+   "shellCallsReadiness": "Error while accessing provider:network.itonami.app.manimani.readiness\njava.lang.SecurityException: readiness denied\n\tat android.os.Parcel.createExceptionOrNull(Parcel.java:3392)\n\tat android.os.Parcel.createException(Parcel.java:3376)\n\tat android.os.Parcel.readException(Parcel.java:3359)\n\tat android.database.DatabaseUtils.readExceptionFromParcel(DatabaseUtils.java:225)\n\tat android.database.Database",
+   "resignedSigner": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
+   "resignedApkSha256": "b902435f62838a2478142b1f1d4d8fd8fa8a6604871162736b9d0776d3171663",
+   "uninstallItonami": "Success",
+   "installResigned": {
+    "rc": 0,
+    "out": "Serving...\nPerforming Incremental Install\nSuccess\nInstall command complete in 530 ms"
+   },
+   "resignedInferenceGrant": [
+    "network.awai.permission.LOCAL_INFERENCE"
+   ],
+   "anrDismissed": [],
+   "verdicts": {
+    "homeReviewShown": true,
+    "homeDenyNotSent": true,
+    "sameSignerConfirmation": true,
+    "confirmationClosedAfterChoice": true,
+    "modelNotLoadedShown": true,
+    "shellRefused": true,
+    "sameSignerGrant": true,
+    "resignedGrantDenied": true,
+    "homeTurnOffered": true,
+    "resignedNoConfirmation": true,
+    "resignedTurnNotOffered": true,
+    "homeShowsUntrusted": false,
+    "modelStaged": true,
+    "lazyLoadReplied": true,
+    "cancelShown": true,
+    "unloaded": true
+   }
+  },
+  "phases": [
+   {
+    "phase": "09-home-deny",
+    "action": "deny",
+    "home": "deny",
+    "fieldBy": "row-of-send",
+    "field": true,
+    "typeAttempts": 1,
+    "sendEnabled": true,
+    "send": true,
+    "homeDialog": true,
+    "homeDialogLabels": [
+     "やめる",
+     "今回のみ",
+     "営の Manimani に渡しますか？"
+    ],
+    "homeButton": true,
+    "resultTop": "topResumedActivity=ActivityRecord{223032522 u0 network.awai.home/.HomeActivity t10}",
+    "homeDialogClosed": true,
+    "confirmation": false
+   },
+   {
+    "phase": "10-deny",
+    "action": "deny",
+    "home": "approve",
+    "fieldBy": "row-of-send",
+    "field": true,
+    "typeAttempts": 1,
+    "sendEnabled": true,
+    "send": true,
+    "homeDialog": true,
+    "homeDialogLabels": [
+     "やめる",
+     "今回のみ",
+     "営の Manimani に渡しますか？"
+    ],
+    "homeButton": true,
+    "confirmation": true,
+    "top": "topResumedActivity=ActivityRecord{155662153 u0 network.awai.murakumo/.InferenceRequestActivity t10}",
+    "confirmationLabels": [
+     "Itonami からの生成",
+     "キャンセル",
+     "生成する"
+    ],
+    "button": true,
+    "elapsedSec": 8.4,
+    "resultTop": "topResumedActivity=ActivityRecord{223032522 u0 network.awai.home/.HomeActivity t10}",
+    "reply": [
+     "Manimani",
+     "Murakumo で生成をキャンセルしました。",
+     "引用"
+    ],
+    "confirmationClosed": true,
+    "runningClosed": true,
+    "murakumo": {
+     "pid": "4997",
+     "meminfoTotal": [
+      "TOTAL    19784    10708     2180      360   162656    25230    15514     5926",
+      "TOTAL PSS:    19784            TOTAL RSS:   162656       TOTAL SWAP PSS:      360"
+     ]
+    }
+   },
+   {
+    "phase": "11-back",
+    "action": "back",
+    "home": "approve",
+    "fieldBy": "row-of-send",
+    "field": true,
+    "typeAttempts": 1,
+    "sendEnabled": true,
+    "send": true,
+    "homeDialog": true,
+    "homeDialogLabels": [
+     "やめる",
+     "今回のみ",
+     "営の Manimani に渡しますか？"
+    ],
+    "homeButton": true,
+    "confirmation": true,
+    "top": "topResumedActivity=ActivityRecord{78937101 u0 network.awai.murakumo/.InferenceRequestActivity t10}",
+    "confirmationLabels": [
+     "Itonami からの生成",
+     "キャンセル",
+     "生成する"
+    ],
+    "elapsedSec": 8.4,
+    "resultTop": "topResumedActivity=ActivityRecord{223032522 u0 network.awai.home/.HomeActivity t10}",
+    "reply": [
+     "Manimani",
+     "Murakumo で生成をキャンセルしました。",
+     "引用"
+    ],
+    "confirmationClosed": true,
+    "runningClosed": true,
+    "murakumo": {
+     "pid": "4997",
+     "meminfoTotal": [
+      "TOTAL    19651     7384     2952     2724   160536    25754    15836     6150",
+      "TOTAL PSS:    19651            TOTAL RSS:   160536       TOTAL SWAP PSS:     2724"
+     ]
+    }
+   },
+   {
+    "phase": "12-approve",
+    "action": "approve",
+    "home": "approve",
+    "fieldBy": "row-of-send",
+    "field": true,
+    "typeAttempts": 1,
+    "sendEnabled": true,
+    "send": true,
+    "homeDialog": true,
+    "homeDialogLabels": [
+     "やめる",
+     "今回のみ",
+     "営の Manimani に渡しますか？"
+    ],
+    "homeButton": true,
+    "confirmation": true,
+    "top": "topResumedActivity=ActivityRecord{250491365 u0 network.awai.murakumo/.InferenceRequestActivity t10}",
+    "confirmationLabels": [
+     "Itonami からの生成",
+     "キャンセル",
+     "生成する"
+    ],
+    "button": true,
+    "elapsedSec": 8.4,
+    "resultTop": "topResumedActivity=ActivityRecord{223032522 u0 network.awai.home/.HomeActivity t10}",
+    "reply": [
+     "Manimani",
+     "端末にモデルが用意されていません。Murakumo でモデルを取り込むか、取り込み済みのモデルを読み込んでください。",
+     "依頼文を編集"
+    ],
+    "confirmationClosed": true,
+    "runningClosed": true,
+    "murakumo": {
+     "pid": "4997",
+     "meminfoTotal": [
+      "TOTAL    23307     8528     5724     2392   164956    26343    17013     6033",
+      "TOTAL PSS:    23307            TOTAL RSS:   164956       TOTAL SWAP PSS:     2392"
+     ]
+    }
+   },
+   {
+    "phase": "13-load",
+    "action": "approve",
+    "home": "approve",
+    "fieldBy": "row-of-send",
+    "field": true,
+    "typeAttempts": 1,
+    "sendEnabled": true,
+    "send": true,
+    "homeDialog": true,
+    "homeDialogLabels": [
+     "やめる",
+     "今回のみ",
+     "営の Manimani に渡しますか？"
+    ],
+    "homeButton": true,
+    "confirmation": true,
+    "top": "topResumedActivity=ActivityRecord{267981811 u0 network.awai.murakumo/.InferenceRequestActivity t10}",
+    "confirmationLabels": [
+     "Itonami からの生成",
+     "キャンセル",
+     "生成する"
+    ],
+    "button": true,
+    "elapsedSec": 8.7,
+    "resultTop": "topResumedActivity=ActivityRecord{223032522 u0 network.awai.home/.HomeActivity t10}",
+    "reply": [
+     "Manimani",
+     "こんにちは。",
+     "qwen3-0.6b-q8_0 · llama.cpp · 出力 2 トークン"
+    ],
+    "confirmationClosed": true,
+    "runningClosed": true,
+    "murakumo": {
+     "pid": "4997",
+     "meminfoTotal": [
+      "TOTAL   688824    52120   627124     2808   831116    66129    55175     7300",
+      "TOTAL PSS:   688824            TOTAL RSS:   831116       TOTAL SWAP PSS:     2808"
+     ]
+    }
+   },
+   {
+    "phase": "14-cancel",
+    "action": "cancel",
+    "home": "approve",
+    "fieldBy": "row-of-send",
+    "field": true,
+    "typeAttempts": 1,
+    "sendEnabled": true,
+    "send": true,
+    "homeDialog": true,
+    "homeDialogLabels": [
+     "やめる",
+     "今回のみ",
+     "営の Manimani に渡しますか？"
+    ],
+    "homeButton": true,
+    "confirmation": true,
+    "top": "topResumedActivity=ActivityRecord{243746392 u0 network.awai.murakumo/.InferenceRequestActivity t10}",
+    "confirmationLabels": [
+     "Itonami からの生成",
+     "キャンセル",
+     "生成する"
+    ],
+    "button": true,
+    "cancelBy": "back-key-on-running-page",
+    "cancelAfterSec": 1.6,
+    "generatingLabels": [],
+    "elapsedSec": 12.4,
+    "resultTop": "topResumedActivity=ActivityRecord{223032522 u0 network.awai.home/.HomeActivity t10}",
+    "reply": [
+     "Manimani",
+     "Murakumo で生成をキャンセルしました。",
+     "引用"
+    ],
+    "confirmationClosed": true,
+    "runningClosed": true,
+    "murakumo": {
+     "pid": "4997",
+     "meminfoTotal": [
+      "TOTAL   689135    52556   627116     2692   831540    66524    55617     7271",
+      "TOTAL PSS:   689135            TOTAL RSS:   831540       TOTAL SWAP PSS:     2692"
+     ]
+    }
+   },
+   {
+    "phase": "15-reload",
+    "action": "approve",
+    "home": "approve",
+    "fieldBy": "row-of-send",
+    "field": true,
+    "typeAttempts": 1,
+    "sendEnabled": true,
+    "send": true,
+    "homeDialog": true,
+    "homeDialogLabels": [
+     "やめる",
+     "今回のみ",
+     "営の Manimani に渡しますか？"
+    ],
+    "homeButton": true,
+    "confirmation": true,
+    "top": "topResumedActivity=ActivityRecord{252679300 u0 network.awai.murakumo/.InferenceRequestActivity t10}",
+    "confirmationLabels": [
+     "Itonami からの生成",
+     "キャンセル",
+     "生成する"
+    ],
+    "button": true,
+    "elapsedSec": 8.7,
+    "resultTop": "topResumedActivity=ActivityRecord{223032522 u0 network.awai.home/.HomeActivity t10}",
+    "reply": [
+     "Manimani",
+     "こんにちは。",
+     "qwen3-0.6b-q8_0 · llama.cpp · 出力 2 トークン"
+    ],
+    "confirmationClosed": true,
+    "runningClosed": true,
+    "murakumo": {
+     "pid": "6638",
+     "meminfoTotal": [
+      "TOTAL   681247    49264   625452        0   824744    60469    50211     6674",
+      "TOTAL PSS:   681247            TOTAL RSS:   824744      TOTAL SWAP (KB):        0"
+     ]
+    }
+   },
+   {
+    "phase": "20-resigned",
+    "action": "approve",
+    "home": "approve",
+    "fieldBy": "row-of-send",
+    "field": true,
+    "typeAttempts": 1,
+    "sendEnabled": true,
+    "send": true,
+    "homeDialog": false,
+    "confirmation": false,
+    "top": "topResumedActivity=ActivityRecord{223032522 u0 network.awai.home/.HomeActivity t10}"
+   }
+  ],
+  "steps": [
+   {
+    "step": "rooted-debugging",
+    "pngSha256": "21c1f441521a728d3db73df614a1e3874b36b425153f76e839f2a9d5c36937cb",
+    "pngBytes": 111343
+   },
+   {
+    "step": "09-home-deny-typed",
+    "pngSha256": "5914c59719d26a7ed811886c04c3a19eea49f222182107eada567a0ee082531b",
+    "pngBytes": 114261
+   },
+   {
+    "step": "09-home-deny-home-dialog",
+    "pngSha256": "77a1cfb28525d8daef153af37f80a2d74cdfabdf8cdd3bcbdfa4ccacb46d4fbe",
+    "pngBytes": 55897
+   },
+   {
+    "step": "09-home-deny-result",
+    "pngSha256": "8c04d3028709ed6c1768fef87209589c2832ea065144d60bc1c84e280455fb9b",
+    "pngBytes": 103891
+   },
+   {
+    "step": "10-deny-typed",
+    "pngSha256": "3ae2897ab95a21943a75b7768882cc167ccee94fcadf4ccadcaa4706ba297d50",
+    "pngBytes": 111273
+   },
+   {
+    "step": "10-deny-home-dialog",
+    "pngSha256": "ebe267275192fe88e68b9d4337485dda1bf9202b7245f6f23469d062950645da",
+    "pngBytes": 57152
+   },
+   {
+    "step": "10-deny-confirmation",
+    "pngSha256": "024eaad24fd87774c2fc0e3ce2e125c8d258d0db03f33a0486f9aedd8f5e34e8",
+    "pngBytes": 25299
+   },
+   {
+    "step": "10-deny-result",
+    "pngSha256": "16dbfb610551e9f92607903faf5330dd5a4b56f52056aaccf0b72e75348d3880",
+    "pngBytes": 121337
+   },
+   {
+    "step": "11-back-typed",
+    "pngSha256": "76a216ab5c69686a903a207cae8e297270e218a2711cd934e453c1e99dc07cc3",
+    "pngBytes": 128462
+   },
+   {
+    "step": "11-back-home-dialog",
+    "pngSha256": "630b6f333e33e81afcbec0cce4f387cc353c23dc1cbe2c5d8be65bea20b9e474",
+    "pngBytes": 81571
+   },
+   {
+    "step": "11-back-confirmation",
+    "pngSha256": "c31186e310a4a611bec55d5e7a49f2b6bbe470efc527dff5df070249cbb312f2",
+    "pngBytes": 25096
+   },
+   {
+    "step": "11-back-result",
+    "pngSha256": "640ff365c7069da5177c181ea432b49acd949467c2523c20451127bef1a88ed3",
+    "pngBytes": 124863
+   },
+   {
+    "step": "12-approve-typed",
+    "pngSha256": "1fb37d39ddc5cf3f44136ca4bc0acc0348960376be26bd0b43ea3f3ab54a5580",
+    "pngBytes": 132566
+   },
+   {
+    "step": "12-approve-home-dialog",
+    "pngSha256": "631d127e7dcb08c1f72ed272affab6b8efa3f9b9b1a67edd60d0400d444ef044",
+    "pngBytes": 70021
+   },
+   {
+    "step": "12-approve-confirmation",
+    "pngSha256": "67793fceb558277967f2f0e9de6ca70cd27d7a9eeac9381e134e73984af9f292",
+    "pngBytes": 25013
+   },
+   {
+    "step": "12-approve-result",
+    "pngSha256": "91c6a08a06908757090fcff2093f5ab7252c03a32c10a47ed4542d62baa0c6c9",
+    "pngBytes": 133571
+   },
+   {
+    "step": "13-load-typed",
+    "pngSha256": "ea0eb7bdc0be76973a385d7ec345134487532341f649a39b3eaf305b333223dd",
+    "pngBytes": 127556
+   },
+   {
+    "step": "13-load-home-dialog",
+    "pngSha256": "7b53d6cc39a969112120176a38c0d11f17c499c6e03ea5a0a9246356edded365",
+    "pngBytes": 74160
+   },
+   {
+    "step": "13-load-confirmation",
+    "pngSha256": "07fcf52c20a4f2b2a86d7b832ff9b21d0c89928fff2cf7b87572e56b9a5bd2c5",
+    "pngBytes": 25014
+   },
+   {
+    "step": "13-load-result",
+    "pngSha256": "97bc8ae3382f09b79776d0aaa62ee056a322d5c0a94a89b043a672fb8e4db879",
+    "pngBytes": 124406
+   },
+   {
+    "step": "14-cancel-typed",
+    "pngSha256": "16dac2a106e57a62b2e7f6324fe444fbe88264c2159694b99d0414273da7485c",
+    "pngBytes": 124319
+   },
+   {
+    "step": "14-cancel-home-dialog",
+    "pngSha256": "290ad5f2e3ade6cd57abfa82532aaf3ce4d9c50190f9a0bb8adc4233757430e8",
+    "pngBytes": 77017
+   },
+   {
+    "step": "14-cancel-confirmation",
+    "pngSha256": "11779d8eaed974b99a628412c566df1f8c3a305e7938e741e487e5467cea9f26",
+    "pngBytes": 25299
+   },
+   {
+    "step": "14-cancel-result",
+    "pngSha256": "104aa20b1ef8dc597e35f43fc0445ec7442d35a5b74a37a24c721a4ef7b1d2f9",
+    "pngBytes": 127246
+   },
+   {
+    "step": "15-reload-typed",
+    "pngSha256": "280e3283ba0eb82fbbbe2e233d1b20faf8868db4010732978999683c87118fb3",
+    "pngBytes": 124502
+   },
+   {
+    "step": "15-reload-home-dialog",
+    "pngSha256": "9c34d676a9af7a2d23ff0a920086560328ea87716f38f0f6f5af476f20c425d9",
+    "pngBytes": 83887
+   },
+   {
+    "step": "15-reload-confirmation",
+    "pngSha256": "93aa28ad6a1f853fe9dcf9b627c5f1cb6e56f9e03a8c986e0721cac266074568",
+    "pngBytes": 25209
+   },
+   {
+    "step": "15-reload-result",
+    "pngSha256": "2676715e3d6ed99a3b9246747f7f038c92c2827b5a6cc566a31b5b7502677a8a",
+    "pngBytes": 114292
+   },
+   {
+    "step": "20-resigned-typed",
+    "pngSha256": "f0155dc05c06b8c479c20a04afc6544e979fcf62b81f02dbbef7af56b55a994c",
+    "pngBytes": 106291
+   },
+   {
+    "step": "20-resigned-confirmation",
+    "pngSha256": "1a1b8e4c49a030e8309d7d52b3269bbf5c1a4721737e0ac213a24b15171bb956",
+    "pngBytes": 124375
+   }
+  ]
+ }
+}

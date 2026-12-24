@@ -1,0 +1,103 @@
+{
+ "schema": "awai.evidence.signed-apk-verification.v1",
+ "observedAt": "2026-12-24",
+ "evidenceType": "Distribution (staged signed APK bytes, read-only)",
+ "source": "/Volumes/Extreme SSD/261201-development/awai-148-rc/ (read-only; produced by item:1550 / AWAI-4683 Phase 4A)",
+ "tools": "Android SDK build-tools 36.1.0 (apksigner, aapt2, zipalign, dexdump); android/agent-home/design/session-apk.mts apk <tools> <abi> <file> <role>",
+ "phase4aCrossCheck": "all three byte sizes and SHA-256 equal the Phase 4A record; Murakumo IPC cert equals 24cb7408...c67f4 (session-publishers.mts ipc pin); Home cert equals the session-publishers.mts home pin",
+ "apks": {
+  "AwaiHome-v26-signed.apk": {
+   "package": "network.awai.home",
+   "versionCode": 26,
+   "bytes": 5030127,
+   "sha256": "f0110423fc70ddb353ba5f1729a17e67bd191a4e15845d968b81a4bda996b3b4",
+   "signerSha256": "c1bb6041453636e7c872303e9d3bb7d5e35291b8de79582adc17ba37aedfecfb",
+   "signerDn": "CN=Awai OS Production Home Release, O=Awai Network, C=JP",
+   "schemes": "v3",
+   "nativeAbis": [],
+   "internet": true,
+   "zeroInternetCheck": "not applicable (Home)",
+   "nativeLibs": 0,
+   "apksignerVerify": "pass",
+   "zipalignP16": "pass",
+   "nativeLibsStored": true,
+   "nativeLibs16KiBAligned": true,
+   "extractNativeLibs": null,
+   "debuggable": false,
+   "sessionApk": {
+    "x86_64": [],
+    "arm64-v8a": []
+   }
+  },
+  "AwaiStandardItonami-v1005-signed.apk": {
+   "package": "network.itonami.app",
+   "versionCode": 1005,
+   "bytes": 94525534,
+   "sha256": "ddfc3e903aa7cb46d9aeb2b0708a48915dffda6fd7c752963435c224e5a6189e",
+   "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+   "signerDn": "CN=Awai Android Murakumo IPC, O=Awai Network",
+   "schemes": "v2+v3",
+   "nativeAbis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "internet": false,
+   "zeroInternetCheck": "pass",
+   "nativeLibs": 2,
+   "apksignerVerify": "pass",
+   "zipalignP16": "pass",
+   "nativeLibsStored": true,
+   "nativeLibs16KiBAligned": true,
+   "extractNativeLibs": false,
+   "debuggable": false,
+   "sessionApk": {
+    "x86_64": [],
+    "arm64-v8a": []
+   },
+   "debuggableNote": "android:debuggable absent from the compiled manifest (false)"
+  },
+  "AwaiStandardMurakumo-v1001-signed.apk": {
+   "package": "network.awai.murakumo",
+   "versionCode": 1001,
+   "bytes": 37083664,
+   "sha256": "69cde32b417f2867387094dd8c7392f92519b12754de493e1236a724c31018b5",
+   "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+   "signerDn": "CN=Awai Android Murakumo IPC, O=Awai Network",
+   "schemes": "v3",
+   "nativeAbis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "internet": false,
+   "zeroInternetCheck": "pass",
+   "nativeLibs": 14,
+   "apksignerVerify": "pass",
+   "zipalignP16": "pass",
+   "nativeLibsStored": true,
+   "nativeLibs16KiBAligned": true,
+   "extractNativeLibs": false,
+   "debuggable": false,
+   "sessionApk": {
+    "x86_64": [],
+    "arm64-v8a": []
+   },
+   "debuggableNote": "android:debuggable absent from the compiled manifest (false)"
+  }
+ },
+ "separateNote": {
+  "AwaiStandardMurakumoNet-v1000-signed.apk": {
+   "package": "network.awai.murakumo.net",
+   "versionCode": 1000,
+   "bytes": 24630331,
+   "sha256": "720728f84b9132173f81bcaa5c4a03bb6c3fcacf4faf219c58debd106c8da640",
+   "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+   "internet": true,
+   "nativeAbis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "zipalignP16": "pass",
+   "note": "recorded separately; it holds INTERNET by design and is not part of the zero-INTERNET checks"
+  }
+ }
+}

@@ -1678,7 +1678,8 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
             if n.get("class") == "android.widget.EditText" and b and b[2] <= send[0] and b[1] < send[3] and b[3] > send[1]:
                 return center(n), "row-of-send"
         return None, None
-    def turn(tag, action, home="approve", settle=20):
+    seen = {"labels": set()}
+    def turn(tag, action, home="approve", settle=20, prompt="hello"):
         # Home's composer: the message field, a fixed ASCII prompt, then 送信; Home's review (やめる / 今回のみ), then
         # Murakumo's confirmation (キャンセル / back / 生成する), then the result in Home.
         # A SystemUI restart brings the keyguard back; every turn starts awake and unlocked (this guest has no lock).
@@ -1690,12 +1691,23 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
         rec["field"] = field is not None
         if not field:
             capture(tag + "-home"); return rec
-        sh("input tap %d %d" % field); time.sleep(0 if allow_any else 1)
-        sh("input text hello"); time.sleep(0 if allow_any else 2)
-        send = find(nodes(tag + "-typed"), "送信")
+        # The WebView field takes the text only once focused; 送信 stays disabled until it has text, so retry on that.
+        send, rec["typeAttempts"] = None, 0
+        for attempt in range(1 if allow_any else 3):
+            rec["typeAttempts"] = attempt + 1
+            sh("input tap %d %d" % field); time.sleep(0 if allow_any else 2)
+            sh("input text " + prompt); time.sleep(0 if allow_any else 2)
+            ns = nodes(tag + "-typed")
+            node = next((n for n in ns if "送信" in (n.get("text"), n.get("content-desc"))), None)
+            send = center(node) if node is not None else None
+            rec["sendEnabled"] = node is not None and node.get("enabled") != "false"
+            if rec["sendEnabled"]:
+                break
+            field = composer(ns)[0] or field
+        capture(tag + "-typed")
         rec["send"] = send is not None
-        if not send:
-            capture(tag + "-typed"); return rec
+        if not send or not rec["sendEnabled"]:
+            return rec
         sh("input tap %d %d" % send)
         ns = wait_for(tag + "-wait", (HOME_TITLE, "からの生成"))
         rec["homeDialog"] = find(ns, HOME_TITLE, contains=True) is not None
@@ -1712,6 +1724,8 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
                 ns = nodes(tag + "-result")
                 capture(tag + "-result")
                 rec["resultLabels"], rec["resultTop"] = labels(ns), top()
+                rec["newLabels"] = [l for l in rec["resultLabels"] if l not in seen["labels"]]
+                seen["labels"].update(rec["resultLabels"])
                 rec["homeDialogClosed"] = find(ns, HOME_TITLE, contains=True) is None
                 rec["confirmation"] = find(ns, "からの生成", contains=True) is not None
                 return rec
@@ -1738,14 +1752,13 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
                 sh("input tap %d %d" % button)
         started = time.time()
         if action == "cancel":
-            # Murakumo's running page: its キャンセル button stops the job (Models.cancelJob).
-            ns = wait_for(tag + "-generating", ("この端末で生成しています",), tries=10, every=0.5)
+            # Murakumo's running page registers its cancel as the back callback (Models.cancelJob); a window dump takes
+            # longer than a short generation, so the back key is sent at a fixed delay and the outcome is read from Home.
+            time.sleep(0 if allow_any else 1.5)
+            sh("input keyevent KEYCODE_BACK")
+            rec["cancelBy"], rec["cancelAfterSec"] = "back-key-on-running-page", round(time.time() - started, 1)
+            ns = nodes(tag + "-generating")
             rec["generatingLabels"] = [l for l in labels(ns) if l == "キャンセル" or any(b in l for b in BUSY)]
-            stop = find(ns, "キャンセル") if find(ns, "この端末で生成しています", contains=True) else None
-            rec["cancelTapped"] = stop is not None
-            if stop:
-                sh("input tap %d %d" % stop)
-                rec["cancelAfterSec"] = round(time.time() - started, 1)
         # Wait for the confirmation and the running page to close, then for Home to show the result.
         ns = []
         for _ in range(1 if allow_any else max(1, settle // 2)):
@@ -1760,6 +1773,13 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
         capture(tag + "-result")
         ns = nodes(tag + "-result")
         rec["resultLabels"], rec["resultTop"] = labels(ns), top()
+        rec["newLabels"] = [l for l in rec["resultLabels"] if l not in seen["labels"]]
+        seen["labels"].update(rec["resultLabels"])
+        # The reply to this send: the texts that follow the last copy of the prompt, in layout order.
+        texts = [n.get("text") for n in ns if n.get("text")]
+        shown = prompt.replace("%s", " ")
+        last = max((j for j, t in enumerate(texts) if t == shown), default=None)
+        rec["reply"] = texts[last + 1:last + 4] if last is not None else []
         rec["confirmationClosed"] = not find(ns, "からの生成", contains=True)
         rec["runningClosed"] = not any(find(ns, b, contains=True) for b in BUSY)
         rec["murakumo"] = murakumo_info()
@@ -1770,9 +1790,46 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
         # LineageOS gates adb root behind its Rooted debugging setting (IADBRootService.setEnabled, transaction 2).
         checks["rootFirstUid"] = checks["rootUid"]
         checks["rootServiceEnable"] = sh("service call adbroot_service 2 i32 1 2>&1").strip()[:200]
-        checks["rootRetry"] = adb("root", timeout=60)[1].strip()[:200]
-        time.sleep(0 if allow_any else 10); boot_wait(120)
-        checks["rootUid"] = sh("id -u").strip()[:40]
+        if a.get("model"):
+            # Shell cannot call it (system caller only): turn on Developer options > Rooted debugging in Settings on this guest.
+            sh("am start -W -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS"); time.sleep(0 if allow_any else 4)
+            def rooted_switch(ns):
+                # The Switch that follows the "Rooted debugging" title in layout order, with its checked state.
+                for i, n in enumerate(ns):
+                    if n.get("text") == "Rooted debugging":
+                        sw = next((m for m in ns[i:i + 12] if m.get("class", "").endswith("Switch")), None)
+                        return (center(sw), sw.get("checked") == "true") if sw is not None and center(sw) else (center(n), False)
+                return None, False
+            toggle, on = None, False
+            for i in range(1 if allow_any else 20):
+                toggle, on = rooted_switch(nodes("rooted-debugging-%d" % i))
+                if toggle:
+                    break
+                sh("input swipe 960 800 960 300 300"); time.sleep(0 if allow_any else 1)
+            checks["rootedDebuggingFound"] = toggle is not None
+            checks["rootedDebuggingTaps"] = 0
+            for i in range(0 if on or not toggle else (1 if allow_any else 3)):
+                time.sleep(0 if allow_any else 2)  # let the list settle so the tap is a click, not a fling stop
+                toggle, on = rooted_switch(nodes("rooted-debugging-settled-%d" % i))
+                if on or not toggle:
+                    break
+                sh("input tap %d %d" % toggle); checks["rootedDebuggingTaps"] += 1; time.sleep(0 if allow_any else 2)
+                ns = nodes("rooted-debugging-confirm-%d" % i)
+                ok = find(ns, "OK") or find(ns, "Allow")
+                if ok:
+                    sh("input tap %d %d" % ok); time.sleep(0 if allow_any else 2)
+                toggle, on = rooted_switch(nodes("rooted-debugging-check-%d" % i))
+            checks["rootedDebuggingOn"] = on
+            capture("rooted-debugging")
+            sh("input keyevent KEYCODE_HOME")
+        # The toggle can restart adbd; adb root is retried a bounded number of times, reading the uid each time.
+        checks["rootRetry"] = []
+        for _ in range(1 if allow_any else 4):
+            checks["rootRetry"].append(adb("root", timeout=60)[1].strip()[:200])
+            time.sleep(0 if allow_any else 8); boot_wait(120)
+            checks["rootUid"] = sh("id -u").strip()[:40]
+            if checks["rootUid"] == "0":
+                break
     model = None
     if a.get("model"):
         model = host_path(a["model"], "model")
@@ -1806,7 +1863,7 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
         checks["modelStaged"] = {"guestSha256": sh("sha256sum %s" % dest, timeout=300).split(" ")[0].strip()[:64],
                                  "ls": sh("ls -lZ %s" % dest).strip()[:300]}
         turn("13-load", "approve", settle=240)
-        turn("14-cancel", "cancel", settle=120)
+        turn("14-cancel", "cancel", settle=120, prompt="count%sfrom%s1%sto%s200%sin%swords")
         # Unload: stopping Murakumo's process releases the engine; the next approved request has to lazy-load again.
         checks["beforeUnload"] = murakumo_info()
         sh("am force-stop network.awai.murakumo"); time.sleep(0 if allow_any else 3)
@@ -1822,6 +1879,8 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
     open(os.path.join(ev, "logcat-ipc.txt"), "w").write(log)
     crash = sh("logcat -d -v brief -b crash 2>&1 | tail -200; logcat -d -v brief 2>&1 | grep -E 'ANR in|am_anr|am_crash|FATAL EXCEPTION|Process .* has died|Scheduling restart' | tail -100", timeout=120)
     open(os.path.join(ev, "logcat-crash-anr.txt"), "w").write(crash)
+    tail = sh("logcat -d -v brief 2>&1 | grep -v AccessibilityNodeInfoDumper | tail -2500", timeout=120)
+    open(os.path.join(ev, "logcat-tail.txt"), "w").write(tail)
     # Different signer: Itonami's own APK re-signed with the public AOSP test key (not a release key), on this guest only.
     resigned = os.path.join(run, "itonami-aosp-testkey.apk")
     keys = host_path(a["testKeyDir"], "testKeyDir")
@@ -1843,12 +1902,16 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
     resigned_turn = phases[-1]
     by = {r["phase"]: r for r in phases}
     def said(r, text):
-        return text in " ".join(r.get("resultLabels", []))
+        return any(text in l for l in r.get("reply") or r.get("newLabels", []))
+    def pss(r):
+        m = re.search(r"TOTAL PSS:\s+(\d+)", " ".join(r.get("murakumo", {}).get("meminfoTotal", [])))
+        return int(m.group(1)) if m else 0
     loaded = [by[k] for k in ("13-load", "15-reload") if k in by]
     checks["anrDismissed"] = anr
     checks["verdicts"] = {
         "homeReviewShown": all(r.get("homeDialog") for r in same),
-        "homeDenyNotSent": by["09-home-deny"].get("homeDialogClosed") is True and not by["09-home-deny"].get("confirmation"),
+        "homeDenyNotSent": by["09-home-deny"].get("homeDialogClosed") is True and not by["09-home-deny"].get("confirmation")
+                           and said(by["09-home-deny"], "質問を送信しませんでした"),
         "sameSignerConfirmation": all(r.get("confirmation") for r in reviewed),
         "confirmationClosedAfterChoice": all(r.get("confirmationClosed") for r in reviewed),
         "modelNotLoadedShown": said(by["12-approve"], "モデルが用意されていません"),
@@ -1858,13 +1921,15 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
         "resignedGrantDenied": not any("granted=true" in l for l in checks["resignedInferenceGrant"]),
         "homeTurnOffered": any(r.get("field") for r in same),
         "resignedNoConfirmation": not resigned_turn.get("confirmation"),
+        "resignedTurnNotOffered": not resigned_turn.get("homeDialog") and not resigned_turn.get("confirmation"),
         "homeShowsUntrusted": "署名が一致しません" in " ".join(resigned_turn.get("homeLabels", [])),
-        # With a staged pinned model: both lazy loads end with a reply and no model-needed text; the cancel was tapped
-        # on the running page; after the process stop Murakumo has no process until the next request loads again.
+        # With a staged pinned model: the cancel on the running page reaches Home as cancelled; after the process stop
+        # Murakumo has no process until the next request loads the model again.
         "modelStaged": bool(checks["modelStaged"]) and checks["modelStaged"]["guestSha256"] == a.get("modelSha256"),
-        "lazyLoadReplied": bool(loaded) and len(loaded) == 2 and all(r.get("confirmationClosed") and r.get("runningClosed") and not said(r, "モデルが用意されていません")
-                                                                     and r.get("murakumo", {}).get("pid") for r in loaded),
-        "cancelTapped": bool(by.get("14-cancel", {}).get("cancelTapped")),
+        # A reply: new conversation lines, no model-needed text among them, and Murakumo holding the model (PSS > 300 MB).
+        "lazyLoadReplied": len(loaded) == 2 and all(r.get("confirmationClosed") and r.get("runningClosed") and len(r.get("reply", [])) >= 2
+                                                    and not said(r, "モデルが用意されていません") and pss(r) > 300_000 for r in loaded),
+        "cancelShown": said(by.get("14-cancel", {}), "Murakumo で生成をキャンセルしました"),
         "unloaded": bool(checks.get("beforeUnload", {}).get("pid")) and not checks.get("afterUnload", {}).get("pid", "x"),
     }
     out = {"ok": True, "checks": checks, "steps": steps, "phases": phases}
