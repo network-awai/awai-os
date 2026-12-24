@@ -8,6 +8,7 @@ import {
  selectGenerationRoute,
  describeGenerationEngine,
  describeBrokerError,
+ describeOutcome,
  invalidateBrokerStatus,
  reconcileBrokerStatus,
  createBrokerStatusController,
@@ -390,4 +391,29 @@ test('broker disconnect or failed resume probe immediately invalidates GPU to Lo
   ).text,
   'Local CPU engine (Broker unavailable)'
  );
+});
+
+test('going back from the file picker or stopping a generation is a cancel, not an error (JUN-1338)', () => {
+ assert.deepEqual(describeOutcome('cancelled', 'import', 'ja'), {
+  state: 'cancelled',
+  code: 'cancelled',
+  text: 'ファイルの選択をやめました。モデルは変更していません。',
+ });
+ assert.equal(describeOutcome('cancelled', 'import', 'en').text, 'No file was chosen. Your models are unchanged.');
+ assert.equal(describeOutcome('cancelled', 'generate', 'ja').text, '生成を止めました。');
+ assert.equal(describeOutcome(new Error('cancelled'), 'generate', 'en').state, 'cancelled');
+ for (const action of ['load', 'release', undefined]) assert.equal(describeOutcome('cancelled', action, 'en').text, 'Cancelled.');
+});
+
+test('a real failure stays an error and keeps its code (JUN-1338)', () => {
+ for (const code of ['native-operation-rejected', 'model-import-rejected', 'file-picker-unavailable', 'busy', 'broker-unavailable'])
+  assert.deepEqual(describeOutcome(code, 'import', 'ja'), { state: 'error', code, text: null });
+ assert.equal(describeOutcome(undefined, 'import', 'en').state, 'error');
+});
+
+test('the page shows both rejections through describeOutcome and names the missing picker (JUN-1338)', () => {
+ const app = fs.readFileSync(new URL('../client/app.js', import.meta.url), 'utf8');
+ assert.match(app, /outcomeOf\(e,request\.action\)/);
+ assert.match(app, /outcomeOf\(err,'generate'\)/);
+ assert.equal(app.split("'file-picker-unavailable':").length - 1, 2);
 });
