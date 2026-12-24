@@ -1,0 +1,85 @@
+{
+  "schema": "awai.desktop.standard-apps.v1",
+  "home": {
+    "id": "home",
+    "package": "network.awai.home",
+    "versionCode": 26,
+    "sha256": "f0110423fc70ddb353ba5f1729a17e67bd191a4e15845d968b81a4bda996b3b4",
+    "signerSha256": "c1bb6041453636e7c872303e9d3bb7d5e35291b8de79582adc17ba37aedfecfb",
+    "path": "AwaiHome-v26-signed.apk"
+  },
+  "apps": [
+    {
+      "id": "itonami-store",
+      "package": "network.awai.store",
+      "versionCode": 18,
+      "sha256": "23dd1e7d99372e3526b84610d2f2eeeb1b12df249e65db9fd9c6022fd3bcdb3b",
+      "signerSha256": "424f814de7f56a3302f38dcb5a72ed14c2eb7692816a435145dfbc4493f849d5",
+      "path": "AwaiStandardItonamiStore.apk"
+    },
+    {
+      "id": "itonami",
+      "package": "network.itonami.app",
+      "versionCode": 1005,
+      "sha256": "ddfc3e903aa7cb46d9aeb2b0708a48915dffda6fd7c752963435c224e5a6189e",
+      "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+      "path": "AwaiStandardItonami-v1005-signed.apk"
+    },
+    {
+      "id": "murakumo",
+      "package": "network.awai.murakumo",
+      "versionCode": 1001,
+      "sha256": "69cde32b417f2867387094dd8c7392f92519b12754de493e1236a724c31018b5",
+      "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+      "path": "AwaiStandardMurakumo-v1001-signed.apk"
+    },
+    {
+      "id": "murakumo-net",
+      "package": "network.awai.murakumo.net",
+      "versionCode": 1000,
+      "sha256": "720728f84b9132173f81bcaa5c4a03bb6c3fcacf4faf219c58debd106c8da640",
+      "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+      "path": "AwaiStandardMurakumoNet-v1000-signed.apk"
+    },
+    {
+      "id": "gaka",
+      "package": "network.awai.gaka",
+      "versionCode": 1001,
+      "sha256": "c918c5657fe2f4e64a60c5fe23188d68d4b8a5f5b6d55fe8d47f7f80589d23cc",
+      "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+      "path": "AwaiStandardGaka.apk"
+    },
+    {
+      "id": "dougaka",
+      "package": "network.itonami.dougaka",
+      "versionCode": 1000,
+      "sha256": "aaaec712f8aa9636e49274e7aa3b29198ed50e2997ecdf8be7a35d5ecd975dff",
+      "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+      "path": "AwaiStandardDougaka.apk"
+    },
+    {
+      "id": "drive",
+      "package": "network.awai.drive",
+      "versionCode": 1000,
+      "sha256": "714fb49e93b1d23b1ffcc86587a853526b734b75086dcff4c88d0b2d0fad8774",
+      "signerSha256": "0edfbeb60127d4b69e98fd584206f8e9323b623d768b02e33280d66c90c95a85",
+      "path": "AwaiStandardDrive.apk"
+    },
+    {
+      "id": "kagitaba",
+      "package": "network.awai.kagitaba",
+      "versionCode": 1000,
+      "sha256": "1a3d64919d7883ddcb38ef20343cbad09d9e91edb50dcd6e9a927041307f085b",
+      "signerSha256": "829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c",
+      "path": "AwaiStandardKagitaba-v1000-signed.apk"
+    },
+    {
+      "id": "burauza",
+      "package": "network.awai.burauza",
+      "versionCode": 1000,
+      "sha256": "b48451c2ed8a645007763a8a273bd7fab209ff45d2aeddd7cd975f46ae584a5f",
+      "signerSha256": "3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2",
+      "path": "AwaiStandardBurauza-v1000-signed.apk"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schema": "awai.evidence.runs.v1",
+  "issue": "AWAI-4683",
+  "related": ["AWAI-4593", "AWAI-4685"],
+  "build": "1796450148",
+  "date": "2026-12-24",
+  "builds": {
+    "rc148-wagara-01": { "soongRc": 0, "seconds": 240, "modules": 22 },
+    "rc148-fw-defaults-01": { "soongRc": 0, "seconds": 210, "sha256": "4847ce151ed04f2e4f5fdda82c943a30d13d32c4901722baa0858e74ab18ec6d" },
+    "rc148-setupwizard-01": { "soongRc": 0, "seconds": 240, "unsignedSha256": "090d9f36dae2540bedacca73654e7d3c84a0c76c38b0b20473cef33ebdc382c8" }
+  },
+  "delegatedLedger": {
+    "130": "platform-apk apk build 37 DocumentsUI (88fe5b99ebb712e49bd744dd8362d3f49529e22ac184b7504d3ed93c9f6eee3d)",
+    "131": "platform-apk apk build 5 LineageSetupWizard (982d3ca542c6b9604cfd48896d995598424adc3cb22bc1c3a6e3d56f29183db1)",
+    "132": "rehearsal avb-release vbmeta-image build 1796450908 rollback 5 (8d23b1c4e40d64d672f6b1c948eeb98acab961b24840709631b0f8e5acfb8fee)",
+    "133": "production avb-release vbmeta build 1796450148 (product-vbmeta 27189b5519ed58690fd4770cb629e4d0d1f1c9a0ce1a652ca3107f9010b16488)",
+    "134": "production ota-release ota-payload full p0",
+    "135": "production ota-release ota-payload full p1",
+    "136": "production ota-release ota-whole-file full (f28abec41208e738daee43927e22a43956ef1b29d1ad486edd6e2fddd1f57ae9)",
+    "137": "production ota-release ota-payload inc147 p0",
+    "138": "production ota-release ota-payload inc147 p1",
+    "139": "production ota-release ota-whole-file inc147 (5161acfedefd398f6a5e1aab0672ada4dc68a55e6fc571a0042b7eeabb8160ea)"
+  },
+  "artifacts": {
+    "targetFiles": { "bytes": 3506824468, "sha256": "2b17d79b33f59f4680d2becb4ee41587a5ed9fbfded91404425e24c833821c8c" },
+    "vbmeta": { "bytes": 8192, "sha256": "27189b5519ed58690fd4770cb629e4d0d1f1c9a0ce1a652ca3107f9010b16488", "rollbackIndex": 5 },
+    "superZst": { "sha256": "520adbf4372a65959268476fd355c32097e545bf0ac6091bce01f3e8e7c9af18" },
+    "factoryRaw": { "bytes": 34359738368, "sha256": "3b59ad9af6e48f358238e706221325aa573960d40474bc090f47c6cd948863ee" },
+    "factoryZst": { "bytes": 1472898609, "sha256": "f414a962a2120418eddc0f8ed4904c42398ce91196aa99b555508ad501c081af" },
+    "otaFull": { "bytes": 1336791278, "sha256": "f28abec41208e738daee43927e22a43956ef1b29d1ad486edd6e2fddd1f57ae9", "streamingVerified": true },
+    "otaInc147": { "bytes": 61374718, "sha256": "5161acfedefd398f6a5e1aab0672ada4dc68a55e6fc571a0042b7eeabb8160ea", "streamingVerified": true }
+  },
+  "operations": {
+    "factoryCompose": "op-2026-12-24-8282ffd1",
+    "inventory": "rc148-inventory-02",
+    "qemuRehearsalFresh": "op-2026-12-24-5d0efa33",
+    "qemuRehearsalUpgrade147": "op-2026-12-24-cb8af311",
+    "qemuFactoryDiskDbV2": "op-2026-12-24-2fe343bb",
+    "qemuGate148Prod": "op-2026-12-24-2106367d",
+    "cuttlefishIpc": "rc148-cf-ipc-09",
+    "cuttlefish4Bug": "rc148-cf-4bug-09"
+  },
+  "pilotReadOnly609cbf": {
+    "controlPaths": { "available": [], "stale": ["wifi-adb", "comet-hid"], "unavailable": ["wired-adb", "comet-atx", "pxe"] },
+    "adbMdnsSeen": false,
+    "ping10_10_10_98": "100% packet loss"
+  }
+}
