@@ -2,6 +2,7 @@
 // catalog, the pins and the local bytes agree on.
 import assert from 'node:assert/strict';
 import {createHash, generateKeyPairSync, sign} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
@@ -24,16 +25,16 @@ test('the published pointer and catalog build a page that matches the catalog', 
   const catalog = JSON.parse(JSON.parse(input.read(catalogPath(input)).toString('utf8')).raw);
   assert.equal(store.signer, DEV_SIGNER);
   assert.equal(store.sequence, input.pointer.sequence);
-  assert.equal(store.sequence, 6);
+  assert.equal(store.sequence, 7);
   assert.equal(store.revision, catalog.revision);
-  assert.equal(store.revision, 115);
+  assert.equal(store.revision, 116);
   assert.equal(store.apps.length, 20);
   assert.equal(store.trust.sequence, 3);
-  assert.equal(store.pointerExpiresAt, 1800030885);
+  assert.equal(store.pointerExpiresAt, 1800742395);
   assert.deepEqual(store.apps.map(a => a.id), catalog.apps.map(a => a.id));
   const html = files['index.html'].toString('utf8');
   assert(html.includes(ITONAMI_CLOUD_SITES_URL));
-  assert(html.includes('2027-01-15'));
+  assert(html.includes('2027-01-23'));
   assert(html.includes('https://itonami.cloud/app/shirohan/'));
   assert(html.includes('https://itonami.cloud/cloud-itonami/cloud-itonami-isic-7810/'));
   assert(!html.includes('network.itonami.soudan'));
@@ -157,7 +158,7 @@ rejects('no key list', input => ({...input, keysBytes: null}), 'keys-missing');
 // (fail-closed test) or any string to use it verbatim.
 const keyListInput = ({
   signPointer, signCatalog, signList, listRoot, publisher = 'Awai Network LLC',
-  appId = 'network.itonami.yotei', apkBytes = null,
+  appId = 'network.itonami.yotei', name = 'Fixture app', description, apkBytes = null,
   distribution = 'dev-test', apkSigner = DEV_SIGNER, apkRevision = 'a'.repeat(40),
   apkAsset = 'packages/yotei.apk', maxBytes, mutatePins = raw => raw,
 } = {}) => {
@@ -170,7 +171,7 @@ const keyListInput = ({
   const env = (raw, key) => Buffer.from(JSON.stringify({raw, signature: sign('sha256', Buffer.from(raw), key.privateKey).toString('base64')}));
   const rev = 'a'.repeat(40), path = `store/distribution/${distribution}/`;
   const github = 'https://raw.githubusercontent.com/network-awai/awai-os/';
-  const app = {id: appId, name: 'Fixture app', versionName: '1', versionCode: 1, artifacts: []};
+  const app = {id: appId, name, description, versionName: '1', versionCode: 1, artifacts: []};
   if (publisher !== null) app.publisher = publisher;
   const apkPath = path + 'fixture.apk';
   const apks = {};
@@ -363,4 +364,43 @@ test('production accepts the exact Aozora package but refuses an unlisted simila
   const good = await buildSite(releaseFixture({appId: 'app.aozora', apkAsset: 'packages/aozora.apk'}));
   assert.equal(good.store.apps[0].id, 'app.aozora');
   await assert.rejects(buildSite(releaseFixture({appId: 'app.aozora.similar', apkAsset: 'packages/aozora.apk'})), /unknown-app/);
+});
+
+// AWAI-3889: Public Funds is registered in android/local-apps.json. No APK of it is released, so the text comes
+// from the table and the APK bytes below are a fixture.
+const publicFunds = () => {
+  const json = path => JSON.parse(readFileSync(resolve(root, path), 'utf8'));
+  const row = json('android/local-apps.json').apps.find(app => app.suffix === 'publicfunds');
+  assert(row, 'publicfunds is registered');
+  assert.equal(row.repo, 'apps/public-funds');
+  assert.equal(json('apps/public-funds/src-tauri/tauri.conf.json').identifier, `network.itonami.${row.suffix}`);
+  for (const field of ['publisher', 'versionCode', 'sha256']) assert(!Object.hasOwn(row, field), field);
+  return {appId: `network.itonami.${row.suffix}`, name: row.name, apkAsset: `packages/${row.suffix}.apk`,
+    description: row.description + 'Android development debug 署名（本番鍵ではない）。',
+    publisher: json('store/catalog-source/series-apps.json').publisher};
+};
+const card = (html, id) => html.slice(html.indexOf(`id="${id}"`)).split('</article>')[0];
+
+test('Public Funds: the detail shows the publisher and that the build is debug, not released', async () => {
+  const app = publicFunds();
+  const without = await buildSite(keyListInput(app));
+  assert.equal(without.store.apps[0].download, null);
+  const waiting = card(without.files['index.html'].toString('utf8'), app.appId);
+  assert(waiting.includes(`<dt>配布元</dt><dd>${app.publisher}</dd>`));
+  assert(waiting.includes('Android 向けの APK は公開していません。') && !waiting.includes('download>'));
+
+  const debug = await buildSite(keyListInput({...app, apkBytes: Buffer.from('Public Funds fixture')}));
+  assert.equal(debug.store.development, true);
+  const shown = card(debug.files['index.html'].toString('utf8'), app.appId);
+  assert(shown.includes(`<dt>配布元</dt><dd>${app.publisher}</dd>`));
+  assert(shown.includes('Android development debug 署名（本番鍵ではない）。'));
+  assert(shown.includes(`${DEV_SIGNER}（開発用の鍵）`));
+});
+
+test('Public Funds: no publisher, or a debug signature in a release, stops the build', async () => {
+  const app = publicFunds();
+  await assert.rejects(buildSite(keyListInput({...app, publisher: null})), {message: 'publisher'});
+  const release = releaseFixture({...app, apkSigner: DEV_SIGNER});
+  release.release.approvals.apkSigners[app.appId] = DEV_SIGNER;
+  await assert.rejects(buildSite(release), {message: 'release-apk-approval'});
 });

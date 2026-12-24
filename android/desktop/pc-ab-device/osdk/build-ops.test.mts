@@ -10,7 +10,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { MURAKUMO_PIN,
   CUTTLEFISH_DAILY_USE_QA_STEP, CUTTLEFISH_APP_CHECK_STEP, CUTTLEFISH_STORAGE_CHECK_STEP, ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_DEV_IMAGE_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, BUILD_RECORD_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
-  STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, FRAMEWORK_DEFAULTS_RRO_MODULES, FRAMEWORK_DEFAULTS_RRO_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, LINEAGE_SETUPWIZARD_TARGETS, CUTTLEFISH_RC148_4BUG_QA_STEP, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
+  SOURCE_REPAIRS, STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, FRAMEWORK_DEFAULTS_RRO_MODULES, FRAMEWORK_DEFAULTS_RRO_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, LINEAGE_SETUPWIZARD_TARGETS, CUTTLEFISH_RC148_4BUG_QA_STEP, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { LAUNCHER3_OAT_REMOVE_ENTRIES, LAUNCHER3_QUICKSTEP_TARGETS, LAUNCHER3_SOURCE_MARKERS, REMOVABLE_ENTRY } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -1555,6 +1555,38 @@ with zipfile.ZipFile(os.path.join(out, "services.jar"), "w") as z:
     assert.equal(badFw.decision, "fail-closed-block", badEntry);
     assert.ok(badFw.reasons.includes("invalid-param:frameworkFiles") || badFw.reasons.includes("dotdot:frameworkFiles"), badFw.reasons.join());
   }
+});
+
+test("staging refuses an image whose system apps were built without a repair of this repository (AWAI-4687)", () => {
+  for (const r of SOURCE_REPAIRS) {
+    const patch = readFileSync(path.join(import.meta.dirname, "../patches", `${r.id}.patch`), "utf8");
+    assert.ok(patch.split("\n").some((l) => l.startsWith("+") && l.includes(`Log.i(TAG, "${r.marker}")`)), r.id);
+  }
+  const dir = mkdtempSync(path.join(tmpdir(), "repair-"));
+  const donor = path.join(dir, "donor");
+  const app = (file: string, text: string) => execFileSync("python3", ["-I", "-c", "import sys,zipfile\nwith zipfile.ZipFile(sys.argv[1],'w') as z: z.writestr('classes.dex','other'); z.writestr('classes2.dex',sys.argv[2])", file, text]);
+  for (const d of ["META", "IMAGES"]) mkdirSync(path.join(donor, d), { recursive: true });
+  writeFileSync(path.join(donor, "IMAGES/boot.img"), "boot");
+  writeFileSync(path.join(donor, "META/misc_info.txt"), "x=1\n");
+  const replacements = SOURCE_REPAIRS.map((r, i) => {
+    const entry = r.entries[0]!, source = path.join(dir, `new-${i}.apk`);
+    mkdirSync(path.join(donor, path.dirname(entry)), { recursive: true });
+    app(path.join(donor, entry), "the code before the repair");
+    app(source, r.marker);
+    return { entry, source, sha256: createHash("sha256").update(readFileSync(source)).digest("hex") };
+  });
+  const stage = (name: string, more: object) => runStep(STAGE_TARGET_FILES_STEP, { previousTree: donor, previousBootSha256: hex("boot"), tree: path.join(dir, name), sourceRepairs: SOURCE_REPAIRS, ...more });
+  const seen = (present: boolean) => SOURCE_REPAIRS.map((r) => ({ id: r.id, app: r.entries[0], present }));
+  const old = stage("old", {});
+  assert.equal(old.ok, false);
+  assert.match(String(old.error), /built without a repair .*launcher3-taskbar.*, lineage-sdk-no-trust-welcome/);
+  const half = stage("half", { replacements: [replacements[0]] });
+  assert.match(String(half.error), /repository: lineage-sdk-no-trust-welcome /);
+  const accepted = stage("accepted", { acceptMissingRepairs: true });
+  assert.deepEqual([accepted.ok, accepted.sourceRepairs], [true, seen(false)]);
+  const fixed = stage("fixed", { replacements });
+  assert.deepEqual([fixed.ok, fixed.sourceRepairs], [true, seen(true)]);
+  assert.equal(stage("neither-app", { previousTree: donor, sourceRepairs: [{ id: "x", marker: "y", entries: ["SYSTEM/app/None/None.apk"] }] }).ok, true);
 });
 
 test("stage-target-files allows replacing SYSTEM/product/app/AwaiHome/AwaiHome.apk and rejects invalid product paths", async () => {
