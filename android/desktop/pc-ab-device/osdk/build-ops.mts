@@ -36,6 +36,7 @@ import {
 } from "./fleet-ops.mts";
 import { RECIPES, SAFE_ARG, TEST_SUITES, expandStep, guardedStep, recipeFiles, type Step } from "./build-recipes.mts";
 import { guardBinding, guardEnv } from "./run-guard.mts";
+import { BUILD_RECORD_BODY } from "./build-record-step.mts";
 import { pilot143 } from "../../../agent-home/design/session-versions.mts";
 
 export const BUILD_OPS_ONTOLOGY = "awai-build-ops";
@@ -1170,6 +1171,9 @@ try:
 except (OSError, ValueError, KeyError) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
+
+/** build-record (as gad, read-only on the builds and the source): build-record-step.mts. */
+export const BUILD_RECORD_STEP = PRELUDE_PY + BUILD_RECORD_BODY;
 
 /**
  * image-apk-inventory (as gad, read-only on the image): stream a super image (raw or .zst), copy only the named dynamic
@@ -2891,6 +2895,16 @@ const REL_SRC = String.raw`(?!\.\.?(?:/|$))[A-Za-z0-9._-]+(?:/(?!\.\.?(?:/|$))[A
 const LIST = (item: string) => new RegExp(`^${item}(?:,${item}){0,7}$`);
 const split = (v?: string) => (v ? v.split(",") : []);
 const host = (doc: string, required = true): ParamSpec => ({ re: RE.hostPath, required, doc });
+const HOST_LIST = /^\/(home\/gad\/github\/workspaces|mnt\/awai-[a-z0-9-]+)\/[A-Za-z0-9._/-]+(,\/(home\/gad\/github\/workspaces|mnt\/awai-[a-z0-9-]+)\/[A-Za-z0-9._/-]+){0,15}$/;
+const COMPONENT_LIST = /^$|^\/home\/gad\/github\/workspaces\/[A-Za-z0-9._/:-]+(,\/home\/gad\/github\/workspaces\/[A-Za-z0-9._/:-]+){0,15}$/;
+/** The shared Android checkout on gad; builds mount it read-only below their own layer. */
+const SHARED_SOURCE = "/home/gad/awai-desktop-e0b6e768/src";
+/** Every source patch and the pinned manifest of one awai-os commit. */
+export function recordInputs(rev: string): { patches: Record<string, string>; pinnedManifest: string } {
+  const git = (...args: string[]) => execFileSync("git", ["-C", REPO_ROOT, ...args], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  const files = git("ls-tree", "-r", "--name-only", need(rev, RE.rev, "rev"), "--", "android/desktop").split("\n").filter((f) => /^android\/desktop\/(pc-ab-device|mainline-generic|target-files)\/.*\.patch$/.test(f) && !f.includes("/evidence/"));
+  return { patches: Object.fromEntries(files.map((f) => [f, git("show", `${rev}:${f}`)])), pinnedManifest: git("show", `${rev}:android/desktop/manifest/pinned-manifest.xml`) };
+}
 const digest = (doc: string, required = true): ParamSpec => ({ re: RE.sha256, required, doc });
 const flag = (doc: string): ParamSpec => ({ re: RE.bool, default: "false", doc });
 const repoFile = (doc: string, required = true): ParamSpec => ({ re: RE.repoPath, required, doc });
@@ -3092,6 +3106,22 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
         aapt2: p.aapt2, fsckErofs: p.fsckErofs, apksigner: p.apksigner }),
     },
     replaces: ["lpunpack + mount/unzip + apksigner/aapt2 typed by hand to list the APKs in a candidate image (AWAI-4094)"],
+  },
+  "build-record": {
+    effect: "read-only", stage: "image",
+    params: {
+      targetFiles: host("target-files ZIP of the finished build"), targetSha256: digest("its SHA-256"),
+      derivedFrom: { re: HOST_LIST, required: true, doc: "comma-separated target-files ZIPs it was derived from, the full source build first" },
+      componentSources: { re: COMPONENT_LIST, default: "", doc: "comma-separated source directories of parts built separately later; DIR:PREFIX when DIR holds the files below PREFIX of the project" },
+      sourceUpper: host("writable layer of the source tree the full build was compiled from"),
+      aapt2: host("aapt2 binary"), out: host("new record file"), rev: { re: RE.rev, required: true, doc: "awai-os commit whose patches and pinned manifest are compared" },
+    },
+    impl: {
+      kind: "hosted", step: BUILD_RECORD_STEP, user: "gad", timeoutMs: 1800_000,
+      input: (p) => ({ targetFiles: p.targetFiles, targetSha256: p.targetSha256, derivedFrom: split(p.derivedFrom), sourceUpper: p.sourceUpper, source: SHARED_SOURCE, aapt2: p.aapt2, out: p.out, rev: p.rev,
+        componentSources: split(p.componentSources).map((c) => ({ dir: c.split(":")[0], prefix: c.split(":")[1] ?? "" })), ...recordInputs(p.rev) }),
+    },
+    replaces: ["release notes typed by hand to say which manifest, patches, kernel and app versions a target-files ZIP holds (AWAI-3061)"],
   },
   "cuttlefish-launcher-qa": {
     effect: "read-only", stage: "boot-check",
