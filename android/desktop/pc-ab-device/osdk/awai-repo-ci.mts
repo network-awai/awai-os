@@ -639,8 +639,8 @@ function resolveTarget(args: string[]): Target {
 export type SpecRead = { text: string } | { none: true } | { refused: string };
 
 /**
- * Reads `.awai/ci.json` of a commit. GitHub refuses calls for a while when many runs ask at once (seen 2026-12-24: four
- * times in 20 minutes with 3,600 of 5,000 calls left), so only its 404 means that there is no spec. Anything else is asked again.
+ * Reads `.awai/ci.json` of a commit. GitHub refuses calls for a while when many runs ask at once (seen 2026-12-24: five
+ * times in 25 minutes with 3,600 of 5,000 calls left), so only its 404 means that there is no spec. Anything else is asked again.
  */
 export async function readSpec(slug: string, sha: string, call: typeof sh = sh, pausesMs: readonly number[] = [5_000, 15_000, 40_000]): Promise<SpecRead> {
   for (let n = 0; ; n++) {
