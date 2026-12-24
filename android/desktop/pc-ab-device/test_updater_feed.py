@@ -501,6 +501,13 @@ class UpdaterFeedTest(unittest.TestCase):
                     updater.verify_ota(*args, different, different_sha, "checker")
                 with self.assertRaisesRegex(ValueError, "expected a full OTA"):
                     updater.verify_ota(*args, None, None, "checker")
+                # The installed build is Mainline Generic, the release is for another device profile.
+                with patch.object(updater, "is_mainline_generic",
+                                  side_effect=lambda build: build["ro.build.version.incremental"] == "old"), \
+                        patch.object(updater, "verify_mainline_generic_ab"), \
+                        patch.object(updater, "verify_system_ota_certificate"), \
+                        self.assertRaisesRegex(ValueError, "between Mainline Generic and another device"):
+                    updater.verify_ota(*args, source, source_sha, "checker")
                 verify.return_value.stdout = "Whole package signature VERIFIED\n"
                 with self.assertRaisesRegex(ValueError, "both package and payload"):
                     updater.verify_ota(*args, source, source_sha, "checker")
@@ -575,14 +582,15 @@ class UpdaterFeedTest(unittest.TestCase):
                         archive.writestr("payload_properties.txt", b"fixture")
                     digest = sha256(package.read_bytes()).hexdigest()
                     output = updater.make_index(package, url, digest, "awai_pc", "RELEASE", "24.0", source)
-                with self.assertRaisesRegex(ValueError, "missing OTA streaming ranges"):
-                    updater.make_index(package, url, digest, "awai_pc", "RELEASE", "24.0", source,
-                                       require_streaming=True)
                     self.assertEqual(output, [{
                         "type": "RELEASE", "version": "24.0", "datetime": 1800000000,
                         "files": [{"filename": package.name, "sha256": digest, "size": package.stat().st_size,
                                    "url": url, "os_sdk_level": 36}],
                     }])
+                    # One statement per assertRaises block: nothing after the line that raises would run.
+                    with self.assertRaisesRegex(ValueError, "missing OTA streaming ranges"):
+                        updater.make_index(package, url, digest, "awai_pc", "RELEASE", "24.0", source,
+                                           require_streaming=True)
                     for invalid_digest, device, build, error in (
                         ("0" * 64, "awai_pc", source, "digest differs"),
                         (digest, "wrong_device", source, "selected device"),
