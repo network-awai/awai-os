@@ -7,8 +7,9 @@
   verify-native-pins.py --write [--dir DIR]   rewrite native-pins.json from DIR (maintainers, after a reproduced build)
 
 Every pinned library must be present with its SHA-256. The text-engine libraries must not import Android
-logging, sockets or name resolution (read from the ELF dynamic symbol table, no NDK needed). The Rust
-library and the image engine are reported as not pinned. Exit status 1 on any mismatch.
+logging, sockets or name resolution (read from the ELF dynamic symbol table, no NDK needed). The image
+engine (`imageEngine` in the pin file) is built by its own script, so it may be absent, but its SHA-256 must match when
+it is there. The Rust library is reported as not pinned. Exit status 1 on any mismatch.
 """
 import hashlib,json,pathlib,struct,sys,zipfile
 app=pathlib.Path(__file__).resolve().parents[1]
@@ -23,8 +24,9 @@ FORBIDDEN={'__android_log_print','__android_log_write','__android_log_vprint','_
 CRASH_ONLY={'syslog','openlog','closelog','vsyslog','android_set_abort_message'}
 CRASH_ONLY_LIBS={'libc++_shared.so','libggml-base.so'}
 # Libraries an APK may carry without a pin: the Rust app library (built by Tauri from this checkout's
-# Cargo.lock; checked by check-release.py for devtools code) and the image engine, not reproducible yet.
-UNPINNED={'libmurakumo_app_lib.so','libawai_diffusion.so'}
+# Cargo.lock; checked by check-release.py for devtools code).
+UNPINNED={'libmurakumo_app_lib.so'}
+IMAGE_ENGINE='libawai_diffusion.so'
 
 def undefined_symbols(data:bytes)->set:
  """Undefined dynamic symbols of a 64-bit little-endian ELF shared object."""
@@ -55,8 +57,13 @@ def check(libs:dict,pins:dict,present_abis_only=False)->list:
    if actual!=sha:failures.append(f'{abi}/{name}: sha256 {actual} != pinned {sha}')
    bad=undefined_symbols(found[name])&(FORBIDDEN|(set() if name in CRASH_ONLY_LIBS else CRASH_ONLY))
    if bad:failures.append(f'{abi}/{name}: forbidden imports {sorted(bad)}')
+ image=pins.get('imageEngine',{})
  for abi,found in libs.items():
   for name in found:
+   if name in image.get(abi,{}):
+    actual=hashlib.sha256(found[name]).hexdigest()
+    if actual!=image[abi][name]:failures.append(f'{abi}/{name}: sha256 {actual} != pinned {image[abi][name]}')
+    continue
    if abi not in pins['abis'] or name not in pins['abis'][abi]:
     # In a shipped APK every native library is pinned, except the documented ones below.
     if present_abis_only and name not in UNPINNED:failures.append(f'{abi}/{name}: not pinned (add it to native-pins.json or UNPINNED with a reason)')
@@ -84,7 +91,8 @@ def main(argv):
  libs=read_apk(pathlib.Path(opts['--apk'])) if '--apk' in opts else read_dir(pathlib.Path(opts.get('--dir',app/'src-tauri/gen/android/app/src/main/jniLibs')))
  if 'write' in flags:
   pins=json.loads(pin_file.read_text())
-  pins['abis']={abi:{n:hashlib.sha256(b).hexdigest() for n,b in sorted(found.items()) if n!='libawai_diffusion.so'} for abi,found in sorted(libs.items())}
+  digests=lambda keep:{abi:{n:hashlib.sha256(b).hexdigest() for n,b in sorted(found.items()) if keep(n)} for abi,found in sorted(libs.items())}
+  pins['abis']=digests(lambda n:n not in UNPINNED|{IMAGE_ENGINE});pins['imageEngine']=digests(lambda n:n==IMAGE_ENGINE)
   pin_file.write_text(json.dumps(pins,indent=2)+'\n');print('wrote',pin_file);return 0
  failures=check(libs,json.loads(pin_file.read_text()),present_abis_only='--apk' in opts)
  for f in failures:print('FAIL',f)
