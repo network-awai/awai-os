@@ -2,7 +2,7 @@ diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.
 index ba7d96c..b8e9405 100644
 --- a/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
 +++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
-@@ -2113,10 +2113,10 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+@@ -2113,10 +2113,14 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
       */
      private void launchFromInAppTaskbar(@Nullable RecentsViewInteractor recents,
              @Nullable View launchingIconView, List<? extends ItemInfo> itemInfos) {
@@ -16,6 +16,10 @@ index ba7d96c..b8e9405 100644
 +                && !DesktopExperienceFlags.ENABLE_TASKBAR_CONNECTED_DISPLAYS.isTrue()) {
              return;
          }
++        // The release build looks for this text in the finished app (AWAI-4687): keep it.
++        if (recents == null) {
++            Log.i(TAG, "awai-taskbar: opening without Recents");
++        }
 
 diff --git a/quickstep/tests/multivalentTests/src/com/android/launcher3/taskbar/TaskbarActivityContextTest.kt b/quickstep/tests/multivalentTests/src/com/android/launcher3/taskbar/TaskbarActivityContextTest.kt
 index 48df37c..0263a38 100644
