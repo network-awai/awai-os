@@ -39,4 +39,6 @@ Maker compiles `ontology.mts` to IR. `generate-sdk.mts` checks the supported IR,
 
 The restricted guest rejects persistence until its host explicitly authorizes a qualified storage bridge. Android persistent storage is blocked on [KOTOBA-972](https://linear.app/kotobalabs/issue/KOTOBA-972), including a real-device conformance report bound to the vendored runtime digest. Device transfer requires a separately authorized encrypted flow.
 
+`test/screen.test.mts` runs the page itself in jsdom, in Japanese and in English: a post record with a screenshot, the list for the lawyer, the six public contact points, and what stays on the device after a record is removed. Repository CI runs `pnpm test` as the gate `soudan`.
+
 The test suite exercises the generated SDK, origin/RID/method rejection, ambient Fetch/WebSocket negative controls, host storage corruption and migration failure, restricted mount behavior and broker consent fixtures. Passing these checks does not qualify a browser worker/service-worker, Android WebView/native host, Awai OS guest/delegate, or a deployed Agent Plugin host. Those surfaces need independent transport and storage observations against the same artifact.

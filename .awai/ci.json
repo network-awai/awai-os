@@ -10,7 +10,8 @@
         "npm ci --prefix packages/awai-ui --no-audit --no-fund",
         "pnpm --dir packages/awai-storybook install --frozen-lockfile",
         "pnpm --dir android/agent-home install --frozen-lockfile",
-        "npm ci --prefix otehon/shell --ignore-scripts --no-audit --no-fund"
+        "npm ci --prefix otehon/shell --ignore-scripts --no-audit --no-fund",
+        "pnpm --dir apps/soudan install --frozen-lockfile"
       ],
       "steps": [
         {
@@ -76,6 +77,11 @@
           "id": "horei",
           "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci horei"
+        },
+        {
+          "id": "soudan",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci soudan"
         },
         {
           "id": "kiken-saito-device-preflight",
