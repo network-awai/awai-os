@@ -39,7 +39,7 @@ public final class Catalog {
     }
 
     Catalog(Context context, boolean readOnly) throws Exception {
-        byte[] bytes = Integrity.read(context.getAssets().open("catalog.json"), OnlinePins.MAX_CATALOG_BYTES);
+        byte[] bytes = Integrity.read(context.getAssets().open("catalog.json"), 131072);
         byte[] sig = Integrity.read(context.getAssets().open("catalog.sig"), 4096);
         KeyList keys = readOnly ? StoreTrust.inspect(context) : StoreTrust.load(context);
         long now = System.currentTimeMillis() / 1000;
@@ -133,7 +133,7 @@ public final class Catalog {
             throw new SecurityException("fdroid-configuration");
         byte[] bytes = raw.getBytes(StandardCharsets.UTF_8);
         byte[] signature = android.util.Base64.decode(encodedSignature, android.util.Base64.DEFAULT);
-        if (bytes.length == 0 || bytes.length > OnlinePins.MAX_CATALOG_BYTES || signature.length == 0 || signature.length > 4096)
+        if (bytes.length == 0 || bytes.length > 131072 || signature.length == 0 || signature.length > 4096)
             throw new SecurityException("fdroid-catalog-size");
         KeyList keys = StoreTrust.load(context);
         long now = System.currentTimeMillis() / 1000;
@@ -159,7 +159,7 @@ public final class Catalog {
                 || !seen.contains("network.itonami.dougaka")
                 || (!seen.contains("network.awai.drive") && !seen.contains("network.awai.hozon")))
             throw new SecurityException("fdroid-catalog-apps");
-        JSONObject bundled = verifyBundledFloor(Integrity.read(context.getAssets().open("catalog.json"), OnlinePins.MAX_CATALOG_BYTES),
+        JSONObject bundled = verifyBundledFloor(Integrity.read(context.getAssets().open("catalog.json"), 131072),
                 Integrity.read(context.getAssets().open("catalog.sig"), 4096), keys);
         android.content.SharedPreferences saved = context.getSharedPreferences("online", 0);
         long revision = catalog.getLong("revision");
@@ -198,7 +198,7 @@ public final class Catalog {
 
     /** Authenticated revision floor from bundled catalog + saved online history, safe past bundled expiry (AWAI-4412). */
     public static long revisionFloor(Context context, boolean readOnly) throws Exception {
-        byte[] bytes = Integrity.read(context.getAssets().open("catalog.json"), OnlinePins.MAX_CATALOG_BYTES);
+        byte[] bytes = Integrity.read(context.getAssets().open("catalog.json"), 131072);
         byte[] sig = Integrity.read(context.getAssets().open("catalog.sig"), 4096);
         KeyList keys = readOnly ? StoreTrust.inspect(context) : StoreTrust.load(context);
         JSONObject bundledFloor = verifyBundledFloor(bytes, sig, keys);
@@ -275,7 +275,7 @@ public final class Catalog {
     public static JSONObject verifyInstallerUpdate(byte[] bytes, byte[] signature, KeyList keys, long now,
                                                     long revisionFloor, String packageName, long versionCode,
                                                     long apkBytes, String digest, String signer) throws Exception {
-        if (bytes.length == 0 || bytes.length > OnlinePins.MAX_CATALOG_BYTES || signature.length == 0 || signature.length > 4096)
+        if (bytes.length == 0 || bytes.length > 131072 || signature.length == 0 || signature.length > 4096)
             throw new SecurityException("installer-catalog-size");
         if (keys.expiresAt <= now) throw new SecurityException("keys-expired");
         JSONObject catalog = verifyMetadata(bytes, signature, keys, now, true);
@@ -312,7 +312,7 @@ public final class Catalog {
     // permission (android/local-apps.json lists the same suffixes; tests/local-apps.test.mjs checks
     // that). Each is network.itonami.<suffix>, asset packages/<suffix>.apk, 40 MiB budget.
     public static final java.util.List<String> LOCAL_APPS = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
-            "ki", "hakkou", "koke", "openossekai", "otakiage", "seibutsu", "shinka", "kabi", "kinoko", "kobo", "saikin", "kiyome", "omikuji", "moldallergy", "explorer", "organismviz", "icc", "abaki", "hibiki", "wakai", "tawami", "yudane", "minori", "torifune", "hiramekietz", "umisachi", "tomoshibi", "tsumugi", "shirohan", "paymentdrafts", "securitiesdrafts"));
+            "ki", "hakkou", "koke", "openossekai", "otakiage", "seibutsu", "shinka", "kabi", "kinoko", "kobo", "saikin", "kiyome", "omikuji", "moldallergy", "explorer", "organismviz", "icc", "abaki", "hibiki", "wakai", "tawami", "yudane", "minori", "torifune", "hiramekietz", "umisachi", "tomoshibi", "tsumugi", "shirohan", "paymentdrafts", "securitiesdrafts", "publicfunds"));
     /**
      * Apps admitted by the signed catalog itself (AWAI-3771): any network.itonami.<one lowercase segment> that the
      * catalog lists, such as the classification-series apps (network.itonami.isco2423). The asset name, the staged
