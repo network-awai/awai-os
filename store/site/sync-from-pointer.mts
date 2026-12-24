@@ -559,6 +559,18 @@ function findYataverseCli(explicit?: string): string | null {
   return null;
 }
 
+export function extractCarFilePaths(packedCars: unknown): string[] {
+  if (!Array.isArray(packedCars)) return [];
+  return packedCars.map((entry) => {
+    if (typeof entry === "string" && entry.trim()) return entry;
+    if (entry && typeof entry === "object" && !Array.isArray(entry)) {
+      const file = (entry as Record<string, unknown>).file;
+      if (typeof file === "string" && file.trim()) return file;
+    }
+    throw new Error("site-pack-invalid-car-entry");
+  });
+}
+
 function runJsonCommand(bin: string, args: string[]): Record<string, unknown> {
   const stdout = execFileSync(bin, args, {
     encoding: "utf8",
@@ -740,7 +752,7 @@ export async function runSyncPipeline(options: RunSyncPipelineOptions): Promise<
         const packed = runJsonCommand(process.execPath, [yataverseCli, "site-pack", outDir, "-o", carDir]);
         const rootCid = String(packed.root ?? "");
         const nextDnslink = String(packed.dnslink ?? "");
-        const cars = Array.isArray(packed.cars) ? packed.cars.map((c) => String(c)) : [];
+        const cars = extractCarFilePaths(packed.cars);
         const carReceipts: Array<Record<string, unknown>> = [];
         for (const car of cars) {
           const putReceipt = runJsonCommand(process.execPath, [yataverseCli, "car-put", car]);
@@ -748,7 +760,7 @@ export async function runSyncPipeline(options: RunSyncPipelineOptions): Promise<
             car,
             verified: putReceipt.verified === true,
             receiptVerified: putReceipt.receiptVerified === true,
-            receipt: putReceipt.receipt ?? null,
+            receiptCid: putReceipt.receiptCid ?? null,
           });
           if (putReceipt.verified !== true || putReceipt.receiptVerified !== true) {
             throw new Error(`car-put-verification-failed:${car}`);

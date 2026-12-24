@@ -20,6 +20,7 @@ import { renderGadStoreSyncBlueprint } from "./gad-auto-sync-blueprint.mts";
 import {
   buildDnsCutoverGateAssessment,
   detectStoreDrift,
+  extractCarFilePaths,
   runSyncPipeline,
   verifyLiveSiteReadback,
 } from "./sync-from-pointer.mts";
@@ -389,6 +390,15 @@ test("gad auto-sync blueprint uses Node v22+ .mts entrypoint, cleans /dev/shm, a
   assert(bp.timerUnitContent.includes("OnCalendar="));
   assert.equal(bp.awaiVmCiStep.id, "store-site");
   assert(bp.awaiVmCiStep.run.includes("sync-from-pointer.test.mts"));
+});
+
+test("extractCarFilePaths handles yataverse site-pack object entries and rejects malformed entries", () => {
+  assert.deepEqual(
+    extractCarFilePaths([{ file: "/tmp/site-001.car", roots: ["bafy"], blocks: 5, bytes: 67435 }]),
+    ["/tmp/site-001.car"],
+  );
+  assert.deepEqual(extractCarFilePaths(["/tmp/site-001.car"]), ["/tmp/site-001.car"]);
+  assert.throws(() => extractCarFilePaths([{}]), { message: "site-pack-invalid-car-entry" });
 });
 
 test("runSyncPipeline dry-run builds r115 output and emits a verified receipt JSON", async () => {
