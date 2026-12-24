@@ -1926,6 +1926,7 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
       "android/desktop/pc-ab-device/patches/vendor-lineage-kernel-output-prefix.patch",
       "android/desktop/pc-ab-device/patches/vendor-lineage-stats-default-off.patch",
       "android/desktop/pc-ab-device/patches/vendor-lineage-exclude-audiofx.patch",
+      "android/desktop/pc-ab-device/patches/vendor-lineage-no-upstream-legal-link.patch",
     ],
   },
   "target-files": {
