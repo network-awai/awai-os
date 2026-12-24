@@ -44,6 +44,7 @@ VENDOR_LINEAGE_PATCHES = (
     "vendor-lineage-exclude-audiofx.patch",
     "vendor-lineage-no-upstream-legal-link.patch",
 )
+LINEAGE_SDK_PATCH = "lineage-sdk-no-trust-welcome.patch"
 
 
 def parse_args(argv: list[str]) -> tuple[bool, Path]:
@@ -233,18 +234,17 @@ def main(argv: list[str]) -> int:
             git_apply(virtio, wait_patch)
             print("virtio-common ext4 userdata checkpoint device wait: enabled")
 
-    # The vendor patches apply only in the source checkout prepared for Awai PC.
-    vendor = src / "vendor/lineage"
-    for name in VENDOR_LINEAGE_PATCHES:
-        patch = patches_dir / name
-        if git_apply_check(vendor, patch, reverse=True):
-            print(f"vendor/lineage {name}: already applied")
+    # These patches apply only in the source checkout prepared for Awai PC.
+    for project, name in [("vendor/lineage", n) for n in VENDOR_LINEAGE_PATCHES] + [("lineage-sdk", LINEAGE_SDK_PATCH)]:
+        tree, patch = src / project, patches_dir / name
+        if git_apply_check(tree, patch, reverse=True):
+            print(f"{project} {name}: already applied")
         elif check_only:
-            subprocess.run(["git", "-C", str(vendor), "apply", "--check", str(patch)], check=True)
-            print(f"vendor/lineage {name}: pending")
+            subprocess.run(["git", "-C", str(tree), "apply", "--check", str(patch)], check=True)
+            print(f"{project} {name}: pending")
         else:
-            git_apply(vendor, patch)
-            print(f"vendor/lineage {name}: applied")
+            git_apply(tree, patch)
+            print(f"{project} {name}: applied")
 
     return 0
 
