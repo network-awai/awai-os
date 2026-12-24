@@ -1,0 +1,895 @@
+{
+ "image": "Awai-7735HS-1796450148-Factory-RC.raw",
+ "imageSha256": "3b59ad9af6e48f358238e706221325aa573960d40474bc090f47c6cd948863ee",
+ "where": "QEMU + OVMF Secure Boot + swtpm on gad",
+ "repairedLoader": {
+  "unsignedSha256": "9c56e01f1f05042035a5b130e60ae7aad5b936366b30dc0281d4d4fc37da3c5a",
+  "gblRevision": "f0b55183f5bff06ebe0d7b6877ef35c4d35c91a5",
+  "profile": "7735hs-shipment-1.factory-v4.c",
+  "profileSha256": "aa5a26bfdaf8c5a4c3282fd6ad842ccd0e6e9c378d21282c271b0a5adfe2385c",
+  "signedWith": "a key made for the run",
+  "cases": {
+   "first-start": {
+    "verdict": "android",
+    "kernelAt": 10.2,
+    "pictureAt": 57,
+    "ended": "time",
+    "seconds": 75.2,
+    "lines": [
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "AWAI_EFI_TPM2_NV=COMMISSIONED",
+     "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+     "[9.4563] Boot mode from BCB: Normal",
+     "[9.7499] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+     "[9.8374] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd15018"
+    ],
+    "memory": {
+     "kernel": [],
+     "properties": {
+      "ro.boot.bootreason": "reboot,factory_reset",
+      "ro.boot.verifiedbootstate": "green",
+      "ro.boot.veritymode": "enforcing",
+      "sys.boot_completed": "1",
+      "ro.crypto.type": "file",
+      "ro.crypto.state": "encrypted",
+      "sys.boot.reason": "reboot,factory_reset",
+      "ro.boot.slot_suffix": "_a"
+     }
+    },
+    "dataBefore": {
+     "userdataNamesItself": "ext4",
+     "userdataHead": "b2d7b5d7333179e1eda7a449859f25d0f973f6d841146000009d85db19353d4a",
+     "metadataFilesystem": "ext4",
+     "keyBytes": 0,
+     "keySha256": null
+    },
+    "dataAfter": {
+     "userdataNamesItself": null,
+     "userdataHead": "809af487e81ec394c33705687d271f5c07f0652ef89834c8a6948c6acf25b8a4",
+     "metadataFilesystem": "ext4",
+     "keyBytes": 92,
+     "keySha256": "2ca0f66ab3a2219a15da1e247c13e651e29eee3815a25495f3c8906d08f05890"
+    }
+   },
+   "wrong-key": {
+    "how": "both vbmeta signed with a key made for this run, same contents",
+    "prepared": {
+     "info": [
+      "Public key (sha1):        1c8d890b59eece66aa203c2eb227f6bbf32a4896",
+      "Algorithm:                SHA256_RSA4096",
+      "Rollback Index:           5",
+      "      Hash Algorithm:        sha256",
+      "      Hash Algorithm:        sha256",
+      "      Hash Algorithm:        sha1",
+      "      Hash Algorithm:        sha1",
+      "      Hash Algorithm:        sha1",
+      "      Hash Algorithm:        sha1"
+     ]
+    },
+    "verdict": "refused-by-loader",
+    "kernelAt": null,
+    "pictureAt": null,
+    "ended": "firmware",
+    "seconds": 2.8,
+    "lines": [
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+     "[2.1788] Boot mode from BCB: Normal",
+     "[2.1863] AVB verification failed with Public key rejected or data not signed. Device is unlocked: false. Color: red. Cannot continue boot.",
+     "AWAI_EFI_RETURN_TO_FIRMWARE",
+     "BdsDxe: failed to start Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C): Security Violation",
+     "AWAI_EFI_SECURE_BOOT=ON",
+     "[2.4739] AWAI_EFI_REFUSED=TPM_POLICY_MISMATCH",
+     "AWAI_EFI_RETURN_TO_FIRMWARE",
+     "BdsDxe: No bootable option or device was found.",
+     "BdsDxe: Press any key to enter the Boot Manager Menu."
+    ],
+    "memory": {
+     "kernel": [],
+     "properties": {}
+    }
+   },
+   "changed-kernel": {
+    "how": "one byte of the kernel changed in both slots",
+    "verdict": "refused-by-loader",
+    "kernelAt": null,
+    "pictureAt": null,
+    "ended": "firmware",
+    "seconds": 2.8,
+    "lines": [
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+     "[2.1658] Boot mode from BCB: Normal",
+     "[2.2299] AVB verification failed with Verification failure. Device is unlocked: false. Color: red. Cannot continue boot.",
+     "AWAI_EFI_RETURN_TO_FIRMWARE",
+     "BdsDxe: failed to start Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C): Security Violation",
+     "AWAI_EFI_SECURE_BOOT=ON",
+     "[2.4992] AWAI_EFI_REFUSED=TPM_POLICY_MISMATCH",
+     "AWAI_EFI_RETURN_TO_FIRMWARE",
+     "BdsDxe: No bootable option or device was found.",
+     "BdsDxe: Press any key to enter the Boot Manager Menu."
+    ],
+    "memory": {
+     "kernel": [],
+     "properties": {}
+    }
+   },
+   "reset-request": {
+    "how": "misc asks for recovery with --wipe_data, as Settings writes it; a second start follows",
+    "verdict": "android",
+    "kernelAt": 2.5,
+    "pictureAt": 27,
+    "ended": "time",
+    "seconds": 75,
+    "lines": [
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+     "[2.0139] Boot mode from BCB: Recovery",
+     "[2.0230] AWAI_EFI_RECOVERY_REQUEST=REFUSED_AND_CLEARED",
+     "[2.1919] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+     "[2.2553] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+    ],
+    "memory": {
+     "kernel": [],
+     "properties": {
+      "ro.boot.veritymode": "enforcing",
+      "ro.crypto.type": "file",
+      "ro.crypto.state": "encrypted",
+      "sys.boot.reason": "reboot",
+      "ro.boot.slot_suffix": "_a",
+      "sys.boot_completed": "1",
+      "ro.boot.bootreason": "reboot",
+      "ro.boot.verifiedbootstate": "green",
+      "ro.boot.awai_recovery_request": "refused"
+     }
+    },
+    "misc": {
+     "command": "",
+     "empty": true
+    },
+    "again": {
+     "verdict": "android",
+     "kernelAt": 4.5,
+     "pictureAt": 32,
+     "ended": "time",
+     "seconds": 75.2,
+     "lines": [
+      "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+      "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+      "[3.7100] Boot mode from BCB: Normal",
+      "[4.0312] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+      "[4.1076] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+     ],
+     "memory": {
+      "kernel": [],
+      "properties": {
+       "sys.boot.reason": "reboot",
+       "ro.crypto.type": "file",
+       "ro.crypto.state": "encrypted",
+       "ro.boot.verifiedbootstate": "green",
+       "ro.boot.veritymode": "enforcing",
+       "ro.boot.bootreason": "reboot",
+       "sys.boot_completed": "1",
+       "ro.boot.slot_suffix": "_a"
+      }
+     }
+    }
+   },
+   "reset-twice": {
+    "how": "a request, a start, the same request again, a start",
+    "verdict": "android",
+    "kernelAt": 2.5,
+    "pictureAt": 27,
+    "ended": "time",
+    "seconds": 87,
+    "lines": [
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+     "[2.0196] Boot mode from BCB: Recovery",
+     "[2.0282] AWAI_EFI_RECOVERY_REQUEST=REFUSED_AND_CLEARED",
+     "[2.1779] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+     "[2.2319] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+    ],
+    "memory": {
+     "kernel": [],
+     "properties": {
+      "sys.boot_completed": "1",
+      "ro.boot.bootreason": "reboot",
+      "ro.boot.verifiedbootstate": "green",
+      "ro.boot.awai_recovery_request": "refused",
+      "ro.boot.slot_suffix": "_a",
+      "sys.boot.reason": "reboot",
+      "ro.crypto.type": "file",
+      "ro.crypto.state": "encrypted",
+      "ro.boot.veritymode": "enforcing"
+     }
+    },
+    "misc": {
+     "command": "",
+     "empty": true
+    },
+    "second": {
+     "verdict": "android",
+     "kernelAt": 4.8,
+     "pictureAt": 29,
+     "ended": "time",
+     "seconds": 87.6,
+     "lines": [
+      "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+      "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+      "[4.1738] Boot mode from BCB: Recovery",
+      "[4.1798] AWAI_EFI_RECOVERY_REQUEST=REFUSED_AND_CLEARED",
+      "[4.4029] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+      "[4.4985] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+     ],
+     "memory": {
+      "kernel": [],
+      "properties": {
+       "ro.boot.verifiedbootstate": "green",
+       "ro.boot.awai_recovery_request": "refused",
+       "ro.boot.bootreason": "reboot",
+       "sys.boot_completed": "1",
+       "ro.boot.slot_suffix": "_a",
+       "sys.boot.reason": "reboot",
+       "ro.crypto.type": "file",
+       "ro.crypto.state": "encrypted",
+       "ro.boot.veritymode": "enforcing"
+      }
+     }
+    },
+    "miscAfterSecond": {
+     "command": "",
+     "empty": true
+    }
+   },
+   "reset-power-cut": {
+    "how": "a request, and the power is cut when the loader reads it, when it has cleared it, and 3 s into the kernel; then a start",
+    "verdict": "android",
+    "kernelAt": 2.8,
+    "pictureAt": 27,
+    "ended": "time",
+    "seconds": 30,
+    "lines": [
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+     "[2.4229] Boot mode from BCB: Recovery",
+     "[2.4337] AWAI_EFI_RECOVERY_REQUEST=REFUSED_AND_CLEARED",
+     "[2.5935] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+     "[2.6554] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+    ],
+    "memory": {
+     "kernel": [],
+     "properties": {
+      "sys.boot.reason": "reboot",
+      "ro.crypto.type": "file",
+      "ro.crypto.state": "encrypted",
+      "ro.boot.veritymode": "enforcing",
+      "sys.boot_completed": "1",
+      "ro.boot.bootreason": "reboot",
+      "ro.boot.verifiedbootstate": "green",
+      "ro.boot.awai_recovery_request": "refused",
+      "ro.boot.slot_suffix": "_a"
+     }
+    },
+    "cuts": [
+     {
+      "at": "read",
+      "seconds": 3.3,
+      "misc": {
+       "command": "",
+       "empty": true
+      }
+     },
+     {
+      "at": "cleared",
+      "seconds": 2.5,
+      "misc": {
+       "command": "",
+       "empty": true
+      }
+     },
+     {
+      "at": "kernel",
+      "seconds": 5.8,
+      "misc": {
+       "command": "",
+       "empty": true
+      }
+     }
+    ],
+    "afterwards": {
+     "verdict": "android",
+     "kernelAt": 3,
+     "pictureAt": 35,
+     "ended": "time",
+     "seconds": 75.1,
+     "lines": [
+      "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+      "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+      "[2.5758] Boot mode from BCB: Normal",
+      "[2.7689] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+      "[2.8445] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+     ],
+     "memory": {
+      "kernel": [],
+      "properties": {
+       "sys.boot_completed": "1",
+       "ro.boot.bootreason": "reboot",
+       "ro.boot.verifiedbootstate": "green",
+       "ro.boot.veritymode": "enforcing",
+       "ro.boot.slot_suffix": "_a",
+       "ro.crypto.type": "file",
+       "ro.crypto.state": "encrypted",
+       "sys.boot.reason": "reboot"
+      }
+     }
+    },
+    "misc": {
+     "command": "",
+     "empty": true
+    }
+   },
+   "reset-wrong-key": {
+    "how": "a request together with vbmeta signed by another key",
+    "prepared": {
+     "info": [
+      "Public key (sha1):        1d8904f3c63a7f95ccd4f9a388b079517995dfb2",
+      "Algorithm:                SHA256_RSA4096",
+      "Rollback Index:           5",
+      "      Hash Algorithm:        sha256",
+      "      Hash Algorithm:        sha256",
+      "      Hash Algorithm:        sha1",
+      "      Hash Algorithm:        sha1",
+      "      Hash Algorithm:        sha1",
+      "      Hash Algorithm:        sha1"
+     ]
+    },
+    "verdict": "refused-by-loader",
+    "kernelAt": null,
+    "pictureAt": null,
+    "ended": "firmware",
+    "seconds": 4,
+    "lines": [
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+     "[2.5040] Boot mode from BCB: Recovery",
+     "[2.5101] AWAI_EFI_RECOVERY_REQUEST=REFUSED_AND_CLEARED",
+     "[2.5199] AVB verification failed with Public key rejected or data not signed. Device is unlocked: false. Color: red. Cannot continue boot.",
+     "AWAI_EFI_RETURN_TO_FIRMWARE",
+     "BdsDxe: failed to start Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C): Security Violation",
+     "AWAI_EFI_SECURE_BOOT=ON",
+     "[3.3084] AWAI_EFI_REFUSED=TPM_POLICY_MISMATCH",
+     "AWAI_EFI_RETURN_TO_FIRMWARE",
+     "BdsDxe: No bootable option or device was found.",
+     "BdsDxe: Press any key to "
+    ],
+    "memory": {
+     "kernel": [],
+     "properties": {}
+    }
+   },
+   "reset-changed-kernel": {
+    "how": "a request together with a changed kernel in both slots",
+    "verdict": "refused-by-loader",
+    "kernelAt": null,
+    "pictureAt": null,
+    "ended": "firmware",
+    "seconds": 5.3,
+    "lines": [
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+     "[3.7458] Boot mode from BCB: Recovery",
+     "[3.7603] AWAI_EFI_RECOVERY_REQUEST=REFUSED_AND_CLEARED",
+     "[3.8631] AVB verification failed with Verification failure. Device is unlocked: false. Color: red. Cannot continue boot.",
+     "AWAI_EFI_RETURN_TO_FIRMWARE",
+     "BdsDxe: failed to start Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C): Security Violation",
+     "AWAI_EFI_SECURE_BOOT=ON",
+     "[4.5816] AWAI_EFI_REFUSED=TPM_POLICY_MISMATCH",
+     "AWAI_EFI_RETURN_TO_FIRMWARE",
+     "BdsDxe: No bootable option or device was found.",
+     "BdsDxe: Press any key to enter the Boot Manager Menu."
+    ],
+    "memory": {
+     "kernel": [],
+     "properties": {}
+    }
+   },
+   "reset-damaged": {
+    "how": "misc holds a request without an end, then one with an unknown command",
+    "verdict": "android",
+    "kernelAt": 3,
+    "pictureAt": 28,
+    "ended": "time",
+    "seconds": 75.1,
+    "lines": [
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+     "[2.4650] Failed to parse BCB boot command Err(Other(Some(\"Cannot read BCB command\"))): Other(",
+     "[2.4698] Boot mode from BCB: Normal",
+     "[2.6278] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+     "[2.6940] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+    ],
+    "memory": {
+     "kernel": [],
+     "properties": {
+      "ro.boot.verifiedbootstate": "green",
+      "ro.boot.veritymode": "enforcing",
+      "ro.boot.bootreason": "reboot",
+      "sys.boot_completed": "1",
+      "ro.boot.slot_suffix": "_a",
+      "sys.boot.reason": "reboot",
+      "ro.crypto.type": "file",
+      "ro.crypto.state": "encrypted"
+     }
+    },
+    "unknown": {
+     "verdict": "android",
+     "kernelAt": 3.5,
+     "pictureAt": 31,
+     "ended": "time",
+     "seconds": 75.2,
+     "lines": [
+      "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+      "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+      "[3.0976] Boot mode from BCB: Normal",
+      "[3.2729] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+      "[3.3446] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+     ],
+     "memory": {
+      "kernel": [],
+      "properties": {
+       "ro.boot.verifiedbootstate": "green",
+       "ro.boot.veritymode": "enforcing",
+       "ro.boot.bootreason": "reboot",
+       "sys.boot_completed": "1",
+       "ro.boot.slot_suffix": "_a",
+       "sys.boot.reason": "reboot",
+       "ro.crypto.type": "file",
+       "ro.crypto.state": "encrypted"
+      }
+     }
+    }
+   },
+   "other-loader": {
+    "how": "the shipped loader on a unit whose TPM another loader has set up",
+    "verdict": "refused-by-loader",
+    "kernelAt": null,
+    "pictureAt": null,
+    "ended": "reset",
+    "seconds": 3,
+    "lines": [
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "[2.2166] AWAI_EFI_REFUSED=SLOT_STORAGE",
+     "Fatal error! panicked at external/gbl+/efi/app/main.rs:183:21:",
+     "called `Result::unwrap()` on an `Err` value: UnificationError(Unsupported)"
+    ],
+    "memory": {
+     "kernel": [],
+     "properties": {}
+    }
+   },
+   "bootloader-request": {
+    "how": "misc asks for the bootloader (adb reboot bootloader)",
+    "verdict": "android",
+    "kernelAt": 4.3,
+    "pictureAt": 29,
+    "ended": "time",
+    "seconds": 75.2,
+    "lines": [
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+     "[2.5610] Boot mode from BCB: BootloaderBootOnce",
+     "[4.1164] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+     "[4.1861] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+    ],
+    "memory": {
+     "kernel": [],
+     "properties": {
+      "ro.boot.verifiedbootstate": "green",
+      "ro.boot.veritymode": "enforcing",
+      "ro.boot.bootreason": "reboot",
+      "sys.boot_completed": "1",
+      "sys.boot.reason": "reboot",
+      "ro.crypto.type": "file",
+      "ro.crypto.state": "encrypted",
+      "ro.boot.slot_suffix": "_a"
+     }
+    },
+    "misc": {
+     "command": "",
+     "empty": false
+    },
+    "again": {
+     "verdict": "android",
+     "kernelAt": 3,
+     "pictureAt": 28,
+     "ended": "time",
+     "seconds": 75.1,
+     "lines": [
+      "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+      "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+      "[2.4983] Boot mode from BCB: Normal",
+      "[2.6607] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+      "[2.7207] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+     ],
+     "memory": {
+      "kernel": [],
+      "properties": {
+       "ro.boot.verifiedbootstate": "green",
+       "ro.boot.veritymode": "enforcing",
+       "ro.boot.bootreason": "reboot",
+       "sys.boot_completed": "1",
+       "ro.boot.slot_suffix": "_a",
+       "sys.boot.reason": "reboot",
+       "ro.crypto.type": "file",
+       "ro.crypto.state": "encrypted"
+      }
+     }
+    }
+   },
+   "second-start": {
+    "how": "nothing changed; power cut after the first start",
+    "prepared": {
+     "userdataNamesItself": null,
+     "userdataHead": "809af487e81ec394c33705687d271f5c07f0652ef89834c8a6948c6acf25b8a4",
+     "metadataFilesystem": "ext4",
+     "keyBytes": 92,
+     "keySha256": "2ca0f66ab3a2219a15da1e247c13e651e29eee3815a25495f3c8906d08f05890"
+    },
+    "verdict": "android",
+    "kernelAt": 4.5,
+    "pictureAt": 51,
+    "ended": "time",
+    "seconds": 75.2,
+    "lines": [
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+     "[3.7787] Boot mode from BCB: Normal",
+     "[4.0239] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+     "[4.1141] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+    ],
+    "memory": {
+     "kernel": [],
+     "properties": {
+      "sys.boot.reason": "reboot",
+      "ro.crypto.type": "file",
+      "ro.crypto.state": "encrypted",
+      "ro.boot.verifiedbootstate": "green",
+      "ro.boot.veritymode": "enforcing",
+      "ro.boot.bootreason": "reboot",
+      "sys.boot_completed": "1",
+      "ro.boot.slot_suffix": "_a"
+     }
+    },
+    "dataAfter": {
+     "userdataNamesItself": null,
+     "userdataHead": "2b5a2e1b3c6703822ddcaf65263045e233cc950141623747e447a8304cb390d0",
+     "metadataFilesystem": "ext4",
+     "keyBytes": 92,
+     "keySha256": "2ca0f66ab3a2219a15da1e247c13e651e29eee3815a25495f3c8906d08f05890"
+    }
+   },
+   "system-beyond-repair": {
+    "how": "32 MiB in the middle of system_a overwritten: Android starts, then reads blocks nothing can repair; nine starts",
+    "verdict": "kernel-only",
+    "kernelAt": 4.3,
+    "pictureAt": null,
+    "ended": "reset",
+    "seconds": 10.3,
+    "lines": [
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+     "[3.8604] Boot mode from BCB: Normal",
+     "[4.1000] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+     "[4.1732] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+    ],
+    "memory": {
+     "kernel": [
+      "device-mapper: verity-fec: 254:0: FEC 71169: corrected 8164 errors",
+      "device-mapper: verity-fec: 254:0: FEC 71169: failed to correct (2 erasures)",
+      "device-mapper: verity: 254:0: data block 71169 is corrupted",
+      "device-mapper: verity-fec: 254:0: FEC 72184: corrected 8158 errors",
+      "device-mapper: verity-fec: 254:0: FEC 72184: failed to correct (2 erasures)",
+      "device-mapper: verity: 254:0: data block 72184 is corrupted",
+      "device-mapper: verity-fec: 254:0: FEC 72196: corrected 8160 errors",
+      "device-mapper: verity-fec: 254:0: FEC 72196: failed to correct (2 erasures)",
+      "device-mapper: verity: 254:0: data block 72196 is corrupted",
+      "reboot: Restarting system with command 'dm-verity device corrupted'"
+     ],
+     "properties": {
+      "ro.boot.slot_suffix": "_a",
+      "ro.boot.verifiedbootstate": "green",
+      "ro.boot.veritymode": "enforcing"
+     }
+    },
+    "next": [
+     {
+      "start": 2,
+      "verdict": "kernel-only",
+      "slot": null,
+      "seconds": 9.2,
+      "ended": "reset",
+      "lines": [
+       "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+       "[2.7322] Boot mode from BCB: Normal",
+       "[2.9228] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+       "[2.9960] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+      ],
+      "kernel": [
+       "device-mapper: verity: 254:0: data block 71169 is corrupted",
+       "reboot: Restarting system with command 'dm-verity device corrupted'"
+      ]
+     },
+     {
+      "start": 3,
+      "verdict": "kernel-only",
+      "slot": null,
+      "seconds": 8.2,
+      "ended": "reset",
+      "lines": [
+       "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+       "[2.8705] Boot mode from BCB: Normal",
+       "[3.0844] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+       "[3.1529] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+      ],
+      "kernel": [
+       "device-mapper: verity: 254:0: data block 72184 is corrupted",
+       "reboot: Restarting system with command 'dm-verity device corrupted'"
+      ]
+     },
+     {
+      "start": 4,
+      "verdict": "kernel-only",
+      "slot": null,
+      "seconds": 7.4,
+      "ended": "reset",
+      "lines": [
+       "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+       "[2.5769] Boot mode from BCB: Normal",
+       "[2.7715] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+       "[2.8470] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+      ],
+      "kernel": [
+       "device-mapper: verity: 254:0: data block 71169 is corrupted",
+       "reboot: Restarting system with command 'dm-verity device corrupted'"
+      ]
+     },
+     {
+      "start": 5,
+      "verdict": "kernel-only",
+      "slot": null,
+      "seconds": 9.2,
+      "ended": "reset",
+      "lines": [
+       "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+       "[2.7754] Boot mode from BCB: Normal",
+       "[2.9799] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+       "[3.0621] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+      ],
+      "kernel": [
+       "device-mapper: verity: 254:0: data block 71169 is corrupted",
+       "reboot: Restarting system with command 'dm-verity device corrupted'"
+      ]
+     },
+     {
+      "start": 6,
+      "verdict": "kernel-only",
+      "slot": null,
+      "seconds": 8.2,
+      "ended": "reset",
+      "lines": [
+       "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+       "[2.4313] Boot mode from BCB: Normal",
+       "[2.6348] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+       "[2.7222] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+      ],
+      "kernel": [
+       "device-mapper: verity: 254:0: data block 71169 is corrupted",
+       "reboot: Restarting system with command 'dm-verity device corrupted'"
+      ]
+     },
+     {
+      "start": 7,
+      "verdict": "kernel-only",
+      "slot": null,
+      "seconds": 7.1,
+      "ended": "reset",
+      "lines": [
+       "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+       "[2.4507] Boot mode from BCB: Normal",
+       "[2.6276] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+       "[2.6882] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+      ],
+      "kernel": [
+       "device-mapper: verity: 254:0: data block 71169 is corrupted",
+       "reboot: Restarting system with command 'dm-verity device corrupted'"
+      ]
+     },
+     {
+      "start": 8,
+      "verdict": "kernel-only",
+      "slot": null,
+      "seconds": 8.2,
+      "ended": "reset",
+      "lines": [
+       "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+       "[2.6865] Boot mode from BCB: Normal",
+       "[2.8811] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+       "[2.9519] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+      ],
+      "kernel": [
+       "device-mapper: verity: 254:0: data block 71169 is corrupted",
+       "reboot: Restarting system with command 'dm-verity device corrupted'"
+      ]
+     },
+     {
+      "start": 9,
+      "verdict": "kernel-only",
+      "slot": null,
+      "seconds": 8.2,
+      "ended": "reset",
+      "lines": [
+       "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+       "[2.6596] Boot mode from BCB: Normal",
+       "[2.8174] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+       "[2.8777] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd35018"
+      ],
+      "kernel": [
+       "device-mapper: verity: 254:0: data block 72196 is corrupted",
+       "reboot: Restarting system with command 'dm-verity device corrupted'"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "shippedLoader": {
+  "cases": {
+   "first-start": {
+    "verdict": "android",
+    "kernelAt": 3.8,
+    "pictureAt": 44,
+    "ended": "time",
+    "seconds": 75.2,
+    "lines": [
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "AWAI_EFI_TPM2_NV=COMMISSIONED",
+     "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+     "[3.2867] Boot mode from BCB: Normal",
+     "[3.4979] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+     "[3.5673] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd16018"
+    ],
+    "memory": {
+     "kernel": []
+    },
+    "dataBefore": {
+     "userdataNamesItself": "ext4",
+     "userdataHead": "b2d7b5d7333179e1eda7a449859f25d0f973f6d841146000009d85db19353d4a",
+     "metadataFilesystem": "ext4",
+     "keyBytes": 0,
+     "keySha256": null
+    },
+    "dataAfter": {
+     "userdataNamesItself": null,
+     "userdataHead": "1cf411d07fc569e6c5c85acbaec3a06d0761405a7171258f3dae681496cdc08e",
+     "metadataFilesystem": "ext4",
+     "keyBytes": 92,
+     "keySha256": "7aadca609b458a8717121c3ae2f8c85286e5764abae86dca6f4aabe8020d92d6"
+    }
+   },
+   "system-beyond-repair": {
+    "how": "32 MiB in the middle of system_a overwritten: Android starts, then reads blocks nothing can repair; three starts",
+    "verdict": "kernel-only",
+    "kernelAt": 3,
+    "pictureAt": null,
+    "ended": "reset",
+    "seconds": 7.2,
+    "lines": [
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+     "[2.5329] Boot mode from BCB: Normal",
+     "[2.6833] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+     "[2.7386] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd36018"
+    ],
+    "memory": {
+     "kernel": [
+      "device-mapper: verity-fec: 254:0: FEC 72196: corrected 8158 errorsrs",
+      "device-mapper: verity-fec: 254:0: FEC 72196: failed to correct (2 erasures)s)",
+      "device-mapper: verity: 254:0: data block 72196 is corrupteded",
+      "device-mapper: verity-fec: 254:0: FEC 72184: corrected 8153 errorsrs",
+      "device-mapper: verity-fec: 254:0: FEC 72184: failed to correct (2 erasures)s)",
+      "device-mapper: verity: 254:0: data block 72184 is corrupteded",
+      "device-mapper: verity-fec: 254:0: FEC 71169: corrected 8145 errorsrs",
+      "device-mapper: verity-fec: 254:0: FEC 71169: failed to correct (2 erasures)s)",
+      "device-mapper: verity: 254:0: data block 71169 is corrupteded",
+      "reboot: Restarting system with command 'dm-verity device corrupted'd'"
+     ]
+    },
+    "second": {
+     "verdict": "kernel-only",
+     "kernelAt": 6.1,
+     "pictureAt": null,
+     "ended": "reset",
+     "seconds": 11.4,
+     "lines": [
+      "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+      "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+      "[5.0850] Boot mode from BCB: Normal",
+      "[5.2887] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+      "[5.6573] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd36018"
+     ],
+     "memory": {
+      "kernel": [
+       "device-mapper: verity-fec: 254:0: FEC 72196: corrected 8158 errorsrs",
+       "device-mapper: verity-fec: 254:0: FEC 72196: failed to correct (2 erasures)s)",
+       "device-mapper: verity: 254:0: data block 72196 is corrupteded",
+       "device-mapper: verity-fec: 254:0: FEC 72184: corrected 8153 errorsrs",
+       "device-mapper: verity-fec: 254:0: FEC 72184: failed to correct (2 erasures)s)",
+       "device-mapper: verity: 254:0: data block 72184 is corrupteded",
+       "device-mapper: verity-fec: 254:0: FEC 71169: corrected 8145 errorsrs",
+       "device-mapper: verity-fec: 254:0: FEC 71169: failed to correct (2 erasures)s)",
+       "device-mapper: verity: 254:0: data block 71169 is corrupteded",
+       "reboot: Restarting system with command 'dm-verity device corrupted'd'"
+      ]
+     }
+    },
+    "third": {
+     "verdict": "kernel-only",
+     "kernelAt": 3.3,
+     "pictureAt": null,
+     "ended": "reset",
+     "seconds": 8.2,
+     "lines": [
+      "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+      "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+      "[2.8981] Boot mode from BCB: Normal",
+      "[3.1201] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+      "[3.1925] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd36018"
+     ],
+     "memory": {
+      "kernel": [
+       "device-mapper: verity-fec: 254:0: FEC 72196: corrected 8158 errorsrs",
+       "device-mapper: verity-fec: 254:0: FEC 72196: failed to correct (2 erasures)s)",
+       "device-mapper: verity: 254:0: data block 72196 is corrupteded",
+       "device-mapper: verity-fec: 254:0: FEC 72184: corrected 8153 errorsrs",
+       "device-mapper: verity-fec: 254:0: FEC 72184: failed to correct (2 erasures)s)",
+       "device-mapper: verity: 254:0: data block 72184 is corrupteded",
+       "device-mapper: verity-fec: 254:0: FEC 71169: corrected 8145 errorsrs",
+       "device-mapper: verity-fec: 254:0: FEC 71169: failed to correct (2 erasures)s)",
+       "device-mapper: verity: 254:0: data block 71169 is corrupteded",
+       "reboot: Restarting system with command 'dm-verity device corrupted'd'"
+      ]
+     }
+    }
+   },
+   "system-one-byte": {
+    "how": "one byte of system_a and vendor_a changed; dm-verity may repair it from the parity in the image",
+    "prepared": {
+     "places": [
+      1048576,
+      1504706560
+     ]
+    },
+    "verdict": "android",
+    "kernelAt": 2.9,
+    "pictureAt": 30,
+    "ended": "time",
+    "seconds": 75.2,
+    "lines": [
+     "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+     "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+     "[2.5150] Boot mode from BCB: Normal",
+     "[2.6713] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+     "[2.7206] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd36018"
+    ],
+    "memory": {
+     "kernel": [
+      "device-mapper: verity-fec: 254:0: FEC 0: corrected 1 errors",
+      "device-mapper: verity-fec: 254:1: FEC 0: corrected 1 errors"
+     ]
+    }
+   }
+  },
+  "note": "run with an earlier search of the guest memory; its property values were not reliable and are left out"
+ }
+}
