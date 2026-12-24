@@ -62,6 +62,10 @@ def main(argv: list[str]) -> int:
             launcher / "quickstep/src/com/android/launcher3/taskbar/ItonamiTaskbar.java",
         ),
         (
+            assets / "AwaiLaunchRule.java",
+            launcher / "src/com/android/launcher3/util/AwaiLaunchRule.java",
+        ),
+        (
             assets / "strings.xml",
             launcher / "quickstep/res/values/strings_itonami.xml",
         ),

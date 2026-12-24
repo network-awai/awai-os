@@ -4,26 +4,34 @@ index bf12eed..c06e9bf 100644
 +++ b/quickstep/res/values/strings.xml
 @@ -19,7 +19,7 @@
  <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-
+ 
      <!-- Application name -->
 -    <string name="derived_app_name" translatable="false">@string/lineageos_app_name</string>
 +    <string name="derived_app_name" translatable="false">@string/itonami_launcher_name</string>
-
+ 
      <!-- Options for recent tasks -->
      <!-- Title for an option to keep an app pinned to the screen until it is unpinned -->
 diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
-index ba7d96c..00cef96 100644
+index ba7d96c..7988b69 100644
 --- a/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
 +++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
-@@ -259,6 +259,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+@@ -173,6 +173,7 @@ import com.android.launcher3.util.ActivityOptionsWrapper;
+ import com.android.launcher3.util.ApiWrapper;
+ import com.android.launcher3.util.ApplicationInfoWrapper;
+ import com.android.launcher3.util.AsyncView;
++import com.android.launcher3.util.AwaiLaunchRule;
+ import com.android.launcher3.util.Executors;
+ import com.android.launcher3.util.FlagDebugUtils;
+ import com.android.launcher3.util.LauncherBindableItemsContainer;
+@@ -259,6 +260,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
              Flags::enableTaskbarBehindShade, false);
-
+ 
      private final @Nullable Context mNavigationBarPanelContext;
 +    private final @Nullable ItonamiTaskbar mItonamiTaskbar;
-
+ 
      private final TaskbarUiState mTaskbarUiState;
-
-@@ -353,6 +354,8 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+ 
+@@ -353,6 +355,8 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
          mTaskbarUiState.setPrimaryDisplay(isPrimaryDisplay);
          mTaskbarUiState.setIsTransient(mIsTransient);
          mNavigationBarPanelContext = navigationBarPanelContext;
@@ -32,7 +40,7 @@ index ba7d96c..00cef96 100644
          mSysUiProxy = sysUiProxy;
          mActivityManagerWrapper = activityManagerWrapper;
          mDesktopState = desktopState;
-@@ -667,6 +670,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+@@ -667,6 +671,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
          // This may not be necessary and can be reverted once we move towards recreating all
          // controllers without re-creating the window
          mControllers.rotationButtonController.onNavigationModeChanged(mNavMode.resValue);
@@ -42,7 +50,7 @@ index ba7d96c..00cef96 100644
          updateSysuiStateFlags(sharedState.sysuiStateFlags, true /* fromInit */);
          disableNavBarElements(sharedState.disableNavBarDisplayId, sharedState.disableNavBarState1,
                  sharedState.disableNavBarState2, false /* animate */);
-@@ -1250,6 +1256,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+@@ -1250,6 +1257,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
       */
      public void setSetupUIVisible(boolean isVisible) {
          mControllers.taskbarStashController.setSetupUIVisible(isVisible);
@@ -50,9 +58,9 @@ index ba7d96c..00cef96 100644
 +            mItonamiTaskbar.setSetupVisible(isVisible);
 +        }
      }
-
+ 
      public void setWallpaperVisible(boolean isVisible) {
-@@ -1282,6 +1291,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+@@ -1282,6 +1292,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
       */
      @Override
      public void onDestroy() {
@@ -62,10 +70,10 @@ index ba7d96c..00cef96 100644
          super.onDestroy();
          onViewDestroyed();
          removeTaskbarSnapshot();
-@@ -1293,6 +1305,11 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+@@ -1293,6 +1306,11 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
          });
      }
-
+ 
 +    void setItonamiRailVisible(boolean visible) {
 +        mControllers.taskbarViewController.getTaskbarIconAlpha()
 +                .get(TaskbarViewController.ALPHA_INDEX_ITONAMI_RAIL).setValue(visible ? 0 : 1);
@@ -74,7 +82,7 @@ index ba7d96c..00cef96 100644
      public boolean isDestroyed() {
          return mIsDestroyed;
      }
-@@ -1320,6 +1337,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+@@ -1320,6 +1338,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
          mControllers.voiceInteractionWindowController.setIsVoiceInteractionWindowVisible(
                  (systemUiStateFlags & SYSUI_STATE_VOICE_INTERACTION_WINDOW_SHOWING) != 0, fromInit);
          mControllers.uiController.updateStateForSysuiFlags(systemUiStateFlags);
@@ -84,6 +92,48 @@ index ba7d96c..00cef96 100644
          mControllers.bubbleControllers.ifPresent(controllers -> {
              controllers.bubbleBarController.updateStateForSysuiFlags(systemUiStateFlags);
              controllers.bubbleStashedHandleViewController.ifPresent(controller ->
+@@ -1932,6 +1953,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+                                     TestProtocol.SEQUENCE_MAIN, "start: taskbarDeepShortcut");
+                             String id = info.getDeepShortcutId();
+                             String packageName = intent.getPackage();
++                            if (AwaiLaunchRule.refuses(this, packageName)) {
++                                return;
++                            }
+                             getSystemService(LauncherApps.class)
+                                     .startShortcut(packageName, id, null,
+                                             getSingleActivityLaunchOptions(info).toBundle(),
+@@ -2247,6 +2271,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+     private void startItemInfoActivity(ItemInfo info, @Nullable Task taskInRecents) {
+         Intent intent = new Intent(info.getIntent())
+                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++        if (AwaiLaunchRule.refuses(this, intent)) {
++            return;
++        }
+         try {
+             TestLogging.recordEvent(TestProtocol.SEQUENCE_MAIN, "start: taskbarAppIcon");
+             final ActivityOptionsWrapper opts = getActivityLaunchOptions(null, info);
+diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarPopupController.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarPopupController.java
+index facc782..c1bdffd 100644
+--- a/quickstep/src/com/android/launcher3/taskbar/TaskbarPopupController.java
++++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarPopupController.java
+@@ -63,6 +63,7 @@ import com.android.launcher3.popup.SystemShortcut;
+ import com.android.launcher3.popup.ui.PopupItem;
+ import com.android.launcher3.shortcuts.DeepShortcutView;
+ import com.android.launcher3.splitscreen.SplitShortcut;
++import com.android.launcher3.util.AwaiLaunchRule;
+ import com.android.launcher3.util.ComponentKey;
+ import com.android.launcher3.util.ShortcutUtil;
+ import com.android.launcher3.util.SplitConfigurationOptions.SplitPositionOption;
+@@ -586,6 +587,9 @@ public class TaskbarPopupController implements TaskbarControllers.LoggableTaskba
+                  return;
+              }
+ 
++            if (AwaiLaunchRule.refuses(mTarget, mItemInfo.getTargetPackage())) {
++                return;
++            }
+             // - Immediately launch split with the running app
+             Pair<InstanceId, com.android.launcher3.logging.InstanceId> instanceIds =
+                     LogUtils.getShellShareableInstanceId();
 diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarViewController.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarViewController.java
 index d2823bf..577f476 100644
 --- a/quickstep/src/com/android/launcher3/taskbar/TaskbarViewController.java
@@ -91,11 +141,33 @@ index d2823bf..577f476 100644
 @@ -131,7 +131,9 @@ public class TaskbarViewController implements TaskbarControllers.LoggableTaskbar
      public static final int ALPHA_INDEX_BUBBLE_BAR = 7;
      public static final int ALPHA_INDEX_RECREATE = 8;
-
+ 
 -    private static final int NUM_ALPHA_CHANNELS = 9;
 +    static final int ALPHA_INDEX_ITONAMI_RAIL = 9;
 +
 +    private static final int NUM_ALPHA_CHANNELS = 10;
-
+ 
      /** Only used for animation purposes, to position the divider between two item indices. */
      public static final float DIVIDER_VIEW_POSITION_OFFSET = 0.5f;
+diff --git a/src/com/android/launcher3/views/ActivityContext.java b/src/com/android/launcher3/views/ActivityContext.java
+index 3874e2e..8152deb 100644
+--- a/src/com/android/launcher3/views/ActivityContext.java
++++ b/src/com/android/launcher3/views/ActivityContext.java
+@@ -86,6 +86,7 @@ import com.android.launcher3.popup.SystemShortcut;
+ import com.android.launcher3.statehandlers.BaseDepthController;
+ import com.android.launcher3.touch.CustomActionsListener;
+ import com.android.launcher3.util.ActivityOptionsWrapper;
++import com.android.launcher3.util.AwaiLaunchRule;
+ import com.android.launcher3.util.ApiWrapper;
+ import com.android.launcher3.util.ApplicationInfoWrapper;
+ import com.android.launcher3.util.LauncherBindableItemsContainer;
+@@ -447,6 +448,9 @@ public interface ActivityContext extends SavedStateRegistryOwner {
+             Toast.makeText(context, R.string.safemode_shortcut_error, Toast.LENGTH_SHORT).show();
+             return null;
+         }
++        if (AwaiLaunchRule.refuses(context, intent)) {
++            return null;
++        }
+ 
+         boolean isShortcut = (item instanceof WorkspaceItemInfo)
+                 && item.itemType == LauncherSettings.Favorites.ITEM_TYPE_DEEP_SHORTCUT
