@@ -49,7 +49,12 @@ import { evaluateCiExecutionPlane } from "./pipeline-functions.mts";
 export const AWAI_REPO_CI_SCHEMA = "awai-repo-ci.v1" as const;
 export const AWAI_REPO_CI_RECEIPT_SCHEMA = "awai-repo-ci-receipt.v1" as const;
 /** Reviewed CI images; definitions live in ./ci-images/<name>.Containerfile and are built on gad by `image-build`. */
-export const ALLOWED_IMAGE_RE = /^awai-ci-(?:node24|clj24|native):\d{8}$/;
+export const ALLOWED_IMAGE_RE = /^awai-ci-(?:node24|clj24|native|android):\d{8}$/;
+/** Extra build contexts on gad, by image: read-only host directories an image copies from. */
+const IMAGE_BUILD_CONTEXTS: Readonly<Record<string, string>> = { "awai-ci-android": "--build-context android-sdk=/home/gad/android-sdk" };
+/** Kept job artifacts on gad, one directory per SHA-256. */
+export const REPO_CI_ARTIFACT_ROOT = "/home/gad/awai-ci-artifacts" as const;
+const MAX_ARTIFACTS = 5, MAX_ARTIFACT_BYTES = 200 * 1024 * 1024;
 export const REPO_CI_LEDGER = "/home/gad/.local/state/itonami-vm/awai-repo-ci-ledger.jsonl" as const;
 export const MAX_STEPS = 40;
 export const DEFAULT_STEP_TIMEOUT_SEC = 900;
@@ -75,6 +80,8 @@ export interface RepoCiJob {
   workdir?: string;
   install?: string[];
   steps: RepoCiStep[];
+  /** Files to keep when every step passed, relative to the repository root. */
+  artifacts?: string[];
 }
 
 export interface RepoCiSpec {
@@ -84,6 +91,7 @@ export interface RepoCiSpec {
 }
 
 const SAFE_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const SAFE_ARTIFACT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const SECRET_KEY_RE = /token|secret|password|passwd|credential|api[_-]?key|private[_-]?key|cookie/i;
 
 function safePath(p: string | undefined): boolean {
@@ -97,7 +105,7 @@ export function validateRepoCiSpec(raw: unknown): { ok: true; spec: RepoCiSpec }
   const s = raw as Partial<RepoCiSpec> | null;
   if (!s || typeof s !== "object") return { ok: false, errors: ["spec must be an object"] };
   if (s.schema !== AWAI_REPO_CI_SCHEMA) errors.push(`schema must be ${AWAI_REPO_CI_SCHEMA}`);
-  if (typeof s.image !== "string" || !ALLOWED_IMAGE_RE.test(s.image)) errors.push("image must be an allowlisted awai-ci-{node24,clj24,native}:YYYYMMDD image");
+  if (typeof s.image !== "string" || !ALLOWED_IMAGE_RE.test(s.image)) errors.push("image must be an allowlisted awai-ci-{node24,clj24,native,android}:YYYYMMDD image");
   if (!Array.isArray(s.jobs) || s.jobs.length === 0) errors.push("jobs must be a non-empty array");
   let total = 0;
   const jobIds = new Set<string>();
@@ -108,6 +116,10 @@ export function validateRepoCiSpec(raw: unknown): { ok: true; spec: RepoCiSpec }
     if (j?.tier !== undefined && !REPO_CI_TIERS.includes(j.tier)) errors.push(`job ${j?.id}: tier must be one of ${REPO_CI_TIERS.join(", ")}`);
     if (j?.install !== undefined && (!Array.isArray(j.install) || j.install.some((c) => typeof c !== "string" || !c.trim()))) {
       errors.push(`job ${j?.id}: install must be non-empty strings`);
+    }
+    if (j?.artifacts !== undefined && (!Array.isArray(j.artifacts) || j.artifacts.length === 0 || j.artifacts.length > MAX_ARTIFACTS
+      || j.artifacts.some((f) => typeof f !== "string" || !safePath(f) || !SAFE_ARTIFACT_NAME.test(f.split("/").pop() ?? "")))) {
+      errors.push(`job ${j?.id}: artifacts must be 1..${MAX_ARTIFACTS} safe repository paths`);
     }
     if (!Array.isArray(j?.steps) || j.steps.length === 0) errors.push(`job ${j?.id}: steps must be non-empty`);
     const stepIds = new Set<string>();
@@ -228,12 +240,47 @@ export function buildRepoCiDockerArgs(input: {
   return args;
 }
 
+/** The end of a step's log. Lines are cut first: one long line, such as Tauri's environment dump, would hide the error. */
+export function logTailCommand(file: string): string {
+  return `cut -c1-300 ${q(file)} | tail -c 3000`;
+}
+
 export interface RepoCiStepResult {
   id: string;
   phase: "install" | "step";
   passed: boolean;
   exitCode: number;
   durationMs: number;
+}
+
+export interface RepoCiArtifact {
+  path: string;
+  bytes: number;
+  sha256: string;
+  stored: string;
+  readbackSha256: string;
+}
+
+/**
+ * The gad command that keeps one artifact: refuse a link or an oversized file, hash it, copy it into the directory of its
+ * hash, drop the copy from the page cache and hash the copy again. Prints "bytes sha256 stored readbackSha256".
+ */
+export function keepArtifactCommand(workDir: string, file: string, root: string = REPO_CI_ARTIFACT_ROOT): string {
+  const name = file.split("/").pop()!;
+  return [
+    `f=${q(`${workDir}/${file}`)}`, `test -f "$f"`, `test ! -L "$f"`, `n=$(stat -c %s "$f")`, `test "$n" -gt 0`, `test "$n" -le ${MAX_ARTIFACT_BYTES}`,
+    `case "$(realpath "$f")" in "$(realpath ${q(workDir)})"/*) ;; *) exit 1;; esac`,
+    `h=$(sha256sum "$f" | cut -c1-64)`, `d=${q(root)}/$h`, `mkdir -p "$d"`, `cp "$f" "$d/.part.$$"`, `sync "$d/.part.$$"`, `mv "$d/.part.$$" "$d/"${q(name)}`,
+    `dd if="$d/"${q(name)} iflag=nocache count=0 status=none`, `r=$(sha256sum "$d/"${q(name)} | cut -c1-64)`, `echo "$n $h $d/"${q(name)}" $r"`,
+  ].join(" && ");
+}
+
+/** Reads the line of keepArtifactCommand; a copy that does not read back with the same hash is not an artifact. */
+export function parseKeptArtifact(file: string, line: string): RepoCiArtifact {
+  const m = /^(\d+) ([0-9a-f]{64}) (\/\S+) ([0-9a-f]{64})$/.exec(line.trim());
+  if (!m) throw new Error(`artifact ${file}: no result from gad`);
+  if (m[2] !== m[4]) throw new Error(`artifact ${file}: the stored copy reads back as ${m[4]}, not ${m[2]}`);
+  return { path: file, bytes: Number(m[1]), sha256: m[2]!, stored: m[3]!, readbackSha256: m[4]! };
 }
 
 export function buildRepoCiReceipt(input: {
@@ -247,6 +294,7 @@ export function buildRepoCiReceipt(input: {
   durationMs: number;
   recordedAt: string;
   error?: string;
+  artifacts?: RepoCiArtifact[];
 }) {
   const plane = evaluateCiExecutionPlane({ executionPlane: GAD_HOST.executionPlane, phase: "ci", repo: input.repo });
   const passed = input.steps.filter((s) => s.passed).length;
@@ -271,6 +319,7 @@ export function buildRepoCiReceipt(input: {
     networkPolicy: "egress-off-steps+reviewed-egress-install",
     macosWorktreesCreated: 0,
     recordedAt: input.recordedAt,
+    ...(input.artifacts?.length ? { artifacts: input.artifacts } : {}),
   };
   return { ...base, receiptDigest: sha256(stableStringify(base)) };
 }
@@ -278,7 +327,7 @@ export function buildRepoCiReceipt(input: {
 export type RepoCiReceipt = ReturnType<typeof buildRepoCiReceipt>;
 
 export function repoCiStatusDescription(r: RepoCiReceipt): string {
-  return `${r.state === "success" ? "PASS" : r.state.toUpperCase()} ${r.stepsPassed}/${r.stepsTotal} steps on ${r.hostId}; receipt ${r.receiptDigest.slice(0, 16)}`.slice(0, 140);
+  return `${r.state === "success" ? "PASS" : r.state.toUpperCase()} ${r.stepsPassed}/${r.stepsTotal} steps on ${r.hostId}; receipt ${r.receiptDigest.slice(0, 16)}${r.artifacts ? `; ${r.artifacts.map((a) => `${a.path.split("/").pop()} sha256 ${a.sha256.slice(0, 16)}`).join(", ")}` : ""}`.slice(0, 140);
 }
 
 interface Target {
@@ -329,6 +378,7 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
     const workDir = `${GAD_HOST.ciRoot}/${runId}`;
     const steps: RepoCiStepResult[] = [];
     const totalSteps = (job.install?.length ?? 0) + job.steps.length;
+    const artifacts: RepoCiArtifact[] = [];
     let error: string | undefined;
     let failedTail: string | null = null;
     let tmp: string | null = null;
@@ -375,12 +425,19 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
       for (const p of phases) {
         const t0 = Date.now();
         const argv = buildRepoCiDockerArgs({ name: `${runId}-${p.id}`.slice(0, 63), workDir, image: v.spec.image, workdir: p.workdir, network: p.network, env: p.env, command: p.run });
-        const r = gad(`timeout ${p.timeoutSec} docker ${argv.map(q).join(" ")} > ${q(`${workDir}/.awai-ci/${p.id}.log`)} 2>&1; rc=$?; tail -c 1500 ${q(`${workDir}/.awai-ci/${p.id}.log`)}; exit $rc`, undefined, (p.timeoutSec + 60) * 1000);
+        const r = gad(`timeout ${p.timeoutSec} docker ${argv.map(q).join(" ")} > ${q(`${workDir}/.awai-ci/${p.id}.log`)} 2>&1; rc=$?; ${logTailCommand(`${workDir}/.awai-ci/${p.id}.log`)}; exit $rc`, undefined, (p.timeoutSec + 60) * 1000);
         const passed = r.status === 0;
         steps.push({ id: p.id, phase: p.phase, passed, exitCode: r.status, durationMs: Date.now() - t0 });
         if (!passed) {
           failedTail = redact(r.stdout.toString("utf8"));
           break;
+        }
+      }
+      if (steps.length === totalSteps && steps.every((s) => s.passed)) {
+        for (const file of job.artifacts ?? []) {
+          const kept = gad(keepArtifactCommand(workDir, file), undefined, 120_000);
+          if (kept.status !== 0) throw new Error(`artifact ${file} was not kept: ${kept.stderr.toString("utf8").trim().slice(-200) || "missing, linked or too large"}`);
+          artifacts.push(parseKeptArtifact(file, kept.stdout.toString("utf8")));
         }
       }
     } catch (e) {
@@ -391,7 +448,7 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
     }
     const receipt = buildRepoCiReceipt({
       repo: target.ref.slug, sha: target.sha, jobId: job.id, prNumber: target.prNumber, admissionDigest: admission.digest,
-      steps, totalSteps, durationMs: Date.now() - started, recordedAt: new Date().toISOString(), error,
+      steps, totalSteps, durationMs: Date.now() - started, recordedAt: new Date().toISOString(), error, artifacts,
     });
     const append = gad(`mkdir -p "$(dirname ${q(REPO_CI_LEDGER)})" && cat >> ${q(REPO_CI_LEDGER)} && grep -c ${q(receipt.receiptDigest)} ${q(REPO_CI_LEDGER)}`, Buffer.from(`${JSON.stringify(receipt)}\n`), 30_000);
     const readbackVerified = append.status === 0 && Number(append.stdout.toString("utf8").trim()) >= 1;
@@ -400,7 +457,7 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
       const pub = sh("gh", ["api", "-X", "POST", `repos/${target.ref.slug}/statuses/${target.sha}`, "-f", `state=${receipt.state}`, "-f", `context=${receipt.context}`, "-f", `description=${repoCiStatusDescription(receipt)}`], { timeoutMs: 30_000 });
       published = pub.status === 0;
     }
-    results.push({ job: job.id, state: receipt.state, steps: `${receipt.stepsPassed}/${receipt.stepsTotal}`, failedStep: steps.find((s) => !s.passed)?.id ?? null, failedTail, error: error ?? null, receiptDigest: receipt.receiptDigest, readbackVerified, published });
+    results.push({ job: job.id, state: receipt.state, steps: `${receipt.stepsPassed}/${receipt.stepsTotal}`, failedStep: steps.find((s) => !s.passed)?.id ?? null, failedTail, error: error ?? null, receiptDigest: receipt.receiptDigest, ...(artifacts.length ? { artifacts } : {}), readbackVerified, published });
   }
   return {
     ok: results.every((r) => r.state === "success" && r.readbackVerified && (!opts.publish || r.published)),
@@ -580,7 +637,7 @@ function main(): void {
     if (tar.status !== 0) throw new Error(`tar ci-images failed: ${tar.stderr.toString("utf8")}`);
     const name = image.split(":")[0];
     const r = gad(
-      `set -e; d=$(mktemp -d /dev/shm/awai-ci-img.XXXX); tar -xz -C "$d"; cd "$d"; docker build -q -t ${q(image)} -f ${q(`${name}.Containerfile`)} .; cd /; rm -rf "$d"`,
+      `set -e; d=$(mktemp -d /dev/shm/awai-ci-img.XXXX); tar -xz -C "$d"; cd "$d"; docker build -q ${IMAGE_BUILD_CONTEXTS[name!] ?? ""} -t ${q(image)} -f ${q(`${name}.Containerfile`)} .; cd /; rm -rf "$d"`,
       tar.stdout,
       1_800_000,
     );

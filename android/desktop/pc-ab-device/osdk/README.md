@@ -511,6 +511,9 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   slow suites run once per merge instead of on every PR. `run --job ID` runs
   any job explicitly. Every tier runs on gad, and owner-gates
   `evaluatePqCiTestVectors` (ci-tiering) accepts that plane.
+- **CI images and kept files (AWAI-3834).** `awai-ci-android` builds debug APKs. It holds the Android SDK, the NDK,
+  JDK 21 and Rust, and no signing key. A job may name `artifacts`: when every step passed, `gad` keeps each file under
+  `/home/gad/awai-ci-artifacts/<sha256>/`, reads it back, and the receipt and the commit status carry its SHA-256.
 - **Watch agent.** `awai-repo-ci-watch.json` lists the repositories the watch
   serves. `node awai-repo-ci-watch.mts install` puts a merged awai-os commit's
   `osdk/` under `~/.local/share/awai-repo-ci-watch/releases/` on 21mbp (sha256
