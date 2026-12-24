@@ -52,7 +52,7 @@ IBackup         listTargets() / backup(targetId, ICallback) / restore(targetId, 
 1. 外部操作は `kotoba.app.client-runtime.v1` の descriptor に宣言する。宣言のない宛先は拒否する。
 2. 共有の同意 UI が、送り先、データの種類、頻度を出す。許可は 1 回の操作だけに効く。
 3. 断る、戻る、時間切れのどれでも、何も送らない。
-4. LAN の相手は origin を事前に書けない。[近接端末の設計](nearby-device-pairing-design-20261117.md) の「ローカルピア操作」の型を共有の broker に足すまで、awai-nearby は出荷しない。
+4. LAN の相手は origin を事前に書けない。[近接端末の設計](nearby-device-pairing-design-20261117.md) の「ローカルピア操作」の型を共有の broker に足すまで、awai-nearby は出荷しない。 二つの仮想端末での試験結果: [LAN でのペアリング](../../android/spikes/nearby-pair/RESULTS-20261225.md)。
 5. awai-push と、将来の遠隔の位置情報は、利用者が選んだ https の origin だけに接続する。選んでいなければ接続しない。
 
 awai-push の常時接続は、1 回の同意で接続が続く唯一の操作である。同意 UI には「off にするまで続く」と出し、off で接続を切って登録を消す。
