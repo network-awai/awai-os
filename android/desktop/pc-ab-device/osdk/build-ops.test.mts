@@ -136,6 +136,10 @@ test("hosted Action: runs HOSTED_PROGRAM with the pinned tree; a different tree 
   assert.match(call.input.workdir, /\/awai-fleet-ops\/op-[0-9-]+-[0-9a-f]{8}$/);
   assert.equal(call.input.user, "gad");
   assert.equal(call.input.input.treeSha256, hex("tree-v1"));
+  // Two clients can make the same run id in the same second (2026-12-24: one run took over the folder of another).
+  const twin = ctx({ loadTree: () => Buffer.from("other-tree") });
+  await execute(twin, "uki-1", (await validate(twin, "rebuild-uki", params, { runId: "uki-1" })).receipt, "orca:1336");
+  assert.notEqual((twin.calls[0] as { input: { workdir: string } }).input.workdir, call.input.workdir);
   assert.equal(call.input.input.testMode, undefined);
   const v2 = await validate(c, "rebuild-uki", params, { runId: "uki-2" });
   treeText = "tree-v2";
@@ -494,6 +498,59 @@ json.dump(s, open(state, "w"))
   for (const bad of [{ baseInstanceNum: "1" }, { only: "a b" }, { plan: "/tmp/p.json" }]) {
     assert.equal((await validate(c, "cuttlefish-app-check", { ...ok, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
   }
+});
+
+test("cuttlefish-app-check: a web entry opens in the WebView shell; a page with nothing to use, an error or an undeclared host is a problem", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cfweb-"));
+  const host = path.join(dir, "host"); mkdirSync(path.join(host, "bin"), { recursive: true });
+  for (const b of ["launch_cvd", "stop_cvd"]) writeFileSync(path.join(host, "bin", b), "#!/usr/bin/env python3\n");
+  const facts = (o: object) => ({ event: "facts", facts: { title: "t", text: 400, fields: 0, buttons: 0, scripts: 0, links: 3, saved: 0, path: "/", ...o } });
+  const pages: Record<string, object[]> = {
+    tool: [{ event: "request", host: "a.example" }, { event: "finished" }, facts({ fields: 1 }), facts({ fields: 2, buttons: 3 })],
+    text: [{ event: "request", host: "a.example" }, { event: "finished" }, facts({}), facts({})],
+    leaks: [{ event: "request", host: "cdn.example" }, { event: "request", host: "ok.example" }, { event: "finished" }, facts({ buttons: 1 }), facts({ buttons: 1 })],
+    broken: [{ event: "console-error", text: "boom", line: 1 }, { event: "finished" }, facts({ text: 0 }), facts({ text: 0 })],
+    gone: [{ event: "http-error", main: true, host: "a.example", path: "/gone", status: 404 }, { event: "finished" }, facts({}), facts({})],
+  };
+  writeFileSync(path.join(host, "bin/adb"), `#!/usr/bin/env python3
+import json, os, sys
+state, pages = os.path.join(${JSON.stringify(dir)}, "state.json"), json.loads(${JSON.stringify(JSON.stringify(pages))})
+s = json.load(open(state)) if os.path.exists(state) else {"url": "", "log": []}
+args = sys.argv[1:]
+if args[:1] == ["-s"]: args = args[2:]
+if args[:1] == ["exec-out"]: sys.stdout.buffer.write(b"\\x89PNG fake"); sys.exit(0)
+if args[:1] in (["install"], ["uninstall"]): s["log"].append(args[0]); json.dump(s, open(state, "w")); print("Success"); sys.exit(0)
+if args[:1] != ["shell"]: sys.exit(0)
+c = args[1]; s["log"].append(c)
+if c.startswith("am start -W -n"): s["url"] = c.split(" -d ")[1].strip("'"); print("TotalTime: 300")
+elif "topResumedActivity" in c: print("topResumedActivity=network.awai.webcheck/.Main")
+elif c.startswith("dumpsys package"): print("appId=10100 versionCode=1 android.permission.INTERNET")
+elif c.startswith("cmd package query-activities"): print("  network.awai.webcheck/.Main")
+elif c.startswith("logcat -d -s awai-webcheck"): print("--------- beginning of main\\n" + "\\n".join(json.dumps(e) for e in pages[s["url"].split("/")[-1]]))
+elif c.startswith("cat /data/local/tmp"): print("<hierarchy/>")
+elif c == "getprop sys.boot_completed": print("1")
+json.dump(s, open(state, "w"))
+`);
+  for (const b of ["launch_cvd", "stop_cvd", "adb"]) chmodSync(path.join(host, "bin", b), 0o755);
+  const shm = path.join(dir, "shm"), apks = path.join(dir, "apks"); mkdirSync(shm); mkdirSync(apks);
+  const apk = path.join(apks, "shell");
+  execFileSync("python3", ["-I", "-c", "import sys,zipfile; zipfile.ZipFile(sys.argv[1],'w').writestr('classes.dex','x')", apk]);
+  const sha256 = createHash("sha256").update(readFileSync(apk)).digest("hex"); renameSync(apk, path.join(apks, sha256 + ".apk"));
+  const plan = (apps: unknown[]) => { const f = path.join(dir, "plan.json"), body = JSON.stringify({ apps }); writeFileSync(f, body); return { plan: f, planSha256: hex(body) }; };
+  const page = (name: string) => ({ id: "dapp:" + name, package: "network.awai.webcheck", sha256, web: "https://a.example/" + name, hosts: ["ok.example"] });
+  const base = { hostPackage: host, images: dir, timeoutSec: 30, shmRoot: shm, baseInstanceNum: "8", flags: ["--daemon"], netRoot: fakeTaps(path.join(dir, "net"), 8), setupRestart: false, apkDir: apks };
+  const r = runStep(CUTTLEFISH_APP_CHECK_STEP, { ...base, ...plan(Object.keys(pages).map(page)), runTag: "w1", evidence: path.join(dir, "ev") });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const got = Object.fromEntries((r.checks as Record<string, any>).apps.map((a: any) => [a.id.slice(5), a]));
+  assert.deepEqual(Object.fromEntries(Object.entries(got).map(([k, v]: any) => [k, v.problems])), {
+    tool: [], text: ["nothing-to-use"], leaks: ["undeclared-hosts"], broken: ["first-screen-empty", "page-errors"], gone: ["page-did-not-load"] });
+  assert.deepEqual([got.tool.complete, got.text.complete, got.leaks.web.undeclaredHosts, got.tool.web.facts.fields], [true, false, ["cdn.example"], 2]);
+  const log = JSON.parse(readFileSync(path.join(dir, "state.json"), "utf8")).log as string[];
+  assert.deepEqual([log.filter((c) => c === "install").length, log.filter((c) => c === "pm clear network.awai.webcheck").length], [1, 4], "one install, clean data for every further page");
+  const refused = (tag: string, e: object) => String(runStep(CUTTLEFISH_APP_CHECK_STEP, { ...base, ...plan([{ ...page("tool"), ...e }]), runTag: tag, evidence: path.join(dir, tag) }).error);
+  assert.match(refused("w2", { web: "https://a.example/$(reboot)" }), /web entry refused/);
+  assert.match(refused("w3", { web: "http://a.example/x" }), /web entry refused/);
+  assert.match(refused("w4", { package: "network.awai.other" }), /web entry refused/);
 });
 
 test("cuttlefish-launcher-qa: boot_completed required, fixed adb sequence over a private server, rail found and tapped", async () => {

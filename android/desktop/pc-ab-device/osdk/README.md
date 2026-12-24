@@ -125,6 +125,10 @@ The result is `results.json` in the evidence folder: `complete` only with steps 
 - `network: "none"` in the plan means the app must not connect to anything during these steps.
 - An APK without x86_64 code cannot run there; its result says `no-x86-64-code`.
 - `maturity.json` on awai.network reads the committed `docs/evidence/awai-4687-app-check/results.json`.
+- An entry with `web` and `id` is a page instead of an APK. `web-check-shell/` (built by its `build.mts`, pinned by SHA-256)
+  opens the address in the device's WebView. The result says whether it loads without an error, what the first screen
+  offers to use, and which hosts it asks. Problems: `page-did-not-load`, `first-screen-empty`, `nothing-to-use` (no field
+  and no button), `page-errors`, `undeclared-hosts`. Steps and the forced stop work as for an app.
 
 ## Gates: every check through one Action (item 1336, decisions-gates)
 
