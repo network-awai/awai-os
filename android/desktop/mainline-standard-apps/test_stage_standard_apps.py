@@ -391,6 +391,28 @@ class StageStandardAppsHomeTest(unittest.TestCase):
         self.assertTrue(staged.is_file())
         self.assertEqual(hashlib.sha256(staged.read_bytes()).hexdigest(), net_sha)
 
+    def test_the_japanese_keyboard_stages_when_present_in_lock(self):
+        apk = self.inputs / "nyuryoku.apk"
+        sha = _write_stub_apk(
+            apk,
+            {
+                "badging": (
+                    "package: name='network.awai.nyuryoku' versionCode='1' versionName='3.35.6354-awai1'\n"
+                    "launchable-activity: name='org.mozc.android.inputmethod.japanese.preference.MozcFragmentPreferenceActivity'\n"
+                ),
+                "signers": [STORE_SIGNER],
+            },
+        )
+        lock = self._make_inputs()
+        data = json.loads(lock.read_text(encoding="utf-8"))
+        data["apps"].append({
+            "id": "nyuryoku", "package": "network.awai.nyuryoku", "versionCode": 1,
+            "sha256": sha, "signerSha256": STORE_SIGNER, "path": apk.name,
+        })
+        lock.write_text(json.dumps(data), encoding="utf-8")
+        STAGER.stage_apps(self.source, self.tools, lock)
+        self.assertIn("AwaiStandardNyuryoku", (self.source / STAGER.STAGE / "product.mk").read_text(encoding="utf-8"))
+
     def test_kagitaba_and_burauza_stage_when_present_in_lock(self):
         self.assertEqual(STAGER.APPS["kagitaba"], ("network.awai.kagitaba", "AwaiStandardKagitaba"))
         self.assertEqual(STAGER.APPS["burauza"], ("network.awai.burauza", "AwaiStandardBurauza"))

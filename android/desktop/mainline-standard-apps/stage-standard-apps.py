@@ -32,6 +32,9 @@ APPS = {
     # AWAI-4593 / AWAI-4683: Kagitaba CredentialProviderService + Burauza GMS-free WebAuthn browser.
     "kagitaba": ("network.awai.kagitaba", "AwaiStandardKagitaba"),
     "burauza": ("network.awai.burauza", "AwaiStandardBurauza"),
+    # AWAI-168: the Japanese keyboard, from network-awai/app-nyuryoku. Android turns it on by itself only when it is
+    # preinstalled and the system language is Japanese.
+    "nyuryoku": ("network.awai.nyuryoku", "AwaiStandardNyuryoku"),
 }
 LAUNCHER3_MANIFESTS = (
     Path("packages/apps/Launcher3/AndroidManifest.xml"),

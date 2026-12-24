@@ -12,6 +12,7 @@ packages at immutable revisions and verify their digests.
 | Hyokeisan | [app-itonami-hyokeisan](https://github.com/network-awai/app-itonami-hyokeisan), Android packaging in [PR #11](https://github.com/network-awai/app-itonami-hyokeisan/pull/11) |
 | Zuhyo | [app-itonami-zuhyo](https://github.com/network-awai/app-itonami-zuhyo), Android packaging in [PR #13](https://github.com/network-awai/app-itonami-zuhyo/pull/13) |
 | Yotei | [app-yotei](https://github.com/network-awai/app-yotei), Android ID `network.itonami.yotei`. Os-side consumer migration is tracked in [AWAI-3559](https://linear.app/kotobalabs/issue/AWAI-3559). |
+| Awai 日本語入力 | [app-nyuryoku](https://github.com/network-awai/app-nyuryoku) (private), Android ID `network.awai.nyuryoku`: the Japanese keyboard, built from pinned Mozc sources. Its CI makes an unsigned APK; it is not in an image yet ([AWAI-168](https://linear.app/kotobalabs/issue/AWAI-168)). |
 | Mail | Android app and owner are pending. [Mail Relay](https://github.com/network-awai/app-itonami-mail-relay) owns its relay service. |
 
 The Office apps consume [app-itonami-office/android-host](https://github.com/network-awai/app-itonami-office/tree/main/android-host)
