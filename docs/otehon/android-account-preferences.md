@@ -16,11 +16,24 @@ device language and offers 「国を指定しない（分散型）」 as an expl
 choice. A selection sets a display preference. Country-specific recommendation
 or guidance surfaces have no current consumer in this APK.
 
-Before saving, the selected radio button identifies the declaration, and the
-screen states that the age group is fixed after saving. On a later visit the
-age group is read-only and the country is editable. The **Storage, correction
-and deletion** disclosure explains the purpose, local retention and current
-deletion boundary.
+The selected radio button identifies the declaration. On a later visit the
+saved group is selected and the person can choose another one or use **Remove
+age group**. Both ask for the Android screen lock at that moment; an unlocked
+device alone is not enough, and cancelling the prompt changes nothing. The
+**Storage, correction and deletion** disclosure explains the purpose, local
+retention and what a removal erases.
+
+States of the settings dialog since 2026-12-25:
+
+| State | Age group | Actions |
+| --- | --- | --- |
+| Never declared, or removed | three choices, none selected | Save |
+| Declared | three choices, the saved one selected | Save, Remove age group |
+| Remove | confirmation names what is erased and that apps are limited until the next declaration | Remove, Cancel |
+| Screen lock refused | unchanged, dialog stays open | Save, Remove age group |
+
+These states are not in Figma yet: the account used for this work can only view
+the file.
 
 The Figma proposal covers phone and PC/tablet setup, returning accounts,
 settings, retry and the storage disclosure. [AwaiSpec proposal](https://www.figma.com/design/umqCqP5KSjLWh9fhCI1HaN?node-id=932-415) · [Disclosure](https://www.figma.com/design/umqCqP5KSjLWh9fhCI1HaN?node-id=933-441).
@@ -31,7 +44,10 @@ Home derives the local record key from the active Awai account as verified by
 the existing signed-link broker and device key. Each Android user or profile
 has its own credential-encrypted app sandbox. Records use the no-backup
 directory and an atomic file. The first committing save writes both choices.
-Later saves require an existing declaration and a country choice. Invalid
+Later saves require an existing declaration and a country choice. A correction
+or removal also names the declaration that was on the screen and is refused if
+the record changed since. A removal erases the age group and country of that
+account only. Invalid
 age, unknown schema, unreadable storage, and locked devices cannot provide an
 age grant. Sign-out and relinking preserve the record for that account. The
 format identifies the three-band self-declaration scheme explicitly. This
@@ -44,8 +60,8 @@ only evaluation calls. The existing `itonami-session-v1` response remains
 the account proof. Age and country values stay in the native preferences UI
 and their private record. App metadata, WebView bridges, logs, export and
 sync carry no age or country preference. Android profile removal erases its
-sandbox. No individual Awai account deletion lifecycle was found in the
-Android setup/account service. Integrating that lifecycle remains open.
+sandbox. Deleting an Awai account does not yet erase this record; the
+person can remove it in the dialog.
 
 Store's display, manually confirmed installs and standing-approved updates
 use verified catalog entries and fresh eligibility decisions. Manual
@@ -90,28 +106,21 @@ refuse those requests. A future positive account-gated rule needs a reviewed
 Store authorization for the actual signing roles and its own positive-path
 verification.
 
-## Correction and market qualification
+## Correction, removal and market qualification
 
-The confirmed flow starts when the user or an authorized parent or guardian
-requests review of a mistake, a different primary user, a caregiver request,
-or a change of age band. The requester and affected account must be verified
-before accepting the request. Acceptance must atomically invalidate old
-decisions for that account and restrict age-dependent actions with the minimal
-reason “age eligibility unconfirmed.” While review is pending, relinking,
-reboot and country changes must retain the hold. A decision needs a dedicated
-OS-account privilege and an exact account, request and current-revision match.
-Approval applies once atomically. Rejection or cancellation atomically clears
-the hold, preserves the declaration and advances the decision revision.
-Enforcement must check the current revision immediately before action. Account
-deletion must erase the declaration and its pending state together.
+The person at the device corrects or removes a declaration in the native dialog
+after confirming the screen lock. Every evaluation reads the record again, so
+the Store follows the new state with its next decision: a lower group gives
+`AGE_RESTRICTED` where it applies, a removed one gives `ACCOUNT_REQUIRED`.
 
-The available Android account service has no approved requester-verification,
-correction or account-deletion endpoint. The disclosure provides status and
-purpose without offering submission. Correction holds, approvals, and
-atomic decision revision are release conditions awaiting that owned flow. No
-administrator mutation, retry reset, birth date or ID collection, timestamp
-inference or automatic age promotion is present. Provider-side confirmations
-and Shinshi's separate consent remain independent of the local declaration.
+The screen lock shows that the request comes from someone who can unlock the
+device. It does not show who that is. Someone who knows the lock can raise the
+group, as they could on the first declaration, because it is self-declared and
+no identity is checked. A review by a parent or guardian, with a hold while it
+is pending, needs an owned account service that can verify the requester; none
+exists. No birth date or ID collection, timestamp inference or automatic age
+promotion is present. Provider-side confirmations and Shinshi's separate
+consent remain independent of the local declaration.
 
 Market launch remains tracked in [AWAI-4084](https://linear.app/kotobalabs/issue/AWAI-4084)
 with Legal #345. California's four bands, safe statutory signal API and

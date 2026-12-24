@@ -92,7 +92,7 @@ final class AccountProfile {
 
     /**
      * The first writer must supply both choices. Later writers can change the
-     * country only. A losing first writer cannot change either choice.
+     * country only; the age group goes through correct() or remove(). A losing first writer cannot change either choice.
      * All native consumers run in the Home process.
      */
     static synchronized boolean save(Context context, String key, Age selfDeclaration, String country) throws Exception {
@@ -100,7 +100,28 @@ final class AccountProfile {
         AtomicFile file = record(context, key);
         AccountProfile current = read(file);
         if ((current.age == null) != (selfDeclaration != null)) return false;
-        Age age = current.age == null ? selfDeclaration : current.age;
+        return write(context, file, current.age == null ? selfDeclaration : current.age, country);
+    }
+
+    /**
+     * Replaces the declaration the person saw. The caller has just had the screen lock confirmed.
+     * A record that changed or went away in the meantime is left as it is.
+     */
+    static synchronized boolean correct(Context context, String key, Age seen, Age age, String country) throws Exception {
+        if (seen == null || age == null || !selectedCountry(country)) return false;
+        AtomicFile file = record(context, key);
+        return read(file).age == seen && write(context, file, age, country);
+    }
+
+    /** Erases this account's age group and country only. The next evaluation asks for a declaration again. */
+    static synchronized boolean remove(Context context, String key, Age seen) throws Exception {
+        AtomicFile file = record(context, key);
+        if (seen == null || read(file).age != seen) return false;
+        file.delete();
+        return read(file).age == null;
+    }
+
+    private static boolean write(Context context, AtomicFile file, Age age, String country) throws Exception {
         byte[] bytes = new JSONObject().put("schema", SCHEMA).put("ageScheme", DECLARATION_SCHEME).put("age", age.code)
                 .put("country", country).toString().getBytes(StandardCharsets.UTF_8);
         if (!HostAccountProvider.unlocked(context)) return false;
