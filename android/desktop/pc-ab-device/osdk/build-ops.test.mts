@@ -8,7 +8,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import {
+import { MURAKUMO_PIN,
   ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, FRAMEWORK_DEFAULTS_RRO_MODULES, FRAMEWORK_DEFAULTS_RRO_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, LINEAGE_SETUPWIZARD_TARGETS, CUTTLEFISH_RC148_4BUG_QA_STEP, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
@@ -1322,7 +1322,8 @@ print("Signer #1 certificate SHA-256 digest: " + "c8" * 32)
   const r = runStep(CUTTLEFISH_MANIMANI_IPC_QA_STEP, { ...base, runTag: "m2", evidence: path.join(dir, "ev") });
   assert.equal(r.ok, true, JSON.stringify(r));
   const phases = r.phases as Array<Record<string, unknown>>;
-  assert.deepEqual(phases.map((x) => [x.phase, x.confirmation]), [["10-deny", true], ["11-back", true], ["12-approve", true], ["20-resigned", true]]);
+  assert.deepEqual(phases.map((x) => [x.phase, x.confirmation]), [["09-home-deny", true], ["10-deny", true], ["11-back", true], ["12-approve", true], ["20-resigned", true]]);
+  assert.equal(phases[0].homeDialog, false, "the fake UI has no Home review");
   const checks = r.checks as Record<string, Record<string, unknown>>;
   assert.equal(checks.resignedSigner as unknown, "c8".repeat(32));
   assert.equal(checks.verdicts.sameSignerConfirmation, true);
@@ -1331,7 +1332,10 @@ print("Signer #1 certificate SHA-256 digest: " + "c8" * 32)
   assert.equal(checks.verdicts.resignedNoConfirmation, false);
   const calls = readFileSync(log, "utf8").split("\n").filter((l) => l.startsWith("15007 "));
   const installs = calls.filter((l) => / install /.test(l)).map((l) => path.basename(l.split(" ").pop() as string));
-  assert.deepEqual(installs, ["AwaiStandardMurakumo.apk", "AwaiStandardItonami.apk", "AwaiHome.apk", "itonami-aosp-testkey.apk"]);
+  assert.deepEqual(installs, ["AwaiStandardMurakumo.apk", "AwaiStandardItonami.apk", "AwaiHome.apk", "AwaiHome.apk", "itonami-aosp-testkey.apk"]);
+  assert.equal((checks.headroom as unknown as Record<string, number>).minShmGiB, 6);
+  assert.equal(checks.rootUid as unknown, "2000");
+  assert.equal(checks.modelStaged as unknown, null, "no model given, nothing staged");
   const uninstall = calls.findIndex((l) => / uninstall network\.itonami\.app/.test(l));
   assert.ok(uninstall > 0 && uninstall < calls.findIndex((l) => /itonami-aosp-testkey\.apk/.test(l)));
   assert.ok(calls.some((l) => /shell input tap 1200 730/.test(l)), "生成する tapped");
@@ -1746,4 +1750,24 @@ elif "install" in args:
   assert.equal(res.runtimeRemoved, true);
   const v = (res.checks as { verdicts: Record<string, boolean> }).verdicts;
   for (const [k, val] of Object.entries(v)) assert.equal(val, true, `verdict ${k} should be true`);
+});
+
+test("cuttlefish-manimani-ipc-qa: only the pinned Murakumo GGUF may be staged, with headroom thresholds passed through", async () => {
+  const c = ctx();
+  const g = "/home/gad/github/workspaces/x";
+  const base = {
+    hostPackage: `${g}/host`, images: `${g}/images`, evidence: `${g}/ev`, apks: `${g}/apks`,
+    murakumoSha256: "a".repeat(64), itonamiSha256: "b".repeat(64), homeSha256: "c".repeat(64),
+    testKeyDir: `${g}/testkey`, apksigner: `${g}/apksigner`, runTag: "s2b", baseInstanceNum: "7", model: `${g}/model.gguf`,
+  };
+  const ok = await validate(c, "cuttlefish-manimani-ipc-qa", { ...base, modelSha256: MURAKUMO_PIN.sha256 }, { runId: "mm-pin-ok" });
+  assert.equal(ok.decision, "allow-execute", ok.reasons.join());
+  const other = await validate(c, "cuttlefish-manimani-ipc-qa", { ...base, modelSha256: "d".repeat(64) }, { runId: "mm-pin-bad" });
+  assert.equal(other.decision, "fail-closed-block");
+  assert.ok(other.reasons.includes("invalid-param:modelSha256"), other.reasons.join());
+  const input = BUILD_ACTIONS["cuttlefish-manimani-ipc-qa"].impl as { input: (p: Record<string, string>) => Record<string, unknown> };
+  const given = input.input({ ...base, modelSha256: MURAKUMO_PIN.sha256, minShmGiB: "6", minMemGiB: "8", timeoutSec: "900", gpuMode: "gfxstream_guest_angle" });
+  assert.deepEqual([given.modelId, given.modelBytes, given.minShmGiB, given.minMemGiB], [MURAKUMO_PIN.id, MURAKUMO_PIN.bytes, 6, 8]);
+  const none = input.input({ ...base, model: "", minShmGiB: "6", minMemGiB: "8", timeoutSec: "900", gpuMode: "gfxstream_guest_angle" });
+  assert.equal(none.model, undefined);
 });

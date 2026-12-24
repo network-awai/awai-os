@@ -41,6 +41,12 @@ import { pilot143 } from "../../../agent-home/design/session-versions.mts";
 export const BUILD_OPS_ONTOLOGY = "awai-build-ops";
 export const BUILD_OPS_POLICY = { scope: "codex:osdk-build", version: "2026-12-19.1", item: 1336 } as const;
 export const MAX_RECEIPT_AGE_MS = 30 * 60_000;
+/** The Murakumo default model pin (apps/murakumo/pins.json): a QA run may stage only this file, never download one. */
+export const MURAKUMO_PIN = (() => {
+  const m = JSON.parse(readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../apps/murakumo/pins.json"), "utf8")).model;
+  if (!/^[a-f0-9]{64}$/.test(m.sha256) || !/^[a-z0-9._-]{1,60}$/.test(m.id) || !Number.isInteger(m.bytes)) throw new Error("invalid Murakumo pin");
+  return { id: m.id as string, sha256: m.sha256 as string, bytes: m.bytes as number };
+})();
 /** The only Updater feed a build may carry (pilot). The customer feed is never configured from here. */
 export const PILOT_FEED_PREFIX = "https://ota.awai.network/v1/pc/pilot/";
 
@@ -1491,6 +1497,16 @@ try:
     if os.path.exists(run):
         run = None
         raise ValueError("runtime directory already exists")
+    # Headroom guard: a guest needs /dev/shm and RAM; other sessions' builds and guests on the host must not be starved.
+    vfs = os.statvfs(shm)
+    mem_path = a.get("meminfo", "/proc/meminfo") if allow_any else "/proc/meminfo"
+    meminfo = dict(l.split(":", 1) for l in open(mem_path).read().splitlines() if ":" in l) if os.path.isfile(mem_path) or not allow_any else {"MemAvailable": "%d kB" % 2**30}
+    checks["headroom"] = {"shmAvailGiB": round(vfs.f_bavail * vfs.f_frsize / 2**30, 1),
+                          "memAvailGiB": round(int(meminfo["MemAvailable"].split()[0]) / 2**20, 1),
+                          "minShmGiB": int(a.get("minShmGiB", 6)), "minMemGiB": int(a.get("minMemGiB", 8))}
+    if checks["headroom"]["shmAvailGiB"] < checks["headroom"]["minShmGiB"] or checks["headroom"]["memAvailGiB"] < checks["headroom"]["minMemGiB"]:
+        run = None
+        raise ValueError("not enough headroom: %s" % json.dumps(checks["headroom"]))
     os.makedirs(run); os.makedirs(ev)
     # assemble_cvd unpacks the boot image under TMPDIR (default /tmp); the run keeps its own, the host /tmp is not changed.
     os.makedirs(os.path.join(run, "tmp"))
@@ -1597,6 +1613,11 @@ export const CUTTLEFISH_LAUNCHER_QA_STEP = CF_QA_HEAD + String.raw`    apk = sh(
  * Home marks it "networked". After adb unroot, shell (uid 2000) calls to Murakumo's protected Activity and provider
  * are recorded. Then Itonami is replaced by the same APK re-signed with the public AOSP test key, and the permission grant,
  * Home's route and one more send are recorded. Device commands and the prompt are fixed strings in this step.
+ * Stage 2b (AWAI-4244, signed Itonami 1005 / Murakumo 1001 / Home 26): the launch needs /dev/shm and RAM headroom; Home is
+ * reinstalled once (its v26 upgrade path completes the PC setup); every send first meets Home's own FLAG_SECURE review
+ * (やめる / 今回のみ), declined once; the uid after adb root is read, not assumed. With the pinned GGUF given (checked
+ * against apps/murakumo/pins.json, never downloaded) and root, it is placed in Murakumo's models/ and the lazy load,
+ * a cancel on the running page, a process-stop unload and the reload are recorded.
  */
 export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG = {"murakumo": "network.awai.murakumo", "itonami": "network.itonami.app", "home": "network.awai.home"}
     MODULE = {"murakumo": "AwaiStandardMurakumo", "itonami": "AwaiStandardItonami", "home": "AwaiHome"}
@@ -1615,13 +1636,57 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
     def top():
         return sh("dumpsys activity activities | grep -E 'topResumedActivity' | head -2").strip()[:300]
     phases = []
-    def turn(tag, action):
-        # Home's composer: the message field, a fixed ASCII prompt, then 送信; then Murakumo's confirmation, if any.
-        sh("input keyevent KEYCODE_HOME"); time.sleep(0 if allow_any else 6)
-        ns = nodes(tag + "-home")
-        rec = {"phase": tag, "action": action, "homeLabels": labels(ns)}
-        phases.append(rec)
+    # Home's own per-turn review (SessionBridge: a FLAG_SECURE AlertDialog) comes before Murakumo's confirmation.
+    HOME_TITLE = "Manimani に渡しますか"
+    BUSY = ("この端末で生成しています", "キャンセルしています")
+    anr = []
+    def clear_anr(ns, tag):
+        # A system "isn't responding" dialog on this disposable guest is answered with Wait (never Close app) and recorded.
+        title = next((l for l in labels(ns) if "isn't responding" in l), None)
+        wait = find(ns, "Wait") if title else None
+        if wait:
+            anr.append({"at": tag, "title": title[:120]})
+            sh("input tap %d %d" % wait); time.sleep(0 if allow_any else 3)
+        return wait is not None
+    def wait_for(tag, names, tries=15, every=2):
+        ns = []
+        for i in range(1 if allow_any else tries):
+            time.sleep(0 if allow_any else every)
+            ns = nodes(tag)
+            if clear_anr(ns, "%s#%d" % (tag, i)):
+                ns = nodes(tag)
+            if any(find(ns, n, contains=True) for n in names):
+                return ns
+        return ns
+    def murakumo_info():
+        pid = sh("pidof network.awai.murakumo").strip()[:40]
+        total = [l.strip() for l in sh("dumpsys meminfo network.awai.murakumo").splitlines() if l.strip().startswith("TOTAL")][:2] if pid else []
+        return {"pid": pid, "meminfoTotal": total}
+    def bounds(n):
+        m = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds", ""))
+        return tuple(map(int, m.groups())) if m else None
+    def composer(ns):
+        # The WebView may expose the message field without its aria-label: then it is the EditText on 送信's row, left of it.
         field = find(ns, "メッセージ", "Manimani に頼む")
+        if field:
+            return field, "label"
+        send = next((bounds(n) for n in ns if "送信" in (n.get("text"), n.get("content-desc")) and bounds(n)), None)
+        if not send:
+            return None, None
+        for n in ns:
+            b = bounds(n)
+            if n.get("class") == "android.widget.EditText" and b and b[2] <= send[0] and b[1] < send[3] and b[3] > send[1]:
+                return center(n), "row-of-send"
+        return None, None
+    def turn(tag, action, home="approve", settle=20):
+        # Home's composer: the message field, a fixed ASCII prompt, then 送信; Home's review (やめる / 今回のみ), then
+        # Murakumo's confirmation (キャンセル / back / 生成する), then the result in Home.
+        # A SystemUI restart brings the keyguard back; every turn starts awake and unlocked (this guest has no lock).
+        sh("input keyevent KEYCODE_WAKEUP"); sh("wm dismiss-keyguard"); sh("input keyevent KEYCODE_HOME")
+        ns = wait_for(tag + "-home", ("送信",), tries=15, every=3)
+        rec = {"phase": tag, "action": action, "home": home, "homeLabels": labels(ns)}
+        phases.append(rec)
+        field, rec["fieldBy"] = composer(ns)
         rec["field"] = field is not None
         if not field:
             capture(tag + "-home"); return rec
@@ -1632,13 +1697,33 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
         if not send:
             capture(tag + "-typed"); return rec
         sh("input tap %d %d" % send)
-        dialog = None
-        for _ in range(1 if allow_any else 15):
-            time.sleep(0 if allow_any else 2)
-            ns = nodes(tag + "-wait")
-            if find(ns, "からの生成", contains=True):
-                dialog = ns
-                break
+        ns = wait_for(tag + "-wait", (HOME_TITLE, "からの生成"))
+        rec["homeDialog"] = find(ns, HOME_TITLE, contains=True) is not None
+        if rec["homeDialog"]:
+            rec["homeDialogLabels"] = [l for l in labels(ns) if l in ("やめる", "今回のみ") or HOME_TITLE in l]
+            # FLAG_SECURE: the screenshot of this step is expected to be blank; the window dump is the evidence.
+            capture(tag + "-home-dialog")
+            button = find(ns, "今回のみ" if home == "approve" else "やめる")
+            rec["homeButton"] = button is not None
+            if button:
+                sh("input tap %d %d" % button)
+            if home != "approve":
+                time.sleep(0 if allow_any else 8)
+                ns = nodes(tag + "-result")
+                capture(tag + "-result")
+                rec["resultLabels"], rec["resultTop"] = labels(ns), top()
+                rec["homeDialogClosed"] = find(ns, HOME_TITLE, contains=True) is None
+                rec["confirmation"] = find(ns, "からの生成", contains=True) is not None
+                return rec
+            ns = wait_for(tag + "-wait2", ("からの生成",))
+        elif home != "approve":
+            # No Home review appeared; clear Murakumo's confirmation, if it came, without generating.
+            rec["confirmation"] = find(ns, "からの生成", contains=True) is not None
+            button = find(ns, "キャンセル")
+            if button:
+                sh("input tap %d %d" % button)
+            capture(tag + "-no-home-dialog"); return rec
+        dialog = ns if find(ns, "からの生成", contains=True) else None
         rec["confirmation"], rec["top"] = dialog is not None, top()
         capture(tag + "-confirmation")
         if dialog is None:
@@ -1647,17 +1732,57 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
         if action == "back":
             sh("input keyevent KEYCODE_BACK")
         else:
-            button = find(dialog, "生成する" if action == "approve" else "キャンセル")
+            button = find(dialog, "キャンセル" if action == "deny" else "生成する")
             rec["button"] = button is not None
             if button:
                 sh("input tap %d %d" % button)
-        time.sleep(0 if allow_any else 20)
+        started = time.time()
+        if action == "cancel":
+            # Murakumo's running page: its キャンセル button stops the job (Models.cancelJob).
+            ns = wait_for(tag + "-generating", ("この端末で生成しています",), tries=10, every=0.5)
+            rec["generatingLabels"] = [l for l in labels(ns) if l == "キャンセル" or any(b in l for b in BUSY)]
+            stop = find(ns, "キャンセル") if find(ns, "この端末で生成しています", contains=True) else None
+            rec["cancelTapped"] = stop is not None
+            if stop:
+                sh("input tap %d %d" % stop)
+                rec["cancelAfterSec"] = round(time.time() - started, 1)
+        # Wait for the confirmation and the running page to close, then for Home to show the result.
+        ns = []
+        for _ in range(1 if allow_any else max(1, settle // 2)):
+            time.sleep(0 if allow_any else 2)
+            ns = nodes(tag + "-poll")
+            if clear_anr(ns, tag + "-poll"):
+                continue
+            if not find(ns, "からの生成", contains=True) and not any(find(ns, b, contains=True) for b in BUSY):
+                break
+        time.sleep(0 if allow_any else 4)
+        rec["elapsedSec"] = round(time.time() - started, 1)
         capture(tag + "-result")
         ns = nodes(tag + "-result")
         rec["resultLabels"], rec["resultTop"] = labels(ns), top()
         rec["confirmationClosed"] = not find(ns, "からの生成", contains=True)
+        rec["runningClosed"] = not any(find(ns, b, contains=True) for b in BUSY)
+        rec["murakumo"] = murakumo_info()
         return rec
+    # adb root may leave adbd as shell on some builds; read the uid instead of assuming it.
+    checks["rootUid"] = sh("id -u").strip()[:40]
+    if checks["rootUid"] != "0":
+        # LineageOS gates adb root behind its Rooted debugging setting (IADBRootService.setEnabled, transaction 2).
+        checks["rootFirstUid"] = checks["rootUid"]
+        checks["rootServiceEnable"] = sh("service call adbroot_service 2 i32 1 2>&1").strip()[:200]
+        checks["rootRetry"] = adb("root", timeout=60)[1].strip()[:200]
+        time.sleep(0 if allow_any else 10); boot_wait(120)
+        checks["rootUid"] = sh("id -u").strip()[:40]
+    model = None
+    if a.get("model"):
+        model = host_path(a["model"], "model")
+        if os.path.getsize(model) != int(a["modelBytes"]) or sha256_file(model) != a["modelSha256"]:
+            raise ValueError("model file does not match the Murakumo pin")
+    checks["stayAwake"] = [sh(c).strip()[:120] for c in ("svc power stayon true", "settings put system screen_off_timeout 1800000", "locksettings set-disabled true")]
     checks["install"] = {role: install(files[role]) for role in ("murakumo", "itonami", "home")}
+    # Home v26 completes its PC setup on an upgrade once the OS setup is complete (SetupPlatform.migrateLegacyPcSetup);
+    # reinstalling the same APK is that upgrade, so the composer is reachable without a screen lock.
+    checks["homeUpgrade"] = install(files["home"])
     checks["versions"] = {role: sh("dumpsys package %s | grep -E 'versionCode=' | head -1" % PKG[role]).strip()[:200] for role in PKG}
     checks["itonamiInferenceGrant"] = grant_lines()
     # Home treats an Itonami or Murakumo that can reach the network as "networked" and offers no on-device turn.
@@ -1665,7 +1790,28 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
                                    for role in ("itonami", "murakumo")}
     checks["homeRole"] = sh("cmd role add-role-holder --user 0 android.app.role.HOME network.awai.home").strip()[:200]
     checks["homeRoleHolders"] = sh("cmd role get-role-holders --user 0 android.app.role.HOME").strip()[:200]
-    turn("10-deny", "deny"); turn("11-back", "back"); turn("12-approve", "approve")
+    checks["murakumoBefore"] = murakumo_info()
+    turn("09-home-deny", "deny", home="deny"); turn("10-deny", "deny"); turn("11-back", "back"); turn("12-approve", "approve")
+    checks["modelStaged"] = None
+    if model and checks["rootUid"] == "0":
+        # The pinned file is placed where Murakumo's document-picker import puts it (files/models/<id>.gguf); Murakumo
+        # admits it again by size and SHA-256 when the first approved Itonami request lazy-loads it.
+        uid = sh("stat -c %u /data/data/network.awai.murakumo").strip()
+        if not re.fullmatch(r"\d{5,6}", uid):
+            raise RuntimeError("no Murakumo data directory uid")
+        dest = "/data/data/network.awai.murakumo/files/models/%s.gguf" % a["modelId"]
+        adb("push", model, "/data/local/tmp/awai-qa-model.gguf", timeout=1200)
+        sh("mkdir -p /data/data/network.awai.murakumo/files/models && cp /data/local/tmp/awai-qa-model.gguf %s && rm /data/local/tmp/awai-qa-model.gguf"
+           " && chown -R %s:%s /data/data/network.awai.murakumo/files && chmod 600 %s && restorecon -R /data/data/network.awai.murakumo/files" % (dest, uid, uid, dest), timeout=600)
+        checks["modelStaged"] = {"guestSha256": sh("sha256sum %s" % dest, timeout=300).split(" ")[0].strip()[:64],
+                                 "ls": sh("ls -lZ %s" % dest).strip()[:300]}
+        turn("13-load", "approve", settle=240)
+        turn("14-cancel", "cancel", settle=120)
+        # Unload: stopping Murakumo's process releases the engine; the next approved request has to lazy-load again.
+        checks["beforeUnload"] = murakumo_info()
+        sh("am force-stop network.awai.murakumo"); time.sleep(0 if allow_any else 3)
+        checks["afterUnload"] = murakumo_info()
+        turn("15-reload", "approve", settle=240)
     # Shell (uid 2000, not root) is neither allowlisted nor holds LOCAL_INFERENCE; both protected entry points must refuse it.
     adb("unroot", timeout=60); time.sleep(0 if allow_any else 5); boot_wait(120)
     checks["shellUid"] = sh("id -u").strip()[:40]
@@ -1674,6 +1820,8 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
     checks["shellCallsReadiness"] = sh("content call --uri content://network.itonami.app.manimani.readiness --method manimani-readiness-v1 2>&1").strip()[:400]
     log = sh("logcat -d -v brief 2>&1 | grep -iE 'murakumo|itonami|manimani|awai.home|LOCAL_INFERENCE' | tail -300", timeout=120)
     open(os.path.join(ev, "logcat-ipc.txt"), "w").write(log)
+    crash = sh("logcat -d -v brief -b crash 2>&1 | tail -200; logcat -d -v brief 2>&1 | grep -E 'ANR in|am_anr|am_crash|FATAL EXCEPTION|Process .* has died|Scheduling restart' | tail -100", timeout=120)
+    open(os.path.join(ev, "logcat-crash-anr.txt"), "w").write(crash)
     # Different signer: Itonami's own APK re-signed with the public AOSP test key (not a release key), on this guest only.
     resigned = os.path.join(run, "itonami-aosp-testkey.apk")
     keys = host_path(a["testKeyDir"], "testKeyDir")
@@ -1691,10 +1839,19 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
     checks["resignedInferenceGrant"] = grant_lines()
     turn("20-resigned", "approve")
     same = [r for r in phases if not r["phase"].startswith("20-")]
+    reviewed = [r for r in same if r["home"] == "approve"]
     resigned_turn = phases[-1]
+    by = {r["phase"]: r for r in phases}
+    def said(r, text):
+        return text in " ".join(r.get("resultLabels", []))
+    loaded = [by[k] for k in ("13-load", "15-reload") if k in by]
+    checks["anrDismissed"] = anr
     checks["verdicts"] = {
-        "sameSignerConfirmation": all(r.get("confirmation") for r in same),
-        "confirmationClosedAfterChoice": all(r.get("confirmationClosed") for r in same),
+        "homeReviewShown": all(r.get("homeDialog") for r in same),
+        "homeDenyNotSent": by["09-home-deny"].get("homeDialogClosed") is True and not by["09-home-deny"].get("confirmation"),
+        "sameSignerConfirmation": all(r.get("confirmation") for r in reviewed),
+        "confirmationClosedAfterChoice": all(r.get("confirmationClosed") for r in reviewed),
+        "modelNotLoadedShown": said(by["12-approve"], "モデルが用意されていません"),
         "shellRefused": checks["shellUid"] == "2000" and all(re.search(r"Permission Denial|SecurityException", checks[k]) is not None
                                                              for k in ("shellStartsConfirmation", "shellCallsProvider")),
         "sameSignerGrant": any("granted=true" in l for l in checks["itonamiInferenceGrant"]),
@@ -1702,6 +1859,13 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
         "homeTurnOffered": any(r.get("field") for r in same),
         "resignedNoConfirmation": not resigned_turn.get("confirmation"),
         "homeShowsUntrusted": "署名が一致しません" in " ".join(resigned_turn.get("homeLabels", [])),
+        # With a staged pinned model: both lazy loads end with a reply and no model-needed text; the cancel was tapped
+        # on the running page; after the process stop Murakumo has no process until the next request loads again.
+        "modelStaged": bool(checks["modelStaged"]) and checks["modelStaged"]["guestSha256"] == a.get("modelSha256"),
+        "lazyLoadReplied": bool(loaded) and len(loaded) == 2 and all(r.get("confirmationClosed") and r.get("runningClosed") and not said(r, "モデルが用意されていません")
+                                                                     and r.get("murakumo", {}).get("pid") for r in loaded),
+        "cancelTapped": bool(by.get("14-cancel", {}).get("cancelTapped")),
+        "unloaded": bool(checks.get("beforeUnload", {}).get("pid")) and not checks.get("afterUnload", {}).get("pid", "x"),
     }
     out = {"ok": True, "checks": checks, "steps": steps, "phases": phases}
 ` + CF_QA_TAIL;
@@ -2897,12 +3061,17 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       runTag: { re: RE.label, required: true }, timeoutSec: { re: /^\d{2,4}$/, default: "900" },
       baseInstanceNum: { re: /^([1-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance, as for cuttlefish-launcher-qa" },
       gpuMode: { re: /^(gfxstream_guest_angle|guest_swiftshader)$/, default: "gfxstream_guest_angle" },
+      model: host("the pinned Murakumo GGUF already on the host (never downloaded here); without it the lazy-load, cancel and reload phases are skipped", false),
+      modelSha256: { re: new RegExp(`^${MURAKUMO_PIN.sha256}$`), doc: "must be apps/murakumo/pins.json model.sha256" },
+      minShmGiB: { re: /^\d{1,3}$/, default: "6", doc: "free /dev/shm required before launch" },
+      minMemGiB: { re: /^\d{1,3}$/, default: "8", doc: "MemAvailable required before launch" },
     },
     impl: {
-      kind: "hosted", step: CUTTLEFISH_MANIMANI_IPC_QA_STEP, user: "gad-cvd", timeoutMs: 3600_000,
+      kind: "hosted", step: CUTTLEFISH_MANIMANI_IPC_QA_STEP, user: "gad-cvd", timeoutMs: 3 * 3600_000,
       input: (p) => ({ hostPackage: p.hostPackage, images: p.images, evidence: p.evidence, runTag: p.runTag, timeoutSec: Number(p.timeoutSec),
         baseInstanceNum: p.baseInstanceNum, setupRestart: false, apks: p.apks, apkSha256: { murakumo: p.murakumoSha256, itonami: p.itonamiSha256, home: p.homeSha256 },
-        testKeyDir: p.testKeyDir, apksigner: p.apksigner,
+        testKeyDir: p.testKeyDir, apksigner: p.apksigner, minShmGiB: Number(p.minShmGiB), minMemGiB: Number(p.minMemGiB),
+        ...(p.model ? { model: p.model, modelSha256: need(p.modelSha256, /./, "param modelSha256"), modelBytes: MURAKUMO_PIN.bytes, modelId: MURAKUMO_PIN.id } : {}),
         flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)) }),
     },
     replaces: ["adb install / input / uiautomator typed by hand to check the Home -> Itonami -> Murakumo turn on Cuttlefish (AWAI-4249)"],
