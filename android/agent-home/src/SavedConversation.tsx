@@ -1,3 +1,4 @@
+import {formatLocale,msg} from "./messages.ts";
 import {WatchSettings, type useLauncherWatch} from "./LauncherWatch.tsx";
 import {useMemo, useState,useEffect} from "react";
 import {createClient} from "@osdk/client";
@@ -5,7 +6,7 @@ import {OsdkProvider, useOsdkObjects} from "@osdk/react";
 import {HomeEngine, HOME_ONTOLOGY_RID, HOME_OSDK_URL} from "./engine.ts";
 import {HomeSavedSession} from "./ontology.ts";
 import {catalog, matchesTitle, storeSession, type SavedEntry, type SavedRef, type Vault} from "./snapshot.ts";
-import type {Session} from "./session.ts";
+import {sessionTitle,type Session} from "./session.ts";
 
 declare global {
   interface Window { AwaiHomeVault?: Vault }
@@ -20,23 +21,23 @@ type ListProps = {
 function SavedList({open,remove,disabled}:ListProps) {
   const {data,error} = useOsdkObjects(HomeSavedSession);
   const [filter,setFilter] = useState("");
-  if (error) return <small role="alert">保存一覧を取得できません。</small>;
-  if (!data) return <small>読み込み中…</small>;
+  if (error) return <small role="alert">{msg("vault.listFailed")}</small>;
+  if (!data) return <small>{msg("vault.loading")}</small>;
   const items = (data as unknown as SavedEntry[]).filter(e=>matchesTitle(e.title,filter));
   return <>
     {data.length > 1 && <search>
-      <label htmlFor="saved-search">保存した会話を検索</label>
+      <label htmlFor="saved-search">{msg("vault.search")}</label>
       <input id="saved-search" type="search" value={filter} onChange={e=>setFilter(e.target.value)} />
     </search>}
     <div className="ms-saved-items">
       {items.map(e=><div className="ms-saved-row" key={e.savedId}>
         <button className="ms-reopen" disabled={disabled} onClick={()=>open(e)}>
-          <span>{e.updateState==="new" && <b>新着 · </b>}{e.title}</span>
-          <small>{new Date(e.savedAt).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} · {e.tabCount} タブ</small>
+          <span>{e.updateState==="new" && <b>{msg("vault.new")} · </b>}{e.title}</span>
+          <small>{msg("vault.tabs",{count:e.tabCount,time:new Date(e.savedAt).toLocaleString(formatLocale(),{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})})}</small>
         </button>
-        <button className="ms-remove" aria-label={e.title+" の保存分を削除"} disabled={disabled} onClick={()=>remove(e)}>削除</button>
+        <button className="ms-remove" aria-label={msg("vault.removeLabel",{title:e.title})} disabled={disabled} onClick={()=>remove(e)}>{msg("vault.remove")}</button>
       </div>)}
-      {!items.length && <small role="status">{data.length?"該当する会話がありません。":"まだ保存した会話はありません。"}</small>}
+      {!items.length && <small role="status">{msg(data.length?"vault.noMatch":"vault.empty")}</small>}
     </div>
   </>;
 }
@@ -66,7 +67,7 @@ export function SavedConversation({session,status,busy,reopen,forget,changed}:Pr
   }
   function proposeSave() {
     setMessage("");
-    setTitle(session.title);
+    setTitle(sessionTitle(session));
     choose({kind:"save",expected:session.saved});
   }
   function confirm() {
@@ -79,8 +80,7 @@ export function SavedConversation({session,status,busy,reopen,forget,changed}:Pr
       ok = vault!.remove(choice.entry.savedId,choice.entry.revision);
       if (ok) forget(choice.entry.savedId);
     }
-    setMessage(ok ? (choice.kind==="save"?"端末に保存しました。":"保存分を削除しました。")
-      : "変更できませんでした。保存一覧と端末のロックを確認してください。");
+    setMessage(msg(ok ? choice.kind==="save"?"vault.saved":"vault.removed" : "vault.failed"));
     choose(null);
     reload();
     status.reload();
@@ -89,29 +89,29 @@ export function SavedConversation({session,status,busy,reopen,forget,changed}:Pr
     choose(null);setMessage("");
     if (e.currentTarget.open) {reload();status.reload();} else setEntries(null);
   }}>
-    <summary>会話の保存と復元{status.updates && <b> · 新着</b>}</summary>
+    <summary>{msg("vault.title")}{status.updates && <b> · {msg("vault.new")}</b>}</summary>
     {choice ? <div className="ms-decision">
       {choice.kind==="save" ? <>
-        <label htmlFor="save-name">会話の名前</label>
+        <label htmlFor="save-name">{msg("vault.name")}</label>
         <input id="save-name" aria-describedby="save-scope" value={title} onChange={e=>setTitle(e.target.value)} maxLength={80} />
-        <small id="save-scope">会話、ページ、メモと、この会話でたどった Web 文書のリンクを端末に暗号化して保存します。端末から読み込んだファイルのタブ、下書き、操作の許可は保存しません。</small>
-        {choice.expected && <p>この会話の保存分を更新しますか？</p>}
-      </> : <p>「{choice.entry.title}」の保存分を削除しますか？ この会話の定期確認も停止します。開いている会話は残ります。</p>}
-      <button onClick={()=>choose(null)}>やめる</button>
+        <small id="save-scope">{msg("vault.scope")}</small>
+        {choice.expected && <p>{msg("vault.askUpdate")}</p>}
+      </> : <p>{msg("vault.askRemove",{title:choice.entry.title})}</p>}
+      <button onClick={()=>choose(null)}>{msg("action.stopAsking")}</button>
       <button className="ms-commit" disabled={busy || (choice.kind==="save"&&!title.trim())} onClick={confirm}>
-        {choice.kind==="remove"?"削除する":choice.expected?"更新する":"保存する"}
+        {msg(choice.kind==="remove"?"vault.doRemove":choice.expected?"vault.doUpdate":"vault.doSave")}
       </button>
     </div> : client ? <>
-      <button className="ms-pin" disabled={busy} onClick={proposeSave}>{session.saved?"この会話の保存分を更新":"この会話を保存"}</button>
+      <button className="ms-pin" disabled={busy} onClick={proposeSave}>{msg(session.saved?"vault.update":"vault.save")}</button>
       {session.saved && <WatchSettings status={status} />}
       <OsdkProvider client={client}>
         <SavedList disabled={busy} remove={entry=>{setMessage("");choose({kind:"remove",entry});}}
           open={entry=>{
             const raw = vault.open(entry.savedId,entry.revision);
-            if (!raw || !reopen(entry,raw)) {setMessage("復元できませんでした。");reload();}
+            if (!raw || !reopen(entry,raw)) {setMessage(msg("vault.restoreFailed"));reload();}
           }} />
       </OsdkProvider>
-    </> : <small>端末のロックを解除して保存一覧を開き直してください。</small>}
+    </> : <small>{msg("vault.unlock")}</small>}
     <small role="status">{message}</small>
   </details>;
 }

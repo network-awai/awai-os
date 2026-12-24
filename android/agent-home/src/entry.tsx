@@ -10,6 +10,7 @@ import { SessionHome } from "./SessionHome.tsx";
 import { AgentSetup, type AgentSetupProps } from "./AgentSetup.tsx";
 import {discover} from "./app-tools.ts";
 import { snapshotApps, HOME_ONTOLOGY_RID, HOME_OSDK_URL, HomeEngine, homeSnapshotKey, type HostSnapshot } from "./engine.ts";
+import { setLocale } from "./messages.ts";
 import { createSetupController } from "./setup-state.ts";
 
 // client.js replaces the whole page on every render, so Home keeps one root: mounting into a new element
@@ -19,6 +20,8 @@ let setupCurrent: { element: Element; root: Root; revision: number } | null = nu
 
 export function mount(element: Element, snapshot: HostSnapshot, actions: HomeActions): void {
   if (current && current.element !== element) unmount();
+  // Same rule as Setup. The engine and the tools below build text, so the language comes first (AWAI-168).
+  document.documentElement.lang = setLocale(snapshot.locale);
   const first = !current;
   if (!current) current = { element, root: createRoot(element) };
   // AWAI-4358: a refresh with an unchanged host snapshot keeps the same OSDK client, so the loaded objects stay on

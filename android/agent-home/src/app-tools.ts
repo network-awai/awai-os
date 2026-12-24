@@ -1,11 +1,13 @@
+import {labels,lang,msg} from "./messages.ts";
 import type {App} from "./session.ts";
 
 export type AppSupport = {pages:ReadonlySet<string>; screen:ReadonlySet<string>; screenLaunch?:ReadonlySet<string>; sequence?:ReadonlySet<string>; edge?:ReadonlySet<string>};
 export type ProviderTool = "read_pages" | "scroll_down" | "scroll_up";
 export type AppTool = ProviderTool | "open" | "scroll_sequence" | "scroll_to_edge";
-export const appToolLabels = {
-  scroll_to_edge:"一覧の先頭・末尾へ", scroll_sequence:"連続スクロール", open:"起動", read_pages:"会話で読む", scroll_down:"下へスクロール", scroll_up:"上へスクロール"
-} as const;
+export const appToolLabels = labels({
+  scroll_to_edge:"tool.scrollToEdge", scroll_sequence:"tool.scrollSequence", open:"tool.open", read_pages:"tool.readPages",
+  scroll_down:"tool.scrollDown", scroll_up:"tool.scrollUp"
+});
 export const appsFor = (apps: App[]) =>
   apps.filter(a=>typeof a.appId==="string" && /^[A-Za-z][\w]*(\.[A-Za-z][\w]*)+$/.test(a.appId)
     && a.appId !== "network.awai.home" && a.paused !== "true");
@@ -52,12 +54,11 @@ export function toolCatalog(apps:App[],support?:AppSupport) {
 
 const resource = (operation:AppTool)=>"ui://awai.local/launcher/"+(operation==="open"?"app":operation)+".html";
 export const launcherUri=resource("open");
-const summaries = {
-  scroll_to_edge:"表示中の一覧の先頭または末尾まで移動し、到達を確認します。途中で停止できます。",
-  scroll_sequence:"指定した方向にスクロールします。移動量を毎回検証し、途中で停止できます。",
-  open:"Android で開きます。", read_pages:"アプリを起動せずに、この会話にページを読み込みます。",
-  scroll_up:"表示中の一覧を上にスクロールします。",scroll_down:"表示中の一覧を下にスクロールします。"
-};
+const summaries = labels({
+  scroll_to_edge:"tool.aboutScrollToEdge", scroll_sequence:"tool.aboutScrollSequence",
+  open:"tool.aboutOpen", read_pages:"tool.aboutReadPages",
+  scroll_up:"tool.aboutScrollUp", scroll_down:"tool.aboutScrollDown"
+});
 type Request = {jsonrpc:string; id:number; method:string; params?:{name?:string;uri?:string;arguments?:unknown}};
 const record=(x:unknown)=>x!==null && typeof x==="object" && !Array.isArray(x) && Object.getPrototypeOf(x)===Object.prototype;
 
@@ -86,8 +87,8 @@ export function launcherRpc(s:{sessionId:string},apps:App[],req:Request,support?
   if (req.method==="resources/read") {
     const match=tools.find(t=>resource(t.operation)===params?.uri);
     if (!match || Object.keys(params??{}).length!==1) return error(-32602);
-    const text='<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><p>'+summaries[match.operation]+
-      "会話はアプリに渡しません。実行には Home の確認が必要です。</p></html>";
+    const text='<!DOCTYPE html><html lang="'+lang()+'"><meta charset="utf-8"><p>'+summaries[match.operation]+
+      (lang()==="ja"?"":" ")+msg("tool.aboutPrivacy")+"</p></html>";
     return {...base,result:{contents:[{uri:resource(match.operation),mimeType:"text/html;profile=mcp-app",text}]}};
   }
   if(req.method!=="tools/call") return error(-32601);
@@ -103,7 +104,7 @@ export function launcherRpc(s:{sessionId:string},apps:App[],req:Request,support?
         typeof args.count!=="number" || !Number.isInteger(args.count) || args.count<2 || args.count>5) return error(-32602);
   } else if ("arguments" in params && (!record(args) || Object.keys(args).length)) return error(-32602);
   return {...base,result:{
-    content:[{type:"text",text:appToolLabels[operation]+"の確認が必要です"}],
+    content:[{type:"text",text:msg("tool.needsConfirmation",{operation:appToolLabels[operation]})}],
     structuredContent:{sessionId:s.sessionId,appId:app.appId,label:app.label,operation,...(operation==="scroll_to_edge"?{edge:args.edge}:{}),...(operation==="scroll_sequence"?{count:args.count,direction:args.direction}:{})}
   }};
 }

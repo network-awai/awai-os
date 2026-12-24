@@ -1,4 +1,4 @@
-import type {Session,Turn,Asset} from "./session.ts";
+import {sessionTitle,type Session,type Turn,type Asset} from "./session.ts";
 
 // Addresses only. Query, text, previews and model inputs stay out of OSDK.
 export type Hit={hitId:string;sessionId:string;kind:"title"|"me"|"assistant"|"browser"|"file";ordinal:number};
@@ -41,7 +41,7 @@ export function lookup(sessions:readonly Session[],query:string) {
       candidates.set(hitId,{location:{hitId,sessionId,kind,ordinal},item,text,at,session,
         ...("resourceId" in item ? {resourceId:item.resourceId,pageIndex:item.document?.index} : {})});
     };
-    add("title",0,session,session.title);
+    add("title",0,session,sessionTitle(session));
     for(let i=turns.length-1;i>=0;i--) add(turns[i].by,i+1,turns[i],turns[i].text);
     for(let i=assets.length-1;i>=0;i--){
       const item=assets[i];
@@ -56,7 +56,7 @@ export function lookup(sessions:readonly Session[],query:string) {
     const matches=current.filter(s=>s.sessionId===sessionId);
     if(matches.length!==1 || matches[0]!==c.session) return;
     const s=c.session;
-    if(kind==="title") return c.text===s.title ? c : undefined;
+    if(kind==="title") return c.text===sessionTitle(s) ? c : undefined;
     if(kind==="me" || kind==="assistant"){
       const t=s.turns[ordinal-1];
       return t && t===c.item && t.by===kind && t.text===c.text ? c : undefined;
@@ -76,7 +76,7 @@ export function lookup(sessions:readonly Session[],query:string) {
       if(!c) return;
       const {start,end}=range(c.text,c.at,term.length);
       const before=Array.from(c.text.slice(Math.max(0,start-28),start)),after=Array.from(c.text.slice(end,end+48));
-      return {title:c.session.title,before:(before.length>12?"…":"")+before.slice(-12).join(""),
+      return {title:sessionTitle(c.session),before:(before.length>12?"…":"")+before.slice(-12).join(""),
         match:c.text.slice(start,end),after:after.slice(0,22).join("")+(after.length>22?"…":"")};
     },
     land(current:readonly Session[],hit:Hit):Landing|undefined {

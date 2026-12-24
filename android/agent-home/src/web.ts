@@ -1,9 +1,11 @@
+import {lang,msg} from "./messages.ts";
 import {agrees} from "../design/turn-policy.mts";
 import routes from "../web-routes.json" with {type:"json"};
 
 export const sites=routes;
 const capability="home-read-page";
-export const webDescriptor={
+// The consent dialog shows these texts, so each request describes itself in the current language.
+export const describeWeb=()=>({
   schema:"kotoba.app.client-runtime.v1",target:"browser",profile:"trusted-page-v1",entry:"index.html",
   "local-state":{adapter:"localstorage",schema:"awai.home.reader.v1",version:1},workers:[],
   operations:sites.map(({origin,prefix,service})=>({
@@ -12,12 +14,13 @@ export const webDescriptor={
     endpoint:{origin,routes:[{method:"GET","path-prefix":prefix,"query-params":[]}]},
     "response-body":"text","max-response-bytes":2097152,"timeout-ms":20000,
     disclosure:{recipient:origin,country:null,countryStatus:"pending",
-      confirmCondition:"配信元の公開情報で処理国を確認できた場合に更新します。",
-      note:"配信先の処理国は未確認です。会話、ファイル、Cookie は送りません。",
-      "special-care":false,frequency:"one-time",purpose:"指定した公開文書をこの会話のタブで読む",
-      data:["要求元の IP アドレス","文書の URL","ブラウザの通信情報"]}
+      confirmCondition:msg("web.countryCondition"),
+      note:msg("web.countryNote"),
+      "special-care":false,frequency:"one-time",purpose:msg("web.purpose"),
+      data:[msg("web.dataIp"),msg("web.dataUrl"),msg("web.dataBrowser")]}
   }))
-};
+});
+export const webDescriptor=describeWeb();
 
 export function siteFor(url:string) {
   if (typeof url!=="string" || url.length>512) return;
@@ -104,11 +107,12 @@ export async function fetchDocument(url:string,signal:AbortSignal) {
   if (!site) throw Error("Undeclared document");
   // The builder verifies the pinned canonical module and ships it as runtime.js.
   const {createClientOperationBroker,createClientConsentHost}=await import("./runtime.js");
-  const consentHost=createClientConsentHost({locale:"ja"});
+  const consentHost=createClientConsentHost({locale:lang()});
+  const descriptor=describeWeb();
   try {
     const broker=createClientOperationBroker({
-      runtime:webDescriptor,requestedCapabilities:[capability],approvedOperations:webDescriptor.operations,
-      hostSupportedOperations:webDescriptor.operations.map(o=>[o.capability,o.service,o.operation]),
+      runtime:descriptor,requestedCapabilities:[capability],approvedOperations:descriptor.operations,
+      hostSupportedOperations:descriptor.operations.map(o=>[o.capability,o.service,o.operation]),
       app:{name:"Awai Home",provider:"Manimani"},consentHost
     });
     const response=await broker.invoke({capability,service:site.service,operation:"read-document"},

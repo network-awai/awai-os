@@ -1,3 +1,4 @@
+import {msg,number} from "./messages.ts";
 import {useRef, useState} from "react";
 import {contextBundle, preview, sameSource, sources, type Citation, type SubmittedQuote} from "./context.ts";
 import {topicSources,type Topic} from "./topic.ts";
@@ -7,8 +8,8 @@ import type {Session} from "./session.ts";
 export function Quotes({items}:{items:SubmittedQuote[]}) {
   return <div className="ms-excerpts">
     {items.map(item=><section key={item.slot}>
-      <b>{item.slot}　{item.label}</b>
-      <small>{item.range ? item.range+(item.excerpt?" · 抜粋":" · 全文") : item.excerpt && item.perSpeakerLimit ? "各発言の先頭最大 "+item.perSpeakerLimit+" 文字" : item.excerpt?"先頭 "+(item.sourceLength??Array.from(item.text).length).toLocaleString("ja-JP")+" 文字":"全文"}</small>
+      <b>{item.slot}{msg("gap")}{item.label}</b>
+      <small>{item.range ? msg(item.excerpt?"quote.rangeExcerpt":"quote.rangeFull",{range:item.range}) : item.excerpt && item.perSpeakerLimit ? msg("quote.perSpeaker",{count:item.perSpeakerLimit}) : item.excerpt?msg("quote.first",{count:number(item.sourceLength??Array.from(item.text).length)}):msg("part.full")}</small>
       <pre>{item.text}</pre>
     </section>)}
   </div>;
@@ -35,49 +36,49 @@ export function TopicPreview({session,topic,material,choose,stop,busy}:{
   return <>
     <div className="ms-topic">
       <button type="button" aria-haspopup="dialog" onClick={open} disabled={busy}>
-        <b>{material?"話題と資料を確認":"話題を継続中"}</b>
-        <span>{!attached ? "資料を選び直してください" : material
+        <b>{msg(material?"topic.withMaterial":"topic.active")}</b>
+        <span>{!attached ? msg("topic.chooseAgain") : material
           ? material.label+" · "+attached.quotes.at(-1)?.range
-          : attached.quotes.map(q=>q.label+(q.excerpt?"（抜粋）":"")).join(" ＋ ")}</span>
+          : attached.quotes.map(q=>q.label+(q.excerpt?msg("quote.excerptMark"):"")).reduce((first,second)=>msg("topic.pair",{first,second}))}</span>
       </button>
-      {material ? <button type="button" onClick={()=>choose()}>資料を外す</button> :
+      {material ? <button type="button" onClick={()=>choose()}>{msg("topic.removeMaterial")}</button> :
         session.assets.some(a=>a.kind!=="app" && a.body.trim()) &&
-        <button type="button" aria-haspopup="dialog" onClick={open} disabled={busy}>資料を添える</button>}
-      <button type="button" onClick={stop}>解除</button>
+        <button type="button" aria-haspopup="dialog" onClick={open} disabled={busy}>{msg("topic.addMaterial")}</button>}
+      <button type="button" onClick={stop}>{msg("topic.end")}</button>
     </div>
     <dialog ref={dialog} aria-labelledby="ms-topic-title" className="ms-picker ms-material"
       onClose={()=>{setPending(undefined);setEditing(false);}}>
-      <h2 id="ms-topic-title">次の質問に添える内容</h2>
-      <p>資料を添えるのは今回の質問だけです。次の質問には話題の起点と直近の回答を含むやりとりを使います。操作の依頼には添えません。</p>
+      <h2 id="ms-topic-title">{msg("topic.dialog")}</h2>
+      <p>{msg("topic.dialogNote")}</p>
       {(available.length>0 || pending) && <>
-        <label htmlFor="ms-resource">この会話のページ・ファイル</label>
+        <label htmlFor="ms-resource">{msg("topic.choose")}</label>
         <select id="ms-resource" value={pending?.id??""} onChange={e=>{
           const id=e.currentTarget.value;
           setPending(available.find(x=>x.id===id));
         }}>
-          <option value="">話題だけで質問</option>
-          {pending && !available.some(x=>x.id===pending.id) && <option value={pending.id} disabled>利用できない資料</option>}
+          <option value="">{msg("topic.only")}</option>
+          {pending && !available.some(x=>x.id===pending.id) && <option value={pending.id} disabled>{msg("topic.materialGone")}</option>}
           {available.map(m=><option value={m.id} key={m.id}>{m.label}</option>)}
         </select>
       </>}
       {valid && valid.sections>1 && <div className="ms-range">
         <button type="button" disabled={!valid.section}
-          onClick={()=>setPending(chooseMaterial(session,topic,valid.tab,valid.section-1))}>前の範囲</button>
+          onClick={()=>setPending(chooseMaterial(session,topic,valid.tab,valid.section-1))}>{msg("topic.previousRange")}</button>
         <span role="status">{valid.section+1} / {valid.sections}</span>
         <button type="button" disabled={valid.section+1>=valid.sections}
-          onClick={()=>setPending(chooseMaterial(session,topic,valid.tab,valid.section+1))}>次の範囲</button>
+          onClick={()=>setPending(chooseMaterial(session,topic,valid.tab,valid.section+1))}>{msg("topic.nextRange")}</button>
       </div>}
       {candidate ? <Quotes key={pending?.id+"-"+pending?.start}
         items={pending?[candidate.quotes.at(-1)!, ...candidate.quotes.slice(0,-1)]:candidate.quotes}/> : editing &&
-        <p role="alert">資料が変わったか、文字のない範囲です。範囲や資料を選び直してください。</p>}
+        <p role="alert">{msg("topic.badRange")}</p>}
       <div className="ms-choices">
-        <button type="button" ref={cancel} onClick={()=>dialog.current?.close()}>キャンセル</button>
+        <button type="button" ref={cancel} onClick={()=>dialog.current?.close()}>{msg("action.cancel")}</button>
         <button type="button" className="ms-attach" disabled={!candidate || busy}
           onClick={()=>{
             if(busy || !topicSources(session,topic,pending)) return;
             dialog.current?.close();
             choose(pending);
-          }}>この内容を使う</button>
+          }}>{msg("topic.use")}</button>
       </div>
     </dialog>
   </>;
@@ -97,34 +98,34 @@ export function ContextPicker({session, disabled, attached, draft, choose}:{
         setSelected(attached);
         dialog.current?.showModal();
       }}>
-      引用
+      {msg("picker.open")}
     </button>
     <dialog ref={dialog} aria-labelledby="ms-cite-title" className="ms-picker"
       onClose={()=>{setItems([]);setSelected([]);}}>
-      <h2 id="ms-cite-title">この会話から引用</h2>
-      <p>ページ、ファイル、会話から2件まで選べます。今回の質問だけに使い、操作は実行しません。</p>
+      <h2 id="ms-cite-title">{msg("picker.title")}</h2>
+      <p>{msg("picker.note")}</p>
       <div className="ms-sources">
         {items.map((c,index)=>{
           const i=selected.findIndex(x=>sameSource(x,c));
           return <button type="button" key={c.kind+c.id} data-kind={c.kind}
             autoFocus={index===0} disabled={i<0 && selected.length===2} aria-pressed={i>=0}
             onClick={()=>setSelected(i<0?[...selected,c]:selected.filter(x=>!sameSource(x,c)))}>
-            <b>{i<0?"":i===0?"A　":"B　"}{c.label}</b><span>{c.text}</span>
+            <b>{i<0?"":(i===0?"A":"B")+msg("gap")}{c.label}</b><span>{c.text}</span>
           </button>;
         })}
       </div>
       <div className="ms-preview">
         {selected.length>0 && <Quotes items={preview(selected)}/>}
       </div>
-      <small role="status">{invalid?"引用元が変わったか、質問と資料の合計が上限を超えています。選び直してください。":
-        selected.length+" / 2 件を選択"}</small>
+      <small role="status">{invalid?msg("picker.invalid"):
+        msg("picker.count",{done:selected.length,total:2})}</small>
       <div className="ms-choices">
-        <button type="button" onClick={()=>dialog.current?.close()}>やめる</button>
+        <button type="button" onClick={()=>dialog.current?.close()}>{msg("action.stopAsking")}</button>
         <button type="button" className="ms-attach" disabled={!selected.length || invalid || disabled} onClick={()=>{
           if (!selected.length || invalid) return;
           dialog.current?.close();
           choose(selected);
-        }}>質問に添える</button>
+        }}>{msg("picker.attach")}</button>
       </div>
     </dialog>
   </>;

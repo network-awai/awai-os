@@ -1,3 +1,5 @@
+import {msg} from "./messages.ts";
+import {command as example,toCommand} from "./commands.ts";
 // A plan is a one-turn proposal. Only Home resolves package IDs. No prompt, file,
 // history, agenda, screenshot, or application list is concatenated into another turn.
 import { appTarget, readIntent, proposeTool, assistantTurn, appsFor, pageBy, browse, save, proposePageNote, proposeLaunch, proposeSequence, proposeScroll, type App, type Session } from "./session.ts";
@@ -36,12 +38,12 @@ export function prepareReadPlan(s:Session,input:string,apps:App[],pages:Readonly
     if (s!==active || !unchanged || selected!==s.selected || latest?.length!==1 ||
         (intent.contextual && appTarget(s)?.launchStepId!==launchStepId) ||
         latest[0].appId!==appId || latest[0].label!==label || !readable.has(appId))
-      return reject("会話、タブ、またはアプリの状態が変わったため、読み込みを見送りました。");
+      return reject(msg("ask.readChanged"));
     if (answer.trim()!=="READ" || !turn || turn.stepId!==stepId ||
         turn.inference?.outcome!=="generated" || turn.inference.tokens<1 ||
         !proposeTool(s,active,current,{pages:readable,screen:new Set()},latest[0],"read_pages",stepId))
-      return reject("読み込みの提案を確認できませんでした。アプリの詳細から「会話で読む」を選べます。");
-    s.turns.push({by:"assistant",text:label+" のページをこの会話に読み込めます。",
+      return reject(msg("ask.readUnclear"));
+    s.turns.push({by:"assistant",text:msg("ask.readOffer",{app:label}),
       generatedBy:describeResult(turn.inference)});
     return true;
   }};
@@ -60,6 +62,7 @@ export const planPrompt = (input: string) => pageNoteIntent(input) ? noteInstruc
 // is still observable even when its proposed action is no longer applicable.
 export function acceptPlanSelection(s:Session,active:Session,step:Session["steps"][number],
     selected:string|undefined,continuous:boolean,value:string,ordinaryInput?:string){
+  if(ordinaryInput!==undefined) ordinaryInput=toCommand(ordinaryInput);
   if(step.operation!=="plan" || step.state!=="done" || step.sessionId!==s.sessionId || !s.steps.includes(step)) return false;
   if(s===active && s.selected===selected && continuous) return true;
   if(ordinaryInput!==undefined && !pageNoteIntent(ordinaryInput) && backgroundAnswer(ordinaryInput,value)){
@@ -68,7 +71,7 @@ export function acceptPlanSelection(s:Session,active:Session,step:Session["steps
     s.turns.push(reply);
   } else {
     step.state="superseded";
-    s.turns.push(assistantTurn(s,"画面を切り替えたため、前の依頼は実行していません。必要ならもう一度依頼してください。"));
+    s.turns.push(assistantTurn(s,msg("ask.switched")));
   }
   return false;
 }
@@ -97,6 +100,7 @@ function edgeIntent(input:string,apps:App[]) {
 
 // Only the originating turn can map a masked name back to its unchanged app.
 export function preparePlan(input:string, apps:App[], screens:ReadonlySet<string>) {
+  input=toCommand(input);
   // A label can change owners during generation, even without a tab switch.
   // Only keep local identifiers for labels that appeared in this request.
   const original=appsFor(apps).filter(a=>a.label && input.includes(a.label)).map(({label,appId})=>({label,appId}));
@@ -145,9 +149,10 @@ export function applyPlan(
   s: Session, active: Session, selected: string | undefined, input: string, result: string, apps: App[], screens: ReadonlySet<string> = new Set(),
   readable: ReadonlySet<string> = new Set(), sequences:ReadonlySet<string> = new Set(), inferenceId?:string, edges:ReadonlySet<string> = new Set()
 ): "apps" | "history" | "chat" | "pending" | "review" | "ignored" {
+  input = toCommand(input);
   const say = (text: string, ref?: string) => s.turns.push(assistantTurn(s,text,ref));
   if (active !== s || selected !== s.selected) {
-    say("会話またはタブが変わったため、操作を見送りました。");
+    say(msg("ask.changed"));
     return "ignored";
   }
   const value = result.trim();
@@ -155,7 +160,7 @@ export function applyPlan(
   if (goal) {
     if (value!==goal.verb+" "+goal.app.label || !proposeSequence(s,goal.app,apps,
         {screen:screens,edge:edges,pages:readable},goal.edge==="start"?"up":"down",goal.edge,inferenceId)) {
-      say("一覧の移動先とアプリの対応を確認できなかったため、操作を見送りました。");
+      say(msg("ask.edgeUnclear"));
       return "ignored";
     }
     return "pending";
@@ -168,11 +173,11 @@ export function applyPlan(
     if (!pageNoteIntent(input) || !parsed || pages.length!==1 || parsed[1]!==pages[0] ||
         refusesAction(input) ||
         candidates.length!==1 || app.label!==parsed[2]) {
-      say("対象を特定できませんでした。アプリ名とメモにするページ番号を一つずつ指定してください。");
+      say(msg("ask.noteUnclear"));
       return "ignored";
     }
     if(!readable.has(app.appId)){
-      say(app.label+" は会話内のページ読み取りに対応していません。");
+      say(msg("ask.notReadable",{app:app.label}));
       return "ignored";
     }
     proposePageNote(s,app,Number(parsed[1]));
@@ -180,7 +185,7 @@ export function applyPlan(
   }
 
   if (value==="NONE" || /^(?:START|END)(?:\s|$)/.test(value) || (/^(?:NEXT|PREV|SAVE|HISTORY|APPS|BROWSE|CLOSE|DOWN|UP|OPEN)(?:\s|$)/.test(value) && !agrees(input,value))) {
-    say("依頼と操作案が一致しないため、操作を見送りました。");
+    say(msg("ask.mismatch"));
     return "ignored";
   }
   if (/^(DOWN|UP)( |$)/.test(value)) {
@@ -190,7 +195,7 @@ export function applyPlan(
     if (matches.length !== 1 || !screens.has(app.appId) || /[\x00-\x1f\x7f]/.test(app.label)
         || value !== (down ? "DOWN " : "UP ") + app.label
         || !input.includes("スクロール") || !input.includes(down ? "下" : "上") || input.includes(down ? "上" : "下")) {
-      say("対象と方向を確認できません。対応アプリの名前と上下どちらかを指定してください。");
+      say(msg("ask.scrollUnclear"));
       return "ignored";
     }
     const command=input.replace(app.label,"").normalize("NFKC").replace(/\s/g,"");
@@ -203,8 +208,8 @@ export function applyPlan(
       }
       if (!count || !proposeSequence(s,app,apps,{screen:screens,sequence:sequences,pages:readable},
           down?"down":"up",count,inferenceId)) {
-        say(!count ? "移動する範囲を確認できませんでした。例「"+app.label+" を下に3回スクロールして」" :
-            "連続スクロールを開始できませんでした。対象アプリと会話の状態を確認してください。");
+        say(!count ? msg("ask.countUnclear",{example:example("command.scrollDownTimes",{app:app.label,count:3})}) :
+            msg("ask.sequenceFailed"));
         return "ignored";
       }
       return "pending";
@@ -214,32 +219,32 @@ export function applyPlan(
   }
   if (value === "NEXT" || value === "PREV") {
     const ok = pageBy(s, value === "NEXT" ? 1 : -1);
-    say(ok ? "ページを移動しました。" : "移動できるページがありません。", ok ? s.selected : undefined);
+    say(msg(ok ? "ask.pageMoved" : "ask.noPage"), ok ? s.selected : undefined);
     return ok ? "chat" : "ignored";
   }
   if (value === "BROWSE") {
-    say("この端末のアプリ一覧を開きました。", browse(s, apps));
+    say(msg("ask.appsOpened"), browse(s, apps));
   } else if (value === "SAVE") {
     if (!s.assets.some(a => a.kind === "browser" && a.resourceId === selected)) {
-      say("メモにするページを開いてください。");
+      say(msg("ask.openPageFirst"));
       return "ignored";
     }
-    say("開いているページをこの会話に保存しました。", save(s, apps));
+    say(msg("ask.pageSaved"), save(s, apps));
   } else if (value === "HISTORY" || value === "APPS" || value === "CLOSE") {
     s.selected = undefined;
-    say(value === "HISTORY" ? "操作履歴を表示します。" : value === "APPS" ? "アプリ画面に切り替えます。" : "パネルを閉じました。");
+    say(msg(value === "HISTORY" ? "ask.history" : value === "APPS" ? "ask.apps" : "ask.closed"));
     return value === "HISTORY" ? "history" : value === "APPS" ? "apps" : "chat";
   } else if (value.startsWith("OPEN ")) {
     const label = value.slice(5);
     const match = appsFor(apps).filter(a => a.label === label && !!label && input.includes(label));
     if (match.length !== 1 || /[\u0000-\u001f\u007f]/.test(label)) {
-      say("アプリ名を特定できませんでした。一覧から選んでください。");
+      say(msg("ask.appUnclear"));
       return "ignored";
     }
     if (proposeLaunch(s, match[0], apps)) return "pending";
     return "ignored";
   } else {
-    say(value || "回答がありませんでした。");
+    say(value || msg("ask.noAnswer"));
     return "ignored";
   }
   return "chat";

@@ -1,3 +1,4 @@
+import {lang,msg} from "./messages.ts";
 import {baseline, describeEvent, display, type Baseline, type EventRow} from "./changes.ts";
 import type {Session} from "./session.ts";
 import {describeResult, type InferenceResult} from "./inference.ts";
@@ -34,9 +35,9 @@ export function findReview(before:Baseline, current:Baseline, sourceId:string, c
     const mask=choices(event,current);
     const review:Review={sourceId,event,count:peers.length+1,schedule:scheduleKey(current),mask,
       status:mask.includes(true)?"offered":"no-candidate"};
-    const summary="「"+display(event.title)+"」と「"+display(peers[0].title)+"」"+
-      (peers.length>1?" ほか"+(peers.length-1)+"件":"")+"は開始時刻が同じです。";
-    return {review,summary:summary+(review.status==="no-candidate"?" 当日中の候補が見つかりません。":"")};
+    const pair={first:display(event.title),second:display(peers[0].title)};
+    const summary=peers.length>1 ? msg("agenda.conflictMore",{...pair,count:peers.length-1}) : msg("agenda.conflict",pair);
+    return {review,summary:summary+(review.status==="no-candidate"?" "+msg("agenda.noCandidate"):"")};
   }
 }
 
@@ -60,8 +61,8 @@ function valid(s:Session, active:Session, r:Review, rows:EventRow[]|undefined) {
 export function startReview(s:Session, active:Session, r:Review, rows:EventRow[]|undefined) {
   if (r.status!=="offered" || !valid(s,active,r,rows)) return;
   r.status="requested";
-  if (!s.saved && !s.turns.some(t=>t.by==="me")) s.title="予定の調整";
-  s.turns.push({by:"me",text:"開始時刻が重ならない候補を調べて、調整メモを作って。"});
+  if (!s.saved && !s.turns.some(t=>t.by==="me")) s.title=msg("request.rescheduleTitle");
+  s.turns.push({by:"me",text:msg("request.reschedule")});
   return suggestionPrompt(r.mask);
 }
 
@@ -70,26 +71,25 @@ export function finishReview(s:Session, active:Session, r:Review, rows:EventRow[
   if (r.status!=="requested" || r.stepId!==stepId || s.review!==r) return;
   if (!valid(s,active,r,rows)) {
     r.status="stale";
-    s.turns.push({by:"assistant",text:"予定または会話の状態が変わったため、候補を破棄しました。"});
+    s.turns.push({by:"assistant",text:msg("agenda.stale")});
     return;
   }
   const index=r.mask.indexOf(true);
   if (index<0 || receipt?.outcome!=="generated" || !receipt.tokens || !acceptsChoice(r.mask,answer)) {
     r.status="rejected";
-    s.turns.push({by:"assistant",text:"開始時刻と照合できる候補が得られませんでした。予定は変更していません。"});
+    s.turns.push({by:"assistant",text:msg("agenda.rejected")});
     return;
   }
   const at=new Date(Date.parse(r.event.at)+offsets[index]*60000).toISOString();
   const target=describeEvent({...r.event,at});
-  const reason=index===0?"30分後の開始を提案します。"
-    :offsets.slice(0,index).map(n=>n+"分後").join("と")+"は別の予定が始まるため、"+offsets[index]+"分後を提案します。";
-  const caveat="終了時刻は未確認です。予定は変更していません。";
+  const reason=msg((["agenda.after30","agenda.after60","agenda.after90"] as const)[index]);
+  const caveat=msg("agenda.caveat");
   const resourceId=s.sessionId+"-r"+s.assets.length;
-  s.assets.push({kind:"file",sessionId:s.sessionId,resourceId,title:"予定の調整案.md",source:"awai://home/agenda-draft",
-    body:["# 予定の調整案","","現在　"+describeEvent(r.event),"候補　"+target,"",reason,
-      "共有された予定に、候補と同じ開始時刻はありません。",caveat].join("\n")});
+  s.assets.push({kind:"file",sessionId:s.sessionId,resourceId,title:msg("agenda.noteTitle")+".md",source:"awai://home/agenda-draft",
+    body:["# "+msg("agenda.noteTitle"),"",msg("agenda.current",{event:describeEvent(r.event)}),
+      msg("agenda.candidate",{event:target}),"",reason,msg("agenda.noOverlap"),caveat].join("\n")});
   r.status="drafted";
   r.draftId=resourceId;
-  s.turns.push({by:"assistant",text:reason+"\n候補は "+target+" です。"+caveat,ref:resourceId,
-    generatedBy:describeResult(receipt)+" · 端末の予定と照合済み"});
+  s.turns.push({by:"assistant",text:reason+"\n"+msg("agenda.offer",{event:target})+(lang()==="ja"?"":" ")+caveat,ref:resourceId,
+    generatedBy:msg("agenda.checked",{origin:describeResult(receipt)})});
 }

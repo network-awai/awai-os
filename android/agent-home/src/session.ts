@@ -1,3 +1,5 @@
+import {msg,names,untitled} from "./messages.ts";
+import {toCommand} from "./commands.ts";
 import {isCurrentLink,recordVisit,revisit,webNeighbors} from "./web-history.ts";
 import {resourceTitle, memoSource, checkedRead, revision, memoText, type Origin} from "./revisions.ts";
 import {findReview, type Review} from "./agenda.ts";
@@ -87,9 +89,20 @@ export type Session = {
   changes: {resourceId:string;agendaCount:number;appCount:number}[];
   saved?: import('./snapshot.ts').SavedRef;
 };
-export const create = (id: string, botId = "manimani"): Session => ({
+// A conversation without a name keeps one stored title in every language. Home translates it for display only,
+// and only while it is this unnamed one: a saved or restored title is the person's own text.
+const unnamed=new WeakSet<Session>();
+export const sessionTitle=(s:Session)=>
+  unnamed.has(s) && !s.saved && s.title===untitled && s.turns.find(t=>t.by==="me")?.text!==untitled ? msg("nav.new") : s.title;
+export const keepTitle=(s:Session)=>{unnamed.delete(s);};
+export function create(id:string,botId="manimani"):Session {
+  const s=blank(id,botId);
+  unnamed.add(s);
+  return s;
+}
+const blank = (id: string, botId: string): Session => ({
   sessionId: id,
-  title: "新しい会話",
+  title: untitled,
   botId,
   turns: [],
   assets: [],
@@ -182,7 +195,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
     HomeSession: sessions.map((s) => ({
       sessionId: s.sessionId,
       botId: s.botId,
-      title: s.title,
+      title: sessionTitle(s),
       messageCount:s.turns.length,
       ...(pausedQuestion(s) ? {pausedQuestion:pausedQuestion(s)?.kind} : {}),
       ...replyPosition(s),
@@ -289,8 +302,8 @@ export function observe(s: Session, apps: App[], agenda: EventRow[], pending?: i
   s.baseline = now;
   if (!before) {
     step(s, "observe", "home");
-    const text = agenda.length ? "次の予定は " + describeEvent(agenda[0]) + "です。"
-      : "この端末のアプリ一覧には" + now.apps.size + " 件あります。一覧をメモにまとめたり、アプリを探したりできます。";
+    const text = agenda.length ? msg("guide.nextEvent",{event:describeEvent(agenda[0])})
+      : msg("guide.appCount",{count:now.apps.size});
     const last = s.turns.at(-1);
     if (last?.by !== "assistant" || last.text !== text) s.turns.push({by:"assistant",text});
     return;
@@ -306,7 +319,7 @@ export function observe(s: Session, apps: App[], agenda: EventRow[], pending?: i
   const conflict = difference.agendaCount ? findReview(before, now, resourceId) : undefined;
   if (difference.agendaCount) s.review = conflict?.review;
   s.turns.push({by: "assistant", text: difference.text + (conflict ? "\n" + conflict.summary : ""),
-    ref: resourceId, generatedBy:"Home の変更 · 端末内"});
+    ref: resourceId, generatedBy:msg("guide.changesOrigin")});
 }
 export function browse(s: Session, apps: App[], appId?: string) {
   const list = appsFor(apps),
@@ -317,18 +330,18 @@ export function browse(s: Session, apps: App[], appId?: string) {
   return add(
     s,
     "browser",
-    a?.label ?? "アプリ一覧",
+    a?.label ?? msg("guide.appList"),
     source,
     a
-      ? [a.label, a.appId, "Android アプリ", "起動時に確認します。"].join("\n")
+      ? [a.label, a.appId, msg("guide.androidApp"), msg("guide.checkedOnOpen")].join("\n")
       : list.map((a) => a.label).join("\n")
   );
 }
 export function save(s: Session, apps: App[]) {
   const page = s.assets.find((a) => a.resourceId === s.selected && a.kind === "browser");
-  const title = (page?.title ?? "端末のアプリ") + ".md";
+  const title = (page?.title ?? msg("guide.deviceApps")) + ".md";
   step(s, "write", title);
-  const body=page ? memoText(page.source,page) : "# 端末のアプリ\n\n"+
+  const body=page ? memoText(page.source,page) : "# "+msg("guide.deviceApps")+"\n\n"+
     appsFor(apps).map(a=>"- "+a.label+"  ·  "+a.appId).join("\n");
   const file=add(s,"file",title,page?.source ?? "awai://apps",body);
   if (page?.document || page?.web)
@@ -403,7 +416,7 @@ export function proposeLaunch(s: Session, candidate: App, apps: App[]) {
       params: { name: toolName(candidate) },
     });
     if (!("result" in r) || !("structuredContent" in r.result) || !r.result.structuredContent)
-      { say("このアプリは現在利用できません。"); return; }
+      { say(msg("app.unavailable")); return; }
     const { appId, label } = r.result.structuredContent;
     const request = step(s, "launch", appId, "pending");
     request.expiresAt = Date.now() + 120000;
@@ -411,11 +424,11 @@ export function proposeLaunch(s: Session, candidate: App, apps: App[]) {
     const ref = existing?.resourceId ?? add(s, "app", label, launcherUri, appId);
     appTabs.set(existing??s.assets.at(-1)!,{session:s,launch:request,appId,label,id:ref});
     s.selected = ref;
-    say(label + " を開きますか？ 会話の内容は渡しません。", ref);
+    say(msg("guide.askOpen",{app:label}), ref);
     return request;
 }
 
-export const changeQuestion = (text:string) => /^(何が変わった|変わったところを教えて|最新の変更を見せて)[？?。]?$/.test(text.trim());
+export const changeQuestion = (text:string) => /^(何が変わった|変わったところを教えて|最新の変更を見せて)[？?。]?$/.test(toCommand(text).trim());
 export function ask(s: Session, prompt: string, apps: App[], agenda: string[], chosen?: App, origin:"composer"|"shortcut"="composer") {
   const text = prompt.trim().slice(0, 1500);
   if (!text) return;
@@ -424,33 +437,34 @@ export function ask(s: Session, prompt: string, apps: App[], agenda: string[], c
   if(origin==="composer") s.draft = "";
   const say = (text: string, ref?: string) => { s.turns.push(assistantTurn(s,text,ref)); };
   const list = appsFor(apps);
+  const command = toCommand(text);
   if (!chosen && changeQuestion(text)) {
     const last = s.assets.findLast(a => a.kind === "file" && a.source === changeSource && a.sessionId === s.sessionId);
-    if (!last) return say("この会話では、まだ変更を記録していません。");
+    if (!last) return say(msg("guide.noChanges"));
     s.selected = last.resourceId;
-    return say("この会話で直近に確認した変更を開きました。", last.resourceId);
+    return say(msg("guide.lastChange"), last.resourceId);
   }
   if (!chosen && /^(最初|先頭|[0-9]+番目)のアプリを(調べて|表示|見せて)/.test(text)) {
     const index = Number(text.match(/^[0-9]+/)?.[0] ?? 1) - 1;
     const item = list[index];
-    if (!item) return say("該当するアプリはありません。");
+    if (!item) return say(msg("guide.noSuchApp"));
     const ref = browse(s, list, item.appId);
-    return say(item.label + " の詳細を開きました。", ref);
+    return say(msg("guide.appDetails",{app:item.label}), ref);
   }
   if (!chosen && s.assets.some(a=>a.resourceId===s.selected && a.web) &&
-      /^(前の?ページ|次の?ページ|ブラウザに戻)/.test(text)) {
-    const back=/^(前の?ページ(へ|に戻って)?|ブラウザに戻って)[。！!]?$/.test(text);
-    const next=/^次の?ページ(へ|に進んで|を開いて)?[。！!]?$/.test(text);
-    if(!back && !next) return say("「前のページへ」か「次のページへ」と頼んでください。");
-    if(!pageBy(s,back?-1:1)) return say("この会話で移動できるリンク先がありません。");
-    return say("開いていた文書を表示しました。",s.selected);
+      /^(前の?ページ|次の?ページ|ブラウザに戻)/.test(command)) {
+    const back=/^(前の?ページ(へ|に戻って)?|ブラウザに戻って)[。！!]?$/.test(command);
+    const next=/^次の?ページ(へ|に進んで|を開いて)?[。！!]?$/.test(command);
+    if(!back && !next) return say(msg("guide.pageHelp"));
+    if(!pageBy(s,back?-1:1)) return say(msg("guide.noLinked"));
+    return say(msg("guide.linkedShown"),s.selected);
   }
-  if (!chosen && /^(前のページ|ブラウザに戻)/.test(text)) {
+  if (!chosen && /^(前のページ|ブラウザに戻)/.test(command)) {
     const previous = s.assets.findLast((a) => a.kind === "browser" && a.resourceId !== s.selected);
-    if (!previous) return say("この会話にはほかのページがありません。");
+    if (!previous) return say(msg("guide.noOtherPage"));
     s.selected = previous.resourceId;
     step(s, "browse", previous.source);
-    return say("ページに戻りました。", s.selected);
+    return say(msg("guide.pageBack"), s.selected);
   }
   const candidate = chosen ?? list.find((a) => a.label && text.toLowerCase().includes(a.label.toLowerCase()));
   if (candidate && (chosen || (!/アプリ一覧|ブラウザで/.test(text) && /開いて|起動|open\s/i.test(text)))) {
@@ -458,23 +472,23 @@ export function ask(s: Session, prompt: string, apps: App[], agenda: string[], c
   }
   if (/保存|メモ|まとめ|ファイルに|save/i.test(text)) {
     const ref = save(s, list);
-    return say("この会話にメモを作りました。", ref);
+    return say(msg("guide.noteMade"), ref);
   }
   if (/予定|agenda/i.test(text))
-    return say(agenda.length ? agenda.join("\n") : "Home に共有された予定はありません。");
+    return say(agenda.length ? agenda.join("\n") : msg("guide.noEvents"));
   if (/閉じ|戻って|close/i.test(text)) {
     s.selected = undefined;
     step(s, "close", "panel");
-    return say("作業パネルを閉じました。");
+    return say(msg("guide.panelClosed"));
   }
   if (/ファイル|file/i.test(text)) {
     const f = s.assets.findLast((a) => a.kind === "file");
     if (f) s.selected = f.resourceId;
-    return say(f ? "直近のファイルを開きました。" : "この会話にはまだファイルがありません。", f?.resourceId);
+    return say(f ? msg("guide.fileOpened") : msg("guide.noFile"), f?.resourceId);
   }
   if (/アプリ|ブラウザ|一覧|browse|apps/i.test(text) || candidate) {
     const ref = browse(s, list, candidate?.appId);
-    return say("端末内のページを開きました。", ref);
+    return say(msg("guide.pageOpened"), ref);
   }
   return false;
 }
@@ -500,13 +514,13 @@ export function proposeTool(s:Session,active:Session,apps:App[],support:AppSuppo
   if(source) r.sourceRef=source.ref;
   r.expiresAt=Date.now()+(operation==="read_pages"?120000:30000);
   if (inferenceStepId!==undefined) r.inferenceStepId=inferenceStepId;
-  else s.turns.push({by:"me",text:app.label+" · "+appToolLabels[operation]});
+  else s.turns.push({by:"me",text:msg("tool.requested",{app:app.label,operation:appToolLabels[operation]})});
   return true;
 }
 
 // Resolve "this app" from an explicit selection, never the last mentioned name.
 export function readIntent(s:Session,input:string,apps:App[]) {
-  const text=input.trim();
+  const text=toCommand(input).trim();
   if (text.length>300 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text)) return;
   const match=/^(.+?)\s*(の(?:ページ|資料)を(?:この会話で|会話で)?(?:読んで|読み込んで)(?:ください)?[。！!]?)$/.exec(text);
   if (!match) return;
@@ -547,17 +561,16 @@ export function askTools(s:Session,active:Session,prompt:string,apps:App[],suppo
     const pages=query[1]==="読める";
     const ids=pages?support.pages:support.screen;
     const found=selected.filter(a=>ids.has(a.appId));
-    const labels=found.slice(0,8).map(a=>a.label).join("、");
-    const message=found.length ? (pages?"会話で読める":"スクロールできる")+"アプリは"+found.length+
-      "件です。"+labels+(found.length>8?" ほか":"")+"。"+(pages?"読み込む前に確認します。":"対象の一覧を画面に表示してください。")
-      : "現在、この操作に対応したアプリはありません。";
+    const items=names(found.slice(0,8).map(a=>a.label));
+    const message=found.length ? msg(pages?"guide.readable":"guide.scrollable",
+      {count:found.length,apps:found.length>8?msg("list.andMore",{items}):items}) : msg("guide.noSupport");
     const ref=found.length ? browse(s,selected,found.length===1?found[0].appId:undefined) : undefined;
     s.turns.push(assistantTurn(s,message,ref));
   } else {
-    const message=read?.contextual && !matches.length?"対象のアプリのタブを選ぶか、アプリ一覧から詳細を開いてください。":
-      matches.length>1?"同じ名前のアプリがあります。アプリ一覧から選んでください。":
-      matches.length===1 && support.pages.has(matches[0].appId)?"先に確認待ちの操作を完了してください。":
-      "このアプリのページは会話で読み込めません。アプリは起動していません。";
+    const message=read?.contextual && !matches.length?msg("guide.chooseTab"):
+      matches.length>1?msg("guide.sameName"):
+      matches.length===1 && support.pages.has(matches[0].appId)?msg("guide.finishFirst"):
+      msg("guide.notReadable");
     s.turns.push({by:"assistant",text:message});
   }
   return true;
@@ -604,8 +617,8 @@ export function proposeWorkflowSequence(s:Session,launch:Request,apps:App[],supp
   move.workflow=flow;
   move.sourceRef=launch.sourceRef;
   s.turns.push({by:"assistant",text:storeBatches.has(launch)
-    ? "ストアの移動範囲をストアで確認できます。移動中は「停止」を押せます。"
-    : flow.label+" の起動を確認しました。続けるには、Home とアプリを並べて移動範囲を確認してください。"});
+    ? msg("guide.confirmInStore")
+    : msg("guide.confirmMove",{app:flow.label})});
   return true;
 }
 
@@ -654,23 +667,24 @@ function beginSequence(s:Session,id:string,active:Session,apps:App[],available:R
     r!.state=state;
     if(reason) {
       seq.stopReason=reason;
-      const count=seq.requested===undefined?seq.confirmed+"回":seq.requested+"回のうち"+seq.confirmed+"回";
-      s.turns.push({by:"assistant",text:label+" · 停止ボタンを使えるか確認できず、スクロールを止めました。確認できた移動は"+count+"です。"});
+      s.turns.push({by:"assistant",text:seq.requested===undefined ?
+        msg("scroll.controlLost",{app:label!,count:seq.confirmed}) :
+        msg("scroll.controlLostOf",{app:label!,count:seq.confirmed,total:seq.requested})});
       return;
     }
     if(state==="done") completedSequences.add(r!);
     if (seq.edge) {
-      const label=seq.edge==="start"?"先頭":"末尾";
-      const text=state==="done" ? (seq.confirmed ? label+"に到達しました。" : "すでに"+label+"です。") :
-        state==="stopped" ? "スクロールを停止しました。" : label+"への到達を確認できなかったため、停止しました。";
-      s.turns.push({by:"assistant",text:r!.toolLabel+" · "+text+(seq.confirmed?" 移動を"+seq.confirmed+"回確認しました。":"")});
+      const top=seq.edge==="start";
+      const text=msg(state==="done" ? (seq.confirmed ? top?"scroll.reachedStart":"scroll.reachedEnd" :
+          top?"scroll.alreadyStart":"scroll.alreadyEnd") :
+        state==="stopped" ? "scroll.edgeStopped" : top?"scroll.missedStart":"scroll.missedEnd",{app:r!.toolLabel!});
+      s.turns.push({by:"assistant",text:text+(seq.confirmed?" "+msg("scroll.moves",{count:seq.confirmed}):"")});
       if(state==="done") recordMotion(s,r!);
       return;
     }
-    const summary=state==="done" ? "スクロールが完了しました。" :
-      state==="stopped" ? "続きの操作を止めました。" : "移動を確認できなかったため、ここで止めました。";
-    s.turns.push({by:"assistant",text:summary+" "+seq.confirmed+" / "+seq.requested+" 回を確認"+
-      (seq.confirmed ? " · "+seq.startPx+" → "+seq.lastPx+" px" : "")});
+    const summary=msg(state==="done" ? "scroll.done" : state==="stopped" ? "scroll.stopped" : "scroll.unconfirmed");
+    s.turns.push({by:"assistant",text:summary+" "+msg("scroll.count",{done:seq.confirmed,total:seq.requested!})+
+      (seq.confirmed ? " · "+msg("scroll.range",{from:seq.startPx!,to:seq.lastPx!}) : "")});
     if(state==="done") recordMotion(s,r!);
   }
   return {target:r.target,direction:seq.direction,edge:seq.edge,count:seq.requested,
@@ -752,11 +766,11 @@ function startScroll(s:Session,id:string,apps:App[],active:Session,inStore:boole
       s.effects.push({stepId:id, sessionId:s.sessionId, target, tool,
         before:String(before), after:String(after), height:String(height)});
       r.state = "done";
-      s.turns.push({by:"assistant", text:(tool === "scroll_down" ? "下" : "上") +
-        "にスクロールしました。表示位置 " + before + " → " + after + " px"});
+      s.turns.push({by:"assistant", text:msg(tool === "scroll_down" ? "scroll.movedDown" : "scroll.movedUp",
+        {from:before,to:after})});
       return true;
     } catch {
-      s.turns.push({by:"assistant", text:inStore?"ストアの移動を確認できませんでした。":"画面の移動を確認できませんでした。対象の一覧を並べて表示してください。"});
+      s.turns.push({by:"assistant", text:msg(inStore?"scroll.failedStore":"scroll.failed")});
       return false;
     }
   };
@@ -780,7 +794,7 @@ function storeSequenceReview(s:Session,move:Request,flow:Workflow,token:string){
     if(run) {if(failed) run.fail(); else run.stop();}
     else if(move.state==="pending"){
       move.state=denied?"denied":failed?"failed":"expired";
-      s.turns.push({by:"assistant",text:denied?"ストアで移動を取りやめました。":"ストアでの移動は開始していません。"});
+      s.turns.push({by:"assistant",text:msg(denied?"scroll.storeMoveDenied":"scroll.storeMoveNone")});
     }
   }
   return {tool,close,get finished(){return finished;},
@@ -849,7 +863,7 @@ export function storeReview(s:Session,launchId:string,token:string) {
     if(resolve) resolve(null,s);
     else if(move!.state==="pending") {
       move!.state=denied?"denied":"expired";
-      s.turns.push({by:"assistant",text:denied?"ストアでのスクロールを取りやめました。":"ストアでの確認を終了しました。"});
+      s.turns.push({by:"assistant",text:msg(denied?"scroll.storeDenied":"scroll.storeClosed")});
     }
   }
   return {tool,close,get finished(){return finished;},
@@ -887,25 +901,25 @@ export function answer(s: Session, id: string, allow: boolean, apps: App[], laun
     if (allow) return false;
     const expired=!r.expiresAt || r.expiresAt<=Date.now();
     r.state=expired?"expired":"denied";
-    s.turns.push({by:"assistant",text:expired?"読み込みの確認期限が切れました。":"読み込みを取りやめました。"});
+    s.turns.push({by:"assistant",text:msg(expired?"read.expired":"read.denied")});
     return true;
   }
   if (r.note) {
     if(allow) return false;
     r.state=!r.expiresAt || Date.now()>=r.expiresAt?"expired":"denied";
-    s.turns.push({by:"assistant",text:r.state==="expired"?"メモ作成の確認期限が切れました。":"メモの作成を取りやめました。"});
+    s.turns.push({by:"assistant",text:msg(r.state==="expired"?"note.expired":"note.denied")});
     return true;
   }
   if (isScroll(r)) {
     if (allow) return false;
     const expired = !r.expiresAt || Date.now() >= r.expiresAt;
     r.state = expired ? "expired" : "denied";
-    s.turns.push({by:"assistant",text:expired ? "スクロールの確認期限が切れました。" : "スクロールを取りやめました。"});
+    s.turns.push({by:"assistant",text:msg(expired ? "scroll.expired" : "scroll.denied")});
     return true;
   }
   if (!r.expiresAt || Date.now() >= r.expiresAt) {
     r.state = "expired";
-    s.turns.push({ by: "assistant", text: "起動の確認期限が切れました。" });
+    s.turns.push({ by: "assistant", text: msg("launch.expired") });
     return false;
   }
   r.state = "denied";
@@ -924,10 +938,10 @@ export function answer(s: Session, id: string, allow: boolean, apps: App[], laun
     by: "assistant",
     text:
       r.state === "denied"
-        ? "起動を取りやめました。"
+        ? msg("launch.denied")
         : r.state === "dispatched"
-        ? "Android に起動を依頼しました。"
-        : "開けませんでした。アプリ一覧から再度お試しください。",
+        ? msg("launch.dispatched")
+        : msg("launch.failed"),
   });
   return true;
 }
@@ -942,14 +956,14 @@ export function requestLaunch(s:Session, active:Session, stepId:string, apps:App
   if (!row || !currentSource(s,row,apps)) return;
   if(row.workflow?.goal!==undefined && (!screens.has(row.target) || !supportsMovement(row.workflow,port))){
     row.state="unavailable";
-    s.turns.push({by:"assistant",text:"連続スクロールへの対応を確認できないため、起動を取りやめました。"});
+    s.turns.push({by:"assistant",text:msg("launch.noSequence")});
     return;
   }
   const app = appsFor(apps).find(a=>a.appId===row.target);
   const expired = !row.expiresAt || Date.now()>=row.expiresAt;
   if (expired || !app || row.target.length>200) {
     row.state = expired ? "expired" : "unavailable";
-    s.turns.push({by:"assistant", text:row.state==="expired" ? "起動の確認期限が切れました。" : "このアプリは現在利用できません。"});
+    s.turns.push({by:"assistant", text:msg(row.state==="expired" ? "launch.expired" : "app.unavailable")});
     return;
   }
   const id=crypto.randomUUID(), target=row.target, label=app.label;
@@ -972,7 +986,7 @@ export function requestLaunch(s:Session, active:Session, stepId:string, apps:App
       else if (canReportScreen && result==="screen-foreground") screenReceipts.add(row);
       else if (!reportsVisibility(target) || result!=="foreground") return false;
       foregroundReceipts.add(row);
-      return finish("foreground",label+" が前面に表示されたことを確認しました。");
+      return finish("foreground",msg("launch.foreground",{app:label}));
     }
     if (row.state!=="launching") return false;
     switch(result){
@@ -982,15 +996,15 @@ export function requestLaunch(s:Session, active:Session, stepId:string, apps:App
       case "awaiting":
         if (reportsVisibility(target)) row.state="awaiting";
         return false;
-      case "blocked": return finish(result,"この画面からは "+label+" を起動できません。");
-      case "failed": return finish(result,label+" の起動に失敗しました。");
-      case "unavailable": return finish(result,label+" の起動先が見つかりません。");
-      case "dispatched": return finish(result,"Android に "+label+" の起動を依頼しました。前面表示は未確認です。");
+      case "blocked": return finish(result,msg("launch.blocked",{app:label}));
+      case "failed": return finish(result,msg("launch.appFailed",{app:label}));
+      case "unavailable": return finish(result,msg("launch.missing",{app:label}));
+      case "dispatched": return finish(result,msg("launch.appDispatched",{app:label}));
       default: return false;
     }
   };
   const expire=()=>["launching","awaiting"].includes(row.state) &&
-    finish("unconfirmed",label+" が前面に表示されたか確認できませんでした。");
+    finish("unconfirmed",msg("launch.unconfirmed",{app:label}));
   return {id,target,receipt,expire,requireScreenReceipt:!!row.workflow};
 }
 
@@ -1024,12 +1038,12 @@ export function deviceRequest(s: Session, op: DeviceOperation, input: string, in
     if (receipt && (ok || receipt.outcome!=="generated")) record.inference=receipt;
     if (inference) observeTurn(s,record,record.inference,metadata);
     record.state = ok ? "done" : "unavailable";
-    if (!ok) s.turns.push({ by: "assistant", text: record.inference ? describeResult(record.inference) : "処理が中止されたか、利用できませんでした。" });
+    if (!ok) s.turns.push({ by: "assistant", text: record.inference ? describeResult(record.inference) : msg("file.failed") });
     else if (op === "open") {
-      const ref = add(s, "file", "読み込んだ文書.txt", "Android Documents", value);
-      s.turns.push({ by: "assistant", text: "この会話にテキストを読み込みました。", ref });
+      const ref = add(s, "file", msg("file.importedName")+".txt", "Android Documents", value);
+      s.turns.push({ by: "assistant", text: msg("file.imported"), ref });
     } else if (op !== "plan") {
-      const reply:Turn={by:"assistant",text:inference ? value : "指定された保存先に書き出しました。"};
+      const reply:Turn={by:"assistant",text:inference ? value : msg("file.exported")};
       if (receipt) reply.generatedBy=describeResult(receipt);
       s.turns.push(reply);
     }
@@ -1046,17 +1060,17 @@ export function deviceRequest(s: Session, op: DeviceOperation, input: string, in
 export type Providers = { savedHits?:import("./saved-search.ts").SavedHit[]; hits?:import("./lookup.ts").Hit[]; planner?:import("./planner.ts").PlannerState; appSupport?:AppSupport; documents?: boolean; route?:Route; launcher?: boolean; pages?: boolean; background?: boolean; screen?:boolean; web?:boolean };
 function capabilities(s: Session, ports: Providers) {
   const rows = [
-    ["home", "会話・画面の切り替え", "Awai Home", "local", "local", "webview"],
-    ["browser", "アプリ一覧・詳細の閲覧", "awai://apps", "local", "local", "webview"],
-    ["memo", "会話のメモ作成", "Markdown", "local", "local", "webview"],
-    ["observe", "アプリと予定の変更を通知", "Awai Home", s.watching ? "local" : "paused", "session-toggle", "foreground"],
-    ["launch", "アプリの起動依頼", "Android", ports.launcher ? "request" : "offline", "each-operation", "single-use"],
-    ["documents", "ファイルの読み書き", "Android", ports.documents ? "request" : "offline", "system-picker", "single-use"],
-    ["turn", "質問を送る", "営 · Manimani", ports.route && canRequest(ports.route) ? "request" : "offline", "each-operation", "single-use"],
-    ["app-tools", "アプリのページを読む", "MCP", ports.pages ? "request" : "offline", "each-operation", "single-use"],
-    ["screen", "表示中の対応アプリをスクロール", "MCP", ports.screen ? "request" : "offline", "each-operation", "single-use"],
-    ["web", "公開文書のリンクを開く", "ブラウザ", ports.web ? "request" : "offline", "each-operation", "single-use"],
-    ["background", "アプリ一覧を定期確認", "Android · Manimani",
+    ["home", msg("capability.home"), "Awai Home", "local", "local", "webview"],
+    ["browser", msg("capability.browser"), "awai://apps", "local", "local", "webview"],
+    ["memo", msg("capability.memo"), "Markdown", "local", "local", "webview"],
+    ["observe", msg("capability.observe"), "Awai Home", s.watching ? "local" : "paused", "session-toggle", "foreground"],
+    ["launch", msg("capability.launch"), "Android", ports.launcher ? "request" : "offline", "each-operation", "single-use"],
+    ["documents", msg("capability.documents"), "Android", ports.documents ? "request" : "offline", "system-picker", "single-use"],
+    ["turn", msg("capability.turn"), msg("nav.connected"), ports.route && canRequest(ports.route) ? "request" : "offline", "each-operation", "single-use"],
+    ["app-tools", msg("capability.appTools"), "MCP", ports.pages ? "request" : "offline", "each-operation", "single-use"],
+    ["screen", msg("capability.screen"), "MCP", ports.screen ? "request" : "offline", "each-operation", "single-use"],
+    ["web", msg("capability.web"), msg("kind.browser"), ports.web ? "request" : "offline", "each-operation", "single-use"],
+    ["background", msg("capability.background"), "Android · Manimani",
       ports.background && s.saved ? "request" : "offline", "explicit-watch", "until-stopped"],
   ];
   return rows.map(([operation, title, provider, readiness, consent, lifetime]) => ({
@@ -1129,14 +1143,14 @@ export function proposePageNote(s:Session, app:App, page:number) {
   const r=step(s,"page-note",app.appId,"pending");
   r.expiresAt=Date.now()+120000;
   r.note={page,label:app.label,selected:s.selected};
-  s.turns.push({by:"assistant",text:app.label+" の "+page+" ページ目を読み、この会話にメモを作れます。"});
+  s.turns.push({by:"assistant",text:msg("note.offer",{app:app.label,page})});
   return r;
 }
 
 export function leavePageNotes(s:Session){
   for(const r of s.steps) if(r.note && (r.state==="pending" || r.state==="executing")){
     r.state="expired";
-    s.turns.push({by:"assistant",text:"会話を切り替えたため、メモの作成を中止しました。"});
+    s.turns.push({by:"assistant",text:msg("note.left")});
   }
 }
 
@@ -1157,14 +1171,14 @@ export function requestPageNote(s:Session, active:Session, id:string, target:str
     return false;
   };
   if (!r.expiresAt || r.expiresAt<=Date.now() || note.selected!==s.selected || !sameApp(apps)) {
-    stop("expired","確認期限が切れたか、対象が変わりました。もう一度依頼してください。");
+    stop("expired",msg("note.targetChanged"));
     return;
   }
   if(r.workflow){
     let supported=false;
     try { supported=port?.supportsScreenLaunch?.(target)===true; } catch { /* package changed */ }
     if(!supported || !supportsMovement(r.workflow,port)){
-      stop("unavailable","起動後の表示や画面操作を確認できなくなったため、資料は読み込んでいません。");
+      stop("unavailable",msg("note.supportLost"));
       return;
     }
   }
@@ -1176,17 +1190,17 @@ export function requestPageNote(s:Session, active:Session, id:string, target:str
     read.state="expired";
     if(r.state!=="executing") return false;
     if(current!==s || s.selected!==note.selected || !sameApp(available) || Date.now()>=deadline)
-      return stop("expired","時間切れか対象が変わったため、メモは作成しませんでした。");
+      return stop("expired",msg("note.timeout"));
     let doc;
     try { doc=decodePages(raw,target); }
     catch {
       read.state="failed";
-      return stop("failed","ページの内容を確認できなかったため、メモは作成しませんでした。");
+      return stop("failed",msg("note.badPage"));
     }
     read.state="done";
     const index=note.page-1, page=doc.pages[index];
     if (!page || !page.body.trim())
-      return stop("unavailable",note.page+" ページ目に読める本文がありません。メモは作成しませんでした。");
+      return stop("unavailable",msg("note.emptyPage",{page:note.page}));
     const app=s.assets.find(a=>a.sessionId===s.sessionId && a.kind==="app" && a.body===target && a.title===note.label);
     if(!app) add(s,"app",note.label,launcherUri,target);
     step(s,"browse",doc.uri+"#"+note.page);
@@ -1195,8 +1209,8 @@ export function requestPageNote(s:Session, active:Session, id:string, target:str
     reads.set(s.assets.at(-1)!,{owner:s,read,label:note.label});
     note.file=save(s,[]);
     r.state="done";
-    s.turns.push(checkedRead(s,{by:"assistant",text:note.label+" の "+note.page+" ページ目を開きました。",ref:note.browser,page:note.page}),
-      {by:"assistant",text:"このページのメモを作成しました。",ref:note.file});
+    s.turns.push(checkedRead(s,{by:"assistant",text:msg("note.pageOpened",{app:note.label,page:note.page}),ref:note.browser,page:note.page}),
+      {by:"assistant",text:msg("note.written"),ref:note.file});
     return true;
   };
 }
@@ -1220,10 +1234,10 @@ function readSnapshot(s:Session,target:string,apps:App[],proposal?:Request) {
       read.state = "done";
       if(label) reads.set(s.assets.at(-1)!,{owner:s,read,label});
       if(proposal) proposal.resultBrowserId=ref;
-      s.turns.push(checkedRead(s,{by:"assistant", text:"アプリから " + pages.length + " ページを読み込みました。", ref,page:1}));
+      s.turns.push(checkedRead(s,{by:"assistant", text:msg("read.done",{count:pages.length}), ref,page:1}));
       return true;
     } catch {
-      s.turns.push({by:"assistant", text:"ページを取得できなかったか、会話が変わりました。"});
+      s.turns.push({by:"assistant", text:msg("read.failed")});
       return false;
     }
   };
@@ -1242,7 +1256,7 @@ export function turnResource(s:Session,index:number) {
   const pinned=page===undefined ? undefined : a.document?.pages[page-1];
   if (page!==undefined && (!Number.isInteger(page) || a.kind!=="browser" || !pinned)) return;
   // Old snapshots only identified a tab. Never invent a historical page for them.
-  const title=pinned ? pinned.title+" · "+page+"ページ" : a.document ? "文書タブを開く" : a.title;
+  const title=pinned ? msg("page.title",{title:pinned.title,page:page!}) : a.document ? msg("page.tab") : a.title;
   return {resourceId:a.resourceId,kind:a.kind,title:resourceTitle(s,a,title),page};
 }
 export function openTurnResource(s:Session,active:Session,index:number) {
@@ -1301,8 +1315,7 @@ export function requestDocument(s:Session,url:string,from?:Asset) {
     const expired=active!==s || s.selected!==selected || (from && (source!==from.source || !isCurrentLink(s,from,url)));
     if (expired || page?.url!==url) {
       record.state=expired?"expired":"failed";
-      s.turns.push({by:"assistant",text:record.state==="expired"?"会話やタブが変わったため、表示しませんでした。":
-        "ページを取得できませんでした。許可、接続、文書形式をご確認ください。"});
+      s.turns.push({by:"assistant",text:msg(record.state==="expired"?"web.changed":"web.failed")});
       return false;
     }
     record.state="done";
@@ -1310,7 +1323,7 @@ export function requestDocument(s:Session,url:string,from?:Asset) {
     const opened=s.assets[s.assets.length-1];
     opened.web={links:page.links,truncated:page.truncated};
     if(from) recordVisit(s,from,opened);
-    s.turns.push(checkedRead(s,{by:"assistant",text:site.label+" の文書を開きました。",ref}));
+    s.turns.push(checkedRead(s,{by:"assistant",text:msg("web.opened",{site:site.label}),ref}));
     return true;
   };
 }
@@ -1378,7 +1391,7 @@ export function currentSource(s:Session,r:Request,apps:App[]) {
       s.steps.at(-2)?.stepId!==r.inferenceStepId || !currentMotion(s,apps,prior)))){
     if(r.state==="pending"){
       r.state="expired";
-      s.turns.push({by:"assistant",text:"選択したアプリか直前の移動結果が変わったため、操作を取りやめました。"});
+      s.turns.push({by:"assistant",text:msg("scroll.sourceChanged")});
     }
     return false;
   }
@@ -1395,7 +1408,7 @@ export function currentSource(s:Session,r:Request,apps:App[]) {
         r.target!==flow.appId || targets.length!==1 || targets[0].label!==flow.label || targets[0].appId!==flow.appId) {
       flow.stopped=true;
       if(r.state==="pending") r.state="expired";
-      s.turns.push({by:"assistant",text:"操作対象が変わったため、残りの手順を取りやめました。"});
+      s.turns.push({by:"assistant",text:msg("scroll.targetChanged")});
       return false;
     }
   }
@@ -1406,7 +1419,7 @@ export function currentSource(s:Session,r:Request,apps:App[]) {
      ref.readStepId===now.ref.readStepId && ref.page===now.ref.page) return true;
   if(r.state==="pending") {
     r.state="expired";
-    s.turns.push({by:"assistant",text:"資料か元のアプリが変わったため、操作を取りやめました。"});
+    s.turns.push({by:"assistant",text:msg("scroll.materialChanged")});
   }
   return false;
 }

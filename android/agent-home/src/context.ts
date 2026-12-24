@@ -1,3 +1,4 @@
+import {msg} from "./messages.ts";
 import {resourceTitle} from "./revisions.ts";
 import type {Session} from "./session.ts";
 
@@ -14,7 +15,7 @@ function quote(owner:Session,kind:Citation["kind"],id:string,label:string,text:s
   const chars=Array.from(text);
   return {owner,selectedAt:owner.selected,kind,id,label,text:chars.slice(0,1200).join(""),excerpt:chars.length>1200};
 }
-const who=(by:string)=>by==="me"?"あなた":"Manimani";
+const who=(by:string)=>by==="me"?msg("who.me"):"Manimani";
 function turnQuote(s:Session,i:number) {
   const t=s.turns[i];
   return quote(s,"turn",String(i),who(t.by)+" · "+(i+1),t.text);
@@ -41,16 +42,16 @@ export function sources(s:Session): Citation[] {
   const tabs=[...s.assets].reverse().sort((a,b)=>Number(b.resourceId===s.selected)-Number(a.resourceId===s.selected));
   for (const tab of tabs) {
     if (tab.sessionId===s.sessionId && tab.kind!=="app" && tab.body.trim())
-      list.push(quote(s,tab.kind,tab.resourceId,(tab.kind==="browser"?"ページ":"ファイル")+" · "+resourceTitle(s,tab),tab.body));
+      list.push(quote(s,tab.kind,tab.resourceId,msg("quote.label",{kind:msg(tab.kind==="browser"?"kind.page":"kind.file"),title:resourceTitle(s,tab)}),tab.body));
   }
   if (!s.turns.some(t=>t.by==="me")) return list;
   const first=s.turns.findIndex(t=>t.by==="me");
   const start=Math.max(first,s.turns.length-4);
   if (s.turns.length-start>1) {
-    const recent=s.turns.slice(start).map(t=>who(t.by)+"　"+t.text).join("\n\n");
+    const recent=s.turns.slice(start).map(t=>who(t.by)+msg("gap")+t.text).join("\n\n");
     // Do not silently lose the most recent message from a conversation window.
     if (Array.from(recent).length<=1200)
-      list.push(quote(s,"recent",start+"-"+(s.turns.length-1),"直近の会話 · "+(s.turns.length-start)+" 件",recent));
+      list.push(quote(s,"recent",start+"-"+(s.turns.length-1),msg("quote.recent",{count:s.turns.length-start}),recent));
   }
   for(let i=s.turns.length-1;i>=first;i--){
     const t=s.turns[i];
@@ -96,7 +97,8 @@ export function compareAnswer(use:ContextUse,expected:CaseReference,answer:strin
   const equal=answer.trim()===expected.text;
   use.comparison=equal?"equal":"different";
   return equal ? answer :
-    "端末で"+expected.kind+"に変換した結果　"+expected.text+"\nManimani の回答と異なります。\n\n元の回答　"+answer;
+    msg(expected.kind==="大文字"?"quote.upper":"quote.lower",{text:expected.text})+"\n"+msg("quote.differs")+
+      "\n\n"+msg("quote.original",{text:answer});
 }
 
 export type SubmittedQuote = Pick<Citation,"label"|"text"|"excerpt"> & {slot:ContextUse["slot"]; sourceLength?:number; perSpeakerLimit?:number; range?:string};
@@ -109,7 +111,7 @@ export function preview(selected:Citation[]):SubmittedQuote[] {
   const exchange=orderedExchange(selected);
   return selected.map(({label,text,excerpt},i)=>{
     const chars=Array.from(text),max=selected.length===1?1200:800;
-    const prefix=exchange ? (i===0?"前の質問　":"前の回答　") : "";
+    const prefix=exchange ? (msg(i===0?"journal.question":"journal.answer")+msg("gap")) : "";
     return {label,...(exchange ? {sourceLength:Math.min(chars.length,max)} : {}),slot:i===0?"A":"B",text:prefix+chars.slice(0,max).join(""),excerpt:excerpt || chars.length>max};
   });
 }
