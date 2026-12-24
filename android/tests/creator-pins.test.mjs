@@ -79,7 +79,7 @@ test('creator pins: no two entries share a file and the dev pins validate', asyn
     .replace("'./key-list.js'", JSON.stringify(new URL('../client/key-list.js', import.meta.url).href));
   const {validatePins} = await import('data:text/javascript;base64,' + Buffer.from(text).toString('base64'));
   assert.equal(validatePins(pins), pins);
-  assert.equal(Object.keys(pins.apks).length, 17);
+  assert.equal(Object.keys(pins.apks).length, 20); // 17 + three added with catalog r115 (#1209)
   const names = CREATOR.map(([, suffix, rev]) => `${rev}/${suffix}.apk`);
   assert.equal(new Set(names).size, CREATOR.length);
 });

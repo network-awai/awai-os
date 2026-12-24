@@ -69,12 +69,16 @@ export const accountUrl = (id) => `${TORIHIKI_NODE}/account?id=${accountId(id)}`
 export const TX_URL = `${TORIHIKI_NODE}/tx`;
 
 // AWAI-3881: finding-9 disclosure for every operation (same shape as
-// apps/murakumo/client/download-contract.js, AWAI-3842). The node runs on
-// Cloudflare Workers; per the owner decision (2026-11-23) it is declared
-// as the US infrastructure recipient rather than as a domestic service.
-const NODE_DISCLOSURE = { recipient: 'Cloudflare, Inc.', country: 'US', 'country-name': 'United States',
-  'foreign-info-url': 'https://www.cloudflare.com/', 'special-care': false, frequency: 'one-time',
-  note: 'Devnet only: no real assets. A signed transaction is public to the node once sent.' };
+// apps/murakumo/client/download-contract.js, AWAI-3842). The recipient is the
+// operator that decides what the data is used for, not the host that carries
+// the request (AGENTS.md, AWAI-3883): the node is Awai's own Worker
+// (network-awai/app-itonami-torihiki) and Cloudflare is its processor.
+// The operator is a Delaware LLC, so no country code is written until its
+// foreign-information page exists (AWAI-3886).
+const NODE_DISCLOSURE = { recipient: 'Awai Network LLC (devnet node)', country: null, countryStatus: 'pending',
+  confirmCondition: 'the foreign-information page for the operator is published (Legal)',
+  'special-care': false, frequency: 'one-time',
+  note: 'Registered in the United States (Delaware); its foreign-information page is in preparation. Devnet only: no real assets. A signed transaction is public to the node once sent.' };
 const DATA_WORDS = { 'request-ip': 'request IP address', 'market-id': 'market id', 'account-id': 'account id',
   'public-key': 'public key', 'signed-transaction': 'signed transaction', order: 'order details' };
 const disclosureFor = (capability, categories) => ({ ...NODE_DISCLOSURE,

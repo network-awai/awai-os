@@ -91,15 +91,26 @@ adb -s <serial> shell 'for p in ro.build.type ro.debuggable ro.adb.secure persis
 - AOSP の wireless debug の切り替えは Wi-Fi 接続を前提にしている。有線 LAN だけの PC で設定画面から有効にできるかは未確認。できない場合は、Ethernet でも有効にできるよう Settings を変えるか、PC では開発用 image の 5555 だけにするかを選ぶ。
 - 6600H に Wi-Fi があるか、Android から使えるかは、この文書では調べていない。
 
-## PC の USB debug の実現条件（未調査）
+## PC の USB debug の実現条件（image 側は 2026-12-24 に確認、実機側は未測定）
 
-USB で ADB を受けるには、PC 側が USB の device として動く必要がある。次の 3 点がそろうかを機種ごとに調べる。どれもこの文書では未測定である。
+USB で ADB を受けるには、PC 側が USB の device として動く必要がある。次の 3 点がそろうかを機種ごとに調べる。
 
 | 条件 | 調べ方（読み取りのみ） | 現状 |
 | --- | --- | --- |
-| device mode で動く USB controller とポートがある | 実機で `ls /sys/class/udc`、`ls /sys/class/typec`、`ls /sys/class/usb_role` | unknown（6600H、7735HS、7735H とも） |
-| kernel に UDC の driver、gadget、FunctionFS がある | build した kernel の config で `CONFIG_USB_GADGET`、`CONFIG_USB_CONFIGFS_F_FS`、controller の driver を確認 | unknown。この repo の patch と文書に該当の設定は見つからない |
-| Android 側が gadget で ADB を出す（`sys.usb.config`、USB HAL、init の設定） | `virt-common` の init と HAL を確認 | unknown |
+| 1. device mode で動く USB controller とポートがある | 実機で `ls /sys/class/udc`、`ls /sys/class/typec`、`ls /sys/class/usb_role`、USB controller の PCI ID | **unknown**（6600H、7735HS、7735H とも。実機での読み取りが要る） |
+| 2. kernel に UDC の driver、gadget、FunctionFS がある | build した kernel と module を確認 | **ほぼある**（2026-12-24、下の記録）。FunctionFS の設定値そのものは読めていない |
+| 3. Android 側が gadget で ADB を出す（`sys.usb.config`、USB HAL、init の設定） | image の init と HAL を確認 | **ある**（2026-12-24、下の記録）。実際に動くかは未測定 |
+
+### 2026-12-24 の読み取り（条件 2 と 3）
+
+対象は署名済み target-files `1796450139`（`user` / `release-keys`、kernel `7.3.0-gaef13bd66e42`、kernel の SHA-256 `2006474910a2b3a530c6c2a17cae4fc7eb480efdff08e1ba100b4dc9eb35960e`）。ファイルを読んだだけで、起動も実機での確認もしていない。
+
+- `dwc3.ko` は device mode 込みで作られている（`usb_gadget_udc_reset` と `usb_role_switch_register` を参照）。`usb_f_midi.ko`、`usb_f_uac2.ko`、`usbip-vudc.ko` と、Type-C・UCSI の module もある。
+- `dwc3-pci.ko` が対応する AMD の PCI ID は `1022:7912` と `1022:163a` の 2 つだけである。機体の USB controller がこのどちらかでなければ、今の module では device mode にならない。
+- kernel に設定（IKCONFIG）が埋め込まれていないので、`CONFIG_USB_CONFIGFS_F_FS` の値は直接読めていない。
+- `init.mainline.usb.rc` は `ffs.adb` の gadget を作り、USB HAL は `android.hardware.usb-service.basic` が入っている。`ro.adb.secure=1`。
+
+したがって、機種ごとに残る確認は条件 1 だけである。実機で `/sys/class/udc` が空なら、その機種は wireless debug だけになる。
 
 - 条件 1 を満たさない機種では、ソフトウェアだけでは USB debug を実現できない。その場合の扱い（その機種は wireless debug のみとする、対応ポートを持つ機種を要件にする、など）は調査結果を見て owner が決める。
 - USB の A-A ケーブルや host 同士の直結では ADB は通らない。
