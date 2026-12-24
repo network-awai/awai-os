@@ -24,7 +24,7 @@
         },
         {
           "id": "fleet-host-programs",
-          "run": "node --test app-ownership.test.mts fleet-ops.test.mts platform-state.test.mts disk-control.test.mts device-procedures.test.mts device-profile.test.mts esp-preserving-recovery.test.mts",
+          "run": "node --test app-ownership.test.mts fleet-ops.test.mts vm-network-step.test.mts platform-state.test.mts disk-control.test.mts device-procedures.test.mts device-profile.test.mts esp-preserving-recovery.test.mts",
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {
