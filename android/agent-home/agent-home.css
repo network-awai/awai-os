@@ -110,7 +110,11 @@
     -webkit-mask-image:radial-gradient(closest-side circle at 50% 50%,#000 79%,transparent 100%);
     mask-image:radial-gradient(closest-side circle at 50% 50%,#000 79%,transparent 100%); }
   .ah-setup-welcome .ah-setup-mark { inline-size:56px; block-size:56px; }
-  @media (prefers-color-scheme:dark) { .ah-setup-mark { mix-blend-mode:normal; } }
+  /* NEW-71-1: the logo file has no alpha, only a near-white ground. On a dark page the soft mask edge above showed that ground
+     as a white glow, so dark mode cuts it to a clean disc instead. The mark itself ends inside 78% of the radius. */
+  @media (prefers-color-scheme:dark) { .ah-setup-mark { mix-blend-mode:normal;
+    -webkit-mask-image:radial-gradient(closest-side circle at 50% 50%,#000 78%,transparent 80%);
+    mask-image:radial-gradient(closest-side circle at 50% 50%,#000 78%,transparent 80%); } }
   .ah-setup-progress { display:flex; flex-wrap:wrap; align-items:center; gap:.375rem .625rem; }
   .ah-setup-dots { display:flex; align-items:center; gap:.375rem; }
   .ah-setup-dot { inline-size:8px; block-size:8px; border-radius:999px; background:var(--container); }
