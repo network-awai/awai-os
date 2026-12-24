@@ -69,8 +69,9 @@ unchanged.
   apps on `tools/call` and `resources/read`.
 - Yotei's `apps/yotei/operations/wasm-manifest.json` and
   `apps/yotei/wasm/yotei-rules.wasm` are imported verbatim from
-  `network-awai/app-yotei@4e6f0ae` (`appId: "network.itonami.yotei"`, 733 bytes,
-  SHA-256 `02974f2ce11497ff390df8ae1e8c1976c058f7f79e2bcbf993eef3aecba4d1da`,
+  `network-awai/app-yotei@059173e` (`#32`, unified canonical `appId:
+  "network.awai.yotei"`, `legacyAppIds: ["network.itonami.yotei"]`,
+  `uiResourceUri: "ui://network.awai.yotei/app"`, 733 bytes, SHA-256
+  `02974f2ce11497ff390df8ae1e8c1976c058f7f79e2bcbf993eef3aecba4d1da`,
   0 imports, 15 exports) and wired in `apps.json` under `network.awai.yotei`
-  with `legacyAppIds: ["network.itonami.yotei"]` so neither `apps.json`'s
-  `appId` nor the manifest digest is mutated.
+  with `legacyAppIds: ["network.itonami.yotei"]`.

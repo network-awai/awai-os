@@ -104,7 +104,10 @@ test("loads real Yotei rules WASM (733 bytes, 0 imports, 15 exports) and matches
 
   assert.equal(handle.manifest.schema, MCP_APP_WASM_SCHEMA);
   assert.equal(handle.manifest.profile, RESTRICTED_WASM_PROFILE);
-  assert.equal(handle.appIdAlignment, "entry-legacy-alias");
+  assert.equal(handle.manifest.appId, "network.awai.yotei");
+  assert.deepEqual(handle.manifest.legacyAppIds, ["network.itonami.yotei"]);
+  assert.equal(handle.manifest.uiResourceUri, "ui://network.awai.yotei/app");
+  assert.equal(handle.appIdAlignment, "exact");
   assert.equal(WebAssembly.Module.imports(handle.module).length, 0);
   assert.equal(Object.keys(handle.exports).length, 15);
   assert.deepEqual(Object.keys(handle.exports).sort(), [...yoteiManifest.exports].sort());
@@ -338,22 +341,27 @@ test("fails closed on undeclared imports, ambient WASI, missing imports, missing
 });
 
 test("enforces appId and legacyAppIds alignment fail-closed", async () => {
-  // Exact match
-  assert.equal(verifyAppIdAlignment(yoteiManifest, { appId: "network.itonami.yotei" }), "exact");
-  // Entry legacyAppIds alias
+  // Exact match against unified canonical manifest
+  assert.equal(verifyAppIdAlignment(yoteiManifest, { appId: "network.awai.yotei" }), "exact");
+  // Manifest legacyAppIds alias acceptance (real yoteiManifest lists network.itonami.yotei)
+  assert.equal(verifyAppIdAlignment(yoteiManifest, { appId: "network.itonami.yotei" }), "manifest-legacy-alias");
+  // Entry legacyAppIds alias acceptance (legacy manifest fixture without legacyAppIds)
+  const legacyManifest = validateWasmManifest({
+    ...yoteiManifest,
+    appId: "network.itonami.yotei",
+    legacyAppIds: undefined,
+  });
   assert.equal(
-    verifyAppIdAlignment(yoteiManifest, { appId: "network.awai.yotei", legacyAppIds: ["network.itonami.yotei"] }),
+    verifyAppIdAlignment(legacyManifest, { appId: "network.awai.yotei", legacyAppIds: ["network.itonami.yotei"] }),
     "entry-legacy-alias",
   );
-  // Manifest legacyAppIds alias
-  const withManifestLegacy = validateWasmManifest({
-    ...yoteiManifest,
-    legacyAppIds: ["network.awai.yotei"],
-  });
-  assert.equal(verifyAppIdAlignment(withManifestLegacy, { appId: "network.awai.yotei" }), "manifest-legacy-alias");
-  // Mismatch without legacyAppIds
+  // Mismatch without legacyAppIds fails closed
   await assert.rejects(
-    loadWasmModule(yoteiBytes, yoteiManifest, { expectedApp: { appId: "network.awai.yotei" } }),
+    loadWasmModule(yoteiBytes, legacyManifest, { expectedApp: { appId: "network.awai.yotei" } }),
+    assertWasmError("app-id-mismatch"),
+  );
+  await assert.rejects(
+    loadWasmModule(yoteiBytes, yoteiManifest, { expectedApp: { appId: "network.awai.other" } }),
     assertWasmError("app-id-mismatch"),
   );
   // Unrelated appId even when legacyAppIds contains something else
@@ -384,7 +392,8 @@ test("wasm-host verifies all real apps.json entries and blocks unsafe paths and 
       assert.equal(result.declared, true);
       assert.equal(result.status, "verified");
       if (result.status === "verified") {
-        assert.equal(result.meta.appIdAlignment, "entry-legacy-alias");
+        assert.equal(result.meta.appIdAlignment, "exact");
+        assert.equal(result.meta.manifestAppId, "network.awai.yotei");
         assert.equal(result.meta.byteLength, EXPECTED_YOTEI_BYTES);
         assert.equal(result.meta.sha256, EXPECTED_YOTEI_SHA256);
         assert.equal(result.handle.call("bounded_calendar_valid_limit"), BOUNDED_EVENT_LIMIT);

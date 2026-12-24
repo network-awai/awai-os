@@ -1,6 +1,9 @@
 {
   "schema": "kotoba.mcp-app.wasm-module.v1",
-  "appId": "network.itonami.yotei",
+  "appId": "network.awai.yotei",
+  "legacyAppIds": [
+    "network.itonami.yotei"
+  ],
   "appVersion": "0.3.0",
   "profile": "restricted-wasm-v1",
   "target": "wasm32-unknown-unknown",
@@ -29,6 +32,6 @@
     "maxBytes": 65536,
     "maxMemoryPages": 1
   },
-  "uiResourceUri": "ui://network.itonami.yotei/app",
+  "uiResourceUri": "ui://network.awai.yotei/app",
   "paritySource": "osdk/calendar-rules.mts"
 }
