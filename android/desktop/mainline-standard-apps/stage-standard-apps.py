@@ -35,6 +35,15 @@ APPS = {
     # AWAI-168: the Japanese keyboard, from network-awai/app-nyuryoku. Android turns it on by itself only when it is
     # preinstalled and the system language is Japanese.
     "nyuryoku": ("network.awai.nyuryoku", "AwaiStandardNyuryoku"),
+    # AWAI-168: the offline speech engine and the screen reader (TalkBack), from network-awai/app-yomiage. Two packages,
+    # so that one can be replaced without the other. TalkBack finds the engine by itself.
+    "yomiage": ("network.awai.yomiage", "AwaiStandardYomiage"),
+    "talkback": ("com.android.talkback", "AwaiStandardTalkback"),
+}
+# Services without an icon. Each must declare the service it is there for instead of a launcher activity.
+SERVICE_ONLY = {
+    "network.awai.yomiage": "android.intent.action.TTS_SERVICE",
+    "com.android.talkback": "android.accessibilityservice.AccessibilityService",
 }
 LAUNCHER3_MANIFESTS = (
     Path("packages/apps/Launcher3/AndroidManifest.xml"),
@@ -204,7 +213,12 @@ def verify_apk(apk, pin, tools):
         raise ValueError(f"{apk.name}: package or versionCode differs from lock")
     if re.search(r"^package: .*\bsplit='", badging, re.M):
         raise ValueError(f"{apk.name}: expected a standalone APK, got a split")
-    if not re.search(r"^launchable-activity:", badging, re.M):
+    service = SERVICE_ONLY.get(pin["package"])
+    if service:
+        manifest = checked_output(tools / "aapt2", "dump", "xmltree", "--file", "AndroidManifest.xml", apk)
+        if f'="{service}"' not in manifest:
+            raise ValueError(f"{apk.name}: does not declare {service}")
+    elif not re.search(r"^launchable-activity:", badging, re.M):
         raise ValueError(f"{apk.name}: no MAIN/LAUNCHER activity")
     with zipfile.ZipFile(apk) as package_zip:
         native = [

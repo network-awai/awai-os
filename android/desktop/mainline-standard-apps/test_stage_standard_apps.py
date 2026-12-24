@@ -413,6 +413,47 @@ class StageStandardAppsHomeTest(unittest.TestCase):
         STAGER.stage_apps(self.source, self.tools, lock)
         self.assertIn("AwaiStandardNyuryoku", (self.source / STAGER.STAGE / "product.mk").read_text(encoding="utf-8"))
 
+    def _add_service_app(self, lock, app, declared):
+        package = STAGER.APPS[app][0]
+        apk = self.inputs / f"{app}.apk"
+        sha = _write_stub_apk(apk, {
+            "badging": f"package: name='{package}' versionCode='1' versionName='1'\n",
+            "xmltree": f'A: http://schemas.android.com/apk/res/android:name(0x01010003)="{declared}"\n',
+            "signers": [STORE_SIGNER],
+        })
+        data = json.loads(lock.read_text(encoding="utf-8"))
+        data["apps"].append({
+            "id": app, "package": package, "versionCode": 1,
+            "sha256": sha, "signerSha256": STORE_SIGNER, "path": apk.name,
+        })
+        lock.write_text(json.dumps(data), encoding="utf-8")
+
+    def test_the_speech_engine_stages_without_an_icon_and_without_the_reader(self):
+        lock = self._make_inputs()
+        self._add_service_app(lock, "yomiage", "android.intent.action.TTS_SERVICE")
+        STAGER.stage_apps(self.source, self.tools, lock)
+        product = (self.source / STAGER.STAGE / "product.mk").read_text(encoding="utf-8")
+        self.assertIn("AwaiStandardYomiage", product)
+        self.assertNotIn("AwaiStandardTalkback", product)
+
+    def test_the_screen_reader_stages_without_an_icon(self):
+        lock = self._make_inputs()
+        self._add_service_app(lock, "talkback", "android.accessibilityservice.AccessibilityService")
+        STAGER.stage_apps(self.source, self.tools, lock)
+        self.assertIn("AwaiStandardTalkback", (self.source / STAGER.STAGE / "product.mk").read_text(encoding="utf-8"))
+
+    def test_an_app_without_an_icon_must_declare_its_service(self):
+        lock = self._make_inputs()
+        self._add_service_app(lock, "yomiage", "android.intent.action.VIEW")
+        with self.assertRaisesRegex(ValueError, "does not declare android.intent.action.TTS_SERVICE"):
+            STAGER.stage_apps(self.source, self.tools, lock)
+
+    def test_any_other_app_still_needs_an_icon(self):
+        lock = self._make_inputs()
+        self._add_service_app(lock, "nyuryoku", "android.view.InputMethod")
+        with self.assertRaisesRegex(ValueError, "no MAIN/LAUNCHER activity"):
+            STAGER.stage_apps(self.source, self.tools, lock)
+
     def test_kagitaba_and_burauza_stage_when_present_in_lock(self):
         self.assertEqual(STAGER.APPS["kagitaba"], ("network.awai.kagitaba", "AwaiStandardKagitaba"))
         self.assertEqual(STAGER.APPS["burauza"], ("network.awai.burauza", "AwaiStandardBurauza"))
