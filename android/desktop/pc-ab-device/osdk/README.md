@@ -518,6 +518,12 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
 - **CI images and kept files (AWAI-3834).** `awai-ci-android` builds debug APKs. It holds the Android SDK, the NDK,
   JDK 21 and Rust, and no signing key. A job may name `artifacts`: when every step passed, `gad` keeps each file under
   `/home/gad/awai-ci-artifacts/<sha256>/`, reads it back, and the receipt and the commit status carry its SHA-256.
+  All Android jobs sign with one debug key kept on gad, so two builds of one commit give the same file.
+  `node awai-repo-ci-b2.mts publish --repo R --sha S --job apk` copies the kept files to the private B2 bucket, reads
+  them back and links them from the commit status; it runs on 21mbp, and gad holds no B2 key.
+- **Source (AWAI-4687).** The commit of a private repository goes to gad by git while the run waits for its turn
+  (`awai-repo-ci-source.mts`): 21mbp fetches it from GitHub and pushes it to a bare repository on gad, which sends only
+  what gad does not have yet. When that fails, the full archive is streamed as before. gad has no GitHub credential.
 - **Dead runs (AWAI-4687).** Before admission, the first waiting run sweeps gad (`awai-repo-ci-gad.mts`; alone:
   `node awai-repo-ci.mts sweep`). It removes an `rci-*` folder and its `.store` in `/dev/shm/awai-pr-ci` only when the
   run has no container, no process uses the folder and nothing in it was written for 60 minutes. It also removes an
@@ -536,6 +542,12 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
     `.awai/ci.json`; with less, it gets its turn sooner when memory is short.
   - A refusal for memory or storage names the three largest consumers: processes by resident memory, folders of
     `/dev/shm` by size, and for the root disk the processes of the last 24 hours by bytes written.
+  - When its turn comes, a run gives the slot back at once in two cases (`awai-repo-ci-settled.mts`): the pull request has a
+    newer commit (result `outdated`, nothing is published), or another run finished the same job of the same commit with
+    success while this one waited (its receipt is used, `reused`). A red result is never reused, and a job asked for again
+    after a result always runs. When GitHub or the ledger gives no clear answer, the job runs.
+  - Each step in a receipt carries `use`: the highest memory of its container, with page cache, and its CPU seconds. A
+    smaller `memoryMiB` or more slots should be decided from these numbers.
   - A client from before the queue keeps working: its runs count in all gates, and the two top slots carry the
     label it counts, so both kinds together never plan more than 5.
   - To go back at once: `echo 2 > ~/.local/state/itonami-vm/awai-repo-ci-queue-v1/max` on gad lowers the number for every
