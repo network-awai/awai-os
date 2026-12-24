@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="network.awai.webcheck" android:versionCode="1" android:versionName="1">
+  <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="34"/>
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <application android:label="webcheck" android:hasCode="true" android:allowBackup="false" android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+    <activity android:name="network.awai.webcheck.Main" android:exported="true">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    </activity>
+  </application>
+</manifest>
