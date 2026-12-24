@@ -21,7 +21,7 @@ VIRTIO_COMMON_PATCHES = (
     ("device/virt/virtio-common", "virtio-common-awai-pc-gpu-sysfs.patch", "AWAI-4090 Awai PC, Ryzen 5 6600H iGPU"),
     ("device/virt/virtio-common", "virtio-common-awai-apps.patch", "AWAI-4094: preinstall Awai Home and Awai Store"),
     ("device/virt/virtio-common", "virtio-common-awai-userdata-grow.patch", "AWAI-4332: grow /data"),
-    ("device/virt/virtio-common", "virtio-common-awai-wagara-icon-overlays.patch", "AWAI-3595: Awai OS RC 146+ wagara mon launcher icon RRO overlays"),
+    ("device/virt/virtio-common", "virtio-common-awai-wagara-icon-overlays.patch", "AWAI-3595: Awai OS RC 148+ wagara mon launcher icon RRO overlays"),
 )
 
 LAUNCHER3_PATCHES = (

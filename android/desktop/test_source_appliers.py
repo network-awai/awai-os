@@ -9,9 +9,11 @@ idempotency on re-run, and fail-closed refusal cases (wrong pinned HEAD,
 mismatch, symlink, modified asset, missing project).
 """
 
+import fnmatch
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import stat
 import subprocess
@@ -651,6 +653,19 @@ class PcAbDeviceAppliersTest(unittest.TestCase):
                 again = subprocess.run([sys.executable, str(script), str(tree)], capture_output=True, text=True)
                 self.assertEqual(again.returncode, 0, again.stderr + again.stdout)
                 self.assertIn("already applied", again.stdout)
+
+    def test_every_marker_is_added_by_its_own_patch(self):
+        """A marker its patch does not add makes the second run apply the patch again and fail."""
+        apply_py = runpy.run_path(str(self.pc / "apply.py"))
+        for _, patch_name, marker in apply_py["VIRTIO_COMMON_PATCHES"] + apply_py["VIRT_COMMON_PATCHES"]:
+            with self.subTest(patch=patch_name):
+                target, found = "", False
+                for line in (self.pc / "patches" / patch_name).read_text(encoding="utf-8").splitlines():
+                    if line.startswith("+++ b/"):
+                        target = line.rsplit("/", 1)[-1]
+                    elif line.startswith("+") and marker in line:
+                        found |= any(fnmatch.fnmatchcase(target, glob) for glob in apply_py["MARKER_GLOBS"])
+                self.assertTrue(found, f"{patch_name} does not add {marker!r} to a scanned file")
 
     def test_apply_py_refuses_unsupported_fstab(self):
         script = self.pc / "apply.py"
