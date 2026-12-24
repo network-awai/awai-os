@@ -1,0 +1,113 @@
+#!/usr/bin/env node
+/**
+ * The next Store catalog: carries the previous one forward and replaces the APKs of the named apps (AWAI-4687).
+ *
+ *   node android/next-catalog.mts --base store/distribution/<previous>/catalog-revN-raw.json --revision N+1 \
+ *        --out store/distribution/<new directory> --apk network.awai.yotei=FILE [--apk ID=FILE ...]
+ *   node android/next-catalog.mts pins --dir store/distribution/<new directory> --commit SHA
+ *
+ * The first form writes catalog-revN-raw.json and the APKs under their catalog names. An app that the previous catalog
+ * does not list is refused: installed Stores reject a whole catalog that names an app they do not know (Catalog.java).
+ * Every new APK must have the entry's package, a higher versionCode, the same signer, code for arm64-v8a and x86_64, and
+ * must not be debuggable. The second form rewrites android/online-pins.dev.json for the commit that holds the directory.
+ * Nothing is signed or published here. Run it, and the signing that follows, through sign-publish.mts: the specs
+ * store.next-catalog, store.catalog-envelope, store.next-pins and store.latest-pointer.
+ */
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, join, relative, resolve } from "node:path";
+import { parseArgs } from "node:util";
+
+export interface Artifact { platform: string; runtime: string; kind: string; asset: string; bytes: number; sha256: string; signerSha256?: string }
+export interface Entry { id: string; name: string; versionCode: number; versionName: string; artifacts: Artifact[]; [k: string]: unknown }
+export interface Catalog { schema: string; revision: number; expiresAt: number; apps: Entry[] }
+export interface ApkFacts { package: string; versionCode: number; versionName: string; abis: string[]; signers: string[]; debuggable: boolean; bytes: number; sha256: string }
+export interface Pins { revision: string; catalog: { url: string; sha256: string; maxBytes: number }; apks: Record<string, { url: string; sha256: string; maxBytes: number }> }
+
+const ROOT = resolve(import.meta.dirname, "..");
+const LIFETIME_DAYS = 30;
+export const ABIS = ["arm64-v8a", "x86_64"] as const;
+const sha256 = (b: Uint8Array): string => createHash("sha256").update(b).digest("hex");
+const apkOf = (e: Entry): Artifact => {
+  const all = e.artifacts.filter((a) => a.platform === "android" && a.kind === "apk");
+  if (all.length !== 1) throw new Error(`${e.id}: ${all.length} Android APKs in its entry`);
+  return all[0]!;
+};
+
+export function nextCatalog(base: Catalog, revision: number, apks: ReadonlyMap<string, ApkFacts>, now: number): Catalog {
+  if (revision !== base.revision + 1) throw new Error(`revision must be ${base.revision + 1}`);
+  if (apks.size === 0) throw new Error("no APK to replace");
+  for (const id of apks.keys()) if (!base.apps.some((e) => e.id === id)) throw new Error(`${id}: not in catalog ${base.revision}; installed Stores would refuse the whole catalog`);
+  const apps = base.apps.map((e): Entry => {
+    const f = apks.get(e.id);
+    if (!f) return e;
+    const old = apkOf(e);
+    if (f.package !== e.id) throw new Error(`${e.id}: the APK is ${f.package}`);
+    if (f.versionCode <= e.versionCode) throw new Error(`${e.id}: versionCode ${f.versionCode} is not above ${e.versionCode}`);
+    if (f.signers.length !== 1 || f.signers[0] !== old.signerSha256) throw new Error(`${e.id}: signer ${f.signers.join(",")} is not the published ${old.signerSha256}`);
+    if (f.debuggable) throw new Error(`${e.id}: the APK is debuggable`);
+    const missing = ABIS.filter((a) => !f.abis.includes(a));
+    if (missing.length) throw new Error(`${e.id}: no code for ${missing.join(", ")}`);
+    return { ...e, versionCode: f.versionCode, versionName: f.versionName, artifacts: e.artifacts.map((a) => (a === old ? { ...a, bytes: f.bytes, sha256: f.sha256 } : a)) };
+  });
+  return { ...base, revision, expiresAt: now + LIFETIME_DAYS * 86_400, apps };
+}
+
+/** Pins of the new catalog: replaced APKs at `commit`, every other APK as it was pinned before. */
+export function nextPins(old: Pins, catalog: Catalog, envelope: Uint8Array, dir: string, commit: string, present: ReadonlySet<string>): Pins {
+  if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error("--commit is a full SHA");
+  const at = (file: string): string => `https://raw.githubusercontent.com/network-awai/awai-os/${commit}/${dir}/${file}`;
+  const apks: Pins["apks"] = {};
+  for (const e of catalog.apps) {
+    const a = apkOf(e), file = basename(a.asset);
+    const before = old.apks[e.id];
+    if (present.has(file)) apks[e.id] = { url: at(file), sha256: a.sha256, maxBytes: a.bytes };
+    // The Store requires every URL of a pointer to name one commit; the files of earlier catalogs are in this commit too.
+    else if (before && before.sha256 === a.sha256) apks[e.id] = { ...before, url: before.url.replace(/\/awai-os\/[0-9a-f]{40}\//, `/awai-os/${commit}/`) };
+    else throw new Error(`${e.id}: neither in ${dir} nor pinned before with this digest`);
+  }
+  return { revision: commit, catalog: { url: at("catalog-envelope.json"), sha256: sha256(envelope), maxBytes: envelope.length }, apks };
+}
+
+export function apkFacts(file: string): ApkFacts {
+  const dir = join(process.env.ANDROID_HOME ?? join(homedir(), "Library/Android/sdk"), "build-tools");
+  const tools = join(dir, readdirSync(dir).filter((n) => /^\d+\.\d+\.\d+$/.test(n)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1)!);
+  const badging = execFileSync(join(tools, "aapt2"), ["dump", "badging", file], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const certs = execFileSync(join(tools, "apksigner"), ["verify", "--print-certs", file], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const m = /package: name='([^']+)' versionCode='(\d+)' versionName='([^']*)'/.exec(badging);
+  if (!m) throw new Error(`${file}: no package line`);
+  const code = [/^native-code: (.*)$/m, /^alt-native-code: (.*)$/m].flatMap((re) => re.exec(badging)?.[1]?.match(/[a-z0-9_-]+/g) ?? []);
+  const b = readFileSync(file);
+  return { package: m[1]!, versionCode: Number(m[2]), versionName: m[3]!, abis: code, debuggable: /^application-debuggable/m.test(badging), bytes: b.length, sha256: sha256(b),
+    signers: [...certs.matchAll(/certificate SHA-256 digest: ([0-9a-f]{64})/g)].map((x) => x[1]!) };
+}
+
+function main(): void {
+  const { values: v, positionals } = parseArgs({ allowPositionals: true, options: {
+    base: { type: "string" }, revision: { type: "string" }, out: { type: "string" }, apk: { type: "string", multiple: true }, dir: { type: "string" }, commit: { type: "string" } } });
+  if (positionals[0] === "pins") {
+    const dir = resolve(v.dir ?? ""), rel = relative(ROOT, dir), files = new Set(readdirSync(dir));
+    const raw = [...files].filter((f) => /^catalog-rev\d+-raw\.json$/.test(f));
+    if (raw.length !== 1 || !/^store\/distribution\/[a-z0-9-]+$/.test(rel)) throw new Error("--dir is one directory under store/distribution with one raw catalog");
+    const envelope = readFileSync(join(dir, "catalog-envelope.json")), text = readFileSync(join(dir, raw[0]!), "utf8");
+    if (JSON.parse(envelope.toString("utf8")).raw !== text) throw new Error("the envelope holds another catalog");
+    const path = join(ROOT, "android/online-pins.dev.json");
+    const pins = nextPins(JSON.parse(readFileSync(path, "utf8")), JSON.parse(text), envelope, rel, v.commit ?? "", files);
+    writeFileSync(path, JSON.stringify(pins, null, 2) + "\n");
+    console.log(JSON.stringify({ pins: relative(ROOT, path), apps: Object.keys(pins.apks).length, commit: v.commit }));
+    return;
+  }
+  if (!v.base || !v.out || !v.revision) throw new Error("--base, --revision, --out and --apk are required");
+  const files = new Map((v.apk ?? []).map((x) => { const i = x.indexOf("="); return [x.slice(0, i), resolve(x.slice(i + 1))] as const; }));
+  const facts = new Map([...files].map(([id, f]) => [id, apkFacts(f)] as const));
+  const next = nextCatalog(JSON.parse(readFileSync(v.base, "utf8")), Number(v.revision), facts, Math.floor(Date.now() / 1000));
+  const raw = join(v.out, `catalog-rev${next.revision}-raw.json`);
+  if (existsSync(raw)) throw new Error(`${raw} exists; a distribution directory is never rewritten`);
+  mkdirSync(v.out, { recursive: true });
+  for (const [id, f] of files) copyFileSync(f, join(v.out, basename(apkOf(next.apps.find((e) => e.id === id)!).asset)));
+  writeFileSync(raw, JSON.stringify(next));
+  console.log(JSON.stringify({ raw, revision: next.revision, apps: next.apps.length, replaced: Object.fromEntries(facts) }, null, 1));
+}
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) main();
