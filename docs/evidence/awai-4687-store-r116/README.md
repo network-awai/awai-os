@@ -24,6 +24,6 @@ r115 itself cannot save, so there is no data that was made in r115.
 | Files at the public address | All 21 pinned files (the catalog and 20 APKs) were downloaded before the pointer was published; size and SHA-256 match. |
 | Decision | `evaluateKeystoreSignedRelease` for both keys: `agent-autonomous-execute`, `requiresOwner: false` ([`evaluation.json`](evaluation.json)). |
 | Pointer | Sequence 7, signed by `awai-store-pointer-20261217` (`14c0686c…`), expires 2027-01-23. |
-| Rollback | Sign a pointer with a higher sequence that names catalog r115 again. Reverting `store/latest/` stops new devices only: a Store that has accepted sequence 7 refuses a lower one. |
+| Rollback | Reverting `store/latest/` stops the offer for Stores that have not seen it. A Store that has accepted sequence 7 and r116 refuses lower numbers, so for it the way back is a new catalog revision with other builds and a pointer with a higher sequence. |
 
 The private keys stay in the keychain of the release host; only their names and public fingerprints are recorded.
