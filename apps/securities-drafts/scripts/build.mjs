@@ -32,6 +32,6 @@ async function list(dir, rel = '') {
 }
 const files = {};
 for (const n of await list(out)) files[n] = sha(await readFile(resolve(out, n)));
-await writeFile(resolve(out, 'release.json'), JSON.stringify({schema: 'awai.app.artifact.v1', id: 'network.itonami.securitiesdrafts', version: '0.1.0',
+await writeFile(resolve(out, 'release.json'), JSON.stringify({schema: 'awai.app.artifact.v1', id: 'network.itonami.securitiesdrafts', version: JSON.parse(await readFile(resolve(app, 'package.json'), 'utf8')).version,
   host: 'awai.shell.host.v1', tauri: '3.0.0-alpha.6', messages: ['sese.023.001.09', 'semt.002.001.10'], externalOperations: 0, files}, null, 2) + '\n');
 console.log('Securities Drafts static build: ' + Object.keys(files).length + ' pinned files');
