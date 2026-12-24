@@ -125,13 +125,20 @@ The result is `results.json` in the evidence folder: `complete` only with steps 
 - `network: "none"` in the plan means the app must not connect to anything during these steps.
 - An APK without x86_64 code cannot run there; its result says `no-x86-64-code`.
 - `maturity.json` on awai.network reads the committed `docs/evidence/awai-4687-app-check/results.json`.
-- An entry with `web` and `id` is a page instead of an APK. `web-check-shell/` (built by its `build.mts`, pinned by SHA-256)
-  opens the address in the device's WebView. The result says whether it loads without an error, what the first screen
-  offers to use, and which hosts it asks. Problems: `page-did-not-load`, `first-screen-empty`, `still-loading` (the page still says so 25 s
-  after it finished), `nothing-to-use` (no field
-  and no button), `page-errors`, `undeclared-hosts`. Steps and the forced stop work as for an app.
-- `over` lists earlier builds that are installed and used first, for example the published build or the old package of a
-  handover. `carried` is the entry saved there; if the new build does not show it, the problem is `data-lost-on-update`.
+
+### Does an app's data come back: `cuttlefish-storage-check` (AWAI-4117)
+
+One Action checks that Memo keeps its notes in the storage host of Awai Drive. It takes two runs on two throwaway
+Cuttlefish devices and four APKs named by their SHA-256: Drive, Memo and a probe app signed with one test key, and the
+same probe signed with another key (`tauri/test/host-probe/build.mts` in network-awai/app-hozon makes them).
+
+- `role: "write"`: save a note, kill every process with SIGKILL, read the note again. The probe apps try to reach it.
+  Then a backup is made, and an older volume, an older copy of all of Drive and changed blocks must each be refused.
+- `role: "restore"`: on an empty device, a changed backup, a mistyped key and somebody else's key must be refused.
+  The right key brings the note back, and Memo goes on saving.
+- `carry` is a directory on the host that holds the backup and its key between the runs. The notes and the key are made
+  up. The key is removed from the evidence. Delete `carry` afterwards.
+- Every check is one entry in `results.json`; one that fails makes the run fail.
 
 ## Gates: every check through one Action (item 1336, decisions-gates)
 
@@ -586,9 +593,6 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   each open PR head and default-branch head gets its `awai-vm/<job>` status
   without anyone starting a run. `verify`, `rollback` (previous release) and
   `uninstall` complete it. A new repository joins with one line in the list.
-- **Boot promises in a VM.** `host-ops.mts plan|run boot-promises-vm` starts a factory image on gad with Secure Boot and a TPM,
-  and shows that a changed loader, a wrong key, changed bytes and an older image are refused, and that userdata is encrypted.
-  Two VMs at most, no product key. First results: `docs/evidence/awai-3612-20261225/`. A pass there is not a pass on a PC.
 - **ADR state.** `docs/adr/adr-state.json` holds each ADR's state (proposed,
   accepted, superseded or rejected) and its history. In that history every
   decision keeps its digest and the sha256 of the text decided.

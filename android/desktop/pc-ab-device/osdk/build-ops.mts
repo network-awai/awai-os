@@ -3074,6 +3074,247 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
 ` + CF_QA_TAIL;
 
 /**
+ * cuttlefish-storage-check (as gad, cvd groups; AWAI-4117): does an app keep its data in the storage host of Awai Drive, and
+ * does it come back on another device? Two runs on two disposable development Cuttlefish. role=write: Memo saves a note, both
+ * apps are killed with SIGKILL and the note is read again; another app with the same signer and one with another signer
+ * try to reach it; a backup is written; an older volume, an older copy of all of Drive and changed blocks are put in
+ * place and must be refused with a sentence. role=restore: a fresh device refuses a changed backup and wrong keys, then
+ * restores the note. "carry" holds the backup and the key between the runs. Notes and keys are made up in this step;
+ * the key is removed from the evidence. Device commands are fixed strings here; no parameter reaches the device.
+ */
+export const CUTTLEFISH_STORAGE_CHECK_STEP = CF_QA_HEAD + String.raw`    PKGS = {"drive": "network.awai.hozon", "memo": "network.awai.memo", "probe": "network.awai.storageprobe"}
+    DRIVE, MEMO, PROBE = PKGS["drive"], PKGS["memo"], PKGS["probe"]
+    HOST, SEEN = "/data/user/0/%s/no_backup/drive-host-v1" % DRIVE, "/data/user/0/%s/no_backup/storage-seen.v1.json" % MEMO
+    KEY_RE = re.compile(r"\b(?:[0-9A-HJKMNP-TV-Z]{4}-){13}[0-9A-HJKMNP-TV-Z]{4}\b")
+    NOTE, SECOND = "Storage check 4117", "Second note 4117"
+    role, carry = a["role"], host_path(a["carry"], "carry")
+    apks = {}
+    for name in ("drive", "memo", "probe", "foreign"):
+        apks[name] = host_path(a[name + "Apk"], name + "Apk")
+        if sha256_file(apks[name]) != a[name + "Sha256"]:
+            raise ValueError("%s APK does not match its expected digest" % name)
+    if role not in ("write", "restore") or not os.path.isdir(carry):
+        raise ValueError("role is write or restore and carry is a directory")
+    wait = lambda secs: time.sleep(0 if allow_any else secs)
+    results = checks["storage"] = []
+    def note(what, ok, **more):
+        results.append(dict({"check": what, "ok": bool(ok)}, **more))
+    sh("svc power stayon true"); sh("settings put system screen_off_timeout 1800000")
+    sh("cmd locale set-device-locale ja-JP"); wait(2)
+    def install(name):
+        rc, text = adb("install", "-r", apks[name], timeout=600)
+        if rc:
+            raise RuntimeError("install %s: %s" % (name, text.strip()[-300:]))
+    def seen_labels(tag):
+        return labels([n for n in nodes(tag) if n.get("package") in (MEMO, "com.android.documentsui", "com.google.android.documentsui")])
+    def hits(tag, label):
+        want, part = (label[1:], True) if label.startswith("~") else (label, False)
+        out_ = []
+        for n in nodes(tag):
+            vals = [n.get("text") or "", n.get("content-desc") or "", n.get("hint") or ""]
+            if center(n) and any((want in v) if part else (want == v.strip()) for v in vals):
+                x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+                if x2 > x1 and y2 > y1:
+                    out_.append(n)
+        return out_
+    def look(tag, label, secs=25):
+        end = time.time() + (0 if allow_any else secs)
+        while True:
+            got = hits(tag, label)
+            if got or time.time() >= end:
+                return got
+            time.sleep(1)
+    def scroll_to(tag, label):
+        for i in range(5):
+            got = look(tag, label, 6 if i == 0 else 2)
+            if got:
+                return got
+            sh("input swipe 960 760 960 300 400"); wait(1)
+        raise RuntimeError("not on screen: %s; there is: %s" % (label, json.dumps(seen_labels(tag + "-missing"), ensure_ascii=False)[:900]))
+    def tap(tag, label, last=False):
+        got = scroll_to(tag, label)
+        sh("input tap %d %d" % center(got[-1] if last else got[0])); wait(1.5)
+    def fill(tag, label, text):
+        # A web page gives the label and its field as two nodes: the field is the first one at or below the label.
+        got = scroll_to(tag, label)
+        top = lambda n: int(re.findall(r"\d+", n.get("bounds"))[1])
+        edits = [n for n in nodes(tag) if (n.get("class") or "").endswith("EditText") and center(n)]
+        field = [n for n in got if n in edits] or sorted((n for n in edits if top(n) >= top(got[-1])), key=top)[:1] or got
+        sh("input tap %d %d" % center(field[0])); wait(1)
+        sh("input keycombination 113 29"); sh("input keyevent KEYCODE_DEL")
+        sh("input text " + text.replace(" ", "%s")); wait(1)
+        # Back closes the keyboard, but without a keyboard it would close the dialog.
+        if "mInputShown=true" in sh("dumpsys input_method | grep mInputShown"):
+            sh("input keyevent KEYCODE_BACK"); wait(1)
+    def stop_all():
+        # SIGKILL to both apps and the storage host process: no save hook of an app runs.
+        sh("for p in $(pgrep -f '^(%s|%s)'); do kill -9 $p; done" % (MEMO.replace(".", "[.]"), DRIVE.replace(".", "[.]")))
+        sh("am force-stop " + MEMO); sh("am force-stop " + DRIVE)
+    def open_memo(tag):
+        sh("am start -W -n %s/.MainActivity" % MEMO, timeout=90); wait(5)
+        capture(tag, 1)
+    def memo_shows(tag, *wanted):
+        # The note itself, not a field that is being typed into.
+        return all(any(not (n.get("class") or "").endswith("EditText") for n in look(tag, "~" + w)) for w in wanted)
+    def refused(what, tag, *sentences):
+        open_memo(tag)
+        text = " ".join(seen_labels(tag + "-labels"))
+        for _ in range(0 if allow_any else 6):
+            if any(s in text for s in sentences):
+                break
+            wait(2); text = " ".join(seen_labels(tag + "-labels"))
+        said = [s for s in sentences if s in text]
+        note(what, bool(said) and NOTE not in text, sentence=said[:1], screen=text[:500])
+    def write_note(tag, text, first):
+        if first:
+            tap(tag + "-new", "新しいメモ", last=True)
+        tap(tag + "-edit", "編集"); fill(tag + "-body", "メモの内容", text); tap(tag + "-save", "保存する")
+        at = time.time()
+        if not memo_shows(tag + "-shown", text):
+            raise RuntimeError("the save is not shown: %s" % json.dumps(seen_labels(tag + "-notsaved"), ensure_ascii=False)[:600])
+        return at
+    def probe(name, extra=""):
+        install(name); sh("logcat -c")
+        sh("am start -W -n %s/.ProbeActivity %s" % (PROBE, extra), timeout=60)
+        end, line = time.time() + (0 if allow_any else 30), ""
+        while True:
+            m = re.search(r"AwaiStorageProbe\S*\s*:\s*(\{.*\})", sh("logcat -d -s AwaiStorageProbe:I"))
+            if m or time.time() >= end:
+                break
+            time.sleep(1)
+        adb("uninstall", PROBE, timeout=120)
+        return json.loads(m.group(1)) if m else {}
+    sh("logcat -b all -c")
+    # Both orders of installation must give Memo its permission: a permission can be defined after it was asked for.
+    for name in (("memo", "drive") if role == "write" else ("drive", "memo")):
+        install(name)
+    perm = sh("dumpsys package %s | grep 'HOST_IPC: granted'" % MEMO)
+    note("memo may use the storage host, installed %s it" % ("before" if role == "write" else "after"), "granted=true" in perm)
+    open_memo("01-start")
+    if role == "write":
+        write_note("02", NOTE, True)
+        stop_all(); note("processes are gone after the kill", not sh("pgrep -f '^(%s|%s)'" % (MEMO, DRIVE)).strip())
+        open_memo("03-again"); note("the note is there after the kill", memo_shows("03", NOTE))
+        host_files = sh("find %s -type f | sort" % HOST).split()
+        note("the storage host of Drive has files", any("/meta/" in f for f in host_files), files=len(host_files))
+        plain = sh("grep -rl '%s' %s /data/user/0/%s/files 2>/dev/null" % (NOTE, HOST, DRIVE)).strip()
+        note("Drive holds no readable note", not plain, found=plain[:300])
+        # Another app with the same signer sees an empty namespace; one with another signer sees nothing at all.
+        root = json.loads(sh("cat " + SEEN) or "{}").get("root", "")
+        mine = probe("probe", "--es cid " + root)
+        note("another app cannot read the namespace of Memo", re.fullmatch(r"01(55|71)1220[0-9a-f]{64}", root) and mine.get("bound") is True and mine.get("head") == "none" and mine.get("members") == 0
+             and mine.get("get") == "unauthorized" and mine.get("claimed") == "none" and mine.get("own") == "readable", probe=mine)
+        other = probe("foreign", "--es cid " + root)
+        note("an app with another signer cannot bind", other.get("bound") is False, probe=other)
+        # Recovery key and backup file for the second device. The key belongs to made-up notes and stays out of the evidence.
+        sh("am start -W -n %s/.MainActivity" % MEMO); wait(2)
+        tap("04-panel", "保存と復旧"); note("the panel says where the notes are", bool(look("04-where", "~Awai Drive に保存しています")))
+        tap("05-key", "復旧キーを表示する"); wait(2)
+        found = None
+        for _ in range(6):
+            for n in nodes("05-shown"):
+                found = found or KEY_RE.search((n.get("text") or "") + " " + (n.get("content-desc") or ""))
+            if found:
+                break
+            sh("input swipe 960 760 960 500 300"); wait(1)
+        note("the recovery key is shown on request", bool(found))
+        key = found.group(0) if found else "no key was shown"
+        with open(os.path.join(carry, "key"), "w") as f:
+            f.write(key)
+        tap("06-hide", "復旧キーを隠す"); tap("06-backup", "バックアップを作る"); wait(4); capture("06-picker", 1)
+        save = look("06-save", "保存", 15) or look("06-save", "SAVE", 3) or look("06-save", "Save", 2)
+        if not save:
+            raise RuntimeError("no save button in the picker: %s" % json.dumps(seen_labels("06-nosave"), ensure_ascii=False)[:600])
+        sh("input tap %d %d" % center(save[-1]))
+        note("Memo says that the backup is saved", bool(look("07-saved", "~バックアップを保存しました", 30)))
+        where = sh("find /data/media/0 -name 'memo.awai-backup*' -type f").split()
+        note("the backup file exists", len(where) == 1)
+        rc, _ = adb("pull", where[0] if where else "/none", os.path.join(carry, "backup"), timeout=60)
+        body = open(os.path.join(carry, "backup"), "rb").read() if not rc else b""
+        note("the backup is not readable without the key", len(body) > 0 and NOTE.encode() not in body and key.encode() not in body, bytes=len(body), sha256=hashlib.sha256(body).hexdigest())
+        # An older volume, then an older copy of everything Drive has.
+        stop_all(); sh("rm -rf /data/local/tmp/sc; mkdir /data/local/tmp/sc; cp -a %s /data/local/tmp/sc/old" % HOST)
+        open_memo("08-second"); write_note("08", SECOND, False); stop_all()
+        sh("cp -a %s /data/local/tmp/sc/new" % HOST)
+        def put_back(frm, *parts):
+            for part in parts or ("",):
+                sh("rm -rf %s/%s && cp -a /data/local/tmp/sc/%s/%s %s/%s" % (HOST, part, frm, part, HOST, part) if part else "rm -rf %s && cp -a /data/local/tmp/sc/%s %s" % (HOST, frm, HOST))
+            sh("restorecon -R " + HOST)
+        put_back("old", "meta", "pack")
+        refused("an older volume is refused by the storage host", "09-older-volume", "保存先で問題が見つかった")
+        stop_all(); put_back("old")
+        refused("an older copy of all of Drive is refused by Memo", "10-older-drive", "前に見た内容より古く")
+        stop_all(); put_back("new")
+        segments = [l.split(None, 1) for l in sh("cd %s && find meta pack -type f -size +0 -exec stat -c '%%s %%n' {} +" % HOST).splitlines() if re.search(r"(wal|seg|pack)", l)]
+        checks["volumeFiles"] = segments[:40]
+        changed = 0
+        for size, name in segments:
+            # One bit in each block of every file that can hold note data; nothing else changes.
+            path, size = "%s/%s" % (HOST, name.strip()), int(size)
+            for at in range(min(200, size // 2), size, 4096):
+                byte = sh("dd if='%s' bs=1 skip=%d count=1 2>/dev/null | od -An -tu1" % (path, at)).strip()
+                if byte.isdigit():
+                    sh("printf '\\x%02x' | dd of='%s' bs=1 seek=%d count=1 conv=notrunc 2>/dev/null" % (int(byte) ^ 1, path, at)); changed += 1
+        refused("changed blocks are refused (%d bits)" % changed, "11-changed", "壊れているか、書き換えられています", "保存先で問題が見つかった", "前に見た内容より古く")
+        stop_all(); put_back("new")
+        open_memo("12-back"); note("with the right files the notes are back", memo_shows("12", SECOND))
+    else:
+        key = open(os.path.join(carry, "key")).read().strip()
+        backup = open(os.path.join(carry, "backup"), "rb").read()
+        if not KEY_RE.fullmatch(key) or not backup:
+            raise ValueError("carry has no key and backup of the first device")
+        note("the second device starts without the note", not look("01-none", "~" + NOTE, 3))
+        broken = bytearray(backup); broken[len(broken) * 2 // 3] ^= 1
+        for name, body in (("backup-good.bin", backup), ("backup-changed.bin", bytes(broken))):
+            local = os.path.join(run, name); open(local, "wb").write(body)
+            adb("push", local, "/sdcard/Download/" + name, timeout=60)
+            sh("content call --uri content://media --method scan_file --arg /storage/emulated/0/Download/" + name)
+        wrong = ("0000-" * 14)[:-1]
+        raw = bytes([1] * 32); raw += hashlib.sha256(b"awai-recovery-key/v1" + raw).digest()[:3]
+        digits = "".join("0123456789ABCDEFGHJKMNPQRSTVWXYZ"[int.from_bytes(raw, "big") >> (275 - 5 * i) & 31] for i in range(56))
+        foreign_key = "-".join(digits[i:i + 4] for i in range(0, 56, 4))
+        def choose(tag, name):
+            tap(tag + "-choose", "バックアップを選ぶ"); wait(4)
+            if not look(tag + "-file", "~" + name, 8):
+                # The picker opens on recent files; the list of folders is behind the menu.
+                for label in ("ルートを表示する", "Show roots"):
+                    got = hits(tag + "-menu", label)
+                    if got:
+                        sh("input tap %d %d" % center(got[0])); wait(2); break
+                for label in ("ダウンロード", "Downloads", "Download"):
+                    got = hits(tag + "-roots", label)
+                    if got:
+                        sh("input tap %d %d" % center(got[0])); wait(3); break
+            tap(tag + "-pick", "~" + name); wait(3); capture(tag + "-chosen", 1)
+        tap("02-panel", "保存と復旧"); tap("02-restore", "バックアップから戻す")
+        choose("03", "backup-changed"); fill("03-key", "復旧キー", key); tap("03-go", "このバックアップを戻す")
+        note("a changed backup is refused", bool(look("03-said", "~バックアップが壊れているか")))
+        choose("04", "backup-good"); fill("04-key", "復旧キー", wrong); tap("04-go", "このバックアップを戻す")
+        note("a mistyped key is refused", bool(look("04-said", "~入力の間違い")))
+        fill("05-key", "復旧キー", foreign_key); tap("05-go", "このバックアップを戻す")
+        note("the key of somebody else is refused", bool(look("05-said", "~復旧キーが違います")))
+        note("nothing was written by the refused attempts", '"root"' not in sh("cat %s 2>/dev/null" % SEEN))
+        fill("06-key", "復旧キー", key); tap("06-go", "このバックアップを戻す"); wait(5); capture("06-restored", 1)
+        note("the note of the first device is here", memo_shows("06", NOTE))
+        stop_all(); open_memo("07-again"); note("it is still here after a kill", memo_shows("07", NOTE))
+        write_note("08", SECOND, False); stop_all(); open_memo("09-goes-on")
+        note("Memo goes on saving on the second device", memo_shows("09", SECOND))
+    log = sh("logcat -d -v brief -b main,system,crash", timeout=180)
+    crash = [l for l in log.splitlines() if re.search(r"Process: (%s|%s)|>>> (%s|%s)" % (MEMO, DRIVE, MEMO, DRIVE), l)]
+    note("no app crashed", not crash, lines=crash[:5])
+    # adbd logs every command of this check, so the typed key is in its lines. No other process may write it.
+    told = [l for l in log.splitlines() if any(w in l for w in (NOTE, SECOND, key)) and not re.match(r"I/adbd\s*\(\s*\d+\): adbd service requested 'shell[^']*:input text ", l)]
+    note("the device log has neither the note nor the key", not told, lines=[KEY_RE.sub("[key]", l)[:200] for l in told[:5]])
+    open(os.path.join(ev, "logcat-storage.txt"), "w").write("\n".join(l for l in log.splitlines() if re.search(r"AwaiDrive|awai_drive|MemoStorage|avc: .*(hozon|memo)", l))[-60000:].replace(key, "[key]"))
+    for f in os.listdir(ev):
+        if f.endswith((".xml", ".txt")):
+            p = os.path.join(ev, f); body = open(p, errors="replace").read(); open(p, "w").write(KEY_RE.sub("[key]", body))
+    open(os.path.join(ev, "results.json"), "w").write(json.dumps({"schema": "awai.storage-check.v1", "role": role, "date": time.strftime("%Y-%m-%d", time.gmtime()), "product": checks.get("product"),
+        "apks": {n: a[n + "Sha256"] for n in apks}, "checks": results}, ensure_ascii=False, indent=1))
+    out = {"ok": all(r["ok"] for r in results), "failed": [r["check"] for r in results if not r["ok"]], "checks": checks, "steps": steps}
+` + CF_QA_TAIL;
+
+/**
  * cuttlefish-store-yotei-qa (as gad, cvd groups; AWAI-4685): disposable rootable AOSP 17 Cuttlefish check for
  * (1) rebuilt network.awai.yotei (AwaiShellPlugin JSONObject.NULL fix, zero startup error banner) and
  * (2) Store v18 (RC 147, expires 2026-12-27) vs Store v19 (testkey-resigned disposable copy of unsigned v19)
@@ -3767,6 +4008,31 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
         flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)) }),
     },
     replaces: ["adb install / input / force-stop typed by hand to see whether an app runs and keeps its data (AWAI-4687)"],
+  },
+  "cuttlefish-storage-check": {
+    effect: "read-only", stage: "boot-check",
+    params: {
+      hostPackage: host("Cuttlefish host package (bin/launch_cvd, bin/adb)"), images: host("development Cuttlefish images directory"),
+      evidence: host("new directory for the screenshots, window dumps and results"),
+      role: { re: /^(write|restore)$/, required: true, doc: "write on the first device, restore on the second" },
+      carry: host("directory that holds the backup and the recovery key between the two runs; delete it afterwards"),
+      driveApk: host("Hozon (Awai Drive) APK"), driveSha256: digest("driveApk SHA-256"),
+      memoApk: host("Memo APK, same signer as driveApk"), memoSha256: digest("memoApk SHA-256"),
+      probeApk: host("probe app of app-hozon tauri/test/host-probe, same signer"), probeSha256: digest("probeApk SHA-256"),
+      foreignApk: host("the probe app with another signer"), foreignSha256: digest("foreignApk SHA-256"),
+      runTag: { re: RE.label, required: true }, timeoutSec: { re: /^\d{2,4}$/, default: "900" },
+      baseInstanceNum: { re: /^([2-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance (never 1), as for cuttlefish-launcher-qa" },
+      gpuMode: { re: /^(gfxstream_guest_angle|guest_swiftshader)$/, default: "gfxstream_guest_angle" },
+    },
+    impl: {
+      kind: "hosted", step: CUTTLEFISH_STORAGE_CHECK_STEP, user: "gad-cvd", timeoutMs: 3600_000,
+      input: (p) => ({ hostPackage: p.hostPackage, images: p.images, evidence: p.evidence, runTag: p.runTag, timeoutSec: Number(p.timeoutSec),
+        baseInstanceNum: p.baseInstanceNum, setupRestart: false, role: p.role, carry: p.carry,
+        driveApk: p.driveApk, driveSha256: p.driveSha256, memoApk: p.memoApk, memoSha256: p.memoSha256,
+        probeApk: p.probeApk, probeSha256: p.probeSha256, foreignApk: p.foreignApk, foreignSha256: p.foreignSha256,
+        flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)) }),
+    },
+    replaces: ["adb install / kill / copy of app data typed by hand to see whether an app gets its data back (AWAI-4117)"],
   },
   "cuttlefish-store-yotei-qa": {
     effect: "read-only", stage: "boot-check",

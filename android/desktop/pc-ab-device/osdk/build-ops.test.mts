@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { MURAKUMO_PIN,
-  CUTTLEFISH_DAILY_USE_QA_STEP, CUTTLEFISH_APP_CHECK_STEP, ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, BUILD_RECORD_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  CUTTLEFISH_DAILY_USE_QA_STEP, CUTTLEFISH_APP_CHECK_STEP, CUTTLEFISH_STORAGE_CHECK_STEP, ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, BUILD_RECORD_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, FRAMEWORK_DEFAULTS_RRO_MODULES, FRAMEWORK_DEFAULTS_RRO_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, LINEAGE_SETUPWIZARD_TARGETS, CUTTLEFISH_RC148_4BUG_QA_STEP, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -2082,4 +2082,32 @@ test("cuttlefish-manimani-ipc-qa: only the pinned Murakumo GGUF may be staged, w
   assert.deepEqual([given.modelId, given.modelBytes, given.minShmGiB, given.minMemGiB], [MURAKUMO_PIN.id, MURAKUMO_PIN.bytes, 6, 8]);
   const none = input.input({ ...base, model: "", minShmGiB: "6", minMemGiB: "8", timeoutSec: "900", gpuMode: "gfxstream_guest_angle" });
   assert.equal(none.model, undefined);
+});
+
+test("cuttlefish-storage-check: refuses wrong APKs, a wrong role and an instance in use before it starts a device", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cfstore-"));
+  const host = path.join(dir, "host");
+  mkdirSync(path.join(host, "bin"), { recursive: true });
+  // A device that boots and shows nothing: the check must fail and say which part, never pass on an empty screen.
+  for (const b of ["launch_cvd", "stop_cvd"]) writeFileSync(path.join(host, "bin", b), "#!/usr/bin/env python3\n");
+  writeFileSync(path.join(host, "bin/adb"), "#!/usr/bin/env python3\nimport sys\nif 'getprop sys.boot_completed' in sys.argv: print('1')\n");
+  for (const b of ["launch_cvd", "stop_cvd", "adb"]) chmodSync(path.join(host, "bin", b), 0o755);
+  const shm = path.join(dir, "shm"), carry = path.join(dir, "carry"); mkdirSync(shm); mkdirSync(carry);
+  const apks: Record<string, string> = {};
+  for (const n of ["drive", "memo", "probe", "foreign"]) { const f = path.join(dir, n + ".apk"); writeFileSync(f, n); apks[n + "Apk"] = f; apks[n + "Sha256"] = hex(n); }
+  const base = { hostPackage: host, images: dir, timeoutSec: 30, shmRoot: shm, baseInstanceNum: "8", flags: ["--daemon"], netRoot: fakeTaps(path.join(dir, "net"), 8), setupRestart: false, carry, ...apks };
+  const run = (tag: string, input: Record<string, unknown>) => runStep(CUTTLEFISH_STORAGE_CHECK_STEP, { ...base, role: "write", runTag: tag, evidence: path.join(dir, tag), ...input });
+  assert.match(String(run("s1", { memoSha256: hex("other") }).error), /memo APK does not match/);
+  assert.match(String(run("s2", { role: "wipe" }).error), /role is write or restore/);
+  const empty = run("s3", {});
+  assert.equal(empty.ok, false);
+  assert.match(String(empty.error), /not on screen: 新しいメモ/);
+  assert.equal(empty.runtimeRemoved, true);
+  const c = ctx(), W = "/home/gad/github/workspaces/x/";
+  const ok = { hostPackage: W + "host", images: W + "images", evidence: W + "ev", role: "restore", carry: W + "carry", runTag: "s1", baseInstanceNum: "4",
+    ...Object.fromEntries(["drive", "memo", "probe", "foreign"].flatMap((n) => [[n + "Apk", W + n + ".apk"], [n + "Sha256", hex(n)]])) };
+  assert.equal((await validate(c, "cuttlefish-storage-check", ok)).decision, "allow-execute");
+  for (const bad of [{ baseInstanceNum: "1" }, { role: "wipe" }, { carry: "/tmp/x" }]) {
+    assert.equal((await validate(c, "cuttlefish-storage-check", { ...ok, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
+  }
 });
