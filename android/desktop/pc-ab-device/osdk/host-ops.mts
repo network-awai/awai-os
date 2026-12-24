@@ -54,6 +54,8 @@ export const HOST_OPS: Gate[] = [
   { id: "virtio-dryrun-job", kind: "action", runsOn: "gad", passthrough: true, guarded: true, description: "Render the VKE Job definition to stdout (prints only with DRY_RUN=1)", programs: ["scripts/operator/virtio-dryrun/virtio-job.sh"], steps: [{ argv: ["bash", "scripts/operator/virtio-dryrun/virtio-job.sh"] }] },
   // PXE install disk plan
   { id: "pxe-install-generate-disk-plan", kind: "action", runsOn: "gad", passthrough: true, description: "Generate the PXE install disk plan from the recorded GPT", programs: ["android/desktop/pxe-install/generate-disk-plan.py", "android/desktop/pc-ab-device/awai-pc-install.py"], steps: [{ argv: ["python3", "android/desktop/pxe-install/generate-disk-plan.py"] }] },
+  // store.itonami.app DNS cutover (docs/otehon/store-site-dns-cutover-runbook.md)
+  nodeOp("store-site-cutover", "action", "operator-mac", "store/site/gad-cutover.mts", "Ask for the Cloudflare DNS token without echo, publish the uploaded store site from gad and turn its sync timer on, or turn the timer off: activate | stop-timer"),
   // initrd payloads (never run on the host)
   { id: "netboot-initrd", kind: "payload", runsOn: "device-initrd", description: "BusyBox /init of the LAN netboot (read-only NBD export, temporary userdata)", programs: [`${N}/init.sh`], steps: [] },
   { id: "persistence-install-initrd", kind: "payload", runsOn: "device-initrd", description: "BusyBox /init of the PXE install profile and its bounded boot-log stream", programs: [`${P}/init-install.sh`, `${P}/stream-boot-log.sh`], steps: [] },

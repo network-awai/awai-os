@@ -176,5 +176,8 @@
       }
     }
   },
-  "status": "Shipped unit. Identity matches lab/misc-recovery/clear-misc.sh."
+  "status": "Shipped unit. Identity matches lab/misc-recovery/clear-misc.sh.",
+  "recovery": {
+    "miscScript": "lab/misc-recovery/clear-misc.sh"
+  }
 }
