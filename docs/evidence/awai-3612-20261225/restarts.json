@@ -1,0 +1,1560 @@
+{
+ "first-start": {
+  "verdict": "android",
+  "kernelAt": 18.5,
+  "pictureAt": 104,
+  "ended": "time",
+  "seconds": 300.1,
+  "lines": [
+   "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+   "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+   "AWAI_EFI_TPM2_NV=COMMISSIONED",
+   "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+   "[8.7035] Boot mode from BCB: Normal",
+   "AWAI_EFI_QUICK_RESTARTS=0",
+   "[15.8570] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+   "[17.6972] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd10018"
+  ],
+  "memory": {
+   "kernel": [],
+   "properties": {
+    "ro.boot.verifiedbootstate": "green",
+    "ro.boot.veritymode": "enforcing",
+    "ro.boot.bootreason": "reboot,factory_reset",
+    "sys.boot_completed": "1",
+    "ro.boot.slot_suffix": "_a",
+    "sys.boot.reason": "reboot,factory_reset",
+    "ro.crypto.type": "file",
+    "ro.crypto.state": "encrypted"
+   }
+  },
+  "screens": [
+   [
+    19,
+    3
+   ],
+   [
+    22,
+    2
+   ],
+   [
+    25,
+    2
+   ],
+   [
+    28,
+    2
+   ],
+   [
+    31,
+    2
+   ],
+   [
+    34,
+    2
+   ],
+   [
+    37,
+    2
+   ],
+   [
+    40,
+    2
+   ],
+   [
+    43,
+    2
+   ],
+   [
+    47,
+    2
+   ],
+   [
+    50,
+    1
+   ],
+   [
+    53,
+    1
+   ],
+   [
+    58,
+    47
+   ],
+   [
+    61,
+    180
+   ],
+   [
+    64,
+    174
+   ],
+   [
+    67,
+    171
+   ],
+   [
+    70,
+    177
+   ],
+   [
+    74,
+    173
+   ],
+   [
+    77,
+    174
+   ],
+   [
+    80,
+    174
+   ],
+   [
+    83,
+    167
+   ],
+   [
+    86,
+    174
+   ],
+   [
+    89,
+    171
+   ],
+   [
+    92,
+    167
+   ],
+   [
+    95,
+    173
+   ],
+   [
+    98,
+    1
+   ],
+   [
+    101,
+    1
+   ],
+   [
+    104,
+    3384
+   ],
+   [
+    107,
+    3384
+   ],
+   [
+    110,
+    3384
+   ],
+   [
+    113,
+    3384
+   ],
+   [
+    117,
+    3384
+   ],
+   [
+    120,
+    3384
+   ],
+   [
+    123,
+    3384
+   ],
+   [
+    126,
+    3384
+   ],
+   [
+    129,
+    3384
+   ],
+   [
+    132,
+    3384
+   ],
+   [
+    135,
+    3384
+   ],
+   [
+    138,
+    3384
+   ],
+   [
+    141,
+    3384
+   ],
+   [
+    144,
+    3384
+   ],
+   [
+    147,
+    3384
+   ],
+   [
+    150,
+    3384
+   ],
+   [
+    153,
+    3384
+   ],
+   [
+    156,
+    3384
+   ],
+   [
+    159,
+    3384
+   ],
+   [
+    163,
+    2
+   ],
+   [
+    166,
+    2
+   ],
+   [
+    169,
+    2
+   ],
+   [
+    172,
+    2
+   ],
+   [
+    175,
+    2
+   ],
+   [
+    178,
+    2
+   ],
+   [
+    181,
+    2
+   ],
+   [
+    184,
+    2
+   ],
+   [
+    187,
+    2
+   ],
+   [
+    190,
+    2
+   ],
+   [
+    193,
+    2
+   ],
+   [
+    196,
+    2
+   ],
+   [
+    199,
+    2
+   ],
+   [
+    202,
+    2
+   ],
+   [
+    205,
+    2
+   ],
+   [
+    208,
+    2
+   ],
+   [
+    212,
+    2
+   ],
+   [
+    215,
+    2
+   ],
+   [
+    218,
+    2
+   ],
+   [
+    221,
+    2
+   ],
+   [
+    224,
+    2
+   ],
+   [
+    227,
+    2
+   ],
+   [
+    230,
+    2
+   ],
+   [
+    233,
+    2
+   ],
+   [
+    236,
+    2
+   ],
+   [
+    239,
+    2
+   ],
+   [
+    242,
+    2
+   ],
+   [
+    245,
+    2
+   ],
+   [
+    248,
+    2
+   ],
+   [
+    251,
+    2
+   ],
+   [
+    254,
+    2
+   ],
+   [
+    257,
+    2
+   ],
+   [
+    261,
+    2
+   ],
+   [
+    264,
+    2
+   ],
+   [
+    267,
+    2
+   ],
+   [
+    270,
+    2
+   ],
+   [
+    273,
+    2
+   ],
+   [
+    276,
+    2
+   ],
+   [
+    279,
+    2
+   ],
+   [
+    282,
+    2
+   ],
+   [
+    285,
+    2
+   ],
+   [
+    288,
+    2
+   ],
+   [
+    291,
+    2
+   ],
+   [
+    294,
+    2
+   ],
+   [
+    297,
+    2
+   ]
+  ],
+  "dataBefore": {
+   "userdataNamesItself": "ext4",
+   "userdataHead": "b2d7b5d7333179e1eda7a449859f25d0f973f6d841146000009d85db19353d4a",
+   "metadataFilesystem": "ext4",
+   "keyBytes": 0,
+   "keySha256": null
+  },
+  "dataAfter": {
+   "userdataNamesItself": null,
+   "userdataHead": "2999e9f03467e3f3ca8c360219e8d0c250c872f28721a4457cca47533c63559b",
+   "metadataFilesystem": "ext4",
+   "keyBytes": 92,
+   "keySha256": "ee96fcceb797fe31b4fcf7a94c14cca12865842fc7de219f2cfc71053246ef78"
+  }
+ },
+ "loop-stops": {
+  "how": "the same damage, slot B empty: starts until the loader stops, Enter, then one start more",
+  "verdict": "kernel-only",
+  "kernelAt": 2.8,
+  "pictureAt": null,
+  "ended": "reset",
+  "seconds": 8.2,
+  "lines": [
+   "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+   "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+   "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+   "[2.1869] Boot mode from BCB: Normal",
+   "AWAI_EFI_QUICK_RESTARTS=0",
+   "[2.4079] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+   "[2.5193] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd30018"
+  ],
+  "memory": {
+   "kernel": [
+    "device-mapper: verity-fec: 254:0: FEC 72184: corrected 8159 errors",
+    "device-mapper: verity-fec: 254:0: FEC 72184: failed to correct (2 erasures)",
+    "device-mapper: verity: 254:0: data block 72184 is corrupted",
+    "device-mapper: verity-fec: 254:0: FEC 72196: corrected 8160 errors",
+    "device-mapper: verity-fec: 254:0: FEC 72196: failed to correct (2 erasures)",
+    "device-mapper: verity: 254:0: data block 72196 is corrupted",
+    "device-mapper: verity-fec: 254:0: FEC 71169: corrected 8162 errors",
+    "device-mapper: verity-fec: 254:0: FEC 71169: failed to correct (2 erasures)",
+    "device-mapper: verity: 254:0: data block 71169 is corrupted",
+    "reboot: Restarting system with command 'dm-verity device corrupted'"
+   ],
+   "properties": {
+    "ro.boot.verifiedbootstate": "green",
+    "ro.boot.veritymode": "enforcing",
+    "ro.boot.slot_suffix": "_a"
+   }
+  },
+  "screens": [
+   [
+    3,
+    62
+   ],
+   [
+    6,
+    2
+   ]
+  ],
+  "next": [
+   {
+    "start": 2,
+    "verdict": "kernel-only",
+    "quick": "1",
+    "slot": "_a",
+    "pictureAt": null,
+    "seconds": 8.2,
+    "ended": "reset",
+    "said": [],
+    "kernel": [
+     "device-mapper: verity: 254:0: data block 71169 is corrupted",
+     "reboot: Restarting system with command 'dm-verity device corrupted'"
+    ],
+    "active": "a"
+   },
+   {
+    "start": 3,
+    "verdict": "kernel-only",
+    "quick": "2",
+    "slot": "_a",
+    "pictureAt": null,
+    "seconds": 11.3,
+    "ended": "reset",
+    "said": [],
+    "kernel": [
+     "device-mapper: verity: 254:0: data block 72196 is corrupted",
+     "reboot: Restarting system with command 'dm-verity device corrupted'"
+    ],
+    "active": "a"
+   },
+   {
+    "start": 4,
+    "verdict": "kernel-only",
+    "quick": "3",
+    "slot": "_a",
+    "pictureAt": null,
+    "seconds": 12.4,
+    "ended": "reset",
+    "said": [],
+    "kernel": [
+     "device-mapper: verity: 254:0: data block 71169 is corrupted",
+     "reboot: Restarting system with command 'dm-verity device corrupted'"
+    ],
+    "active": "a"
+   },
+   {
+    "start": 5,
+    "verdict": "kernel-only",
+    "quick": "4",
+    "slot": "_a",
+    "pictureAt": null,
+    "seconds": 8.2,
+    "ended": "reset",
+    "said": [],
+    "kernel": [
+     "device-mapper: verity: 254:0: data block 71169 is corrupted",
+     "reboot: Restarting system with command 'dm-verity device corrupted'"
+    ],
+    "active": "a"
+   },
+   {
+    "start": 6,
+    "verdict": "kernel-only",
+    "quick": "5",
+    "slot": "_a",
+    "pictureAt": null,
+    "seconds": 11.2,
+    "ended": "reset",
+    "said": [],
+    "kernel": [
+     "device-mapper: verity: 254:0: data block 71169 is corrupted",
+     "reboot: Restarting system with command 'dm-verity device corrupted'"
+    ],
+    "active": "a"
+   },
+   {
+    "start": 7,
+    "verdict": "stopped",
+    "quick": "6",
+    "slot": null,
+    "pictureAt": null,
+    "seconds": 8.1,
+    "ended": "reset",
+    "said": [
+     "AWAI_EFI_STOPPED=QUICK_RESTARTS",
+     "AWAI_EFI_STOPPED=TRY_AGAIN"
+    ],
+    "kernel": [],
+    "active": "a"
+   }
+  ],
+  "slots": {
+   "global_active_slot": "a",
+   "global_current_slot": "a",
+   "global_no_auto_slot_switch": "false",
+   "slot_a_is_bootable": "true",
+   "slot_a_is_successful": "true",
+   "slot_a_retry_count": "",
+   "slot_b_is_bootable": "false",
+   "slot_b_is_successful": "false",
+   "slot_b_retry_count": ""
+  },
+  "afterEnter": {
+   "verdict": "kernel-only",
+   "kernelAt": 7.7,
+   "pictureAt": null,
+   "ended": "reset",
+   "seconds": 14.6,
+   "lines": [
+    "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+    "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+    "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+    "[6.9485] Boot mode from BCB: Normal",
+    "AWAI_EFI_QUICK_RESTARTS=0",
+    "[7.3041] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+    "[7.4371] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd30018"
+   ],
+   "memory": {
+    "kernel": [
+     "device-mapper: verity-fec: 254:0: FEC 72196: corrected 8160 errors",
+     "device-mapper: verity-fec: 254:0: FEC 72196: failed to correct (2 erasures)",
+     "device-mapper: verity: 254:0: data block 72196 is corrupted",
+     "device-mapper: verity-fec: 254:0: FEC 72184: corrected 8159 errors",
+     "device-mapper: verity-fec: 254:0: FEC 72184: failed to correct (2 erasures)",
+     "device-mapper: verity: 254:0: data block 72184 is corrupted",
+     "device-mapper: verity-fec: 254:0: FEC 71169: corrected 8162 errors",
+     "device-mapper: verity-fec: 254:0: FEC 71169: failed to correct (2 erasures)",
+     "device-mapper: verity: 254:0: data block 71169 is corrupted",
+     "reboot: Restarting system with command 'dm-verity device corrupted'"
+    ],
+    "properties": {
+     "ro.boot.slot_suffix": "_a",
+     "ro.boot.verifiedbootstate": "green",
+     "ro.boot.veritymode": "enforcing"
+    }
+   },
+   "screens": [
+    [
+     8,
+     62
+    ],
+    [
+     11,
+     2
+    ],
+    [
+     14,
+     2
+    ]
+   ]
+  }
+ },
+ "loop-other-slot": {
+  "how": "the same damage, and a sound slot B: starts until B shows the setup screen, then one start more",
+  "verdict": "kernel-only",
+  "kernelAt": 7.4,
+  "pictureAt": null,
+  "ended": "reset",
+  "seconds": 15.9,
+  "lines": [
+   "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+   "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+   "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+   "[6.5818] Boot mode from BCB: Normal",
+   "AWAI_EFI_QUICK_RESTARTS=0",
+   "[6.9167] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+   "[7.1575] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd30018"
+  ],
+  "memory": {
+   "kernel": [
+    "device-mapper: verity-fec: 254:0: FEC 71169: corrected 8167 errors",
+    "device-mapper: verity-fec: 254:0: FEC 71169: failed to correct (2 erasures)",
+    "device-mapper: verity: 254:0: data block 71169 is corrupted",
+    "device-mapper: verity-fec: 254:0: FEC 72196: corrected 8161 errors",
+    "device-mapper: verity-fec: 254:0: FEC 72196: failed to correct (2 erasures)",
+    "device-mapper: verity: 254:0: data block 72196 is corrupted",
+    "device-mapper: verity-fec: 254:0: FEC 72184: corrected 8161 errors",
+    "device-mapper: verity-fec: 254:0: FEC 72184: failed to correct (2 erasures)",
+    "device-mapper: verity: 254:0: data block 72184 is corrupted",
+    "reboot: Restarting system with command 'dm-verity device corrupted'"
+   ],
+   "properties": {
+    "ro.boot.verifiedbootstate": "green",
+    "ro.boot.veritymode": "enforcing",
+    "ro.boot.slot_suffix": "_a"
+   }
+  },
+  "screens": [
+   [
+    7,
+    62
+   ],
+   [
+    11,
+    62
+   ],
+   [
+    14,
+    1
+   ]
+  ],
+  "next": [
+   {
+    "start": 2,
+    "verdict": "kernel-only",
+    "quick": "1",
+    "slot": "_a",
+    "pictureAt": null,
+    "seconds": 11.3,
+    "ended": "reset",
+    "said": [],
+    "kernel": [
+     "device-mapper: verity: 254:0: data block 71169 is corrupted",
+     "reboot: Restarting system with command 'dm-verity device corrupted'"
+    ],
+    "active": "a"
+   },
+   {
+    "start": 3,
+    "verdict": "kernel-only",
+    "quick": "2",
+    "slot": "_a",
+    "pictureAt": null,
+    "seconds": 18.4,
+    "ended": "reset",
+    "said": [],
+    "kernel": [
+     "device-mapper: verity: 254:0: data block 71169 is corrupted",
+     "reboot: Restarting system with command 'dm-verity device corrupted'"
+    ],
+    "active": "a"
+   },
+   {
+    "start": 4,
+    "verdict": "kernel-only",
+    "quick": "3",
+    "slot": "_a",
+    "pictureAt": null,
+    "seconds": 19.9,
+    "ended": "reset",
+    "said": [],
+    "kernel": [
+     "device-mapper: verity: 254:0: data block 72196 is corrupted",
+     "reboot: Restarting system with command 'dm-verity device corrupted'"
+    ],
+    "active": "a"
+   },
+   {
+    "start": 5,
+    "verdict": "kernel-only",
+    "quick": "4",
+    "slot": "_a",
+    "pictureAt": null,
+    "seconds": 23.3,
+    "ended": "reset",
+    "said": [],
+    "kernel": [
+     "device-mapper: verity: 254:0: data block 71169 is corrupted",
+     "reboot: Restarting system with command 'dm-verity device corrupted'"
+    ],
+    "active": "a"
+   },
+   {
+    "start": 6,
+    "verdict": "kernel-only",
+    "quick": "5",
+    "slot": "_a",
+    "pictureAt": null,
+    "seconds": 25.5,
+    "ended": "reset",
+    "said": [],
+    "kernel": [
+     "device-mapper: verity: 254:0: data block 71169 is corrupted",
+     "reboot: Restarting system with command 'dm-verity device corrupted'"
+    ],
+    "active": "a"
+   },
+   {
+    "start": 7,
+    "verdict": "android",
+    "quick": "0",
+    "slot": "_b",
+    "pictureAt": 93,
+    "seconds": 300.1,
+    "ended": "time",
+    "said": [
+     "AWAI_EFI_OTHER_SLOT=TRIED"
+    ],
+    "kernel": [],
+    "active": "b"
+   }
+  ],
+  "slots": {
+   "global_active_slot": "b",
+   "global_current_slot": "b",
+   "global_no_auto_slot_switch": "false",
+   "slot_a_is_bootable": "true",
+   "slot_a_is_successful": "true",
+   "slot_a_retry_count": "",
+   "slot_b_is_bootable": "true",
+   "slot_b_is_successful": "true",
+   "slot_b_retry_count": ""
+  },
+  "again": {
+   "verdict": "android",
+   "kernelAt": 11.7,
+   "pictureAt": 61,
+   "ended": "time",
+   "seconds": 300,
+   "lines": [
+    "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+    "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+    "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+    "[8.8573] Boot mode from BCB: Normal",
+    "AWAI_EFI_QUICK_RESTARTS=0",
+    "[9.1877] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+    "[9.4186] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd30018"
+   ],
+   "memory": {
+    "kernel": [],
+    "properties": {
+     "ro.boot.verifiedbootstate": "green",
+     "ro.boot.veritymode": "enforcing",
+     "ro.boot.bootreason": "reboot",
+     "sys.boot_completed": "1",
+     "ro.crypto.type": "file",
+     "ro.crypto.state": "encrypted",
+     "sys.boot.reason": "reboot",
+     "ro.boot.slot_suffix": "_b"
+    }
+   },
+   "screens": [
+    [
+     12,
+     62
+    ],
+    [
+     15,
+     62
+    ],
+    [
+     18,
+     2
+    ],
+    [
+     22,
+     2
+    ],
+    [
+     25,
+     2
+    ],
+    [
+     28,
+     1
+    ],
+    [
+     32,
+     170
+    ],
+    [
+     35,
+     171
+    ],
+    [
+     38,
+     167
+    ],
+    [
+     41,
+     167
+    ],
+    [
+     44,
+     170
+    ],
+    [
+     48,
+     181
+    ],
+    [
+     51,
+     119
+    ],
+    [
+     55,
+     1
+    ],
+    [
+     58,
+     1
+    ],
+    [
+     61,
+     3384
+    ],
+    [
+     64,
+     3384
+    ],
+    [
+     67,
+     3384
+    ],
+    [
+     71,
+     3384
+    ],
+    [
+     74,
+     3384
+    ],
+    [
+     77,
+     3384
+    ],
+    [
+     80,
+     3384
+    ],
+    [
+     83,
+     3384
+    ],
+    [
+     86,
+     3384
+    ],
+    [
+     90,
+     3384
+    ],
+    [
+     93,
+     3384
+    ],
+    [
+     96,
+     3384
+    ],
+    [
+     99,
+     3384
+    ],
+    [
+     102,
+     3384
+    ],
+    [
+     105,
+     3384
+    ],
+    [
+     108,
+     3384
+    ],
+    [
+     112,
+     3384
+    ],
+    [
+     115,
+     3384
+    ],
+    [
+     118,
+     2
+    ],
+    [
+     121,
+     2
+    ],
+    [
+     124,
+     2
+    ],
+    [
+     127,
+     2
+    ],
+    [
+     130,
+     2
+    ],
+    [
+     134,
+     2
+    ],
+    [
+     137,
+     2
+    ],
+    [
+     140,
+     2
+    ],
+    [
+     143,
+     2
+    ],
+    [
+     146,
+     2
+    ],
+    [
+     149,
+     2
+    ],
+    [
+     152,
+     2
+    ],
+    [
+     155,
+     2
+    ],
+    [
+     159,
+     2
+    ],
+    [
+     162,
+     2
+    ],
+    [
+     165,
+     2
+    ],
+    [
+     168,
+     2
+    ],
+    [
+     171,
+     2
+    ],
+    [
+     174,
+     2
+    ],
+    [
+     177,
+     2
+    ],
+    [
+     181,
+     2
+    ],
+    [
+     184,
+     2
+    ],
+    [
+     187,
+     2
+    ],
+    [
+     190,
+     2
+    ],
+    [
+     193,
+     2
+    ],
+    [
+     196,
+     2
+    ],
+    [
+     199,
+     2
+    ],
+    [
+     203,
+     2
+    ],
+    [
+     206,
+     2
+    ],
+    [
+     209,
+     2
+    ],
+    [
+     212,
+     2
+    ],
+    [
+     215,
+     2
+    ],
+    [
+     218,
+     2
+    ],
+    [
+     221,
+     2
+    ],
+    [
+     224,
+     2
+    ],
+    [
+     227,
+     2
+    ],
+    [
+     230,
+     2
+    ],
+    [
+     234,
+     2
+    ],
+    [
+     237,
+     2
+    ],
+    [
+     240,
+     2
+    ],
+    [
+     243,
+     2
+    ],
+    [
+     246,
+     2
+    ],
+    [
+     249,
+     2
+    ],
+    [
+     252,
+     2
+    ],
+    [
+     255,
+     2
+    ],
+    [
+     258,
+     2
+    ],
+    [
+     261,
+     2
+    ],
+    [
+     264,
+     2
+    ],
+    [
+     267,
+     2
+    ],
+    [
+     271,
+     2
+    ],
+    [
+     274,
+     2
+    ],
+    [
+     277,
+     2
+    ],
+    [
+     280,
+     2
+    ],
+    [
+     283,
+     2
+    ],
+    [
+     286,
+     2
+    ],
+    [
+     289,
+     2
+    ],
+    [
+     292,
+     2
+    ],
+    [
+     295,
+     2
+    ],
+    [
+     298,
+     2
+    ]
+   ]
+  },
+  "slotsAfter": {
+   "global_active_slot": "b",
+   "global_current_slot": "b",
+   "global_no_auto_slot_switch": "false",
+   "slot_a_is_bootable": "true",
+   "slot_a_is_successful": "true",
+   "slot_a_retry_count": "",
+   "slot_b_is_bootable": "true",
+   "slot_b_is_successful": "true",
+   "slot_b_retry_count": ""
+  }
+ },
+ "both-slots-broken": {
+  "how": "slot B filled with the damaged system as well",
+  "verdict": "kernel-only",
+  "kernelAt": 4.8,
+  "pictureAt": null,
+  "ended": "reset",
+  "seconds": 12.5,
+  "lines": [
+   "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+   "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+   "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+   "[4.1092] Boot mode from BCB: Normal",
+   "AWAI_EFI_QUICK_RESTARTS=0",
+   "[4.4032] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+   "[4.5791] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd30018"
+  ],
+  "memory": {
+   "kernel": [
+    "device-mapper: verity-fec: 254:0: FEC 71169: corrected 8157 errors",
+    "device-mapper: verity-fec: 254:0: FEC 71169: failed to correct (2 erasures)",
+    "device-mapper: verity: 254:0: data block 71169 is corrupted",
+    "device-mapper: verity-fec: 254:0: FEC 72184: corrected 8160 errors",
+    "device-mapper: verity-fec: 254:0: FEC 72184: failed to correct (2 erasures)",
+    "device-mapper: verity: 254:0: data block 72184 is corrupted",
+    "device-mapper: verity-fec: 254:0: FEC 72196: corrected 8168 errors",
+    "device-mapper: verity-fec: 254:0: FEC 72196: failed to correct (2 erasures)",
+    "device-mapper: verity: 254:0: data block 72196 is corrupted",
+    "reboot: Restarting system with command 'dm-verity device corrupted'"
+   ],
+   "properties": {
+    "ro.boot.verifiedbootstate": "green",
+    "ro.boot.veritymode": "enforcing",
+    "ro.boot.slot_suffix": "_a"
+   }
+  },
+  "screens": [
+   [
+    5,
+    62
+   ],
+   [
+    8,
+    2
+   ],
+   [
+    11,
+    2
+   ]
+  ],
+  "next": [
+   {
+    "start": 2,
+    "verdict": "kernel-only",
+    "quick": "1",
+    "slot": "_a",
+    "pictureAt": null,
+    "seconds": 15.5,
+    "ended": "reset",
+    "said": [],
+    "kernel": [
+     "device-mapper: verity: 254:0: data block 72184 is corrupted",
+     "reboot: Restarting system with command 'dm-verity device corrupted'"
+    ],
+    "active": "a"
+   },
+   {
+    "start": 3,
+    "verdict": "kernel-only",
+    "quick": "2",
+    "slot": "_a",
+    "pictureAt": null,
+    "seconds": 28.8,
+    "ended": "reset",
+    "said": [],
+    "kernel": [
+     "device-mapper: verity: 254:0: data block 72196 is corrupted",
+     "reboot: Restarting system with command 'dm-verity device corrupted'"
+    ],
+    "active": "a"
+   },
+   {
+    "start": 4,
+    "verdict": "kernel-only",
+    "quick": "3",
+    "slot": "_a",
+    "pictureAt": null,
+    "seconds": 24.5,
+    "ended": "reset",
+    "said": [],
+    "kernel": [
+     "device-mapper: verity: 254:0: data block 71169 is corrupted",
+     "reboot: Restarting system with command 'dm-verity device corrupted'"
+    ],
+    "active": "a"
+   },
+   {
+    "start": 5,
+    "verdict": "kernel-only",
+    "quick": "4",
+    "slot": "_a",
+    "pictureAt": null,
+    "seconds": 19.1,
+    "ended": "reset",
+    "said": [],
+    "kernel": [
+     "device-mapper: verity: 254:0: data block 72184 is corrupted",
+     "reboot: Restarting system with command 'dm-verity device corrupted'"
+    ],
+    "active": "a"
+   },
+   {
+    "start": 6,
+    "verdict": "kernel-only",
+    "quick": "5",
+    "slot": "_a",
+    "pictureAt": null,
+    "seconds": 24.1,
+    "ended": "reset",
+    "said": [],
+    "kernel": [
+     "device-mapper: verity: 254:0: data block 71169 is corrupted",
+     "reboot: Restarting system with command 'dm-verity device corrupted'"
+    ],
+    "active": "a"
+   },
+   {
+    "start": 7,
+    "verdict": "kernel-only",
+    "quick": "0",
+    "slot": "_b",
+    "pictureAt": null,
+    "seconds": 21.9,
+    "ended": "reset",
+    "said": [
+     "AWAI_EFI_OTHER_SLOT=TRIED"
+    ],
+    "kernel": [
+     "device-mapper: verity: 254:0: data block 72196 is corrupted",
+     "reboot: Restarting system with command 'dm-verity device corrupted'"
+    ],
+    "active": "b"
+   },
+   {
+    "start": 8,
+    "verdict": "stopped",
+    "quick": "1",
+    "slot": null,
+    "pictureAt": null,
+    "seconds": 9.7,
+    "ended": "reset",
+    "said": [
+     "AWAI_EFI_STOPPED=QUICK_RESTARTS",
+     "AWAI_EFI_STOPPED=TRY_AGAIN"
+    ],
+    "kernel": [],
+    "active": "a"
+   }
+  ],
+  "slots": {
+   "global_active_slot": "a",
+   "global_current_slot": "b",
+   "global_no_auto_slot_switch": "false",
+   "slot_a_is_bootable": "true",
+   "slot_a_is_successful": "false",
+   "slot_a_retry_count": "",
+   "slot_b_is_bootable": "true",
+   "slot_b_is_successful": "false",
+   "slot_b_retry_count": "X"
+  }
+ },
+ "quick-restarts": {
+  "how": "control: a sound system, switched off after 40 s six times, then a start six minutes later by its clock",
+  "verdict": "kernel-only",
+  "kernelAt": 9.7,
+  "pictureAt": null,
+  "ended": "time",
+  "seconds": 40,
+  "lines": [
+   "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+   "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+   "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+   "[7.5726] Boot mode from BCB: Normal",
+   "AWAI_EFI_QUICK_RESTARTS=0",
+   "[7.8643] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.",
+   "[8.0278] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd30018"
+  ],
+  "memory": {
+   "kernel": [],
+   "properties": {
+    "sys.boot.reason": "reboot",
+    "ro.boot.verifiedbootstate": "green",
+    "ro.boot.veritymode": "enforcing",
+    "ro.crypto.type": "file",
+    "ro.crypto.state": "encrypted",
+    "ro.boot.slot_suffix": "_a"
+   }
+  },
+  "screens": [
+   [
+    10,
+    62
+   ],
+   [
+    13,
+    2
+   ],
+   [
+    16,
+    2
+   ],
+   [
+    19,
+    2
+   ],
+   [
+    22,
+    2
+   ],
+   [
+    26,
+    111
+   ],
+   [
+    29,
+    178
+   ],
+   [
+    32,
+    174
+   ],
+   [
+    35,
+    175
+   ],
+   [
+    38,
+    175
+   ]
+  ],
+  "next": [
+   {
+    "start": 2,
+    "verdict": "kernel-only",
+    "quick": "1",
+    "slot": "_a",
+    "pictureAt": null,
+    "seconds": 40.2,
+    "ended": "time",
+    "said": [],
+    "kernel": []
+   },
+   {
+    "start": 3,
+    "verdict": "kernel-only",
+    "quick": "2",
+    "slot": "_a",
+    "pictureAt": null,
+    "seconds": 40.2,
+    "ended": "time",
+    "said": [],
+    "kernel": []
+   },
+   {
+    "start": 4,
+    "verdict": "android",
+    "quick": "3",
+    "slot": "_a",
+    "pictureAt": 30,
+    "seconds": 40.1,
+    "ended": "time",
+    "said": [],
+    "kernel": []
+   },
+   {
+    "start": 5,
+    "verdict": "android",
+    "quick": "4",
+    "slot": "_a",
+    "pictureAt": 28,
+    "seconds": 40.1,
+    "ended": "time",
+    "said": [],
+    "kernel": []
+   },
+   {
+    "start": 6,
+    "verdict": "android",
+    "quick": "5",
+    "slot": "_a",
+    "pictureAt": 28,
+    "seconds": 40.2,
+    "ended": "time",
+    "said": [],
+    "kernel": []
+   }
+  ],
+  "later": {
+   "start": 7,
+   "verdict": "android",
+   "quick": "0",
+   "slot": "_a",
+   "pictureAt": 34,
+   "seconds": 40.1,
+   "ended": "time",
+   "said": [],
+   "kernel": []
+  },
+  "slots": {
+   "global_active_slot": "a",
+   "global_current_slot": "a",
+   "global_no_auto_slot_switch": "false",
+   "slot_a_is_bootable": "true",
+   "slot_a_is_successful": "true",
+   "slot_a_retry_count": "",
+   "slot_b_is_bootable": "false",
+   "slot_b_is_successful": "false",
+   "slot_b_retry_count": ""
+  }
+ },
+ "wrong-key": {
+  "how": "both vbmeta signed with a key made for this run, same contents",
+  "prepared": {
+   "info": [
+    "Public key (sha1):        9ea4289ae518491dd41e230166a40eef6b4884ab",
+    "Algorithm:                SHA256_RSA4096",
+    "Rollback Index:           5",
+    "      Hash Algorithm:        sha256",
+    "      Hash Algorithm:        sha256",
+    "      Hash Algorithm:        sha1",
+    "      Hash Algorithm:        sha1",
+    "      Hash Algorithm:        sha1",
+    "      Hash Algorithm:        sha1"
+   ]
+  },
+  "verdict": "refused-by-loader",
+  "kernelAt": null,
+  "pictureAt": null,
+  "ended": "firmware",
+  "seconds": 15.4,
+  "lines": [
+   "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+   "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+   "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+   "[9.7102] Boot mode from BCB: Normal",
+   "AWAI_EFI_QUICK_RESTARTS=0",
+   "[9.7720] AVB verification failed with Public key rejected or data not signed. Device is unlocked: false. Color: red. Cannot continue boot.",
+   "AWAI_EFI_RETURN_TO_FIRMWARE",
+   "BdsDxe: failed to start Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C): Security Violation",
+   "AWAI_EFI_SECURE_BOOT=ON",
+   "[12.3741] AWAI_EFI_REFUSED=TPM_POLICY_MISMATCH",
+   "AWAI_EFI_RETURN_TO_FIRMWARE",
+   "BdsDxe: No bootable option or device was found.",
+   "BdsDxe: Press any key to enter the Boot Manager Menu."
+  ],
+  "memory": {
+   "kernel": [],
+   "properties": {}
+  },
+  "screens": []
+ },
+ "changed-kernel": {
+  "how": "one byte of the kernel changed in both slots",
+  "verdict": "refused-by-loader",
+  "kernelAt": null,
+  "pictureAt": null,
+  "ended": "firmware",
+  "seconds": 19.1,
+  "lines": [
+   "\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01H\u001b[2J\u001b[01;01H\u001b[=3h\u001b[2J\u001b[01;01HBdsDxe: loading Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-",
+   "BdsDxe: starting Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C)",
+   "AWAI_EFI_BOOT_PROVIDERS=REGISTERED",
+   "[12.1490] Boot mode from BCB: Normal",
+   "AWAI_EFI_QUICK_RESTARTS=0",
+   "[12.3746] AVB verification failed with Verification failure. Device is unlocked: false. Color: red. Cannot continue boot.",
+   "AWAI_EFI_RETURN_TO_FIRMWARE",
+   "BdsDxe: failed to start Boot0001 \"UEFI QEMU NVMe Ctrl LAB-PRODUCT 1\" from PciRoot(0x0)/Pci(0x6,0x0)/NVMe(0x1,BF-9C-61-4D-AA-C9-84-9C): Security Violation",
+   "AWAI_EFI_SECURE_BOOT=ON",
+   "[15.1018] AWAI_EFI_REFUSED=TPM_POLICY_MISMATCH",
+   "AWAI_EFI_RETURN_TO_FIRMWARE",
+   "BdsDxe: No bootable option or device was found.",
+   "BdsDxe: Press any key to enter the Boot Manager Menu."
+  ],
+  "memory": {
+   "kernel": [],
+   "properties": {}
+  },
+  "screens": []
+ }
+}

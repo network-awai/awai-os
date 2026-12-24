@@ -1,0 +1,95 @@
+diff --git a/gbl/efi/BUILD b/gbl/efi/BUILD
+index 00b6655..29162f9 100644
+--- a/gbl/efi/BUILD
++++ b/gbl/efi/BUILD
+@@ -50,6 +50,7 @@ cc_library(
+         "awai/gbl-efi-boot-services.c",
+         "awai/gbl-efi-tables.c",
+         "awai/linked-backend.c",
++        "awai/start-guard.c",
+         "awai/linked-backend-profile.c",
+         "awai/locked-boot-policy.c",
+         "awai/tpm-nv-rollback.c",
+diff --git a/gbl/efi/awai/gbl-efi-tables.c b/gbl/efi/awai/gbl-efi-tables.c
+index 45c4b08..a43f61b 100644
+--- a/gbl/efi/awai/gbl-efi-tables.c
++++ b/gbl/efi/awai/gbl-efi-tables.c
+@@ -57,6 +57,12 @@ static EfiStatus fill_slot(const struct awai_efi_tables *t, unsigned index, bool
+     return EFI_STATUS_SUCCESS;
+ }
+ 
++bool awai_efi_read_slots(const GblEfiBootControlProtocol *self, struct awai_slot_state *state)
++{
++    const struct awai_efi_tables *t = from_boot(self);
++    return t && state && awai_boot_get_state(t->platform, state);
++}
++
+ /* Explicit normal-boot operation. The protocol's query methods remain read-only. */
+ bool awai_efi_prepare_android_slot(const GblEfiBootControlProtocol *self, GblEfiSlotInfo *info)
+ {
+diff --git a/gbl/efi/awai/gbl-efi-tables.h b/gbl/efi/awai/gbl-efi-tables.h
+index 903a48e..c791dff 100644
+--- a/gbl/efi/awai/gbl-efi-tables.h
++++ b/gbl/efi/awai/gbl-efi-tables.h
+@@ -44,4 +44,7 @@ struct awai_efi_tables {
+ bool awai_efi_tables_init(struct awai_efi_tables *tables, const struct awai_avb_platform *platform,
+                           const struct awai_efi_policy *policy);
+ 
++/* The slot state behind a table this build published. */
++bool awai_efi_read_slots(const GblEfiBootControlProtocol *self, struct awai_slot_state *state);
++
+ #endif
+diff --git a/gbl/efi/src/ops.rs b/gbl/efi/src/ops.rs
+index a64b297..946ec7f 100644
+--- a/gbl/efi/src/ops.rs
++++ b/gbl/efi/src/ops.rs
+@@ -1093,16 +1093,47 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
+         if !recovery && self.awai_registered_disk.is_some() {
+             use efi::protocol::gbl_efi_boot_control::GblSlot;
+             use efi_types::{GblEfiBootControlProtocol, GblEfiSlotInfo};
++            /// Mirrors `struct awai_screen` in `awai/start-guard.h`.
++            #[repr(C)]
++            struct AwaiScreen {
++                base: u64,
++                width: u32,
++                height: u32,
++                stride: u32,
++            }
+             unsafe extern "C" {
++                fn awai_efi_start_guard(
++                    system: *const core::ffi::c_void,
++                    protocol: *const GblEfiBootControlProtocol,
++                ) -> bool;
++                fn awai_efi_stop_start(
++                    system: *const core::ffi::c_void,
++                    protocol: *const GblEfiBootControlProtocol,
++                    screen: *const AwaiScreen,
++                );
+                 fn awai_efi_prepare_android_slot(
+                     protocol: *const GblEfiBootControlProtocol,
+                     info: *mut GblEfiSlotInfo,
+                 ) -> bool;
+             }
+             let protocol = self.open_boot_control_protocol()?;
++            let system = self.efi_entry.system_table().as_ptr().cast::<core::ffi::c_void>();
+             let mut info = GblEfiSlotInfo::default();
+-            // SAFETY: The published EFI table and the output struct are live for the call.
+-            if !unsafe { awai_efi_prepare_android_slot(protocol.interface(), &mut info) } {
++            // SAFETY: The published EFI table, the firmware's system table and the output struct are live for the calls.
++            let start = unsafe {
++                awai_efi_start_guard(system, protocol.interface())
++                    && awai_efi_prepare_android_slot(protocol.interface(), &mut info)
++            };
++            if !start {
++                let screen = efi::protocol::graphics_output::active_framebuffer(self.efi_entry).map(|x| AwaiScreen {
++                    base: x.base,
++                    width: x.width.into(),
++                    height: x.height.into(),
++                    stride: x.stride.into(),
++                });
++                let screen = screen.as_ref().map_or(core::ptr::null(), core::ptr::from_ref);
++                // SAFETY: As above. `screen` is NULL or describes the active mode, which nothing changes any more.
++                unsafe { awai_efi_stop_start(system, protocol.interface(), screen) };
+                 return Err(Error::InvalidInput);
+             }
+             return Ok(Some(GblSlot::from(info).try_into()?));
