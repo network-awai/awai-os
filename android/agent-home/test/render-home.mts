@@ -88,8 +88,8 @@ export async function loadHome(srcDir=path.join(here,"../src")) {
     return text.replaceAll("<!-- -->","");
   }
   /** One first render of the whole Home, on the given page. */
-  async function render(snapshot:Record<string,unknown>,at:{page?:string;log?:boolean}={}) {
-    Object.assign(context,{firstPage:at.page,firstLog:at.log});
+  async function render(snapshot:Record<string,unknown>,at:{page?:string;log?:boolean;host?:unknown}={}) {
+    Object.assign(context,{firstPage:at.page,firstLog:at.log,AwaiHost:at.host});
     // As entry.tsx does before it builds the engine.
     home.messages?.setLocale(snapshot.locale);
     const {engine}=home, appSupport=home.appTools.discover(engine.snapshotApps(snapshot),window.AwaiAppPages);

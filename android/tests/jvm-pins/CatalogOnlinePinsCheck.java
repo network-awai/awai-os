@@ -119,6 +119,11 @@ public final class CatalogOnlinePinsCheck {
             {"network.awai.murakumo", "awai-murakumo"}, {"network.awai.murakumo.net", "awai-murakumo-net"},
             {"network.awai.yataverse", "awai-yataverse"}, {"network.awai.kagitaba", "awai-kagitaba"},
             {"network.awai.burauza", "awai-burauza"}, {"network.awai.kekkai", "awai-kekkai"},
+            {"network.awai.bunsho", "awai-bunsho"}, {"network.awai.chosei", "awai-chosei"},
+            {"network.awai.fairu", "awai-fairu"}, {"network.awai.kensaku", "awai-kensaku"},
+            {"network.awai.memo", "awai-memo"}, {"network.awai.ongaku", "awai-ongaku"},
+            {"network.awai.otegami", "awai-otegami"}, {"network.awai.renrakusaki", "awai-renrakusaki"},
+            {"network.awai.shashin", "awai-shashin"}, {"network.awai.yoro", "awai-yoro"},
             {"network.itonami.browser", "browser"}, {"network.itonami.x402", "x402"},
         };
         for (String[] app : coreApps) {

@@ -381,6 +381,17 @@ public final class Catalog {
         if ("network.awai.kagitaba".equals(id)) return "packages/awai-kagitaba.apk";
         if ("network.awai.burauza".equals(id)) return "packages/awai-burauza.apk";
         if ("network.awai.kekkai".equals(id)) return "packages/awai-kekkai.apk";
+        // AWAI-4687: the other standard apps. A Store without these lines refuses a whole catalog that lists one.
+        if ("network.awai.bunsho".equals(id)) return "packages/awai-bunsho.apk";
+        if ("network.awai.chosei".equals(id)) return "packages/awai-chosei.apk";
+        if ("network.awai.fairu".equals(id)) return "packages/awai-fairu.apk";
+        if ("network.awai.kensaku".equals(id)) return "packages/awai-kensaku.apk";
+        if ("network.awai.memo".equals(id)) return "packages/awai-memo.apk";
+        if ("network.awai.ongaku".equals(id)) return "packages/awai-ongaku.apk";
+        if ("network.awai.otegami".equals(id)) return "packages/awai-otegami.apk";
+        if ("network.awai.renrakusaki".equals(id)) return "packages/awai-renrakusaki.apk";
+        if ("network.awai.shashin".equals(id)) return "packages/awai-shashin.apk";
+        if ("network.awai.yoro".equals(id)) return "packages/awai-yoro.apk";
         String local = localSuffix(id);
         if (local != null) return "packages/" + local + ".apk";
         String listed = catalogSuffix(id);
@@ -422,6 +433,16 @@ public final class Catalog {
         if ("network.awai.kagitaba".equals(id)) return "online-awai-kagitaba.apk";
         if ("network.awai.burauza".equals(id)) return "online-awai-burauza.apk";
         if ("network.awai.kekkai".equals(id)) return "online-awai-kekkai.apk";
+        if ("network.awai.bunsho".equals(id)) return "online-awai-bunsho.apk";
+        if ("network.awai.chosei".equals(id)) return "online-awai-chosei.apk";
+        if ("network.awai.fairu".equals(id)) return "online-awai-fairu.apk";
+        if ("network.awai.kensaku".equals(id)) return "online-awai-kensaku.apk";
+        if ("network.awai.memo".equals(id)) return "online-awai-memo.apk";
+        if ("network.awai.ongaku".equals(id)) return "online-awai-ongaku.apk";
+        if ("network.awai.otegami".equals(id)) return "online-awai-otegami.apk";
+        if ("network.awai.renrakusaki".equals(id)) return "online-awai-renrakusaki.apk";
+        if ("network.awai.shashin".equals(id)) return "online-awai-shashin.apk";
+        if ("network.awai.yoro".equals(id)) return "online-awai-yoro.apk";
         // Also include these signed-catalog IDs in the build-time Android package queries.
         if ("network.itonami.browser".equals(id)) return "online-browser.apk";
         if ("network.itonami.x402".equals(id)) return "online-x402.apk";
@@ -480,7 +501,12 @@ public final class Catalog {
         if ("network.awai.drive".equals(id) || "network.awai.hozon".equals(id) || "network.awai.murakumo".equals(id)
                 || "network.awai.murakumo.net".equals(id) || "network.awai.yataverse".equals(id)
                 || "network.awai.kagitaba".equals(id) || "network.awai.burauza".equals(id)
-                || "network.awai.kekkai".equals(id))
+                || "network.awai.kekkai".equals(id)
+                || "network.awai.bunsho".equals(id) || "network.awai.chosei".equals(id)
+                || "network.awai.fairu".equals(id) || "network.awai.kensaku".equals(id)
+                || "network.awai.memo".equals(id) || "network.awai.ongaku".equals(id)
+                || "network.awai.otegami".equals(id) || "network.awai.renrakusaki".equals(id)
+                || "network.awai.shashin".equals(id) || "network.awai.yoro".equals(id))
             return MAX_CATALOG_APP_BYTES;
         if (catalogSuffix(id) != null) return MAX_CATALOG_APP_BYTES;
         throw new SecurityException("unknown-app");

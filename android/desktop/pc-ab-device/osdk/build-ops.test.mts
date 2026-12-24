@@ -4,12 +4,12 @@ import { once } from "node:events";
 import { createServer } from "node:net";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { MURAKUMO_PIN,
-  CUTTLEFISH_DAILY_USE_QA_STEP, CUTTLEFISH_APP_CHECK_STEP, ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, BUILD_RECORD_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  CUTTLEFISH_DAILY_USE_QA_STEP, CUTTLEFISH_APP_CHECK_STEP, CUTTLEFISH_STORAGE_CHECK_STEP, ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, BUILD_RECORD_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, FRAMEWORK_DEFAULTS_RRO_MODULES, FRAMEWORK_DEFAULTS_RRO_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, LINEAGE_SETUPWIZARD_TARGETS, CUTTLEFISH_RC148_4BUG_QA_STEP, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -136,6 +136,10 @@ test("hosted Action: runs HOSTED_PROGRAM with the pinned tree; a different tree 
   assert.match(call.input.workdir, /\/awai-fleet-ops\/op-[0-9-]+-[0-9a-f]{8}$/);
   assert.equal(call.input.user, "gad");
   assert.equal(call.input.input.treeSha256, hex("tree-v1"));
+  // Two clients can make the same run id in the same second (2026-12-24: one run took over the folder of another).
+  const twin = ctx({ loadTree: () => Buffer.from("other-tree") });
+  await execute(twin, "uki-1", (await validate(twin, "rebuild-uki", params, { runId: "uki-1" })).receipt, "orca:1336");
+  assert.notEqual((twin.calls[0] as { input: { workdir: string } }).input.workdir, call.input.workdir);
   assert.equal(call.input.input.testMode, undefined);
   const v2 = await validate(c, "rebuild-uki", params, { runId: "uki-2" });
   treeText = "tree-v2";
@@ -494,6 +498,121 @@ json.dump(s, open(state, "w"))
   for (const bad of [{ baseInstanceNum: "1" }, { only: "a b" }, { plan: "/tmp/p.json" }]) {
     assert.equal((await validate(c, "cuttlefish-app-check", { ...ok, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
   }
+});
+
+test("cuttlefish-app-check: an entry saved in an earlier build must be there after the update, also from another package", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cfover-"));
+  const host = path.join(dir, "host"); mkdirSync(path.join(host, "bin"), { recursive: true });
+  for (const b of ["launch_cvd", "stop_cvd"]) writeFileSync(path.join(host, "bin", b), "#!/usr/bin/env python3\n");
+  // The fake device: an APK says "package:version[:drops]". Data belongs to a package; awai.new takes over from itonami.old.
+  writeFileSync(path.join(host, "bin/adb"), `#!/usr/bin/env python3
+import json, os, sys, zipfile
+state = os.path.join(${JSON.stringify(dir)}, "state.json")
+s = json.load(open(state)) if os.path.exists(state) else {"top": "", "data": {}, "ver": {}, "log": []}
+args = sys.argv[1:]
+if args[:1] == ["-s"]: args = args[2:]
+if args[:1] == ["exec-out"]: sys.stdout.buffer.write(b"\\x89PNG fake"); sys.exit(0)
+if args[:1] == ["install"]:
+    f = zipfile.ZipFile(args[-1]).read("id").decode().split(":"); s["ver"][f[0]] = f[1]; s["log"].append("install " + ":".join(f))
+    if f[2:] == ["drops"]: s["data"].pop(f[0], None)
+    if f[0] == "network.awai.new" and "network.itonami.old" in s["data"]: s["data"][f[0]] = True
+    print("Success")
+elif args[:1] == ["uninstall"]: s["ver"].pop(args[1], None); s["data"].pop(args[1], None); s["log"].append("uninstall " + args[1])
+elif args[:1] == ["shell"]:
+    c = args[1]
+    if c.startswith("am start -W -n"): s["top"] = c.split()[-1].strip("'").split("/")[0]; print("TotalTime: 300")
+    elif c.startswith("input tap"): s["data"][s["top"]] = True
+    elif "topResumedActivity" in c: print("topResumedActivity=" + s["top"] + "/.Main")
+    elif c.startswith("dumpsys package"): print("appId=10100 versionCode=" + s["ver"].get(c.split()[-1], "0"))
+    elif c.startswith("cmd package query-activities"): print("\\n".join("  %s/.Main" % p for p in s["ver"]))
+    elif c.startswith("cat /data/local/tmp"):
+        n = '<node text="%s" package="' + s["top"] + '" bounds="[0,0][10,10]"/>'
+        print("<hierarchy>" + n % "Save" + (n % "my note" if s["data"].get(s["top"]) else "") + "</hierarchy>")
+    elif c == "getprop sys.boot_completed": print("1")
+json.dump(s, open(state, "w"))
+`);
+  for (const b of ["launch_cvd", "stop_cvd", "adb"]) chmodSync(path.join(host, "bin", b), 0o755);
+  const shm = path.join(dir, "shm"), apks = path.join(dir, "apks"); mkdirSync(shm); mkdirSync(apks);
+  const build = (id: string) => {
+    const apk = path.join(apks, "x");
+    execFileSync("python3", ["-I", "-c", "import sys,zipfile; zipfile.ZipFile(sys.argv[1],'w').writestr('id',sys.argv[2])", apk, id]);
+    const sha256 = createHash("sha256").update(readFileSync(apk)).digest("hex"); renameSync(apk, path.join(apks, sha256 + ".apk"));
+    return { package: id.split(":")[0], sha256 };
+  };
+  const use = { steps: [{ tap: "Save" }], proof: "my note" };
+  const run = (tag: string, apps: unknown[]) => {
+    const f = path.join(dir, "plan.json"), body = JSON.stringify({ apps }); writeFileSync(f, body);
+    return runStep(CUTTLEFISH_APP_CHECK_STEP, { hostPackage: host, images: dir, timeoutSec: 30, shmRoot: shm, baseInstanceNum: "8", flags: ["--daemon"],
+      netRoot: fakeTaps(path.join(dir, "net-" + tag), 8), setupRestart: false, apkDir: apks, plan: f, planSha256: hex(body), runTag: tag, evidence: path.join(dir, tag) });
+  };
+  const v1 = { ...build("network.awai.app:1"), ...use }, old = { ...build("network.itonami.old:1"), ...use };
+  const r = run("o1", [
+    { ...build("network.awai.app:2"), id: "app:update", over: [v1], carried: "my note" },
+    { ...build("network.awai.app:3:drops"), over: [v1], carried: "my note" },
+    { ...build("network.awai.new:4"), over: [old, build("network.itonami.old:4")], carried: "my note" },
+    { ...build("network.awai.app:5"), over: [{ ...v1, sha256: hex("none") }], carried: "my note" },
+  ]);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const apps = (r.checks as Record<string, any>).apps;
+  assert.deepEqual(apps.map((a: any) => [a.carriedOver, a.problems]), [[true, []], [false, ["data-lost-on-update"]], [true, []], [undefined, ["earlier-build-failed"]]]);
+  assert.deepEqual([apps[0].id, apps[0].over[0].versionCode, apps[0].versionCode, apps[2].over.map((o: any) => o.versionCode)], ["app:update", 1, 2, [1, 4]]);
+  const state = JSON.parse(readFileSync(path.join(dir, "state.json"), "utf8"));
+  assert.deepEqual([state.ver, state.data], [{}, {}], "no build and no data is left for the next app");
+  assert.match(String(run("o2", [{ ...v1, over: [build("network.awai.app:1")], carried: "my note" }]).error), /carried goes with/);
+});
+
+test("cuttlefish-app-check: a web entry opens in the WebView shell; a page with nothing to use, an error or an undeclared host is a problem", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cfweb-"));
+  const host = path.join(dir, "host"); mkdirSync(path.join(host, "bin"), { recursive: true });
+  for (const b of ["launch_cvd", "stop_cvd"]) writeFileSync(path.join(host, "bin", b), "#!/usr/bin/env python3\n");
+  const facts = (o: object) => ({ event: "facts", facts: { title: "t", text: 400, fields: 0, buttons: 0, scripts: 0, links: 3, saved: 0, path: "/", ...o } });
+  const pages: Record<string, object[]> = {
+    tool: [{ event: "request", host: "a.example" }, { event: "finished" }, facts({ fields: 1 }), facts({ fields: 2, buttons: 3 })],
+    text: [{ event: "request", host: "a.example" }, { event: "finished" }, facts({}), facts({})],
+    leaks: [{ event: "request", host: "cdn.example" }, { event: "request", host: "ok.example" }, { event: "finished" }, facts({ buttons: 1 }), facts({ buttons: 1 })],
+    broken: [{ event: "console-error", text: "boom", line: 1 }, { event: "finished" }, facts({ text: 0 }), facts({ text: 0 })],
+    waits: [{ event: "finished" }, facts({ buttons: 1, loading: true }), facts({ buttons: 1, loading: true })],
+    gone: [{ event: "http-error", main: true, host: "a.example", path: "/gone", status: 404 }, { event: "finished" }, facts({}), facts({})],
+  };
+  writeFileSync(path.join(host, "bin/adb"), `#!/usr/bin/env python3
+import json, os, sys
+state, pages = os.path.join(${JSON.stringify(dir)}, "state.json"), json.loads(${JSON.stringify(JSON.stringify(pages))})
+s = json.load(open(state)) if os.path.exists(state) else {"url": "", "log": []}
+args = sys.argv[1:]
+if args[:1] == ["-s"]: args = args[2:]
+if args[:1] == ["exec-out"]: sys.stdout.buffer.write(b"\\x89PNG fake"); sys.exit(0)
+if args[:1] in (["install"], ["uninstall"]): s["log"].append(args[0]); json.dump(s, open(state, "w")); print("Success"); sys.exit(0)
+if args[:1] != ["shell"]: sys.exit(0)
+c = args[1]; s["log"].append(c)
+if c.startswith("am start -W -n"): s["url"] = c.split(" -d ")[1].strip("'"); print("TotalTime: 300")
+elif "topResumedActivity" in c: print("topResumedActivity=network.awai.webcheck/.Main")
+elif c.startswith("dumpsys package"): print("appId=10100 versionCode=1 android.permission.INTERNET")
+elif c.startswith("cmd package query-activities"): print("  network.awai.webcheck/.Main")
+elif c.startswith("logcat -d -s awai-webcheck"): print("--------- beginning of main\\n" + "\\n".join(json.dumps(e) for e in pages[s["url"].split("/")[-1]]))
+elif c.startswith("cat /data/local/tmp"): print("<hierarchy/>")
+elif c == "getprop sys.boot_completed": print("1")
+json.dump(s, open(state, "w"))
+`);
+  for (const b of ["launch_cvd", "stop_cvd", "adb"]) chmodSync(path.join(host, "bin", b), 0o755);
+  const shm = path.join(dir, "shm"), apks = path.join(dir, "apks"); mkdirSync(shm); mkdirSync(apks);
+  const apk = path.join(apks, "shell");
+  execFileSync("python3", ["-I", "-c", "import sys,zipfile; zipfile.ZipFile(sys.argv[1],'w').writestr('classes.dex','x')", apk]);
+  const sha256 = createHash("sha256").update(readFileSync(apk)).digest("hex"); renameSync(apk, path.join(apks, sha256 + ".apk"));
+  const plan = (apps: unknown[]) => { const f = path.join(dir, "plan.json"), body = JSON.stringify({ apps }); writeFileSync(f, body); return { plan: f, planSha256: hex(body) }; };
+  const page = (name: string) => ({ id: "dapp:" + name, package: "network.awai.webcheck", sha256, web: "https://a.example/" + name, hosts: ["ok.example"] });
+  const base = { hostPackage: host, images: dir, timeoutSec: 30, shmRoot: shm, baseInstanceNum: "8", flags: ["--daemon"], netRoot: fakeTaps(path.join(dir, "net"), 8), setupRestart: false, apkDir: apks };
+  const r = runStep(CUTTLEFISH_APP_CHECK_STEP, { ...base, ...plan(Object.keys(pages).map(page)), runTag: "w1", evidence: path.join(dir, "ev") });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const got = Object.fromEntries((r.checks as Record<string, any>).apps.map((a: any) => [a.id.slice(5), a]));
+  assert.deepEqual(Object.fromEntries(Object.entries(got).map(([k, v]: any) => [k, v.problems])), {
+    tool: [], text: ["nothing-to-use"], leaks: ["undeclared-hosts"], broken: ["first-screen-empty", "page-errors"], waits: ["still-loading"], gone: ["page-did-not-load"] });
+  assert.deepEqual([got.tool.complete, got.text.complete, got.leaks.web.undeclaredHosts, got.tool.web.facts.fields], [true, false, ["cdn.example"], 2]);
+  const log = JSON.parse(readFileSync(path.join(dir, "state.json"), "utf8")).log as string[];
+  assert.deepEqual([log.filter((c) => c === "install").length, log.filter((c) => c === "pm clear network.awai.webcheck").length], [1, 5], "one install, clean data for every further page");
+  const refused = (tag: string, e: object) => String(runStep(CUTTLEFISH_APP_CHECK_STEP, { ...base, ...plan([{ ...page("tool"), ...e }]), runTag: tag, evidence: path.join(dir, tag) }).error);
+  assert.match(refused("w2", { web: "https://a.example/$(reboot)" }), /web entry refused/);
+  assert.match(refused("w3", { web: "http://a.example/x" }), /web entry refused/);
+  assert.match(refused("w4", { package: "network.awai.other" }), /web entry refused/);
 });
 
 test("cuttlefish-launcher-qa: boot_completed required, fixed adb sequence over a private server, rail found and tapped", async () => {
@@ -1771,8 +1890,8 @@ print("Signer #1 certificate SHA-256 digest: " + "ab" * 32)
 });
 
 test("source-build-overlay validates and collects AwaiFrameworkDefaultsOverlay and stage-target-files installs it", async () => {
-  assert.deepEqual(FRAMEWORK_DEFAULTS_RRO_MODULES, ["AwaiFrameworkDefaultsOverlay"]);
-  assert.equal(FRAMEWORK_DEFAULTS_RRO_TARGETS, "AwaiFrameworkDefaultsOverlay");
+  const brand = readdirSync(new URL("../framework-defaults-overlay/rro", import.meta.url)).sort();
+  assert.deepEqual([...FRAMEWORK_DEFAULTS_RRO_MODULES].sort(), brand);
   const c = ctx();
   const base = {
     lowerSource: "/home/gad/awai-desktop-e0b6e768/src",
@@ -1792,9 +1911,10 @@ test("source-build-overlay validates and collects AwaiFrameworkDefaultsOverlay a
     path.join(src, "build/soong/soong_ui.bash"),
     `#!/usr/bin/env python3
 import os, pathlib, sys
-p = pathlib.Path(os.getcwd()) / "out_awai_ab/target/product/Generic_x86_64/system/product/overlay/AwaiFrameworkDefaultsOverlay.apk"
-p.parent.mkdir(parents=True, exist_ok=True)
-p.write_bytes(b"apk:AwaiFrameworkDefaultsOverlay")
+for m in ${JSON.stringify(FRAMEWORK_DEFAULTS_RRO_MODULES)}:
+    p = pathlib.Path(os.getcwd()) / ("out_awai_ab/target/product/Generic_x86_64/system/product/overlay/" + m + ".apk")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(b"apk:" + m.encode())
 `,
   );
   chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
@@ -1806,7 +1926,7 @@ p.write_bytes(b"apk:AwaiFrameworkDefaultsOverlay")
   });
   assert.equal(ovRes.ok, true, JSON.stringify(ovRes));
   const artifacts = ovRes.artifacts as Record<string, { sha256: string }>;
-  assert.deepEqual(Object.keys(artifacts), ["AwaiFrameworkDefaultsOverlay.apk"]);
+  assert.deepEqual(Object.keys(artifacts), FRAMEWORK_DEFAULTS_RRO_MODULES.map((m) => `${m}.apk`));
   assert.equal(artifacts["AwaiFrameworkDefaultsOverlay.apk"].sha256, hex("apk:AwaiFrameworkDefaultsOverlay"));
 
   const donor = path.join(dir, "donor");
@@ -1963,4 +2083,32 @@ test("cuttlefish-manimani-ipc-qa: only the pinned Murakumo GGUF may be staged, w
   assert.deepEqual([given.modelId, given.modelBytes, given.minShmGiB, given.minMemGiB], [MURAKUMO_PIN.id, MURAKUMO_PIN.bytes, 6, 8]);
   const none = input.input({ ...base, model: "", minShmGiB: "6", minMemGiB: "8", timeoutSec: "900", gpuMode: "gfxstream_guest_angle" });
   assert.equal(none.model, undefined);
+});
+
+test("cuttlefish-storage-check: refuses wrong APKs, a wrong role and an instance in use before it starts a device", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cfstore-"));
+  const host = path.join(dir, "host");
+  mkdirSync(path.join(host, "bin"), { recursive: true });
+  // A device that boots and shows nothing: the check must fail and say which part, never pass on an empty screen.
+  for (const b of ["launch_cvd", "stop_cvd"]) writeFileSync(path.join(host, "bin", b), "#!/usr/bin/env python3\n");
+  writeFileSync(path.join(host, "bin/adb"), "#!/usr/bin/env python3\nimport sys\nif 'getprop sys.boot_completed' in sys.argv: print('1')\n");
+  for (const b of ["launch_cvd", "stop_cvd", "adb"]) chmodSync(path.join(host, "bin", b), 0o755);
+  const shm = path.join(dir, "shm"), carry = path.join(dir, "carry"); mkdirSync(shm); mkdirSync(carry);
+  const apks: Record<string, string> = {};
+  for (const n of ["drive", "memo", "probe", "foreign"]) { const f = path.join(dir, n + ".apk"); writeFileSync(f, n); apks[n + "Apk"] = f; apks[n + "Sha256"] = hex(n); }
+  const base = { hostPackage: host, images: dir, timeoutSec: 30, shmRoot: shm, baseInstanceNum: "8", flags: ["--daemon"], netRoot: fakeTaps(path.join(dir, "net"), 8), setupRestart: false, carry, ...apks };
+  const run = (tag: string, input: Record<string, unknown>) => runStep(CUTTLEFISH_STORAGE_CHECK_STEP, { ...base, role: "write", runTag: tag, evidence: path.join(dir, tag), ...input });
+  assert.match(String(run("s1", { memoSha256: hex("other") }).error), /memo APK does not match/);
+  assert.match(String(run("s2", { role: "wipe" }).error), /role is write or restore/);
+  const empty = run("s3", {});
+  assert.equal(empty.ok, false);
+  assert.match(String(empty.error), /not on screen: 新しいメモ/);
+  assert.equal(empty.runtimeRemoved, true);
+  const c = ctx(), W = "/home/gad/github/workspaces/x/";
+  const ok = { hostPackage: W + "host", images: W + "images", evidence: W + "ev", role: "restore", carry: W + "carry", runTag: "s1", baseInstanceNum: "4",
+    ...Object.fromEntries(["drive", "memo", "probe", "foreign"].flatMap((n) => [[n + "Apk", W + n + ".apk"], [n + "Sha256", hex(n)]])) };
+  assert.equal((await validate(c, "cuttlefish-storage-check", ok)).decision, "allow-execute");
+  for (const bad of [{ baseInstanceNum: "1" }, { role: "wipe" }, { carry: "/tmp/x" }]) {
+    assert.equal((await validate(c, "cuttlefish-storage-check", { ...ok, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
+  }
 });

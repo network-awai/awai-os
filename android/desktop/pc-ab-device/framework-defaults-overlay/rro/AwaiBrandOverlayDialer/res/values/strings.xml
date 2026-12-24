@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AWAI-3563: licence notices keep the original names; these are not notices. -->
+<resources>
+    <string name="helplines_contact_url" translatable="false">awai.network</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AWAI-3563: licence notices keep the original names; these are not notices. -->
+<resources>
+    <string name="list_build_version">Awai OS %1$s</string>
+    <string name="list_build_version_date">Awai OS %1$s - %2$s</string>
+    <string name="brand_name" translatable="false">Awai OS</string>
+    <string name="header_build_version" translatable="false">Awai OS %1$s</string>
+    <string name="export_path" translatable="false">Awai OS updates/</string>
+    <string name="menu_changelog_url" translatable="false">https://awai.network/</string>
+    <string name="menu_downloads_url" translatable="false">https://awai.network/</string>
+    <string name="report_issue_url" translatable="false">https://awai.network/</string>
+    <string name="header_download_url" translatable="false">awai.network</string>
+    <string name="blocked_update_info_url" translatable="false">https://awai.network/</string>
+</resources>

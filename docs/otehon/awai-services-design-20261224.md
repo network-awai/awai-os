@@ -52,7 +52,7 @@ IBackup         listTargets() / backup(targetId, ICallback) / restore(targetId, 
 1. 外部操作は `kotoba.app.client-runtime.v1` の descriptor に宣言する。宣言のない宛先は拒否する。
 2. 共有の同意 UI が、送り先、データの種類、頻度を出す。許可は 1 回の操作だけに効く。
 3. 断る、戻る、時間切れのどれでも、何も送らない。
-4. LAN の相手は origin を事前に書けない。[近接端末の設計](nearby-device-pairing-design-20261117.md) の「ローカルピア操作」の型を共有の broker に足すまで、awai-nearby は出荷しない。
+4. LAN の相手は origin を事前に書けない。[近接端末の設計](nearby-device-pairing-design-20261117.md) の「ローカルピア操作」の型を共有の broker に足すまで、awai-nearby は出荷しない。 二つの仮想端末での試験結果: [LAN でのペアリング](../../android/spikes/nearby-pair/RESULTS-20261225.md)。
 5. awai-push と、将来の遠隔の位置情報は、利用者が選んだ https の origin だけに接続する。選んでいなければ接続しない。
 
 awai-push の常時接続は、1 回の同意で接続が続く唯一の操作である。同意 UI には「off にするまで続く」と出し、off で接続を切って登録を消す。
@@ -99,6 +99,20 @@ QR と超音波は、コードや nonce を渡すだけの補助の経路であ�
 - 鍵を差し替えて bootloader を閉じた端末は、Android では `Verified` ではなく `SelfSigned` と報告する。Awai の鍵が機体に最初から入っている場合だけ `Verified` になる。`SelfSigned` を受け入れるかは、対象の機体が決まったときに決め直す。
 - 相手の証明の根になる証明書と、失効の配り方は未定。AWAI-4345 で決める。
 - 共通の LAN がない 6600H とは、近接ではつなげない。既存の QR と中継の経路を利用者が選ぶ。
+
+## 今あるものと、次の小さな一歩（2026-12-25）
+
+| モジュール | 今あるもの | 次の一歩 |
+| --- | --- | --- |
+| awai-attest | 証明書の連なりをオフラインで読む [`attest-chain.mts`](../../android/desktop/pc-ab-device/osdk/attest-chain.mts)。仮想端末の本物の証明を読み、拒否できた | 鍵の供給元を決める（下） |
+| awai-setup | アカウント引き継ぎの契約と暗号化（AWAI-4071、#469） | awai-nearby の出荷を待つ |
+| awai-push | なし。push を使うアプリもまだない | 使うアプリが 1 つ決まってから、UnifiedPush の配信側を作る |
+| awai-location | AOSP の位置情報（gps、passive、fused）。遠隔に問い合わせる provider は確認した仮想端末にない | 遠隔の provider を足さない限り、作るものはない |
+| awai-backup | Seedvault が製品のビルド（12/24）に入っている。バックアップは端末で暗号化し、保存先は利用者が選ぶ | ペアリング済みの端末を保存先にする部分だけを作る |
+
+**attestation の鍵は、既定では Google のサーバーから届く。** AOSP 17 の仮想端末で鍵の証明を求めると、ネットワークがないという理由で失敗した（`ERROR_PENDING_INTERNET_CONNECTIVITY`）。`remote_provisioning.tee.rkp_only=1` で、取得先は `preprod-remoteprovisioning.googleapis.com` だった。端末に入っている鍵を許すと、証明を作れた。Awai の端末で「Google のサーバーを使わない」を守るには、Awai の供給サーバーを立てるか、出荷時に鍵を入れる必要がある。製品のビルドにも取得用のアプリ（`com.android.rkpd`）は入っている。取得先の設定は、製品ではまだ読んでいない。
+
+仮想端末は自分を `TrustedEnvironment` と報告した。安全な端末かどうかは、この欄ではなく、根の証明書を決めておくことで見分ける。
 
 ## 作る順
 

@@ -1,0 +1,15 @@
+diff --git a/config/common_mobile.mk b/config/common_mobile.mk
+--- a/config/common_mobile.mk
++++ b/config/common_mobile.mk
+@@ -56,9 +56,8 @@
+ PRODUCT_COPY_FILES += \
+     frameworks/native/data/etc/android.software.freeform_window_management.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/android.software.freeform_window_management.xml
+ 
+-# Legal
+-PRODUCT_PRODUCT_PROPERTIES += \
+-    ro.lineagelegal.url=https://lineageos.org/legal
++# AWAI-3563: no link to the legal page of the upstream project under the Awai OS name.
++# Licences of all included software stay in the notice files (Settings > Legal information).
+ 
+ # Media
+ PRODUCT_PRODUCT_PROPERTIES += \

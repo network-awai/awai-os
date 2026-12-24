@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AWAI-3563: licence notices keep the original names; these are not notices. -->
+<resources>
+    <string name="lineageos_system_label">Awai OS システム</string>
+    <string name="permdesc_useHardwareFramework">Awai OS のハードウェア フレームワークへのアクセスをアプリに許可します。</string>
+    <string name="permdesc_writeSettings">Awai OS のシステム設定の変更をアプリに許可します。</string>
+    <string name="permdesc_writeSecureSettings">Awai OS の保護されたシステム設定の変更をアプリに許可します。通常のアプリ用ではありません。</string>
+    <string name="lineage_api_level">プラットフォーム SDK レベル</string>
+    <string name="lineage_updates">Awai OS のアップデート</string>
+    <string name="lineage_version">Awai OS のビルド</string>
+    <string name="permlab_writeSettings">Awai OS のシステム設定の変更</string>
+    <string name="permlab_writeSecureSettings">Awai OS の保護されたシステム設定の変更</string>
+</resources>
