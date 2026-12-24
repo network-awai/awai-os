@@ -163,7 +163,7 @@ test("plugin manifests, tools-registry.json, and SKILL.md agree with server TOOL
   assert.deepEqual(regNames, srvNames);
 
   for (const requiredRead of [
-    "device_state", "control_paths", "adb_mdns", "agent_access_state", "screen_nav_state",
+    "device_state", "control_paths", "adb_mdns", "agent_access_state", "screen_nav_state", "platform_state",
     "updater_jobs", "updater_diagnostics", "updater_ui", "boot_reports", "audio_input_state",
     "ship_os_assess", "home_role", "enrolled_controllers",
   ]) {

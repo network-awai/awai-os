@@ -34,6 +34,7 @@ import {
   DEVICE_OPS_ONTOLOGY, EVENTS_PROGRAM, FleetError, Journal, LIVE, act, gateCli, main as fleetMain, osdkMirror,
   runOperation, sshRunner, type Gate, type HostRunner, type Writer,
 } from "./fleet-ops.mts";
+import { platformState, type PlatformState } from "./platform-state.mts";
 import { rank, type ShipProfile } from "./ship-os.mts";
 import { COMET_CLICK_TARGETS, COMET_PROCEDURES, COMET_Q, clickTargetAllowed, keyAllowed, launcherBackend, textAllowed, type CometBackend } from "./comet.mts";
 
@@ -62,6 +63,7 @@ export type DeviceActionName = (typeof DEVICE_ACTION_NAMES)[number];
 export const DEVICE_FUNCTION_NAMES = [
   "device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns",
   "updater-jobs", "updater-ui", "boot-reports", "agent-access-state", "agent-access-diagnostics", "screen-nav-state", "enrolled-controllers",
+  "platform-state",
 ] as const;
 
 /** Canonical dango wire used for enrolled fleet controller delegation metadata (AWAI-4581). */
@@ -633,6 +635,8 @@ export type DevicePort = {
   agentAccessOpen(endpoint: string): { ok: boolean; detail: string };
   /** `dumpsys user` state of user 0 (RUNNING_LOCKED, RUNNING_UNLOCKED, ...), read only. */
   userState(endpoint: string): { ok: boolean; state: string; detail: string };
+  /** GPU renderer, encryption, ADB settings, Vulkan and the last WebGPU probe result, read only. */
+  platformState(endpoint: string, now: string): PlatformState;
   /** `dumpsys window` keyguard and screen state, read only. */
   windowState(endpoint: string): WindowState;
   /** `input keyevent` with one allowlisted keycode (ADB_INPUT_KEYS). */
@@ -1808,6 +1812,10 @@ export const adbPort: DevicePort = {
     if (!RE.endpoint.test(endpoint)) return { ok: false, state: "unknown", detail: "endpoint" };
     const state = parseUserState(adb(["-s", endpoint, "shell", "dumpsys", "user"]));
     return { ok: state !== "unknown", state, detail: `user 0 ${state}` };
+  },
+  platformState(endpoint, now) {
+    if (!RE.endpoint.test(endpoint)) throw new FleetError("INVALID_ARGUMENT", "endpoint");
+    return platformState((...args) => adb(["-s", endpoint, "shell", ...args], 60_000), now);
   },
   windowState(endpoint) {
     if (!RE.endpoint.test(endpoint)) return { ok: false, keyguardShowing: "unknown", screenOn: "unknown", detail: "endpoint" };
@@ -3641,6 +3649,7 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
         const f = factsOf(writer, deviceId);
         return ctx.port.screenNavState(endpointOf(f, ["wired-adb", "wifi-adb"]));
       }
+      if (name === "platform-state") return ctx.port.platformState(endpointOf(factsOf(writer, deviceId), ["wired-adb", "wifi-adb"]), nowOf(ctx));
       if (name === "enrolled-controllers") {
         return enrolledControllers(writer, deviceId);
       }

@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { MURAKUMO_PIN,
-  ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_DAILY_USE_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  CUTTLEFISH_DAILY_USE_QA_STEP, ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, BUILD_RECORD_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, FRAMEWORK_DEFAULTS_RRO_MODULES, FRAMEWORK_DEFAULTS_RRO_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, LINEAGE_SETUPWIZARD_TARGETS, CUTTLEFISH_RC148_4BUG_QA_STEP, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -1568,6 +1568,49 @@ print("Signer #1 certificate SHA-256 digest: " + d)
   const v2 = (r2.checks as Record<string, Record<string, boolean>>).verdicts;
   for (const [k, val] of Object.entries(v2)) assert.equal(val, true, "signedTrio:" + k);
   assert.equal(r2.runtimeRemoved, true);
+});
+
+test("build-record: ties manifest, patches, kernel configuration and app versions to the target-files digest (AWAI-3061)", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "record-")), at = (name: string) => path.join(dir, name), pin = "1".repeat(40), moved = "2".repeat(40);
+  execFileSync("python3", ["-I", "-c", `
+import gzip, os, struct, sys, zipfile
+d, pin = sys.argv[1:3]
+config = gzip.compress(b"CONFIG_A=y\\nCONFIG_B=m\\n# CONFIG_C is not set\\n")
+payload = gzip.compress(b"\\0" * 64 + b"Linux version 7.1.0-awai (x)" + b"\\0IKCFG_ST" + config + b"IKCFG_ED")
+kernel = b"MZ\\0\\0zimg" + struct.pack("<II", 64, len(payload)) + bytes(8) + b"gzip" + bytes(36) + payload
+manifest = '<manifest><default revision="main"/><project name="p" path="packages/apps/Updater" revision="%s"/><project name="q" path="frameworks/base" revision="%s"/></manifest>'
+def build(name, number, app, rev, plain=False):
+    with zipfile.ZipFile(os.path.join(d, name), "w") as z:
+        z.writestr("SYSTEM/build.prop", "ro.build.version.incremental=" + number + "\\n"); z.writestr("SYSTEM/product/etc/build-manifest.xml", manifest % (pin, rev))
+        z.writestr("BOOT/kernel", kernel[:64] if plain else kernel); z.writestr("SYSTEM/app/One/One.apk", app); z.writestr("IMAGES/system.img", app)
+import lzma
+packed = lzma.compress(gzip.decompress(payload), format=lzma.FORMAT_ALONE); setup = bytearray(1024); setup[0x1f1] = 1; setup[0x202:0x206] = b"HdrS"; struct.pack_into("<II", setup, 0x248, 16, len(packed))
+with zipfile.ZipFile(os.path.join(d, "bz.zip"), "w") as z:
+    for name, data in (("SYSTEM/build.prop", "ro.build.version.incremental=104"), ("SYSTEM/product/etc/build-manifest.xml", manifest % (pin, pin)), ("BOOT/kernel", bytes(setup) + bytes(16) + packed)): z.writestr(name, data)
+build("full.zip", "100", "old", "2" * 40); build("new.zip", "101", "new", "2" * 40); build("loose.zip", "102", "new", "main"); build("plain.zip", "103", "new", "2" * 40, True)
+for name, text in (("upper/packages/apps/Updater/a.txt", "one\\nTWO\\nthree\\n"), ("upper/packages/apps/Updater/b.txt", "x\\nADDED\\nother\\n"), ("adb/C.java", "k\\nsafe();\\n")):
+    os.makedirs(os.path.dirname(os.path.join(d, name)), exist_ok=True); open(os.path.join(d, name), "w").write(text)
+aapt = os.path.join(d, "aapt2"); open(aapt, "w").write("#!/usr/bin/env python3\\nimport sys\\nprint(\\"network.awai.one\\" if sys.argv[2] == \\"packagename\\" else \\"package: name='network.awai.one' versionCode='7' versionName='1.7'\\")\\n"); os.chmod(aapt, 0o755)
+`, dir, pin]);
+  const patch = (file: string, body: string) => `--- a/${file}\n+++ b/${file}\n@@ -1,2 +1,3 @@\n${body}`;
+  const sha = (name: string) => createHash("sha256").update(readFileSync(at(name))).digest("hex");
+  const run = (name: string, out: string, over = {}) => runStep(BUILD_RECORD_STEP, {
+    targetFiles: at(name), targetSha256: sha(name), derivedFrom: [at("full.zip")], sourceUpper: at("upper"), source: at("lower"), componentSources: [{ dir: at("adb"), prefix: "services/adb/" }],
+    aapt2: at("aapt2"), out: at(out), rev: pin, pinnedManifest: `<manifest><project name="p" path="packages/apps/Updater" revision="${pin}"/><project name="q" path="frameworks/base" revision="${pin}"/></manifest>`,
+    patches: { "1.patch": patch("a.txt", " one\n-two\n+TWO\n three\n"), "2.patch": patch("b.txt", " x\n+ADDED\n y\n") + "@@ -9,1 +9,2 @@\n x\n+ADDED\n", "5.patch": patch("b.txt", " y\n+ADDED\n z\n"), "3.patch": patch("a.txt", " one\n+NEVER\n"), "4.patch": patch("services/adb/C.java", " k\n+safe();\n") }, ...over });
+  const r = run("new.zip", "r.json");
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const record = JSON.parse(readFileSync(at("r.json"), "utf8"));
+  assert.deepEqual([record.build, record.targetFiles.sha256, record.kernel.release, record.kernel.configOptions], ["101", sha("new.zip"), "7.1.0-awai", 2]);
+  assert.deepEqual(record.sourceManifest.differFromRepositoryPin, { "frameworks/base": { build: moved, pinned: pin } });
+  assert.deepEqual([record.derivation[1].changed, record.derivation[0].base], [["SYSTEM/app/One/One.apk"], true]);
+  assert.deepEqual(record.patches.map((p: { state: string }) => p.state), ["applied", "applied, changed again later", "not found", "applied", "not found"]);
+  assert.deepEqual([record.apps[0].package, record.apps[0].versionCode, record.apps[0].sha256], ["network.awai.one", "7", createHash("sha256").update("new").digest("hex")]);
+  assert.deepEqual([run("bz.zip", "r5.json").kernelRelease, run("bz.zip", "r6.json").kernelConfigSha256], ["7.1.0-awai", record.kernel.configSha256]);
+  assert.match(String(run("loose.zip", "r2.json").error), /unpinned projects/);
+  assert.equal(run("plain.zip", "r3.json").ok, false, "a kernel without a readable configuration is no record");
+  assert.match(String(run("new.zip", "r4.json", { targetSha256: "0".repeat(64) }).error), /target-files digest/);
+  assert.equal(existsSync(at("r4.json")), false);
 });
 
 test("image-apk-inventory: reads one slot's partitions from an LP super image and records each APK", async () => {

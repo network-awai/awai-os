@@ -50,7 +50,7 @@ export const DEVICE_ACTION_NAMES = [
   "uninstall-legacy-osdk-app",
 ];
 /** The read-only Functions. */
-export const DEVICE_FUNCTION_NAMES = ["device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns", "updater-jobs", "updater-ui", "boot-reports", "agent-access-state", "agent-access-diagnostics", "screen-nav-state", "enrolled-controllers"];
+export const DEVICE_FUNCTION_NAMES = ["device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns", "updater-jobs", "updater-ui", "boot-reports", "agent-access-state", "agent-access-diagnostics", "screen-nav-state", "enrolled-controllers", "platform-state"];
 
 /**
  * The named device procedures (device-procedures.mts, codex:osdk-device-ops): runbook and README device steps as one
