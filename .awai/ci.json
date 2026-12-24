@@ -37,6 +37,11 @@
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {
+          "id": "save-contract",
+          "parallel": true,
+          "run": "node --test packages/awai-shell/test/*.test.mts && node packages/awai-shell/contract.mts"
+        },
+        {
           "id": "osdk-coverage",
           "parallel": true,
           "run": "node --test osdk-coverage.test.mts run-guard.test.mts gates.test.mts host-ops.test.mts && node maturity.mts osdk-coverage --check osdk-coverage-baseline.json",
