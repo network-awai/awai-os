@@ -827,3 +827,19 @@ test("customerFeedReadback checks 200, no-store, nosniff, and exact JSON match; 
   } as never;
   assert.equal((await workerProbe(negOk, negProbe)).matches, true);
 });
+
+test("diffKeys ignores JSON property order while still detecting value changes and deletions", () => {
+  const before = {
+    "Generic_x86_64/1796450146": [{ files: [{ filename: "a.zip", sha256: "0" }] }],
+  };
+  const reorderedPlusNew = {
+    "Generic_x86_64/1796450146": [{ files: [{ sha256: "0", filename: "a.zip" }] }],
+    "Generic_x86_64/1796450147": [{ datetime: 1796450148 }],
+  };
+  assert.deepEqual(diffKeys(before, reorderedPlusNew), ["Generic_x86_64/1796450147"]);
+  assert.deepEqual(
+    diffKeys(before, { "Generic_x86_64/1796450146": [{ files: [{ sha256: "1", filename: "a.zip" }] }] }),
+    ["Generic_x86_64/1796450146"],
+  );
+  assert.deepEqual(diffKeys(before, {}), ["Generic_x86_64/1796450146"]);
+});
