@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
-import { buildRepoCiDockerArgs, buildRepoCiReceipt, joinWorkdir, pendingRepoCiJobs, publicStageFetch, publicTarballUrl, REPO_CI_RETRY_POLICY, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec } from "./awai-repo-ci.mts";
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, joinWorkdir, keepArtifactCommand, logTailCommand, parseKeptArtifact, pendingRepoCiJobs, publicStageFetch, publicTarballUrl, REPO_CI_RETRY_POLICY, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec } from "./awai-repo-ci.mts";
 
 const good = {
   schema: "awai-repo-ci.v1",
@@ -21,6 +25,9 @@ test("repo CI spec validation is fail-closed", () => {
   assert.equal(bad((s) => (s.image = "awai-ci-clj24:20261216")), true);
   assert.equal(bad((s) => (s.image = "awai-ci-clj24:latest")), false);
   assert.equal(bad((s) => (s.image = "awai-ci-native:20261224")), true);
+  assert.equal(bad((s) => (s.image = "awai-ci-android:20261224")), true);
+  assert.equal(bad((s) => (s.jobs[0].artifacts = ["app/build/app-debug.apk"])), true);
+  for (const wrong of [[], ["../x.apk"], ["/etc/passwd"], ["app/"], ["a b.apk"], ["a.apk;id"], Array(6).fill("a.apk"), "a.apk"]) assert.equal(bad((s) => (s.jobs[0].artifacts = wrong)), false, JSON.stringify(wrong));
   assert.equal(bad((s) => (s.image = "awai-ci-tauri-rust:0839563634a0")), false);
   assert.equal(bad((s) => (s.jobs[0].steps[0].workdir = "../etc")), false);
   assert.equal(bad((s) => (s.jobs[0].steps[0].workdir = "/abs")), false);
@@ -165,4 +172,44 @@ test("a public repository is fetched by gad over HTTPS and its tarball's commit 
   // the commit-id check runs before the extraction, and the download is removed afterwards
   assert.ok(s.indexOf("get-tar-commit-id") < s.indexOf("tar -xz"));
   assert.ok(s.trimEnd().endsWith(".src.tgz'"), s);
+});
+
+test("an artifact is stored under its hash and only counts when it reads back the same (AWAI-3834)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "repo-ci-artifact-"));
+  try {
+    mkdirSync(join(dir, "w/out"), { recursive: true });
+    writeFileSync(join(dir, "w/out/app-debug.apk"), "apk bytes");
+    writeFileSync(join(dir, "outside"), "secret");
+    symlinkSync(join(dir, "outside"), join(dir, "w/out/link.apk"));
+    symlinkSync(dir, join(dir, "w/up"));
+    writeFileSync(join(dir, "w/out/empty.apk"), "");
+    // macOS dd and sync lack GNU options; the hashing, the copy and the refusals are what is checked here.
+    const keep = (file: string) => spawnSync("bash", ["-c", `dd() { :; }; sync() { :; }; stat() { wc -c < "$3" | tr -d ' '; }; ${keepArtifactCommand(join(dir, "w"), file, join(dir, "store"))}`], { encoding: "utf8" });
+    const digest = createHash("sha256").update("apk bytes").digest("hex");
+    const kept = parseKeptArtifact("out/app-debug.apk", keep("out/app-debug.apk").stdout);
+    assert.deepEqual(kept, { path: "out/app-debug.apk", bytes: 9, sha256: digest, stored: join(dir, "store", digest, "app-debug.apk"), readbackSha256: digest });
+    assert.equal(readFileSync(kept.stored, "utf8"), "apk bytes");
+    for (const refused of ["out/link.apk", "up/outside", "out/empty.apk", "out/none.apk"]) assert.notEqual(keep(refused).status, 0, refused);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const a = "a".repeat(64), b = "b".repeat(64);
+  assert.throws(() => parseKeptArtifact("x.apk", `9 ${a} /s/x.apk ${b}`), /reads back/);
+  assert.throws(() => parseKeptArtifact("x.apk", ""), /no result/);
+  const base = { repo: "network-awai/awai-os", sha: a.slice(0, 40), jobId: "apk", prNumber: null, admissionDigest: b, durationMs: 1, recordedAt: "2026-12-24T00:00:00.000Z", totalSteps: 1, steps: [{ id: "apk", phase: "step" as const, passed: true, exitCode: 0, durationMs: 1 }] };
+  const receipt = buildRepoCiReceipt({ ...base, artifacts: [{ path: "out/x.apk", bytes: 9, sha256: a, stored: `/s/${a}/x.apk`, readbackSha256: a }] });
+  assert.match(repoCiStatusDescription(receipt), /x\.apk sha256 a{16}$/);
+  assert.equal("artifacts" in buildRepoCiReceipt({ ...base, artifacts: [] }), false);
+});
+
+test("one long line at the end of a log does not hide the error before it", () => {
+  const dir = mkdtempSync(join(tmpdir(), "repo-ci-log-"));
+  try {
+    writeFileSync(join(dir, "s.log"), `error: the cause\n${"x".repeat(9000)}\nexit 1\n`);
+    const tail = spawnSync("bash", ["-c", logTailCommand(join(dir, "s.log"))], { encoding: "utf8" }).stdout;
+    assert.match(tail, /error: the cause/);
+    assert.match(tail, /exit 1/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
