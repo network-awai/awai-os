@@ -96,6 +96,18 @@ public final class OnlinePinsTest {
         ok("offline padded null stays empty with no error",
                 offlinePaddedNull.error == null && offlinePaddedNull.allowedUrls.isEmpty());
 
+        // AWAI-4156: an offline build says so; refused pins are a third state, not "offline".
+        OnlinePins.LoadResult offline = OnlinePins.loadAllowlist(OnlinePins.OFFLINE_DOCUMENT, acceptAll());
+        ok("the offline document is offline, empty and without an error",
+                "offline".equals(offline.state) && offline.error == null && offline.allowedUrls.isEmpty());
+        ok("the literal null of an older build is offline too", "offline".equals(offlineNull.state));
+        ok("checked pins are ready", "ready".equals(devLoaded.state));
+        for (String broken : new String[]{"", "{}", "{\"state\":\"ready\"}", "{\"state\":\"offline\",\"revision\":1}", buildPinsJson(0)}) {
+            OnlinePins.LoadResult refused = OnlinePins.loadAllowlist(broken, acceptAll());
+            ok("refused pins are invalid, with a reason: " + (broken.length() > 40 ? "0 apps" : broken),
+                    "invalid".equals(refused.state) && refused.error != null && refused.allowedUrls.isEmpty());
+        }
+
         // 3. Boundary cases: 0 APKs rejected, exact MAX_APPS accepted (and fits MAX_BYTES), MAX_APPS + 1 rejected.
         OnlinePins.LoadResult zero = OnlinePins.loadAllowlist(buildPinsJson(0), acceptAll());
         ok("0 APKs fails closed with pins-apps-count",
@@ -279,16 +291,14 @@ public final class OnlinePinsTest {
         Matcher jsBytes = Pattern.compile("export\\s+const\\s+MAX_PIN_BYTES\\s*=\\s*(\\d+)").matcher(onlineJs);
         ok("android/client/online.js MAX_PIN_BYTES matches OnlinePins.MAX_BYTES (" + OnlinePins.MAX_BYTES + ")",
                 jsBytes.find() && Integer.parseInt(jsBytes.group(1)) == OnlinePins.MAX_BYTES);
-        Matcher pyApps = Pattern.compile("MAX_ONLINE_PIN_APPS\\s*=\\s*(\\d+)").matcher(buildPy);
-        Matcher pyBytes = Pattern.compile("MAX_ONLINE_PIN_BYTES\\s*=\\s*(\\d+)").matcher(buildPy);
-        ok("android/build.py limits match OnlinePins (" + OnlinePins.MAX_APPS + " apps, " + OnlinePins.MAX_BYTES + " bytes)",
-                pyApps.find() && Integer.parseInt(pyApps.group(1)) == OnlinePins.MAX_APPS
-                        && pyBytes.find() && Integer.parseInt(pyBytes.group(1)) == OnlinePins.MAX_BYTES);
-        Matcher cspApps = Pattern.compile("MAX_PIN_APPS\\s*=\\s*(\\d+)").matcher(cspMjs);
-        Matcher cspBytes = Pattern.compile("MAX_PIN_BYTES\\s*=\\s*(\\d+)").matcher(cspMjs);
-        ok("android/online-csp.mts limits match OnlinePins (" + OnlinePins.MAX_APPS + " apps, " + OnlinePins.MAX_BYTES + " bytes)",
-                cspApps.find() && Integer.parseInt(cspApps.group(1)) == OnlinePins.MAX_APPS
-                        && cspBytes.find() && Integer.parseInt(cspBytes.group(1)) == OnlinePins.MAX_BYTES);
+        ok("android/build.py and android/online-csp.mts read their limits from store-limits.json",
+                buildPy.contains("android/store-limits.json") && cspMjs.contains("./store-limits.json"));
+        String limits = new String(Files.readAllBytes(root.resolve("android/store-limits.json")), StandardCharsets.UTF_8);
+        Matcher limitApps = Pattern.compile("\"maxPinnedApps\": (\\d+)").matcher(limits);
+        Matcher limitBytes = Pattern.compile("\"maxPinsBytes\": (\\d+)").matcher(limits);
+        ok("store-limits.json matches OnlinePins (" + OnlinePins.MAX_APPS + " apps, " + OnlinePins.MAX_BYTES + " bytes)",
+                limitApps.find() && Integer.parseInt(limitApps.group(1)) == OnlinePins.MAX_APPS
+                        && limitBytes.find() && Integer.parseInt(limitBytes.group(1)) == OnlinePins.MAX_BYTES);
 
         System.out.println(checks + " checks, " + failures + " failures");
         if (failures > 0) System.exit(1);

@@ -1,0 +1,8 @@
+{
+  "schema": "awai.store-limits.v1",
+  "maxPinnedApps": 64,
+  "maxPinsBytes": 32768,
+  "maxCatalogBytes": 131072,
+  "maxCatalogSignatureChars": 8192,
+  "maxApkBytes": 67108864
+}
