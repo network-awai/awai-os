@@ -116,6 +116,12 @@ public final class SetupPlatform {
     }
 
     /** PC snapshot: same readback model; duplicated OS stages are retired under Option B (AWAI-4683). */
+    /** A PC and a phone keep their setup in separate records; one of the two says "linked" after linking. */
+    static boolean linked(Context c) {
+        return "linked".equals(c.getSharedPreferences("pc-setup-v1",0).getString("account",null))
+                || "linked".equals(c.getSharedPreferences("android-setup-v1",0).getString("account",null));
+    }
+
     public static JSONObject pcSnapshot(Context c) throws Exception {
         SharedPreferences p=c.getSharedPreferences("pc-setup-v1",0);
         migrateLegacyPcSetup(c,p);
@@ -209,6 +215,7 @@ public final class SetupPlatform {
             // AWAI-4358 D95: the PC lacked this case, so a linked account whose sign-in could no longer be verified (it
             // expires) left Home as one error line for good. As on the phone: Home opens, with the account not linked.
             if("relink".equals(action)&&"linked".equals(s.getString("account"))) {
+                LaunchAge.forget(); // the next account may be somebody else's
                 if(s.getBoolean("complete"))return e.putString("account","deferred").commit();
                 return e.putInt("stage",4).putBoolean("complete",false).putString("account","unlinked").commit();
             }

@@ -37,7 +37,11 @@ test("every place in Home that opens another app's launcher screen asks the rule
 test("a changed age group or account never leaves the old answer behind", () => {
   const preferences = read(home + "AccountPreferences.java");
   assert.ok(preferences.indexOf("LaunchAge.forget();") > 0 && preferences.indexOf("LaunchAge.forget();") < preferences.indexOf("change.apply()"));
-  assert.match(read(home + "SetupPlatform.java"), /"relink"\.equals\(action\)[^\n]*\n\s*LaunchAge\.forget\(\);/);
+  const setup = read(home + "SetupPlatform.java");
+  // The PC and the phone each have their own record of the linked account, and each its own way to unlink.
+  assert.equal([...setup.matchAll(/"relink"\.equals\(action\)[^\n]*\n\s*LaunchAge\.forget\(\);/g)].length, 2);
+  const linked = setup.slice(setup.indexOf("static boolean linked("), setup.indexOf("public static JSONObject pcSnapshot("));
+  for (const record of ["pc-setup-v1", "android-setup-v1"]) assert.ok(linked.includes(record), record);
 });
 
 test("the system's bar asks the same rule, and only the platform and the recents component may ask", () => {
