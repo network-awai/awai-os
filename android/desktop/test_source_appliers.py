@@ -612,7 +612,7 @@ class PcAbDeviceAppliersTest(unittest.TestCase):
             p / "launcher3-home-priority-fallback.patch",
             p / "launcher3-taskbar-single-app-without-recents.patch",
         ])
-        init_git_repo(root / "packages/apps/Settings", [p / "settings-internet-skip-keyboard.patch"])
+        init_git_repo(root / "packages/apps/Settings", [p / "settings-internet-skip-keyboard.patch", p / "settings-screen-reader-in-setup.patch"])
         init_git_repo(root / "packages/apps/DocumentsUI", [p / "documentsui-overlayable-launcher-icons.patch"])
         init_git_repo(root / "device/virt/virt-common", [
             p / "virt-common-awai-pc.patch",

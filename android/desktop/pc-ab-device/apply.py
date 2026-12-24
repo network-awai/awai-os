@@ -29,7 +29,7 @@ LAUNCHER3_PATCHES = (
     "launcher3-taskbar-single-app-without-recents.patch",
 )
 
-SETTINGS_PATCH = "settings-internet-skip-keyboard.patch"
+SETTINGS_PATCHES = ("settings-internet-skip-keyboard.patch", "settings-screen-reader-in-setup.patch")
 DOCUMENTSUI_PATCH = "documentsui-overlayable-launcher-icons.patch"
 
 VIRT_COMMON_PATCHES = (
@@ -175,17 +175,18 @@ def main(argv: list[str]) -> int:
             git_apply(launcher3, patch)
             print(f"packages/apps/Launcher3 {name}: applied")
 
-    # Link the expressive Internet setup footer into PC keyboard navigation.
+    # The setup in Settings: keyboard focus on its Internet page, our screen reader on its accessibility page.
     settings = src / "packages/apps/Settings"
-    settings_patch = patches_dir / SETTINGS_PATCH
-    if git_apply_check(settings, settings_patch, reverse=True):
-        print("packages/apps/Settings: Internet setup keyboard link already applied")
-    elif check_only:
-        subprocess.run(["git", "-C", str(settings), "apply", "--check", str(settings_patch)], check=True)
-        print("packages/apps/Settings: Internet setup keyboard link pending")
-    else:
-        git_apply(settings, settings_patch)
-        print("packages/apps/Settings: Internet setup keyboard link applied")
+    for name in SETTINGS_PATCHES:
+        patch = patches_dir / name
+        if git_apply_check(settings, patch, reverse=True):
+            print(f"packages/apps/Settings {name}: already applied")
+        elif check_only:
+            subprocess.run(["git", "-C", str(settings), "apply", "--check", str(patch)], check=True)
+            print(f"packages/apps/Settings {name}: pending")
+        else:
+            git_apply(settings, patch)
+            print(f"packages/apps/Settings {name}: applied")
 
     # Allow Awai OS wagara mon launcher icon RROs to overlay DocumentsUI icons.
     documentsui = src / "packages/apps/DocumentsUI"
