@@ -85,7 +85,6 @@ ExecStart=${execArgs}${modeFlag}${syncUrlFlag}
 ExecStopPost=/bin/rm -rf ${outDir} ${outDir}-cars
 UMask=0077
 NoNewPrivileges=true
-PrivateTmp=true
 `;
 
   const timerUnitContent = `[Unit]
