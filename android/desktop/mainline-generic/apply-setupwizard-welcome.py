@@ -15,6 +15,7 @@ PATCH_NAMES = (
     "setupwizard-awai-desktop-welcome",
     "setupwizard-close-factory-reset",
     "setupwizard-awai-minimal-branding",
+    "setupwizard-region-time-zone",
 )
 
 
