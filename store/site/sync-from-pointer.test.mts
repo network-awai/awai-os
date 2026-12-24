@@ -22,6 +22,7 @@ import {
   detectStoreDrift,
   extractCarFilePaths,
   runSyncPipeline,
+  updateCloudflareTxtRecord,
   verifyLiveSiteReadback,
 } from "./sync-from-pointer.mts";
 
@@ -384,12 +385,89 @@ test("DNS cutover gate isolates missing token as requiresOwner and rejects forbi
 test("gad auto-sync blueprint uses Node v22+ .mts entrypoint, cleans /dev/shm, and defines Awai VM CI step", () => {
   const bp = renderGadStoreSyncBlueprint();
   assert.equal(bp.schema, "awai.store-site.auto-sync-blueprint.v1");
+  assert(bp.serviceUnitContent.includes("WorkingDirectory=/home/gad/workspaces/awai-os"));
+  assert(bp.serviceUnitContent.includes("EnvironmentFile=-%h/.config/awai-store-site-sync.env"));
+  assert(bp.serviceUnitContent.includes("ExecStartPre=/usr/bin/git -C /home/gad/workspaces/awai-os fetch --depth 1 origin main"));
   assert(bp.serviceUnitContent.includes("/home/gad/.local/bin/node store/site/sync-from-pointer.mts"));
   assert(!/\.sh\b|\.mjs\b/.test(bp.serviceUnitContent));
   assert(bp.serviceUnitContent.includes("ExecStopPost=/bin/rm -rf /dev/shm/awai-store-site-sync"));
   assert(bp.timerUnitContent.includes("OnCalendar="));
   assert.equal(bp.awaiVmCiStep.id, "store-site");
   assert(bp.awaiVmCiStep.run.includes("sync-from-pointer.test.mts"));
+});
+
+test("updateCloudflareTxtRecord supports direct CLOUDFLARE_ZONE_ID without GET /zones", async () => {
+  const calls: Array<{ url: string; method: string; body?: string }> = [];
+  const zoneId = "ec18ec8afbbb85f0c0aabaaceeba5890";
+  const nextDnslink = "dnslink=/ipfs/bafybeibtxl6vpgazan7qqrxzsmtsgiivmql4ipy2okysqwfk2iqygjmhma";
+  const result = await updateCloudflareTxtRecord({
+    token: "stub-token-never-logged",
+    zone: "itonami.app",
+    zoneId,
+    recordName: "_dnslink.store.itonami.app",
+    nextDnslink,
+    ttlSeconds: 300,
+    fetchImpl: async (url, init) => {
+      calls.push({
+        url: String(url),
+        method: init?.method ?? "GET",
+        body: typeof init?.body === "string" ? init.body : undefined,
+      });
+      if ((init?.method ?? "GET") === "GET") {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            result: [{ id: "rec-1", name: "_dnslink.store.itonami.app", type: "TXT", content: "dnslink=/ipfs/old", ttl: 300 }],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ success: true, result: { id: "rec-1" } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.zoneId, zoneId);
+  assert.equal(result.recordId, "rec-1");
+  assert.equal(calls.length, 2);
+  assert(calls[0].url.includes(`/zones/${zoneId}/dns_records?type=TXT&name=_dnslink.store.itonami.app`));
+  assert(!calls.some((c) => c.url.includes("/zones?name=")));
+  const putBody = JSON.parse(calls[1].body ?? "{}");
+  assert.equal(putBody.content, nextDnslink);
+  assert.equal(putBody.ttl, 300);
+  assert.equal(putBody.proxied, false);
+});
+
+test("runSyncPipeline skips publish cleanly when live manifest has no drift", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "awai-store-sync-nodrift-"));
+  try {
+    const input = r115Input();
+    const { files } = await buildSite(input);
+    const liveManifest = files["site-manifest.json"].toString("utf8");
+    const receipt = await runSyncPipeline({
+      root,
+      outDir: dir,
+      now: input.now,
+      publish: true,
+      dryRun: false,
+      fetchImpl: async () =>
+        new Response(liveManifest, {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    }) as {
+      drift: { needsRepublish: boolean };
+      publish: { executed: boolean; skipped?: boolean; reason?: string };
+    };
+    assert.equal(receipt.drift.needsRepublish, false);
+    assert.equal(receipt.publish.executed, false);
+    assert.equal(receipt.publish.skipped, true);
+    assert.equal(receipt.publish.reason, "no-drift");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("extractCarFilePaths handles yataverse site-pack object entries and rejects malformed entries", () => {

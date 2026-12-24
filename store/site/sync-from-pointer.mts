@@ -551,6 +551,7 @@ function findYataverseCli(explicit?: string): string | null {
   const candidates = [
     explicit,
     process.env.YATAVERSE_CLI,
+    "/home/gad/workspaces/app-itonami-yataverse/bin/yataverse.mts",
     join(homedir(), "github/network-awai/app-itonami-yataverse/bin/yataverse.mts"),
   ].filter((c): c is string => Boolean(c));
   for (const candidate of candidates) {
@@ -580,31 +581,43 @@ function runJsonCommand(bin: string, args: string[]): Record<string, unknown> {
   return JSON.parse(stdout.trim()) as Record<string, unknown>;
 }
 
-async function updateCloudflareTxtRecord(input: {
+const CLOUDFLARE_ZONE_ID_RE = /^[0-9a-f]{32}$/;
+
+export async function updateCloudflareTxtRecord(input: {
   token: string;
   zone: string;
+  zoneId?: string;
   recordName: string;
   nextDnslink: string;
   ttlSeconds: number;
   fetchImpl: typeof fetch;
-}): Promise<{ ok: boolean; recordId?: string; zoneInventorySha256: string; error?: string }> {
+}): Promise<{ ok: boolean; zoneId?: string; recordId?: string; zoneInventorySha256: string; error?: string }> {
   const headers = {
     authorization: `Bearer ${input.token}`,
     "content-type": "application/json",
   };
-  const zoneRes = await input.fetchImpl(
-    `https://api.cloudflare.com/client/v4/zones?name=${encodeURIComponent(input.zone)}`,
-    { method: "GET", headers, redirect: "error", signal: AbortSignal.timeout(15_000) },
-  );
-  const zoneBody = (await zoneRes.json()) as {
-    success?: boolean;
-    result?: Array<{ id: string; name: string }>;
-  };
-  const zoneInventorySha256 = sha256(JSON.stringify(zoneBody.result ?? []));
-  if (!zoneRes.ok || !zoneBody.success || !zoneBody.result?.length) {
-    return { ok: false, zoneInventorySha256, error: `zone-lookup-failed-${zoneRes.status}` };
+  let zoneId =
+    input.zoneId && CLOUDFLARE_ZONE_ID_RE.test(input.zoneId) ? input.zoneId : "";
+  let zoneInventorySha256 = "";
+
+  if (zoneId) {
+    zoneInventorySha256 = sha256(JSON.stringify([{ id: zoneId, name: input.zone }]));
+  } else {
+    const zoneRes = await input.fetchImpl(
+      `https://api.cloudflare.com/client/v4/zones?name=${encodeURIComponent(input.zone)}`,
+      { method: "GET", headers, redirect: "error", signal: AbortSignal.timeout(15_000) },
+    );
+    const zoneBody = (await zoneRes.json()) as {
+      success?: boolean;
+      result?: Array<{ id: string; name: string }>;
+    };
+    zoneInventorySha256 = sha256(JSON.stringify(zoneBody.result ?? []));
+    if (!zoneRes.ok || !zoneBody.success || !zoneBody.result?.length) {
+      return { ok: false, zoneInventorySha256, error: `zone-lookup-failed-${zoneRes.status}` };
+    }
+    zoneId = zoneBody.result[0].id;
   }
-  const zoneId = zoneBody.result[0].id;
+
   const recRes = await input.fetchImpl(
     `https://api.cloudflare.com/client/v4/zones/${encodeURIComponent(zoneId)}/dns_records?type=TXT&name=${encodeURIComponent(input.recordName)}`,
     { method: "GET", headers, redirect: "error", signal: AbortSignal.timeout(15_000) },
@@ -616,8 +629,11 @@ async function updateCloudflareTxtRecord(input: {
   if (!recRes.ok || !recBody.success || recBody.result?.length !== 1) {
     return {
       ok: false,
+      zoneId,
       zoneInventorySha256,
-      error: `expected-single-txt-record-got-${recBody.result?.length ?? 0}`,
+      error: recRes.ok
+        ? `expected-single-txt-record-got-${recBody.result?.length ?? 0}`
+        : `dns-list-failed-${recRes.status}`,
     };
   }
   const record = recBody.result[0];
@@ -639,9 +655,15 @@ async function updateCloudflareTxtRecord(input: {
   );
   const putBody = (await putRes.json()) as { success?: boolean };
   if (!putRes.ok || !putBody.success) {
-    return { ok: false, recordId: record.id, zoneInventorySha256, error: `dns-put-failed-${putRes.status}` };
+    return {
+      ok: false,
+      zoneId,
+      recordId: record.id,
+      zoneInventorySha256,
+      error: `dns-put-failed-${putRes.status}`,
+    };
   }
-  return { ok: true, recordId: record.id, zoneInventorySha256 };
+  return { ok: true, zoneId, recordId: record.id, zoneInventorySha256 };
 }
 
 export interface RunSyncPipelineOptions {
@@ -654,10 +676,12 @@ export interface RunSyncPipelineOptions {
   now?: number;
   dryRun?: boolean;
   publish?: boolean;
+  forcePublish?: boolean;
   skipLiveCheck?: boolean;
   checkOnly?: boolean;
   yataverseCli?: string;
   zone?: string;
+  zoneId?: string;
   recordName?: string;
   fetchImpl?: typeof fetch;
 }
@@ -739,7 +763,9 @@ export async function runSyncPipeline(options: RunSyncPipelineOptions): Promise<
       throw new Error(`built-site-verification-failed:${builtCheck.errors.join(",")}`);
     }
 
-    if (publish) {
+    if (publish && !drift.needsRepublish && !options.forcePublish) {
+      publishInfo = { executed: false, skipped: true, reason: "no-drift" };
+    } else if (publish) {
       const yataverseCli = findYataverseCli(options.yataverseCli);
       if (!yataverseCli) {
         requiresOwner = true;
@@ -753,76 +779,128 @@ export async function runSyncPipeline(options: RunSyncPipelineOptions): Promise<
         const rootCid = String(packed.root ?? "");
         const nextDnslink = String(packed.dnslink ?? "");
         const cars = extractCarFilePaths(packed.cars);
-        const carReceipts: Array<Record<string, unknown>> = [];
-        for (const car of cars) {
-          const putReceipt = runJsonCommand(process.execPath, [yataverseCli, "car-put", car]);
-          carReceipts.push({
-            car,
-            verified: putReceipt.verified === true,
-            receiptVerified: putReceipt.receiptVerified === true,
-            receiptCid: putReceipt.receiptCid ?? null,
+
+        // Probe before uploading: if the exact root CID is already served on yataverse.com,
+        // skip car-put so DNS cutover can proceed idempotently even without write credentials on gad.
+        let yataverseProbeStatus = 0;
+        try {
+          const preProbe = await fetchImpl(`https://yataverse.com/ipfs/${encodeURIComponent(rootCid)}`, {
+            method: "GET",
+            redirect: "error",
+            signal: AbortSignal.timeout(15_000),
           });
-          if (putReceipt.verified !== true || putReceipt.receiptVerified !== true) {
-            throw new Error(`car-put-verification-failed:${car}`);
+          yataverseProbeStatus = preProbe.status;
+        } catch {
+          yataverseProbeStatus = 0;
+        }
+
+        const carReceipts: Array<Record<string, unknown>> = [];
+        let carPutSkipped: string | null = null;
+        let carPutError: string | null = null;
+        if (yataverseProbeStatus === 200) {
+          carPutSkipped = "already-present-on-yataverse";
+        } else {
+          try {
+            for (const car of cars) {
+              const putReceipt = runJsonCommand(process.execPath, [yataverseCli, "car-put", car]);
+              carReceipts.push({
+                car,
+                verified: putReceipt.verified === true,
+                receiptVerified: putReceipt.receiptVerified === true,
+                receiptCid: putReceipt.receiptCid ?? null,
+              });
+              if (putReceipt.verified !== true || putReceipt.receiptVerified !== true) {
+                throw new Error(`car-put-verification-failed:${car}`);
+              }
+            }
+            const postProbe = await fetchImpl(`https://yataverse.com/ipfs/${encodeURIComponent(rootCid)}`, {
+              method: "GET",
+              redirect: "error",
+              signal: AbortSignal.timeout(15_000),
+            });
+            yataverseProbeStatus = postProbe.status;
+          } catch (error) {
+            const msg = error instanceof Error ? error.message.slice(0, 160) : "car-put-error";
+            carPutError = msg;
           }
         }
-        const yataverseProbe = await fetchImpl(`https://yataverse.com/ipfs/${encodeURIComponent(rootCid)}`, {
-          method: "GET",
-          redirect: "error",
-          signal: AbortSignal.timeout(15_000),
-        });
-        const currentDnslink = await resolveCurrentDnslink(recordName, fetchImpl);
-        const cfToken = process.env.CLOUDFLARE_API_TOKEN?.trim() ?? "";
-        const zoneInventorySha256 = sha256(JSON.stringify({ zone, recordName, currentDnslink }));
-        const dnsGate = buildDnsCutoverGateAssessment({
-          zone,
-          recordName,
-          currentDnslink,
-          nextDnslink,
-          ttlSeconds: 300,
-          hasCloudflareToken: Boolean(cfToken),
-          zoneInventorySha256,
-          now,
-        });
 
-        let dnsUpdate: Record<string, unknown> = { executed: false };
-        if (dnsGate.decision === "agent-autonomous-execute" && cfToken && yataverseProbe.status === 200) {
-          const updated = await updateCloudflareTxtRecord({
-            token: cfToken,
+        if (yataverseProbeStatus !== 200) {
+          requiresOwner = true;
+          ownerAction = "Provision Yataverse write credentials (dedicated CACAO Ed25519 did:key in CACAO_WRITER_DIDS or SA token) or upload the CAR from a host with yataverse write auth.";
+          publishInfo = {
+            executed: false,
+            ok: false,
+            reason: carPutError ? "yataverse-write-auth-unavailable" : "yataverse-probe-failed",
+            rootCid,
+            nextDnslink,
+            yataverseProbeStatus,
+            cars: carReceipts,
+            ...(carPutError ? { error: carPutError } : {}),
+          };
+        } else {
+          const currentDnslink = await resolveCurrentDnslink(recordName, fetchImpl);
+          const cfToken = process.env.CLOUDFLARE_API_TOKEN?.trim() ?? "";
+          const cfZoneId = options.zoneId ?? process.env.CLOUDFLARE_ZONE_ID?.trim();
+          const zoneInventorySha256 = sha256(JSON.stringify({ zone, zoneId: cfZoneId ?? null, recordName, currentDnslink }));
+          const dnsGate = buildDnsCutoverGateAssessment({
             zone,
             recordName,
+            currentDnslink,
             nextDnslink,
             ttlSeconds: 300,
-            fetchImpl,
+            hasCloudflareToken: Boolean(cfToken),
+            zoneInventorySha256,
+            now,
           });
-          dnsUpdate = { executed: true, ...updated };
-          if (updated.ok) {
-            // Brief propagation check before live readback.
-            const liveReadback = await verifyLiveSiteReadback({
-              siteUrl,
-              expectedFiles: files as Record<string, Buffer>,
-              expectedManifest: manifest,
+
+          let dnsUpdate: Record<string, unknown> = { executed: false };
+          if (dnsGate.decision === "agent-autonomous-execute" && cfToken) {
+            const updated = await updateCloudflareTxtRecord({
+              token: cfToken,
+              zone,
+              zoneId: cfZoneId,
+              recordName,
+              nextDnslink,
+              ttlSeconds: 300,
               fetchImpl,
             });
-            verificationInfo.live = liveReadback;
+            dnsUpdate = { executed: true, ...updated };
+            if (updated.ok) {
+              if (!options.fetchImpl) {
+                for (let attempt = 0; attempt < 3; attempt += 1) {
+                  await new Promise((r) => setTimeout(r, 2000));
+                  const observed = await resolveCurrentDnslink(recordName, fetchImpl);
+                  if (observed === nextDnslink) break;
+                }
+              }
+              const liveReadback = await verifyLiveSiteReadback({
+                siteUrl,
+                expectedFiles: files as Record<string, Buffer>,
+                expectedManifest: manifest,
+                fetchImpl,
+              });
+              verificationInfo.live = liveReadback;
+            }
+          } else if (dnsGate.requiresOwner) {
+            requiresOwner = true;
+            ownerAction = dnsGate.ownerSingleStep;
           }
-        } else if (dnsGate.requiresOwner) {
-          requiresOwner = true;
-          ownerAction = dnsGate.ownerSingleStep;
-        }
 
-        publishInfo = {
-          executed: true,
-          ok: yataverseProbe.status === 200 && carReceipts.every((r) => r.verified && r.receiptVerified),
-          rootCid,
-          nextDnslink,
-          currentDnslink,
-          rollbackDnslink: currentDnslink,
-          yataverseProbeStatus: yataverseProbe.status,
-          cars: carReceipts,
-          dnsGate,
-          dnsUpdate,
-        };
+          publishInfo = {
+            executed: true,
+            ok: yataverseProbeStatus === 200 && carReceipts.every((r) => r.verified && r.receiptVerified),
+            rootCid,
+            nextDnslink,
+            currentDnslink,
+            rollbackDnslink: currentDnslink,
+            yataverseProbeStatus,
+            ...(carPutSkipped ? { carPutSkipped } : {}),
+            cars: carReceipts,
+            dnsGate,
+            dnsUpdate,
+          };
+        }
       }
     }
   }
@@ -856,9 +934,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.exit(0);
   }
   const outDir = value("--out") ?? "/Volumes/Extreme SSD/261201-development/.tmp/store-site-sync";
-  const nowArg = value("--now");
+  const nowArg = value("--now") ?? process.env.AWAI_STORE_NOW;
   const warnArg = value("--warn-days");
-  const publish = args.includes("--publish") && !args.includes("--dry-run");
+  const publish = args.includes("--dry-run")
+    ? false
+    : args.includes("--publish")
+      ? true
+      : process.env.AWAI_STORE_PUBLISH === "1";
   const receipt = await runSyncPipeline({
     outDir,
     siteUrl: value("--site-url"),
@@ -868,6 +950,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     now: nowArg ? Number(nowArg) : undefined,
     dryRun: !publish,
     publish,
+    forcePublish: args.includes("--force-publish"),
     skipLiveCheck: args.includes("--skip-live-check"),
     checkOnly: args.includes("--check-only"),
     yataverseCli: value("--yataverse-cli"),
