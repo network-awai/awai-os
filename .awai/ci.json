@@ -19,70 +19,86 @@
         },
         {
           "id": "polyglot-osdk",
+          "parallel": true,
           "run": "node --test polyglot/polyglot-osdk.test.mts",
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {
           "id": "fleet-host-programs",
+          "parallel": true,
           "run": "node --test app-ownership.test.mts app-ontologies.test.mts fleet-ops.test.mts vm-network-step.test.mts platform-state.test.mts disk-control.test.mts device-procedures.test.mts device-profile.test.mts esp-preserving-recovery.test.mts",
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {
           "id": "pipeline-unit",
+          "parallel": true,
           "run": "node --test pipeline-ops.test.mts awai-pr-ci.test.mts awai-repo-ci.test.mts awai-repo-ci-gad.test.mts awai-repo-ci-source.test.mts awai-repo-ci-settled.test.mts awai-repo-ci-b2.test.mts awai-repo-ci-watch.test.mts owner-gates-runtime.test.mts governance-core-runtime.test.mts private-key-scan.test.mts",
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {
           "id": "osdk-coverage",
+          "parallel": true,
           "run": "node --test osdk-coverage.test.mts run-guard.test.mts gates.test.mts host-ops.test.mts && node maturity.mts osdk-coverage --check osdk-coverage-baseline.json",
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {
           "id": "android-qa-scope",
+          "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci android-qa-scope"
         },
         {
           "id": "kiken-saito-webview157",
+          "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci kiken-saito-webview157"
         },
         {
           "id": "sagi-bougyo-v2",
+          "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci sagi-bougyo-v2"
         },
         {
           "id": "kiken-saito-delta",
+          "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci kiken-saito-delta"
         },
         {
           "id": "kiken-saito-device-preflight",
+          "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci kiken-saito-device-preflight"
         },
         {
           "id": "operator-unit",
+          "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci operator-unit"
         },
         {
           "id": "awai-esim-ntn",
+          "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci awai-esim-ntn"
         },
         {
           "id": "murakumo-phi-path",
+          "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci murakumo-phi-path"
         },
         {
           "id": "otehon-yotei-fast",
+          "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci otehon-yotei-fast"
         },
         {
           "id": "bengoshi",
+          "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci bengoshi"
         },
         {
           "id": "system-bars",
+          "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci system-bars"
         },
         {
           "id": "otehon-shell-unit",
+          "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci otehon-shell-unit"
         },
         {
@@ -91,6 +107,7 @@
         },
         {
           "id": "awai-storybook-unit",
+          "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci awai-storybook-unit"
         },
         {

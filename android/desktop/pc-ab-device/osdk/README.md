@@ -558,6 +558,11 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
     newer commit (result `outdated`, nothing is published), or another run finished the same job of the same commit with
     success while this one waited (its receipt is used, `reused`). A red result is never reused, and a job asked for again
     after a result always runs. When GitHub or the ledger gives no clear answer, the job runs.
+  - Steps with `"parallel": true` in `.awai/ci.json` run three at a time with their marked neighbours. Mark a step only when it
+    needs nothing from those neighbours and changes no file they read. Each gets a third of the job's memory, so the
+    reservation stays the same. All of them run to their end; the first failure in order is shown.
+  - One client uses one ssh connection for all its calls. A new connection takes about 2 s on the busy Mac, and each step
+    used to open one.
   - Each step in a receipt carries `use`: the highest memory of its container, with page cache, and its CPU seconds. A
     smaller `memoryMiB` or more slots should be decided from these numbers.
   - A client from before the queue keeps working: its runs count in all gates, and the two top slots carry the

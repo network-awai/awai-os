@@ -88,7 +88,15 @@ export interface RepoCiStep {
   workdir?: string;
   env?: Record<string, string>;
   timeoutSec?: number;
+  /**
+   * This step needs nothing from the steps next to it that carry the same mark, and changes no file they read. Such steps run
+   * PARALLEL_STEPS at a time, each in a container of its own with an equal part of the job's memory.
+   */
+  parallel?: boolean;
 }
+
+/** How many marked steps of one job run at once. */
+export const PARALLEL_STEPS = 3;
 
 /**
  * CI tier (AWAI-117): `pr` jobs are owed on every open same-repo PR head and on the default-branch
@@ -164,6 +172,7 @@ export function validateRepoCiSpec(raw: unknown): { ok: true; spec: RepoCiSpec }
       if (st?.timeoutSec !== undefined && (!Number.isInteger(st.timeoutSec) || st.timeoutSec < 1 || st.timeoutSec > 3600)) {
         errors.push(`step ${st?.id}: timeoutSec must be 1..3600`);
       }
+      if (st?.parallel !== undefined && typeof st.parallel !== "boolean") errors.push(`step ${st?.id}: parallel must be true or false`);
     }
   }
   if (total > MAX_STEPS) errors.push(`at most ${MAX_STEPS} steps`);
@@ -376,6 +385,42 @@ export function repoCiStatusDescription(r: RepoCiReceipt): string {
 /** The gad command that runs one phase. The container is gone afterwards even when the client was killed meanwhile. */
 export function phaseCommand(argv: string[], name: string, log: string, timeoutSec: number): string {
   return `timeout -k 30 ${timeoutSec} docker ${argv.map(q).join(" ")} > ${q(log)} 2>&1; rc=$?; docker rm -f ${q(name)} >/dev/null 2>&1; ${logTailCommand(log)}; exit $rc`;
+}
+
+/** Neighbouring marked phases together, every other phase alone; the order stays. */
+export function phaseGroups<T extends { parallel?: boolean }>(phases: T[]): T[][] {
+  const groups: T[][] = [];
+  for (const p of phases) {
+    const last = groups.at(-1);
+    if (p.parallel && last?.[0]!.parallel) last.push(p);
+    else groups.push([p]);
+  }
+  return groups;
+}
+
+/**
+ * The gad command that runs a group of phases, at most `width` at a time. All of them run to their end, so a failure does not
+ * hide another one. Prints one line per phase, `awai-phase <id> <exit code> <milliseconds>`, then the log of the first that
+ * failed, in the order of the group.
+ */
+export function groupCommand(phases: Array<{ id: string; command: string }>, awaiCiDir: string, width = PARALLEL_STEPS): string {
+  const of = (id: string, what: string) => q(`${awaiCiDir}/${id}.${what}`);
+  const one = (p: { id: string; command: string }) =>
+    `( s=$(date +%s%3N); ( ${p.command} ) > ${of(p.id, "tail")} 2>&1; echo "awai-phase ${p.id} $? $(( $(date +%s%3N) - s ))" > ${of(p.id, "rc")} ) &`;
+  const lines = phases.map((p) => `while [ "$(jobs -rp | wc -l)" -ge ${width} ]; do wait -n; done\n${one(p)}`);
+  return `bash -c ${q([...lines, "wait", ...phases.map((p) => `cat ${of(p.id, "rc")}`), ...phases.map((p) => `grep -q "^awai-phase [^ ]* 0 " ${of(p.id, "rc")} || { cat ${of(p.id, "tail")}; exit 1; }`)].join("\n"))}`;
+}
+
+/** Reads what groupCommand printed. A phase without its line did not run to its end. */
+export function parseGroup(ids: string[], text: string): { results: Array<{ id: string; exitCode: number; durationMs: number }>; tail: string } {
+  const seen = new Map<string, { exitCode: number; durationMs: number }>();
+  const lines = text.split("\n");
+  // only the first lines are the group's own; a step's log may hold anything
+  for (const l of lines.slice(0, ids.length)) {
+    const m = /^awai-phase (\S+) (\d+) (\d+)$/.exec(l);
+    if (m && ids.includes(m[1]!)) seen.set(m[1]!, { exitCode: Number(m[2]), durationMs: Number(m[3]) });
+  }
+  return { results: ids.map((id) => ({ id, ...(seen.get(id) ?? { exitCode: -1, durationMs: 0 }) })), tail: lines.slice(ids.length).join("\n") };
 }
 
 const HELPER_DIR = "/home/gad/.local/state/itonami-vm/awai-repo-ci-bin";
@@ -685,15 +730,33 @@ export async function runRepoCi(target: Target, opts: RunOptions): Promise<Recor
         const key = gad(debugKeyCommand(v.spec.image), undefined, 120_000);
         if (key.status !== 0) throw new Error(`no debug key on gad: ${key.stderr.trim().slice(-200)}`);
       }
-      const phases: Array<{ id: string; phase: "install" | "step"; run: string; workdir: string; network: "none" | "bridge"; env?: Record<string, string>; timeoutSec: number }> = [
+      const phases: Array<{ id: string; phase: "install" | "step"; run: string; workdir: string; network: "none" | "bridge"; env?: Record<string, string>; timeoutSec: number; parallel?: boolean }> = [
         ...(job.install ?? []).map((run, i) => ({ id: `install-${i + 1}`, phase: "install" as const, run, workdir: joinWorkdir(job.workdir, undefined), network: "bridge" as const, timeoutSec: DEFAULT_STEP_TIMEOUT_SEC })),
-        ...job.steps.map((st) => ({ id: st.id, phase: "step" as const, run: st.run, workdir: joinWorkdir(job.workdir, st.workdir), network: "none" as const, env: st.env, timeoutSec: st.timeoutSec ?? DEFAULT_STEP_TIMEOUT_SEC })),
+        ...job.steps.map((st) => ({ id: st.id, phase: "step" as const, run: st.run, workdir: joinWorkdir(job.workdir, st.workdir), network: "none" as const, env: st.env, timeoutSec: st.timeoutSec ?? DEFAULT_STEP_TIMEOUT_SEC, parallel: st.parallel })),
       ];
-      for (const p of phases) {
-        const t0 = Date.now();
-        const name = `${runId}-${p.id}`.slice(0, 63);
-        const argv = buildRepoCiDockerArgs({ name, workDir, image: v.spec.image, workdir: p.workdir, network: p.network, env: p.env, command: useTrap(p.id) + p.run, slot: lease.slot, oldLabel: lease.oldLabel, memoryMiB: job.memoryMiB });
-        const r = gad(phaseCommand(argv, name, `${workDir}/.awai-ci/${p.id}.log`, p.timeoutSec), undefined, (p.timeoutSec + 60) * 1000);
+      const commandOf = (p: (typeof phases)[number], memoryMiB: number | undefined) => {
+        // the number keeps names apart that are the same after the cut
+        const name = `${runId}-${phases.indexOf(p)}-${p.id}`.slice(0, 63);
+        const argv = buildRepoCiDockerArgs({ name, workDir, image: v.spec.image, workdir: p.workdir, network: p.network, env: p.env, command: useTrap(p.id) + p.run, slot: lease.slot, oldLabel: lease.oldLabel, memoryMiB });
+        return phaseCommand(argv, name, `${workDir}/.awai-ci/${p.id}.log`, p.timeoutSec);
+      };
+      for (const group of phaseGroups(phases)) {
+        const t0 = Date.now(), p = group[0]!;
+        if (group.length > 1) {
+          const share = Math.floor((job.memoryMiB ?? JOB_MEMORY_MIB) / PARALLEL_STEPS);
+          const seconds = group.reduce((n, g) => n + g.timeoutSec, 0);
+          const r = gad(groupCommand(group.map((g) => ({ id: g.id, command: commandOf(g, share) })), `${workDir}/.awai-ci`), undefined, (seconds + 60) * 1000);
+          const lost = await lease.lost();
+          if (lost) throw new Error(`${lost} during ${group.map((g) => g.id).join(", ")}, and gad ended the run`);
+          const got = parseGroup(group.map((g) => g.id), r.stdout.toString("utf8"));
+          steps.push(...got.results.map((x) => ({ id: x.id, phase: "step" as const, passed: x.exitCode === 0, exitCode: x.exitCode, durationMs: x.durationMs })));
+          if (got.results.some((x) => x.exitCode !== 0)) {
+            failedTail = redact(got.tail || r.stderr);
+            break;
+          }
+          continue;
+        }
+        const r = gad(commandOf(p, job.memoryMiB), undefined, (p.timeoutSec + 60) * 1000);
         const lost = await lease.lost();
         if (lost) throw new Error(`${lost} during ${p.id}, and gad ended the run`);
         const passed = r.status === 0;

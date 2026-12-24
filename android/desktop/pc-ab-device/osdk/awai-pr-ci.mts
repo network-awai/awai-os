@@ -31,7 +31,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, closeSync, existsSync, openSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -434,8 +434,24 @@ export function sh(cmd: string, args: string[], opts: { input?: Buffer | string;
   };
 }
 
+/**
+ * One connection to gad for all calls of this process: a new one takes 1.7 to 2.2 s on the busy Mac, a call over an open one
+ * 0.4 s (2026-12-25), and a CI job makes one call per step. The socket has the process id in its name, so runs do not share
+ * it, and it closes a minute after the last call. Without the folder each call connects by itself, as before.
+ */
+export function sharedConnection(dir = `/tmp/awai-ci-ssh-${process.getuid?.() ?? 0}`): string[] {
+  try {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const st = lstatSync(dir);
+    if (!st.isDirectory() || st.uid !== process.getuid?.() || (st.mode & 0o077) !== 0) return [];
+  } catch {
+    return [];
+  }
+  return ["-o", "ControlMaster=auto", "-o", `ControlPath=${dir}/${process.pid}`, "-o", "ControlPersist=60", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=8"];
+}
+
 export function gad(script: string, input?: Buffer, timeoutMs = 120_000) {
-  return sh("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", GAD_HOST.ssh, script], { input, timeoutMs });
+  return sh("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", ...sharedConnection(), GAD_HOST.ssh, script], { input, timeoutMs });
 }
 
 export function gh<T>(args: string[]): T {
