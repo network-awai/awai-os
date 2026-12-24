@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { cleanRun, containerOfRun, deadTicket, flockOn, hold, JOB_FOLDER_MIB, JOB_MEMORY_MIB, MAX_CONTAINER_MS, MAX_SLOTS, OLD_CLIENT_MAX, parseRequest, PLACE_KEPT_MS, queueGates, queueView, QUIET_MS, readMax, readTickets, RESERVE, runOf, SILENT_MS, sweep, takeTicket, tryTakeSlot, writeTicket, type QueueDeps, type QueueView, type SweepDeps, type Ticket } from "./awai-repo-ci-gad.mts";
+import { cleanRun, containerOfRun, deadTicket, flockOn, hold, JOB_FOLDER_MIB, JOB_MEMORY_MIB, MAX_CONTAINER_MS, MAX_SLOTS, nameLargest, OLD_CLIENT_MAX, parseRequest, perProcess, PLACE_KEPT_MS, queueGates, queueView, QUIET_MS, readMax, readTickets, remembered, RESERVE, runOf, SILENT_MS, sweep, takeTicket, topOf, tryTakeSlot, writeTicket, type QueueDeps, type QueueView, type SweepDeps, type Ticket } from "./awai-repo-ci-gad.mts";
 import { SANDBOX_LIMITS } from "./awai-pr-ci.mts";
 import { buildRepoCiDockerArgs } from "./awai-repo-ci.mts";
 
@@ -118,7 +118,7 @@ function queue(t: TestContext, patch: Partial<QueueDeps> = {}) {
   let clock = 1_000_000, chain: Promise<unknown> = Promise.resolve();
   const deps: QueueDeps = {
     dir, root, now: () => clock, self: "boot 1 1", alive: (h) => !dead.has(h), containers: () => [], host: () => roomy,
-    removeContainer: () => {}, receipt: (r) => void receipts.push(r),
+    removeContainer: () => {}, receipt: (r) => void receipts.push(r), largest: () => "",
     locked: (f) => {
       const r = chain.then(f);
       chain = r.catch(() => {});
@@ -326,4 +326,25 @@ test("the lock file lets one process in at a time", { skip: process.platform !==
   }));
   await Promise.all(locks);
   assert.equal(readFileSync(file, "utf8"), "12");
+});
+
+test("a refusal for memory or storage names who takes the most; other gates do not ask", () => {
+  const asked: string[] = [];
+  const largest = (s: string) => (asked.push(s), s === "shm" ? "" : "soong_build 31.5GiB");
+  const gates = (host: QueueView["host"]) => nameLargest(queueGates({ ...view(0), host }, null).gates, host, largest).filter((g) => !g.passed).map((g) => g.detail.split("; largest: ")[1]);
+  assert.deepEqual(gates(roomy), []);
+  assert.deepEqual(gates({ ...roomy, memAvailableMiB: 5000 }), ["soong_build 31.5GiB"]);
+  assert.deepEqual(gates({ ...roomy, rootFreeMiB: 1000 }), ["soong_build 31.5GiB"]);
+  assert.deepEqual(gates({ ...roomy, shmFreeMiB: 1000 }), [undefined]);
+  assert.deepEqual(asked, ["memory", "root", "shm"]);
+});
+
+test("the largest three from 1 GiB on, largest first, asked again after five minutes", () => {
+  const status = "/proc/12/status:VmRSS:\t33078792 kB\n/proc/7/status:VmRSS:\t 900000 kB\nnoise\n/proc/9/status:VmRSS:\t 4612008 kB";
+  const rows = perProcess(status, 1024);
+  assert.deepEqual(rows.map((r) => r.pid), [12, 7, 9]);
+  assert.equal(topOf(rows.map((r) => ({ mib: r.mib, name: `pid ${r.pid}` }))), "pid 12 31.5GiB, pid 9 4.4GiB");
+  let n = 0, clock = 0;
+  const f = remembered(() => ++n, () => clock);
+  assert.deepEqual([f("a"), f("a"), f("b"), (clock = 300_000, f("a"))], [1, 1, 2, 3]);
 });
