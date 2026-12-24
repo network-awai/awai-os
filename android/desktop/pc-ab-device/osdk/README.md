@@ -514,6 +514,11 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
 - **CI images and kept files (AWAI-3834).** `awai-ci-android` builds debug APKs. It holds the Android SDK, the NDK,
   JDK 21 and Rust, and no signing key. A job may name `artifacts`: when every step passed, `gad` keeps each file under
   `/home/gad/awai-ci-artifacts/<sha256>/`, reads it back, and the receipt and the commit status carry its SHA-256.
+- **Dead runs (AWAI-4687).** Before admission, `run --execute` sweeps gad (`awai-repo-ci-gad.mts`; alone:
+  `node awai-repo-ci.mts sweep`). It removes an `rci-*` folder and its `.store` in `/dev/shm/awai-pr-ci` only when the
+  run has no container, no process uses the folder and nothing in it was written for 60 minutes. It also removes an
+  `rci-*` container older than 2 hours, because no step may run longer than one. Each removal is one line in
+  `~/.local/state/itonami-vm/awai-repo-ci-sweep.jsonl` on gad. When a check cannot be made, nothing is removed.
 - **Watch agent.** `awai-repo-ci-watch.json` lists the repositories the watch
   serves. `node awai-repo-ci-watch.mts install` puts a merged awai-os commit's
   `osdk/` under `~/.local/share/awai-repo-ci-watch/releases/` on 21mbp (sha256

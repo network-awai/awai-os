@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { buildRepoCiDockerArgs, buildRepoCiReceipt, joinWorkdir, keepArtifactCommand, logTailCommand, parseKeptArtifact, pendingRepoCiJobs, publicStageFetch, publicTarballUrl, REPO_CI_RETRY_POLICY, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec } from "./awai-repo-ci.mts";
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, gadHelperCommand, joinWorkdir, keepArtifactCommand, logTailCommand, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, publicStageFetch, publicTarballUrl, REPO_CI_RETRY_POLICY, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec } from "./awai-repo-ci.mts";
 
 const good = {
   schema: "awai-repo-ci.v1",
@@ -212,4 +212,24 @@ test("one long line at the end of a log does not hide the error before it", () =
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a phase ends with its container removed on gad, and keeps its exit code (AWAI-4687)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "rci-phase-"));
+  try {
+    // stand-ins for `docker` and `timeout` that write what they were asked
+    writeFileSync(join(dir, "docker"), `#!/bin/bash\necho "$1 $2 $3" >> ${dir}/calls\n[ "$1" = run ] && exit 7\nexit 0\n`, { mode: 0o755 });
+    writeFileSync(join(dir, "timeout"), "#!/bin/bash\nshift 3\nexec \"$@\"\n", { mode: 0o755 });
+    const r = spawnSync("bash", ["-c", phaseCommand(["run", "--rm", "x"], "rci-x-test", join(dir, "log"), 900)], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}` } });
+    assert.equal(r.status, 7);
+    assert.equal(readFileSync(join(dir, "calls"), "utf8"), "run --rm x\nrm -f rci-x-test\n");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the gad helper is stored under its own hash", () => {
+  const c = gadHelperCommand("console.log(1)\n", ["sweep"]);
+  assert.ok(c.includes(`${createHash("sha256").update("console.log(1)\n").digest("hex")}.mts`));
+  assert.ok(c.endsWith(`"$f" 'sweep'`));
 });

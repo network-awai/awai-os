@@ -15,6 +15,8 @@
 //   node awai-repo-ci.mts run  --pr <org/repo#N> | --repo <org/repo> --sha <sha> [--execute] [--publish] [--job <id>]
 //     Staging the tarball on gad may take as long as its size needs at 256 KiB/s (at least 300 s);
 //     AWAI_REPO_CI_STAGE_TIMEOUT_SEC=<60..14400> sets it instead.
+//     Before admission a sweep on gad removes the folders of runs that died (awai-repo-ci-gad.mts).
+//   node awai-repo-ci.mts sweep       (the same sweep alone)
 //   node awai-repo-ci.mts image-build --image awai-ci-clj24:YYYYMMDD   (builds ./ci-images/<name>.Containerfile on gad)
 //   node awai-repo-ci.mts watch --repos-file <{repos:[]}> [--execute] [--once] [--interval 300]
 //     Event source for repos without hosted CI: every open same-repo PR head and the default-branch
@@ -330,6 +332,38 @@ export function repoCiStatusDescription(r: RepoCiReceipt): string {
   return `${r.state === "success" ? "PASS" : r.state.toUpperCase()} ${r.stepsPassed}/${r.stepsTotal} steps on ${r.hostId}; receipt ${r.receiptDigest.slice(0, 16)}${r.artifacts ? `; ${r.artifacts.map((a) => `${a.path.split("/").pop()} sha256 ${a.sha256.slice(0, 16)}`).join(", ")}` : ""}`.slice(0, 140);
 }
 
+/** The gad command that runs one phase. The container is gone afterwards even when the client was killed meanwhile. */
+export function phaseCommand(argv: string[], name: string, log: string, timeoutSec: number): string {
+  return `timeout -k 30 ${timeoutSec} docker ${argv.map(q).join(" ")} > ${q(log)} 2>&1; rc=$?; docker rm -f ${q(name)} >/dev/null 2>&1; ${logTailCommand(log)}; exit $rc`;
+}
+
+const HELPER_DIR = "/home/gad/.local/state/itonami-vm/awai-repo-ci-bin";
+
+/**
+ * Runs awai-repo-ci-gad.mts on gad. The file is kept there under its own hash, so clients of different versions do not
+ * overwrite each other's, and it is sent only when gad does not have it yet.
+ */
+export function gadHelperCommand(source: string, args: string[]): string {
+  const file = `${HELPER_DIR}/${sha256(source)}.mts`;
+  const b64 = Buffer.from(source).toString("base64");
+  return `f=${q(file)}; if ! test -s "$f"; then mkdir -p ${q(HELPER_DIR)} && echo ${b64} | base64 -d > "$f.$$" && mv "$f.$$" "$f"; fi; exec /home/gad/.local/bin/node --no-warnings "$f" ${args.map(q).join(" ")}`;
+}
+
+function gadHelper(args: string[], timeoutMs: number) {
+  return gad(gadHelperCommand(readFileSync(new URL("./awai-repo-ci-gad.mts", import.meta.url), "utf8"), args), undefined, timeoutMs);
+}
+
+/** Removes what dead runs left on gad. A sweep that fails stops nothing: admission still checks the free memory. */
+function sweepDeadRuns(): unknown {
+  const r = gadHelper(["sweep"], 180_000);
+  try {
+    if (r.status === 0) return (JSON.parse(r.stdout.toString("utf8")) as { removed: unknown[] }).removed;
+  } catch {
+    // reported below
+  }
+  return { error: `sweep on gad failed (${r.status}): ${r.stderr.trim().slice(-200)}` };
+}
+
 interface Target {
   ref: PrRef;
   sha: string;
@@ -360,6 +394,8 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
   const v = validateRepoCiSpec(JSON.parse(specRaw.stdout.toString("utf8")));
   if (!v.ok) return { ok: false, phase: "VALIDATE_ONLY", code: "INVALID_AWAI_CI_SPEC", errors: v.errors };
   const jobs = v.spec.jobs.filter((j) => !opts.onlyJob || j.id === opts.onlyJob);
+  const swept = opts.execute ? sweepDeadRuns() : [];
+  if (!Array.isArray(swept) || swept.length) console.error(JSON.stringify({ sweep: swept }));
   const probe = probeGad();
   const device = gadDeviceDecision(probe);
   const admission = evaluateAdmission(target.ref, probe, GAD_HOST.hostId, device);
@@ -424,8 +460,9 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
       ];
       for (const p of phases) {
         const t0 = Date.now();
-        const argv = buildRepoCiDockerArgs({ name: `${runId}-${p.id}`.slice(0, 63), workDir, image: v.spec.image, workdir: p.workdir, network: p.network, env: p.env, command: p.run });
-        const r = gad(`timeout ${p.timeoutSec} docker ${argv.map(q).join(" ")} > ${q(`${workDir}/.awai-ci/${p.id}.log`)} 2>&1; rc=$?; ${logTailCommand(`${workDir}/.awai-ci/${p.id}.log`)}; exit $rc`, undefined, (p.timeoutSec + 60) * 1000);
+        const name = `${runId}-${p.id}`.slice(0, 63);
+        const argv = buildRepoCiDockerArgs({ name, workDir, image: v.spec.image, workdir: p.workdir, network: p.network, env: p.env, command: p.run });
+        const r = gad(phaseCommand(argv, name, `${workDir}/.awai-ci/${p.id}.log`, p.timeoutSec), undefined, (p.timeoutSec + 60) * 1000);
         const passed = r.status === 0;
         steps.push({ id: p.id, phase: p.phase, passed, exitCode: r.status, durationMs: Date.now() - t0 });
         if (!passed) {
@@ -643,6 +680,11 @@ function main(): void {
     );
     console.log(JSON.stringify({ ok: r.status === 0, image, imageId: r.stdout.toString("utf8").trim(), err: r.status === 0 ? null : r.stderr.toString("utf8").slice(-800) }));
     process.exit(r.status === 0 ? 0 : 1);
+  }
+  if (cmd === "sweep") {
+    const removed = sweepDeadRuns();
+    console.log(JSON.stringify({ removed }));
+    process.exit(Array.isArray(removed) ? 0 : 1);
   }
   if (cmd === "watch") {
     const interval = Number(flag(args, "--interval") ?? 300);
