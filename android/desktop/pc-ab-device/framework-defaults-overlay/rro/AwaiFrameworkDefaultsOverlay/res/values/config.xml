@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- AWAI-4593 / AWAI-4683: Awai OS 17 PC defaults for CredentialManager and browser. -->
 <resources>
+    <!-- AWAI-4072: start the screensaver when the PC is left alone. Android's default starts it only in a dock, which a PC
+         never has. The person can turn it off or choose another moment in the screensaver settings. -->
+    <bool name="config_dreamsActivatedOnSleepByDefault">true</bool>
     <string-array name="config_enabledCredentialProviderService" translatable="false">
         <item>network.awai.kagitaba/.KagitabaCredentialProviderService</item>
     </string-array>
