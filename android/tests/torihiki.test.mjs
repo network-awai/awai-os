@@ -19,6 +19,9 @@ test('declares the devnet reads and the three signed writes, each with each-oper
   for(const o of r.operations){assert.equal(o.consent,'each-operation');assert.equal(o.endpoint.origin,t.TORIHIKI_NODE);assert.equal(o.endpoint.routes.length,1);
     const route=o.endpoint.routes[0];assert.equal(route.method,o.capability==='torihiki-read'?'GET':'POST');if(route.method==='POST')assert.equal(route.path,'/tx');}
   assert.match(clientRuntimeConnectSrc(r,caps,[],app),/torihiki-node\.04-feasts-minded\.workers\.dev/);
+  // The recipient is the operator, not the host that carries the request, and an operator without a
+  // confirmed foreign-information page carries no country code (AWAI-3883, AWAI-3886).
+  for(const {disclosure:d} of r.operations){assert.doesNotMatch(d.recipient,/cloudflare/i);assert.equal(d.countryStatus,'pending');assert.equal(d.country,null);assert(d.note&&d.confirmCondition);}
   // No withdrawal, agent, transfer or other money-moving operation is declared.
   assert(!r.operations.some(o=>/withdraw|agent|transfer|vault/.test(o.operation)));
 });

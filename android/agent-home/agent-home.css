@@ -211,22 +211,23 @@
   .ah-setup[data-motion-reduced="true"] * { transition:none; animation:none; }
 }
 
-/* Session-first Home. Scope styles to the mounted workspace, never to setup or Store. */
-.ms{--ink:var(--text,#152338);--hint:var(--muted,#54637a);--blue:var(--primary,#204fa4);--paper:var(--background,#fff);--tint:color-mix(in srgb,var(--blue) 9%,var(--paper));--fog:color-mix(in srgb,var(--blue) 3%,var(--paper));--line:color-mix(in srgb,var(--ink) 13%,var(--paper));position:fixed;inset:0;display:grid;grid-template-columns:84px clamp(235px,19vw,316px) minmax(0,1fr);isolation:isolate;overflow:hidden;background:var(--paper);color:var(--ink);font:16px/1.6 "Noto Sans JP",sans-serif;letter-spacing:.01em;text-align:start}
+/* Session-first Home. Text is in rem: on WebView 146 and later the Android font size reaches the page only through rem
+   (HostActivity sets no text zoom there), so px text would ignore it. Scope styles to the mounted workspace, never to setup or Store. */
+.ms{--ink:var(--text,#152338);--hint:var(--muted,#54637a);--blue:var(--primary,#204fa4);--paper:var(--background,#fff);--tint:color-mix(in srgb,var(--blue) 9%,var(--paper));--fog:color-mix(in srgb,var(--blue) 3%,var(--paper));--line:color-mix(in srgb,var(--ink) 13%,var(--paper));position:fixed;inset:0;display:grid;grid-template-columns:min(5.25rem,12vw) min(clamp(14.6875rem,19vw,19.75rem),30vw) minmax(0,1fr);isolation:isolate;overflow:hidden;background:var(--paper);color:var(--ink);font:1rem/1.6 "Noto Sans JP",sans-serif;letter-spacing:.01em;text-align:start}
 .ms *{box-sizing:border-box;min-inline-size:0}
 .ms :is(button,input){font:inherit;color:inherit;letter-spacing:inherit}
 .ms button{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:0;border-radius:14px;cursor:pointer;min-height:46px;padding:9px 15px;background:transparent;font-weight:550;line-height:1.45;box-shadow:none;white-space:normal}
 .ms svg{flex:none}
 .ms button:hover,.ms button[aria-current=true],.ms button[aria-pressed=true]{background:var(--tint);color:var(--blue)}
 .ms :focus-visible{outline:3px solid var(--blue);outline-offset:1px}
-.ms small{display:block;font-size:13px;color:var(--hint);font-weight:400}
+.ms small{display:block;font-size:.8125rem;color:var(--hint);font-weight:400}
 .ms>nav,.ms>aside,.ms main,.ms-thread{display:flex;flex-direction:column;min-height:0}
 .ms>nav,.ms>aside{border-right:1px solid var(--line);background:var(--fog);padding:24px 16px;gap:10px;overflow:auto}
 .ms>nav{align-items:center;padding:20px 9px;background:color-mix(in srgb,var(--blue) 6%,var(--paper))}
-.ms>nav strong{font-size:30px;color:var(--blue);margin-bottom:20px}
-.ms>nav button{flex-direction:column;font-size:14px;gap:5px;width:100%;padding:12px 6px}
+.ms>nav strong{font-size:1.875rem;color:var(--blue);margin-bottom:20px}
+.ms>nav button{flex-direction:column;font-size:.875rem;gap:5px;width:100%;padding:12px 6px}
 .ms .ms-settings{margin-top:auto}
-.ms h3{font-size:13px;color:var(--hint);letter-spacing:.08em;margin:14px 6px 3px}
+.ms h3{font-size:.8125rem;color:var(--hint);letter-spacing:.08em;margin:14px 6px 3px}
 .ms>aside button,.ms .ms-item{justify-content:start;text-align:left;width:100%}
 .ms .ms-bot,.ms .ms-save,.ms .ms-item b{color:var(--blue);background:var(--tint)}
 .ms .ms-bot b,.ms .ms-item b{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%}
@@ -237,7 +238,7 @@
 .ms .ms-find form{background:var(--paper);padding:3px;border-radius:16px;box-shadow:none}
 .ms .ms-find form:focus-within{border-color:var(--blue)}
 .ms .ms-find input{inline-size:100%;block-size:48px;padding-inline:9px;font-size:1rem}
-.ms .ms-find button,.ms .ms-find-count button{inline-size:auto;min-block-size:48px;justify-content:center;font-size:14px;padding-inline:12px}
+.ms .ms-find button,.ms .ms-find-count button{inline-size:auto;min-block-size:48px;justify-content:center;font-size:.875rem;padding-inline:12px}
 .ms .ms-find button{border-radius:13px}
 .ms .ms-find small{margin-block-start:6px}
 .ms .ms-find .ms-find-saved{color:var(--blue);width:100%;margin-block-start:5px;background:var(--tint);padding-inline:6px}
@@ -245,20 +246,20 @@
 .ms .ms-find-count button{color:var(--blue)}
 .ms .ms-hit{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin-block:4px;padding:10px 12px;background:var(--paper)}
 .ms .ms-hit span:first-of-type{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.ms .ms-hit span:last-child{white-space:normal;overflow-wrap:anywhere;font-size:14px;font-weight:400}
+.ms .ms-hit span:last-child{white-space:normal;overflow-wrap:anywhere;font-size:.875rem;font-weight:400}
 .ms .ms-results button:disabled{opacity:.6}
 .ms mark{color:var(--ink);background:color-mix(in srgb,#ffbf24 34%,var(--paper));border-radius:3px}
 .ms .ms-found{outline:2px solid var(--blue);outline-offset:2px;scroll-margin-block:24px}
 .ms article header strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ms-history button{display:block;margin:4px 0;background:transparent}
 .ms-history span,.ms-item span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
-.ms>aside label{font-size:14px;display:flex;align-items:center;gap:6px;min-height:44px}
+.ms>aside label{font-size:.875rem;display:flex;align-items:center;gap:6px;min-height:44px}
 .ms>aside input{accent-color:var(--blue);width:19px;height:19px}
 .ms header{display:flex;align-items:center;gap:14px;padding:12px 26px;border-bottom:1px solid var(--line);background:var(--paper);flex:none}
-.ms header strong{font-size:20px}
-.ms header span{color:var(--blue);background:var(--tint);font-size:13px;border-radius:20px;padding:3px 12px}
+.ms header strong{font-size:1.25rem}
+.ms header span{color:var(--blue);background:var(--tint);font-size:.8125rem;border-radius:20px;padding:3px 12px}
 .ms header div{flex:1}
-.ms header button{font-size:14px;padding:8px;color:var(--hint)}
+.ms header button{font-size:.875rem;padding:8px;color:var(--hint)}
 .ms-body{display:flex;min-height:0;flex:1;position:relative}
 .ms-thread{flex:1}
 .ms-scroll{overflow:auto;overscroll-behavior:contain;flex:1}
@@ -266,43 +267,43 @@
 .ms-inner{padding-top:clamp(32px,7vh,95px)}
 .ms-mark{display:grid;place-items:center;background:var(--tint);color:var(--blue);border-radius:18px;width:58px;height:58px}
 .ms-mark svg{width:35px;height:35px}
-.ms h1{margin:18px 0 32px;font-size:clamp(24px,2.1vw,36px);letter-spacing:-.025em;line-height:1.45;overflow-wrap:anywhere}
+.ms h1{margin:18px 0 32px;font-size:clamp(1.5rem,2.1vw,2.25rem);letter-spacing:-.025em;line-height:1.45;overflow-wrap:anywhere}
 .ms-line{margin:20px 0;overflow-wrap:anywhere}
-.ms-line strong{color:var(--blue);font-size:15px}
-.ms p{margin:6px 0 12px;white-space:pre-wrap;font-size:17px;line-height:1.85}
+.ms-line strong{color:var(--blue);font-size:.9375rem}
+.ms p{margin:6px 0 12px;white-space:pre-wrap;font-size:1.0625rem;line-height:1.85}
 .ms .me{display:flex;justify-content:end}
 .ms .me p{background:var(--tint);max-width:88%;border-radius:20px 20px 4px 20px;padding:10px 19px}
 .ms-chips,.ms-tabs{display:flex;flex-wrap:wrap;gap:9px}
-.ms-chips button,.ms-tab,.ms .ms-ref,.ms-tabs button{border:1px solid var(--line);font-size:15px}
+.ms-chips button,.ms-tab,.ms .ms-ref,.ms-tabs button{border:1px solid var(--line);font-size:.9375rem}
 .ms .ms-ref,.ms-chips svg{color:var(--blue)}
 .ms .ms-tabs{flex-wrap:nowrap;overflow:auto;padding:5px 0 14px}
-.ms-tabs button{white-space:nowrap;flex:none;font-size:14px}
+.ms-tabs button{white-space:nowrap;flex:none;font-size:.875rem}
 .ms footer{padding-block:14px 20px}
 .ms footer small{text-align:center;margin-top:10px}
 .ms-planner-line{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap}
 .ms footer .ms-planner-line small{margin:0}
-.ms .ms-planner-line button{min-height:44px;padding-inline:10px;font-size:14px;color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+.ms .ms-planner-line button{min-height:44px;padding-inline:10px;font-size:.875rem;color:var(--blue);text-decoration:underline;text-underline-offset:3px}
 .ms form{display:flex;flex-direction:row;gap:6px;align-items:center;background:var(--fog);border-radius:23px;padding:12px;border:1px solid var(--line);box-shadow:0 6px 28px #19345c0c}
-.ms form input{flex:1;background:none;border:none;padding:8px 12px;font-size:17px}
+.ms form input{flex:1;background:none;border:none;padding:8px 12px;font-size:1.0625rem}
 .ms form>button,.ms-confirm button:last-child{background:var(--blue);color:var(--onPrimary,white);border-radius:25px}
 .ms form>button:disabled{background:var(--tint);color:var(--blue)}
 .ms article{width:clamp(335px,30vw,575px);border-left:1px solid var(--line);overflow:auto;background:var(--fog);padding:0 22px 30px;overflow-wrap:anywhere}
 .ms article header{background:var(--fog);padding:13px 0;position:sticky;top:0}
 .ms .ms-uri,.ms pre,.ms-record{background:var(--paper);padding:14px;border:1px solid var(--line);border-radius:14px;margin:14px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-.ms pre{line-height:2;font-size:15px}
+.ms pre{line-height:2;font-size:.9375rem}
 .ms .ms-item{background:var(--paper);margin-top:8px;padding:14px}
 .ms-running{display:flex;align-items:center;gap:12px;border:1px solid var(--blue);border-radius:19px;background:var(--tint);padding:14px}
 .ms-running>div{min-width:0;flex:1;overflow-wrap:anywhere}
-.ms-running label{display:block;font-size:14px;margin-top:6px}
+.ms-running label{display:block;font-size:.875rem;margin-top:6px}
 .ms-running progress{display:block;width:100%;height:10px;margin-top:5px;accent-color:var(--blue)}
 .ms .ms-running button{min-height:48px;min-width:76px;background:var(--blue);color:var(--onPrimary,white)}
 .ms .ms-running button:focus-visible{outline:2px solid currentColor;outline-offset:-5px}
 .ms-plan{margin-block:14px;padding:12px 15px;border-radius:16px;background:var(--tint);overflow-wrap:anywhere}
 .ms .ms-plan strong{color:var(--ink)}
-.ms-plan ol{display:flex;flex-wrap:wrap;gap:6px 14px;list-style:none;margin:8px 0;padding:0;font-size:14px}
+.ms-plan ol{display:flex;flex-wrap:wrap;gap:6px 14px;list-style:none;margin:8px 0;padding:0;font-size:.875rem}
 .ms-plan li[aria-current="step"]{color:var(--blue);font-weight:650}
 .ms-plan li[data-complete="true"]{color:var(--hint)}
-.ms-plan label{display:flex;align-items:center;gap:12px;color:var(--hint);font-size:13px}
+.ms-plan label{display:flex;align-items:center;gap:12px;color:var(--hint);font-size:.8125rem}
 .ms-plan progress{flex:1;accent-color:var(--blue)}
 .ms-confirm{padding:18px;border:1px solid var(--blue);border-radius:20px}
 .ms .ms-mobile{display:none}
@@ -318,9 +319,9 @@
 .ms main,.ms-apps{flex:1}
 .ms article{width:100%}
 .ms header{padding:6px 12px;gap:4px}
-.ms header strong{font-size:17px}
+.ms header strong{font-size:1.0625rem}
 .ms-inner,.ms footer{padding:16px}
-.ms footer small{font-size:11px}
+.ms footer small{font-size:.6875rem}
 .ms .ms-settings{margin:0}
 .ms form{padding:6px}
 .ms article header{padding-top:6px}
@@ -333,23 +334,23 @@
 .ms-paging button:disabled{opacity:.55}
 .ms-vault summary{cursor:pointer;color:var(--blue);padding:12px 0;font-weight:600}
 .ms-vault[open]{margin-bottom:10px}
-.ms-vault button{font-size:14px}
+.ms-vault button{font-size:.875rem}
 .ms-vault[open]~small{margin-bottom:8px}
 .ms>aside:has(.ms-vault[open]) .ms-history{min-height:80px}
 .ms .ms-vault input{display:block;width:100%;height:42px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px;margin:0 0 10px;accent-color:auto}
-.ms .ms-vault label{min-height:30px;font-size:13px}
+.ms .ms-vault label{min-height:30px;font-size:.8125rem}
 .ms .ms-vault :is(.ms-commit,.ms-pin){justify-content:center;color:var(--blue);background:var(--tint);margin:4px 0}
 .ms-saved-items{overflow:auto;max-height:32dvh}
 .ms-saved-row{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
-.ms .ms-saved-row .ms-remove{flex:none;width:auto;padding:8px;color:var(--hint);font-size:13px}
+.ms .ms-saved-row .ms-remove{flex:none;width:auto;padding:8px;color:var(--hint);font-size:.8125rem}
 .ms .ms-saved-row .ms-reopen{display:block;overflow:hidden;padding:10px 6px}
 .ms-reopen span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ms-decision p{overflow-wrap:anywhere}
-.ms .ms-watch {border-block:1px solid var(--line);margin:6px 0;padding-block:4px;font-size:14px}
+.ms .ms-watch {border-block:1px solid var(--line);margin:6px 0;padding-block:4px;font-size:.875rem}
 .ms .ms-watch p{line-height:1.65;margin:4px 0}
 .ms .ms-watch small{line-height:1.55}
 .ms .ms-watch button,.ms .ms-notice button{color:var(--blue);background:var(--tint);justify-content:center;margin-block:8px}
-.ms .ms-notice{border:1px solid var(--line);padding:18px 20px 8px;border-radius:18px;margin:16px 0;overflow-wrap:anywhere;font-size:15px;line-height:1.65}
+.ms .ms-notice{border:1px solid var(--line);padding:18px 20px 8px;border-radius:18px;margin:16px 0;overflow-wrap:anywhere;font-size:.9375rem;line-height:1.65}
 .ms .ms-notice strong,.ms .ms-vault b{color:var(--blue)}
 .ms .ms-notice b{display:block;margin-block-start:10px}
 .ms-sites{margin-block:16px;overflow-wrap:anywhere}
@@ -370,25 +371,25 @@
 .ms-range{display:flex;align-items:center;justify-content:space-between}
 .ms .ms-range button{color:var(--blue)}
 .ms .ms-range button:disabled{opacity:.45}
-.ms-picker h2{margin:0;font-size:21px}
-.ms .ms-picker p,.ms .ms-picker small{font-size:14px;color:var(--hint);text-align:start}
+.ms-picker h2{margin:0;font-size:1.3125rem}
+.ms .ms-picker p,.ms .ms-picker small{font-size:.875rem;color:var(--hint);text-align:start}
 .ms-sources{display:grid;gap:4px;max-height:26dvh;overflow:auto}
 .ms .ms-sources button{display:grid;grid-template-columns:minmax(0,1fr);border:1px solid var(--line);justify-content:stretch;text-align:start;gap:4px}
 .ms-sources b,.ms-sources span,.ms-quote span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.ms-sources b,.ms-quote b{font-size:14px;color:var(--blue)}
-.ms-sources span,.ms-quote span{font-size:14px;color:var(--hint)}
+.ms-sources b,.ms-quote b{font-size:.875rem;color:var(--blue)}
+.ms-sources span,.ms-quote span{font-size:.875rem;color:var(--hint)}
 .ms-preview{max-height:27dvh;overflow:auto}
 .ms-evidence[open] .ms-excerpts{max-height:36dvh;overflow:auto}
 .ms-evidence{scroll-margin-block:12px}
 .ms-excerpts:has(section+section){grid-template-columns:repeat(2,minmax(0,1fr))}
 .ms-excerpts section+section{border-inline-start-color:#34896c}
-.ms .ms-excerpts section pre{font-size:14px;padding:10px;line-height:1.45}
+.ms .ms-excerpts section pre{font-size:.875rem;padding:10px;line-height:1.45}
 @media(max-width:370px){.ms-excerpts:has(section+section){grid-template-columns:1fr}}
 .ms-excerpts{display:grid;gap:10px;min-width:0;margin-block:10px}
 .ms-excerpts section{border-inline-start:3px solid var(--blue);padding-inline-start:12px;min-width:0;overflow-wrap:anywhere}
-.ms-excerpts b,.ms-excerpts small{font-size:14px;display:block}
+.ms-excerpts b,.ms-excerpts small{font-size:.875rem;display:block}
 .ms .ms-excerpts pre{color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;margin-block:6px;background:var(--fog);font:inherit}
-.ms-evidence{font-size:14px;max-width:100%;min-width:0}
+.ms-evidence{font-size:.875rem;max-width:100%;min-width:0}
 .ms-evidence summary{padding-block:10px;color:var(--blue);cursor:pointer}
 .ms .ms-sources button:disabled{opacity:.55}
 .ms-quote b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -408,7 +409,7 @@
 .ms-fork small{flex:1 1 15rem;text-align:start}
 .ms .ms-fork button{min-height:48px}
 .ms-topic{display:flex;align-items:center;gap:4px;margin-block-end:8px;border-radius:16px;background:var(--tint)}
-.ms .ms-topic button{min-height:48px;color:var(--blue);font-size:14px}
+.ms .ms-topic button{min-height:48px;color:var(--blue);font-size:.875rem}
 .ms .ms-topic button:first-child{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;text-align:start}
 .ms .ms-topic-form button{flex:none;white-space:nowrap;min-height:48px;padding-inline:13px}
 .ms .ms-topic-form .ms-action{background:var(--tint);color:var(--blue);border:1px solid var(--line)}
@@ -427,10 +428,10 @@
 .ms-route summary{cursor:pointer;padding-block:14px;color:var(--blue);font-weight:600;line-height:1.6}
 .ms-route dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px;margin-block:2px 14px}
 .ms-route dd{margin:0;text-align:end;overflow-wrap:anywhere;font-weight:600}
-.ms .ms-route p{font-size:15px;color:var(--hint)}
+.ms .ms-route p{font-size:.9375rem;color:var(--hint)}
 .ms .ms-route button{color:var(--blue);background:var(--tint);margin:0 8px 14px 0}
 
-.ms-line .ms-origin{display:block;color:var(--hint);font-size:14px;line-height:1.6;margin-block:6px;overflow-wrap:anywhere}
+.ms-line .ms-origin{display:block;color:var(--hint);font-size:.875rem;line-height:1.6;margin-block:6px;overflow-wrap:anywhere}
 
 /* On compact Home the browser covers the composer. Keep the page as a
    visible local operation target until the user opens or clears it. */
@@ -439,7 +440,7 @@
   .ms article header .ms-continue{display:inline-flex;color:var(--blue);background:var(--tint);padding-inline:12px}
 }
 .ms .ms-follow{display:flex;align-items:center;gap:4px;margin-bottom:10px;border-radius:15px;background:var(--tint);color:var(--blue)}
-.ms .ms-follow button{min-width:44px;min-height:44px;font-size:14px;padding:8px 10px}
+.ms .ms-follow button{min-width:44px;min-height:44px;font-size:.875rem;padding:8px 10px}
 .ms .ms-follow button:first-child{justify-content:flex-start;flex:1;min-width:0}
 .ms .ms-follow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ms .ms-follow b{flex:none}

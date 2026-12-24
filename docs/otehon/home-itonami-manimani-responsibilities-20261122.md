@@ -174,18 +174,20 @@ Android の「ウィジェット」には 2 つの意味があり、分けて考
 
 | # | 決めること | 選択肢 | この文書の案 |
 | --- | --- | --- | --- |
-| 1 | Manimani を独立した APK にするか | (a) 独立した app にする。(b) 営の上の bot のままにして、画面を Home に出す | **§0 の整理からは (b) と読める。** 確認待ち |
+| 1 | Manimani を独立した APK にするか | (a) 独立した app にする。(b) 営の上の bot のままにして、画面を Home に出す | **決定（2026-12-24、判断ツリー `home-3770-rest`）: (b)。** Manimani は営の上の bot のままにし、画面は Home が出す。RC 148 の Home と営がこの形で動いている |
 | 2 | Manimani は bot profile、wallet、DID を持つか | (a) 持つ。(b) 持たない | **決定（2026-11-22）: bot である。** wallet、DID、自律稼働の満たし方は別に決める |
-| 3 | 画面の操作（ホーム、最近、設定）と画面録画をどこが持つか | (a) 営（Manimani）。(b) Awai OS の層の接点にして、Manimani は依頼するだけ。(c) やめる | (b)。対話から OS を操作する、は §0 で決まり。操作の権限は入口の層に置き、要求の型を閉じる |
-| 10 | Home の固定ページの作り方 | §3.5 の 3 方式 | はめ込み。試作で確かめてから決める |
-| 4 | MCP を端末内でどう運ぶか | (a) 署名 permission つきの Android IPC に MCP の道具一覧と呼び出しを載せる。(b) loopback の HTTP。(c) 別の方式 | (a)。既存の 2 つの IPC と同じ守り方が使える |
+| 3 | 画面の操作（ホーム、最近、設定）と画面録画をどこが持つか | (a) 営（Manimani）。(b) Awai OS の層の接点にして、Manimani は依頼するだけ。(c) やめる | **決定（2026-12-11、判断ツリー `home-3770`、[#1121](https://github.com/network-awai/awai-os/pull/1121)）: (b)。** 画面の操作と録画は Awai OS の層の接点が持ち、Manimani は依頼するだけにする。要求の型は閉じる |
+| 10 | Home の固定ページの作り方 | §3.5 の 3 方式 | **決定（2026-12-11、同上）: はめ込み。** 試作で確かめてから広げる |
+| 4 | MCP を端末内でどう運ぶか | (a) 署名 permission つきの Android IPC に MCP の道具一覧と呼び出しを載せる。(b) loopback の HTTP。(c) 別の方式 | **決定（2026-12-24、判断ツリー `home-3770-rest`）: (a)。** 既存の IPC と同じく、署名 permission と署名者の照合で守る。loopback の HTTP は使わない |
 | 5 | 営の Core / Apps / System の構成を変えてよいか | (a) Apps（dapp カタログ）と System（OS の状態）を営から外す。(b) 構成は保ち、中身だけ Android 向けに差し替える | **決定（2026-11-22）: 変えてよい。** `AGENTS.md` の「構成を保つ」は撤回し、同じ PR で書き換えた |
 | 6 | Bot の稼働状況をどこから読むか | (a) 配布元の署名つき成果物を、宣言した外部操作として読む。(b) 端末内のサービスから読む。(c) 営に native の接点を足す | **決定（2026-12-08）: (a)。** 配布元の署名つき成果物を、descriptor で宣言した外部操作として、操作ごとの同意のあとに読む。読めないときは `unknown` と出し、黙って別の経路に切り替えない。12/12 リリースの agent home v1（AWAI-4357）が使う |
 | 7 | Agent の接続先 | (a) 利用者が設定する。(b) アカウントから引く | **決定（2026-12-08）: (a)。** 利用者が設定する（setup wizard と設定画面）。固定の host は外す。(b) のアカウントから引く方式は、アカウントの仕組みができてから別に決める |
-| 8 | macOS の位置づけ | (a) 開発と確認の host。(b) 製品として対応する | (a) |
-| 9 | Manimani の package ID と owner repo | `network-awai/app-manimani` は既にあるが、中身は以前の Worker 版 | 1 が (b) なら package は要らない。bot profile の置き場所だけ決める |
+| 8 | macOS の位置づけ | (a) 開発と確認の host。(b) 製品として対応する | **決定（2026-12-24、判断ツリー `home-3770-rest`）: (a)。** 開発と確認の host。製品の対象は Android の Awai OS |
+| 9 | Manimani の package ID と owner repo | `network-awai/app-manimani` は既にあるが、中身は以前の Worker 版 | **決定（2026-12-24、判断ツリー `home-3770-rest`）: 1 が (b) なので、独立した package は作らない。** bot profile は営（`network.itonami.app`）に置く。`network-awai/app-manimani` は別の製品 |
 
 5 は owner の決定（2026-11-22）で、`AGENTS.md` の方針を更新済みです。6 と 7 は owner の決定（2026-12-08、[AWAI-3770](https://linear.app/kotobalabs/issue/AWAI-3770)。owner が「決定を書く」と指示し、内容はこの文書の案と (a) を採った）。画面の設計は [agent-home-figma-20261122.md](agent-home-figma-20261122.md) にあります。
+
+1、3、4、8、9、10 は、owner の指示（2026-12-11「判断も osdk agent で」）により、`android/desktop/pc-ab-device/osdk/decision-queue.json` の判断ツリーで決めました。どれも元に戻せる判断で、owner はいつでも変えられます。
 
 ## 5. 決まった後の作業の切り方（参考）
 

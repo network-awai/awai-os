@@ -517,6 +517,43 @@
       ]
     },
     {
+      "itemId": "home-3770-rest",
+      "issueKey": "AWAI-3770",
+      "question": "AWAI-3770 items 1 (is Manimani its own APK), 4 (how MCP travels on the device), 8 (what macOS is for) and 9 (Manimani's package and repository)",
+      "covers": [],
+      "live": true,
+      "reserved": "architecture",
+      "reversible": true,
+      "ownWork": true,
+      "withoutAnswer": "Home and Itonami keep the shape they ship with.",
+      "initiative": "I-14",
+      "options": [
+        {
+          "id": "as-is",
+          "label": "1: a bot of Itonami, shown by Home. 4: signature-permission Android IPC. 8: development and checking host. 9: no package of its own",
+          "asIs": true,
+          "constraint": 0,
+          "initiative": 0,
+          "basis": "this is what RC 148 ships and what was run on Cuttlefish on 2026-12-24 (docs/evidence/awai-4685-preota-vm-20261224): Home reaches Manimani in network.itonami.app over a signature-checked IPC, and a differently signed copy is refused"
+        },
+        {
+          "id": "own-apk",
+          "label": "1: an APK of its own, with its own package and repository",
+          "constraint": 0,
+          "initiative": 0,
+          "basis": "one more signer and permission boundary, with no measured gain"
+        },
+        {
+          "id": "loopback",
+          "label": "4: MCP over loopback HTTP",
+          "breaks": "AWAI-4309 item 1: no direct HTTP or cleartext between the apps",
+          "constraint": 0,
+          "initiative": 0,
+          "basis": "any app on the device could connect"
+        }
+      ]
+    },
+    {
       "itemId": "boot-prs",
       "issueKey": "AWAI-3612",
       "question": "Merge PRs 653 to 657, 614 and 640 (keys and boot)? (654 and 640 are merged, the rest closed, read 2026-12-11.)",

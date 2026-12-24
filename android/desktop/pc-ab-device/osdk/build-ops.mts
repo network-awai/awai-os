@@ -2610,6 +2610,139 @@ export const CUTTLEFISH_PREOTA_RC_QA_STEP = CF_QA_HEAD + String.raw`    apks = h
 ` + CF_QA_TAIL;
 
 /**
+ * cuttlefish-daily-use-qa (as gad, cvd groups; AWAI-168, AWAI-3883, AWAI-4357, AWAI-4095): what a person uses every day,
+ * measured on one disposable development Cuttlefish with the staged Home APK (and the Itonami APK when given): two-step
+ * Home setup, HOME role, display language and time zone before and after a restart, input methods, screen readers,
+ * WebView, dark mode and text size, every launcher app's cold start, then a soak that returns to Home every 30 seconds
+ * and counts crashes, Home restarts and `missing-disclosure` log lines. Device commands are fixed strings.
+ */
+export const CUTTLEFISH_DAILY_USE_QA_STEP = CF_QA_HEAD + String.raw`    HOME_PKG = "network.awai.home"
+    wait = lambda secs: time.sleep(0 if allow_any else secs)
+    sh("svc power stayon true"); sh("settings put system screen_off_timeout 1800000")
+    installs = {}
+    for key in ("homeApk", "itonamiApk"):
+        if not a.get(key):
+            continue
+        apk = host_path(a[key], key)
+        if sha256_file(apk) != a[key[:-3] + "Sha256"]:
+            raise ValueError("%s does not match its expected digest" % key)
+        rc, text = adb("install", "-r", apk, timeout=600)
+        installs[key] = {"rc": rc, "out": text.strip()[-200:]}
+        if rc:
+            raise RuntimeError("%s did not install: %s" % (key, text.strip()[-300:]))
+    checks["installs"] = installs
+    def home_role():
+        return sh("cmd role get-role-holders --user 0 android.app.role.HOME").strip()[:120]
+    def top():
+        return sh("dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity:' | head -2").strip()[:300]
+    def find_composer(ns):
+        return any(n.get("class") == "android.widget.EditText" and n.get("package") == HOME_PKG for n in ns)
+    def unlock():
+        # The PIN page takes a moment; keys sent before it are lost, so a try that did not unlock is repeated from an empty field.
+        for _ in range(1 if allow_any else 4):
+            sh("input keyevent KEYCODE_WAKEUP"); sh("wm dismiss-keyguard"); wait(4)
+            sh("input keyevent " + " ".join(["KEYCODE_DEL"] * 8)); sh("input text 1234"); wait(1); sh("input keyevent KEYCODE_ENTER"); wait(5)
+            if "deviceLocked=0" in sh("dumpsys trust | grep deviceLocked"):
+                return True
+        return False
+    def tap(ns, *names):
+        c = find(ns, *names)
+        if c:
+            sh("input tap %d %d" % c); wait(3)
+        return c is not None
+    def system_state():
+        return {"locale": sh("cmd locale get-device-locale").strip()[:80],
+                "timezone": sh("getprop persist.sys.timezone").strip()[:60], "autoTimeZone": sh("settings get global auto_time_zone").strip()[:10],
+                "night": sh("cmd uimode night").strip()[:40], "fontScale": sh("settings get system font_scale").strip()[:10], "homeRole": home_role()}
+    checks["before"] = system_state()
+    # Home's own two-step setup needs a device PIN; this guest is thrown away.
+    sh("cmd role add-role-holder --user 0 android.app.role.HOME " + HOME_PKG)
+    sh("locksettings set-pin 1234")
+    sh("input keyevent KEYCODE_HOME"); capture("01-home-setup", 8)
+    # Home's page appears in the dump only after its first accessibility read, so each step is looked for a few times.
+    taps = []
+    for i in range(1 if allow_any else 12):
+        ns = nodes("setup-%d" % i)
+        if find_composer(ns):
+            break
+        name = next((n for n in ("Awai をひらく", "Open Awai", "あとで設定", "Set up later", "次へ", "Next") if tap(ns, n)), None)
+        if name:
+            taps.append(name)
+        wait(2)
+    checks["setupTaps"] = taps
+    home = capture("02-home", 5)
+    checks["homeIsTop"] = HOME_PKG in home["top"]
+    checks["homeLabels"] = labels(nodes("home"))[:60]
+    checks["inputMethods"] = sh("ime list -a | grep -E 'mId=|mSubtypeLocale=ja|languageTag=ja|locale=ja' | sort -u | head -20").strip()[:1200]
+    checks["screenReaders"] = sh("dumpsys accessibility | grep -iE 'installed services|talkback|screenreader' | head -6").strip()[:800]
+    checks["a11yPackages"] = sh("pm list packages | grep -iE 'talkback|marvin|accessibility'").strip()[:300]
+    checks["tts"] = sh("cmd package query-services --brief -a android.intent.action.TTS_SERVICE").strip()[:300]
+    checks["webview"] = sh("dumpsys webviewupdate | grep -iE 'current webview package' | head -2").strip()[:300]
+    checks["validatedNetworks"] = sh("dumpsys connectivity | grep -c 'VALIDATED'").strip()[:10]
+    checks["browser"] = sh("cmd package resolve-activity --brief -a android.intent.action.VIEW -d https://awai.network/ | tail -1").strip()[:200]
+    # Display language: set by the system's own locale service, read back after a restart.
+    sh("cmd locale set-device-locale ja-JP"); wait(3)
+    checks["timezoneAfterLanguage"] = sh("getprop persist.sys.timezone").strip()[:60]
+    sh("cmd uimode night yes")
+    checks["rebootPersistence"] = None
+    adb("reboot", timeout=60); wait(20)
+    if not boot_wait(int(a["timeoutSec"])):
+        raise RuntimeError("no sys.boot_completed after the language restart")
+    wait(20)
+    # Until the first unlock an app cannot read its own storage, so nothing measured on a locked device counts.
+    checks["unlockedAfterRestart"] = unlock()
+    if not checks["unlockedAfterRestart"]:
+        raise RuntimeError("the device stayed locked after the restart; nothing after it was measured")
+    after = system_state()
+    checks["afterLanguage"] = after
+    checks["rebootPersistence"] = {"language": "ja" in after["locale"], "night": "yes" in after["night"], "homeRole": HOME_PKG in after["homeRole"]}
+    checks["timezoneFollowsLanguage"] = after["timezone"] == "Asia/Tokyo"
+    sh("input keyevent KEYCODE_HOME"); capture("03-home-ja-dark", 6)
+    sh("am start -W -a android.settings.SETTINGS"); capture("04-settings-ja", 4)
+    sh("settings put system font_scale 1.5"); sh("input keyevent KEYCODE_HOME"); capture("05-home-large-text", 6)
+    sh("settings put system font_scale 1.0"); sh("cmd uimode night no")
+    sh("cmd alarm set-timezone Asia/Tokyo"); checks["timezoneSet"] = sh("getprop persist.sys.timezone").strip()[:60]
+    sh("cmd statusbar expand-notifications"); capture("06-shade", 3); sh("cmd statusbar collapse")
+    # Every launcher app: cold start time and whether it is in front afterwards.
+    apps = []
+    listed = sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER")
+    for comp in sorted(set(re.findall(r"^\s*([A-Za-z0-9_.]+/[A-Za-z0-9_.$]+)\s*$", listed, re.M)))[:40]:
+        pkg = comp.split("/")[0]
+        sh("am force-stop " + pkg)
+        text = sh("am start -W -n '%s'" % comp, timeout=90)
+        ms = re.search(r"TotalTime: (\d+)", text)
+        wait(2)
+        front = top()
+        apps.append(dict({"app": comp, "totalMs": int(ms.group(1)) if ms else None, "resumed": pkg in front}, **({} if pkg in front else {"front": front})))
+    checks["apps"] = apps
+    # Soak: Home stays the same process while the person goes away and comes back.
+    sh("input keyevent KEYCODE_HOME"); wait(5)
+    pid0, trips, on_home = sh("pidof " + HOME_PKG).strip(), 0, 0
+    end = time.time() + int(a["soakSec"])
+    while trips == 0 or time.time() < end:
+        sh("am start -n com.android.settings/.Settings"); wait(10)
+        sh("input keyevent KEYCODE_HOME"); wait(20)
+        trips += 1
+        on_home += HOME_PKG in top()
+    capture("07-home-after-soak", 2)
+    crash = sh("logcat -b crash -d", timeout=120)
+    open(os.path.join(ev, "logcat-crash.txt"), "w").write(crash)
+    main_log = sh("logcat -d -b main,system", timeout=180)
+    # The device's log buffer is bounded; the lines it still holds are counted with the result.
+    hits = [l[:300] for l in main_log.splitlines() if "missing-disclosure" in l]
+    checks["soak"] = {"seconds": int(a["soakSec"]), "trips": trips, "returnsToHome": on_home, "homePidStable": pid0 != "" and pid0 == sh("pidof " + HOME_PKG).strip(),
+                      "fatalExceptions": crash.count("FATAL EXCEPTION"), "homeFatal": crash.count("Process: " + HOME_PKG), "anr": main_log.count("ANR in "),
+                      "anrIn": re.findall(r"ANR in ([^\s(]+)", main_log)[:10],
+                      "missingDisclosureLines": hits[:10], "logLinesRead": len(main_log.splitlines())}
+    k = checks["soak"]
+    checks["problems"] = [name for name, bad in (
+        ("home-not-in-front-after-setup", not checks["homeIsTop"]), ("home-role-lost-on-restart", not checks["rebootPersistence"]["homeRole"]),
+        ("home-crashed", k["homeFatal"] > 0), ("home-restarted", not k["homePidStable"]), ("home-key-did-not-return", k["returnsToHome"] != k["trips"]),
+        ("home-not-responding", HOME_PKG in k["anrIn"]), ("missing-disclosure", bool(hits))) if bad]
+    out = {"ok": not checks["problems"], "checks": checks, "steps": steps}
+` + CF_QA_TAIL;
+
+/**
  * cuttlefish-store-yotei-qa (as gad, cvd groups; AWAI-4685): disposable rootable AOSP 17 Cuttlefish check for
  * (1) rebuilt network.awai.yotei (AwaiShellPlugin JSONObject.NULL fix, zero startup error banner) and
  * (2) Store v18 (RC 147, expires 2026-12-27) vs Store v19 (testkey-resigned disposable copy of unsigned v19)
@@ -2860,7 +2993,7 @@ export const INSTALLER_PAYLOAD = [
 ].map((f) => `android/desktop/pc-ab-device/installer/${f}`).concat("android/desktop/pc-ab-device/awai-pc-install.py");
 
 export const BUILD_HOST_PROGRAMS = {
-  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_RC148_4BUG_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, IMAGE_APK_INVENTORY_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
+  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_RC148_4BUG_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, CUTTLEFISH_DAILY_USE_QA_STEP, IMAGE_APK_INVENTORY_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
 };
 
 // ---------------------------------------------------------------------------------------------- the Actions
@@ -3236,6 +3369,27 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       },
     },
     replaces: ["pre-Touch-ID disposable Cuttlefish verification of RC 148 APKs, Store expiry, and standard dApps (AWAI-4685)"],
+  },
+  "cuttlefish-daily-use-qa": {
+    effect: "read-only", stage: "boot-check",
+    params: {
+      hostPackage: host("Cuttlefish host package (bin/launch_cvd, bin/adb)"), images: host("development Cuttlefish images directory"),
+      evidence: host("new directory for the screenshots, window dumps and crash log"),
+      homeApk: host("staged Awai Home APK"), homeSha256: digest("homeApk SHA-256"),
+      itonamiApk: host("optional staged Itonami APK", false), itonamiSha256: digest("itonamiApk SHA-256", false),
+      soakSec: { re: /^\d{2,4}$/, default: "600", doc: "seconds of leaving Home and coming back" },
+      runTag: { re: RE.label, required: true }, timeoutSec: { re: /^\d{2,4}$/, default: "900" },
+      baseInstanceNum: { re: /^([1-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance, as for cuttlefish-launcher-qa" },
+      gpuMode: { re: /^(gfxstream_guest_angle|guest_swiftshader)$/, default: "gfxstream_guest_angle" },
+    },
+    impl: {
+      kind: "hosted", step: CUTTLEFISH_DAILY_USE_QA_STEP, user: "gad-cvd", timeoutMs: 3600_000,
+      input: (p) => ({ hostPackage: p.hostPackage, images: p.images, evidence: p.evidence, runTag: p.runTag, timeoutSec: Number(p.timeoutSec),
+        baseInstanceNum: p.baseInstanceNum, setupRestart: false, soakSec: Number(p.soakSec),
+        homeApk: p.homeApk, homeSha256: p.homeSha256, itonamiApk: p.itonamiApk, itonamiSha256: p.itonamiSha256,
+        flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)) }),
+    },
+    replaces: ["language, time zone, input, accessibility and app-start checks typed by hand against a Cuttlefish (AWAI-168)"],
   },
   "cuttlefish-store-yotei-qa": {
     effect: "read-only", stage: "boot-check",
