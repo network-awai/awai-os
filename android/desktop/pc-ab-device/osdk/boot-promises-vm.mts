@@ -10,7 +10,7 @@
 // A pass here is a pass in a VM. It says nothing about the TPM, the firmware or the disk of a real PC.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { closeSync, copyFileSync, cpSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -94,9 +94,11 @@ const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 
 /** Reads and writes the VM's disk while it is off, through the overlay. */
 const readDisk = (disk: string, sector: number, bytes: number, tmp = `${disk}.part`): Buffer => {
-  must(["qemu-img", "dd", "-U", "-f", "qcow2", "-O", "raw", `if=${disk}`, `of=${tmp}`, "bs=65536", `skip=${(sector * SECTOR) / 65536}`, `count=${Math.ceil(bytes / 65536)}`]);
+  const skip = (sector * SECTOR) / 65536;
+  must(["qemu-img", "dd", "-U", "-f", "qcow2", "-O", "raw", `if=${disk}`, `of=${tmp}`, "bs=65536", `skip=${skip}`, `count=${skip + Math.ceil(bytes / 65536)}`]);
   const b = readFileSync(tmp); rmSync(tmp);
-  // qemu-img dd leaves the skipped part out of the file
+  // its count starts at the beginning of the disk, and the skipped part is not in the file
+  if (b.length < bytes) throw new Error(`${b.length} of ${bytes} bytes read from ${disk}`);
   return b.subarray(0, bytes);
 };
 const writeDisk = (disk: string, byte: number, data: Buffer) => {
@@ -123,10 +125,16 @@ async function qmp(socket: string, commands: object[]): Promise<void> {
   });
 }
 
+// The vendor policy knows the graphics card only at the 7735HS's own PCI path 08.1/05:00.0; elsewhere SurfaceFlinger dies
+// (AWAI-4332, VM_STEP in fleet-ops.mts). Four root ports give the second one bus number 5.
+const GPU = [["rp1", "0x2.0x0,multifunction=on"], ["rp2", "0x2.0x1"], ["rp3", "0x2.0x2"], ["rp4", "0x8.0x0,multifunction=on"], ["rp5", "0x8.0x1"]]
+  .flatMap(([id, addr], i) => ["-device", `pcie-root-port,id=${id},bus=pcie.0,addr=${addr},chassis=${i + 1}`])
+  .concat(["-device", "virtio-vga-gl,bus=rp5,addr=0x0", "-display", "egl-headless,rendernode=/dev/dri/renderD128"]);
+
 interface Machine { dir: string; disk: string; vars: string; tpm: string }
 
 /** One start of the VM. Ends at `seconds`, or when the guest resets (-no-reboot). */
-async function boot(m: Machine, name: string, seconds: number, pictures: boolean): Promise<Seen & { ended: "time" | "reset"; seconds: number; screens: Array<{ at: number; file: string; bytes: number }> }> {
+async function boot(m: Machine, name: string, seconds: number, pictures: boolean): Promise<Seen & { ended: "time" | "reset"; seconds: number; screens: Array<{ at: number; file: string; colours: number }> }> {
   const at = (f: string) => join(m.dir, f), serial = at(`${name}.serial.log`);
   for (const f of ["tpm.sock", "qmp.sock"]) rmSync(at(f), { force: true });
   must(["swtpm", "socket", "--tpm2", "--tpmstate", `dir=${m.tpm}`, "--ctrl", `type=unixio,path=${at("tpm.sock")}`, "--pid", `file=${at("tpm.pid")}`, "--daemon"], ENV);
@@ -134,20 +142,20 @@ async function boot(m: Machine, name: string, seconds: number, pictures: boolean
     "-global", "driver=cfi.pflash01,property=secure,value=on",
     "-drive", "if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd", "-drive", `if=pflash,format=raw,unit=1,file=${m.vars}`,
     "-drive", `if=none,id=disk,format=qcow2,file=${m.disk}`, "-device", "nvme,id=awai,serial=LAB-PRODUCT,addr=0x6,bootindex=1", "-device", "nvme-ns,drive=disk,bus=awai,nsid=1,eui64=0x9c84c9aa4d619cbf",
-    "-object", "rng-random,id=rnd,filename=/dev/urandom", "-device", "virtio-rng-pci,rng=rnd", "-device", "virtio-vga",
+    "-object", "rng-random,id=rnd,filename=/dev/urandom", "-device", "virtio-rng-pci,rng=rnd", ...GPU, "-smbios", "type=1,uuid=E17C4588-8669-66FC-1CAF-0C47A9609CBF",
     "-chardev", `socket,id=ctpm,path=${at("tpm.sock")}`, "-tpmdev", "emulator,id=tpm0,chardev=ctpm", "-device", "tpm-tis,tpmdev=tpm0",
-    "-display", "none", "-no-reboot", "-serial", `file:${serial}`, "-qmp", `unix:${at("qmp.sock")},server=on,wait=off`],
+    "-no-reboot", "-serial", `file:${serial}`, "-qmp", `unix:${at("qmp.sock")},server=on,wait=off`],
   { env: ENV, stdio: ["ignore", "ignore", openSync(at(`${name}.qemu.log`), "w")] });
-  const t0 = Date.now(), s = () => (Date.now() - t0) / 1000, screens: Array<{ at: number; file: string; bytes: number }> = [];
+  const t0 = Date.now(), s = () => (Date.now() - t0) / 1000, screens: Array<{ at: number; file: string; colours: number }> = [];
   let kernelAt: number | null = null, ended: "time" | "reset" = "time", next = 0;
   const text = () => (existsSync(serial) ? readFileSync(serial, "utf8").replace(/\r/g, "") : "");
   while (s() < seconds) {
     if (q.exitCode !== null) { ended = "reset"; break; }
     if (kernelAt === null && /Booting kernel/.test(text())) kernelAt = Math.round(s() * 10) / 10;
     if (pictures && kernelAt !== null && s() >= next) {
-      const file = at(`${name}.${String(Math.round(s())).padStart(3, "0")}.png`);
-      await qmp(at("qmp.sock"), [{ execute: "screendump", arguments: { filename: file, format: "png" } }]);
-      if (existsSync(file)) screens.push({ at: Math.round(s()), file, bytes: statSync(file).size });
+      const file = at(`${name}.${String(Math.round(s())).padStart(3, "0")}.png`), raw = at("screen.ppm"), when = Math.round(s());
+      await qmp(at("qmp.sock"), [{ execute: "screendump", arguments: { filename: raw } }, { execute: "screendump", arguments: { filename: file, format: "png" } }]);
+      if (existsSync(raw)) { screens.push({ at: when, file, colours: colours(readFileSync(raw)) }); rmSync(raw); }
       next = s() + 3;
     }
     await sleep(250);
@@ -160,8 +168,15 @@ async function boot(m: Machine, name: string, seconds: number, pictures: boolean
   return { serial: text(), kernelAt, pictureAt: firstPicture(screens), ended, seconds: took, screens };
 }
 
-/** A black screen or a line of text packs into a few kB; a drawn screen of Android does not. */
-export const firstPicture = (screens: Array<{ at: number; bytes: number }>, enough = 24_000): number | null => screens.find((x) => x.bytes >= enough)?.at ?? null;
+/** How many colours a screen (PPM) has. The kernel's console has a handful; what Android draws has smooth edges. */
+export function colours(ppm: Buffer): number {
+  const head = /^P6\s+\d+\s+\d+\s+255\s/.exec(ppm.toString("latin1", 0, 40));
+  if (!head) return 0;
+  const seen = new Set<number>();
+  for (let i = head[0].length; i + 2 < ppm.length; i += 3) seen.add(ppm.readUIntBE(i, 3));
+  return seen.size;
+}
+export const firstPicture = (screens: Array<{ at: number; colours: number }>, enough = 40): number | null => screens.find((x) => x.colours >= enough)?.at ?? null;
 
 const lines = (serial: string) => serial.split("\n").filter((l) => /AWAI_EFI_(REFUSED|SECURE_BOOT|TPM2_NV|BOOT_PROVIDERS)|AVB |Boot mode|Booting kernel|Fatal|panicked|Err\(|Error|Denied|Violation|BdsDxe/.test(l)).map((l) => l.slice(0, 200)).slice(0, 14);
 
@@ -204,7 +219,7 @@ async function main(argv: string[]): Promise<number> {
   };
   const results: Record<string, unknown> = existsSync(at("result.json")) ? JSON.parse(readFileSync(at("result.json"), "utf8")) : {};
   const keep = (name: string, r: unknown) => { results[name] = r; writeFileSync(at("result.json"), JSON.stringify(results, null, 1)); console.log(JSON.stringify({ [name]: r })); };
-  const told = (s: Awaited<ReturnType<typeof boot>>) => ({ verdict: verdict(s), kernelAt: s.kernelAt, pictureAt: s.pictureAt, ended: s.ended, seconds: s.seconds, lines: lines(s.serial), screens: s.screens.map((x) => [x.at, x.bytes]) });
+  const told = (s: Awaited<ReturnType<typeof boot>>) => ({ verdict: verdict(s), kernelAt: s.kernelAt, pictureAt: s.pictureAt, ended: s.ended, seconds: s.seconds, lines: lines(s.serial), screens: s.screens.map((x) => [x.at, x.colours]) });
 
   // The unit as it leaves the factory: empty TPM, first start, then a second start after the power was cut.
   const unit: Machine = existsSync(at("unit/done")) ? { dir: at("unit"), disk: at("unit/disk.qcow2"), vars: at("unit/vars.fd"), tpm: at("unit/tpm") } : machine("unit");
