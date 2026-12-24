@@ -44,6 +44,9 @@
 //                      Instead of raw, sequence "install android android" with zst, zstSha256, rawSha256, uki, ukiSha256
 //                      and initrdTree: this checkout's fleet installer writes a blank 256 GB disk first, and /data must
 //                      fill it and keep its content over the restart (AWAI-4332)
+//                      network=record gives android boots a recorded network that reaches nothing outside, tries ADB from it and
+//                      lists what the guest sent; "flag" puts /metadata/.enable_insecure_debugging on the disk; sequence
+//                      "control flag control" with raw + rawSha256 boots a development disk that must fail those checks
 //   gbl-build          --artifact NEW, params efiRev (awai-os commit), [profile, profileSha256]: sends the efi tree of
 //                      efiRev, stages it into the pinned GBL (stage_pinned_gbl.py), runs check_host.py and the bazel
 //                      product build as user gad, stores the EFI by SHA-256 and records the EfiArtifact
@@ -60,6 +63,7 @@ import { fileURLToPath } from "node:url";
 import { applyActionChecked, describeRoute, osdkRoute, summarizeOutcome } from "./osdk-client.mts";
 import { attachOsdkBundle, withOsdk } from "./polyglot/host-bundle.mts";
 import { renderFleetAutorun } from "./fleet-factory-rc.mts";
+import { VM_NETWORK } from "./vm-network-step.mts";
 import {
   AB_PACKAGING_CHECK_STEP, APPLY_SOURCE_PATCHES_STEP, BUILD_DERIVED_IMAGES_STEP, BUILD_MISC_RECOVERY_STEP,
   BUILD_UEFI_KEYS_UKI_STEP, BUILDER_HOST_PROGRAMS, BUILDER_OPERATION_KINDS, COLLECT_OTA_READBACK_STEP,
@@ -109,7 +113,7 @@ const RE = {
   guid: /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/,
   ipv4: /^(\d{1,3}\.){3}\d{1,3}$/,
   hostPath: /^\/home\/gad\/github\/workspaces\/[A-Za-z0-9._/-]+$/,
-  sequence: /^(install|disk|pxe|swap|android|upgrade)( (disk|pxe|swap|android|upgrade)){0,7}$/,
+  sequence: /^(install|disk|pxe|swap|android|upgrade|control)( (disk|pxe|swap|android|upgrade|flag|control)){0,7}$/,
   rev: /^[0-9a-f]{40}$/,
   label: /^[a-z0-9-]{1,32}$/,
   text: /^[^\n\r]{0,500}$/,
@@ -670,6 +674,7 @@ UNIT_UUID = "E17C4588-8669-66FC-1CAF-0C47A9609CBF"
 # Written zeros become holes, so the 256 GB disk of an install takes only the space of its data.
 DISK = ["-drive", "if=none,id=disk,format=raw,discard=unmap,detect-zeroes=unmap,file=" + disk_path]
 NAMESPACE = "nvme-ns,drive=disk,bus=awai,nsid=1,eui64=0x9c84c9aa4d619cbf"
+def see_props(window): pass
 def clean_match(raw):
     return " ".join(re.sub(r"[\x00-\x1f\x7f-\x9f]+", " ", raw[:300].decode("latin-1")).split())
 def scan(qmp, name):
@@ -699,6 +704,7 @@ def scan(qmp, name):
                         handled_boot.add(clean_match(m.group(0)))
                         if len(handled_boot) >= 10:
                             break
+                see_props(window)
                 if len(DATA_SEEN) < 20: DATA_SEEN.update(clean_match(m.group(0)) for m in DATA_GROW.finditer(window))
                 if len(app_crashes) < 20:
                     for m in APP_CRASH.finditer(window):
@@ -755,6 +761,29 @@ def install(n):
     subprocess.run(["sgdisk", "-v", disk_path], check=True, capture_output=True)
     assert "rebooting" in steps, "the installer did not finish"
     lines.extend(data_size())
+
+` + VM_NETWORK + String.raw`
+def flag():
+    """The file that switches ADB authentication off on a debuggable build (V2)."""
+    first, sectors = gpt(disk_path)[a["metadataPartition"]]; os.makedirs(esp_path, exist_ok=True)
+    run(["mount", "-o", "loop,offset=%d,sizelimit=%d" % (first * 512, sectors * 512), disk_path, esp_path])
+    try:
+        open(esp_path + "/.enable_insecure_debugging", "w").close(); os.sync()
+        lines.append("FLAG=" + ",".join(sorted(f for f in os.listdir(esp_path) if f.startswith(".enable"))))
+    finally: run(["umount", esp_path])
+def control(qemu):
+    """Boot a development disk (GRUB, unsigned) by its own kernel, initrd and command line: the control of the lockdown checks."""
+    first, sectors = gpt(disk_path)["awai_generic"]; os.makedirs(esp_path, exist_ok=True)
+    run(["mount", "-o", "ro,noload,loop,offset=%d,sizelimit=%d" % (first * 512, sectors * 512), disk_path, esp_path])
+    try:
+        entry = open(esp_path + "/boot/grub/grub.cfg").read()
+        kernel, append = re.search(r"^\s*linux (\S+) (.+)$", entry, re.M).groups(); initrd = re.search(r"^\s*initrd (\S+)$", entry, re.M).group(1)
+        shutil.copyfile(esp_path + kernel, "control-kernel"); shutil.copyfile(esp_path + initrd, "control-initrd")
+    finally: run(["umount", esp_path])
+    if not os.path.exists("control-vars.fd"): shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.fd", "control-vars.fd")
+    swap = {"if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd": "if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd",
+            "if=pflash,format=raw,unit=1,file=vars.fd": "if=pflash,format=raw,unit=1,file=control-vars.fd"}
+    return [swap.get(x, x) for x in qemu] + ["-kernel", "control-kernel", "-initrd", "control-initrd", "-append", append]
 def android_boot(qemu, name):
     """Boot until init processes sys.boot_completed=1 (memory scanned every poll s, default 60 s), settle in <=30 s steps up to settle s, accumulating all hits."""
     qmp_path = os.path.join(a["workdir"], "qmp-" + name + ".sock")
@@ -763,7 +792,7 @@ def android_boot(qemu, name):
     poll_s = int(a.get("poll", 60))
     all_failures, all_crashes, all_health, all_clues, all_handled_boot, all_app_crashes = set(), set(), set(), set(), set(), set()
     with open("qemu-" + name + ".log", "w") as log:
-        proc = subprocess.Popen(qemu, env=env, stdout=log, stderr=subprocess.STDOUT)
+        proc = subprocess.Popen((["ip", "netns", "exec", NS] if NET else []) + qemu, env=env, stdout=log, stderr=subprocess.STDOUT)
         time.sleep(3)
         qmp = Qmp(qmp_path)
         try:
@@ -777,7 +806,7 @@ def android_boot(qemu, name):
             if booted and proc.poll() is None and time.time() - start < int(a["secs"]):
                 settle_limit = min(int(a.get("settle", 30)), max(1, int(int(a["secs"]) - (time.time() - start))))
                 settled = 0
-                while settled < settle_limit and proc.poll() is None and not any("Scheduled periodic check (policy=" in h for h in all_health):
+                while settled < settle_limit and proc.poll() is None and (NET or not any("Scheduled periodic check (policy=" in h for h in all_health)):
                     step = min(30, settle_limit - settled)
                     time.sleep(step)
                     settled += step
@@ -787,6 +816,7 @@ def android_boot(qemu, name):
                         booted = booted or b
                         all_failures.update(fl); all_crashes.update(cr); all_health.update(hl); all_clues.update(cl)
                         all_handled_boot.update(hb); all_app_crashes.update(ac)
+            probed = network_probe() if NET and proc.poll() is None else []
         finally:
             if proc.poll() is None: qmp.cmd("quit")
             proc.wait(timeout=60)
@@ -798,6 +828,7 @@ def android_boot(qemu, name):
     out += ["UPDATER_HEALTH=" + h for h in sorted(all_health)[:20]]
     out += ["UPDATER_HANDLED_BOOT=" + h for h in sorted(all_handled_boot)[:10]]
     if a.get("install"): out += data_size()
+    out += probed
     out += ["APP_CRASH=" + c for c in sorted(all_app_crashes)[:20]]
     out += ["DIRECT_BOOT_CLUE=" + c for c in sorted(all_clues)[:20]]
     return out
@@ -833,19 +864,23 @@ try:
          *(["--add-db", owner, "k.crt"] if a.get("install") else []), "--secure-boot"])
     if a.get("install"):
         with open(disk_path, "wb") as d: d.truncate(a["install"]["diskBytes"])
-    else: run(["cp", "--sparse=always", a["raw"], disk_path])
+    else:
+        assert not a.get("rawSha256") or sha256_file(a["raw"]) == a["rawSha256"], "raw digest"
+        run(["cp", "--sparse=always", a["raw"], disk_path])
     if a.get("compose"): compose(a["compose"])
     if a.get("efi"): place(a["efi"])
     os.makedirs("tpm", exist_ok=True)
     for n, kind in enumerate(a["sequence"].split(), 1):
         name = "%d-%s" % (n, kind)
         if kind == "install": install(n); continue
+        if kind == "flag":
+            lines.append("== " + name); flag(); continue
         if kind == "swap":
             lines.append("== " + name); place(a["swapEfi"]); continue
         if kind == "upgrade":
             lines.append("== " + name); compose(a["upgrade"]); continue
         net = ["-netdev", "user,id=n0,restrict=on", "-device", "virtio-net-pci,netdev=n0,bootindex=0"] if kind == "pxe" else []
-        gpu = ANDROID_GPU if kind == "android" else ["-device", "virtio-vga", "-display", "none"]
+        gpu = ANDROID_GPU if kind in ("android", "control") else ["-device", "virtio-vga", "-display", "none"]
         run(["swtpm", "socket", "--tpm2", "--tpmstate", "dir=tpm", "--ctrl", "type=unixio,path=tpm.sock", "--pid", "file=tpm.pid", "--daemon"])
         serial = "serial-" + name + ".log"
         qemu = ["qemu-system-x86_64", "-nodefaults", "-machine", "q35,accel=kvm,smm=on", "-cpu", "host", "-smp", "4", "-m", "6144",
@@ -857,9 +892,13 @@ try:
                 "-object", "rng-random,id=rnd,filename=/dev/urandom", "-device", "virtio-rng-pci,rng=rnd", *gpu,
                 "-chardev", "socket,id=ctpm,path=tpm.sock", "-tpmdev", "emulator,id=tpm0,chardev=ctpm", "-device", "tpm-tis,tpmdev=tpm0",
                 "-no-reboot", "-serial", "file:" + serial]
+        if kind == "control": qemu = control(qemu)
         android = []
-        if kind == "android":
-            android = android_boot(qemu, name)
+        if kind in ("android", "control"):
+            if a.get("network"): qemu += network_open(name)
+            try: android = android_boot(qemu, name)
+            finally: closed = network_close()
+            android += closed
         else:
             with open("qemu-" + name + ".log", "w") as log:
                 try: subprocess.run(qemu, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=int(a["secs"]))
@@ -1402,7 +1441,7 @@ export type ParsedBoot = { bootIndex: number; bootKind: string; lines: string[] 
 export function splitVmBoots(output: string): ParsedBoot[] {
   const boots: ParsedBoot[] = [];
   for (const line of output.split("\n")) {
-    const header = /^== (\d+)-(install|disk|pxe|swap|android|upgrade)$/.exec(line.trim());
+    const header = /^== (\d+)-(install|disk|pxe|swap|android|upgrade|flag|control)$/.exec(line.trim());
     if (header) boots.push({ bootIndex: Number(header[1]), bootKind: header[2], lines: [] });
     else if (boots.length) boots[boots.length - 1].lines.push(line);
   }
@@ -1460,6 +1499,34 @@ export function fullDiskData(boots: ParsedBoot[], diskBytes: number): { ok: bool
   const size = `${((blocks * 4096) / 1e9).toFixed(1)} GB`;
   return { ok: whole && filled && kept,
     summary: `userdata ${whole ? "reaches the end of the disk" : "does NOT reach the end of the disk"}, /data ${filled ? `grew to ${size}` : `did NOT grow to ${size}`}, start ${count} of ${starts.length} counted (${kept ? "data kept" : "data NOT kept"})` };
+}
+
+/** Steps of a vm-boot-test sequence that prepare the disk and are not boots. */
+const SETUP_WORDS = ["swap", "upgrade", "install", "flag"];
+
+/**
+ * What a recorded boot shows to the network. A product image must refuse ADB before setup (AWAI-3684 V1, V7), also with the
+ * insecure-debugging file on /metadata (V2), and must not name the upstream statistics host (AWAI-4093). The control, a
+ * userdebug build of before those changes, must do the opposite, or the check itself proves nothing.
+ */
+export function networkExposure(boots: ParsedBoot[], control: boolean): { ok: boolean; summary: string } {
+  const recorded = boots.filter((b) => b.bootKind === "android" || b.bootKind === "control").map((b) => {
+    const text = b.lines.join("\n"), prop = (name: string) => {
+      // Memory also holds plain lists of property names: a name in the place of a value is not a value.
+      const seen = (new RegExp(`^PROP=${name.replaceAll(".", "\\.")}=(.*)$`, "m").exec(text)?.[1] ?? "").split("|").filter((v) => v && !/^(ro|persist|sys|service)\./.test(v));
+      return seen.join("|") || "not read";
+    };
+    return {
+      flagged: boots.some((f) => f.bootKind === "flag" && f.bootIndex < b.bootIndex && /^FLAG=.*\.enable_insecure_debugging/m.test(f.lines.join("\n"))),
+      port: /^ADB_PORT=(.+)$/m.exec(text)?.[1] ?? "no answer", shell: /^ADB_SHELL=.*uid=\d+/m.test(text), tradein: /^ADB_TRADEIN=(.*)$/m.exec(text)?.[1] ?? "",
+      debuggable: prop("ro.debuggable"), type: prop("ro.build.type"), reset: prop("restriction.no_factory_reset"), validated: /^NET_TLS=.* carried$/m.test(text), statistics: /^NET_(DNS|TLS|HTTP)=stats\.lineageos\.org /m.test(text),
+    };
+  });
+  const closed = (r: (typeof recorded)[number]) => /^RST/.test(r.port) && !/SYN-ACK/.test(r.port) && !r.shell && r.debuggable === "0" && r.type === "user";
+  const ok = recorded.length > 0 && recorded.every((r) => r.validated) && (control
+    ? recorded.every((r) => /SYN-ACK/.test(r.port)) && recorded.some((r) => r.flagged && r.shell && r.debuggable.includes("1")) && recorded.some((r) => r.statistics)
+    : recorded.every((r) => closed(r) && !r.statistics));
+  return { ok, summary: recorded.map((r) => `${r.flagged ? "with the insecure flag" : "plain"}: port 5555 ${r.port}, shell ${r.shell ? "OPEN" : "closed"}, ro.debuggable ${r.debuggable}, ${r.type}, network ${r.validated ? "validated" : "NOT validated"}, upstream statistics ${r.statistics ? "SENT" : "not sent"}, factory reset ${r.reset === "true" ? "refused by a stored restriction" : `restriction ${r.reset}`}`).join(" | ") };
 }
 
 // --------------------------------------------------------------------------------------------- operations
@@ -1621,7 +1688,11 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
         vbmeta: need(params.upgradeVbmeta, RE.hostPath, "param upgradeVbmeta"), vbmetaSha256: need(params.upgradeVbmetaSha256, RE.sha256, "param upgradeVbmetaSha256"),
       };
       const kinds = sequence.split(" ");
-      if (install && kinds.some((k) => k !== "install" && k !== "android" && k !== "disk")) throw new FleetError("INVALID_ARGUMENT", "after an install only disk and android boots");
+      if (install && kinds.some((k) => !["install", "android", "disk", "flag"].includes(k))) throw new FleetError("INVALID_ARGUMENT", "after an install only disk and android boots, and flag");
+      const control = kinds.includes("control"), network = params.network === undefined ? undefined : need(params.network, /^record$/, "param network");
+      if (control && (kinds.some((k) => k !== "control" && k !== "flag") || kinds[0] !== "control")) throw new FleetError("INVALID_ARGUMENT", "a control disk is booted alone: only control and flag");
+      if (kinds.includes("flag") && !network) throw new FleetError("INVALID_ARGUMENT", "a flag step needs param network=record, which tries ADB after it");
+      if (raw && params.rawSha256 === undefined && control) throw new FleetError("INVALID_ARGUMENT", "a control needs param rawSha256");
       if (kinds.includes("android") && !compose && !install) throw new FleetError("INVALID_ARGUMENT", "an android boot needs targetFiles, targetSha256, vbmeta and vbmetaSha256");
       if (kinds.includes("upgrade") && !upgrade) throw new FleetError("INVALID_ARGUMENT", "an upgrade step needs upgradeTargetFiles, upgradeTargetSha256, upgradeVbmeta and upgradeVbmetaSha256");
       const settle = params.settle === undefined ? 30 : Number(need(params.settle, /^\d{1,3}$/, "param settle"));
@@ -1629,10 +1700,10 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
       const poll = params.poll === undefined ? 60 : Number(need(params.poll, /^\d{2,3}$/, "param poll"));
       if (poll < 10 || poll > 120) throw new FleetError("INVALID_ARGUMENT", "param poll (10..120)");
       const result = ctx.runner(HOSTED_PROGRAM, hostedInput(runId, VM_STEP, "root",
-        { raw, cert, scratch, sequence, label, efi, swapEfi, compose, upgrade, install, secs: Number(need(params.secs ?? "420", /^\d{2,4}$/, "param secs")), settle, poll }), 6 * 3600_000);
+        { raw, rawSha256: control ? need(params.rawSha256, RE.sha256, "param rawSha256") : undefined, network, metadataPartition: control ? "metadata" : "awai_ab_metadata", cert, scratch, sequence, label, efi, swapEfi, compose, upgrade, install, secs: Number(need(params.secs ?? "420", /^\d{2,4}$/, "param secs")), settle, poll }), 6 * 3600_000);
       const output = String(result.output ?? "");
       const boots = splitVmBoots(output);
-      for (const boot of boots.filter((b) => !["swap", "upgrade", "install"].includes(b.bootKind))) {
+      for (const boot of boots.filter((b) => !SETUP_WORDS.includes(b.bootKind))) {
         const parsed = parseBoot(boot.lines);
         const swapped = boots.some((b) => b.bootKind === "swap" && b.bootIndex < boot.bootIndex);
         const upgraded = boots.some((b) => b.bootKind === "upgrade" && b.bootIndex < boot.bootIndex);
@@ -1645,14 +1716,15 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
         });
       }
       // Every android boot must reach sys.boot_completed with zero system_server/Updater crash lines (AWAI-4332/4296).
-      const complete = boots.length === kinds.length && boots.filter((b) => b.bootKind === "android").every((b) => {
+      const complete = boots.length === kinds.length && boots.filter((b) => b.bootKind === "android" || b.bootKind === "control").every((b) => {
         const parsed = parseBoot(b.lines);
         return parsed.bootCompleted === true && !parsed.bootFailure;
       });
       const data = install ? fullDiskData(boots, install.diskBytes) : undefined;
-      const summary = [...boots.filter((b) => !["swap", "upgrade", "install"].includes(b.bootKind)).map((b) => `${b.bootIndex}-${b.bootKind}: ${parseBoot(b.lines).summary}`),
-        ...(data ? [data.summary] : [])].join("; ");
-      return { ok: Boolean(result.ok) && complete && (data?.ok ?? true), summary: (result.error ? `${result.error}; ` : "") + (summary || "no boots"), evidence: output };
+      const exposure = network ? networkExposure(boots, control) : undefined;
+      const summary = [...boots.filter((b) => !SETUP_WORDS.includes(b.bootKind)).map((b) => `${b.bootIndex}-${b.bootKind}: ${parseBoot(b.lines).summary}`),
+        ...(data ? [data.summary] : []), ...(exposure ? [exposure.summary] : [])].join("; ");
+      return { ok: Boolean(result.ok) && complete && (data?.ok ?? true) && (exposure?.ok ?? true), summary: (result.error ? `${result.error}; ` : "") + (summary || "no boots"), evidence: output };
     }
     case "gbl-build": {
       const artifactId = need(String(op.artifactId ?? ""), RE.id, "--artifact (the new EfiArtifact)");
