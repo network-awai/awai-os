@@ -93,12 +93,18 @@ public class LeaseOverlayService extends Service {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         String action = intent == null ? null : intent.getAction();
         boolean isEscStop = ACTION_ESC_X2_STOP.equals(action);
-        if (ACTION_STOP.equals(action) || isEscStop || !AgentLease.active(this)) {
-            if (AgentLease.marked(this) || (isEscStop && AgentLease.active(this))) {
-                String reason = isEscStop ? "esc-x2" : (ACTION_STOP.equals(action) ? "stopped" : "expired");
-                String trigger = isEscStop ? "accessibility-esc-x2" : (ACTION_STOP.equals(action) ? "layer-b-stop" : "overlay-start-check");
-                AgentLease.revokeEphemeral(this, reason, trigger);
+        boolean leaseActive = AgentLease.active(this);
+        if (!leaseActive) {
+            if (AgentLease.marked(this)) {
+                AgentLease.revokeEphemeral(this, "expired", "overlay-start-check");
             }
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (ACTION_STOP.equals(action) || isEscStop) {
+            String reason = isEscStop ? EscStopPolicy.REASON_ESC_X2 : "stopped";
+            String trigger = isEscStop ? EscStopPolicy.TRIGGER_ACCESSIBILITY : "layer-b-stop";
+            AgentLease.revokeEphemeral(this, reason, trigger);
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -173,8 +179,24 @@ public class LeaseOverlayService extends Service {
         }
     }
 
+    private void detachBar(String nextState) {
+        if (mBar != null) {
+            try { mWindows.removeView(mBar); } catch (RuntimeException ignored) { }
+            mBar = null;
+            mBarText = null;
+        }
+        mOverlayState = nextState;
+    }
+
     private void update() {
         getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, notification());
+        if (!Settings.canDrawOverlays(this)) {
+            detachBar("unavailable-no-overlay-permission");
+            return;
+        }
+        if (mBar == null) {
+            attachBar();
+        }
         if (mBar == null) return;
         mBarText.setText(getString(R.string.lease_on) + " · " + remainingText()
                 + " · " + getString(R.string.lease_esc_hint));
@@ -185,11 +207,7 @@ public class LeaseOverlayService extends Service {
     @Override
     public void onDestroy() {
         mMain.removeCallbacks(mTick);
-        if (mBar != null) {
-            try { mWindows.removeView(mBar); } catch (RuntimeException ignored) { }
-            mBar = null;
-        }
-        mOverlayState = "removed";
+        detachBar("removed");
         super.onDestroy();
     }
 

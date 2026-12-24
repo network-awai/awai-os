@@ -1596,6 +1596,7 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
       "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/AgentLease.java",
       "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/EnrolledControllerPolicy.java",
       "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/EscDoubleTapDetector.java",
+      "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/EscStopPolicy.java",
       "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/EscStopReceiver.java",
       "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/LeaseAuditLedger.java",
       "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/LeaseOverlayService.java",

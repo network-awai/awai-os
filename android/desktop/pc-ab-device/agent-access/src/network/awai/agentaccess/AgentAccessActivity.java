@@ -305,11 +305,16 @@ public class AgentAccessActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event != null && AgentLease.active(this)) {
-            boolean triggered = mEscDetector.onKeyEvent(
-                    event.getAction(), event.getKeyCode(), event.getRepeatCount(), event.getEventTime());
+        if (event != null) {
+            boolean triggered = EscStopPolicy.evaluateKeyEvent(
+                    mEscDetector,
+                    AgentLease.active(this),
+                    event.getAction(),
+                    event.getKeyCode(),
+                    event.getRepeatCount(),
+                    event.getEventTime());
             if (triggered) {
-                endSessionWithReason("esc-x2", "esc-x2");
+                endSessionWithReason(EscStopPolicy.REASON_ESC_X2, EscStopPolicy.TRIGGER_ACTIVITY);
                 return true;
             }
         }

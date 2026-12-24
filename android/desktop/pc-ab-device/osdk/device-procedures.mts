@@ -350,6 +350,7 @@ export const PROCEDURES: Record<string, Procedure> = {
   "grant-agent-access-overlay": {
     effect: "state-changing", targets: ANY_ADB, purpose: "Allow SYSTEM_ALERT_WINDOW app-op for network.awai.agentaccess and verify readback (AWAI-4477 / AWAI-4581 Layer B stop bar)",
     steps: (_p, t) => [
+      { ...adbS(t, "shell", "pm", "path", "network.awai.agentaccess"), expect: /^package:\/(?:system\/)?system_ext\/priv-app\/AwaiAgentAccess\//m },
       adbS(t, "shell", "cmd", "appops", "set", "network.awai.agentaccess", "SYSTEM_ALERT_WINDOW", "allow"),
       { ...adbS(t, "shell", "cmd", "appops", "get", "network.awai.agentaccess", "SYSTEM_ALERT_WINDOW"), expect: /\ballow\b/i },
     ],

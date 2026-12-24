@@ -2,8 +2,8 @@
 // plus static privapp allowlist and frameworks/base overlay patch safety checks.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -182,6 +182,136 @@ public class AgentAccessLogicTest {
         }
         eq(ledger.size(), LeaseAuditLedger.MAX_ENTRIES, "ledger ring buffer bounded");
         ok(LeaseAuditLedger.verifyChain(ledger), "bounded chain still verifies");
+
+        // 9. EscStopPolicy end-to-end: 4 required scenarios + sender auth
+        List<LeaseAuditLedger.Entry> baseLedger = LeaseAuditLedger.append(
+                Collections.<LeaseAuditLedger.Entry>emptyList(),
+                now, 1_000L, "lease-opened", "consent-turn-on", "ephemeral-lease", "consent-ui", 1, 0);
+        EscDoubleTapDetector policyDet = new EscDoubleTapDetector();
+
+        // Scenario A: single Esc while lease active -> no revoke, no receipt; ACTION_UP preserves pending tap
+        EscStopPolicy.Outcome sA1 = EscStopPolicy.handleKeyEventAndRevoke(
+                policyDet, true, 0, 111, 0, 1000L, now,
+                Arrays.asList(fpEnrolled, fpEphemeral), Collections.singletonList(valid),
+                baseLedger, EscStopPolicy.TRIGGER_ACTIVITY);
+        eq(sA1.revoked, false, "single Esc must not revoke");
+        eq(sA1.receipt, null, "single Esc must not emit receipt");
+        eq(sA1.ledger.size(), 1, "single Esc must not append audit entry");
+        EscStopPolicy.Outcome sAUp = EscStopPolicy.handleKeyEventAndRevoke(
+                policyDet, true, 1, 111, 0, 1050L, now + 50L,
+                Arrays.asList(fpEnrolled, fpEphemeral), Collections.singletonList(valid),
+                sA1.ledger, EscStopPolicy.TRIGGER_ACTIVITY);
+        eq(sAUp.revoked, false, "ACTION_UP must not revoke");
+        EscStopPolicy.Outcome sARepeat = EscStopPolicy.handleKeyEventAndRevoke(
+                policyDet, true, 0, 111, 1, 1100L, now + 100L,
+                Arrays.asList(fpEnrolled, fpEphemeral), Collections.singletonList(valid),
+                sAUp.ledger, EscStopPolicy.TRIGGER_ACTIVITY);
+        eq(sARepeat.revoked, false, "auto-repeat Esc must not revoke");
+
+        // Scenario B1: double Esc at exact 600ms boundary while active (1 enrolled preserved)
+        EscStopPolicy.Outcome sB1 = EscStopPolicy.handleKeyEventAndRevoke(
+                policyDet, true, 0, 111, 0, 1600L, now + 600L,
+                Arrays.asList(fpEnrolled, fpEphemeral), Collections.singletonList(valid),
+                sARepeat.ledger, EscStopPolicy.TRIGGER_ACTIVITY);
+        eq(sB1.revoked, true, "double Esc at 600ms must revoke immediately");
+        ok(sB1.receipt != null, "double Esc must emit structured audit receipt");
+        eq(sB1.receipt.event, "ephemeral-revoked-enrolled-preserved", "enrolled preserved event");
+        eq(sB1.receipt.reason, "esc-x2", "receipt reason esc-x2");
+        eq(sB1.receipt.scope, "ephemeral-lease", "receipt scope ephemeral-lease");
+        eq(sB1.receipt.trigger, "esc-x2", "receipt trigger esc-x2");
+        eq(sB1.receipt.preservedEnrolledCount, 1, "enrolled count recorded");
+        eq(sB1.receipt.revokedEphemeralCount, 1, "revoked ephemeral count recorded");
+        ok(sB1.receipt.receiptSha256.matches("^[0-9a-f]{64}$"), "receipt digest is 64-hex");
+        eq(sB1.plan.clearAllDebuggingKeys, false, "enrolled valid keeps debugging keys");
+        eq(sB1.plan.preserveWirelessDebugging, true, "enrolled valid keeps wifi debugging");
+        ok(LeaseAuditLedger.verifyChain(sB1.ledger), "Esc x2 ledger chain verifies");
+
+        // Immediate 3rd Esc after trigger must NOT re-trigger
+        EscStopPolicy.Outcome sBReset = EscStopPolicy.handleKeyEventAndRevoke(
+                policyDet, true, 0, 111, 0, 1650L, now + 650L,
+                Collections.singletonList(fpEphemeral), Collections.<EnrolledControllerPolicy.ControllerRecord>emptyList(),
+                sB1.ledger, EscStopPolicy.TRIGGER_ACTIVITY);
+        eq(sBReset.revoked, false, "detector reset prevents 3rd Esc re-trigger");
+
+        // Scenario B2: double Esc within window with 0 enrolled -> fail-closed full wipe + receipt
+        EscStopPolicy.Outcome sB2 = EscStopPolicy.handleKeyEventAndRevoke(
+                policyDet, true, 0, 111, 0, 2000L, now + 1000L,
+                Collections.singletonList(fpEphemeral), Collections.<EnrolledControllerPolicy.ControllerRecord>emptyList(),
+                sB1.ledger, EscStopPolicy.TRIGGER_ACTIVITY);
+        eq(sB2.revoked, true, "double Esc with 0 enrolled must revoke");
+        eq(sB2.receipt.event, "all-revoked", "0 enrolled event is all-revoked");
+        eq(sB2.plan.clearAllDebuggingKeys, true, "0 enrolled fails closed to clearAllDebuggingKeys");
+        eq(sB2.plan.preserveWirelessDebugging, false, "0 enrolled disables wireless debugging");
+        ok(LeaseAuditLedger.verifyChain(sB2.ledger), "0 enrolled chain verifies");
+
+        // Scenario C: double Esc outside window (601ms) -> no revoke, no receipt; intervening key resets
+        policyDet.reset();
+        EscStopPolicy.handleKeyEventAndRevoke(
+                policyDet, true, 0, 111, 0, 3000L, now + 2000L,
+                Collections.singletonList(fpEphemeral), Collections.<EnrolledControllerPolicy.ControllerRecord>emptyList(),
+                baseLedger, EscStopPolicy.TRIGGER_ACTIVITY);
+        EscStopPolicy.Outcome sC = EscStopPolicy.handleKeyEventAndRevoke(
+                policyDet, true, 0, 111, 0, 3601L, now + 2601L,
+                Collections.singletonList(fpEphemeral), Collections.<EnrolledControllerPolicy.ControllerRecord>emptyList(),
+                baseLedger, EscStopPolicy.TRIGGER_ACTIVITY);
+        eq(sC.revoked, false, "double Esc at 601ms must not revoke");
+        eq(sC.receipt, null, "double Esc outside window must not emit receipt");
+        eq(sC.ledger.size(), 1, "outside window must not append audit entry");
+        EscStopPolicy.handleKeyEventAndRevoke(
+                policyDet, true, 0, 4, 0, 3700L, now + 2700L,
+                Collections.singletonList(fpEphemeral), Collections.<EnrolledControllerPolicy.ControllerRecord>emptyList(),
+                baseLedger, EscStopPolicy.TRIGGER_ACTIVITY);
+        EscStopPolicy.Outcome sCInterv = EscStopPolicy.handleKeyEventAndRevoke(
+                policyDet, true, 0, 111, 0, 3800L, now + 2800L,
+                Collections.singletonList(fpEphemeral), Collections.<EnrolledControllerPolicy.ControllerRecord>emptyList(),
+                baseLedger, EscStopPolicy.TRIGGER_ACTIVITY);
+        eq(sCInterv.revoked, false, "Esc after intervening key must not revoke");
+
+        // Scenario D: inactive lease -> strict no-op, no receipt, and resets pending pre-lease tap
+        policyDet.reset();
+        EscStopPolicy.handleKeyEventAndRevoke(
+                policyDet, true, 0, 111, 0, 4000L, now + 3000L,
+                Collections.singletonList(fpEphemeral), Collections.<EnrolledControllerPolicy.ControllerRecord>emptyList(),
+                baseLedger, EscStopPolicy.TRIGGER_ACTIVITY);
+        EscStopPolicy.Outcome sDInactive = EscStopPolicy.handleKeyEventAndRevoke(
+                policyDet, false, 0, 111, 0, 4200L, now + 3200L,
+                Collections.singletonList(fpEphemeral), Collections.<EnrolledControllerPolicy.ControllerRecord>emptyList(),
+                baseLedger, EscStopPolicy.TRIGGER_ACTIVITY);
+        eq(sDInactive.revoked, false, "inactive lease must be a no-op");
+        eq(sDInactive.receipt, null, "inactive lease must not emit receipt");
+        eq(sDInactive.ledger.size(), 1, "inactive lease must not append audit entry");
+        EscStopPolicy.Outcome sDAfterReactivate = EscStopPolicy.handleKeyEventAndRevoke(
+                policyDet, true, 0, 111, 0, 4400L, now + 3400L,
+                Collections.singletonList(fpEphemeral), Collections.<EnrolledControllerPolicy.ControllerRecord>emptyList(),
+                baseLedger, EscStopPolicy.TRIGGER_ACTIVITY);
+        eq(sDAfterReactivate.revoked, false, "single Esc after lease reactivation must not pair with pre-lease tap");
+
+        // Broadcast sender authorization checks (fail-closed against arbitrary third-party packages)
+        eq(EscStopPolicy.isAuthorizedBroadcastSender("network.itonami.app", 10123, 10050), true, "itonami authorized");
+        eq(EscStopPolicy.isAuthorizedBroadcastSender("network.awai.agentaccess", 10050, 10050), true, "self uid authorized");
+        eq(EscStopPolicy.isAuthorizedBroadcastSender(null, 0, 10050), true, "root uid authorized");
+        eq(EscStopPolicy.isAuthorizedBroadcastSender(null, 1000, 10050), true, "system uid authorized");
+        eq(EscStopPolicy.isAuthorizedBroadcastSender("com.android.shell", 2000, 10050), true, "shell uid authorized");
+        eq(EscStopPolicy.isAuthorizedBroadcastSender("com.evil.app", 10999, 10050), false, "3p package denied");
+        eq(EscStopPolicy.isAuthorizedBroadcastSender(null, -1, 10050), false, "unknown sender denied");
+        eq(EscStopPolicy.isAuthorizedBroadcastSender(null, 10999, -1), false, "invalid selfUid denied");
+
+        EscStopPolicy.Outcome bDenied = EscStopPolicy.handleBroadcastStop(
+                EscStopPolicy.ACTION_ESC_X2_STOP, "com.evil.app", 10999, 10050, true, now + 5000L, 5000L,
+                Collections.singletonList(fpEphemeral), Collections.<EnrolledControllerPolicy.ControllerRecord>emptyList(), baseLedger);
+        eq(bDenied.revoked, false, "unauthorized broadcast must fail closed");
+        eq(bDenied.receipt, null, "unauthorized broadcast must not emit receipt");
+        EscStopPolicy.Outcome bInactive = EscStopPolicy.handleBroadcastStop(
+                EscStopPolicy.ACTION_ESC_X2_STOP, "network.itonami.app", 10123, 10050, false, now + 5000L, 5000L,
+                Collections.singletonList(fpEphemeral), Collections.<EnrolledControllerPolicy.ControllerRecord>emptyList(), baseLedger);
+        eq(bInactive.revoked, false, "authorized broadcast on inactive lease is no-op");
+        EscStopPolicy.Outcome bOk = EscStopPolicy.handleBroadcastStop(
+                EscStopPolicy.ACTION_ESC_X2_STOP, "network.itonami.app", 10123, 10050, true, now + 5000L, 5000L,
+                Arrays.asList(fpEnrolled, fpEphemeral), Collections.singletonList(valid), baseLedger);
+        eq(bOk.revoked, true, "authorized broadcast on active lease revokes");
+        eq(bOk.receipt.trigger, "accessibility-esc-x2", "broadcast trigger recorded");
+        eq(bOk.receipt.reason, "esc-x2", "broadcast reason esc-x2");
+        ok(LeaseAuditLedger.verifyChain(bOk.ledger), "broadcast receipt chain verifies");
         System.out.println("AGENT_ACCESS_LOGIC_OK");
     }
 }
@@ -200,6 +330,7 @@ test("AwaiAgentAccess pure-Java logic (PairingSessionState, EnrolledControllerPo
       "PairingSessionState.java",
       "EnrolledControllerPolicy.java",
       "EscDoubleTapDetector.java",
+      "EscStopPolicy.java",
       "LeaseAuditLedger.java",
     ].map((f) => path.join(SRC_PKG, f));
     execFileSync("javac", ["--release", "8", "-encoding", "UTF-8", "-d", dir, ...sources, testSrc], { stdio: "pipe" });
@@ -210,12 +341,54 @@ test("AwaiAgentAccess pure-Java logic (PairingSessionState, EnrolledControllerPo
   }
 });
 
+test("EscStopReceiver compiles against android-37.0 android.jar", (t) => {
+  const sdkHome = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || path.join(homedir(), "Library/Android/sdk");
+  const androidJar = path.join(sdkHome, "platforms/android-37.0/android.jar");
+  if (spawnSync("javac", ["-version"], { stdio: "ignore" }).status !== 0 || !existsSync(androidJar)) {
+    t.skip("javac or android-37.0 android.jar unavailable");
+    return;
+  }
+  const dir = mkdtempSync(path.join(tmpdir(), "awai-aa-sdk37-"));
+  try {
+    const stub = path.join(dir, "AgentLease.java");
+    writeFileSync(
+      stub,
+      [
+        "package network.awai.agentaccess;",
+        "import android.content.Context;",
+        "final class AgentLease {",
+        "    static boolean active(Context c) { return false; }",
+        "    static void revokeEphemeral(Context c, String reason, String trigger) {}",
+        "}",
+      ].join("\n"),
+      "utf8",
+    );
+    const sources = [
+      "EscStopReceiver.java",
+      "EscStopPolicy.java",
+      "EscDoubleTapDetector.java",
+      "EnrolledControllerPolicy.java",
+      "LeaseAuditLedger.java",
+    ].map((f) => path.join(SRC_PKG, f));
+    execFileSync("javac", ["--release", "8", "-encoding", "UTF-8", "-cp", androidJar, "-d", dir, ...sources, stub], { stdio: "pipe" });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("AwaiAgentAccess privapp allowlist stays minimal and overlay patch guards system_ext + MODE_DEFAULT", () => {
   const manifest = readFileSync(path.join(AGENT_ACCESS, "AndroidManifest.xml"), "utf8");
   const privapp = readFileSync(path.join(AGENT_ACCESS, "privapp_allowlist_network.awai.agentaccess.xml"), "utf8");
   const patch = readFileSync(path.join(PC_AB, "patches/frameworks-base-agent-access-overlay.patch"), "utf8");
+  const overlaySvc = readFileSync(path.join(SRC_PKG, "LeaseOverlayService.java"), "utf8");
+  const escReceiver = readFileSync(path.join(SRC_PKG, "EscStopReceiver.java"), "utf8");
+  const repoRoot = path.resolve(PC_AB, "../../..");
+  const itonamiAndroid = path.join(repoRoot, "apps/itonami/src-tauri/gen/android/app/src/main");
+  const itonamiManifest = readFileSync(path.join(itonamiAndroid, "AndroidManifest.xml"), "utf8");
+  const itonamiA11yXml = readFileSync(path.join(itonamiAndroid, "res/xml/screen_navigation.xml"), "utf8");
+  const itonamiNavKt = readFileSync(path.join(itonamiAndroid, "java/network/itonami/app/ScreenNavigationService.kt"), "utf8");
 
-  assert.match(manifest, /android:versionCode="3"/);
+  assert.match(manifest, /android:versionCode="4"/);
   assert.match(manifest, /android\.permission\.SYSTEM_ALERT_WINDOW/);
   assert.match(manifest, /EscStopReceiver/);
   assert.ok(!manifest.includes("INTERNAL_SYSTEM_WINDOW"));
@@ -235,4 +408,23 @@ test("AwaiAgentAccess privapp allowlist stays minimal and overlay patch guards s
   assert.match(patch, /Binder\.clearCallingIdentity\(\)/);
   assert.match(patch, /Binder\.restoreCallingIdentity\(token\)/);
   assert.ok(!patch.includes("service.adb.tcp.port"));
+
+  assert.match(overlaySvc, /FLAG_NOT_FOCUSABLE/);
+  assert.match(overlaySvc, /FLAG_NOT_TOUCH_MODAL/);
+  assert.match(overlaySvc, /if \(!leaseActive\)/);
+  assert.match(overlaySvc, /if \(!Settings\.canDrawOverlays\(this\)\)\s*\{\s*detachBar\("unavailable-no-overlay-permission"\);/);
+  assert.match(overlaySvc, /if \(mBar == null\)\s*\{\s*attachBar\(\);\s*\}/);
+  assert.match(escReceiver, /EscStopPolicy\.isAuthorizedBroadcastSender/);
+  assert.match(escReceiver, /AgentLease\.active\(context\)/);
+
+  assert.match(itonamiA11yXml, /flagRequestFilterKeyEvents/);
+  assert.match(itonamiA11yXml, /android:canRequestFilterKeyEvents="true"/);
+  assert.match(itonamiA11yXml, /android:canRetrieveWindowContent="true"/);
+  assert.match(itonamiA11yXml, /android:canTakeScreenshot="true"/);
+  assert.match(itonamiManifest, /<package\s+android:name="network\.awai\.agentaccess"\s*\/>/);
+  assert.match(itonamiManifest, /network\.awai\.agentaccess\.action\.ESC_X2_STOP/);
+  assert.match(itonamiNavKt, /EscDoubleTapPolicy/);
+  assert.match(itonamiNavKt, /setClassName\(/);
+  assert.match(itonamiNavKt, /setShareIdentityEnabled\(true\)/);
+  assert.match(itonamiNavKt, /override fun onKeyEvent\(event: KeyEvent\?\): Boolean \{[\s\S]*?return false\s*\}/);
 });

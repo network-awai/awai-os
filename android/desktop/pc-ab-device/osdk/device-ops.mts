@@ -3192,7 +3192,6 @@ export function verifyAgentAccessLeaseWindow(
   const stopPolls = opts.stopPolls ?? 6;
   const serialSha256 = facts.serialSha256;
   const fallbackHumanStep = leaseRevokeRestorePlan(facts, runId)[0];
-  const escX2Assessment = "not-in-lease-overlay-service:FLAG_NOT_FOCUSABLE-requires-live-manimani-session";
 
   const before = port.agentAccessState(endpoint, serialSha256);
   if (!before.ok || !before.installed) {
@@ -3299,6 +3298,9 @@ export function verifyAgentAccessLeaseWindow(
 
   const onHome = port.agentAccessState(endpoint, serialSha256);
   const bar = parseLeaseOverlayBar(safeUiNodes());
+  const escX2Assessment = onHome.escX2Armed === true
+    ? "armed-via-agent-access-and-screen-navigation-service:FLAG_NOT_FOCUSABLE-preserved"
+    : "not-armed-or-pre-v3:FLAG_NOT_FOCUSABLE-requires-agent-access-v3plus-and-screen-nav-137";
   const layerB = {
     whileConsentVisible: {
       leaseActive: whileConsentVisible.leaseActive,
@@ -3317,6 +3319,10 @@ export function verifyAgentAccessLeaseWindow(
       consentVisible: onHome.consentVisible ?? null,
       canDrawOverlays: onHome.canDrawOverlays ?? null,
       leaseNotificationPresent: onHome.leaseNotificationPresent ?? null,
+      enrolledControllerCount: onHome.enrolledControllerCount ?? null,
+      escX2Armed: onHome.escX2Armed ?? null,
+      auditEntryCount: onHome.auditEntryCount ?? null,
+      lastAuditReceiptSha256: onHome.lastAuditReceiptSha256 ?? null,
       mdnsPairingPresent: onHome.mdnsPairingPresent,
       mdnsConnectPresent: onHome.mdnsConnectPresent,
       barPresent: bar.barPresent,
@@ -3437,6 +3443,8 @@ export function verifyAgentAccessLeaseWindow(
           lastEndReason: afterStop.lastEndReason ?? null,
           adbWifiEnabled: afterStop.adbWifiEnabled,
           overlayState: afterStop.overlayState ?? null,
+          auditEntryCount: afterStop.auditEntryCount ?? null,
+          lastAuditReceiptSha256: afterStop.lastAuditReceiptSha256 ?? null,
           mdnsPairingPresent: afterStop.mdnsPairingPresent,
           mdnsConnectPresent: afterStop.mdnsConnectPresent,
         },

@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- AWAI-4477: the Layer B lease indicator is an ongoing notification with a Stop action.
-     Pre-grant the notification runtime permission so the indicator is visible from the first lease. -->
+     Pre-grant the notification runtime permission so the indicator is visible from the first lease.
+     SYSTEM_ALERT_WINDOW is a special app-op (not grantable via default-permissions/*.xml).
+     On shipping images, patches/frameworks-base-agent-access-overlay.patch narrowly promotes
+     OP_SYSTEM_ALERT_WINDOW from MODE_DEFAULT to MODE_ALLOWED only for privileged system_ext
+     network.awai.agentaccess (respecting explicit user revocation); without that patch, grant
+     explicitly via OSDK grant-agent-access-overlay (VALIDATE_ONLY -> VALIDATE_AND_EXECUTE) or Settings. -->
 <exceptions>
     <exception package="network.awai.agentaccess">
         <permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/>

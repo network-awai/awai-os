@@ -13,18 +13,26 @@ package network.awai.agentaccess;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Process;
+import android.util.Log;
 
 public class EscStopReceiver extends BroadcastReceiver {
-    static final String ACTION_ESC_X2_STOP = "network.awai.agentaccess.action.ESC_X2_STOP";
+    private static final String TAG = "AwaiAgentAccess";
+    static final String ACTION_ESC_X2_STOP = EscStopPolicy.ACTION_ESC_X2_STOP;
 
     @Override
     public void onReceive(Context context, Intent intent) {
         if (intent == null || !ACTION_ESC_X2_STOP.equals(intent.getAction())) {
             return;
         }
+        if (!EscStopPolicy.isAuthorizedBroadcastSender(
+                getSentFromPackage(), getSentFromUid(), Process.myUid())) {
+            Log.w(TAG, "Refused unauthorized ESC_X2_STOP broadcast");
+            return;
+        }
         if (!AgentLease.active(context)) {
             return;
         }
-        AgentLease.revokeEphemeral(context, "esc-x2", "accessibility-esc-x2");
+        AgentLease.revokeEphemeral(context, EscStopPolicy.REASON_ESC_X2, EscStopPolicy.TRIGGER_ACCESSIBILITY);
     }
 }
