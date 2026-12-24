@@ -137,9 +137,10 @@ negative control. Synthetic data only.
   out, stripped, fixed build info). `native-pins.json` holds the SHA-256 of each library for both ABIs;
   `scripts/verify-native-pins.py [--dir DIR | --apk APK]` compares them and also fails when a pinned
   library imports Android logging, sockets or name resolution. In an APK, a `.so` that is neither pinned
-  nor in the documented `UNPINNED` set (the Rust app library, the image engine) fails. Gradle packages these libraries
-  unchanged, so an APK carries the pinned bytes. The image engine (`libawai_diffusion.so`) is not
-  pinned yet.
+  nor in the documented `UNPINNED` set (the Rust app library) fails. Gradle packages these libraries
+  unchanged, so an APK carries the pinned bytes. The image engine (`libawai_diffusion.so`,
+  `scripts/build-image-native.py`) is pinned under `imageEngine`: it may be absent, but must match when
+  present. A change to `native/` needs a Linux rebuild and new pins in the same PR.
 - **No INTERNET:** this app's merged manifest requests no `android.permission.INTERNET`.
   `scripts/check-release.py --no-internet APK` (any build type; the operator lane `ci/android/run.mjs` runs it),
   `--merged-manifest XML` (Gradle's merged manifest), `--apk` (release) and `--source` check it. The negative

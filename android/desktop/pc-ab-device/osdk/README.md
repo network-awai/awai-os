@@ -256,6 +256,10 @@ node sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 
 No key material passes through arguments, files, logs or the audit. The delegated ledger, its STOP file and its limits stay in `delegated-sign.py` and are unchanged. Pilot publish Actions (`upload-release-asset`, `publish-index`, `feed-pr`) refuse any device, URL, tag, key or file outside the pilot feed; customer feed promotion deploys only via `deploy-feed-worker --customer-change true` with owner approval (`--approval`). `pnpm sign-publish`; tests in `sign-publish.test.mts` (no key, network, gh or wrangler).
 
+## Apps that live in this repository (AWAI-4687)
+
+`android/{home,store,shirohan,torihiki,yotei}` and `apps/{itonami,murakumo,murakumo-net}` each have `osdk/ontology.mts` and the generated `osdk/ontology.json`. They import `app-ontology-kit.mts`, so `@osdk/maker` resolves from this package. State-changing operations are maker actions; reads, hand-offs to another screen and external operations are typed lists in the same file, each with the source symbol that implements it. After an edit run `pnpm app-ontologies`; `app-ontologies.test.mts` fails on a stale JSON, a missing symbol or an external operation in an app without INTERNET.
+
 ## Why actions record and do not trigger
 
 The resident Yataverse server has one bearer token and no users. Its acceptance rule (AWAI-4003) allows only shared data and previews without side effects there. So the OSDK actions record what was decided and observed, and the executor runs the operation locally under the gate. Running operations from the server itself needs a server with per-user authorization, which is an owner decision.
@@ -533,6 +537,8 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
     `SANDBOX_LIMITS`. Memory and shared memory must also hold what the admitted jobs may still take: the memory limit of
     each container and 3 GiB for its folder. A job may set `memoryMiB` (1024 to 6144, the limit of its containers) in
     `.awai/ci.json`; with less, it gets its turn sooner when memory is short.
+  - A refusal for memory or storage names the three largest consumers: processes by resident memory, folders of
+    `/dev/shm` by size, and for the root disk the processes of the last 24 hours by bytes written.
   - A client from before the queue keeps working: its runs count in all gates, and the two top slots carry the
     label it counts, so both kinds together never plan more than 5.
   - To go back at once: `echo 2 > ~/.local/state/itonami-vm/awai-repo-ci-queue-v1/max` on gad lowers the number for every
