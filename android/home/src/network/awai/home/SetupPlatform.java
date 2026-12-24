@@ -115,13 +115,13 @@ public final class SetupPlatform {
         return o;
     }
 
-    /** PC snapshot: same readback model; duplicated OS stages are retired under Option B (AWAI-4683). */
     /** A PC and a phone keep their setup in separate records; one of the two says "linked" after linking. */
     static boolean linked(Context c) {
         return "linked".equals(c.getSharedPreferences("pc-setup-v1",0).getString("account",null))
                 || "linked".equals(c.getSharedPreferences("android-setup-v1",0).getString("account",null));
     }
 
+    /** PC snapshot: same readback model; duplicated OS stages are retired under Option B (AWAI-4683). */
     public static JSONObject pcSnapshot(Context c) throws Exception {
         SharedPreferences p=c.getSharedPreferences("pc-setup-v1",0);
         migrateLegacyPcSetup(c,p);
