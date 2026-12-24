@@ -47,9 +47,14 @@ test("the system's bar asks the same rule, and only the platform and the recents
   assert.deepEqual([...provider.matchAll(/answer\.put\w+\("(\w+)"/g)].map((m) => m[1]), ["open", "message"]);
 });
 
+test("a person without an account is led to the account step of the setup", () => {
+  assert.match(read("../../client/client.js"), /window\.awaiLinkAccount=\(\)=>\{if\(mode!=='home'\|\|!setup\.canLinkAccount\(\)\)return false;setup\.openAccountLink\(\);return true;\};/);
+  assert.match(read(home + "HomeActivity.java"), /evaluateJavascript\("window\.awaiLinkAccount\?\.\(\)"/);
+});
+
 test("each closed app is explained in one sentence, in Japanese and English", () => {
   const names = [...read(home + "ClosedApp.java").matchAll(/"(home_closed_\w+)"/g)].map((m) => m[1]);
-  assert.equal(new Set(names).size, 7);
+  assert.equal(new Set(names).size, 9);
   for (const values of ["values", "values-ja"]) {
     const xml = read(`../../home/res/${values}/strings.xml`);
     for (const name of names) assert.match(xml, new RegExp(`<string name="${name}">[^<]+</string>`), `${values} ${name}`);

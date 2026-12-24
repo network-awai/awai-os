@@ -43,7 +43,7 @@ public final class LaunchRuleProvider extends ContentProvider {
         }
         Bundle answer = new Bundle();
         answer.putBoolean("open", why == LaunchRule.Outcome.OPEN);
-        if (why != LaunchRule.Outcome.OPEN) answer.putString("message", Strings.get(context, ClosedApp.sentence(why)));
+        if (why != LaunchRule.Outcome.OPEN) answer.putString("message", Strings.get(context, ClosedApp.sentence(why, LaunchAge.linked(context))));
         return answer;
     }
 

@@ -14,7 +14,7 @@ final class LaunchAge {
 
     private LaunchAge() {}
 
-    private static boolean linked(Context context) {
+    static boolean linked(Context context) {
         return "linked".equals(context.getSharedPreferences("android-setup-v1", 0).getString("account", "unlinked"));
     }
 

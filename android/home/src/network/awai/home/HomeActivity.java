@@ -43,12 +43,19 @@ public final class HomeActivity extends network.awai.platform.HostActivity {
                 LaunchRule.Outcome now = AccountGate.launch(this, id);
                 if (now == LaunchRule.Outcome.OPEN) { retry.run(); return; }
                 closed.run();
-                ClosedApp.show(this, id, now, () -> showAccountPreferences(null));
+                ClosedApp.show(this, id, now, this::declareAge);
             }));
             return;
         }
         closed.run();
-        ClosedApp.show(this, id, why, () -> showAccountPreferences(null));
+        ClosedApp.show(this, id, why, this::declareAge);
+    }
+    private void declareAge() {
+        if (LaunchAge.linked(this)) { showAccountPreferences(null); return; }
+        // The page has the account step of the setup; after it links, Home asks for the age group.
+        web.evaluateJavascript("window.awaiLinkAccount?.()", opened -> {
+            if (!"true".equals(opened) && !isFinishing()) showAccountPreferences(null);
+        });
     }
     @Override protected void attachSessionInterface(android.webkit.WebView view) {
         LaunchAge.read(this, null);

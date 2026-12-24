@@ -28,4 +28,6 @@
     <string name="home_closed_store">ストアから入れたアプリは、年齢区分の確認が済むまで開けません。</string>
     <string name="home_closed_settings">アカウント設定</string>
     <string name="home_closed_close">閉じる</string>
+    <string name="home_closed_link">開くには、アカウントを連携して年齢区分を設定してください。</string>
+    <string name="home_closed_link_step">アカウントを連携</string>
 </resources>
