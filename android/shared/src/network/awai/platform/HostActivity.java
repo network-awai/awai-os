@@ -115,6 +115,8 @@ public abstract class HostActivity extends Activity {
             new ArrayList<>();
     private Set<String> assets;
     private final Set<String> onlineUrls=new HashSet<>();
+    /** ready, offline or invalid: why the Store may or may not download (AWAI-4156). Never holds a URL. */
+    private volatile String onlineState=OnlinePins.OFFLINE;
     private JSONArray cachedApps;
     private boolean ready;
     private android.os.ResultReceiver launchReceipt;
@@ -238,6 +240,7 @@ public abstract class HostActivity extends Activity {
             try(InputStream pinsStream=getAssets().open("online-pins.json")){
                 String pinsJson=new String(Integrity.read(pinsStream,OnlinePins.MAX_BYTES),StandardCharsets.UTF_8);
                 OnlinePins.LoadResult loaded=OnlinePins.loadAllowlist(pinsJson,id->{Catalog.assetFor(id);Catalog.onlineFileFor(id);});
+                onlineState=loaded.state;
                 if(loaded.error!=null){
                     onlineUrls.clear();
                     android.util.Log.e("AwaiStore","online pins rejected: "+loaded.error);
@@ -247,6 +250,7 @@ public abstract class HostActivity extends Activity {
             }catch(FileNotFoundException absent){
                 // Offline build without online-pins.json asset: remain fail-closed without logging an error.
             }catch(Exception invalid){
+                onlineState=OnlinePins.INVALID;
                 onlineUrls.clear();
                 android.util.Log.e("AwaiStore","online pins rejected: "+OnlinePins.errorSummary(invalid));
             }
@@ -780,8 +784,10 @@ public abstract class HostActivity extends Activity {
             try{if(q==null)throw new SecurityException();ResolveInfo r=getPackageManager().resolveActivity(q,PackageManager.MATCH_DEFAULT_ONLY);if(r==null)throw new SecurityException();launchPackage(r.activityInfo.packageName);}catch(Exception unavailable){message(Strings.get(HostActivity.this, "awai_category_app_not_found"));}
         });}
         @JavascriptInterface public void chooseHome(){if(!"home".equals(mode()))return;runOnUiThread(()->{RoleManager rm=getSystemService(RoleManager.class);if(rm!=null&&rm.isRoleAvailable(RoleManager.ROLE_HOME)&&!rm.isRoleHeld(RoleManager.ROLE_HOME))startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_HOME),10);});}
+        /** Why downloads are or are not possible, for the message the Store shows (AWAI-4156). */
+        @JavascriptInterface public String onlineState(){return "store".equals(mode())?onlineState:OnlinePins.OFFLINE;}
         @JavascriptInterface public String admitOnlineCatalog(String raw,String signature){
-            if(!"store".equals(mode())||onlineUrls.isEmpty()||raw==null||raw.length()>131072||signature==null||signature.length()>8192)return refusedCatalog("input");
+            if(!"store".equals(mode())||onlineUrls.isEmpty()||raw==null||raw.length()>OnlinePins.MAX_CATALOG_BYTES||signature==null||signature.length()>OnlinePins.MAX_CATALOG_SIGNATURE_CHARS)return refusedCatalog("input");
             try{
                 KeyList key=StoreTrust.load(HostActivity.this);
                 JSONObject candidate=Catalog.verifyOnlineMetadata(HostActivity.this, raw.getBytes(StandardCharsets.UTF_8),

@@ -33,8 +33,13 @@
         {
           "id": "pipeline-unit",
           "parallel": true,
-          "run": "node --test pipeline-ops.test.mts awai-pr-ci.test.mts awai-repo-ci.test.mts awai-repo-ci-gad.test.mts awai-repo-ci-source.test.mts awai-repo-ci-settled.test.mts awai-repo-ci-b2.test.mts awai-repo-ci-watch.test.mts owner-gates-runtime.test.mts governance-core-runtime.test.mts private-key-scan.test.mts adb-dead-address.test.mts boot-promises-vm.test.mts",
+          "run": "node --test pipeline-ops.test.mts awai-pr-ci.test.mts awai-repo-ci.test.mts awai-repo-ci-gad.test.mts awai-repo-ci-source.test.mts awai-repo-ci-settled.test.mts awai-repo-ci-b2.test.mts awai-repo-ci-paths.test.mts awai-repo-ci-watch.test.mts owner-gates-runtime.test.mts governance-core-runtime.test.mts private-key-scan.test.mts adb-dead-address.test.mts boot-promises-vm.test.mts",
           "workdir": "android/desktop/pc-ab-device/osdk"
+        },
+        {
+          "id": "save-contract",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci save-contract"
         },
         {
           "id": "osdk-coverage",
@@ -63,6 +68,16 @@
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci kiken-saito-delta"
         },
         {
+          "id": "store-limits",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci store-limits"
+        },
+        {
+          "id": "horei",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci horei"
+        },
+        {
           "id": "kiken-saito-device-preflight",
           "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci kiken-saito-device-preflight"
@@ -86,6 +101,11 @@
           "id": "otehon-yotei-fast",
           "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci otehon-yotei-fast"
+        },
+        {
+          "id": "store-site",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci store-site"
         },
         {
           "id": "bengoshi",

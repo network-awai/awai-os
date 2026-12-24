@@ -32,6 +32,7 @@ Apply to a synced source tree with the `apply-source-patches` Action, profile `p
 | `patches/vendor-lineage-no-ota-downgrade.patch` | `vendor/lineage` | Removes LineageOS's opt-in to older A/B payloads on non-`user` builds. |
 | `patches/vendor-lineage-exclude-audiofx.patch` | `vendor/lineage` (`5a1814d`) | AWAI-3595: remove `AudioFX` (`org.lineageos.audiofx`) from `config/common_mobile_full.mk` (owner decision 2026-12-21). |
 | `patches/vendor-lineage-no-upstream-legal-link.patch` | `vendor/lineage` (`5a1814d`) | AWAI-3563: remove `ro.lineagelegal.url`, so Settings no longer offers a link to the upstream project's legal page. Licence notices stay. The names in app texts are replaced by the `AwaiBrandOverlay*` RROs in `framework-defaults-overlay/`. |
+| `patches/lineage-sdk-no-trust-welcome.patch` | `lineage-sdk` (`a891029`) | AWAI-3563: the hint "Trust page seen" is set from the start, so the first start posts no notification that opens the upstream project's welcome page. |
 
 Use a dedicated LineageOS source checkout for these patches. The vendor change affects LineageOS
 products built from that patched checkout. The installed image must report an empty

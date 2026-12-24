@@ -79,5 +79,14 @@ class BrandOverlayTest(unittest.TestCase):
         self.assertIn('"vendor-lineage-no-upstream-legal-link.patch"', (HERE / "apply.py").read_text(encoding="utf-8"))
 
 
+class NoAttestationServer(unittest.TestCase):
+    def test_the_product_names_no_server_for_attestation_keys(self):
+        """AWAI-4345: an empty host name is what keeps AOSP's key provisioning from asking a server."""
+        mk = (RRO.parent / "framework-defaults-overlay.mk").read_text()
+        props = dict(re.findall(r"^\s+(remote_provisioning\.[a-z_.]+)=(\S*?)\s*\\?$", mk, re.M))
+        self.assertEqual(props, {"remote_provisioning.hostname": "", "remote_provisioning.tee.rkp_only": "0",
+                                 "remote_provisioning.strongbox.rkp_only": "0"})
+
+
 if __name__ == "__main__":
     unittest.main()

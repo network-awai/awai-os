@@ -318,3 +318,25 @@ export function describeBrokerError(errorCode, lang = 'en') {
  const table = lang === 'ja' ? BROKER_ERROR_MESSAGES.ja : BROKER_ERROR_MESSAGES.en;
  return table[canonical] ?? null;
 }
+
+const CANCELLED_MESSAGES = {
+ en: {
+  import: 'No file was chosen. Your models are unchanged.',
+  generate: 'Generation stopped.',
+  other: 'Cancelled.',
+ },
+ ja: {
+  import: 'ファイルの選択をやめました。モデルは変更していません。',
+  generate: '生成を止めました。',
+  other: '取り消しました。',
+ },
+};
+
+// A person who goes back from the file picker, or stops a generation, has not met a fault (JUN-1338).
+// The cancelled state gets its own words for the action and is never drawn as an error.
+export function describeOutcome(error, action, lang = 'en') {
+ const code = (typeof error === 'string' ? error : error instanceof Error ? error.message : String(error ?? '')).trim();
+ if (code !== 'cancelled') return { state: 'error', code, text: null };
+ const table = lang === 'ja' ? CANCELLED_MESSAGES.ja : CANCELLED_MESSAGES.en;
+ return { state: 'cancelled', code, text: table[action] ?? table.other };
+}

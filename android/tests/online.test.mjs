@@ -160,8 +160,9 @@ test('online-csp.mts and validatePins enforce OnlinePins.java parity: exact inte
  const cspScript=fileURLToPath(new URL('../online-csp.mts',import.meta.url));
  const cspSrc=readFileSync(cspScript,'utf8');
  assert.equal(Number(onlinePinsJava.match(/MAX_BYTES\s*=\s*(\d+)/)[1]),MAX_PIN_BYTES);
- assert.equal(Number(buildPy.match(/MAX_ONLINE_PIN_BYTES\s*=(\s*)(\d+)/)[2]),MAX_PIN_BYTES);
- assert.equal(Number(cspSrc.match(/MAX_PIN_BYTES\s*=\s*(\d+)/)[1]),MAX_PIN_BYTES);
+ assert.equal(JSON.parse(readFileSync(new URL('../store-limits.json',import.meta.url),'utf8')).maxPinsBytes,MAX_PIN_BYTES);
+ assert.match(buildPy,/MAX_ONLINE_PIN_BYTES = STORE_LIMITS\['maxPinsBytes'\]/);
+ assert.match(cspSrc,/MAX_PIN_BYTES: number = LIMITS\.maxPinsBytes/);
 
  const makeSizedPins=(count,targetBytes)=>{
   const apks={};

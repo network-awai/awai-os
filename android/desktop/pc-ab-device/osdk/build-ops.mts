@@ -1320,6 +1320,141 @@ except (OSError, ValueError, KeyError, RuntimeError, struct.error, subprocess.Ti
 finish(out)
 `;
 
+/**
+ * cuttlefish-dev-image (as root, AWAI-168): one development Cuttlefish image that already holds the given packages, built
+ * from an existing development image by rebuilding only the partitions that change. Owner, mode and SELinux label of every
+ * file that stays come from the base image; new files take the label of the directory they go into. Test keys only: the
+ * base must be a userdebug build signed with test keys, and vbmeta is copied with verification switched off, so no
+ * device with a locked boot loader accepts the result. It is never a release image. Reports the size of each partition
+ * before and after, and what each entry costs.
+ */
+export const CUTTLEFISH_DEV_IMAGE_STEP = PRELUDE_PY + String.raw`
+PARTS = ("product", "system_ext")
+def run(*argv, **kw):
+    p = subprocess.run([str(x) for x in argv], capture_output=True, text=True, **kw)
+    if p.returncode != 0:
+        raise RuntimeError("%s: %s" % (os.path.basename(str(argv[0])), (p.stderr or p.stdout)[-600:]))
+    return p.stdout
+def base_labels(image, root, mnt, part):
+    # The host kernel cannot store SELinux labels on the extracted files, so they are read from the image itself, mounted
+    # read-only in this unit's own mount namespace. File capabilities are carried over the same way.
+    if allow_any:
+        return {}
+    os.makedirs(mnt, exist_ok=True)
+    run("mount", "-t", "erofs", "-o", "ro,loop", image, mnt)
+    try:
+        labels = {}
+        for d, dirs, files in os.walk(mnt):
+            for p in [d] + [os.path.join(d, n) for n in files] + [os.path.join(d, n) for n in dirs if os.path.islink(os.path.join(d, n))]:
+                rel = os.path.relpath(p, mnt)
+                tag = os.getxattr(p, "security.selinux", follow_symlinks=False).decode().rstrip("\0")
+                labels["/" + part + ("" if rel == "." else "/" + rel)] = tag
+                if "security.capability" in os.listxattr(p, follow_symlinks=False):
+                    os.setxattr(os.path.join(root, rel), "security.capability", os.getxattr(p, "security.capability"))
+        return labels
+    finally:
+        run("umount", mnt); os.rmdir(mnt)
+try:
+    if not allow_any:
+        os.unshare(os.CLONE_NEWNS)
+        run("mount", "--make-rprivate", "/")
+    base, host = host_path(a["baseImages"], "baseImages"), host_path(a["hostPackage"], "hostPackage")
+    mkfs, out = host_path(a["mkfsErofs"], "mkfsErofs"), host_path(a["out"], "out")
+    if os.path.exists(out):
+        raise ValueError("out already exists")
+    if os.path.realpath(out).startswith(os.path.realpath(base) + "/"):
+        raise ValueError("out may not be inside the base images")
+    free = shutil.disk_usage(os.path.dirname(out)).free
+    if free < int(a["minFreeGiB"]) * 2**30:
+        raise ValueError("only %d GiB free on the scratch disk" % (free >> 30))
+    entries = a["entries"]
+    for e in entries:
+        if not re.fullmatch(r"(product|system_ext)/(app|priv-app|overlay|etc/(default-permissions|permissions|sysconfig))/[A-Za-z0-9._/-]+\.(apk|xml)", e["entry"]) or ".." in e["entry"]:
+            raise ValueError("entry not allowed: " + e["entry"])
+        if sha256_file(host_path(e["source"], "entry source")) != e["sha256"]:
+            raise ValueError("digest mismatch: " + e["entry"])
+    props = a["productProps"]
+    for k, v in props.items():
+        if not re.fullmatch(r"(ro|remote_provisioning|persist)\.[a-z0-9_.]{1,60}", k) or not re.fullmatch(r"[A-Za-z0-9._:/-]{0,80}", v):
+            raise ValueError("property not allowed: " + k)
+    tmp = os.path.join(out, "tree"); images = os.path.join(out, "images")
+    os.makedirs(tmp); os.makedirs(images)
+    report = {"partitions": {}, "entries": {}}
+    changed = [p for p in PARTS if any(e["entry"].startswith(p + "/") for e in entries) or (p == "product" and props)]
+    for part in changed:
+        src_img, root = os.path.join(base, part + ".img"), os.path.join(tmp, part)
+        run(os.path.join(host, "bin/fsck.erofs"), "--extract=" + root, src_img)
+        labels = base_labels(src_img, root, os.path.join(out, "mnt"), part)
+        prop_file = os.path.join(root, "etc/build.prop")
+        text = open(prop_file).read()
+        if part == "product":
+            fingerprint = re.search(r"^ro\.product\.build\.(fingerprint|tags)=(.*)$", text, re.M)
+            if not fingerprint or "test-keys" not in text:
+                raise ValueError("the base image is not a test-keys build")
+            kept = [l for l in text.splitlines() if l.split("=")[0] not in props]
+            if props:
+                with open(prop_file, "w") as f:
+                    f.write("\n".join(kept + ["%s=%s" % kv for kv in sorted(props.items()) if kv[1]]) + "\n")
+        for e in entries:
+            if not e["entry"].startswith(part + "/"):
+                continue
+            dst = os.path.join(tmp, e["entry"]); parent = os.path.dirname(dst)
+            app_dir = "/app/" in e["entry"] or "/priv-app/" in e["entry"]
+            if app_dir and os.path.isdir(parent):
+                shutil.rmtree(parent)  # a replaced app leaves its old APK and precompiled code behind otherwise
+            missing = []
+            while not os.path.isdir(parent):
+                missing.append(parent); parent = os.path.dirname(parent)
+            tag = labels.get("/" + os.path.relpath(parent, tmp), "")
+            for d in reversed(missing):
+                os.mkdir(d, 0o755); os.chmod(d, 0o755); labels["/" + os.path.relpath(d, tmp)] = tag
+            shutil.copyfile(e["source"], dst); os.chmod(dst, 0o644); labels["/" + e["entry"]] = tag
+            cost = os.path.getsize(dst)
+            if app_dir:
+                alone = os.path.join(out, "one.img")
+                run(mkfs, "-zlz4hc,9", "-b4096", "--quiet", alone, os.path.dirname(dst))
+                cost = os.path.getsize(alone); os.remove(alone)
+            report["entries"][e["entry"]] = {"fileBytes": os.path.getsize(dst), "imageBytes": cost}
+        new = os.path.join(out, part + ".img")
+        contexts = os.path.join(out, "file_contexts")
+        with open(contexts, "w") as f:
+            f.write("".join("%s %s\n" % (re.sub(r"([.^$*+?()\[\]{}|\\])", r"\\\1", p), t) for p, t in sorted(labels.items()) if t))
+        run(mkfs, "-zlz4hc,9", "-b4096", "-T1230768000", "--quiet", *([] if allow_any else ["--file-contexts=" + contexts]), "--mount-point=/" + part, new, root)
+        os.remove(contexts)
+        report["partitions"][part] = {"beforeBytes": os.path.getsize(src_img), "afterBytes": os.path.getsize(new), "sha256": sha256_file(new)}
+        shutil.rmtree(root)
+    os.rmdir(tmp)
+    for name in sorted(os.listdir(base)):
+        if name in ("super.img", "userdata.img", "vbmeta.img") or name.endswith(".lock") or name[:-4] in changed:
+            continue
+        os.symlink(os.path.join(base, name), os.path.join(images, name))
+    for name in ("super.img", "userdata.img"):
+        if allow_any:
+            shutil.copyfile(os.path.join(base, name), os.path.join(images, name))
+        else:
+            run("cp", "--sparse=always", os.path.join(base, name), os.path.join(images, name))
+    with open(os.path.join(base, "vbmeta.img"), "rb") as f:
+        vb = bytearray(f.read())
+    if vb[:4] != b"AVB0":
+        raise ValueError("vbmeta.img has no AVB header")
+    vb[120:124] = (int.from_bytes(vb[120:124], "big") | 1).to_bytes(4, "big")  # hashtree verification off: development only
+    with open(os.path.join(images, "vbmeta.img"), "wb") as f:
+        f.write(vb)
+    for part in changed:
+        run(os.path.join(host, "bin/lpadd"), "--replace", os.path.join(images, "super.img"), part + "_a", a["superGroup"], os.path.join(out, part + ".img"))
+        os.remove(os.path.join(out, part + ".img"))
+    if not allow_any:
+        gad = __import__("pwd").getpwnam("gad")
+        for d, _, files in os.walk(out):
+            os.chown(d, gad.pw_uid, gad.pw_gid)
+            for n in files:
+                os.chown(os.path.join(d, n), gad.pw_uid, gad.pw_gid, follow_symlinks=False)
+    report["diskBytes"] = sum(os.lstat(os.path.join(images, n)).st_blocks * 512 for n in os.listdir(images))
+    finish({"ok": True, "releaseImage": False, "images": images, "report": report})
+except (OSError, ValueError, KeyError, RuntimeError) as exc:
+    finish({"ok": False, "error": str(exc)[-2000:]})
+`;
+
 /** The Cuttlefish settings of the UI decision (AWAI-4413, emulators.mts use --role ui). */
 export const CUTTLEFISH_FLAGS = [
   "--daemon", "--report_anonymous_usage_stats=n", "--vm_manager=crosvm", "--enable_sandbox=false",
@@ -3572,7 +3707,7 @@ export const INSTALLER_PAYLOAD = [
 ].map((f) => `android/desktop/pc-ab-device/installer/${f}`).concat("android/desktop/pc-ab-device/awai-pc-install.py");
 
 export const BUILD_HOST_PROGRAMS = {
-  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_RC148_4BUG_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_APP_CHECK_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, CUTTLEFISH_DAILY_USE_QA_STEP, IMAGE_APK_INVENTORY_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
+  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_DEV_IMAGE_STEP, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_RC148_4BUG_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_APP_CHECK_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, CUTTLEFISH_DAILY_USE_QA_STEP, IMAGE_APK_INVENTORY_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
 };
 
 // ---------------------------------------------------------------------------------------------- the Actions
@@ -3782,6 +3917,22 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
     },
     impl: { kind: "hosted", step: REMOVE_BUILD_OUTPUT_STEP, user: "gad", timeoutMs: 3600_000, input: (p) => ({ path: p.path, sha256: p.sha256 }) },
     replaces: ["rm -rf of test-build trees and zips on gad scratch (typed in a shell)"],
+  },
+  "cuttlefish-dev-image": {
+    effect: "state-changing", stage: "boot-check",
+    params: {
+      baseImages: host("development Cuttlefish images directory (userdebug, test keys); only read"), hostPackage: host("Cuttlefish host package (bin/fsck.erofs, bin/lpadd)"),
+      mkfsErofs: host("mkfs.erofs of the same source build"), out: host("new output directory; images/ inside it boots with cuttlefish-daily-use-qa"),
+      entries: { re: /^\[.{0,16000}\]$/, required: true, doc: 'JSON [{"entry":"product/app/AwaiHome/AwaiHome.apk","source":"/home/gad/...","sha256":"..."}]; an app directory that exists is replaced' },
+      productProps: { re: /^\{.{0,2000}\}$/, default: "{}", doc: 'JSON {"ro.lineagelegal.url":""}: replaces a property of product/etc/build.prop, an empty value removes it' },
+      superGroup: { re: /^[a-z0-9_]{1,60}$/, default: "google_system_dynamic_partitions_a" },
+      minFreeGiB: { re: /^\d{1,4}$/, default: "45" },
+    },
+    impl: {
+      kind: "hosted", step: CUTTLEFISH_DEV_IMAGE_STEP, user: "root", timeoutMs: 3600_000,
+      input: (p) => ({ baseImages: p.baseImages, hostPackage: p.hostPackage, mkfsErofs: p.mkfsErofs, out: p.out, entries: JSON.parse(p.entries), productProps: JSON.parse(p.productProps), superGroup: p.superGroup, minFreeGiB: Number(p.minFreeGiB) }),
+    },
+    replaces: ["fsck.erofs, mkfs.erofs and lpadd typed on gad to preinstall an app in a disposable Cuttlefish (AWAI-168)"],
   },
   "cuttlefish-boot-check": {
     effect: "read-only", stage: "boot-check",

@@ -9,7 +9,7 @@ android/online-csp.mts and JVM CatalogOnlinePinsCheck (Integrity.read + OnlinePi
 
   python3 -I android/tests/online-pins-build.py
 """
-import importlib.util, json, os, pathlib, shutil, subprocess, sys, tempfile
+import importlib.util, json, os, pathlib, re, shutil, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 # android/build.py runs only through its OSDK Action (run-guard, item 1336); tests call its main() in-process.
@@ -192,7 +192,7 @@ def main():
             ('dev17_int64_min_extra', dev_text.replace('{', '{"externalId":-9223372036854775808,', 1).encode('utf-8')),
             ('dev17_nonfinite_1e400', dev_text.replace('{', '{"externalId":1e400,', 1).encode('utf-8')),
             ('dev17_benign_extra_meta', dev_text.replace('{', '{"note":"extra",', 1).encode('utf-8')),
-            ('dev17_extra_pin_field', dev_text.replace('"maxBytes": 16965', '"maxBytes": 16965, "extra": 1', 1).encode('utf-8')),
+            ('dev17_extra_pin_field', re.sub(r'("maxBytes": \d+)', r'\1, "extra": 1', dev_text, count=1).encode('utf-8')),
             ('unlisted_core_preview', similar_id),
         ]
         for label, bad_raw in cli_reject_cases:

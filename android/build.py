@@ -25,11 +25,15 @@ PRODUCTION_STORE_ROOT = 'a67d9d2cdadf353524d8b16c8f36d666a8d4004772d835994d1031e
 DEV_KEY_DIR=pathlib.Path.home()/'.android/awai-store-dev'
 DEFAULT_OUTPUT=ROOT/'.agent-output/android'
 ITONAMI_PACKAGE='network.itonami.app'
-# AWAI-3729: keep build-time pin validation aligned with OnlinePins.java / HostActivity.java / online.js.
-MAX_ONLINE_PIN_APPS = 64
-MAX_ONLINE_PIN_BYTES = 32768
-MAX_ONLINE_CATALOG_BYTES = 131072
-MAX_ONLINE_APK_BYTES = 64 * 1024 * 1024
+# AWAI-4156: the limits have one source; the Java and browser constants are checked against it by store-limits.test.mts.
+STORE_LIMITS = json.loads((ROOT/'android/store-limits.json').read_text(encoding='utf-8'))
+MAX_ONLINE_PIN_APPS = STORE_LIMITS['maxPinnedApps']
+MAX_ONLINE_PIN_BYTES = STORE_LIMITS['maxPinsBytes']
+MAX_ONLINE_CATALOG_BYTES = STORE_LIMITS['maxCatalogBytes']
+MAX_ONLINE_APK_BYTES = STORE_LIMITS['maxApkBytes']
+# A build without download pins says so, instead of writing null (older Store APKs carry null).
+OFFLINE_PINS = '{"state":"offline"}'
+OFFLINE_PINS_BYTES = (OFFLINE_PINS.encode('utf-8'), b'null')
 INT64_MIN = -(1 << 63)
 INT64_MAX = (1 << 63) - 1
 ONLINE_PIN_PREFIX = 'https://raw.githubusercontent.com/network-awai/awai-os/'
@@ -513,7 +517,7 @@ def main():
         ap.error('--agent-trace-sha256 requires a lowercase SHA-256 digest')
     if args.catalog_revision is not None and args.catalog_revision<1:raise SystemExit('positive catalog revision required')
     if args.version<1:raise SystemExit('positive version required')
-    pins_online, pins_serialized = (None, 'null')
+    pins_online, pins_serialized = (None, OFFLINE_PINS)
     if args.online_pins:
         try:
             pins_online, pins_serialized = validate_online_pins_bytes(args.online_pins.read_bytes())
@@ -524,7 +528,7 @@ def main():
         try:
             inherited_store_assets, inherited_online_pins = store_update_assets(
                 args.unsigned_store_update, args.store_base_sha256, args.store_base_signer_sha256, args.version, tools)
-            if inherited_online_pins.strip() != b'null':
+            if inherited_online_pins.strip() not in OFFLINE_PINS_BYTES:
                 pins_online, pins_serialized = validate_online_pins_bytes(inherited_online_pins)
         except (OSError, ValueError, KeyError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
             ap.error(f'cannot prepare Store update: {error}')
@@ -702,8 +706,8 @@ def main():
                 config_path.unlink(missing_ok=True)
         if kind!='store':
             (staged_assets/'catalog-data.js').write_text('window.ItonamiCatalog={apps:[]};\n')
-            (staged_assets/'online-data.js').write_text('window.ItonamiOnlinePins=null;\n')
-            (staged_assets/'online-pins.json').write_text('null')
+            (staged_assets/'online-data.js').write_text(f'window.ItonamiOnlinePins={OFFLINE_PINS};\n')
+            (staged_assets/'online-pins.json').write_text(OFFLINE_PINS)
             (staged_assets/'index.html').write_text((ROOT/'android/client/index.html').read_text())
         if kind in ('yotei','torihiki'):
             # AWAI-4358 D84: these apps showed the Awai OS startup mark between their own splash and their page. Start empty;

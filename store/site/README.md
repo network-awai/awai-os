@@ -97,6 +97,10 @@ verified signer. Build output does not upload or change the public site. The pro
 
 ## Read back production distribution
 
+The rules are in [distribution-byte-identity.md](../../docs/contracts/distribution-byte-identity.md). For a release of
+which only the root CID is recorded, use `node store/site/identity.mts <root CID>`: it takes the expected SHA-256 of
+every file from the root.
+
 Use the local `site-manifest.json` from the verified production build as the
 expected manifest. Once the pinned commit is served and before changing the
 Store site, verify the downloads:
