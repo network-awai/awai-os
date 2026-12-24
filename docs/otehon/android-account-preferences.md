@@ -72,6 +72,23 @@ operation, version and artifact digest. A geographic rule also needs current,
 independently verified jurisdiction evidence and a matching unexpired reviewed
 policy. The eligibility evaluator does not consult the country preference.
 
+### Opening an app from Home (AWAI-181, decided 2026-12-24)
+
+One rule, `LaunchRule`, decides for every way to open an app from Home:
+
+| App | 18 and over | Under 18 | Not declared, or the age group cannot be read |
+| --- | --- | --- | --- |
+| In Awai's app list and part of the signed system image | opens | opens when its approved age class allows it | opens when its approved class is all ages |
+| In Awai's app list, installed later | stays closed | stays closed | stays closed |
+| Any other Android app | opens | opens | opens |
+
+Android keeps the image's signer for every update of a system app, so an update
+does not change the first row. A closed app is explained in one sentence, with a
+button to the account settings when declaring the age group helps. Home holds the
+declared group in memory only, forgets it before the record or the linked account
+changes, and reads it again before it refuses anybody. An unknown value opens
+nothing. No age class is approved yet; the proposal is in AWAI-181.
+
 Yotei's built-in offline calendar is the all-ages, region-neutral baseline.
 Home checks the installed package ID and lack of requested permissions, then
 matches the installed APK's version, byte count, digest and single signer to its
@@ -89,7 +106,8 @@ artifact's digest for new approvals. Store verifies the exact bundled
 version, digest, size and signer against its signed catalog and checks the
 actual APK requests no permissions. Ordinary Android apps outside the Store
 catalog retain the existing launcher path.
-Other Store apps with unknown classification and Torihiki remain restricted.
+Other Store apps with unknown classification and Torihiki remain restricted for
+installing and updating.
 Itonami includes access to network, audio, accessibility and other capabilities.
 Its general entry and restricted operations need their own review before applying
 a baseline rule. No country-specific grants are enabled. The bundled Torihiki

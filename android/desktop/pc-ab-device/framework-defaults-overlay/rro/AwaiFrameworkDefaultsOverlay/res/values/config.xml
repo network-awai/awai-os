@@ -8,4 +8,7 @@
         <item>network.awai.kagitaba/.KagitabaCredentialProviderService</item>
     </string-array>
     <string name="default_browser" translatable="false">network.awai.burauza</string>
+    <!-- AWAI-168: the reader the system starts from the first page of the setup on: Windows key + Alt + T, or both volume
+         keys held. Android names no reader itself, and then both do nothing. -->
+    <string name="config_defaultAccessibilityService" translatable="false">com.android.talkback/com.google.android.marvin.talkback.TalkBackService</string>
 </resources>

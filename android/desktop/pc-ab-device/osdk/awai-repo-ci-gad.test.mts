@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { cleanRun, containerOfRun, deadTicket, expectedMsOf, flockOn, hold, JOB_FOLDER_MIB, JOB_MEMORY_MIB, LATE_MS, MAX_CONTAINER_MS, MAX_SLOTS, nameLargest, newerRequest, OLD_CLIENT_MAX, parseRequest, perProcess, PLACE_KEPT_MS, queueGates, queueView, QUIET_MS, readMax, readTickets, remembered, RESERVE, RUN_LEDGER, runOf, SILENT_MS, sweep, takeTicket, topOf, tryTakeSlot, UNKNOWN_JOB_MS, waitingInOrder, writeTicket, type QueueDeps, type QueueView, type SweepDeps, type Ticket } from "./awai-repo-ci-gad.mts";
+import { cleanRun, containerOfRun, deadTicket, expectedMsOf, flockOn, hold, JOB_FOLDER_MIB, JOB_MEMORY_MIB, LATE_MS, MAX_CONTAINER_MS, MAX_SLOTS, nameLargest, newerRequest, OLD_CLIENT_MAX, parseRequest, perProcess, PLACE_KEPT_MS, queueGates, queueView, QUIET_MS, readMax, readTickets, remembered, RESERVE, RUN_LEDGER, runOf, SILENT_MS, sweep, takeTicket, topOf, tryTakeSlot, UNKNOWN_JOB_MS, waitingInOrder, isApkJob, MAX_APK_JOBS, MIN_RESERVE_MIB, reserveOf, writeTicket, type QueueDeps, type QueueView, type SweepDeps, type Ticket } from "./awai-repo-ci-gad.mts";
 import { SANDBOX_LIMITS } from "./awai-pr-ci.mts";
 import { buildRepoCiDockerArgs, REPO_CI_LEDGER } from "./awai-repo-ci.mts";
 
@@ -118,7 +118,7 @@ function queue(t: TestContext, patch: Partial<QueueDeps> = {}) {
   let clock = 1_000_000, chain: Promise<unknown> = Promise.resolve();
   const deps: QueueDeps = {
     dir, root, now: () => clock, self: "boot 1 1", alive: (h) => !dead.has(h), containers: () => [], host: () => roomy,
-    removeContainer: () => {}, receipt: (r) => void receipts.push(r), largest: () => "", expectedMs: () => 60_000,
+    removeContainer: () => {}, receipt: (r) => void receipts.push(r), largest: () => "", expectedMs: () => 60_000, reserve: (r) => ({ memoryMiB: r.memoryMiB, folderMiB: JOB_FOLDER_MIB }),
     locked: (f) => {
       const r = chain.then(f);
       chain = r.catch(() => {});
@@ -249,6 +249,51 @@ test("the memory gate counts what the admitted jobs may still take", () => {
   assert.deepEqual(at(need + 2048 + JOB_FOLDER_MIB, small), []);
   // a run without a ticket counts too
   assert.deepEqual(at(need + job - 1, view(0, { foreign: [{ name: "rci-x", memoryMiB: 0 }] })), ["g3-memory-murakumo-headroom"]);
+});
+
+test("a job is kept the most its last runs took and a quarter more", () => {
+  const run = (memoryMiB: number, folderMiB: number, more = {}) => JSON.stringify({ repo: "o/r", context: "awai-vm/web", state: "success", peak: { memoryMiB, folderMiB }, ...more });
+  const old = (...mib: number[]) => JSON.stringify({ repo: "o/r", context: "awai-vm/web", state: "success", steps: mib.map((memoryPeakMiB) => ({ use: { memoryPeakMiB } })) });
+  const of = (lines: string[], limit = 6144) => reserveOf(lines.join("\n"), "o/r", "web", limit);
+  const all = { memoryMiB: 6144, folderMiB: JOB_FOLDER_MIB };
+  assert.deepEqual(of([run(1000, 400), run(2000, 800), run(1600, 100)]), { memoryMiB: 2500, folderMiB: 1000 });
+  assert.deepEqual(of([run(100, 40), run(100, 40), run(100, 40)]), { memoryMiB: MIN_RESERVE_MIB, folderMiB: 50 });
+  assert.deepEqual(of([run(6000, 9000), run(1, 1), run(1, 1)]), all);
+  assert.equal(of([run(2000, 1), run(1, 1), run(1, 1)], 1024).memoryMiB, 1024);
+  // no record, or none that succeeded
+  assert.deepEqual([of([]), of([run(10, 10, { state: "failure" })]), of([run(10, 10, { repo: "o/r2" }), run(10, 10, { context: "awai-vm/web-tests" }), "cut"])], [all, all, all]);
+  // a failed run may have taken the most
+  assert.equal(of([run(1000, 1), run(1000, 1), run(4000, 1, { state: "failure" })]).memoryMiB, 5000);
+  // before `peak`: the three largest steps together, until three runs have it
+  assert.deepEqual(of([old(100, 1000, 900, 800)]), { memoryMiB: 3375, folderMiB: JOB_FOLDER_MIB });
+  assert.equal(of([old(3000), run(1000, 1), run(1000, 1)]).memoryMiB, 3750);
+  assert.equal(of([old(3000), run(1000, 1), run(1000, 1), run(1000, 1)]).memoryMiB, MIN_RESERVE_MIB);
+  // only the last nine successes count
+  assert.equal(of([run(4000, 1), ...Array.from({ length: 9 }, () => run(2000, 1))]).memoryMiB, 2500);
+});
+
+test("the gates keep what a job is expected to take, and the reserves stay whole", () => {
+  const v = view(2, { reserve: () => ({ memoryMiB: 2000, folderMiB: 500 }) });
+  v.tickets.push(waiting(9, 0, 1));
+  const need = 3 * 2500 + RESERVE.floorMiB + RESERVE.murakumoMiB, shm = 3 * 500 + RESERVE.shmFreeMiB;
+  const at = (memAvailableMiB: number, shmFreeMiB: number) => failed(queueGates({ ...v, host: { ...roomy, memAvailableMiB, shmFreeMiB } }, runId(9)));
+  assert.deepEqual([at(need, shm), at(need - 1, shm), at(need, shm - 1)], [[], ["g3-memory-murakumo-headroom"], ["g4-storage"]]);
+});
+
+test("two Android builds run at most, and those that wait hold up nobody", () => {
+  assert.deepEqual(["apk", "apk-debug", "home-apk", "apks", "webapk", "osdk"].map(isApkJob), [true, true, true, false, false, false]);
+  const apk = (n: number, at: number, more: Partial<Ticket> = {}) => ({ ...waiting(n, at, 900_000, { apkLimit: true, ...more }), job: `job${n}-apk` });
+  const run = (n: number) => apk(n, 0, { state: "running", slot: n });
+  const short = waiting(5, LATE_MS, 1000, { apkLimit: true }), oldShort = waiting(6, 0, 1000), late = apk(3, 0), later = apk(4, 1);
+  const now = LATE_MS + 2;
+  assert.deepEqual(orderOf(now, [run(1), late, later, short]), [3, 4, 5]);
+  // a client that does not know the limit waits for the late build, so nobody waits for that client
+  assert.deepEqual(orderOf(now, [run(1), run(2), later, late, short, oldShort]), [5, 6, 3, 4]);
+  const gates = (running: number) => {
+    const v = view(0, { nowMs: now, tickets: [...Array.from({ length: running }, (_, i) => run(i + 1)), late] });
+    return failed(queueGates({ ...v, host: { ...roomy, memAvailableMiB: 1e6 } }, late.runId));
+  };
+  assert.deepEqual([gates(MAX_APK_JOBS - 1), gates(MAX_APK_JOBS)], [[], ["g6-apk-jobs"]]);
 });
 
 test("the storage floors stay, and count the folders that admitted jobs may still fill", () => {

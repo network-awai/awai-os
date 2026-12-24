@@ -63,7 +63,7 @@ const py = (...a: string[]) => ["python3", ...a];
 
 export const GATES: Gate[] = [
   // ---------- .awai/ci.json gates ----------
-  { id: "android-qa-scope", kind: "ci", runsOn: "awai-ci", ciStep: "android-qa-scope", description: "Android QA scope check", programs: ["scripts/ci/android-qa-scope.mts"], steps: [{ argv: node("scripts/ci/android-qa-scope.mts") }] },
+  { id: "android-qa-scope", kind: "ci", runsOn: "awai-ci", ciStep: "android-qa-scope", description: "Android QA scope check, and the table of approved age classes", programs: ["scripts/ci/android-qa-scope.mts", "android/tests/age-classes.test.mts"], steps: [{ argv: node("scripts/ci/android-qa-scope.mts") }, { argv: node("--test", "android/tests/age-classes.test.mts") }] },
   { id: "kiken-saito-webview157", kind: "ci", runsOn: "awai-ci", ciStep: "kiken-saito-webview157", description: "Kiken Saito WebView 157 gate (offline)", programs: ["scripts/ci/kiken-saito-webview157-gate.mts"], steps: [{ argv: node("scripts/ci/kiken-saito-webview157-gate.mts", "--offline") }] },
   { id: "sagi-bougyo-v2", kind: "ci", runsOn: "awai-ci", ciStep: "sagi-bougyo-v2", description: "Sagi Bougyo v2 gate (offline)", programs: ["scripts/ci/sagi-bougyo-v2-gate.mts"], steps: [{ argv: node("scripts/ci/sagi-bougyo-v2-gate.mts", "--offline") }] },
   { id: "kiken-saito-delta", kind: "ci", runsOn: "awai-ci", ciStep: "kiken-saito-delta", description: "Kiken Saito delta gate (offline)", programs: ["scripts/ci/kiken-saito-delta-gate.mts"], steps: [{ argv: node("scripts/ci/kiken-saito-delta-gate.mts", "--offline") }] },
@@ -71,6 +71,8 @@ export const GATES: Gate[] = [
     steps: [{ argv: node("--test", "android/tests/store-limits.test.mts") }] },
   { id: "horei", kind: "ci", runsOn: "awai-ci", ciStep: "horei", description: "Horei: the shared broker accepts its one operation, a refusal sends nothing, a changed block is not shown (AWAI-3329)", programs: ["apps/horei/scripts/build.mjs", "apps/horei/test/edn.test.mjs", "apps/horei/test/fulltext.test.mjs", "apps/horei/test/model.test.mjs"],
     steps: [{ argv: node("--test", "apps/horei/test/edn.test.mjs", "apps/horei/test/fulltext.test.mjs", "apps/horei/test/model.test.mjs") }, { argv: node("apps/horei/scripts/build.mjs") }] },
+  { id: "soudan", kind: "ci", runsOn: "awai-ci", ciStep: "soudan", description: "Soudan: public check, generated SDK, tests, and its screen in Japanese and English (AWAI-3505)", programs: ["apps/soudan/package.json", "apps/soudan/scripts/check-public.mts", "apps/soudan/test/screen.test.mts"],
+    steps: [{ argv: ["pnpm", "run", "test"], cwd: "apps/soudan" }] },
   { id: "save-contract", kind: "ci", runsOn: "awai-ci", ciStep: "save-contract", description: "Saving an app's data follows one contract, and the table of apps says which pass (AWAI-4153, AWAI-4151)", programs: ["packages/awai-shell/contract.mts", "packages/awai-shell/test/save.test.mts", "packages/awai-shell/test/bridge.test.mts", "packages/awai-shell/test/host.test.mts"],
     steps: [{ argv: node("--test", "packages/awai-shell/test/save.test.mts", "packages/awai-shell/test/bridge.test.mts", "packages/awai-shell/test/host.test.mts") }, { argv: node("packages/awai-shell/contract.mts") }] },
   { id: "kiken-saito-device-preflight", kind: "ci", runsOn: "awai-ci", ciStep: "kiken-saito-device-preflight", description: "Kiken Saito device preflight and build identity", programs: ["android/tests/kiken-saito/kiken-saito-device-preflight.test.mts", "android/tests/build-identity.py"],
@@ -91,6 +93,8 @@ export const GATES: Gate[] = [
     steps: [{ argv: ["pnpm", "run", "build"], cwd: "packages/awai-storybook" }, { argv: ["pnpm", "run", "check:consumer"], cwd: "packages/awai-storybook" }, { argv: ["pnpm", "run", "build-storybook"], cwd: "packages/awai-storybook" }] },
   { id: "webview-privacy", kind: "ci", runsOn: "awai-ci", ciStep: "webview-privacy", description: "Form service rule for WebView: unit test, library compile and Store wiring", programs: [],
     steps: [{ argv: node("--test", "packages/awai-webview-privacy/test/form-service-off.test.mts") }] },
+  { id: "draft-apks", kind: "ci", runsOn: "awai-ci", ciStep: "draft-apks", description: "Release APKs of Payment Drafts and Securities Drafts for arm64 and x86_64 (unsigned)", programs: ["scripts/ci/draft-apks.mts", "apps/payment-drafts/package.json", "apps/securities-drafts/package.json"],
+    steps: [{ argv: node("scripts/ci/draft-apks.mts") }] },
 
   // ---------- gates migrated from .github/workflows (GitHub Actions is disabled for this repository) ----------
   { id: "agent-home", kind: "ci", runsOn: "awai-ci", migratedFrom: ".github/workflows/agent-home.yml", description: "Agent Home ontology drift, polyglot check, tests and build", programs: ["android/agent-home/package.json"],

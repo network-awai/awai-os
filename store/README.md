@@ -48,6 +48,35 @@ catalogs generated after this change and to every `rel-` release.
   sign catalogs, pointers, or release records; GitHub Actions is stopped and is
   not wired to any key.
 
+## Public Funds (AWAI-3889)
+
+`network.itonami.publicfunds` (`apps/public-funds`, bot profile `awai-public-funds`) is registered, and no APK of it is
+released.
+
+- **Where the entry is.** Id, name, description and source are the `publicfunds` row of `android/local-apps.json`, the
+  table for on-device apps outside the classification series. `series-apps.json` cannot hold it: every row there needs an
+  ISIC, ISCO-08 or UNSPSC code. The table carries no publisher, version, size or SHA-256. The publisher is the single
+  definition above; the other values are read from the APK when a catalog is built, so none is written here in advance.
+- **State: debug only, no release signature.** Until there is an APK in a signed catalog the app is not on the Store
+  page. A catalog entry without an APK is shown with its publisher and "Android 向けの APK は公開していません。" and without
+  a download link. An APK signed with the development key is described as 開発用の鍵 on the page and
+  "Android development debug 署名（本番鍵ではない）" in the catalog text. `store/site/build.test.mjs` checks both, and that
+  a missing publisher, or the development signer in a release, stops the build.
+
+Moving it to a `rel-` release, once a signed APK exists:
+
+1. Build the release APK from a clean commit of `apps/public-funds`: not debuggable, package
+   `network.itonami.publicfunds`, no `INTERNET` permission.
+2. The owner signs it with the app's own production key. First-party apps have one key each (AWAI-3771).
+3. Read `versionCode`, `versionName`, SHA-256 and the signer fingerprint from the signed APK and write them with the
+   commit to `store/distribution/rel-YYYYMMDD-rNNN/release.json` (template below). Put the APK and the signed catalog
+   envelope beside it.
+4. In that catalog, leave "Android development debug 署名（本番鍵ではない）。" out of the description. `android/build.py`
+   appends it because it admits only the development signer.
+5. Add the package and its signer fingerprint to the owner's approvals file, then build and read back the page as in
+   `store/site/README.md`, "Build a production candidate".
+6. Leave every `dev-` directory as it is, and replace the state above with the `rel-` name.
+
 ## Distribution order
 
 Apps ship Store first, then Play: the Store entry page and the signed catalog

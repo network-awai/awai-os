@@ -54,6 +54,7 @@ const UK = "android/desktop/pc-ab-device/uefi-keys";
 
 const VM_TRUST = ["--version", "--sdk", "--java", "--out", "--fdroid-update-config", "--vm-tls-ca", "--key-list", "--catalog-keystore", "--catalog-key-alias", "--catalog-pass-env",
   "--keystore", "--key-alias", "--keystore-pass-env"];
+const VM_HOME = VM_TRUST.filter((f) => f !== "--fdroid-update-config" && f !== "--vm-tls-ca");
 
 export const SCRIPT_SPECS: ScriptSpec[] = [
   // ---- Updater feed and A/B OTA (pc-ab-device README "Updater feed in the release build"). stage-build-candidate,
@@ -93,7 +94,7 @@ export const SCRIPT_SPECS: ScriptSpec[] = [
   // ---- Store builds, key list, catalog and pointer
   // build.py even guards --help. This fixed unsigned Home subset never probes it outside a run.
   { id: "home.build-unsigned", script: "android/build.py", run: "python3", effect: "action",
-    flags: ["--unsigned-home", "--skip-cljs", "--version=", "--burauza-signer-sha256="], require: ["--unsigned-home", "--version"],
+    flags: ["--unsigned-home", "--skip-cljs", "--version=", "--burauza-signer-sha256=", "--key-list="], inputs: ["--key-list"], require: ["--unsigned-home", "--version"],
     positional: [0, 0], values: { "--version": /^[1-9][0-9]{0,8}$/, "--burauza-signer-sha256": /^[0-9a-f]{64}$/ }, guarded: true,
     runs: ["android/build-identity.mts", "android/agent-home/build.mts", "android/online-csp.mts"],
     note: "Unsigned local Home verification only. No signing, publishing or custom program paths." },
@@ -108,6 +109,14 @@ export const SCRIPT_SPECS: ScriptSpec[] = [
     inputs: ["--fdroid-update-config", "--vm-tls-ca", "--key-list", "--catalog-keystore", "--keystore"], outputs: ["--out"],
     runs: ["android/build-identity.mts", "android/agent-home/build.mts", "android/online-csp.mts"],
     note: "Build a debuggable Store with throwaway trust for the app repository check on a disposable VM" },
+  // The Home of the same check: same throwaway keys, and its own table of approved age classes.
+  { id: "home.build-vm-trust", script: "android/build.py", run: "python3", effect: "action", guarded: true, positional: [0, 0],
+    flags: ["--home-only", "--skip-cljs", "--age-classes=", ...VM_HOME.map((f) => `${f}=`)], require: ["--home-only", "--age-classes", ...VM_HOME],
+    values: { "--version": /^[1-9][0-9]{0,8}$/, "--java": /^\/usr\/lib\/jvm\/[A-Za-z0-9._-]+\/bin$/, "--catalog-key-alias": /^test$/, "--key-alias": /^test$/,
+      "--catalog-pass-env": /^AWAI_TEST_PASS$/, "--keystore-pass-env": /^AWAI_TEST_PASS$/ },
+    inputs: ["--age-classes", "--key-list", "--catalog-keystore", "--keystore"], outputs: ["--out"],
+    runs: ["android/build-identity.mts", "android/agent-home/build.mts", "android/online-csp.mts"],
+    note: "Build a debuggable Home with throwaway trust for the age class check on a disposable VM" },
   { id: "store.build-tests", script: "android/build-tests.py", run: "python3", effect: "action", flags: "help", note: "Build the Store instrumentation tests" },
   { id: "key-list.export", script: "android/key-list.py", run: "python3", sub: ["export"], effect: "action", flags: "help", require: ["--out"], outputs: ["--out"], note: "Export a public key of the Store key list" },
   { id: "key-list.prepare", script: "android/key-list.py", run: "python3", sub: ["prepare"], effect: "action", flags: "help", require: ["--out"], outputs: ["--out"], note: "Prepare the Store key list text" },

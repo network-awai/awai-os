@@ -187,6 +187,12 @@
    "name": "Securities Drafts",
    "repo": "apps/securities-drafts",
    "description": "自分の証券口座の決済指示（ISO 20022 sese.023.001.09）を作り、保管口座の明細（semt.002.001.10）と手元の保有を照合します。承認しても送信・注文・移動はしません。"
+  },
+  {
+   "suffix": "publicfunds",
+   "name": "Public Funds",
+   "repo": "apps/public-funds",
+   "description": "国の予算と決算の公開データから bot（awai-public-funds）が作った記録を読み込み、所管から COFOG の分類までのお金の流れ、当初予算と決算の差、出典とその SHA-256 を端末の中で表示します。順位づけや評価はしません。外部への送信はありません。"
   }
  ]
 }

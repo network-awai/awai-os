@@ -213,9 +213,11 @@ final class AccountPreferences {
             status.setVisibility(View.VISIBLE);
             new Thread(() -> {
                 boolean saved = false;
+                LaunchAge.forget(); // from here on the old age group opens nothing
                 try {
                     saved = Objects.equals(key, HostAccountProvider.profileKey(activity)) && change.apply();
                 } catch (Exception unavailable) { /* Present the fixed refusal below. */ }
+                LaunchAge.read(activity, null);
                 boolean committed = saved;
                 activity.runOnUiThread(() -> {
                     if (gone() || !dialog.isShowing()) return;

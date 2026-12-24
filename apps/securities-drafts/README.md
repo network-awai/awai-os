@@ -20,7 +20,7 @@ Only ADR 0042 level **L1** is checked. **L2** (market practice) and **L3** (acce
 npm ci
 npm test
 npm run build                  # dist/: static files, each pinned in release.json
-npm run build:android          # arm64 APK; JDK21, SDK 37, NDK 27.0.12077973
+npm run build:android          # unsigned release APK for arm64 and x86_64; JDK21, SDK 37, NDK 27.0.12077973
 ```
 
 ## Boundaries
@@ -33,4 +33,4 @@ npm run build:android          # arm64 APK; JDK21, SDK 37, NDK 27.0.12077973
 
 ## Qualification
 
-Source, unit tests, the static build and a browser walk-through: [`docs/evidence/securities-drafts-awai3158-20261118/`](../../docs/evidence/securities-drafts-awai3158-20261118/README.md). The debug APK on the API 35 Android VM (AWAI-3285: no `INTERNET`, no traffic from the app's UID for 60 s after a cold start, sese.023 with L1 pass, semt.002 import and the holdings check, approval, read-only on unreadable storage): [`apk-vm/`](../../docs/evidence/securities-drafts-awai3158-20261118/apk-vm/README.md). There is no CI job that builds the Tauri apps in this repository. Icons were generated from `icon.svg` with `npx tauri icon icon.svg`.
+Source, unit tests, the static build and a browser walk-through: [`docs/evidence/securities-drafts-awai3158-20261118/`](../../docs/evidence/securities-drafts-awai3158-20261118/README.md). The debug APK on the API 35 Android VM (AWAI-3285: no `INTERNET`, no traffic from the app's UID for 60 s after a cold start, sese.023 with L1 pass, semt.002 import and the holdings check, approval, read-only on unreadable storage): [`apk-vm/`](../../docs/evidence/securities-drafts-awai3158-20261118/apk-vm/README.md). The CI job `apk` builds the release APKs of this app and Payment Drafts. Icons were generated from `icon.svg` with `npx tauri icon icon.svg`.

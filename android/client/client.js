@@ -32,7 +32,7 @@ if (mode === 'torihiki') { try { torihikiClient = createTorihiki(domain.descript
 const torihikiState = {};
 let selectedId = 'network.itonami.yotei';
 // AWAI-3502: Tauri v3 itonami apps that keep everything on the device (android/local-apps.json).
-const localApps = new Set(['network.itonami.ki', 'network.itonami.hakkou', 'network.itonami.koke', 'network.itonami.openossekai', 'network.itonami.otakiage', 'network.itonami.seibutsu', 'network.itonami.shinka', 'network.itonami.kabi', 'network.itonami.kinoko', 'network.itonami.kobo', 'network.itonami.saikin', 'network.itonami.kiyome', 'network.itonami.omikuji', 'network.itonami.moldallergy', 'network.itonami.explorer', 'network.itonami.organismviz', 'network.itonami.icc', 'network.itonami.abaki', 'network.itonami.hibiki', 'network.itonami.wakai', 'network.itonami.tawami', 'network.itonami.yudane', 'network.itonami.minori', 'network.itonami.torifune', 'network.itonami.hiramekietz', 'network.itonami.umisachi', 'network.itonami.tomoshibi', 'network.itonami.tsumugi', 'network.itonami.shirohan', 'network.itonami.paymentdrafts', 'network.itonami.securitiesdrafts']);
+const localApps = new Set(['network.itonami.ki', 'network.itonami.hakkou', 'network.itonami.koke', 'network.itonami.openossekai', 'network.itonami.otakiage', 'network.itonami.seibutsu', 'network.itonami.shinka', 'network.itonami.kabi', 'network.itonami.kinoko', 'network.itonami.kobo', 'network.itonami.saikin', 'network.itonami.kiyome', 'network.itonami.omikuji', 'network.itonami.moldallergy', 'network.itonami.explorer', 'network.itonami.organismviz', 'network.itonami.icc', 'network.itonami.abaki', 'network.itonami.hibiki', 'network.itonami.wakai', 'network.itonami.tawami', 'network.itonami.yudane', 'network.itonami.minori', 'network.itonami.torifune', 'network.itonami.hiramekietz', 'network.itonami.umisachi', 'network.itonami.tomoshibi', 'network.itonami.tsumugi', 'network.itonami.shirohan', 'network.itonami.paymentdrafts', 'network.itonami.securitiesdrafts', 'network.itonami.publicfunds']);
 function uiLocale() {
   const raw = native?.locale || (typeof navigator !== 'undefined' ? navigator.language : '');
   return resolveStoreLocale(raw || 'en');
@@ -540,6 +540,8 @@ window.awaiRefresh=()=>{const focused=document.activeElement;try{render();if(nat
   if(focused&&focused!==document.body&&focused.isConnected&&document.activeElement!==focused)focused.focus({preventScroll:true});
   // AWAI-4358 D20: render() replaces the search box (rotation, resume); put focus and the caret back in the new one.
   else if(focused instanceof HTMLInputElement&&focused.type==='search'&&!focused.isConnected){const s=root.querySelector('input[type=search]');if(s){s.focus({preventScroll:true});const n=s.value.length;s.setSelectionRange(Math.min(focused.selectionStart??n,n),Math.min(focused.selectionEnd??n,n));}}};
+// AWAI-181: an app that needs an age group leads a person without an account to the account step of the setup.
+window.awaiLinkAccount=()=>{if(mode!=='home'||!setup.canLinkAccount())return false;setup.openAccountLink();return true;};
 window.awaiGoHome=()=>{window.awaiSessionHome?.();navigate('home');};
 // AWAI-4358 D67: system Back on Torihiki's Chart or Account tab closed the app; it returns to the start tab (Trade)
 // first, as Android's navigation principles ask for top-level destinations.

@@ -1,4 +1,4 @@
-// AWAI-4412 / AWAI-3758 / codex:app-store-sync tests for r115 rebuild, expiry UI,
+// AWAI-4412 / AWAI-3758 / codex:app-store-sync tests for published catalog rebuild, expiry UI,
 // Ontology SQL correspondence cross-links, drift detection, live readback, DNS gate,
 // and gad auto-sync blueprint.
 import assert from "node:assert/strict";
@@ -29,7 +29,7 @@ import {
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const sha256 = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest("hex");
 
-function r115Input(nowOverride?: number) {
+function publishedInput(nowOverride?: number) {
   const base = repositoryInput(root, 0);
   const pointer = JSON.parse(JSON.parse(base.pointerBytes.toString("utf8")).raw);
   return {
@@ -39,27 +39,27 @@ function r115Input(nowOverride?: number) {
   };
 }
 
-test("r115 / pointer seq 6 / key list seq 3 builds 20 verified apps with cross-links and no allowlist-only leaks", async () => {
-  const input = r115Input();
+test("r116 / pointer seq 7 / key list seq 3 builds 20 verified apps with cross-links and no allowlist-only leaks", async () => {
+  const input = publishedInput();
   const { store, files } = await buildSite(input);
-  assert.equal(store.sequence, 6);
-  assert.equal(store.revision, 115);
+  assert.equal(store.sequence, 7);
+  assert.equal(store.revision, 116);
   assert.equal(store.apps.length, 20);
   assert.equal(store.trust.mode, "key-list");
   assert.equal(store.trust.sequence, 3);
   assert(store.trust.rootSha256.startsWith("90e7742d"));
   assert(store.trust.catalogKeys[0].startsWith("ff4460bb"));
   assert(store.trust.pointerKeys[0].startsWith("14c0686c"));
-  assert.equal(store.pointerExpiresAt, 1800030885);
-  assert.equal(store.validity.expiresAtIso, "2027-01-15T16:34:45Z");
+  assert.equal(store.pointerExpiresAt, 1800742395);
+  assert.equal(store.validity.expiresAtIso, "2027-01-23T22:13:15Z");
 
   const html = files["index.html"].toString("utf8");
   const manifestText = files["site-manifest.json"].toString("utf8");
   const manifest = JSON.parse(manifestText);
-  assert.equal(manifest.pointerSequence, 6);
-  assert.equal(manifest.catalogRevision, 115);
+  assert.equal(manifest.pointerSequence, 7);
+  assert.equal(manifest.catalogRevision, 116);
   assert.equal(manifest.apps.length, 20);
-  assert.equal(manifest.pointerExpiresAt, 1800030885);
+  assert.equal(manifest.pointerExpiresAt, 1800742395);
   assert.equal(manifest.correspondenceSource.schema, AWAI_APP_STORE_SYNC_SCHEMA);
   assert.equal(manifest.correspondenceSource.mode, "deterministic-fallback");
   assert.equal(manifest.correspondenceSource.mappedCount, 2);
@@ -78,7 +78,7 @@ test("r115 / pointer seq 6 / key list seq 3 builds 20 verified apps with cross-l
   assert.equal(yotei.itonamiCloud, undefined);
   assert.equal(deai.itonamiCloud, undefined);
 
-  // Allowlist-only apps (PR #529) must never be rendered as published r115 apps.
+  // Allowlist-only apps (PR #529) must never be rendered as published apps.
   assert(!html.includes("network.itonami.soudan"));
   assert(!html.includes("network.itonami.bengoshi"));
   assert(!manifestText.includes("network.itonami.soudan"));
@@ -86,12 +86,12 @@ test("r115 / pointer seq 6 / key list seq 3 builds 20 verified apps with cross-l
 });
 
 test("AWAI-4412 expiry states render valid, expiring-soon warning, and fail-closed expired banner", async () => {
-  const input = r115Input();
+  const input = publishedInput();
   const validStore = await verifyStore(input);
   assert.equal(validStore.validity.status, "valid");
   const validHtml = renderHtml(validStore);
   assert(validHtml.includes("署名の有効状態（有効）"));
-  assert(validHtml.includes("2027-01-15T16:34:45Z"));
+  assert(validHtml.includes("2027-01-23T22:13:15Z"));
   assert(validHtml.includes("復旧手順（AWAI-4412）"));
 
   const soonNow = input.pointer.expiresAt - 3 * 86_400;
@@ -121,8 +121,8 @@ test("AWAI-4412 expiry states render valid, expiring-soon warning, and fail-clos
   assert(expiredHtml.includes("有効期限切れ（fail-closed・再公開が必要です）"));
 });
 
-test("drift detection catches stale r109 / seq 3 / 8 apps vs repo r115 / seq 6 / 20 apps", async () => {
-  const input = r115Input();
+test("drift detection catches stale r109 / seq 3 / 8 apps vs repo r116 / seq 7 / 20 apps", async () => {
+  const input = publishedInput();
   const store = await verifyStore(input);
   const repo = {
     pointerSequence: store.sequence,
@@ -161,9 +161,9 @@ test("drift detection catches stale r109 / seq 3 / 8 apps vs repo r115 / seq 6 /
     repo,
     live: {
       schema: "awai.store-site.v1",
-      pointerSequence: 6,
+      pointerSequence: 7,
       pointerExpiresAt: repo.pointerExpiresAt,
-      catalogRevision: 115,
+      catalogRevision: 116,
       sourceRevision: repo.sourceRevision,
       apps: store.apps.map((a: { id: string }) => ({ id: a.id })),
       trust: { mode: store.trust.mode, sequence: store.trust.sequence },
@@ -181,9 +181,9 @@ test("drift detection catches stale r109 / seq 3 / 8 apps vs repo r115 / seq 6 /
     repo,
     live: {
       schema: "awai.store-site.v1",
-      pointerSequence: 6,
+      pointerSequence: 7,
       pointerExpiresAt: repo.pointerExpiresAt,
-      catalogRevision: 115,
+      catalogRevision: 116,
       sourceRevision: repo.sourceRevision,
       apps: store.apps.map((a: { id: string }) => ({ id: a.id })),
       trust: { mode: store.trust.mode, sequence: store.trust.sequence },
@@ -264,13 +264,13 @@ test("Ontology SQL awai.app-store-sync.v1 parser accepts verified links, skips a
   assert.equal(ssrf.fallbackReason, "disallowed-url");
 
   // Core build still succeeds using fallback resolution.
-  const { store } = await buildSite({ ...r115Input(), correspondence: http500 });
+  const { store } = await buildSite({ ...publishedInput(), correspondence: http500 });
   assert.equal(store.apps.length, 20);
   assert.equal(store.correspondenceSource.status, "unmeasured");
 });
 
-test("live readback verifies exact r115 bytes, no-transform header, expiry date, and itonami.cloud link", async () => {
-  const input = r115Input();
+test("live readback verifies exact r116 bytes, no-transform header, expiry date, and itonami.cloud link", async () => {
+  const input = publishedInput();
   const { files } = await buildSite(input);
   const manifest = JSON.parse(files["site-manifest.json"].toString("utf8"));
   const routes: Record<string, [Buffer, string]> = {
@@ -443,7 +443,7 @@ test("updateCloudflareTxtRecord supports direct CLOUDFLARE_ZONE_ID without GET /
 test("runSyncPipeline skips publish cleanly when live manifest has no drift", async () => {
   const dir = mkdtempSync(join(tmpdir(), "awai-store-sync-nodrift-"));
   try {
-    const input = r115Input();
+    const input = publishedInput();
     const { files } = await buildSite(input);
     const liveManifest = files["site-manifest.json"].toString("utf8");
     const receipt = await runSyncPipeline({
@@ -479,10 +479,10 @@ test("extractCarFilePaths handles yataverse site-pack object entries and rejects
   assert.throws(() => extractCarFilePaths([{}]), { message: "site-pack-invalid-car-entry" });
 });
 
-test("runSyncPipeline dry-run builds r115 output and emits a verified receipt JSON", async () => {
+test("runSyncPipeline dry-run builds r116 output and emits a verified receipt JSON", async () => {
   const dir = mkdtempSync(join(tmpdir(), "awai-store-sync-test-"));
   try {
-    const input = r115Input();
+    const input = publishedInput();
     const receipt = await runSyncPipeline({
       root,
       outDir: dir,
@@ -500,11 +500,11 @@ test("runSyncPipeline dry-run builds r115 output and emits a verified receipt JS
     assert.equal(receipt.dryRun, true);
     assert(/^[0-9a-f]{64}$/.test(receipt.receiptSha256));
     assert.equal(receipt.build.ok, true);
-    assert.equal(receipt.build.pointerSequence, 6);
-    assert.equal(receipt.build.catalogRevision, 115);
+    assert.equal(receipt.build.pointerSequence, 7);
+    assert.equal(receipt.build.catalogRevision, 116);
     assert.equal(receipt.build.apps, 20);
     assert.equal(receipt.verification.built.ok, true);
-    assert(readFileSync(join(dir, "index.html"), "utf8").includes("2027-01-15"));
+    assert(readFileSync(join(dir, "index.html"), "utf8").includes("2027-01-23"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

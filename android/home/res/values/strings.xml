@@ -21,4 +21,13 @@
     <string name="home_account_share">Sign the %1$s snapshot share?\n\nRecipient: %2$s</string>
     <string name="home_account_cancel">Cancel</string>
     <string name="home_account_approve">Approve</string>
+    <string name="home_closed_title">%1$s can’t be opened yet</string>
+    <string name="home_closed_declare">To open it, set your age group in the account settings.</string>
+    <string name="home_closed_not_reviewed">This app has not been reviewed for your age group yet.</string>
+    <string name="home_closed_too_young">This app is for an older age group than yours.</string>
+    <string name="home_closed_store">Apps from the Store stay closed until they have been reviewed for an age group.</string>
+    <string name="home_closed_settings">Account settings</string>
+    <string name="home_closed_close">Close</string>
+    <string name="home_closed_link">To open it, link an account and set your age group.</string>
+    <string name="home_closed_link_step">Link an account</string>
 </resources>

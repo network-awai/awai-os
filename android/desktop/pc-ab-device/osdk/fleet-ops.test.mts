@@ -1262,7 +1262,21 @@ else:
   const mkHead = execFileSync("git", ["-C", mkDir, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
   makeFakeBin(bpHostBin, {
     host_init_verifier: `case "$*" in *--out_vendor*) echo "cannot override across the treble boundary" >&2; exit 1 ;; *) exit 0 ;; esac`,
-    mkbootfs: `cd "$1" && find . -type f | cpio -o -H newc --quiet 2>/dev/null || printf "FAKECPIO"`,
+    // Written here, not by cpio: a host can have make and no cpio.
+    mkbootfs: `python3 -c '
+import os, sys
+root = sys.argv[1]
+def entry(name, data):
+    n = name.encode() + b"\\0"
+    head = b"070701" + b"".join(b"%08X" % v for v in (0, 0o100644, 0, 0, 1, 0, len(data), 0, 0, 0, 0, len(n), 0)) + n
+    return head + b"\\0" * (-len(head) % 4) + data + b"\\0" * (-len(data) % 4)
+out = sys.stdout.buffer
+for d, _, files in sorted(os.walk(root)):
+    for f in sorted(files):
+        p = os.path.join(d, f)
+        out.write(entry(os.path.relpath(p, root), open(p, "rb").read()))
+out.write(entry("TRAILER!!!", b""))
+' "$1"`,
     avbtool: `cmd="$1"; shift
 case "$cmd" in
   add_hash_footer) img=""; for a in "$@"; do if [ "$prev" = "--image" ]; then img="$a"; fi; prev="$a"; done; shasum -a 256 "$img" | awk '{print $1}' > "$img.sha" ;;

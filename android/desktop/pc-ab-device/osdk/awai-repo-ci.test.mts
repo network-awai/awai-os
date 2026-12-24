@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { sharedConnection } from "./awai-pr-ci.mts";
-import { buildRepoCiDockerArgs, buildRepoCiReceipt, DEBUG_KEYSTORE, debugKeyCommand, gadHelperCommand, groupCommand, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, mergeJobOutcomes, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicStageFetch, publicTarballUrl, readSpec, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, DEBUG_KEYSTORE, debugKeyCommand, folderPeakCommand, gadHelperCommand, groupCommand, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, memoryPeakOf, mergeJobOutcomes, parseFolderPeak, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicStageFetch, publicTarballUrl, readSpec, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, repoCiStoreDir, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
 
 const good = {
   schema: "awai-repo-ci.v1",
@@ -342,4 +342,27 @@ test("only GitHub's 404 means there is no spec; a refusal is asked again and the
   const missing = answers([1, "gh: Not Found (HTTP 404)"]);
   assert.deepEqual(await readSpec("o/r", "a", missing.call, [0, 0]), { none: true });
   assert.equal(missing.asked(), 1);
+});
+
+test("the peak of a run: its largest step, or the largest three of a group, and its folders", () => {
+  const step = (id: string, mib?: number) => ({ id, phase: "step" as const, passed: true, exitCode: 0, durationMs: 1, ...(mib === undefined ? {} : { use: { memoryPeakMiB: mib, cpuSeconds: 1 } }) });
+  const steps = [step("install-1", 900), step("a", 100), step("b", 400), step("c", 300), step("d", 200), step("last", 50)];
+  assert.equal(memoryPeakOf(steps, new Set()), 900);
+  assert.equal(memoryPeakOf(steps, new Set(["a", "b", "c", "d"])), 900);
+  assert.equal(memoryPeakOf(steps.slice(1), new Set(["a", "b", "c", "d"])), 900);
+  assert.equal(memoryPeakOf(steps.slice(1), new Set(["a", "b"])), 500);
+  assert.equal(memoryPeakOf([...steps, step("killed")], new Set()), null);
+  assert.equal(memoryPeakOf([], new Set()), null);
+  const dir = mkdtempSync(join(tmpdir(), "rci-peak-"));
+  try {
+    const work = join(dir, "w"), ticket = join(dir, "t.json");
+    mkdirSync(work), mkdirSync(repoCiStoreDir(work));
+    writeFileSync(join(work, "f"), Buffer.alloc(3 << 20, 1)), writeFileSync(join(repoCiStoreDir(work), "g"), Buffer.alloc(2 << 20, 1));
+    const at = () => parseFolderPeak(spawnSync("bash", ["-c", folderPeakCommand(work, ticket)], { encoding: "utf8" }).stdout);
+    assert.ok(at() >= 5 && at() <= 7, String(at()));
+    writeFileSync(ticket, JSON.stringify({ folderMiB: 1, folderPeakMiB: 1234, slot: 2 }));
+    assert.equal(at(), 1234);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
