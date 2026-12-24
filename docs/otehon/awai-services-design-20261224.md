@@ -100,6 +100,20 @@ QR と超音波は、コードや nonce を渡すだけの補助の経路であ�
 - 相手の証明の根になる証明書と、失効の配り方は未定。AWAI-4345 で決める。
 - 共通の LAN がない 6600H とは、近接ではつなげない。既存の QR と中継の経路を利用者が選ぶ。
 
+## 今あるものと、次の小さな一歩（2026-12-25）
+
+| モジュール | 今あるもの | 次の一歩 |
+| --- | --- | --- |
+| awai-attest | 証明書の連なりをオフラインで読む [`attest-chain.mts`](../../android/desktop/pc-ab-device/osdk/attest-chain.mts)。仮想端末の本物の証明を読み、拒否できた | 鍵の供給元を決める（下） |
+| awai-setup | アカウント引き継ぎの契約と暗号化（AWAI-4071、#469） | awai-nearby の出荷を待つ |
+| awai-push | なし。push を使うアプリもまだない | 使うアプリが 1 つ決まってから、UnifiedPush の配信側を作る |
+| awai-location | AOSP の位置情報（gps、passive、fused）。遠隔に問い合わせる provider は確認した仮想端末にない | 遠隔の provider を足さない限り、作るものはない |
+| awai-backup | Seedvault が製品のビルド（12/24）に入っている。バックアップは端末で暗号化し、保存先は利用者が選ぶ | ペアリング済みの端末を保存先にする部分だけを作る |
+
+**attestation の鍵は、既定では Google のサーバーから届く。** AOSP 17 の仮想端末で鍵の証明を求めると、ネットワークがないという理由で失敗した（`ERROR_PENDING_INTERNET_CONNECTIVITY`）。`remote_provisioning.tee.rkp_only=1` で、取得先は `preprod-remoteprovisioning.googleapis.com` だった。端末に入っている鍵を許すと、証明を作れた。Awai の端末で「Google のサーバーを使わない」を守るには、Awai の供給サーバーを立てるか、出荷時に鍵を入れる必要がある。製品のビルドにも取得用のアプリ（`com.android.rkpd`）は入っている。取得先の設定は、製品ではまだ読んでいない。
+
+仮想端末は自分を `TrustedEnvironment` と報告した。安全な端末かどうかは、この欄ではなく、根の証明書を決めておくことで見分ける。
+
 ## 作る順
 
 1. AWAI-4342（LAN の検出とペアリング）
