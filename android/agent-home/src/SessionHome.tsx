@@ -1292,7 +1292,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       store={actions.openStore} settings={actions.openSettings}
                       model={model ? ()=>send(msg("request.openApp",{app:"Murakumo"}),model) : undefined}/>
                   </OsdkProvider>}
-                  <HomeStatus />
+                  <HomeStatus openStore={actions.openStore} />
                   {query.error || tools.error ? (
                     <p role="alert">
                       {msg("thread.appsFailed")}<button onClick={() => go("apps")}>{msg("thread.toApps")}</button>

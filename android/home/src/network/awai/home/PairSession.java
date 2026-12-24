@@ -1,4 +1,4 @@
-package network.awai.nearbypair;
+package network.awai.home;
 
 import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
@@ -41,6 +41,7 @@ import javax.crypto.spec.SecretKeySpec;
  * both     -> "yes", proven with the shared secret   nothing else is sent before both said yes
  * both     -> device key and signature, encrypted
  * both     -> "stored", encrypted
+ * one      -> one message, encrypted; the other answers "took"
  * </pre>
  *
  * The hash comes first so that nobody in the middle can try keys until the six digits agree. A refusal, a wrong
@@ -48,6 +49,7 @@ import javax.crypto.spec.SecretKeySpec;
  */
 final class PairSession implements Closeable {
     static final long MAX_MS = 120_000; // owner decision 2026-11-17
+    static final int MAX_MESSAGE = 60_000;
     private static final int MAX_FRAME = 1024, RANDOM = 16;
     private static final byte[] NAME = bytes("awai-nearby-pair-v1");
 
@@ -93,7 +95,8 @@ final class PairSession implements Closeable {
     private final Clock clock;
     private final Token shown; // null on the device that browsed
     private final byte[] seen;
-    private final long deadline;
+    private long deadline;
+    private boolean paired, used;
     private byte[] transcript, secret;
     private final FutureTask<byte[]> peerYes = new FutureTask<>(() -> receive(32));
 
@@ -166,7 +169,7 @@ final class PairSession implements Closeable {
         return guarded(() -> {
             if (secret == null) throw new Refused(Refusal.MALFORMED);
             if (!same) throw new Refused(Refusal.NOT_APPROVED);
-            String me = shown == null ? "browser" : "shower", peer = shown == null ? "shower" : "browser";
+            String me = role(true), peer = role(false);
             send(hmac(secret, bytes("yes " + me)));
             if (!MessageDigest.isEqual(peerYes(), hmac(secret, bytes("yes " + peer)))) throw new Refused(Refusal.NOT_APPROVED);
 
@@ -187,9 +190,42 @@ final class PairSession implements Closeable {
 
             send(seal(me + " stored", new byte[0]));
             open(peer + " stored", receive(-1));
+            paired = true;
+            deadline = clock.now() + MAX_MS; // the person needs time to agree to the message, too
             return peerKey;
         });
     }
+
+    /** Sends the one message of this session. Returns when the peer has it. */
+    void give(byte[] message) throws Refused {
+        guarded(() -> {
+            once();
+            if (message.length > MAX_MESSAGE) throw new Refused(Refusal.MALFORMED);
+            send(seal(role(true) + " gives", message));
+            open(role(false) + " took", receive(-1));
+            return null;
+        });
+        close();
+    }
+
+    /** Waits for the one message of the peer. */
+    byte[] take() throws Refused {
+        byte[] message = guarded(() -> {
+            once();
+            byte[] got = open(role(false) + " gives", receive(-1, MAX_MESSAGE + 16));
+            send(seal(role(true) + " took", new byte[0]));
+            return got;
+        });
+        close();
+        return message;
+    }
+
+    // Before both people agreed there is nobody to talk to; and each key is used for one message only.
+    private void once() throws Refused {
+        if (!paired || used) throw new Refused(Refusal.NOT_APPROVED);
+        used = true;
+    }
+    private String role(boolean mine) { return shown == null == mine ? "browser" : "shower"; }
 
     @Override public void close() {
         secret = null;
@@ -232,10 +268,11 @@ final class PairSession implements Closeable {
         out.flush();
     }
 
-    private byte[] receive(int expected) throws IOException, Refused {
+    private byte[] receive(int expected) throws IOException, Refused { return receive(expected, MAX_FRAME); }
+    private byte[] receive(int expected, int most) throws IOException, Refused {
         byte[] head = read(2);
         int length = (head[0] & 0xff) << 8 | head[1] & 0xff;
-        if (length > MAX_FRAME || expected >= 0 && length != expected) throw new Refused(Refusal.MALFORMED);
+        if (length > most || expected >= 0 && length != expected) throw new Refused(Refusal.MALFORMED);
         return read(length);
     }
 

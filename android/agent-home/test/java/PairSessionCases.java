@@ -1,4 +1,4 @@
-package network.awai.nearbypair;
+package network.awai.home;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -19,14 +19,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
-import network.awai.nearbypair.PairSession.Identity;
-import network.awai.nearbypair.PairSession.Nonces;
-import network.awai.nearbypair.PairSession.Refusal;
-import network.awai.nearbypair.PairSession.Refused;
-import network.awai.nearbypair.PairSession.Token;
+import network.awai.home.PairSession.Identity;
+import network.awai.home.PairSession.Nonces;
+import network.awai.home.PairSession.Refusal;
+import network.awai.home.PairSession.Refused;
+import network.awai.home.PairSession.Token;
 
 /** Two ends on loopback sockets. Prints one line per case; exits with 1 on the first failure. */
-public final class PairSessionTest {
+public final class PairSessionCases {
     static final ExecutorService pool = Executors.newCachedThreadPool();
     static final AtomicLong time = new AtomicLong(1_000_000);
 
@@ -200,7 +200,39 @@ public final class PairSessionTest {
         Future<?> jc = pool.submit(junk.shower::code);
         junk.browserWire.getOutputStream().write(new byte[] {(byte) 0xff, (byte) 0xff, 1, 2, 3});
         check(why(jc) == Refusal.MALFORMED, "an oversized message is refused");
+
+        // The one message after the pairing.
+        byte[] list = new byte[PairSession.MAX_MESSAGE];
+        Arrays.fill(list, (byte) 'a');
+        Pair gives = paired();
+        Future<byte[]> takes = pool.submit(gives.browser::take);
+        check(why(pool.submit(() -> { gives.shower.give(list); return null; })) == null && Arrays.equals(takes.get(), list), "a paired device takes one message whole");
+        check(!contains(gives.showerWire.sent.toByteArray(), Arrays.copyOf(list, 16)), "the message does not cross the network in the clear");
+        check(why(pool.submit(() -> { gives.shower.give(list); return null; })) != null, "a second message needs a new pairing");
+
+        Pair unpaired = new Pair();
+        unpaired.codes();
+        int quiet = unpaired.showerWire.sent.size();
+        check(why(pool.submit(() -> { unpaired.shower.give(list); return null; })) == Refusal.NOT_APPROVED && unpaired.showerWire.sent.size() == quiet, "before both people agreed no message leaves");
+
+        Pair kept = paired();
+        int held = kept.showerWire.sent.size();
+        Future<byte[]> nothing = pool.submit(kept.browser::take);
+        kept.shower.close();
+        check(why(nothing) == Refusal.PEER_LEFT && kept.showerWire.sent.size() == held, "the giving person refuses: nothing is sent, the other end hears that it is over");
+
+        Pair tired = paired();
+        time.addAndGet(PairSession.MAX_MS);
+        int before2 = tired.showerWire.sent.size();
+        check(why(pool.submit(() -> { tired.shower.give(list); return null; })) == Refusal.EXPIRED && tired.showerWire.sent.size() == before2, "two minutes after the pairing no message leaves");
         System.exit(0);
+    }
+
+    static Pair paired() throws Exception {
+        Pair p = new Pair();
+        p.codes();
+        both(() -> p.browser.confirm(true), () -> p.shower.confirm(true));
+        return p;
     }
 
     static boolean contains(byte[] all, byte[] part) {
