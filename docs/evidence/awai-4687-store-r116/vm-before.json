@@ -1,0 +1,183 @@
+{
+ "schema": "awai.app-check.v1",
+ "product": "aosp_cf_x86_64_only_phone",
+ "bootCompleted": true,
+ "date": "2026-12-24",
+ "apps": [
+  {
+   "id": "yotei:clean",
+   "package": "network.awai.yotei",
+   "sha256": "8d640131243d9f92c4d7f6782cc25486ab2163101ba38bfd32c1973957eee98d",
+   "versionCode": 4000,
+   "problems": [],
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "savedShown": true,
+   "savedShownMs": 2768,
+   "dataFoundAgain": true,
+   "coldStartMs": 345,
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true
+  },
+  {
+   "id": "yotei:stop-0.7s",
+   "package": "network.awai.yotei",
+   "sha256": "8d640131243d9f92c4d7f6782cc25486ab2163101ba38bfd32c1973957eee98d",
+   "versionCode": 4000,
+   "problems": [],
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "dataFoundAgain": true,
+   "coldStartMs": 503,
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true,
+   "stoppedAfterMs": 700
+  },
+  {
+   "id": "yotei-old-id:clean",
+   "package": "network.itonami.yotei",
+   "sha256": "453aaefb75cc9a6b9f12d5548e272245cf6f935768a4c9e4f46533ba94e5bcb9",
+   "versionCode": 4000,
+   "problems": [],
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "savedShown": true,
+   "savedShownMs": 2734,
+   "dataFoundAgain": true,
+   "coldStartMs": 590,
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true
+  },
+  {
+   "id": "yotei-old-id:stop-0.7s",
+   "package": "network.itonami.yotei",
+   "sha256": "453aaefb75cc9a6b9f12d5548e272245cf6f935768a4c9e4f46533ba94e5bcb9",
+   "versionCode": 4000,
+   "problems": [],
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "dataFoundAgain": true,
+   "coldStartMs": 388,
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true,
+   "stoppedAfterMs": 700
+  },
+  {
+   "id": "yotei-old-id:over-r114",
+   "package": "network.itonami.yotei",
+   "sha256": "453aaefb75cc9a6b9f12d5548e272245cf6f935768a4c9e4f46533ba94e5bcb9",
+   "versionCode": 4000,
+   "problems": [],
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "savedShown": true,
+   "savedShownMs": 2623,
+   "carriedOver": true,
+   "dataFoundAgain": true,
+   "coldStartMs": 242,
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true,
+   "over": [
+    {
+     "package": "network.itonami.yotei",
+     "versionCode": 2001,
+     "sha256": "ada3c897ce6e9910da114a0b20933ffe72c52416c9af2c5b3692d1e7069e37bf",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "id": "yotei:handover-from-r114",
+   "package": "network.awai.yotei",
+   "sha256": "8d640131243d9f92c4d7f6782cc25486ab2163101ba38bfd32c1973957eee98d",
+   "versionCode": 4000,
+   "problems": [],
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "savedShown": true,
+   "savedShownMs": 2912,
+   "carriedOver": true,
+   "dataFoundAgain": true,
+   "coldStartMs": 828,
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true,
+   "over": [
+    {
+     "package": "network.itonami.yotei",
+     "versionCode": 2001,
+     "sha256": "ada3c897ce6e9910da114a0b20933ffe72c52416c9af2c5b3692d1e7069e37bf",
+     "ok": true
+    },
+    {
+     "package": "network.itonami.yotei",
+     "versionCode": 4000,
+     "sha256": "453aaefb75cc9a6b9f12d5548e272245cf6f935768a4c9e4f46533ba94e5bcb9",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "id": "yotei:over-r115",
+   "package": "network.awai.yotei",
+   "sha256": "8d640131243d9f92c4d7f6782cc25486ab2163101ba38bfd32c1973957eee98d",
+   "versionCode": 4000,
+   "problems": [],
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "savedShown": true,
+   "savedShownMs": 3025,
+   "carriedOver": true,
+   "dataFoundAgain": true,
+   "coldStartMs": 0,
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true,
+   "over": [
+    {
+     "package": "network.itonami.yotei",
+     "versionCode": 2001,
+     "sha256": "ada3c897ce6e9910da114a0b20933ffe72c52416c9af2c5b3692d1e7069e37bf",
+     "ok": true
+    },
+    {
+     "package": "network.itonami.yotei",
+     "versionCode": 3000,
+     "sha256": "bdd8d01dba52af852372b8cb3424419efd772cf9e00fd700887e3fe464df71cd",
+     "ok": true
+    },
+    {
+     "package": "network.awai.yotei",
+     "versionCode": 3000,
+     "sha256": "2127f38f613ea96cf3002cfc561a1791ea33e429fc396085619767ec1e6f5b8d",
+     "ok": true
+    },
+    {
+     "package": "network.itonami.yotei",
+     "versionCode": 4000,
+     "sha256": "453aaefb75cc9a6b9f12d5548e272245cf6f935768a4c9e4f46533ba94e5bcb9",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

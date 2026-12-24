@@ -21,6 +21,23 @@ keys and signatures leave it (ADR-0093, `android/store-keychain/README.md`). Pro
 different root. The list expires 2027-06-14 (sequence 3, 180 days); the root must sign a new list before then,
 and at most every 190 days.
 
+## Routine work (AWAI-3776)
+
+Who signs: the release agent on 21mbp, through `android/desktop/pc-ab-device/osdk/sign-publish.mts`. The keys stay in the
+login keychain. Write down key IDs, list and pointer numbers and dates; never a private key or a password.
+
+| When | What to do |
+|---|---|
+| A new app version, or fewer than 7 days left on the catalog or pointer (each lasts 30 days) | A new catalog and pointer: `store.next-catalog`, `store.catalog-envelope` (its `--key-list DIR` comes from `node android/next-catalog.mts key-list --out DIR`), merge, `store.next-pins`, `store.latest-pointer`, merge. For a renewal without new apps only the pointer is signed again while the catalog is valid |
+| Fewer than 30 days left on the key list (it expires 2027-06-14) | The root signs a list with the next number and the same keys (commands below) |
+| A catalog or pointer key is replaced | The new key goes into the next list **beside** the old one. Sign with the new key from then on. The list after that, at least 31 days later, drops the old key: until then an older pointer or catalog can still be valid |
+| A catalog or pointer key is lost or leaked | The next list leaves it out at once, with no overlap; then sign catalog and pointer again with the new key. A Store that is offline trusts the old key until its list expires |
+| The root is lost or leaked | A new root. Installed Stores pin the old one and refuse the new list, so each device needs a new Store: `docs/otehon/store-rekey-device-resetup-20261217.md`. This is an owner decision |
+
+What is left: `node android/next-catalog.mts expiry` prints the days left on the list, the catalog and the pointer, and ends
+with status 1 when one of the limits above is reached. Both kinds of change were carried out with development keys: sequence 1 to 2 (2026-11-23, lost root) and
+sequence 2 to 3 (2026-12-17, new keys, old ones dropped).
+
 ## Re-key (sequence 3, 2026-12-17)
 
 The owner decided (2026-12-17, codex:awai-pkg-wamei) to move the Store trust keys into the 21mbp host keychain
