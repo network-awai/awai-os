@@ -17,6 +17,14 @@ import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {verifyKeyList, authentic, CATALOG, POINTER} from '../../android/client/key-list.js';
 import {loadOnlineCatalogApkLimits, loadOnlineCatalogAssets, parseStrictJson, validateStrictPins} from '../../android/online-csp.mts';
+import {
+  AWAI_APP_STORE_SYNC_SCHEMA,
+  ITONAMI_CLOUD_SITES_URL,
+  defaultCorrespondenceResolution,
+  evaluatePointerValidity,
+  isAllowedItonamiCloudAppUrl,
+  parseAppStoreSyncPayload,
+} from './correspondence.mts';
 import {releaseFiles, releaseSigners, requireReleasePath, verifyReleaseApk} from './release-input.mjs';
 
 export const DEV_SIGNER = '2507930b6c21b3c1cd0655527227dba75772096eff85e887bfcce2fb25b49b29';
@@ -76,12 +84,19 @@ function date(seconds) {
   return new Date(seconds * 1000).toISOString().slice(0, 10);
 }
 
+function resolveCorrespondence(input) {
+  if (!input) return defaultCorrespondenceResolution();
+  if (input.entries instanceof Map && input.schema === AWAI_APP_STORE_SYNC_SCHEMA) return input;
+  return parseAppStoreSyncPayload(input);
+}
+
 // Verify everything and return the facts the page shows. `read(path)` returns the bytes of a
 // repository path, or null when the file is not present locally.
 // `signer` is the development APK signer; it only labels APKs, it does not sign the catalog or the pointer.
-export async function verifyStore({pointerBytes, rootDer, keysBytes, read, now, signer = DEV_SIGNER, release}) {
+export async function verifyStore({pointerBytes, rootDer, keysBytes, read, now, signer = DEV_SIGNER, release, correspondence}) {
   const trust = await trustOf({rootDer, keysBytes, now});
   const approved = release ? releaseSigners(release, trust.rootSha256, DEV_ROOT_SHA256) : null;
+  const resolvedCorrespondence = resolveCorrespondence(correspondence);
   const pointer = await openEnvelope(pointerBytes, trust, POINTER, 'pointer');
   if (pointer.schema !== 'itonami.store.latest.v1') fail('pointer-schema');
   if (!Number.isSafeInteger(pointer.sequence) || pointer.sequence < 1) fail('pointer-sequence');
@@ -140,19 +155,40 @@ export async function verifyStore({pointerBytes, rootDer, keysBytes, read, now, 
         developmentSigner: !approved && apk.signerSha256 === signer, bytesChecked: Boolean(bytes), ...compatibility};
     } else if (pin) fail('apk-pin-mismatch');
     else if (approved) fail('release-apk-missing');
+    const matched = resolvedCorrespondence.entries.get(app.id);
+    const appCorrespondence = matched && isAllowedItonamiCloudAppUrl(matched.url)
+      ? {url: matched.url, relationType: matched.relationType}
+      : null;
     return {id: app.id, name: String(app.name), description: String(app.description || ''), publisher: app.publisher,
       versionName: String(app.versionName), versionCode: app.versionCode,
-      operations: Array.isArray(app.operations) ? app.operations.length : null, download};
+      operations: Array.isArray(app.operations) ? app.operations.length : null,
+      download, correspondence: appCorrespondence};
   });
   for (const id of Object.keys(pins.apks)) if (!listed.has(id)) fail('apk-pin-unlisted');
   if (approved && Object.keys(approved).some(id => !listed.has(id))) fail('release-app-set');
-  return {development: !approved, sequence: pointer.sequence, pointerExpiresAt: pointer.expiresAt, revision: catalog.revision,
-    catalogExpiresAt: catalog.expiresAt, sourceRevision: pins.revision, signer, apps,
+  const validity = evaluatePointerValidity({
+    issuedAt: pointer.issuedAt,
+    expiresAt: pointer.expiresAt,
+    catalogExpiresAt: catalog.expiresAt,
+    now,
+  });
+  const correspondenceSource = {
+    schema: AWAI_APP_STORE_SYNC_SCHEMA,
+    mode: resolvedCorrespondence.mode,
+    status: resolvedCorrespondence.status,
+    upstreamUrl: resolvedCorrespondence.upstreamUrl,
+    mappedCount: apps.filter(a => a.correspondence).length,
+    skippedCount: resolvedCorrespondence.skippedCount,
+    ...(resolvedCorrespondence.fallbackReason ? {fallbackReason: resolvedCorrespondence.fallbackReason} : {}),
+  };
+  return {development: !approved, sequence: pointer.sequence, pointerIssuedAt: pointer.issuedAt,
+    pointerExpiresAt: pointer.expiresAt, revision: catalog.revision, catalogExpiresAt: catalog.expiresAt,
+    evaluatedAt: now, validity, sourceRevision: pins.revision, signer, apps, correspondenceSource,
     trust: trust.mode === 'key-list' ? {mode: trust.mode, sequence: trust.sequence, expiresAt: trust.expiresAt, rootSha256: trust.rootSha256,
       catalogKeys: trust.catalogKeys, pointerKeys: trust.pointerKeys} : {mode: trust.mode}};
 }
 
-function appHtml(app) {
+function appHtml(app, development = true) {
   const d = app.download;
   const operations = app.operations === null ? '記載なし' : app.operations === 0 ? 'なし' : `${app.operations} 件（アプリ内で、通信のたびに確認します）`;
   const rows = [
@@ -168,8 +204,20 @@ function appHtml(app) {
     if (d.nativeAbis.length) rows.push(['APK に含まれる ABI', esc(d.nativeAbis.join(', '))]);
   }
   rows.push(['外部との通信', operations]);
-  if (d) rows.push(['SHA-256', esc(d.sha256)],
-    ['署名者', `${esc(d.signerSha256)}${d.developmentSigner ? '（開発用の鍵）' : '（リリース用の鍵）'}`]);
+  if (app.correspondence && isAllowedItonamiCloudAppUrl(app.correspondence.url)) {
+    const relationLabel = app.correspondence.relationType === 'exact-match'
+      ? '完全一致 / exact-match'
+      : '分類対応 / classification-only';
+    rows.push(['itonami.cloud', `<a href="${esc(app.correspondence.url)}" rel="noreferrer">${esc(app.correspondence.url)}</a>（${relationLabel}）`]);
+  }
+  if (d) {
+    const signerLabel = !development
+      ? '（承認済みリリース用の鍵）'
+      : d.developmentSigner
+        ? '（開発用の鍵）'
+        : '（アプリ個別の署名鍵・開発カタログ収録）';
+    rows.push(['SHA-256', esc(d.sha256)], ['署名者', `${esc(d.signerSha256)}${signerLabel}`]);
+  }
   const action = d
     ? `<div class="action"><a class="button primary" href="${esc(d.url)}" rel="noreferrer" download>APK を取得</a>
 <p class="caption">リンク先: raw.githubusercontent.com（commit を固定した変わらないファイル）</p></div>`
@@ -182,14 +230,33 @@ ${action}
 </article>`;
 }
 
-function featuredHtml(app) {
-  return appHtml(app).replace('<article class="card app"', '<article class="card app featured" aria-label="おすすめ"');
+function featuredHtml(app, development = true) {
+  return appHtml(app, development).replace('<article class="card app"', '<article class="card app featured" aria-label="おすすめ"');
 }
 
 // Composition follows the Figma proposal (AWAI-3735): file umqCqP5KSjLWh9fhCI1HaN, page 903:2.
 export function renderHtml(store) {
   const production = store.development === false;
   const keyLabel = production ? '本番用' : '開発用';
+  const validity = store.validity ?? evaluatePointerValidity({
+    issuedAt: store.pointerIssuedAt ?? 0,
+    expiresAt: store.pointerExpiresAt,
+    catalogExpiresAt: store.catalogExpiresAt ?? store.pointerExpiresAt,
+    now: store.evaluatedAt ?? store.pointerIssuedAt ?? 0,
+  });
+  const validitySectionClass = validity.status === 'expired'
+    ? 'card notice stale'
+    : validity.status === 'expiring-soon'
+      ? 'card notice warning'
+      : 'card validity-card';
+  const validityHeading = validity.status === 'expired'
+    ? '有効期限切れ（fail-closed・再公開が必要です）'
+    : validity.status === 'expiring-soon'
+      ? `署名の有効期限が近づいています（残り ${esc(validity.remainingDays)} 日）`
+      : '署名の有効状態（有効）';
+  const remainingLabel = validity.status === 'expired'
+    ? '期限切れ'
+    : `残り ${esc(validity.remainingDays)} 日`;
   return `<!doctype html>
 <html lang="ja">
 <head>
@@ -205,7 +272,7 @@ export function renderHtml(store) {
 <div class="page">
 <header class="site-header">
 <div class="brand"><img src="logo.png" width="44" height="44" alt=""><span>Itonami Store</span></div>
-<span class="org">Awai Network</span>
+<div class="header-meta"><span class="org">Awai Network</span><a class="site-link" href="${ITONAMI_CLOUD_SITES_URL}" rel="noreferrer">itonami.cloud/sites</a></div>
 </header>
 <p class="caption">store.itonami.app</p>
 <h1>Itonami Store</h1>
@@ -222,6 +289,11 @@ ${production
   : `<h2 id="status">開発版です</h2>
 <p>ここに載っているアプリとカタログは、開発用の鍵で署名した開発版です。正式なリリースではありません。${store.trust?.mode === 'key-list' ? '本番の署名鍵はまだありません。' : '本番の署名鍵と、鍵の更新・失効の仕組みはまだありません。'}</p>`}
 </section>
+<section class="${validitySectionClass}" aria-labelledby="validity">
+<h2 id="validity">${validityHeading}</h2>
+<p>pointer sequence ${esc(store.sequence)}、有効期限: ${esc(date(store.pointerExpiresAt))}（${esc(validity.expiresAtIso)}、生成時点の${remainingLabel}）。</p>
+<p class="caption">復旧手順（AWAI-4412）: 現在時刻が ${esc(validity.expiresAtIso)} を過ぎている場合、この静的ページから APK を取得しないでください。network-awai/awai-os の最新 store/latest/pointer-envelope.json を確認するか、Itonami Store アプリのオンライン pointer 確認から復旧し、store/site/sync-from-pointer.mts で再構築・再公開してください。</p>
+</section>
 <div class="columns">
 <section class="card how" aria-labelledby="how">
 <h2 id="how">入手のしかた</h2>
@@ -235,7 +307,7 @@ ${production
 <main class="apps" aria-labelledby="apps">
 <h2 id="apps">アプリ（${store.apps.length} 件）</h2>
 <p class="muted">カタログ revision ${esc(store.revision)}。このページは、あなたがリンクを押すまで外部と通信しません。広告や追跡はなく、取得はあなたが押した時だけです。</p>
-${store.apps.length ? `<section class="featured-wrap" aria-label="おすすめ">\n<h3 class="label muted">おすすめ</h3>\n${featuredHtml(store.apps[0])}\n</section>\n<section class="list-wrap" aria-label="アプリ一覧">\n<h3 class="label muted">すべてのアプリ</h3>\n${store.apps.slice(1).map(appHtml).join('\n')}\n</section>` : ''}
+${store.apps.length ? `<section class="featured-wrap" aria-label="おすすめ">\n<h3 class="label muted">おすすめ</h3>\n${featuredHtml(store.apps[0], store.development)}\n</section>\n<section class="list-wrap" aria-label="アプリ一覧">\n<h3 class="label muted">すべてのアプリ</h3>\n${store.apps.slice(1).map(app => appHtml(app, store.development)).join('\n')}\n</section>` : ''}
 </main>
 <section class="card verify" aria-labelledby="verify">
 <h2 id="verify">取得したファイルを確かめる</h2>
@@ -246,18 +318,19 @@ apksigner verify --print-certs 取得したファイル.apk</code></pre>
 <section class="card record" aria-labelledby="record">
 <h2 id="record">このページの根拠</h2>
 <dl class="stacked small">
-<div><dt>署名つきの最新 pointer</dt><dd>sequence ${esc(store.sequence)}、${esc(date(store.pointerExpiresAt))} まで有効</dd></div>
-<div><dt>署名つきカタログ</dt><dd>revision ${esc(store.revision)}</dd></div>
+<div><dt>署名つきの最新 pointer</dt><dd>sequence ${esc(store.sequence)}、発行 ${esc(validity.issuedAtIso)}、${esc(date(store.pointerExpiresAt))}（${esc(validity.expiresAtIso)}）まで有効（${remainingLabel}）</dd></div>
+<div><dt>署名つきカタログ</dt><dd>revision ${esc(store.revision)}、${esc(date(store.catalogExpiresAt ?? store.pointerExpiresAt))}（${esc(validity.catalogExpiresAtIso)}）まで有効</dd></div>
 <div><dt>固定した commit</dt><dd>${esc(store.sourceRevision)}</dd></div>
 ${store.trust?.mode === 'key-list'
   ? `<div><dt>鍵の一覧</dt><dd>sequence ${esc(store.trust.sequence)}、${esc(date(store.trust.expiresAt))} まで有効（root ${esc(store.trust.rootSha256.slice(0, 8))}…、${keyLabel}）</dd></div>
+<div><dt>pointer の署名鍵</dt><dd>${store.trust.pointerKeys.map(k => esc(k.slice(0, 8)) + '…').join('、')}（${keyLabel}）</dd></div>
 <div><dt>カタログの署名鍵</dt><dd>${store.trust.catalogKeys.map(k => esc(k.slice(0, 8)) + '…').join('、')}（${keyLabel}）</dd></div>`
   : `<div><dt>カタログの署名者</dt><dd>${esc(store.signer.slice(0, 8))}…（開発用の鍵）</dd></div>`}
 </dl>
 </section>
 <a class="button secondary source" href="site-manifest.json">生成元と digest を見る</a>
 </div>
-<footer><p class="caption">Itonami Store — Awai Network</p>\n<p class="caption">このページに広告や追跡はありません。署名つきカタログの内容だけを表示します。</p></footer>
+<footer><p class="caption">Itonami Store — Awai Network</p>\n<p class="caption">公開アプリ一覧: <a href="${ITONAMI_CLOUD_SITES_URL}" rel="noreferrer">itonami.cloud/sites/</a></p>\n<p class="caption">このページに広告や追跡はありません。署名つきカタログの内容だけを表示します。</p></footer>
 </div>
 </body>
 </html>
@@ -267,11 +340,16 @@ ${store.trust?.mode === 'key-list'
 export async function buildSite(input) {
   const store = await verifyStore(input);
   const files = {'index.html': Buffer.from(renderHtml(store), 'utf8'), 'style.css': input.css, 'logo.png': input.logo};
-  const manifest = {schema: 'awai.store-site.v1', pointerSequence: store.sequence, catalogRevision: store.revision,
+  const manifest = {schema: 'awai.store-site.v1', pointerSequence: store.sequence,
+    pointerIssuedAt: store.pointerIssuedAt, pointerExpiresAt: store.pointerExpiresAt,
+    catalogRevision: store.revision, catalogExpiresAt: store.catalogExpiresAt,
+    evaluatedAt: store.evaluatedAt, validity: store.validity,
     sourceRevision: store.sourceRevision, ...(store.development ? {signer: store.signer} : {}),
     trust: store.trust, development: store.development,
+    correspondenceSource: store.correspondenceSource,
     apps: store.apps.map(a => ({id: a.id, publisher: a.publisher, versionCode: a.versionCode,
       sha256: a.download?.sha256 ?? null, url: a.download?.url ?? null,
+      ...(a.correspondence ? {itonamiCloud: {url: a.correspondence.url, relationType: a.correspondence.relationType}} : {}),
       ...(store.development ? {} : {versionName: a.versionName, bytes: a.download.bytes, signerSha256: a.download.signerSha256,
         minSdkVersion: a.download.minSdkVersion, nativeAbis: a.download.nativeAbis})})),
     files: Object.fromEntries(Object.entries(files).map(([name, bytes]) => [name, sha256(bytes)]))};
@@ -310,7 +388,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     fail('production takes --release-dir, --release-approvals and --build-tools together, with the current clock');
   }
   const signedInputs = releaseMode ? releaseFiles(...releaseOptions.map(value)) : null;
-  const input = repositoryInput(root, now, signedInputs);
+  const correspondencePath = value('--correspondence-json');
+  const correspondence = correspondencePath ? JSON.parse(readFileSync(correspondencePath, 'utf8')) : null;
+  const input = {...repositoryInput(root, now, signedInputs), ...(correspondence ? {correspondence} : {})};
   const {store, files} = await buildSite(input);
   mkdirSync(out, {recursive: true});
   for (const [name, bytes] of Object.entries(files)) writeFileSync(join(out, name), bytes);
