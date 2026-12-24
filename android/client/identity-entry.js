@@ -16,12 +16,12 @@ const RELAY_DISCLOSURE={recipient:'Awai Network LLC',country:null,countryStatus:
  data:['承認要求の内容','端末記録'],'special-care':false,
  purpose:'端末承認の受け渡し',frequency:'one-time',
  withdrawal:'relay 側で要求を破棄／端末で拒否',
- note:'登記国 未確認（暫定: 日本）',confirmCondition:'登記国の確認（法務・税務）'};
+ note:'登記国: 米国（デラウェア州）。外国にある送り先の説明ページは準備中',confirmCondition:'外国にある送り先の説明ページの公開（法務）'};
 const LINK_DISCLOSURE={recipient:'Awai Network LLC',country:null,countryStatus:'pending',
  data:['リンク開始の要求'],'special-care':false,
  purpose:'端末とアカウントのリンク開始',frequency:'one-time',
  withdrawal:'リンクを端末で取り消す',
- note:'登記国 未確認（暫定: 日本）',confirmCondition:'登記国の確認（法務・税務）'};
+ note:'登記国: 米国（デラウェア州）。外国にある送り先の説明ページは準備中',confirmCondition:'外国にある送り先の説明ページの公開（法務）'};
 const operation={capability:'awai-link',service:'awai-relay',operation:'await-phone-approval',consent:'each-operation','data-categories':['link-topic'],endpoint:{origin:RELAY,routes:[{method:'GET',path:'/v1/:topic/json','query-params':[]}]},disclosure:{...RELAY_DISCLOSURE}};
 const openBrowser={capability:'awai-link',service:'awai-identity',operation:'open-link-on-this-device',consent:'each-operation',
   'data-categories':['link-request'],endpoint:{origin:LINK_ORIGIN,'browser-action':'open-account-link'},disclosure:{...LINK_DISCLOSURE}};

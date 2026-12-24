@@ -60,8 +60,8 @@ const RELAY_DISCLOSURE = {
   purpose: "端末承認の受け渡し",
   frequency: "one-time",
   withdrawal: "relay 側で要求を破棄／端末で拒否",
-  note: "登記国 未確認（暫定: 日本）",
-  confirmCondition: "登記国の確認（法務・税務）",
+  note: "登記国: 米国（デラウェア州）。外国にある送り先の説明ページは準備中",
+  confirmCondition: "外国にある送り先の説明ページの公開（法務）",
 };
 // Group D: operator and country are UNCONFIRMED (expert review pending). Legal: OP Labs
 // develops/maintains core tech; Terms are provided by the Foundation; OP Mainnet
@@ -197,7 +197,7 @@ export function phoneOperations(relayOrigin) {
       // tauri:// / appassets — so it stays an external operation with a pending country
       // (operator Awai Network LLC, registration unconfirmed), and the origin is named in
       // the user-visible note.
-      disclosure: { ...RELAY_DISCLOSURE, note: `origin: ${relayOrigin}; 登記国 未確認（暫定: 日本）` },
+      disclosure: { ...RELAY_DISCLOSURE, note: `origin: ${relayOrigin}; 登記国: 米国（デラウェア州）。外国にある送り先の説明ページは準備中` },
     },
     {
       capability: "awai-handover",
@@ -209,7 +209,7 @@ export function phoneOperations(relayOrigin) {
         origin: relayOrigin,
         routes: [{ method: "POST", path: "/v1/:topic", "query-params": [] }],
       },
-      disclosure: { ...RELAY_DISCLOSURE, note: `origin: ${relayOrigin}; 登記国 未確認（暫定: 日本）` },
+      disclosure: { ...RELAY_DISCLOSURE, note: `origin: ${relayOrigin}; 登記国: 米国（デラウェア州）。外国にある送り先の説明ページは準備中` },
     },
   ];
 }

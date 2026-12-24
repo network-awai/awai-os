@@ -8,7 +8,8 @@
         "pnpm --dir android/desktop/pc-ab-device/osdk install --frozen-lockfile",
         "npm ci --prefix packages/awai-ui --no-audit --no-fund",
         "pnpm --dir packages/awai-storybook install --frozen-lockfile",
-        "pnpm --dir android/agent-home install --frozen-lockfile"
+        "pnpm --dir android/agent-home install --frozen-lockfile",
+        "npm ci --prefix otehon/shell --ignore-scripts --no-audit --no-fund"
       ],
       "steps": [
         {
@@ -79,6 +80,11 @@
         {
           "id": "system-bars",
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci system-bars"
+        },
+        {
+          "id": "otehon-shell-unit",
+          "run": "npm test",
+          "workdir": "otehon/shell"
         },
         {
           "id": "agent-home",
