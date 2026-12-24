@@ -82,6 +82,8 @@ export const GATES: Gate[] = [
     steps: [{ argv: ["npm", "test"], cwd: "otehon/shell" }] },
   { id: "awai-storybook-build", kind: "ci", runsOn: "awai-ci", ciStep: "awai-storybook-build", description: "Awai Storybook build, consumer check and static Storybook", programs: ["packages/awai-storybook/package.json"],
     steps: [{ argv: ["pnpm", "run", "build"], cwd: "packages/awai-storybook" }, { argv: ["pnpm", "run", "check:consumer"], cwd: "packages/awai-storybook" }, { argv: ["pnpm", "run", "build-storybook"], cwd: "packages/awai-storybook" }] },
+  { id: "webview-privacy", kind: "ci", runsOn: "awai-ci", ciStep: "webview-privacy", description: "Form service rule for WebView: unit test, library compile and Store wiring", programs: [],
+    steps: [{ argv: node("--test", "packages/awai-webview-privacy/test/form-service-off.test.mts") }] },
 
   // ---------- gates migrated from .github/workflows (GitHub Actions is disabled for this repository) ----------
   { id: "agent-home", kind: "ci", runsOn: "awai-ci", migratedFrom: ".github/workflows/agent-home.yml", description: "Agent Home ontology drift, polyglot check, tests and build", programs: ["android/agent-home/package.json"],

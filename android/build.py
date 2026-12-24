@@ -769,6 +769,7 @@ def main():
         if online_store:
             libraries = store_http_libraries()
             sources += list((ROOT/'android/store/online-src').rglob('*.java'))
+            sources += list((ROOT/'packages/awai-webview-privacy/android').rglob('*.java'))
         classpath = os.pathsep.join(str(entry) for entry in [jar, *libraries])
         run([args.java/'javac','--release','8','-encoding','UTF-8','-cp',classpath,'-d',classes,*sources])
         run([tools/'d8','--min-api','33','--lib',jar,'--output',dex,*classes.rglob('*.class'),*libraries])
