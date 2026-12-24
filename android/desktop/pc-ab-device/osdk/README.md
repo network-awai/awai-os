@@ -565,6 +565,8 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
     used to open one.
   - Each step in a receipt carries `use`: the highest memory of its container, with page cache, and its CPU seconds. A
     smaller `memoryMiB` or more slots should be decided from these numbers.
+  - Only GitHub's 404 means that a commit has no `.awai/ci.json`. Any other refusal is asked again for a minute and then
+    reported as `GITHUB_REFUSED`.
   - A client from before the queue keeps working: its runs count in all gates, and the two top slots carry the
     label it counts, so both kinds together never plan more than 5.
   - To go back at once: `echo 2 > ~/.local/state/itonami-vm/awai-repo-ci-queue-v1/max` on gad lowers the number for every

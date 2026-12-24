@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { sharedConnection } from "./awai-pr-ci.mts";
-import { buildRepoCiDockerArgs, buildRepoCiReceipt, DEBUG_KEYSTORE, debugKeyCommand, gadHelperCommand, groupCommand, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, mergeJobOutcomes, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicStageFetch, publicTarballUrl, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, DEBUG_KEYSTORE, debugKeyCommand, gadHelperCommand, groupCommand, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, mergeJobOutcomes, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicStageFetch, publicTarballUrl, readSpec, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
 
 const good = {
   schema: "awai-repo-ci.v1",
@@ -325,4 +325,21 @@ test("one connection per process, only in a folder nobody else can write", () =>
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("only GitHub's 404 means there is no spec; a refusal is asked again and then named", async () => {
+  const answers = (...list: Array<[number, string]>) => {
+    let n = 0;
+    const call = () => { const [status, text] = list[Math.min(n++, list.length - 1)]!; return { status, stdout: Buffer.from(status === 0 ? text : "{}"), stderr: status === 0 ? "" : text }; };
+    return { call, asked: () => n };
+  };
+  const limit: [number, string] = [1, "gh: API rate limit exceeded for user (HTTP 403)"];
+  const later = answers(limit, limit, [0, "{\"jobs\":[]}"]);
+  assert.deepEqual(await readSpec("o/r", "a", later.call, [0, 0]), { text: "{\"jobs\":[]}" });
+  const never = answers(limit);
+  assert.deepEqual(await readSpec("o/r", "a", never.call, [0, 0]), { refused: limit[1] });
+  assert.equal(never.asked(), 3);
+  const missing = answers([1, "gh: Not Found (HTTP 404)"]);
+  assert.deepEqual(await readSpec("o/r", "a", missing.call, [0, 0]), { none: true });
+  assert.equal(missing.asked(), 1);
 });

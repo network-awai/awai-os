@@ -635,12 +635,30 @@ function resolveTarget(args: string[]): Target {
   return { ref: { org: org ?? "", repo: name ?? "", slug: repo, number: Number(forPr ?? 0) }, sha, prNumber: forPr ? Number(forPr) : null };
 }
 
+/** GitHub's answer to one file read: the text, "none" when GitHub says there is no such file, or what it said instead. */
+export type SpecRead = { text: string } | { none: true } | { refused: string };
+
+/**
+ * Reads `.awai/ci.json` of a commit. GitHub refuses calls for a while when many runs ask at once (seen 2026-12-24: five
+ * times in 25 minutes with 3,600 of 5,000 calls left), so only its 404 means that there is no spec. Anything else is asked again.
+ */
+export async function readSpec(slug: string, sha: string, call: typeof sh = sh, pausesMs: readonly number[] = [5_000, 15_000, 40_000]): Promise<SpecRead> {
+  for (let n = 0; ; n++) {
+    const r = call("gh", ["api", `repos/${slug}/contents/.awai/ci.json?ref=${sha}`, "-H", "Accept: application/vnd.github.raw"], { timeoutMs: 30_000 });
+    if (r.status === 0) return { text: r.stdout.toString("utf8") };
+    if (/\(HTTP 404\)/.test(r.stderr)) return { none: true };
+    if (n === pausesMs.length) return { refused: r.stderr.trim().split("\n")[0]?.slice(0, 200) || `gh ended with ${r.status}` };
+    await new Promise((done) => setTimeout(done, pausesMs[n]));
+  }
+}
+
 export async function runRepoCi(target: Target, opts: RunOptions): Promise<Record<string, unknown>> {
   const scope = evaluateRepoScope(target.ref);
   if (!scope.ok) return { ok: false, phase: "VALIDATE_ONLY", code: "SCOPE_REJECTED", reason: scope.reason };
-  const specRaw = sh("gh", ["api", `repos/${target.ref.slug}/contents/.awai/ci.json?ref=${target.sha}`, "-H", "Accept: application/vnd.github.raw"], { timeoutMs: 30_000 });
-  if (specRaw.status !== 0) return { ok: false, phase: "VALIDATE_ONLY", code: "NO_AWAI_CI_SPEC" };
-  const v = validateRepoCiSpec(JSON.parse(specRaw.stdout.toString("utf8")));
+  const read = await readSpec(target.ref.slug, target.sha);
+  if ("refused" in read) return { ok: false, phase: "VALIDATE_ONLY", code: "GITHUB_REFUSED", reason: read.refused };
+  if ("none" in read) return { ok: false, phase: "VALIDATE_ONLY", code: "NO_AWAI_CI_SPEC" };
+  const v = validateRepoCiSpec(JSON.parse(read.text));
   if (!v.ok) return { ok: false, phase: "VALIDATE_ONLY", code: "INVALID_AWAI_CI_SPEC", errors: v.errors };
   const jobs = v.spec.jobs.filter((j) => !opts.onlyJob || j.id === opts.onlyJob);
   if (jobs.length === 0) return { ok: false, phase: "VALIDATE_ONLY", code: "NO_SUCH_JOB", job: opts.onlyJob };
