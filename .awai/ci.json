@@ -29,7 +29,7 @@
         },
         {
           "id": "pipeline-unit",
-          "run": "node --test pipeline-ops.test.mts awai-pr-ci.test.mts awai-repo-ci.test.mts awai-repo-ci-watch.test.mts owner-gates-runtime.test.mts governance-core-runtime.test.mts",
+          "run": "node --test pipeline-ops.test.mts awai-pr-ci.test.mts awai-repo-ci.test.mts awai-repo-ci-gad.test.mts awai-repo-ci-watch.test.mts owner-gates-runtime.test.mts governance-core-runtime.test.mts",
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {

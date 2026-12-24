@@ -518,6 +518,26 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
 - **CI images and kept files (AWAI-3834).** `awai-ci-android` builds debug APKs. It holds the Android SDK, the NDK,
   JDK 21 and Rust, and no signing key. A job may name `artifacts`: when every step passed, `gad` keeps each file under
   `/home/gad/awai-ci-artifacts/<sha256>/`, reads it back, and the receipt and the commit status carry its SHA-256.
+- **Dead runs (AWAI-4687).** Before admission, the first waiting run sweeps gad (`awai-repo-ci-gad.mts`; alone:
+  `node awai-repo-ci.mts sweep`). It removes an `rci-*` folder and its `.store` in `/dev/shm/awai-pr-ci` only when the
+  run has no container, no process uses the folder and nothing in it was written for 60 minutes. It also removes an
+  `rci-*` container older than 2 hours, because no step may run longer than one. Each removal is one line in
+  `~/.local/state/itonami-vm/awai-repo-ci-sweep.jsonl` on gad. When a check cannot be made, nothing is removed.
+- **Tickets and slots (AWAI-4687).** `run --execute` takes a ticket on gad and waits for its turn (`--wait-min`, default
+  120). The oldest request goes first. While it waits it says on stderr which gate it waits for, and
+  `node awai-repo-ci.mts queue` lists who runs and who waits. The jobs of one repository run side by side, each with its
+  own ticket. The holder process on gad lives as long as the client's ssh session. When the client ends or is killed, the
+  holder ends the run's containers, removes its folders and frees the slot; a client that was still waiting keeps its
+  place for 10 minutes. The slot is taken under one lock file.
+  - At most 5 jobs run at once (`DesignDecision` `awai-4687.ci-slots`, criteria set `design-default@2026-12-18.2`). The
+    Murakumo reserve (8 GiB), the memory floor (1 GiB) and the shared-memory (8 GiB) and disk (30 GiB) floors are those of
+    `SANDBOX_LIMITS`. Memory and shared memory must also hold what the admitted jobs may still take: the memory limit of
+    each container and 3 GiB for its folder. A job may set `memoryMiB` (1024 to 6144, the limit of its containers) in
+    `.awai/ci.json`; with less, it gets its turn sooner when memory is short.
+  - A client from before the queue keeps working: its runs count in all gates, and the two top slots carry the
+    label it counts, so both kinds together never plan more than 5.
+  - To go back at once: `echo 2 > ~/.local/state/itonami-vm/awai-repo-ci-queue-v1/max` on gad lowers the number for every
+    client that uses tickets (`0` lets the running jobs end and admits none). Then revert the commit.
 - **Watch agent.** `awai-repo-ci-watch.json` lists the repositories the watch
   serves. `node awai-repo-ci-watch.mts install` puts a merged awai-os commit's
   `osdk/` under `~/.local/share/awai-repo-ci-watch/releases/` on 21mbp (sha256
