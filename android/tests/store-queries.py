@@ -28,6 +28,9 @@ check('the apps named in Catalog.java are named', all(i in ids for i in ['networ
                                                                          'network.itonami.soudan', 'network.itonami.bengoshi']))
 release_packages = {'network.awai.drive', 'network.awai.murakumo', 'network.awai.murakumo.net',
                     'network.awai.yataverse', 'network.awai.kagitaba', 'network.awai.kekkai',
+                    'network.awai.bunsho', 'network.awai.chosei', 'network.awai.fairu', 'network.awai.kensaku',
+                    'network.awai.memo', 'network.awai.ongaku', 'network.awai.otegami', 'network.awai.renrakusaki',
+                    'network.awai.shashin', 'network.awai.yoro',
                     'network.itonami.browser', 'network.itonami.x402'}
 check('the added core app packages are visible with no static pins', release_packages <= set(ids),
       str(sorted(release_packages - set(ids))))

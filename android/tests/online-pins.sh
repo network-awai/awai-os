@@ -20,7 +20,7 @@ done
 if [ -n "$jar" ]; then
   cat_out="$out/catalog"
   mkdir -p "$cat_out"
-  javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$jar" -d "$cat_out" \
+  javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$jar" -sourcepath "$root/android/shared/src" -d "$cat_out" \
     "$src/Integrity.java" "$src/KeyList.java" "$src/StoreTrust.java" \
     "$src/OnlinePins.java" "$src/LatestPointer.java" "$src/Catalog.java" \
     "$root/android/tests/jvm-pins/CatalogOnlinePinsCheck.java"
