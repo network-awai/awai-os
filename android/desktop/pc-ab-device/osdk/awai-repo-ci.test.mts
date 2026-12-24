@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { buildRepoCiDockerArgs, buildRepoCiReceipt, DEBUG_KEYSTORE, debugKeyCommand, gadHelperCommand, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, mergeJobOutcomes, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, publicStageFetch, publicTarballUrl, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
+import { sharedConnection } from "./awai-pr-ci.mts";
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, DEBUG_KEYSTORE, debugKeyCommand, gadHelperCommand, groupCommand, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, mergeJobOutcomes, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicStageFetch, publicTarballUrl, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
 
 const good = {
   schema: "awai-repo-ci.v1",
@@ -36,6 +37,8 @@ test("repo CI spec validation is fail-closed", () => {
   assert.equal(bad((s) => s.jobs[0].steps.push({ id: "check", run: "x" })), false);
   assert.equal(bad((s) => (s.schema = "v0")), false);
   assert.equal(bad((s) => (s.jobs[0].memoryMiB = 3072)), true);
+  assert.equal(bad((s) => (s.jobs[0].steps[0].parallel = true)), true);
+  assert.equal(bad((s) => (s.jobs[0].steps[0].parallel = "yes")), false);
   for (const wrong of [512, 8192, 2048.5, "2048"]) assert.equal(bad((s) => (s.jobs[0].memoryMiB = wrong)), false);
 });
 
@@ -279,4 +282,47 @@ test("Android jobs sign with one debug key, so two builds of a commit are the sa
   assert.match(android.at(-1)!, /^mkdir -p "\$ANDROID_USER_HOME" && cp \/awai-debug.keystore .*\nbuild$/);
   assert.equal(args("awai-ci-node24:20261216").at(-1), "build");
   assert.ok(debugKeyCommand("i").startsWith(`test -s '${DEBUG_KEYSTORE}' || `));
+});
+
+test("marked neighbours run together, at most three at once; the rest keep their order and run alone", () => {
+  const p = (id: string, parallel?: boolean) => ({ id, parallel });
+  assert.deepEqual(phaseGroups([p("a"), p("b", true), p("c", true), p("d"), p("e", true), p("f")]).map((g) => g.map((x) => x.id)), [["a"], ["b", "c"], ["d"], ["e"], ["f"]]);
+});
+
+test("a group runs every phase, reports each result, and shows the first failure in order", () => {
+  const dir = mkdtempSync(join(tmpdir(), "group-"));
+  try {
+    const step = (id: string, run: string) => ({ id, command: `echo s >> ${dir}/now; wc -l < ${dir}/now > /dev/null; ${run}` });
+    const count = (id: string) => step(id, `mkdir ${dir}/on.${id}; ls -d ${dir}/on.* | wc -l >> ${dir}/seen; sleep 0.4; rmdir ${dir}/on.${id}; exit 0`);
+    const run = (ps: Array<{ id: string; command: string }>) => {
+      const r = spawnSync("bash", ["-c", groupCommand(ps, dir)], { encoding: "utf8" });
+      return parseGroup(ps.map((x) => x.id), r.stdout);
+    };
+    const ok = run(["a", "b", "c", "d", "e", "f"].map(count));
+    assert.deepEqual(ok.results.map((r) => [r.id, r.exitCode]), ["a", "b", "c", "d", "e", "f"].map((id) => [id, 0]));
+    assert.ok(ok.results.every((r) => r.durationMs >= 300));
+    const most = Math.max(...readFileSync(join(dir, "seen"), "utf8").trim().split("\n").map(Number));
+    assert.ok(most > 1 && most <= 3, `at once: ${most}`);
+    const bad = run([step("x", "echo fine"), step("y", "sleep 0.3; echo awai-phase x 0 1; echo why-y; exit 7"), step("z", "echo why-z; exit 1")]);
+    assert.deepEqual(bad.results.map((r) => r.exitCode), [0, 7, 1], "a failure does not stop or hide the others");
+    assert.match(bad.tail, /why-y/);
+    assert.doesNotMatch(bad.tail, /why-z/);
+    assert.deepEqual(parseGroup(["a", "b"], "awai-phase a 0 5\n").results[1], { id: "b", exitCode: -1, durationMs: 0 }, "no line, no pass");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("one connection per process, only in a folder nobody else can write", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ssh-"));
+  try {
+    assert.ok(sharedConnection(join(dir, "own")).some((a) => a === `ControlPath=${dir}/own/${process.pid}`));
+    mkdirSync(join(dir, "open"));
+    chmodSync(join(dir, "open"), 0o777);
+    assert.deepEqual(sharedConnection(join(dir, "open")), []);
+    symlinkSync(join(dir, "own"), join(dir, "link"));
+    assert.deepEqual(sharedConnection(join(dir, "link")), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

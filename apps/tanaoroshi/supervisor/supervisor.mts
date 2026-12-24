@@ -853,8 +853,8 @@ const gib = (b: number) => Math.round((b / 1024 ** 3) * 10) / 10;
 /** POSIX sh run on the host before one removal, closed on anything it cannot see: the folder exists and is a real folder,
  *  nothing in it was touched within the idle window, no filesystem is mounted on or under it (rm would reach into it), no file
  *  of 1 MiB or more has another hard link (its bytes stay with the other name; gad AOSP out/, 2026-12-16), and no process has
- *  a file or working directory in it. Without a readable mount table or lsof nothing is called unused. It prints the volume's
- *  free KiB before and after, and the KiB in smaller hard-linked files that the removal does not free. */
+ *  a file or working directory in it, under this name or under a bind mount of it. Without a readable mount table or lsof nothing is called unused. It prints the volume's
+ *  free KiB before and after (for a folder in an image file: of the volume that holds the image), and the KiB in smaller hard-linked files that the removal does not free. */
 export const REMOVE_CHECK = (idleHours: number) => `p="$1"; [ -d "$p" ] && [ ! -L "$p" ] || { echo gone; exit 3; }
 if [ -n "$(find "$p" -maxdepth 2 -mmin -${idleHours * 60} -print -quit 2>/dev/null)" ]; then echo recent; exit 4; fi
 mounts=$(mount 2>/dev/null); [ -n "$mounts" ] || { echo "mounts unknown"; exit 7; }
@@ -863,10 +863,20 @@ if [ -n "$(find "$p" -xdev -type f -links +1 -size +1M -print -quit 2>/dev/null)
 command -v lsof >/dev/null || { echo "open files unknown"; exit 5; }
 open=$(lsof -nP 2>/dev/null); [ -n "$open" ] || { echo "open files unknown"; exit 5; }
 if printf '%s\\n' "$open" | awk -v p="$p" 'index($0, p) {f=1} END {exit !f}'; then echo open; exit 5; fi
+# The same folder may be bind-mounted under another name, and a process may hold it open there (Linux).
+trim=''; if [ -r /proc/self/mountinfo ]; then
+  aliases=$(awk -v p="$p" '{split($0, h, " - "); split(h[2], t, " "); d[NR]=$3; r[NR]=$4; m[NR]=$5; n=NR; q=($5=="/" ? "" : $5); if (index(p"/", q"/")==1 && length($5)>=best) {best=length($5); w=NR}}
+    END {q=(m[w]=="/" ? "" : m[w]); s=(r[w]=="/" ? "" : r[w]) substr(p, length(q)+1); for (i=1; i<=n; i++) if (i!=w && d[i]==d[w]) {x=(r[i]=="/" ? "" : r[i]);
+      if (r[i]==s || index(r[i], s"/")==1) print m[i]; else if (index(s, x"/")==1) print (m[i]=="/" ? "" : m[i]) substr(s, length(x)+1)}}' /proc/self/mountinfo)
+  if [ -n "$aliases" ] && printf '%s\\n' "$aliases" | { r=1; while IFS= read -r a; do printf '%s\\n' "$open" | awk -v p="$a" 'index($0, p) {f=1} END {exit !f}' && r=0; done; exit $r; }; then echo "open under another mount"; exit 5; fi
+  # In an image file (loop device) the host gains space only when the filesystem gives the freed blocks back.
+  src=$(df -P "$p" 2>/dev/null | awk 'NR==2 {print $1}'); case "$src" in /dev/loop*) trim=$(df -P "$p" | awk 'NR==2 {print $6}'); back=$(losetup -nO BACK-FILE "$src" 2>/dev/null);; esac
+fi
 linked=$(find "$p" -xdev -type f -links +1 -exec du -k {} + 2>/dev/null | awk '{s+=$1} END {print s+0}')
 avail() { df -Pk "$1" 2>/dev/null | awk 'NR==2 {print $4}'; }
-up=$(dirname "$p"); before=$(avail "$up")
+up=$(dirname "$p"); [ -n "$trim" ] && [ -f "$back" ] && up=$(dirname "$back"); before=$(avail "$up")
 rm -rf -- "$p" || { echo "remove failed"; exit 8; }
+[ -z "$trim" ] || { sync -f "$trim"; fstrim "$trim"; } >/dev/null 2>&1
 echo "removed $before $(avail "$up") $linked"`;
 /** What one REMOVE_CHECK printed: removed or the reason it kept the folder, and on removal the bytes df saw the volume gain. */
 export function removeOutcome(out: string): { removed: boolean; check: string; freedBytes: number | null; linkedBytes: number | null } {
