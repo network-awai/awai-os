@@ -1,3 +1,5 @@
+import {msg} from "./messages.ts";
+import {command,sourceAppName,thisApp,toCommand} from "./commands.ts";
 import {
   appTarget,selectedApp,recentMotion,appsFor,currentSource,launcherRpc,proposeLaunch,proposePageNote,proposeScroll,proposeWorkflowSequence,
   sourceApp,toolName,verifiedForeground,workflowStatus,type App,type Session,type Workflow
@@ -54,9 +56,9 @@ function offerLaunch(s:Session,flow:Workflow,apps:App[],source?:ReturnType<typeo
 // The user fixes one provider, an optional exact page and the movement goal.
 // The model receives only the masked command and no provider data.
 export function prepareWorkflow(s:Session,input:string,apps:App[],tools:AppSupport) {
-  const text=input.trim();
+  const text=toCommand(input).trim();
   if(!/(開いて|起動して)/.test(text) || !text.includes("スクロール")) return;
-  const invalid={error:"アプリを一つ指定し、上下の方向と回数（2〜5回）、または先頭・末尾を指定できます。例「元のアプリを開いて下にスクロールして」"};
+  const invalid={error:msg("flow.invalid",{example:command("command.openDown",{app:sourceAppName()})})};
   if(text.length>300 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text)) return invalid;
   const match=/^(.+?)(?:\s*の(?:第)?([0-9０-９]{1,2})ページ(?:目)?をメモにして[、,，]?\s*(?:元の|その)?アプリ)?\s*を(?:開いて|起動して)[、,，]?\s*(?:画面を|一覧を)?(?:(下|上)(?:に|へ)(?:([2-5２-５])回)?|(先頭|末尾|最後)まで)スクロールして(?:ください)?[。！!]?$/u.exec(text);
   if(!match) return invalid;
@@ -69,18 +71,18 @@ export function prepareWorkflow(s:Session,input:string,apps:App[],tools:AppSuppo
   const tab=contextual ? appTarget(s) : undefined;
   const provider=contextual ? selectedApp(s,apps) : relative ? source?.app : named.length===1 ? named[0] : undefined;
   if(contextual && (!tab || !provider || named.length))
-    return {error:"対象を特定できません。操作するアプリのタブを選び直してください。"};
+    return {error:msg("flow.noTarget")};
   if(provider && tools.screen.has(provider.appId) && !tools.screenLaunch?.has(provider.appId))
-    return {error:"このアプリは起動後の表示を確認できません。Home とアプリを並べてから、スクロールだけを依頼してください。"};
+    return {error:msg("flow.noReceipt")};
   if(!provider || (relative && (page || named.length)) || !eligible(provider,apps,tools,!!page || relative))
-    return {error:"対象のアプリと、資料の読み取り・画面操作への対応を確認してください。"};
-  if(!idle(s)) return {error:"進行中の操作を完了するか、取り消してから依頼してください。"};
+    return {error:msg("flow.noSupport")};
+  if(!idle(s)) return {error:msg("flow.busy")};
   const app={appId:provider.appId,label:provider.label};
   const edge=match[5] ? (match[5]==="先頭"?"start":"end") : undefined;
   const count=match[4] ? Number(match[4].normalize("NFKC")) : undefined;
   const goal=count??edge;
   if(goal!==undefined && !eligible(app,apps,tools,!!page || relative,goal))
-    return {error:"このアプリでは指定した連続スクロールに対応していないため、起動も行いません。"};
+    return {error:msg("flow.noSequence")};
   const direction=match[3]==="下" || edge==="end"?"down":"up";
   const action=edge ? edge.toUpperCase() : direction.toUpperCase()+(count?" "+count:"");
   const expected=(page ? "NOTE "+page+" " : "")+"OPEN "+action;
@@ -101,7 +103,7 @@ export function prepareWorkflow(s:Session,input:string,apps:App[],tools:AppSuppo
        !plan || plan!==s.steps.at(-1) || plan.stepId!==stepId || plan.sessionId!==s.sessionId ||
        plan.operation!=="plan" || plan.state!=="done" || plan.inference?.outcome!=="generated" ||
        plan.inference.tokens<1 || answer.trim()!==expected) {
-      s.turns.push({by:"assistant",text:"対象または手順が依頼と一致しないため、操作は始めていません。"});
+      s.turns.push({by:"assistant",text:msg("flow.mismatch")});
       return false;
     }
     const flow:Workflow={...app,planId:stepId,page,direction,selected,goal};
@@ -123,14 +125,23 @@ export function appMovementExample(s:Session,apps:App[],tools:AppSupport) {
   if(!target) return;
   const prior=recentMotion(s,apps);
   if(prior && tools.screen.has(target.appId) && tools.edge?.has(target.appId)){
-    const movement=prior.move.sequence?.direction==="down"?"先頭まで":"末尾まで";
-    return {input:"今度は"+movement,movement,priorStepId:prior.stepId};
+    const top=prior.move.sequence?.direction==="down";
+    return {input:command(top?"command.thenStart":"command.thenEnd"),
+      movement:msg(top?"movement.start":"movement.end"),priorStepId:prior.stepId};
   }
-  const movement=tools.edge?.has(target.appId) ? "末尾まで" :
-    tools.sequence?.has(target.appId) ? "下に3回" : "下に";
-  const input="このアプリを開いて"+movement+"スクロールして";
+  const [request,movement]=tools.edge?.has(target.appId) ? ["command.openEnd","movement.end"] as const :
+    tools.sequence?.has(target.appId) ? ["command.openDownTimes","movement.downTimes"] as const :
+    ["command.openDown","movement.down"] as const;
+  const input=command(request,{app:thisApp(),count:3});
   const route=prepareWorkflow(s,input,apps,tools);
-  if(route && "prompt" in route) return {input,movement};
+  if(route && "prompt" in route) return {input,movement:msg(movement,{count:3})};
+}
+// One whole sentence per example, for the button that inserts it.
+export function exampleLabel(example:NonNullable<ReturnType<typeof appMovementExample>>,app:string) {
+  const {movement}=example,then="priorStepId" in example;
+  return msg(movement===msg("movement.start") ? "composer.exampleThenStart" :
+    movement===msg("movement.end") ? then?"composer.exampleThenEnd":"composer.exampleOpenEnd" :
+    movement===msg("movement.down") ? "composer.exampleOpenDown" : "composer.exampleOpenTimes",{app,count:3});
 }
 
 // Only a verified completion callback can prepare the next review. This
@@ -141,7 +152,7 @@ export function continueWorkflow(s:Session,active:Session,id:string,apps:App[],t
   if(!row || !flow || flow.stopped || flow.scrollId || id!==(flow.launchId??flow.noteId)) return false;
   const stop=()=>{
     flow.stopped=true;
-    s.turns.push({by:"assistant",text:"次の操作に必要な結果か対象を確認できなかったため、ここで止めました。"});
+    s.turns.push({by:"assistant",text:msg("flow.stopped")});
     return false;
   };
   if(s!==active || !idle(s) || !eligible(flow,apps,tools,!!(flow.page || row.sourceRef),flow.goal)) return stop();
@@ -170,7 +181,7 @@ export function continueWorkflow(s:Session,active:Session,id:string,apps:App[],t
   next.sourceRef=row.sourceRef;
   next.toolLabel=flow.label;
   next.inferenceStepId=flow.planId;
-  s.turns.push({by:"assistant",text:flow.label+" を"+(flow.direction==="down"?"下":"上")+"にスクロールできます。"});
+  s.turns.push({by:"assistant",text:msg(flow.direction==="down"?"flow.canDown":"flow.canUp",{app:flow.label})});
   return true;
 }
 
@@ -179,7 +190,7 @@ export function interruptWorkflows(s:Session){
     const flow=r.workflow;
     if(!flow || flow.stopped || !["review","running"].includes(workflowStatus(s,flow).state)) continue;
     flow.stopped=true;
-    s.turns.push({by:"assistant",text:"会話かタブが変わったため、後続の操作を取りやめました。"});
+    s.turns.push({by:"assistant",text:msg("flow.interrupted")});
     for(const step of s.steps) if(step.workflow===flow && step.state==="pending") step.state="expired";
   }
 }

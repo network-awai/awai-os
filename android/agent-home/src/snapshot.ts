@@ -2,7 +2,7 @@ import {memoSource,revision} from "./revisions.ts";
 import {changeSource} from "./changes.ts";
 import {siteFor,linkTarget} from "./web.ts";
 import {savedVisits,restoreVisits} from "./web-history.ts";
-import { turnResource, create, type Session, type Asset, type Turn } from "./session.ts";
+import { turnResource, create, keepTitle, type Session, type Asset, type Turn } from "./session.ts";
 
 // This module only accepts the native vault's authenticated output. It never takes
 // imported file content. References are rebound. No request, capability or grant survives.
@@ -26,6 +26,7 @@ export function restore(raw: string | null, id: string): Session | null {
         || !Array.isArray(data.turns)) return null;
     const s = create(id);
     s.title = data.title;
+    keepTitle(s);
     s.watching = false;
     for (const a of data.assets as (Omit<Asset,"origin"> & {origin?:{index:number;page?:number}})[]) {
       const changeNote = a.kind === "file" && (a.source === changeSource || a.source === "awai://home/agenda-draft");

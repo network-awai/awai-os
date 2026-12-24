@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
+import { tables } from "../src/messages.ts";
 
 const src = fs.readFileSync(new URL("../src/AgentHome.tsx", import.meta.url), "utf8");
 const entry = fs.readFileSync(new URL("../src/entry.tsx", import.meta.url), "utf8");
@@ -14,7 +15,8 @@ const loading = src.slice(src.indexOf("function HomeLoading("), src.indexOf("fun
 
 test("AWAI-4534: the phone overlay stays out of the way of the sequence stop control",()=>{
   assert.match(session,/!running && \(log \|\| \(asset && !folded && !reviewing\)\) && \(\s*<article>/);
-  assert.match(session,/ref=\{stopButton\}[\s\S]*?>停止<\/button>/);
+  assert.match(session,/ref=\{stopButton\}[\s\S]*?>\{msg\("composer\.stop"\)\}<\/button>/);
+  assert.equal(tables.ja["composer.stop"],"停止");
   const helper=session.slice(session.indexOf("{example && tab && app &&"),session.indexOf("{folded && source && !citation"));
   assert.match(helper,/<button type="button"/);
   assert.match(helper,/setDraft\(s\.draft\)/);

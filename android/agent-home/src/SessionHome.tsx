@@ -1,3 +1,5 @@
+import {labels,msg,number,setLocale} from "./messages.ts";
+import {command} from "./commands.ts";
 import {isCurrentLink} from "./web-history.ts";
 import {stopReachable} from "./stop-control.ts";
 import {firstDifference,revision,resourceTitle} from "./revisions.ts";
@@ -25,16 +27,16 @@ import {locked,type Landing} from "./lookup.ts";
 import {editQuestion,questionEdit,trackQuestion} from "./question-edit.ts";
 import {forkAt,forkLanding,forkRow,forkTargets} from "./fork.ts";
 import {HomeSessionFork} from "./ontology.ts";
-import {appMovementExample,continueWorkflow,interruptWorkflows} from "./workflow.ts";
+import {appMovementExample,exampleLabel,continueWorkflow,interruptWorkflows} from "./workflow.ts";
 import {draftReview,needsModelHelp,submitRoute} from "./draft-review.ts";
 import {currentCursor,transcriptCursor,transcriptPage,type TranscriptCursor} from "./transcript.ts";
 import {acknowledgeReply,noticeReply,replyDestination,replyPosition,type ReplyAddress} from "./reply-position.ts";
 import {actionReviewText,observeChoice,type ReviewSummary} from "./reviews.ts";
 import {HomeScreenMovement,HomeScreenSequence} from "./ontology.ts";
-import {motionOrigin} from "./session.ts";
+import {motionOrigin,sessionTitle} from "./session.ts";
 import {HomeReviewSummary} from "./ontology.ts";
 import {storeReview,storeReviewPending,workflowStatus,type Workflow} from "./session.ts";
-import {prepareSourceAction,sourceScrollExample} from "./source-app.ts";
+import {prepareSourceAction,sourceExample} from "./source-app.ts";
 import {sourceApp,currentSource,returnToSource,appTarget,selectedApp} from "./session.ts";
 import {HomeAppTarget} from "./ontology.ts";
 import {prepareReadPlan} from "./manimani.ts";
@@ -116,61 +118,63 @@ function SourceChange({session,index,busy,onOpen}:{
   return <details className="ms-evidence ms-changes" onToggle={e=>{
     if (e.currentTarget.open) e.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"});
   }}>
-    <summary>前のメモと比較{d.page ? " · "+d.page+"ページ" : ""}</summary>
-    {d.partial && <small>表示できた範囲だけを比較しました。</small>}
-    {d.bodyChanged && excerpt.clipped && <small>最初の変更箇所の前後を抜粋しました。</small>}
+    <summary>{d.page ? msg("compare.titlePage",{page:d.page}) : msg("compare.title")}</summary>
+    {d.partial && <small>{msg("compare.partial")}</small>}
+    {d.bodyChanged && excerpt.clipped && <small>{msg("compare.clipped")}</small>}
     <div className="ms-excerpts">
-      {([["前のメモ",d.before.title,excerpt.before],["今回のページ",d.after.title,excerpt.after]] as const)
+      {([[msg("compare.before"),d.before.title,excerpt.before],[msg("compare.after"),d.after.title,excerpt.after]] as const)
         .map(([label,title,text],i)=><section key={label}>
           <b>{label}</b>
           {d.titleChanged && <small>{title}</small>}
-          {d.bodyChanged && <pre>{text || "（本文なし）"}</pre>}
+          {d.bodyChanged && <pre>{text || msg("compare.empty")}</pre>}
           <button type="button" disabled={busy} className="ms-ref" onClick={()=>{
             if (busy || book.items[0]!==session || !revision(session,t)) return;
             if (i===0) session.selected=d.fileId;
             else if (!openTurnResource(session,book.items[0],index)) return;
             onOpen();
-          }}>{i===0?"メモを開く":"ページを開く"}</button>
+          }}>{msg(i===0?"compare.openNote":"compare.openPage")}</button>
         </section>)}
     </div>
   </details>;
 }
 function PlanProgress({session,flow}:{session:Session;flow:Workflow}){
   const {completed,total,state}=workflowStatus(session,flow);
-  const movement=flow.goal==="start"?"先頭まで":flow.goal==="end"?"末尾まで":
-    (flow.direction==="down"?"下へ":"上へ")+(flow.goal?flow.goal+"回":"");
-  const stages=[...(flow.page?[flow.page+"ページ目をメモ"]:[]),"起動",movement+"スクロール"];
+  const down=flow.direction==="down";
+  const scroll=flow.goal==="start"?msg("plan.toStart"):flow.goal==="end"?msg("plan.toEnd"):
+    flow.goal?msg(down?"plan.downTimes":"plan.upTimes",{count:flow.goal}):msg(down?"plan.down":"plan.up");
+  const stages=[...(flow.page?[msg("plan.note",{page:flow.page})]:[]),msg("plan.launch"),scroll];
   return <div className="ms-plan" role="status">
-    <strong>{flow.label} · {state==="done"?"完了":state==="stopped"?"中止":state==="running"?"実行中":"確認待ち"}</strong>
+    <strong>{flow.label} · {msg(state==="done"?"plan.done":state==="stopped"?"plan.stopped":state==="running"?"plan.running":"plan.review")}</strong>
     <ol>{stages.map((stage,index)=><li key={stage} data-complete={index<completed}
       aria-current={index===completed && state!=="stopped"?"step":undefined}>
       {index<completed?"✓ ":index+1+". "}{stage}</li>)}</ol>
-    <label>結果を確認済み {completed} / {total}<progress value={completed} max={total}/></label>
+    <label>{msg("plan.progress",{done:completed,total})}<progress value={completed} max={total}/></label>
   </div>;
 }
 
 function ReviewHistory({sessionId}:{sessionId:string}){
   const query=useOsdkObjects(HomeReviewSummary,{pageSize:1024});
   const r=query.data?.find(item=>item.sessionId===sessionId) as unknown as ReviewSummary|undefined;
-  if(query.error) return <small>確認の記録を取得できません。</small>;
+  if(query.error) return <small>{msg("review.failed")}</small>;
   if(!r) return null;
   const decisions=r.homeApproved+r.homeDeclined+r.generationApproved+r.generationDeclined+r.actionApproved+r.actionDeclined;
   const unknown=r.homeUnknown+r.generationUnknown;
   if(!decisions && !unknown && !r.delegated) return null;
   const pair=(yes:number,no:number,missing=0)=>[
-    ...(yes?["許可 "+yes]:[]),...(no?["中止 "+no]:[]),...(missing?["不明 "+missing]:[])
-  ].join(" · ") || "記録なし";
+    ...(yes?[msg("review.allowed",{count:yes})]:[]),...(no?[msg("review.declined",{count:no})]:[]),
+    ...(missing?[msg("review.missing",{count:missing})]:[])
+  ].join(" · ") || msg("review.none");
   return <details className="ms-route">
-    <summary>{!decisions && unknown ? "確認への回答は不明です" :
-      "確認への回答 "+decisions+"件"+(unknown>0?" · 一部不明":"")}</summary>
+    <summary>{!decisions && unknown ? msg("review.unknown") :
+      msg(unknown>0?"review.countPartial":"review.count",{count:decisions})}</summary>
     <dl>
-      <dt>営への引き渡し</dt><dd>{pair(r.homeApproved,r.homeDeclined,r.homeUnknown)}</dd>
-      <dt>端末内の生成</dt><dd>{pair(r.generationApproved,r.generationDeclined,r.generationUnknown)}</dd>
-      <dt>アプリ操作</dt><dd>{pair(r.actionApproved,r.actionDeclined)}</dd>
-      <dt>委任で引き渡し</dt><dd>{r.delegated}件</dd>
+      <dt>{msg("review.handoff")}</dt><dd>{pair(r.homeApproved,r.homeDeclined,r.homeUnknown)}</dd>
+      <dt>{msg("review.generation")}</dt><dd>{pair(r.generationApproved,r.generationDeclined,r.generationUnknown)}</dd>
+      <dt>{msg("review.actions")}</dt><dd>{pair(r.actionApproved,r.actionDeclined)}</dd>
+      <dt>{msg("review.delegated")}</dt><dd>{msg("count.items",{count:r.delegated})}</dd>
     </dl>
-    <p>この会話で記録できた回答です。委任での引き渡し、設定変更、Web の送信、ファイル選択は回答数に含みません。</p>
-    {unknown>0 && <p>確認結果が届かなかった項目は不明です。生成や操作の成否は下の履歴で確認できます。</p>}
+    <p>{msg("review.note")}</p>
+    {unknown>0 && <p>{msg("review.unknownNote")}</p>}
   </details>;
 }
 
@@ -184,37 +188,39 @@ function Journal({session:s,disabled,onReturn}:{session:Session;disabled:boolean
     <div className="ms-record" key={r.stepId}>
       {ops[r.operation]}
       {sequences.some(m=>m.sessionId===s.sessionId && m.stepId===r.stepId && m.priorStepId) &&
-        <small>{r.toolLabel} · 直前の移動と同じアプリ</small>}
+        <small>{msg("journal.sameApp",{app:r.toolLabel??""})}</small>}
       {r.workflow && (r.workflow.noteId??r.workflow.launchId)===r.stepId &&
         plans.some(p=>p.sessionId===s.sessionId && p.planId===r.workflow?.planId) &&
         <PlanProgress session={s} flow={r.workflow}/>}
       {r.sourceRef && linked.has(r.stepId) && (
         <button type="button" disabled={disabled} onClick={()=>onReturn(r.stepId)}>
-          {r.sourceRef.page}ページ目の{r.sourceRef.resourceId===r.sourceRef.browserId?"資料":"メモ"}に戻る
+          {msg(r.sourceRef.resourceId===r.sourceRef.browserId?"journal.toPage":"journal.toNote",{page:r.sourceRef.page})}
         </button>
       )}
-      {s.citations.filter(c=>c.stepId===r.stepId).map(c=><small key={c.stepId+c.slot}>{c.slot}　{({question:"前の質問",answer:"前の回答",anchor:"話題の起点",latest:"直前のやりとり",none:""})[c.exchangeRole] || ({recent:"直近の会話",turn:"メッセージ",file:"ファイル",browser:"ページ",exchange:"やりとり"})[c.kind]} · {c.excerpt==="true"?"一部":"全文"}</small>)}
-      {r.sequence && <small>{r.sequence.edge ? (r.sequence.edge==="start"?"先頭":"末尾")+"へ · "+r.sequence.confirmed+" 回" :
-        (r.sequence.direction==="down"?"下":"上")+"へ · "+r.sequence.confirmed+" / "+r.sequence.requested+" 回"}
-        {r.sequence.confirmed>0 && " · "+r.sequence.startPx+" → "+r.sequence.lastPx+" px"}</small>}
+      {s.citations.filter(c=>c.stepId===r.stepId).map(c=><small key={c.stepId+c.slot}>{c.slot}{msg("gap")}{c.exchangeRole==="none" ? citedKinds[c.kind] : citedRoles[c.exchangeRole]} · {msg(c.excerpt==="true"?"part.some":"part.full")}</small>)}
+      {r.sequence && <small>{r.sequence.edge ? msg(r.sequence.edge==="start"?"journal.toStart":"journal.toEnd",{count:r.sequence.confirmed}) :
+        msg(r.sequence.direction==="down"?"journal.down":"journal.up",{done:r.sequence.confirmed,total:r.sequence.requested!})}
+        {r.sequence.confirmed>0 && " · "+msg("scroll.range",{from:r.sequence.startPx!,to:r.sequence.lastPx!})}</small>}
       {r.sequence && r.sequence.confirmed>0 && <details>
-        <summary>移動ごとの位置</summary>
+        <summary>{msg("journal.positions")}</summary>
         <ol>{movements.filter(m=>m.sessionId===s.sessionId && m.stepId===r.stepId)
           .sort((a,b)=>Number(a.ordinal)-Number(b.ordinal))
-          .map(m=><li key={String(m.movementId)}>{String(m.beforePx)} → {String(m.afterPx)} px</li>)}</ol>
+          .map(m=><li key={String(m.movementId)}>{msg("scroll.range",{from:Number(m.beforePx),to:Number(m.afterPx)})}</li>)}</ol>
       </details>}
-      {r.retainedTopic && <small>話題を保持 · 操作の依頼には会話を添付していません</small>}
+      {r.retainedTopic && <small>{msg("journal.topicKept")}</small>}
       {actionReviewText(s,r) && <small>{actionReviewText(s,r)}</small>}
-      {r.handoff && <small>{r.handoff==="delegated"?"定型依頼の委任で営に渡しました":"Home で確認後、営に渡しました"}</small>}
+      {r.handoff && <small>{msg(r.handoff==="delegated"?"journal.delegated":"journal.reviewed")}</small>}
       {r.inference && <small>{describeResult(r.inference)}</small>}
       <small>
-        {r.operation === "observe" ? "端末内" : r.target} · {states[r.state]}
+        {r.operation === "observe" ? msg("nav.onDevice") : r.target} · {states[r.state]}
       </small>
     </div>
   ));
 }
 
-const branchName=(id:string)=>"分岐 "+id.replace(/^home-/,"");
+const branchName=(id:string)=>msg("branch.name",{id:id.replace(/^home-/,"")});
+const citedRoles=labels({question:"journal.question",answer:"journal.answer",anchor:"journal.anchor",latest:"journal.exchangeLatest"});
+const citedKinds=labels({recent:"journal.recent",turn:"journal.turn",file:"kind.file",browser:"kind.page",exchange:"journal.exchange"});
 function History({ onSelect, selected, openReply, blocked }: {
   onSelect: (id: string) => void; selected:string; openReply:(address:ReplyAddress)=>void; blocked:boolean
 }) {
@@ -233,11 +239,12 @@ function History({ onSelect, selected, openReply, blocked }: {
             disabled={!!reply && blocked} onClick={() => reply?openReply(reply):onSelect(s.sessionId)}>
             <span>{s.title}</span>
             <small>
-              {reply && <strong>新着 {count} 件 · 回答へ　</strong>}
-              {s.pausedQuestion && <strong>質問の下書き　</strong>}
-              {branch && branchName(s.sessionId)+" · 発言 "+branch.answerOrdinal+" から · "}
-              {s.state === "needs-you" ? "確認待ち" : s.savedId ? "保存あり" : "Manimani"} ·{" "}
-              発言 {s.messageCount} 件 · タブ {files.filter((f) => f.sessionId === s.sessionId).length} 件
+              {reply && <strong>{msg("history.replies",{count})}{msg("gap")}</strong>}
+              {s.pausedQuestion && <strong>{msg("history.draft")}{msg("gap")}</strong>}
+              {branch && msg("history.branch",{branch:branchName(s.sessionId),ordinal:Number(branch.answerOrdinal)})+" · "}
+              {s.state === "needs-you" ? msg("history.waiting") : s.savedId ? msg("history.saved") : "Manimani"} ·{" "}
+              {msg("history.messages",{count:Number(s.messageCount)})} · {msg("history.tabs",
+                {count:files.filter((f) => f.sessionId === s.sessionId).length})}
             </small>
           </button>
         );
@@ -250,60 +257,46 @@ function AvailableOperations({ sessionId }: { sessionId: string }) {
   const rows = row(query).filter((item) => item.sessionId === sessionId);
   return (
     <details className="ms-capabilities">
-      <summary>この会話でできること</summary>
-      {query.error && <p role="alert">接続状態を確認できません。</p>}
+      <summary>{msg("capability.title")}</summary>
+      {query.error && <p role="alert">{msg("capability.failed")}</p>}
       {rows.map((item) => (
         <div className="ms-record" key={item.capabilityId}>
           {item.title}
           <small>
             {item.provider} · {item.readiness === "local"
-              ? item.lifetime === "foreground" ? "Home の表示中" : "端末内"
+              ? msg(item.lifetime === "foreground" ? "capability.visible" : "nav.onDevice")
               : item.readiness === "request"
-              ? item.consent === "system-picker" ? "毎回ファイルを選択" : item.consent==="explicit-watch" ? "設定後、停止するまで" : "毎回確認"
-              : item.readiness === "paused" ? "停止中" : "未接続"}
+              ? msg(item.consent === "system-picker" ? "capability.pickFile" : item.consent==="explicit-watch" ? "capability.untilStopped" : "capability.eachTime")
+              : msg(item.readiness === "paused" ? "capability.paused" : "capability.offline")}
           </small>
         </div>
       ))}
     </details>
   );
 }
-const states: Record<string, string> = {
-  "read-requested": "ページの読み込みを依頼",
-  stopped: "停止", pending: "確認待ち", executing: "移動を確認中",
-  expired: "期限切れ",
-  superseded: "画面切替で見送り",
-  denied: "取りやめ",
-  failed: "失敗",
-  dispatched: "起動を依頼",
-  launching:"起動を確認中", awaiting:"前面表示を確認中", foreground:"前面表示を確認",
-  blocked:"起動不可", unconfirmed:"前面表示は未確認",
-  done: "完了",
-  unavailable: "利用不可",
-};
+const states: Record<string, string> = labels({
+  "read-requested":"state.readRequested", stopped:"state.stopped", pending:"state.pending", executing:"state.executing",
+  expired:"state.expired", superseded:"state.superseded", denied:"state.denied", failed:"state.failed",
+  dispatched:"state.dispatched", launching:"state.launching", awaiting:"state.awaiting", foreground:"state.foreground",
+  blocked:"state.blocked", unconfirmed:"state.unconfirmed", done:"state.done", unavailable:"state.unavailable",
+});
 function AppTabStatus({target}:{target:NonNullable<ReturnType<typeof appTarget>>}){
   const query=useOsdkObjects(HomeAppTarget,{pageSize:1024});
   const item=row(query).find(a=>a.resourceId===target.resourceId && a.sessionId===target.sessionId &&
     a.appId===target.appId && a.launchStepId===target.launchStepId && a.state===target.state);
-  return <p role="status">{query.error ? "起動記録を取得できません。" : !item ? "起動記録を確認中…" :
-    "直近の起動依頼 · "+(states[item.state]??"未確認")}</p>;
+  return <p role="status">{query.error ? msg("tab.statusFailed") : !item ? msg("tab.statusLoading") :
+    msg("tab.status",{state:states[item.state]??msg("state.unknown")})}</p>;
 }
 
-const ops: Record<string, string> = {
-  "page-note": "指定ページのメモ作成",
-  "page-request": "ページの読み込みを確認",
-  "read-pages": "アプリから読み込み",
-  web:"Web 文書の取得",
-  observe: "アプリと予定の確認",
-  open: "文書を開く",
-  save: "ファイルを書き出す",
-  turn: "営に質問", context:"引用して質問",
-  plan: "Manimani に操作を依頼",
-  browse: "ページを表示",
-  write: "メモ作成",
-  scroll_to_edge:"一覧の移動", scroll_sequence:"連続スクロール", launch: "アプリ起動", scroll_down: "下へスクロール", scroll_up: "上へスクロール",
-  close: "パネルを閉じる",
-};
+const ops: Record<string, string> = labels({
+  "page-note":"op.pageNote", "page-request":"op.pageRequest", "read-pages":"op.readPages", web:"op.web",
+  observe:"op.observe", open:"op.open", save:"op.save", turn:"op.turn", context:"op.context", plan:"op.plan",
+  browse:"op.browse", write:"op.write", scroll_to_edge:"op.scrollToEdge", scroll_sequence:"op.scrollSequence",
+  launch:"op.launch", scroll_down:"op.scrollDown", scroll_up:"op.scrollUp", close:"op.close",
+});
 export function SessionHome({ actions, snapshot }: { actions: HomeActions; snapshot: HostSnapshot }) {
+  // The device locale decides the language, as in Setup. Set it before any text of this render is built.
+  const language = setLocale(snapshot.locale);
   const query = useOsdkObjects(HomeApp,{pageSize:1024}),
     tools = useOsdkObjects(HomeAppTool,{pageSize:4096}),
     sites = row(useOsdkObjects(HomeWebSource)),
@@ -755,7 +748,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
             void openDocument(url,value.trim().startsWith("LINK "));
             return;
           }
-          s.turns.push({by:"assistant",text:"指定の文書やリンクを確認できません。Web の一覧から選んでください。"});
+          s.turns.push({by:"assistant",text:msg("guide.linkUnknown")});
         } else {
           const previous=s.turns.length;
           const route = applyPlan(s, book.items[0], selected, input, value, latestApps.current, screenApps, pageApps,
@@ -790,7 +783,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           documents: !!device, route, planner:planning, launcher: apps.length > 0, web: true, screen: screenApps.size > 0, pages: pageApps.size > 0, background: monitoring.available,
         },[],s.saved && monitoring.watch?[watchRow(s.saved,monitoring.watch)]:[]).fetch
       ),
-    [rev, device, route, planning, apps.length, screenApps.size, pageApps.size, monitoring.available, monitoring.watch]
+    [rev, language, device, route, planning, apps.length, screenApps.size, pageApps.size, monitoring.available, monitoring.watch]
   );
   const transcript = useRef<HTMLDivElement>(null),
     position = useRef<{session: Session; top: number; turns: number} | null>(null),
@@ -822,7 +815,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
          ((r.sequence?.edge || typeof r.workflow?.goal==="string") && !edgeApps.has(r.target)) ||
          ((r.sequence?.requested || typeof r.workflow?.goal==="number") && !sequenceApps.has(r.target))) {
         r.state="unavailable";
-        s.turns.push({by:"assistant",text:"元のアプリの対応状況が変わったため、操作を取りやめました。"});
+        s.turns.push({by:"assistant",text:msg("guide.supportChanged")});
         refresh();
       }
     }
@@ -1022,7 +1015,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   function send(text: string, app?: App, origin:"composer"|"shortcut"="shortcut") {
     if (!text.trim() || busy) return;
     if (!app && /^(アプリ画面|アプリの画面|ホームのアプリ)を(開いて|表示)/.test(text.trim())) {
-      s.turns.push({ by: "me", text }, { by: "assistant", text: "アプリ画面を表示しました。" });
+      s.turns.push({ by: "me", text }, { by: "assistant", text: msg("guide.appsShown") });
       if(origin==="composer"){s.draft="";setDraft("");}
       go("apps");
       refresh();
@@ -1033,7 +1026,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     else if (result === false)
       s.turns.push({
         by: "assistant",
-        text: "営の会話サービスに接続していません。端末内ではアプリの検索・起動、予定の確認、メモの作成ができます。",
+        text: msg("guide.offline"),
       });
     setDraft(s.draft);
     if (
@@ -1167,7 +1160,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const unread=book.items.reduce((count,item)=>count+replyPosition(item).unreadCount,0);
   return (
     <div className="ms" onTouchStart={(e) => (start.current = e.touches[0].clientX)} onTouchEnd={swipe}>
-      <span className="ah-sr" role="status">{unread>0?"履歴に新着の回答が "+unread+" 件あります":""}</span>
+      <span className="ah-sr" role="status">{unread>0?msg("nav.unread",{count:unread}):""}</span>
       <nav aria-label="Awai Home">
         <strong>営</strong>
         <button
@@ -1178,11 +1171,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           }}
         >
           <I k="chat" />
-          {pages.find((p) => p.pageId === "chat")?.title ?? "会話"}
+          {pages.find((p) => p.pageId === "chat")?.title ?? msg("nav.chat")}
         </button>
         <button aria-pressed={page === "apps"} onClick={() => go("apps")}>
           <I k="grid" />
-          アプリ
+          {msg("nav.apps")}
         </button>
         <button
           className="ms-mobile"
@@ -1192,10 +1185,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           }}
         >
           <I k="menu" />
-          履歴{(monitoring.updates || unread>0) && " · 新着"}
+          {msg(monitoring.updates || unread>0 ? "nav.historyNew" : "nav.history")}
         </button>
         <button className="ms-settings" onClick={actions.openSettings}>
-          設定
+          {msg("nav.settings")}
         </button>
       </nav>
       <aside className={menu ? "ms-open" : ""}>
@@ -1203,14 +1196,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         <button className="ms-bot" onClick={() => go("chat")}>
           <b>M</b>
           <span>
-            Manimani<small>{turnAvailable ? "営 · Manimani" : "営 · 端末内ガイド"}</small>
+            Manimani<small>{msg(turnAvailable ? "nav.connected" : "nav.guide")}</small>
           </span>
           <i data-reply={turnAvailable ? routeRow(s,route).lastReply : "offline"} />
         </button>
-        <h3>セッション</h3>
+        <h3>{msg("nav.sessions")}</h3>
         <button className="ms-new" onClick={() => select()}>
           <I k="plus" />
-          新しい会話
+          {msg("nav.new")}
         </button>
         <ConversationSearch key={s.sessionId+"-"+page+"-"+menu} items={book.items}
           disabled={busy || !!running || !!pending.length}
@@ -1240,7 +1233,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
               refresh();
             }}
           />{" "}
-          表示中の変更をまとめる
+          {msg("nav.watch")}
         </label>
         <SavedConversation status={monitoring} key={s.sessionId} session={s} busy={busy} changed={refresh}
           forget={id => {
@@ -1257,7 +1250,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
             select(restored.sessionId);
             return true;
           }} />
-        <small>保存していない会話は Home の終了時に消えます</small>
+        <small>{msg("nav.volatile")}</small>
       </aside>
       {page === "apps" ? (
         <div className="ms-apps">
@@ -1268,9 +1261,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         <main>
           <header>
             <strong>Manimani</strong>
-            <span>{turnAvailable ? "営" : "端末内"}</span>
+            <span>{msg(turnAvailable ? "brand.itonami" : "nav.onDevice")}</span>
             <div />
-            {provider && <button onClick={() => send("営を開いて", provider)}>営を開く</button>}
+            {provider && <button onClick={() => send(msg("request.openItonami"), provider)}>{msg("nav.openItonami")}</button>}
             <button
               onClick={() => {
                 selectionVersion.current++;
@@ -1280,36 +1273,36 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
               }}
             >
               <I k="log" />
-              操作履歴
+              {msg("nav.log")}
             </button>
           </header>
           <div className="ms-body">
             <section className="ms-thread">
               <div className="ms-scroll" ref={transcript} onScroll={event=>rememberScroll(event.currentTarget)}
-                role="log" aria-label="会話" aria-live={reading?"off":"polite"} aria-relevant="additions">
+                role="log" aria-label={msg("nav.chat")} aria-live={reading?"off":"polite"} aria-relevant="additions">
                 <div className="ms-inner">
                   <div className="ms-mark">
                     <I k="spark" />
                   </div>
-                  <h1>{match?.location.kind==="title" ? highlight(s.title) : s.turns.some((t) => t.by === "me") ? s.title : "今日は何をしましょう？"}</h1>
+                  <h1>{match?.location.kind==="title" ? highlight(sessionTitle(s)) : s.turns.some((t) => t.by === "me") ? sessionTitle(s) : msg("nav.question")}</h1>
                   {device && <OsdkProvider client={sessions}>
                     <InferenceStatus sessionId={s.sessionId} busy={busy} recheck={recheck} changePlanner={changePlanner}
                       store={actions.openStore} settings={actions.openSettings}
-                      model={model ? ()=>send("Murakumo を開いて",model) : undefined}/>
+                      model={model ? ()=>send(msg("request.openApp",{app:"Murakumo"}),model) : undefined}/>
                   </OsdkProvider>}
                   {query.error || tools.error ? (
                     <p role="alert">
-                      アプリを読み込めません。<button onClick={() => go("apps")}>アプリ一覧へ</button>
+                      {msg("thread.appsFailed")}<button onClick={() => go("apps")}>{msg("thread.toApps")}</button>
                     </p>
                   ) : !loaded ? (
-                    <p>端末を確認しています…</p>
+                    <p>{msg("thread.checking")}</p>
                   ) : null}
-                  {(history.older || history.newer) && <nav className="ms-reply-options" aria-label="会話の履歴">
+                  {(history.older || history.newer) && <nav className="ms-reply-options" aria-label={msg("thread.history")}>
                     {history.older && <button type="button" className="ms-ref" disabled={navigating}
-                      onClick={()=>jumpTo(history.start,"first")}>前の発言</button>}
+                      onClick={()=>jumpTo(history.start,"first")}>{msg("thread.earlier")}</button>}
                     {history.newer && <button type="button" className="ms-ref" disabled={navigating}
-                      onClick={()=>jumpTo(history.total,"last")}>最新の発言へ</button>}
-                    <small>全{history.total}件のうち {history.start+1}〜{history.end}件目</small>
+                      onClick={()=>jumpTo(history.total,"last")}>{msg("thread.latest")}</button>}
+                    <small>{msg("thread.range",{total:history.total,from:history.start+1,to:history.end})}</small>
                   </nav>}
                   {s.turns.slice(history.start,history.end).map((t, offset) => {
                     const i=history.start+offset;
@@ -1333,23 +1326,23 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                                 setCorrection(undefined);
                                 setDraft(s.draft);
                                 composer.current?.focus();
-                              }}>依頼文を編集</button>
-                            <small>{draft?"入力中の下書きがあります。":topic || attached.length || material
-                              ?"話題や引用を外すと編集できます。":"本文だけを入力欄に戻します。自動送信はしません。"}</small>
+                              }}>{msg("thread.edit")}</button>
+                            <small>{msg(draft?"thread.editDraft":topic || attached.length || material
+                              ?"thread.editTopic":"thread.editNote")}</small>
                           </div>
                         )}
                         {t.quotes && <details className="ms-evidence" onToggle={e=>{
                           const panel=e.currentTarget;
                           if (panel.open) panel.scrollIntoView({block:"nearest",inline:"nearest"});
                         }}>
-                          <summary>この回答に添えた資料 · {t.quotes.length} 件</summary>
+                          <summary>{msg("thread.evidence",{count:t.quotes.length})}</summary>
                           <Quotes items={t.quotes}/>
                         </details>}
                         {isExchange(s,i) && (
                           <div className="ms-reply-options">
                             {turnAvailable && <>
                             <button type="button" className="ms-ref" disabled={busy || citation}
-                              aria-label={"この話題を続ける · メッセージ "+i+" と "+(i+1)}
+                              aria-label={msg("thread.continueLabel",{from:i,to:i+1})}
                               onClick={()=>{
                                 if (busy || citation) return;
                                 const next=startTopic(book.items[0],s,i);
@@ -1357,9 +1350,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                                 setTopic(next);
                                 if(paused) refresh();
                                 composer.current?.focus();
-                              }}>この話題を続ける</button>
+                              }}>{msg("thread.continue")}</button>
                             <button type="button" className="ms-ref" disabled={busy || citation}
-                              aria-label={"一度だけ引用 · メッセージ "+i+" と "+(i+1)}
+                              aria-label={msg("thread.quoteOnceLabel",{from:i,to:i+1})}
                               onClick={()=>{
                                 if (busy || citation) return;
                                 const pair=selectExchange(book.items[0],s,i,attached);
@@ -1367,23 +1360,23 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                                 setAttached(pair);
                                 if(paused) refresh();
                                 composer.current?.focus();
-                              }}>一度だけ引用</button>
+                              }}>{msg("thread.quoteOnce")}</button>
                             </>}
                             <button type="button" className="ms-ref" disabled={branchBusy}
-                              aria-label={"ここまでを分岐 · 発言 "+(i+1)+" までの本文だけを新しい会話にコピー"}
-                              onClick={()=>branchHere(i,t)}>ここまでを分岐</button>
+                              aria-label={msg("thread.forkLabel",{ordinal:i+1})}
+                              onClick={()=>branchHere(i,t)}>{msg("thread.fork")}</button>
                             {branches.get(i+1)?.map(child=>(
                               <button type="button" key={child.sessionId} className="ms-ref"
                                 disabled={branchBusy || locked(child)}
-                                aria-label={branchName(child.sessionId)+" を開く · 発言 "+(i+1)}
-                                onClick={()=>showBranch(child)}>{branchName(child.sessionId)} を開く</button>
+                                aria-label={msg("thread.openBranchLabel",{branch:branchName(child.sessionId),ordinal:i+1})}
+                                onClick={()=>showBranch(child)}>{msg("thread.openBranch",{branch:branchName(child.sessionId)})}</button>
                             ))}
                           </div>
                         )}
                         {branch?.answerOrdinal===i+1 && <div className="ms-fork">
-                          <small>ここまでの発言だけを引き継ぎました。タブ、操作の許可、変更の通知は引き継ぎません。</small>
+                          <small>{msg("thread.forkNote")}</small>
                           <button type="button" className="ms-ref" disabled={branchBusy || !forkLanding(book.items,s,s)}
-                            onClick={()=>showBranch(s)}>元の回答に戻る</button>
+                            onClick={()=>showBranch(s)}>{msg("thread.forkBack")}</button>
                         </div>}
                         {a && (
                           <button
@@ -1402,13 +1395,13 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                         )}
                         {review?.status==="offered" && t.ref===review.sourceId && turnAvailable && (
                           <div>
-                            <small>30分刻みで90分後まで。予定名は渡さず、開始時刻の重なりだけを端末内で調べます。</small>
+                            <small>{msg("thread.rescheduleNote")}</small>
                             <button type="button" className="ms-ref ms-propose-time" disabled={busy || !ready || !s.watching}
                               onClick={()=>{
                                 if (busy || !device || !ready || !turnAvailable) return;
                                 const prompt=startReview(s,book.items[0],review,liveSchedule.current);
                                 if (prompt) native("plan",prompt,{review});
-                              }}>別の開始時刻を提案してメモにする</button>
+                              }}>{msg("thread.reschedule")}</button>
                           </div>
                         )}
                       </div>
@@ -1416,23 +1409,23 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   })}
                   {history.newer && <div className="ms-reply-options">
                     <button type="button" className="ms-ref" disabled={navigating}
-                      onClick={()=>jumpTo(history.end+1,"first")}>次の発言</button>
+                      onClick={()=>jumpTo(history.end+1,"first")}>{msg("thread.next")}</button>
                     <button type="button" className="ms-ref" disabled={navigating}
-                      onClick={()=>jumpTo(history.total,"last")}>最新の発言へ</button>
+                      onClick={()=>jumpTo(history.total,"last")}>{msg("thread.latest")}</button>
                   </div>}
                   {!s.turns.some((t) => t.by === "me") && loaded && (
                     <div className="ms-chips">
-                      <button onClick={() => send("アプリ一覧をブラウザで開いて")}>
+                      <button onClick={() => send(msg("request.browseApps"))}>
                         <I k="web" />
-                        アプリを調べる
+                        {msg("thread.browseApps")}
                       </button>
-                      <button onClick={() => send("アプリ一覧をメモにまとめて")}>
+                      <button onClick={() => send(msg("request.saveApps"))}>
                         <I k="file" />
-                        一覧をメモに
+                        {msg("thread.saveApps")}
                       </button>
-                      <button onClick={() => send("予定を確認して")}>
+                      <button onClick={() => send(msg("request.checkAgenda"))}>
                         <I k="log" />
-                        予定を確認
+                        {msg("thread.agenda")}
                       </button>
                     </div>
                   )}
@@ -1443,8 +1436,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     refresh();
                   }} />
                   {!s.turns.some(t=>t.by==="me") && <details className="ms-sites">
-                    <summary>Web で公開文書を読む</summary>
-                    <small>取得のたびに送信先を確認します。文章と同じサイト内のリンクを表示します。</small>
+                    <summary>{msg("thread.web")}</summary>
+                    <small>{msg("thread.webNote")}</small>
                     {sites.map(site=><button key={site.service} disabled={busy}
                       onClick={()=>void openDocument(site.origin+site.prefix+site.start)}>
                       {site.label}<small>{site.origin}</small>
@@ -1452,10 +1445,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   </details>}
                   {blocked && !pending.length && pageApps.has(blocked.target) && (
                     <div className="ms-confirm">
-                      <strong>この会話でページを読みますか？</strong>
-                      <p>{blocked.target} · アプリを起動せずに、今回だけ読み込みます。</p>
+                      <strong>{msg("confirm.readTitle")}</strong>
+                      <p>{msg("confirm.readNote",{id:blocked.target})}</p>
                       <button type="button" className="ms-read-after-block" disabled={busy} onClickCapture={choice(blocked,true,true)}
-                        onClick={()=>readPages(blocked.stepId,blocked.target,"blocked")}>会話内で読む（今回のみ）</button>
+                        onClick={()=>readPages(blocked.stepId,blocked.target,"blocked")}>{msg("confirm.readHere")}</button>
                     </div>
                   )}
                   {activeFlow && (reviewing || s.steps.at(-1)?.workflow===activeFlow ||
@@ -1463,56 +1456,54 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     <PlanProgress session={s} flow={activeFlow}/>}
                   {pending.map((r) => r.note ? (
                     <div key={r.stepId} className="ms-confirm">
-                      <strong>{r.note.label} の {r.note.page} ページ目をメモにしますか？</strong>
-                      <p>{r.target} から今回だけ文書を読み、指定ページとメモをこの会話に開きます。会話の内容は渡しません。</p>
-                      <button type="button" onClickCapture={choice(r,false)} onClick={() => {answer(s,r.stepId,false,apps,actions.launch);refresh();}}>やめる</button>
+                      <strong>{msg("confirm.noteTitle",{app:r.note.label,page:r.note.page})}</strong>
+                      <p>{msg("confirm.noteNote",{id:r.target})}</p>
+                      <button type="button" onClickCapture={choice(r,false)} onClick={() => {answer(s,r.stepId,false,apps,actions.launch);refresh();}}>{msg("action.stopAsking")}</button>
                       <button type="button" className="ms-read-note" onClickCapture={choice(r,true)} disabled={busy || !pageApps.has(r.target)}
-                        onClick={()=>readPages(r.stepId,r.target,"note")}>読み取ってメモを作る</button>
+                        onClick={()=>readPages(r.stepId,r.target,"note")}>{msg("confirm.noteDo")}</button>
                     </div>
                   ) : r.operation==="page-request" ? (
                     <div key={r.stepId} className="ms-confirm">
-                      <strong>{r.toolLabel} のページを読みますか？</strong>
-                      <p>{r.target} を起動せずに、この会話だけに読み込みます。会話の内容は渡しません。</p>
-                      <button type="button" onClickCapture={choice(r,false)} onClick={()=>{answer(s,r.stepId,false,apps,actions.launch);refresh();}}>やめる</button>
+                      <strong>{msg("confirm.pagesTitle",{app:r.toolLabel??""})}</strong>
+                      <p>{msg("confirm.pagesNote",{id:r.target})}</p>
+                      <button type="button" onClickCapture={choice(r,false)} onClick={()=>{answer(s,r.stepId,false,apps,actions.launch);refresh();}}>{msg("action.stopAsking")}</button>
                       <button type="button" onClickCapture={choice(r,true)} disabled={busy || !pageApps.has(r.target)}
-                        onClick={()=>readPages(r.stepId,r.target,"direct")}>今回だけ読み込む</button>
+                        onClick={()=>readPages(r.stepId,r.target,"direct")}>{msg("confirm.pagesDo")}</button>
                     </div>
                   ) : storeReviewPending(r) ? (
                     <div key={r.stepId} className="ms-confirm">
-                      <strong>ストアでスクロールの確認を待っています</strong>
-                      <button type="button" aria-label="ストアでのスクロール確認をやめる" onClickCapture={choice(r,false)}
-                        onClick={()=>{stopStoreReview.current?.();refresh();}}>やめる</button>
+                      <strong>{msg("confirm.storeTitle")}</strong>
+                      <button type="button" aria-label={msg("confirm.storeCancel")} onClickCapture={choice(r,false)}
+                        onClick={()=>{stopStoreReview.current?.();refresh();}}>{msg("action.stopAsking")}</button>
                     </div>
                   ) : r.sequence ? (
                     <div key={r.stepId} className="ms-confirm">
-                      <strong>{r.toolLabel}{r.sequence.edge
-                        ? " の一覧を"+(r.sequence.edge==="start"?"先頭":"末尾")+"まで移動しますか？"
-                        : " を"+(r.sequence.direction==="down"?"下":"上")+"に "+r.sequence.requested+" 回スクロールしますか？"}</strong>
-                      {r.sourceRef && <p>{r.sourceRef.page}ページ目の{r.sourceRef.browserId===r.sourceRef.resourceId?"資料":"メモ"}の提供元を操作します。</p>}
-                      {motionOrigin(s,r) && <p>直前と同じアプリです。開き直さず、表示中の一覧を動かします。</p>}
-                      <p>{r.target} · Home とアプリの一覧を並べて表示してください。移動中はいつでも停止できます。</p>
-                      <button type="button" onClickCapture={choice(r,false)} onClick={()=>{answer(s,r.stepId,false,apps,actions.launch);refresh();}}>やめる</button>
+                      <strong>{r.sequence.edge
+                        ? msg(r.sequence.edge==="start"?"confirm.edgeStart":"confirm.edgeEnd",{app:r.toolLabel??""})
+                        : msg(r.sequence.direction==="down"?"confirm.downTimes":"confirm.upTimes",{app:r.toolLabel??"",count:r.sequence.requested!})}</strong>
+                      {r.sourceRef && <p>{msg(r.sourceRef.browserId===r.sourceRef.resourceId?"confirm.sourcePage":"confirm.sourceNote",{page:r.sourceRef.page})}</p>}
+                      {motionOrigin(s,r) && <p>{msg("confirm.sameApp")}</p>}
+                      <p>{msg("confirm.sequenceNote",{id:r.target})}</p>
+                      <button type="button" onClickCapture={choice(r,false)} onClick={()=>{answer(s,r.stepId,false,apps,actions.launch);refresh();}}>{msg("action.stopAsking")}</button>
                       <button type="button" onClickCapture={choice(r,true)} disabled={busy || !(r.sequence.edge?edgeApps:sequenceApps).has(r.target)}
-                        onClick={()=>runSequence(r.stepId)}>スクロールを開始</button>
+                        onClick={()=>runSequence(r.stepId)}>{msg("confirm.sequenceDo")}</button>
                     </div>
                   ) : isScroll(r) ? (
                     <div key={r.stepId} className="ms-confirm">
-                      <strong>{apps.find(a => a.appId === r.target)?.label} を{r.operation === "scroll_down" ? "下" : "上"}にスクロールしますか？</strong>
-                      <p>{r.target} · Home とアプリを並べてください。表示中の一覧だけを動かし、移動量を確認します。</p>
-                      <button type="button" onClickCapture={choice(r,false)} onClick={() => { answer(s, r.stepId, false, apps, actions.launch); refresh(); }}>やめる</button>
+                      <strong>{msg(r.operation === "scroll_down" ? "confirm.down" : "confirm.up",{app:apps.find(a => a.appId === r.target)?.label ?? ""})}</strong>
+                      <p>{msg("confirm.scrollNote",{id:r.target})}</p>
+                      <button type="button" onClickCapture={choice(r,false)} onClick={() => { answer(s, r.stepId, false, apps, actions.launch); refresh(); }}>{msg("action.stopAsking")}</button>
                       <button type="button" onClickCapture={choice(r,true)} disabled={busy || !screenApps.has(r.target)} className="ms-scroll-once"
-                        onClick={() => scrollOnce(r.stepId, r.target, r.operation)}>今回だけスクロール</button>
+                        onClick={() => scrollOnce(r.stepId, r.target, r.operation)}>{msg("confirm.scrollDo")}</button>
                     </div>
                   ) : (
                     <div key={r.stepId} className="ms-confirm">
-                      <strong>{r.sourceRef?"元のアプリ「"+r.toolLabel+"」を開きますか？":r.workflow?r.workflow.label+" を開きますか？":"このアプリを開きますか？"}</strong>
-                      <p>{r.target} · 今回のみ</p>
-                      {r.workflow && <p>{r.target==="network.awai.store"
-                        ? "対応するストアでは開いた画面で移動範囲を確認できます。旧版での連続操作は Home と並べてください。"
-                        : "起動後は Home とアプリを並べて、Home でスクロールの範囲を確認してください。"}</p>}
+                      <strong>{r.sourceRef?msg("confirm.openSource",{app:r.toolLabel??""}):r.workflow?msg("confirm.openNamed",{app:r.workflow.label}):msg("confirm.openThis")}</strong>
+                      <p>{msg("confirm.once",{id:r.target})}</p>
+                      {r.workflow && <p>{msg(r.target==="network.awai.store" ? "confirm.openStoreNote" : "confirm.openNote")}</p>}
                       {!r.sourceRef && !r.workflow && pageApps.has(r.target) && (
                         <button disabled={busy} className="ms-read-pages" onClickCapture={choice(r,true,true)} onClick={() => readPages(r.stepId, r.target)}>
-                          会話内で読む（今回のみ）
+                          {msg("confirm.readHere")}
                         </button>
                       )}
                       {[false, true].map((allow) => (
@@ -1526,7 +1517,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                             refresh();
                           }}
                         >
-                          {allow ? "許可して開く" : "やめる"}
+                          {msg(allow ? "confirm.openDo" : "action.stopAsking")}
                         </button>
                       ))}
                     </div>
@@ -1539,9 +1530,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     <button type="button" onClick={()=>collapse(undefined)}>
                       <I k={asset.kind==="file"?"file":asset.kind==="app"?"grid":"web"} />
                       <span>{resourceTitle(s,asset)}</span>
-                      {follow.page && <b>{follow.page}ページ</b>}
+                      {follow.page && <b>{msg("composer.page",{page:follow.page})}</b>}
                     </button>
-                    <button type="button" aria-label={asset.kind==="file"?"メモの選択を解除":asset.kind==="app"?"アプリの選択を解除":"ページの選択を解除"} onClick={()=>{close();composer.current?.focus();}}>
+                    <button type="button" aria-label={msg(asset.kind==="file"?"composer.clearNote":asset.kind==="app"?"composer.clearApp":"composer.clearPage")} onClick={()=>{close();composer.current?.focus();}}>
                       <I k="close" />
                     </button>
                   </div>
@@ -1567,9 +1558,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   </div>
                 )}
                 {paused && <div>
-                  <small role="status" id="ms-paused-question">{resumable
-                    ? "書きかけの質問です。話題や引用を戻すか、本文だけ使えます。"
-                    : "引用元が変わりました。資料を選び直すか、本文だけ使えます。"}</small>
+                  <small role="status" id="ms-paused-question">{msg(resumable ? "composer.paused" : "composer.pausedChanged")}</small>
                   <div className="ms-planner-line">
                     {resumable && <button type="button" disabled={busy} onClick={()=>{
                       if(busy) return;
@@ -1577,11 +1566,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       if(!restored){refresh();return;}
                       setTopic(restored.topic);setMaterial(restored.material);setAttached(restored.attached);
                       refresh();composer.current?.focus();
-                    }}>{paused.kind==="topic"?"話題を戻す":"引用を戻す"}</button>}
+                    }}>{msg(paused.kind==="topic"?"composer.restoreTopic":"composer.restoreQuotes")}</button>}
                     <button type="button" disabled={busy} onClick={()=>{
                       if(busy || !dismissQuestion(book.items[0],s,paused)) return;
                       refresh();composer.current?.focus();
-                    }}>本文だけ使う</button>
+                    }}>{msg("composer.textOnly")}</button>
                   </div>
                 </div>}
                 {topic && <TopicPreview session={s} topic={topic} material={material} busy={busy}
@@ -1589,37 +1578,37 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   stop={()=>{setMaterial(undefined);setTopic(undefined);composer.current?.focus();}}/>}
                 {!topic && citation && <div className="ms-quote" role="status">
                   <div>
-                    {preview(attached).map(c=><b key={c.slot}>{c.slot}　{c.label}{c.excerpt?" · 抜粋":""}</b>)}
-                    <span>{stale ? "資料の選び直し、または質問を短くしてください。" : "今回のみ · 引用ボタンで内容を確認"}</span>
+                    {preview(attached).map(c=><b key={c.slot}>{c.slot}{msg("gap")}{c.label}{c.excerpt?" · "+msg("part.excerpt"):""}</b>)}
+                    <span>{msg(stale ? "composer.quoteStale" : "composer.quoteOnce")}</span>
                   </div>
-                  <button type="button" aria-label="引用を外す" onClick={()=>setAttached([])}><I k="close"/></button>
+                  <button type="button" aria-label={msg("composer.quoteRemove")} onClick={()=>setAttached([])}><I k="close"/></button>
                 </div>}
                 {running?.sequence ? (
                   <div className="ms-running">
                     <div>
                       {running.sequence.edge ? <>
-                        <strong>{running.toolLabel} の{running.sequence.edge==="start"?"先頭":"末尾"}へ移動中</strong>
-                        <label>{running.sequence.confirmed ? "移動を "+running.sequence.confirmed+" 回確認" : "一覧の位置を確認中"}
-                          <progress aria-label="一覧の移動状況"/>
+                        <strong>{msg(running.sequence.edge==="start"?"composer.movingStart":"composer.movingEnd",{app:running.toolLabel??""})}</strong>
+                        <label>{running.sequence.confirmed ? msg("composer.movesConfirmed",{count:running.sequence.confirmed}) : msg("composer.locating")}
+                          <progress aria-label={msg("composer.movingLabel")}/>
                         </label>
                       </> : <>
-                        <strong>{running.toolLabel} を{running.sequence.direction==="down"?"下":"上"}にスクロール中</strong>
-                        <label>確認済み {running.sequence.confirmed} / {running.sequence.requested} 回
+                        <strong>{msg(running.sequence.direction==="down"?"composer.scrollingDown":"composer.scrollingUp",{app:running.toolLabel??""})}</strong>
+                        <label>{msg("composer.confirmed",{done:running.sequence.confirmed,total:running.sequence.requested!})}
                           <progress value={running.sequence.confirmed} max={running.sequence.requested}/>
                         </label>
                       </>}
                     </div>
-                    <button type="button" ref={stopButton} data-step-id={running.stepId} aria-label={running.toolLabel+" のスクロールを停止"}
-                      onClick={()=>{if(stopStoreReview.current){stopStoreReview.current();refresh();}else stop.current?.();}}>停止</button>
+                    <button type="button" ref={stopButton} data-step-id={running.stepId} aria-label={msg("composer.stopLabel",{app:running.toolLabel??""})}
+                      onClick={()=>{if(stopStoreReview.current){stopStoreReview.current();refresh();}else stop.current?.();}}>{msg("composer.stop")}</button>
                   </div>
-                ) : <form className={topic?"ms-topic-form":undefined} aria-label="Manimani へのメッセージ"
+                ) : <form className={topic?"ms-topic-form":undefined} aria-label={msg("composer.form")}
                   onSubmit={e=>{e.preventDefault();submitMessage("send");}}>
                   {device && (
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => native("open")}
-                      aria-label="端末のテキストファイルを開く"
+                      aria-label={msg("composer.openFile")}
                     >
                       <I k="plus" />
                     </button>
@@ -1640,17 +1629,17 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       if(paused && !s.draft.trim() && dismissQuestion(book.items[0],s,paused)) refresh();
                       setDraft(s.draft);
                     }}
-                    aria-label="メッセージ"
+                    aria-label={msg("composer.message")}
                     aria-invalid={correction?true:undefined}
                     aria-describedby={describedBy}
-                    placeholder={topic?"質問や操作を入力":citation?"引用について質問":turnAvailable?"Manimani に頼む":"アプリや予定を調べる"}
+                    placeholder={msg(topic?"composer.askTopic":citation?"composer.askQuote":turnAvailable?"composer.askManimani":"composer.askGuide")}
                   />
                   <button type="submit" disabled={!!paused || !draft.trim() || !loaded || busy || stale}
-                    aria-label={topic?"質問する":"送信"}>
-                    {topic?"質問":<I k="arrow" />}
+                    aria-label={msg(topic?"composer.ask":"composer.send")}>
+                    {topic?msg("composer.askShort"):<I k="arrow" />}
                   </button>
                   {topic && <button type="button" className="ms-action" disabled={!actionReady}
-                    onClick={()=>submitMessage("action")}>操作を頼む</button>}
+                    onClick={()=>submitMessage("action")}>{msg("composer.act")}</button>}
                 </form>}
                 {example && tab && app && (
                   <div className="ms-planner-line">
@@ -1665,7 +1654,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       s.draft=example.input;
                       setDraft(s.draft);
                       composer.current?.focus();
-                    }}>{app.label}{example.priorStepId?"で続けて":"を開いて"}{example.movement}スクロールする例を入力</button>
+                    }}>{exampleLabel(example,app.label)}</button>
                   </div>
                 )}
                 {folded && source && !citation && !topic && !draft && !pending.length && !busy && loaded && turnAvailable &&
@@ -1673,41 +1662,41 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     <div className="ms-planner-line">
                       <button type="button" onClick={()=>{
                         if(book.items[0]!==s || s.draft || sourceApp(s,latestApps.current)?.item!==source.item) return;
-                        s.draft=sourceScrollExample;
+                        s.draft=sourceExample();
                         setDraft(s.draft);
                         composer.current?.focus();
-                      }}>元のアプリを下に3回動かす例を入力</button>
+                      }}>{msg("composer.exampleSource",{count:3})}</button>
                     </div>
                   )}
                 {modelHelp && <div className="ms-planner-line">
-                  <small id="ms-model-help" role="status">標準モデルが未設定です。下書きを残したままモデルを準備できます。</small>
-                  <button type="button" onClick={showModelHelp}>準備方法</button>
+                  <small id="ms-model-help" role="status">{msg("composer.modelMissing")}</small>
+                  <button type="button" onClick={showModelHelp}>{msg("composer.modelHelp")}</button>
                   <button type="button" onClick={()=>{
                     if(book.items[0]!==s) return;
                     composer.current?.focus();
                     recheck();
-                  }}>再確認</button>
+                  }}>{msg("action.recheck")}</button>
                 </div>}
                 {hint || correction ?
                   <div className="ms-planner-line">
-                    <small id="ms-handoff-hint" role="status">{correction?"送信していません。"+correction:hint?.text}</small>
+                    <small id="ms-handoff-hint" role="status">{correction?msg("composer.notSent",{reason:correction}):hint?.text}</small>
                     {hint?.control && <button type="button" onClick={()=>changePlanner(hint.control==="revoke")}>
-                      {hint.control==="review"?"委任の範囲を確認":"委任を解除"}
+                      {msg(hint.control==="review"?"composer.delegateReview":"composer.delegateStop")}
                     </button>}
                   </div> : modelHelp && !citation ? null :
                 <small role="status">
-                  {running ? "戻るキーや会話の切り替えでも停止します" : busy
-                    ? navigation.current ? "文書の取得を確認中です…" : "営に依頼中です…"
-                    : topic ? !turnAvailable ? "営は未接続です。端末内の操作を頼めます。"
-                      : stale ? material?"資料の選び直し、または質問を短くしてください":"質問を短くするか、話題を解除してください"
-                      : pending.length ? "操作の確認待ちです · 話題は保持されます"
-                      : "質問には話題を添え、操作には今の依頼だけを使います"
-                    : citation ? "選んだ引用と質問のみ · 回答からの操作なし"
-                    : folded && app ? pageApps.has(app.appId) ? "「このアプリの資料を読んで」と頼めます" : "このアプリは資料の読み込みに対応していません"
-                    : folded && turnAvailable && source ? "「元のアプリを開いて」と頼めます · 本文は渡しません"
-                    : folded && turnAvailable ? "操作対象を選択中 · 本文を渡すには「引用」" : turnAvailable
-                    ? "営 · 質問ごとに端末で確認します"
-                    : "端末内の操作のみ · 営の会話サービスは未接続"}
+                  {msg(running ? "composer.statusRunning" : busy
+                    ? navigation.current ? "composer.statusWeb" : "composer.statusBusy"
+                    : topic ? !turnAvailable ? "composer.statusTopicOffline"
+                      : stale ? material?"composer.statusTopicMaterial":"composer.statusTopicLong"
+                      : pending.length ? "composer.statusTopicPending"
+                      : "composer.statusTopic"
+                    : citation ? "composer.statusQuotes"
+                    : folded && app ? pageApps.has(app.appId) ? "composer.statusApp" : "composer.statusAppNone"
+                    : folded && turnAvailable && source ? "composer.statusSource"
+                    : folded && turnAvailable ? "composer.statusSelected" : turnAvailable
+                    ? "composer.statusReady"
+                    : "composer.statusLocal")}
                 </small>}
               </footer>
             </section>
@@ -1716,13 +1705,13 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                 <header>
                   <strong ref={panelTitle} tabIndex={-1}>
                     {log
-                      ? "操作履歴"
+                      ? msg("nav.log")
                       : match?.resourceId && match.resourceId===asset?.resourceId ? asset.title
                       : asset?.kind === "file"
-                      ? "ファイル"
+                      ? msg("kind.file")
                       : asset?.kind === "app"
-                      ? "アプリ"
-                      : "ブラウザ"}
+                      ? msg("kind.app")
+                      : msg("kind.browser")}
                   </strong>
                   <div />
                   {!log && follow && <button type="button" className="ms-continue" disabled={busy}
@@ -1733,9 +1722,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       collapse(follow);
                       composer.current?.focus();
                     }}>
-                    <I k="chat"/>会話で続ける
+                    <I k="chat"/>{msg("panel.continue")}
                   </button>}
-                  <button aria-label="パネルを閉じる" onClick={close}>
+                  <button aria-label={msg("panel.close")} onClick={close}>
                     <I k="close" />
                   </button>
                 </header>
@@ -1751,7 +1740,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   </>
                   : asset && (
                       <>
-                        <small className="ms-uri">{asset.kind==="app" ? tab?.appId : asset.source === changeSource ? "Awai Home · 表示中に確認した変更" : asset.source === "awai://home/agenda-draft" ? "Manimani · 予定の下書き" : asset.source}</small>
+                        <small className="ms-uri">{asset.kind==="app" ? tab?.appId : asset.source === changeSource ? msg("panel.changes") : asset.source === "awai://home/agenda-draft" ? msg("panel.agendaDraft") : asset.source}</small>
                         <h2 ref={webHeading} tabIndex={asset.web?-1:undefined}>{resourceTitle(s,asset)}</h2>
                         {topic && asset.kind!=="app" && asset.body.trim() && (
                           <button type="button" className="ms-save" disabled={busy} onClick={()=>{
@@ -1761,53 +1750,53 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                             if (follow) collapse(follow);
                             else close();
                             composer.current?.focus();
-                          }}>話題に添えて質問する</button>
+                          }}>{msg("panel.attach")}</button>
                         )}
                         {asset.kind==="app" ? <>
                           {tab && <OsdkProvider client={sessions}><AppTabStatus target={tab}/></OsdkProvider>}
-                          {!loaded ? <p>アプリを確認中…</p> : !app ? <p>現在このアプリは利用できません。</p> :
+                          {!loaded ? <p>{msg("panel.appChecking")}</p> : !app ? <p>{msg("app.none")}</p> :
                             pageApps.has(app.appId) ? <>
-                              <p>「会話で続ける」を選ぶと「このアプリの資料を読んで」と頼めます。読み込む前に確認します。</p>
+                              <p>{msg("panel.appReadable")}</p>
                               <button type="button" className="ms-save" disabled={busy || !!pending.length}
                                 onClick={()=>{
                                   if(s===book.items[0] && appTarget(s)?.launchStepId===tab?.launchStepId &&
                                      selectedApp(s,latestApps.current)?.appId===app.appId) suggest(app,"read_pages");
-                                }}>会話で読む</button>
-                            </> : <p>このアプリは資料の読み込みに対応していません。</p>}
+                                }}>{msg("tool.readPages")}</button>
+                            </> : <p>{msg("panel.appNotReadable")}</p>}
                         </> : asset.kind === "browser" ? (
                           <>
-                            <button className="ms-save" onClick={() => send("このページをメモに保存")}>
+                            <button className="ms-save" onClick={() => send(msg("request.savePage"))}>
                               <I k="file" />
-                              メモに保存
+                              {msg("panel.savePage")}
                             </button>
                             {asset.web ? (
                               <>
                                 {target && ("previousBrowserId" in target || "nextBrowserId" in target) && (
-                                  <div className="ms-paging" role="group" aria-label="この会話で開いた文書">
+                                  <div className="ms-paging" role="group" aria-label={msg("panel.visited")}>
                                     <button type="button" disabled={busy || !("previousBrowserId" in target)}
-                                      onClick={()=>changeWebPage(-1)}>前へ</button>
-                                    <small>開いた文書</small>
+                                      onClick={()=>changeWebPage(-1)}>{msg("direction.previous")}</button>
+                                    <small>{msg("panel.visitedShort")}</small>
                                     <button type="button" disabled={busy || !("nextBrowserId" in target)}
-                                      onClick={()=>changeWebPage(1)}>次へ</button>
+                                      onClick={()=>changeWebPage(1)}>{msg("direction.next")}</button>
                                   </div>
                                 )}
                                 {asset.web.links.length>0 && <details className="ms-sites" open key={asset.resourceId}>
-                                  <summary>リンク · {asset.web.links.length} 件</summary>
-                                  <small>「リンク 1 を開いて」のように頼めます。</small>
+                                  <summary>{msg("panel.links",{count:asset.web.links.length})}</summary>
+                                  <small>{msg("panel.linksHint")}</small>
                                   <div>{asset.web.links.map((link,i)=><button disabled={busy} key={link.url}
                                     onClick={()=>void openDocument(link.url,true)}>
-                                    {i+1}　{link.title}<small>{link.url}</small>
+                                    {i+1}{msg("gap")}{link.title}<small>{link.url}</small>
                                   </button>)}</div>
                                 </details>}
-                                {asset.web.truncated && <small>冒頭の 24,000 文字を表示しています。メモにはこの範囲を保存します。</small>}
+                                {asset.web.truncated && <small>{msg("panel.truncated",{limit:number(24000)})}</small>}
                                 <pre>{asset.body}</pre>
                               </>
                             ) : asset.document ? (
                               <>
                                 <div className="ms-paging">
-                                  <button disabled={busy || !asset.document.index} onClick={() => {pageBy(s,-1);refresh();}}>前へ</button>
+                                  <button disabled={busy || !asset.document.index} onClick={() => {pageBy(s,-1);refresh();}}>{msg("direction.previous")}</button>
                                   {asset.document.index + 1} / {asset.document.pages.length}
-                                  <button disabled={busy || asset.document.index + 1 >= asset.document.pages.length} onClick={() => {pageBy(s,1);refresh();}}>次へ</button>
+                                  <button disabled={busy || asset.document.index + 1 >= asset.document.pages.length} onClick={() => {pageBy(s,1);refresh();}}>{msg("direction.next")}</button>
                                 </div>
                                 <pre>{asset.body}</pre>
                               </>
@@ -1825,7 +1814,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                                   <span>
                                     {a.label}
                                     <small>{a.appId}</small>
-                                    <small>{["起動",pageApps.has(a.appId) && "読取",screenApps.has(a.appId) && "スクロール"].filter(Boolean).join(" · ")}</small>
+                                    <small>{[msg("panel.canOpen"),pageApps.has(a.appId) && msg("panel.canRead"),screenApps.has(a.appId) && msg("panel.canScroll")].filter(Boolean).join(" · ")}</small>
                                   </span>
                                   ›
                                 </button>
@@ -1834,13 +1823,13 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                               <>
                                 <pre>{asset.body}</pre>
                                 {apps.filter(a=>asset.source==="awai://apps/"+a.appId).map(a=>(
-                                  <div key={a.appId} className="ms-tool-actions" role="group" aria-label={a.label+" の操作"}>
+                                  <div key={a.appId} className="ms-tool-actions" role="group" aria-label={msg("panel.appActions",{app:a.label})}>
                                     {pageApps.has(a.appId) && <button type="button" disabled={busy || !!pending.length}
-                                      onClick={()=>suggest(a,"read_pages")}>会話で読む</button>}
+                                      onClick={()=>suggest(a,"read_pages")}>{msg("tool.readPages")}</button>}
                                     <button type="button" disabled={busy || !!pending.length}
-                                      onClick={()=>send(a.label+" を開いて",a)}>起動を依頼</button>
+                                      onClick={()=>send(msg("request.openApp",{app:a.label}),a)}>{msg("panel.askOpen")}</button>
                                     {screenApps.has(a.appId) && <>
-                                      <small>画面に表示中の一覧を操作できます。</small>
+                                      <small>{msg("panel.onScreen")}</small>
                                       {(["scroll_up","scroll_down"] as const).map(op=>
                                         <button type="button" key={op} disabled={busy || !!pending.length}
                                           onClick={()=>suggest(a,op)}>{appToolLabels[op]}</button>)}
@@ -1848,28 +1837,26 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                                         <button type="button" disabled={busy || !!pending.length || !!draft || citation}
                                           onClick={()=>{
                                             if(s!==book.items[0] || s.draft || busy || citation) return;
-                                            s.draft=a.label+(pageApps.has(a.appId)
-                                              ? " の2ページ目をメモにして、アプリを開いて下にスクロールして"
-                                              : " を開いて下にスクロールして");
+                                            s.draft=command(pageApps.has(a.appId) ? "command.noteOpenDown" : "command.openDown",{app:a.label,page:2});
                                             setDraft(s.draft);
                                             close();
                                             composer.current?.focus();
-                                          }}>まとめて頼む例を入力</button>
+                                          }}>{msg("panel.example")}</button>
                                       )}
-                                      {edgeApps.has(a.appId) && turnAvailable && ["先頭","末尾"].map(edge=>
+                                      {edgeApps.has(a.appId) && turnAvailable && (["start","end"] as const).map(edge=>
                                         <button type="button" key={edge} disabled={busy || !!pending.length || !!draft || citation}
                                           onClick={()=>{
-                                            const input=a.label+" の一覧を"+edge+"まで移動して";
+                                            const input=msg(edge==="start"?"request.moveStart":"request.moveEnd",{app:a.label});
                                             beginPlan(s,input);
                                             setDraft("");
                                             native("plan",input);
                                             setLog(false);
                                             refresh();
-                                          }}>{edge}まで移動を依頼</button>)}
+                                          }}>{msg(edge==="start"?"panel.moveStart":"panel.moveEnd")}</button>)}
                                     </>}
                                   </div>
                                 ))}
-                                {!apps.some(a=>asset.source==="awai://apps/"+a.appId) && <small>現在このアプリは利用できません。</small>}
+                                {!apps.some(a=>asset.source==="awai://apps/"+a.appId) && <small>{msg("app.none")}</small>}
                               </>
                             )}
                           </>
@@ -1882,7 +1869,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                                 disabled={busy}
                                 onClick={() => native("save", asset.body)}
                               >
-                                端末に書き出す
+                                {msg("panel.export")}
                               </button>
                             )}
                             <pre>{asset.body}</pre>

@@ -1,3 +1,4 @@
+import {msg} from "./messages.ts";
 import {memoSource, resourceTitle} from "./revisions.ts";
 import type {Asset, Session} from "./session.ts";
 import type {Topic} from "./topic.ts";
@@ -15,7 +16,8 @@ export function chooseMaterial(s:Session,topic:Topic,tab:Asset,section=0) {
     if (!page || page.title!==tab.title || page.body!==tab.body) return;
   }
   const page=tab.document ? tab.document.index+1 : tab.origin?.page;
-  const label=(tab.kind==="file"?"ファイル":"ページ")+" · "+resourceTitle(s,tab)+(page?" · "+page+"ページ目":"");
+  const kind=msg(tab.kind==="file"?"kind.file":"kind.page"),title=resourceTitle(s,tab);
+  const label=page ? msg("quote.labelPage",{kind,title,page}) : msg("quote.label",{kind,title});
   const chars=Array.from(tab.body), start=section*sectionSize;
   if (start>=chars.length) return;
   const end=Math.min(start+sectionSize,chars.length);

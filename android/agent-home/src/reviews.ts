@@ -1,3 +1,4 @@
+import {msg} from "./messages.ts";
 import type {Session} from "./session.ts";
 import type {InferenceResult} from "./inference.ts";
 
@@ -66,12 +67,18 @@ export function observedReviews(s:Session){
   return summary;
 }
 
+function choiceText({action,decision,surface}:Choice){
+  const yes=decision==="approved";
+  if(surface==="store") return msg(yes?"review.storeScrollYes":"review.storeScrollNo");
+  return msg(action==="read" ? yes?"review.homeReadYes":"review.homeReadNo" :
+    action==="launch" ? yes?"review.homeLaunchYes":"review.homeLaunchNo" :
+    yes?"review.homeScrollYes":"review.homeScrollNo");
+}
 export function actionReviewText(s:Session,r:Step){
   const items=choices.get(r);
   if(items?.owner!==s) return;
   return [items.first,items.fallback].map(item=>item ?
-    (item.surface==="store"?"ストア":"Home")+" で"+({read:"読取",launch:"起動",scroll:"スクロール"})[item.action]+
-    (item.decision==="approved"?"を許可":"を中止") : "").filter(Boolean).join(" · ");
+    choiceText(item) : "").filter(Boolean).join(" · ");
 }
 
 export type ReviewSummary=ReturnType<typeof observedReviews>;

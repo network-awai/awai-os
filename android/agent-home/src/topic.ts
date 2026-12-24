@@ -1,3 +1,4 @@
+import {msg} from "./messages.ts";
 import {contextBundle, isExchange, quotePrompt, type Citation, type ContextUse, type QuestionBundle, type SubmittedQuote} from "./context.ts";
 import {currentMaterial,type Material} from "./topic-material.ts";
 import type {Session, Turn} from "./session.ts";
@@ -25,13 +26,13 @@ export function topicSources(active:Session,topic:Topic,material?:Material) {
   if (owner!==active || !matches(active,anchor) || (latest && !matches(active,latest))) return null;
   const quotes:SubmittedQuote[]=[], uses:Omit<ContextUse,"stepId">[]=[];
   for (const p of latest?[anchor,latest]:[anchor]) {
-    const slot=p===anchor?"A":"B", title=p===anchor?"話題の起点":"直前のやりとり";
+    const slot=p===anchor?"A":"B", title=msg(p===anchor?"journal.anchor":"journal.exchangeLatest");
     const q=Array.from(p.q), a=Array.from(p.a);
     const limit=material ? (latest?160:320) : latest?330:540;
     const excerpt=q.length>limit || a.length>limit;
     const clip=(chars:string[])=>chars.slice(0,limit).join("")+(chars.length>limit?"…":"");
     quotes.push({slot,perSpeakerLimit:limit,label:title+" · "+p.i+"–"+(p.i+1),excerpt,
-      text:title+"\nあなた　"+clip(q)+"\nManimani　"+clip(a)});
+      text:title+"\n"+msg("who.me")+msg("gap")+clip(q)+"\nManimani"+msg("gap")+clip(a)});
     uses.push({sessionId:owner.sessionId,kind:"exchange",sourceId:(p.i-1)+"-"+p.i,slot,
       exchangeRole:p===anchor?"anchor":"latest",excerpt:String(excerpt),comparison:"none"});
   }
@@ -40,7 +41,7 @@ export function topicSources(active:Session,topic:Topic,material?:Material) {
     if (!source || !source.text.trim()) return null;
     const slot=latest?"C":"B";
     quotes.push({slot,label:source.label,excerpt:source.excerpt,text:source.text,
-      range:(source.start+1)+"–"+source.end+" 文字目"});
+      range:msg("quote.characters",{from:source.start+1,to:source.end})});
     uses.push({sessionId:active.sessionId,kind:source.kind,slot,sourceId:source.id,exchangeRole:"none",
       rangeStart:source.start,rangeEnd:source.end,...(source.page?{sourcePage:source.page}:{}),
       excerpt:String(source.excerpt),comparison:"none"});

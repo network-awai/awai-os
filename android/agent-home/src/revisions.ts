@@ -1,3 +1,4 @@
+import {msg} from "./messages.ts";
 import type {Asset,Session,Turn} from "./session.ts";
 import {siteFor} from "./web.ts";
 
@@ -51,8 +52,7 @@ export function checkedRead(s:Session,t:Turn):Turn {
   const next={...t,priorMemo:file.resourceId};
   const diff=revision(s,next);
   if (!diff) return t;
-  const what=diff.titleChanged ? diff.bodyChanged?"見出しと本文":"見出し" : "本文";
-  next.text+=" 前のメモと"+what+"が異なります。";
+  next.text+=" "+msg(diff.titleChanged ? diff.bodyChanged?"compare.titleBody":"compare.titleOnly" : "compare.bodyOnly");
   return next;
 }
 
@@ -75,5 +75,5 @@ export function resourceTitle(s:Session,asset:Asset,title=asset.title) {
   const tabs=s.assets.filter(a=>a.sessionId===s.sessionId && a.kind==="browser" &&
     a.source===asset.source && (a.web || a.document));
   const index=tabs.findIndex(a=>a.resourceId===browserId);
-  return index>=0 && tabs.length>1 ? (index+1)+"回目 · "+title : title;
+  return index>=0 && tabs.length>1 ? msg("page.revisit",{ordinal:index+1,title}) : title;
 }

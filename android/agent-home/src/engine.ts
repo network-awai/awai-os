@@ -1,3 +1,4 @@
+import {msg} from "./messages.ts";
 import {sites} from "./web.ts";
 // In-process Foundry v2 engine for the Awai Home ontology (AWAI-4357).
 //
@@ -76,7 +77,7 @@ export function rowsFromSnapshot(s: HostSnapshot,support?:AppSupport): Rows {
     HomeWebSource: sites.map(s=>({...s,consent:"each-operation"})),
     HomeAppTool: toolCatalog(snapshotApps(s),support).map(t=>t.row),
     HomePage: ["itonami","manimani","classic","chat","apps"].map((pageId,i)=>({
-      pageId,layout:i<3?"compact":"expanded",position:i%3,title:["営","会話","アプリ","会話","アプリ"][i],
+      pageId,layout:i<3?"compact":"expanded",position:i%3,title:msg((["brand.itonami","nav.chat","nav.apps","nav.chat","nav.apps"] as const)[i]),
       isDefault:tri(i===1||i===3),providerAppId:i===1||i===3?"network.itonami.app":HOME_PACKAGE,
       surface:i===1||i===3?"embedded":"home-drawn",status:i===1||i===3?"not-connected":"ready"
     })),

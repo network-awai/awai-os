@@ -1,4 +1,5 @@
-import {create,type Session,type Turn} from "./session.ts";
+import {msg} from "./messages.ts";
+import {create,sessionTitle,type Session,type Turn} from "./session.ts";
 import {isExchange} from "./context.ts";
 import {locked,type Landing} from "./lookup.ts";
 
@@ -19,7 +20,7 @@ export function forkAt(items:readonly Session[],parent:Session,index:number,answ
   const question=parent.turns[index-1];
   const child=create(id,parent.botId);
   // Session titles are projected. Never promote a later private question.
-  child.title="分岐 · "+Array.from(parent.title).slice(0,28).join("");
+  child.title=msg("branch.title",{title:Array.from(sessionTitle(parent)).slice(0,28).join("")});
   child.watching=false;
   // Deliberate allowlist: no resource IDs, attached excerpts, tool results,
   // model provenance, pending actions, drafts, vault bindings or watches.

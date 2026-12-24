@@ -1,15 +1,12 @@
+import {labels,msg} from "./messages.ts";
 // Home can verify installed components, never the presence of a usable model from
 // package names. Only a completed signed turn establishes an answer in this session.
 import type {DevicePort,Session} from "./session.ts";
 import {pilot143} from "../design/session-versions.mts";
 type Role = keyof typeof pilot143.packages;
 type Codes = Record<`${Role}Code`,string>;
-const component:Record<Role,[string,string]>={
-  home:["Home","会話で操作"],
-  agent:["営","質問の受付"],
-  model:["Murakumo","モデル名"],
-  store:["Awai Store","読取・スクロール"],
-};
+const features=labels({home:"feature.home",agent:"feature.agent",model:"feature.model",store:"feature.store"});
+const componentName=(role:Role)=>({home:"Home",agent:msg("brand.itonami"),model:"Murakumo",store:"Awai Store"})[role];
 function code(value:unknown,status:Status){
   return (status==="available" || status==="unavailable" || status==="networked") && typeof value==="string" &&
     /^[1-9][0-9]{0,9}$/.test(value) && Number(value)<=2_100_000_000 ? value : "";
@@ -23,7 +20,7 @@ export function updates(r:Route) {
   return (["home","agent","model","store"] as const).flatMap(role=>{
     const version=current[`${role}Code`];
     const minimum=pilot143.packages[role].versionCode+1;
-    const [name,feature]=component[role];
+    const name=componentName(role),feature=features[role];
     return version && Number(version)<minimum ? [{role,name,feature,minimum}] : [];
   });
 }
@@ -33,9 +30,9 @@ export type ModelState="loaded"|"stored"|"missing"|"unknown";
 export function readModelState(raw:unknown):ModelState {
   return raw==="loaded" || raw==="stored" || raw==="missing" ? raw : "unknown";
 }
-export const modelStateName:Record<ModelState,string>={
-  loaded:"読み込み済み",stored:"ファイルあり・未読込",missing:"標準モデルが未設定",unknown:"未確認"
-};
+export const modelStateName:Record<ModelState,string>=labels({
+  loaded:"model.loaded",stored:"model.stored",missing:"model.missing",unknown:"model.unknown"
+});
 export type Route=Partial<Codes> & {
   modelState?:ModelState;
   itonami:Status; murakumo:Status; store:Status;
@@ -59,43 +56,44 @@ export function routeRow(s:Session,route:Route=unknown) {
   return {sessionId:s.sessionId,...route,...versions(route),modelState:canRequest(route)?readModelState(route.modelState):"unknown",lastResult:last?.inference ? describeResult(last.inference) : "",request:canRequest(route)?"available":"offline",
     lastReply:last?.state==="done" || last?.state==="superseded"?"received":last?.state==="pending"?"waiting":last?"unavailable":"none"};
 }
-export const statusName:Record<Status,string>={
-  available:"確認済み", missing:"未インストール", disabled:"無効・一時停止中",
-  networked:"インターネット権限あり", untrusted:"署名が一致しません", unavailable:"必要な機能がありません", unknown:"未確認"
-};
+export const statusName:Record<Status,string>=labels({
+  available:"status.available", missing:"status.missing", disabled:"status.disabled",
+  networked:"status.networked", untrusted:"status.untrusted", unavailable:"status.unavailable", unknown:"status.unknown"
+});
 export function networkedPeers(route:Route){
-  return [route.itonami==="networked" && "営",route.murakumo==="networked" && "Murakumo"].filter(Boolean).join("と");
+  const agent=route.itonami==="networked", model=route.murakumo==="networked";
+  return agent && model ? msg("route.both") : agent ? msg("brand.itonami") : model ? "Murakumo" : "";
 }
 export function guidance(route:Route){
   const peers=networkedPeers(route);
-  if (peers) return peers+"にインターネット権限があります。端末内で質問に答えるには、オフライン版に切り替えて再確認してください。";
+  if (peers) return msg("route.networked",{apps:peers});
   const providers=[route.itonami,route.murakumo];
   if (canRequest(route) && route.modelState==="missing")
-    return "Murakumo で標準モデルを取り込むか、別のモデルを読み込んでください。準備後に再確認できます。";
+    return msg("route.modelMissing");
   if (canRequest(route) && route.modelState==="stored")
-    return "標準モデルのファイルがあります。生成を許可すると、端末でファイルを検証して読み込みます。";
+    return msg("route.modelStored");
   if (canRequest(route) && route.modelState==="loaded")
-    return "モデルは端末に読み込まれています。質問を送る前に内容を確認できます。";
-  if (canRequest(route)) return "端末で質問を確認してから推論を始めます。モデルが未設定の場合は Murakumo で準備してください。";
+    return msg("route.modelLoaded");
+  if (canRequest(route)) return msg("route.ready");
   if (providers.includes("untrusted") || route.grant==="untrusted")
-    return "署名または権限の発行元を確認できません。管理元の配布版を確認してください。";
-  if (providers.includes("disabled")) return "設定で無効または一時停止中のアプリを確認してください。";
+    return msg("route.untrusted");
+  if (providers.includes("disabled")) return msg("route.disabled");
   if (providers.includes("missing")) return route.store==="available" ?
-    "ストアで不足しているアプリを確認してください。" : "この端末には営と Murakumo の両方が必要です。配布元のアプリ構成を確認してください。";
+    msg("route.missingStore") : msg("route.missing");
   if (providers.includes("unavailable") || route.grant==="denied")
-    return "対応するバージョンの営と Murakumo が必要です。アプリの更新を確認してください。";
-  return "接続状況を再確認してください。端末内ガイドはそのまま使えます。";
+    return msg("route.version");
+  return msg("route.recheck");
 }
 
-export const recovery = {
-  "not-sent":"質問を送信しませんでした。",
-  "cancelled":"Murakumo で生成をキャンセルしました。",
-  "model-needed":"端末にモデルが用意されていません。Murakumo でモデルを取り込むか、取り込み済みのモデルを読み込んでください。",
-  "model-failed":"モデルを読み込めませんでした。Murakumo でモデルのファイルを確認してください。",
-  "too-long":"モデルの入力上限を超えました。質問や引用を短くしてください。",
-  "busy":"Murakumo は別の処理中です。少し待ってからもう一度お試しください。",
-  "timeout":"応答を時間内に確認できませんでした。自動で再送はしません。",
-} as const;
+export const recovery = labels({
+  "not-sent":"outcome.notSent",
+  "cancelled":"outcome.cancelled",
+  "model-needed":"outcome.modelNeeded",
+  "model-failed":"outcome.modelFailed",
+  "too-long":"outcome.tooLong",
+  "busy":"outcome.busy",
+  "timeout":"outcome.timeout",
+});
 type Outcome=keyof typeof recovery;
 export type InferenceResult = {outcome:Outcome} |
   {outcome:"generated"; model:string; engine:"llama.cpp"; tokens:number};
@@ -117,5 +115,5 @@ export function resultRow(result:InferenceResult) {
     : {outcome:result.outcome,model:"",engine:"",outputTokens:""};
 }
 export function describeResult(result:InferenceResult) {
-  return result.outcome==="generated" ? result.model+" · "+result.engine+" · 出力 "+result.tokens+" トークン" : recovery[result.outcome];
+  return result.outcome==="generated" ? msg("outcome.generated",{model:result.model,engine:result.engine,count:result.tokens}) : recovery[result.outcome];
 }

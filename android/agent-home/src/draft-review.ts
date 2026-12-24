@@ -1,3 +1,4 @@
+import {msg} from "./messages.ts";
 import {fixedPlans} from "./fixed-plans.ts";
 import {routeRow,type Route} from "./inference.ts";
 import {beginPlan,preparePlan,prepareReadPlan} from "./manimani.ts";
@@ -34,13 +35,13 @@ export function submitRoute(s:Session,input:string,apps:App[],tools:AppSupport,t
   const request=requestRoute(s,input,apps,tools,turnAvailable,asset);
   const correct=(text:string)=>({kind:"correction" as const,text});
   if(request.kind==="invalid")
-    return correct("MCP Apps、RFC Editor、W3C の登録文書の URL か、表示中のリンク番号を指定してください。");
+    return correct(msg("draft.invalidLink"));
   if(request.kind!=="action") return request;
   const {action,workflow}=request;
   if("error" in action && action.error) return correct(action.error);
-  if(workflow && !canLaunch) return correct("アプリの起動結果を確認できません。起動の依頼を外してください。");
+  if(workflow && !canLaunch) return correct(msg("draft.noLaunch"));
   if(!turnAvailable || !("prompt" in action) || !action.prompt)
-    return correct("営に接続してからもう一度お試しください。");
+    return correct(msg("draft.offline"));
   beginPlan(s,input);
   return {kind:"action" as const,action};
 }
@@ -65,16 +66,16 @@ export function draftReview(s:Session,draft:string,apps:App[],tools:AppSupport,p
   if(!role || s.draft!==draft) return;
   const active=role.fixedHandoffReview==="delegated";
   const control=active?"revoke" as const:undefined;
-  if(!draft.trim()) return active ? {control,text:"定型依頼を委任中 · 生成とアプリ操作は別に確認"} : undefined;
+  if(!draft.trim()) return active ? {control,text:msg("draft.active")} : undefined;
   const route=requestRoute(s,draft,apps,tools,true,asset);
-  if(route.kind==="tools" || route.kind==="changes") return {control,text:"Home で対応 · 営への送信なし"};
+  if(route.kind==="tools" || route.kind==="changes") return {control,text:msg("draft.local")};
   const prompt=route.kind==="invalid" ? undefined :
     route.kind==="action" ? ("prompt" in route.action && (!route.workflow || canLaunch) ? route.action.prompt : undefined) :
     route.kind==="read" ? route.read.prompt : preparePlan(draft,apps,tools.screen).prompt;
-  if(!prompt) return {control,text:"このままでは営に渡せません"};
+  if(!prompt) return {control,text:msg("draft.blocked")};
   if(exact.has(prompt)){
-    return active ? {control,text:"委任対象 · 生成とアプリ操作は別に確認"} :
-      {control:"review" as const,text:"定型依頼 · Home と生成時に確認"};
+    return active ? {control,text:msg("draft.delegated")} :
+      {control:"review" as const,text:msg("draft.fixed")};
   }
-  return {control,text:active?"委任の対象外 · Home と生成時に確認":"Home と生成時に確認"};
+  return {control,text:msg(active?"draft.outside":"draft.each")};
 }
