@@ -1226,6 +1226,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         <label>
           <input
             type="checkbox"
+            aria-label={msg("nav.watch")} // WebView leaves a name out that comes from a wrapping label
             checked={s.watching}
             onChange={() => {
               s.watching = !s.watching;
