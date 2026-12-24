@@ -123,6 +123,13 @@ class Scan(unittest.TestCase):
         ev = {(e[1], os.path.basename(e[2])) for e in t.diff(a, build(self.r), "now")}
         self.assertEqual(ev, {("changed", "keep"), ("moved", "mv2"), ("removed", "rm"), ("created", "new")})
 
+    def test_rotated_names_are_moves(self):
+        log = self.put("log", "a"); old = self.put("log.1", "bb")
+        a = build(self.r)
+        os.rename(old, os.path.join(self.r, "log.2")); os.rename(log, os.path.join(self.r, "log.1")); self.put("log", "ccc")
+        ev = {(e[1], os.path.basename(e[2]), e[3] and os.path.basename(e[3])) for e in t.diff(a, build(self.r), "now")}
+        self.assertEqual(ev, {("moved", "log.1", "log"), ("moved", "log.2", "log.1"), ("changed", "log", None)})
+
     def test_secrets_in_a_url_are_dropped(self):
         self.assertEqual(t.strip_url("https://u:p@h/x.bin?token=abc#f"), "https://h/x.bin")
 

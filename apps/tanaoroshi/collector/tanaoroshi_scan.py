@@ -591,12 +591,13 @@ def diff(old, new, at):
             out[full] = (k, size, m, (ino, b) if b else None)
         return out
     a, b = load(old), load(new)
-    gone = {v[3]: p for p, v in a.items() if p not in b and v[3]}
+    # Also a path that still exists but now names another file: log rotation gives every old name to a new file.
+    gone = {v[3]: p for p, v in a.items() if v[3] and (p not in b or b[p][3] != v[3])}
     ev = []
     for p, v in b.items():
         o = a.get(p)
-        if o is None:
-            src = gone.pop(v[3], None) if v[3] else None
+        src = gone.pop(v[3], None) if v[3] and (o is None or o[3] != v[3]) else None
+        if src or o is None:
             ev.append((at, "moved" if src else "created", p, src, v[1]))
         elif v[0] == "f" and (o[1], o[2]) != (v[1], v[2]):
             ev.append((at, "changed", p, None, v[1]))
