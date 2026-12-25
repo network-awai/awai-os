@@ -849,10 +849,12 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const reading=currentCursor(s,cursor);
   const history=transcriptPage(s,reading?.ordinal);
   const jumpTarget=useRef<HTMLParagraphElement>(null);
-  // A screen reader reads a live region as a whole when it appears, and no key interrupts it. Only an answer that
-  // arrives while this chat is open is live; the page itself and the older turns are read with the reader's keys.
+  // A screen reader reads a live region as a whole when it appears, and no key interrupts it. Only an answer to
+  // something asked while this chat is open is live; the page itself and the older turns are read with the reader's keys.
+  // The page has no role "log" either: Android's WebView announces that role even with aria-live="off".
   const opened=useRef({session:s,turns:s.turns.length});
   if(opened.current.session!==s) opened.current={session:s,turns:s.turns.length};
+  const asked=s.turns.findIndex((t,i)=>i>=opened.current.turns && t.by==="me");
   const navigating=busy || locked(s);
   function jumpTo(ordinal:number,focus:"first"|"last"){
     if(book.items[0]!==s || busy || locked(s) || history.total!==s.turns.length) return;
@@ -1285,7 +1287,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           <div className="ms-body">
             <section className="ms-thread">
               <div className="ms-scroll" ref={transcript} onScroll={event=>rememberScroll(event.currentTarget)}
-                role="log" aria-label={msg("nav.chat")} aria-live="off">
+                role="region" aria-label={msg("nav.chat")}>
                 <div className="ms-inner">
                   <div className="ms-mark">
                     <I k="spark" />
@@ -1321,7 +1323,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       <div key={s.sessionId+"-"+i} className={"ms-line " + t.by}>
                         {t.by === "assistant" && <strong>Manimani</strong>}
                         <p ref={jump?jumpTarget:undefined} tabIndex={jump?-1:undefined}
-                          aria-live={!reading && t.by==="assistant" && i>=opened.current.turns ? "polite" : undefined}>
+                          aria-live={!reading && t.by==="assistant" && asked>=0 && i>asked ? "polite" : undefined}>
                           {match?.location.kind===t.by && match.location.ordinal===i+1 ? highlight(t.text) : t.text}
                         </p>
                         {t.priorMemo && <SourceChange session={s} index={i} busy={busy} onOpen={showSource}/>}
