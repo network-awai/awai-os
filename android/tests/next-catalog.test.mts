@@ -8,12 +8,14 @@ const entry = (id: string, versionCode: number) => ({ id, name: id, versionCode,
   { platform: "nixos", runtime: "browser", kind: "bundled-web", asset: "bundled:x", bytes: 1, sha256: h("b") }] });
 const base: Catalog = { schema: "itonami.store.bundled.v1", revision: 7, expiresAt: 1, apps: [entry("network.awai.one", 1000), entry("network.awai.two", 1000)] };
 const apk: ApkFacts = { package: "network.awai.one", versionCode: 2000, versionName: "0.2.0", abis: ["arm64-v8a", "x86_64"], signers: [h("5")], debuggable: false, bytes: 20, sha256: h("c") };
-const make = (over: Partial<ApkFacts> = {}, id = "network.awai.one") => nextCatalog(base, 8, new Map([[id, { ...apk, ...over }]]), 1000);
+const make = (over: Partial<ApkFacts> = {}, id = "network.awai.one") => nextCatalog(base, 8, new Map([[id, { ...apk, ...over }]]), 1000, "Awai Network LLC");
 
-test("the named app gets its new APK; everything else is carried forward unchanged", () => {
+test("the named app gets its new APK; everything else is carried forward, with the one publisher name", () => {
   const c = make();
   assert.deepEqual([c.revision, c.expiresAt], [8, 1000 + 30 * 86_400]);
-  assert.deepEqual(c.apps[1], base.apps[1]);
+  assert.deepEqual(c.apps[1], { ...base.apps[1], publisher: "Awai Network LLC" });
+  assert.equal(c.apps[0]!.publisher, "Awai Network LLC");
+  assert.throws(() => nextCatalog(base, 8, new Map([["network.awai.one", apk]]), 1, " "), /no publisher name/);
   assert.deepEqual([c.apps[0]!.versionCode, c.apps[0]!.versionName, c.apps[0]!.artifacts[0]!.sha256, c.apps[0]!.artifacts[0]!.bytes], [2000, "0.2.0", h("c"), 20]);
   assert.deepEqual(c.apps[0]!.artifacts[1], base.apps[0]!.artifacts[1]);
 });
@@ -25,7 +27,7 @@ test("refused: an app installed Stores do not know, an older or equal version, a
   assert.throws(() => make({ signers: [h("6")] }), /not the published/);
   assert.throws(() => make({ debuggable: true }), /debuggable/);
   assert.throws(() => make({ abis: ["arm64-v8a"] }), /no code for x86_64/);
-  assert.throws(() => nextCatalog(base, 9, new Map([["network.awai.one", apk]]), 1), /revision must be 8/);
+  assert.throws(() => nextCatalog(base, 9, new Map([["network.awai.one", apk]]), 1, "Awai Network LLC"), /revision must be 8/);
 });
 
 test("pins: every file is read from the one new commit, with the digest it had", () => {

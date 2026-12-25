@@ -11,7 +11,8 @@
  * The first form writes catalog-revN-raw.json and the APKs under their catalog names. An app that the previous catalog
  * does not list is refused: installed Stores reject a whole catalog that names an app they do not know (Catalog.java).
  * Every new APK must have the entry's package, a higher versionCode, the same signer, code for arm64-v8a and x86_64, and
- * must not be debuggable. The second form rewrites android/online-pins.dev.json for the commit that holds the directory.
+ * must not be debuggable. Every entry gets the one publisher name of store/catalog-source/series-apps.json (AWAI-3882).
+ * The second form rewrites android/online-pins.dev.json for the commit that holds the directory.
  * The third writes the published key list and root (public data) as the files that sign-catalog-envelope.py --key-list reads.
  * The fourth prints the days left on what store/latest publishes and fails when something has to be renewed.
  * Nothing is signed or published here. Run it, and the signing that follows, through sign-publish.mts: the specs
@@ -41,11 +42,13 @@ const apkOf = (e: Entry): Artifact => {
   return all[0]!;
 };
 
-export function nextCatalog(base: Catalog, revision: number, apks: ReadonlyMap<string, ApkFacts>, now: number): Catalog {
+export function nextCatalog(base: Catalog, revision: number, apks: ReadonlyMap<string, ApkFacts>, now: number, publisher: string): Catalog {
+  if (!publisher.trim()) throw new Error("no publisher name");
   if (revision !== base.revision + 1) throw new Error(`revision must be ${base.revision + 1}`);
   if (apks.size === 0) throw new Error("no APK to replace");
   for (const id of apks.keys()) if (!base.apps.some((e) => e.id === id)) throw new Error(`${id}: not in catalog ${base.revision}; installed Stores would refuse the whole catalog`);
-  const apps = base.apps.map((e): Entry => {
+  const apps = base.apps.map((entry): Entry => {
+    const e = { ...entry, publisher };
     const f = apks.get(e.id);
     if (!f) return e;
     const old = apkOf(e);
@@ -134,7 +137,8 @@ function main(): void {
   if (!v.base || !v.out || !v.revision) throw new Error("--base, --revision, --out and --apk are required");
   const files = new Map((v.apk ?? []).map((x) => { const i = x.indexOf("="); return [x.slice(0, i), resolve(x.slice(i + 1))] as const; }));
   const facts = new Map([...files].map(([id, f]) => [id, apkFacts(f)] as const));
-  const next = nextCatalog(JSON.parse(readFileSync(v.base, "utf8")), Number(v.revision), facts, Math.floor(Date.now() / 1000));
+  const next = nextCatalog(JSON.parse(readFileSync(v.base, "utf8")), Number(v.revision), facts, Math.floor(Date.now() / 1000),
+    JSON.parse(readFileSync(join(ROOT, "store/catalog-source/series-apps.json"), "utf8")).publisher ?? "");
   const raw = join(v.out, `catalog-rev${next.revision}-raw.json`);
   if (existsSync(raw)) throw new Error(`${raw} exists; a distribution directory is never rewritten`);
   mkdirSync(v.out, { recursive: true });
