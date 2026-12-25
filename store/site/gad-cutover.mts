@@ -35,9 +35,9 @@ export function envFile(token: string): string {
  * gad-cutover.test.mts fails until then.
  */
 export const UPLOADED = {
-  pointerSequence: 7,
-  now: 1798154192,
-  rootCid: "bafybeiesy56456vj5iwjxcoowi6wdvs7vusxbo2fcl4bwnyqsdaacx6e7m",
+  pointerSequence: 8,
+  now: 1798159496,
+  rootCid: "bafybeifeqb65behwrfgbbkt5gky7pcp2ehnq4vevdp4drfs6wfatdpiuae",
 } as const;
 
 export const ACTIVATE = [
