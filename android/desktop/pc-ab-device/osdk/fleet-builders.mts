@@ -1804,6 +1804,7 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
       "android/desktop/mainline-generic/apply-itonami-launcher.py",
       "android/desktop/mainline-generic/patches/launcher3-itonami-taskbar.patch",
       "android/desktop/mainline-generic/patches/setupwizard-itonami-taskbar-navigation.patch",
+      "android/desktop/mainline-generic/itonami-launcher/AwaiLaunchRule.java",
       "android/desktop/mainline-generic/itonami-launcher/ItonamiTaskbar.java",
       "android/desktop/mainline-generic/itonami-launcher/strings.xml",
       "android/desktop/mainline-generic/itonami-launcher/strings-ja.xml",

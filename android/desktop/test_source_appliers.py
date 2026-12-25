@@ -406,6 +406,16 @@ class MainlineGenericAppliersTest(unittest.TestCase):
         self.assertIn("overlapsRailFreeform(task)", taskbar)
         self.assertIn("bounds.left < display.left + insets.left + dp(RAIL_WIDTH_DP)", taskbar)
         self.assertIn("insets.left + dp(RAIL_WIDTH_DP) + margin", taskbar)
+        # AWAI-181: the rail, the bar, the app list and its split-screen menu ask Home's rule before they start an app.
+        self.assertTrue((launcher / "src/com/android/launcher3/util/AwaiLaunchRule.java").is_file())
+        self.assertIn("if (!canShow() || AwaiLaunchRule.refuses(mPanelContext, intent)) {", taskbar)
+        self.assertEqual(taskbar.count("startActivity("), 1)
+        for name, count in {
+            "src/com/android/launcher3/views/ActivityContext.java": 1,
+            "quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java": 2,
+            "quickstep/src/com/android/launcher3/taskbar/TaskbarPopupController.java": 1,
+        }.items():
+            self.assertEqual((launcher / name).read_text(encoding="utf-8").count("if (AwaiLaunchRule.refuses("), count, name)
 
 
 class BootanimationAndTargetFilesAppliersTest(unittest.TestCase):

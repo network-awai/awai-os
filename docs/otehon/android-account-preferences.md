@@ -87,7 +87,9 @@ does not change the first row. A closed app is explained in one sentence, with a
 button to the account settings when declaring the age group helps. Home holds the
 declared group in memory only, forgets it before the record or the linked account
 changes, and reads it again before it refuses anybody. An unknown value opens
-nothing. No age class is approved yet; the proposal is in AWAI-181.
+nothing. The classes are the rows of `android/home/reviewed-age-classes.json`. Each
+row is a proposal (`approval: null`) and changes nothing until the owner approves
+it in AWAI-181.
 
 Yotei's built-in offline calendar is the all-ages, region-neutral baseline.
 Home checks the installed package ID and lack of requested permissions, then

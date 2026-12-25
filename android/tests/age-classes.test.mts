@@ -33,3 +33,11 @@ test("the three refusals have a sentence of their own in both languages", () => 
     assert.ok(!texts.includes(undefined), lang);
   }
 });
+
+test("opening an app uses the class approved for this app of this publisher, and none when it cannot be read", () => {
+  const gate = read("shared/src/network/awai/platform/AccountGate.java");
+  assert.match(gate, /LaunchRule\.decide\(listed, inSystemImage\(context, id\), approvedMinimum\(context, id\), declaredAge\.now\(context\)\)/);
+  const body = gate.slice(gate.indexOf("private static Integer approvedMinimum"));
+  assert.match(body, /AgeClasses\.load\(context\)\.approvedMinimum\(id, signer\(/);
+  assert.match(body, /minimum < 0 \? null : minimum;\s*\} catch \(Exception unknown\) \{\s*return null;/);
+});
