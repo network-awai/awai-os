@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">参加</string>
+    <string name="order_title">注文の確認</string>
+    <string name="order_approve">承認する</string>
+    <string name="order_deny">拒否する</string>
+    <string name="acceptance_title">結果の受入</string>
+    <string name="acceptance_accept">受け入れる</string>
+    <string name="acceptance_reject">受け入れない</string>
+    <string name="idle_title">確認待ちはありません</string>
+    <string name="idle_body">ボットが承認を求めると、ここに表示されます。</string>
+    <string name="done_title">完了</string>
+    <string name="done_approve">注文を承認しました。</string>
+    <string name="done_deny">注文を拒否しました。予約は行われません。</string>
+    <string name="done_accept">結果を受け入れました。</string>
+    <string name="done_reject">結果を受け入れませんでした。支払いは行われません。</string>
+    <string name="refuse_title">確認できません</string>
+    <string name="refuse_unknown_kind">不明な種類の依頼です。署名はしていません。</string>
+    <string name="refuse_not_order">注文ではありません。署名はしていません。</string>
+    <string name="refuse_mismatch">回答が受領記録と一致しません。署名はしていません。</string>
+    <string name="refuse_unreadable">依頼を読み取れません。署名はしていません。</string>
+    <string name="refuse_sign_failed">署名できませんでした。回答は送っていません。</string>
+    <string name="field_amount">金額</string>
+    <string name="field_value_class">価値区分</string>
+    <string name="field_provider">提供者</string>
+    <string name="field_expires">期限</string>
+    <string name="field_data">送るデータ</string>
+    <string name="field_max_tokens">トークン数の上限</string>
+    <string name="field_demand">需要</string>
+    <string name="field_answer">回答</string>
+    <string name="field_measured">計測</string>
+    <string name="field_order_id">注文 ID</string>
+    <string name="field_receipt_id">受領記録 ID</string>
+    <string name="field_node">ノード</string>
+    <string name="field_model_revision">モデルの版</string>
+    <string name="field_model_digest">モデルのダイジェスト</string>
+    <string name="field_owner_key">承認用の鍵</string>
+    <string name="field_error">エラー</string>
+    <string name="value_devnet">devnet（実際の価値なし）</string>
+    <string name="value_simulation">simulation（実際の価値なし）</string>
+    <string name="demand_owner_internal">所有者自身の利用</string>
+    <string name="data_prompt">プロンプト（入力文）</string>
+    <string name="measured_tokens">入力 %1$s、出力 %2$s（トークン）</string>
+    <string name="unknown">記載なし</string>
+    <string name="details_show">技術情報を表示</string>
+    <string name="details_hide">技術情報を隠す</string>
+</resources>

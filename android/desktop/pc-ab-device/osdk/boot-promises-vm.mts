@@ -4,7 +4,7 @@
 // product's own keys are never used: a case changes bytes, or signs with a key made for this run and thrown away.
 //
 //   node host-ops.mts plan boot-promises-vm -- --work <new folder> --image <factory.raw.zst> --sha256 <digest of the raw>
-//   node host-ops.mts run  boot-promises-vm --receipt <digest> -- <the same> [--only case,case] [--seconds n]
+//   node host-ops.mts run  boot-promises-vm --receipt <digest> -- <the same> [--only case,case] [--seconds n] [--at-once 1]
 //
 // With --loader <unsigned GBL .efi> every case starts that loader instead of the shipped one. It is signed with a key made
 // for the run, which only the VM's own firmware trusts.
@@ -21,7 +21,7 @@ import { crc32, deflateSync } from "node:zlib";
 
 const SECTOR = 512;
 /** First sectors of the factory layout (composition-summary.json of the image). */
-export const AT = { esp: 2048, super: 264192, misc: 25430016, metadata: 25563136, bootA: 26349568, bootB: 26611712, vbmetaA: 26873856, vbmetaB: 26875904, userdata: 26877952 } as const;
+export const AT = { esp: 2048, super: 264192, misc: 25430016, metadata: 25563136, bootA: 26349568, bootB: 26611712, vbmetaA: 26873856, vbmetaB: 26875904, userdata: 26877952, bootState: 60432384 } as const;
 const MIB = 1 << 20, VBMETA_BYTES = 65536;
 
 export interface Seen {
@@ -34,8 +34,9 @@ export interface Seen {
 }
 
 /** What the loader decided, read from the serial line. */
-export function verdict(s: Seen): "android" | "kernel-only" | "refused-by-loader" | "refused-by-firmware" | "silent" {
+export function verdict(s: Seen): "android" | "kernel-only" | "stopped" | "refused-by-loader" | "refused-by-firmware" | "silent" {
   if (s.kernelAt !== null) return s.pictureAt !== null ? "android" : "kernel-only";
+  if (/AWAI_EFI_STOPPED=/.test(s.serial)) return "stopped";
   if (/AWAI_EFI_/.test(s.serial)) return "refused-by-loader";
   return /Access Denied|Security Violation/.test(s.serial) ? "refused-by-firmware" : "silent";
 }
@@ -55,6 +56,51 @@ export function logicalStart(sup: Buffer, name: string): number | null {
     return Number(sup.readBigUInt64LE(e + 12)) * SECTOR;
   }
   return null;
+}
+
+/** The metadata of slot A as slot B's: every name changes sides, and `moved` gets its blocks at another place in super. */
+export function otherSlotMetadata(meta: Buffer, moved: string, toSector: number): Buffer {
+  const m = Buffer.from(meta), start = m.readUInt32LE(8), size = m.readUInt32LE(44);
+  if (m.readUInt32LE(0) !== 0x414c5030) throw new Error("no logical partition metadata");
+  const table = (n: number) => ({ off: start + m.readUInt32LE(80 + 12 * n), count: m.readUInt32LE(84 + 12 * n), size: m.readUInt32LE(88 + 12 * n) });
+  const parts = table(0), extents = table(1), groups = table(2);
+  const swap = (at: number) => { const name = m.toString("latin1", at, at + 36).replace(/\0.*$/s, ""), side = name.slice(-2); if (side === "_a" || side === "_b") m.write(side === "_a" ? "b" : "a", at + name.length - 1, "latin1"); return name; };
+  for (let i = 0; i < groups.count; i++) swap(groups.off + i * groups.size);
+  for (let i = 0; i < parts.count; i++) {
+    const p = parts.off + i * parts.size;
+    if (swap(p) !== moved) continue;
+    for (let k = 0, to = toSector; k < m.readUInt32LE(p + 44); k++) { const e = extents.off + (m.readUInt32LE(p + 40) + k) * extents.size; m.writeBigUInt64LE(BigInt(to), e + 12); to += Number(m.readBigUInt64LE(e)); }
+  }
+  createHash("sha256").update(m.subarray(start, start + size)).digest().copy(m, 48);
+  m.fill(0, 12, 44); createHash("sha256").update(m.subarray(0, start)).digest().copy(m, 12);
+  return m;
+}
+
+/** Every extent of a logical partition, in sectors from the start of super, and the first sector nothing uses. */
+export function extentsOf(meta: Buffer, name: string): { extents: Array<{ at: number; sectors: number }>; free: number } {
+  const start = meta.readUInt32LE(8), table = (n: number) => ({ off: start + meta.readUInt32LE(80 + 12 * n), count: meta.readUInt32LE(84 + 12 * n), size: meta.readUInt32LE(88 + 12 * n) }), parts = table(0), ext = table(1);
+  const all = Array.from({ length: ext.count }, (_, i) => ({ at: Number(meta.readBigUInt64LE(ext.off + i * ext.size + 12)), sectors: Number(meta.readBigUInt64LE(ext.off + i * ext.size)) }));
+  const free = Math.ceil(Math.max(0, ...all.map((e) => e.at + e.sectors)) / 2048) * 2048;
+  for (let i = 0; i < parts.count; i++) { const p = parts.off + i * parts.size; if (meta.toString("latin1", p, p + 36).replace(/\0.*$/s, "") === name) return { extents: all.slice(meta.readUInt32LE(p + 40), meta.readUInt32LE(p + 40) + meta.readUInt32LE(p + 44)), free }; }
+  return { extents: [], free };
+}
+
+/** The slot state the loader and Android share (boot-state-record.c): two records, the newer one counts. */
+export function slotState(region: Buffer): { record: number; env: Record<string, string> } {
+  const generation = [0, 1].map((i) => (region.toString("latin1", i * 8192, i * 8192 + 8) === "AWAIST01" ? Number(region.readBigUInt64BE(i * 8192 + 8)) : 0)), record = generation[1]! > generation[0]! ? 1 : 0;
+  if (!generation[record]) throw new Error("no slot state");
+  return { record, env: Object.fromEntries([...region.toString("latin1", record * 8192 + 64, record * 8192 + 1088).matchAll(/^(\w+)=(.*)$/gm)].map((x) => [x[1]!, x[2]!])) };
+}
+/** The same region with other values, sealed again. */
+export function withSlotState(region: Buffer, change: Record<string, string>): Buffer {
+  const out = Buffer.from(region), { record } = slotState(region), at = record * 8192;
+  let env = region.toString("latin1", at + 64, at + 1088).replace(/#+$/, "");
+  for (const [k, v] of Object.entries(change)) { if (!new RegExp(`^${k}=`, "m").test(env)) throw new Error(`no ${k}`); env = env.replace(new RegExp(`^${k}=.*$`, "m"), `${k}=${v}`); }
+  if (env.length > 1024) throw new Error("the slot state is full");
+  out.write(env.padEnd(1024, "#"), at + 64, "latin1");
+  out.writeUInt32BE(crc32(out.subarray(at, at + 4096)), at + 4096 + 16);
+  out.writeUInt32BE(crc32(out.subarray(at + 4096, at + 4096 + 20)), at + 4096 + 20);
+  return out;
 }
 
 /** Where the TPM's saved state holds an NV index of eight bytes with this value: its length, then the value, high byte first. */
@@ -200,8 +246,11 @@ function png({ width, height, rgb }: Screen): Buffer {
 
 interface Machine { dir: string; disk: string; vars: string; tpm: string }
 
-/** One start of the VM. Ends at `seconds`, when the guest resets, or `cut.after` ms after the loader has said `cut.said`. */
-async function boot(m: Machine, name: string, seconds: number, pictures: boolean, cut?: { said: RegExp; after: number }): Promise<Seen & { memory: Memory; ended: "time" | "reset" | "firmware"; seconds: number; screens: Array<{ at: number; file: string; colours: number }> }> {
+/** What else a start does: `minutesLater` moves the PC's clock, `enter` presses the key when the loader has stopped. */
+interface How { minutesLater?: number; enter?: boolean }
+
+/** One start of the VM. Ends at `seconds`, when the guest resets or the loader stops, or `cut.after` ms after the loader has said `cut.said`. */
+async function boot(m: Machine, name: string, seconds: number, pictures: boolean, cut?: { said: RegExp; after: number }, how: How = {}): Promise<Seen & { memory: Memory; ended: "time" | "reset" | "firmware" | "stopped"; seconds: number; screens: Array<{ at: number; file: string; colours: number }> }> {
   const at = (f: string) => join(m.dir, f), serial = at(`${name}.serial.log`);
   for (const f of ["tpm.sock", "qmp.sock", "vnc.sock"]) rmSync(at(f), { force: true });
   must(["swtpm", "socket", "--tpm2", "--tpmstate", `dir=${m.tpm}`, "--ctrl", `type=unixio,path=${at("tpm.sock")}`, "--pid", `file=${at("tpm.pid")}`, "--daemon"], ENV);
@@ -211,16 +260,25 @@ async function boot(m: Machine, name: string, seconds: number, pictures: boolean
     "-drive", `if=none,id=disk,format=qcow2,file=${m.disk}`, "-device", "nvme,id=awai,serial=LAB-PRODUCT,addr=0x6,bootindex=1", "-device", "nvme-ns,drive=disk,bus=awai,nsid=1,eui64=0x9c84c9aa4d619cbf",
     "-object", "rng-random,id=rnd,filename=/dev/urandom", "-device", "virtio-rng-pci,rng=rnd", ...GPU, "-smbios", "type=1,uuid=E17C4588-8669-66FC-1CAF-0C47A9609CBF",
     "-chardev", `socket,id=ctpm,path=${at("tpm.sock")}`, "-tpmdev", "emulator,id=tpm0,chardev=ctpm", "-device", "tpm-tis,tpmdev=tpm0",
-    "-vnc", `unix:${at("vnc.sock")}`, "-action", "reboot=shutdown,shutdown=pause", "-serial", `file:${serial}`, "-qmp", `unix:${at("qmp.sock")},server=on,wait=off`],
+    "-vnc", `unix:${at("vnc.sock")}`, "-rtc", `base=${new Date(Date.now() + (how.minutesLater ?? 0) * 60_000).toISOString().slice(0, 19)}`, "-action", "reboot=shutdown,shutdown=pause", "-serial", `file:${serial}`, "-qmp", `unix:${at("qmp.sock")},server=on,wait=off`],
   { env: ENV, stdio: ["ignore", "ignore", openSync(at(`${name}.qemu.log`), "w")] });
   const t0 = Date.now(), s = () => (Date.now() - t0) / 1000, screens: Array<{ at: number; file: string; colours: number }> = [];
-  let kernelAt: number | null = null, ended: "time" | "reset" | "firmware" = "time", next = 0, asked = 2;
+  let kernelAt: number | null = null, ended: "time" | "reset" | "firmware" | "stopped" = "time", next = 0, asked = 2;
   const text = () => (existsSync(serial) ? readFileSync(serial, "utf8").replace(/\r/g, "") : "");
   while (s() < seconds) {
     // a guest that resets stays paused, so that its memory can still be read
     if (q.exitCode !== null || (s() >= asked && ((asked = s() + 1), (await qmp(at("qmp.sock"), [{ execute: "query-status" }])).includes("shutdown")))) { ended = "reset"; break; }
     // a loader that refuses hands back to the firmware, which then waits for a person
     if (/No bootable option or device was found/.test(text())) { ended = "firmware"; break; }
+    // the loader stopped on purpose: what a person sees, and what the key does
+    if (ended !== "stopped" && /AWAI_EFI_STOPPED=QUICK_RESTARTS/.test(text())) {
+      await sleep(3000);
+      const seen = await screen(at("vnc.sock")), file = at(`${name}.stopped.png`);
+      if (seen) { writeFileSync(file, png(seen)); screens.push({ at: Math.round(s()), file, colours: colours(seen.rgb) }); }
+      ended = "stopped";
+      if (!how.enter) break;
+      await qmp(at("qmp.sock"), [{ execute: "send-key", arguments: { keys: [{ type: "qcode", data: "ret" }] } }]);
+    }
     if (cut && cut.said.test(text())) { await sleep(cut.after); break; }
     if (kernelAt === null && /Booting kernel/.test(text())) kernelAt = Math.round(s() * 10) / 10;
     if (pictures && kernelAt !== null && s() >= next) {
@@ -246,7 +304,7 @@ export function colours(rgb: Buffer): number {
 }
 export const firstPicture = (screens: Array<{ at: number; colours: number }>, enough = 1000): number | null => screens.find((x) => x.colours >= enough)?.at ?? null;
 
-const lines = (serial: string) => serial.split("\n").filter((l) => /AWAI_EFI_(REFUSED|RECOVERY_REQUEST|RETURN_TO|SECURE_BOOT|TPM2_NV|BOOT_PROVIDERS)|AVB |Boot mode|Booting kernel|Fatal|panicked|Err\(|Error|Denied|Violation|BdsDxe/.test(l)).map((l) => l.slice(0, 200)).slice(0, 14);
+const lines = (serial: string) => serial.split("\n").filter((l) => /AWAI_EFI_(QUICK_RESTARTS|OTHER_SLOT|STOPPED|REFUSED|RECOVERY_REQUEST|RETURN_TO|SECURE_BOOT|TPM2_NV|BOOT_PROVIDERS)|AVB |Boot mode|Booting kernel|Fatal|panicked|Err\(|Error|Denied|Violation|BdsDxe/.test(l)).map((l) => l.slice(0, 200)).slice(0, 18);
 
 /** The keys Android made for the encrypted volume, read from the metadata partition while the VM is off. */
 function dataFacts(m: Machine) {
@@ -334,6 +392,29 @@ async function main(argv: string[]): Promise<number> {
   };
   const ask = (m: Machine, message = resetRequest()) => writeDisk(m.disk, AT.misc * SECTOR, message);
   const asked = (m: Machine) => { const b = readDisk(m.disk, AT.misc, 2048); return { command: b.subarray(0, 32).toString("latin1").replace(/\0.*$/s, ""), empty: b.every((x) => x === 0) }; };
+  const damageSystem = (m: Machine) => {
+    const p = logicalStart(superHead, "system_a"); if (p === null) throw new Error("no system_a in super");
+    for (let i = 0; i < 8; i++) writeDisk(m.disk, AT.super * SECTOR + p + (256 + i * 4) * MIB, randomBytes(4 * MIB));
+  };
+  const readState = (m: Machine) => readDisk(m.disk, AT.bootState, 65536).subarray(0, 16384);
+  const slotsNow = (m: Machine) => Object.fromEntries(Object.entries(slotState(readState(m)).env).filter(([k]) => /slot/.test(k)).map(([k, v]) => [k.replace("abootctrl_", ""), v]));
+  /** Slot B as an update leaves it: the other partitions shared, the present `system_a` copied to a place of its own, both slots good. */
+  const fillSlotB = (m: Machine) => {
+    const max = superHead.readUInt32LE(4096 + 40), meta = superHead.subarray(12288, 12288 + max), { extents, free } = extentsOf(meta, "system_a");
+    let to = free;
+    for (const e of extents) for (let done = 0; done < e.sectors; done += 131072) { const n = Math.min(131072, e.sectors - done); writeDisk(m.disk, (AT.super + to) * SECTOR, readDisk(m.disk, AT.super + e.at + done, n * SECTOR)); to += n; }
+    if (AT.super + to > AT.misc) throw new Error("super has no room for a second system");
+    const b = otherSlotMetadata(meta, "system_a", free), slots = superHead.readUInt32LE(4096 + 44);
+    for (const copy of [0, slots]) writeDisk(m.disk, AT.super * SECTOR + 12288 + (copy + 1) * max, b);
+    writeDisk(m.disk, AT.bootState * SECTOR, withSlotState(readState(m), { abootctrl_slot_b_is_bootable: "true", abootctrl_slot_b_is_successful: "true", abootctrl_slot_b_retry_count: "" }));
+  };
+  const short = (start: number, s: Awaited<ReturnType<typeof boot>>) => ({ start, verdict: verdict(s), quick: /QUICK_RESTARTS=(\d)/.exec(s.serial)?.[1] ?? null, slot: s.memory.properties["ro.boot.slot_suffix"] ?? null, pictureAt: s.pictureAt, seconds: s.seconds, ended: s.ended, said: [...s.serial.matchAll(/AWAI_EFI_(?:OTHER_SLOT|STOPPED)=\w+/g)].map(String), kernel: s.memory.kernel.slice(-2) });
+  /** Starts again and again, as the PC does by itself, until a start shows the setup screen or the loader stops. */
+  const loop = async (m: Machine, from: number, to: number) => {
+    const out: Array<ReturnType<typeof short> & { active: string | undefined }> = [];
+    for (let i = from; i <= to; i++) { out.push({ ...short(i, await boot(m, `start-${i}`, seconds, true, undefined, { enter: true })), active: slotsNow(m).global_active_slot }); if (["stopped", "android"].includes(out.at(-1)!.verdict)) break; }
+    return out;
+  };
   const cases: Record<string, { how: string; prepare: (m: Machine) => unknown; seconds?: number; then?: (m: Machine) => Promise<Record<string, unknown>> }> = {
     "second-start": { how: "nothing changed; power cut after the first start", prepare: () => dataFacts(unit), seconds },
     "same-bytes": { how: "control: every place the other cases change is written again with its own bytes", prepare: (m) => { both(m, AT.vbmetaA, AT.vbmetaB, vbmeta); both(m, AT.bootA, AT.bootB, bootHead); changeLoader(m, 0); return { counters: counter(m, 5, 5) }; } },
@@ -356,12 +437,19 @@ async function main(argv: string[]): Promise<number> {
       for (const p of places) writeDisk(m.disk, AT.super * SECTOR + p, flip(readDisk(m.disk, AT.super + p / SECTOR, 65536), 1024 + 5));
       return { places };
     }, seconds },
-    "system-beyond-repair": { how: "32 MiB in the middle of system_a overwritten: Android starts, then reads blocks nothing can repair; nine starts", prepare: (m) => {
-      const p = logicalStart(superHead, "system_a"); if (p === null) throw new Error("no system_a in super");
-      for (let i = 0; i < 8; i++) writeDisk(m.disk, AT.super * SECTOR + p + (256 + i * 4) * MIB, randomBytes(4 * MIB));
-    }, seconds, then: async (m) => {
+    "system-beyond-repair": { how: "32 MiB in the middle of system_a overwritten: Android starts, then reads blocks nothing can repair; nine starts", prepare: damageSystem, seconds, then: async (m) => {
       const next = []; for (let i = 2; i <= 9; i++) { const s = await boot(m, `start-${i}`, seconds, true); next.push({ start: i, verdict: verdict(s), slot: /Booting slot (\w)|slot[_ ]([ab])\b/i.exec(s.serial)?.[0] ?? null, seconds: s.seconds, ended: s.ended, lines: lines(s.serial).slice(-4), kernel: s.memory.kernel.slice(-2) }); }
       return { next };
+    } },
+    "loop-stops": { how: "the same damage, slot B empty: starts until the loader stops, Enter, then one start more", prepare: damageSystem, seconds, then: async (m) => {
+      const next = await loop(m, 2, 9), slots = slotsNow(m);
+      return { next, slots, afterEnter: told(await boot(m, "after-enter", seconds, true)) };
+    } },
+    "loop-other-slot": { how: "the same damage, and a sound slot B: starts until B shows the setup screen, then one start more", prepare: (m) => { fillSlotB(m); damageSystem(m); }, seconds, then: async (m) => ({ next: await loop(m, 2, 9), slots: slotsNow(m), again: told(await boot(m, "again", seconds, true)), slotsAfter: slotsNow(m) }) },
+    "both-slots-broken": { how: "slot B filled with the damaged system as well", prepare: (m) => { damageSystem(m); fillSlotB(m); }, seconds, then: async (m) => ({ next: await loop(m, 2, 10), slots: slotsNow(m) }) },
+    "quick-restarts": { how: "control: a sound system, switched off after 40 s six times, then a start six minutes later by its clock", prepare: () => undefined, seconds: 40, then: async (m) => {
+      const next: unknown[] = []; for (let i = 2; i <= 6; i++) next.push(short(i, await boot(m, `start-${i}`, 40, true)));
+      return { next, later: short(7, await boot(m, "later", 40, true, undefined, { minutesLater: 7 })), slots: slotsNow(m) };
     } },
     "older-image": { how: "the TPM already accepted rollback index 6; the image has 5", prepare: (m) => ({ counters: counter(m, 5, 6) }) },
     "counter-below-floor": { how: "the TPM holds index 4, below the floor of 5 the loader was built with", prepare: (m) => ({ counters: counter(m, 5, 4) }) },
@@ -403,9 +491,9 @@ async function main(argv: string[]): Promise<number> {
     } catch (e) { keep(name, { how: c.how, error: (e as Error).message }); }
     finally { rmSync(m.disk, { force: true }); }
   };
-  // two at a time
+  // two at a time, or one where the host has little memory to spare
   const queue = [...names];
-  await Promise.all([0, 1].map(async () => { for (let n = queue.shift(); n; n = queue.shift()) await run(n); }));
+  await Promise.all((flag("--at-once") === "1" ? [0] : [0, 1]).map(async () => { for (let n = queue.shift(); n; n = queue.shift()) await run(n); }));
   return 0;
 }
 
