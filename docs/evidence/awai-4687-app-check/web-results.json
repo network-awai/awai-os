@@ -1,0 +1,2436 @@
+{
+ "schema": "awai.app-check.v1",
+ "product": "aosp_cf_x86_64_only_phone",
+ "bootCompleted": true,
+ "date": "2026-12-24",
+ "apps": [
+  {
+   "id": "bot:dokushinjutsu",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [],
+   "complete": true,
+   "crashes": 0,
+   "web": {
+    "url": "https://aozora.app/dokushinjutsu.pds.yataverse.com",
+    "loaded": true,
+    "facts": {
+     "title": "Aozora · Awai AT Protocol & OSDK",
+     "text": 372,
+     "fields": 0,
+     "buttons": 18,
+     "scripts": 1,
+     "links": 1,
+     "saved": 0,
+     "path": "/dokushinjutsu.pds.yataverse.com",
+     "loading": false
+    },
+    "hosts": [
+     "aozora.app",
+     "appview.aozora.app"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "bot:gishi",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [],
+   "complete": true,
+   "crashes": 0,
+   "web": {
+    "url": "https://aozora.app/gishi.pds.yataverse.com",
+    "loaded": true,
+    "facts": {
+     "title": "Aozora · Awai AT Protocol & OSDK",
+     "text": 522,
+     "fields": 0,
+     "buttons": 25,
+     "scripts": 1,
+     "links": 2,
+     "saved": 0,
+     "path": "/gishi.pds.yataverse.com",
+     "loading": false
+    },
+    "hosts": [
+     "aozora.app",
+     "appview.aozora.app"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "bot:honne",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [],
+   "complete": true,
+   "crashes": 0,
+   "web": {
+    "url": "https://aozora.app/honne.pds.yataverse.com",
+    "loaded": true,
+    "facts": {
+     "title": "Aozora · Awai AT Protocol & OSDK",
+     "text": 326,
+     "fields": 0,
+     "buttons": 18,
+     "scripts": 1,
+     "links": 1,
+     "saved": 0,
+     "path": "/honne.pds.yataverse.com",
+     "loading": false
+    },
+    "hosts": [
+     "aozora.app",
+     "appview.aozora.app"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "bot:hyoka",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [],
+   "complete": true,
+   "crashes": 0,
+   "web": {
+    "url": "https://aozora.app/hyoka.pds.yataverse.com",
+    "loaded": true,
+    "facts": {
+     "title": "Aozora · Awai AT Protocol & OSDK",
+     "text": 288,
+     "fields": 0,
+     "buttons": 18,
+     "scripts": 1,
+     "links": 1,
+     "saved": 0,
+     "path": "/hyoka.pds.yataverse.com",
+     "loading": false
+    },
+    "hosts": [
+     "aozora.app",
+     "appview.aozora.app"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "button:cloud-itonami/cloud-itonami-isic-6910",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [],
+   "complete": true,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/cloud-itonami/cloud-itonami-isic-6910/",
+    "loaded": true,
+    "facts": {
+     "title": "法人設立 — 受理・法域判定・登記（営み OS） — itonami.cloud",
+     "text": 572,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 9,
+     "saved": 0,
+     "path": "/cloud-itonami/cloud-itonami-isic-6910/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "button:kotoba-lang/kami-genko",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [],
+   "complete": true,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/kotoba-lang/kami-genko/",
+    "loaded": true,
+    "facts": {
+     "title": "原稿 genko — manga 原稿エディタ — itonami.cloud",
+     "text": 249,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 6,
+     "saved": 0,
+     "path": "/kotoba-lang/kami-genko/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-cofog-03.2",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/cloud-itonami/cloud-itonami-cofog-03.2/",
+    "loaded": true,
+    "facts": {
+     "title": "消防 — 現地調査・火災リスク判定・危険事象エスカレーション（営み OS） — itonami.cloud",
+     "text": 616,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 9,
+     "saved": 0,
+     "path": "/cloud-itonami/cloud-itonami-cofog-03.2/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg3"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isco-2412",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/cloud-itonami/cloud-itonami-isco-2412/",
+    "loaded": true,
+    "facts": {
+     "title": "金融・投資アドバイザー — 推奨発行・取引執行承認・資金移動承認（営み OS） — itonami.cloud",
+     "text": 1035,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 9,
+     "saved": 0,
+     "path": "/cloud-itonami/cloud-itonami-isco-2412/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg3"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-0162",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/cloud-itonami/cloud-itonami-isic-0162/",
+    "loaded": true,
+    "facts": {
+     "title": "地域農業支援 — 訪問受理・法域判定・圃場サンプリング・防除処理（営み OS） — itonami.cloud",
+     "text": 1470,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 9,
+     "saved": 0,
+     "path": "/cloud-itonami/cloud-itonami-isic-0162/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg3"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-0610",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-0610/",
+    "loaded": true,
+    "facts": {
+     "title": "原油・天然ガス採掘 — 坑井受入・法域評価・採掘・生産精算 — 営み OS",
+     "text": 7328,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-0610/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-0810",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-0810/",
+    "loaded": true,
+    "facts": {
+     "title": "採石 — 受入・採掘・出荷 — 営み OS",
+     "text": 3194,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-0810/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-2610",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-2610/",
+    "loaded": true,
+    "facts": {
+     "title": "半導体ファブ — ロット投入・工程実行・歩留まり監査 — 営み OS",
+     "text": 3239,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-2610/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-3510",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-3510/",
+    "loaded": true,
+    "facts": {
+     "title": "配電 — 供給開始・停止・停電復旧 — 営み OS",
+     "text": 3470,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-3510/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-3600",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-3600/",
+    "loaded": true,
+    "facts": {
+     "title": "上水道 — 取水・水質判定・報告公表・警報 — 営み OS",
+     "text": 3220,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-3600/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-4210",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-4210/",
+    "loaded": true,
+    "facts": {
+     "title": "道路・鉄道建設 — 現場記録・作業スケジュール提案・安全性懸念の通報・資材発注提案 — 営み OS",
+     "text": 4573,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-4210/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-4211",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-4211/",
+    "loaded": true,
+    "facts": {
+     "title": "建築 — 現場受理・気象判定・ロボット施工・引渡し — 営み OS",
+     "text": 4607,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-4211/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-4520-carwash",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-4520-carwash/",
+    "loaded": true,
+    "facts": {
+     "title": "洗車 — 受付・排水計画検証・排水許可審査・洗車工程・返却 — 営み OS",
+     "text": 5682,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-4520-carwash/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-4630",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-4630/",
+    "loaded": true,
+    "facts": {
+     "title": "食料品・飲料・たばこ卸売 — 受注・規制確認・出荷・請求 — 営み OS",
+     "text": 3567,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-4630/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-4659",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-4659/",
+    "loaded": true,
+    "facts": {
+     "title": "精密機械器具卸売 — 受注・出荷・請求 — 営み OS",
+     "text": 3559,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-4659/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webf2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-4711",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-4711/",
+    "loaded": true,
+    "facts": {
+     "title": "総合小売 — 発注・入荷・販売 — 営み OS",
+     "text": 3765,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-4711/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webf2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-4759",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-4759/",
+    "loaded": true,
+    "facts": {
+     "title": "家電・家具・照明小売 — 販売記録・配送手配・仕入発注調整・保証懸念 — 営み OS",
+     "text": 3595,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-4759/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webf2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-4920",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-4920/",
+    "loaded": true,
+    "facts": {
+     "title": "貨物運送 — 引受・輸送・精算 — 営み OS",
+     "text": 3961,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-4920/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webf2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-4921",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-4921/",
+    "loaded": true,
+    "facts": {
+     "title": "都市交通 — 運行・配車・整備 — 営み OS",
+     "text": 3160,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-4921/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webf2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-5210",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-5210/",
+    "loaded": true,
+    "facts": {
+     "title": "石油ターミナル貯蔵 — 受入・受領検証・計上・引渡 — 営み OS",
+     "text": 4378,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-5210/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webf2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-5229",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-5229/",
+    "loaded": true,
+    "facts": {
+     "title": "貨物利用運送・通関 — 記録・配車手配・通関懸念 — 営み OS",
+     "text": 3573,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-5229/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webf2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-5820",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-5820/",
+    "loaded": true,
+    "facts": {
+     "title": "CRM — 商談・サブスクリプション — 営み OS",
+     "text": 3216,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-5820/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webf2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-6310",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-6310/",
+    "loaded": true,
+    "facts": {
+     "title": "人事 — 従業員・評価・配置 — 営み OS",
+     "text": 3362,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-6310/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webf2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-6399",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-6399/",
+    "loaded": true,
+    "facts": {
+     "title": "求人メタサーチ — 掲載・取下げ — 営み OS",
+     "text": 3896,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-6399/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webf2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-6411",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-6411/",
+    "loaded": true,
+    "facts": {
+     "title": "中央銀行業務 — 会員金融機関受理・準備預金口座要件検証・コルレス銀行DD・口座開設・決済バッチ実行 — 営み OS",
+     "text": 4992,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-6411/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webf2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-6420",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-6420/",
+    "loaded": true,
+    "facts": {
+     "title": "持株会社 — 持株記録受理・開示要件検証・実質的支配者確認・分配実施・持株構成変更記録 — 営み OS",
+     "text": 4785,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-6420/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webf2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-6492",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-6492/",
+    "loaded": true,
+    "facts": {
+     "title": "貸金 — 受理・法域判定・返済能力審査・承認・融資実行 — 営み OS",
+     "text": 5368,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-6492/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webf2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-6499",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-6499/",
+    "loaded": true,
+    "facts": {
+     "title": "ベンチャーファンド — LP 受入・DD・投資実行・分配 — 営み OS",
+     "text": 3891,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-6499/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webf2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-6512",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-6512/",
+    "loaded": true,
+    "facts": {
+     "title": "損害保険 — 申込・法域評価・KYC・成立・請求受付・保険金支払い — 営み OS",
+     "text": 6634,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-6512/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webf2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-6612",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-6612/",
+    "loaded": true,
+    "facts": {
+     "title": "証券・商品先物ブローカレッジ — 口座受理・法域判定・利益相反審査・適合性審査・発注・約定 — 営み OS",
+     "text": 6181,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-6612/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webf2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-6622",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-6622/",
+    "loaded": true,
+    "facts": {
+     "title": "保険代理店・保険仲立業 — 媒介案件の受理・法域評価・利益相反審査・契約媒介・手数料計上 — 営み OS",
+     "text": 9021,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-6622/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-6810",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-6810/",
+    "loaded": true,
+    "facts": {
+     "title": "不動産 — 物件受理・法域別の開示/権原書類判定・関係者KYC・成約 — 営み OS",
+     "text": 4790,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-6810/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-6910",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-6910/",
+    "loaded": true,
+    "facts": {
+     "title": "法人設立 — 受理・法域判定・登記 — 営み OS",
+     "text": 3502,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-6910/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-6920",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-6920/",
+    "loaded": true,
+    "facts": {
+     "title": "会計・監査・税務 — 受理・法域判定・独立性審査・監査意見・申告 — 営み OS",
+     "text": 4949,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-6920/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-7020",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-7020/",
+    "loaded": true,
+    "facts": {
+     "title": "経営コンサルティング — 受任・調査・利益相反審査・成果物発行 — 営み OS",
+     "text": 3705,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-7020/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-7110",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-7110/",
+    "loaded": true,
+    "facts": {
+     "title": "建築設計・エンジニアリング — 受託・法域評価・設計検証・認証納品 — 営み OS",
+     "text": 7364,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-7110/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-7310",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-7310/",
+    "loaded": true,
+    "facts": {
+     "title": "広告出稿 — 受理・媒体計画・掲載先審査・リスク審査・出稿 — 営み OS",
+     "text": 4226,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-7310/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-7320",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-7320/",
+    "loaded": true,
+    "facts": {
+     "title": "市場調査・世論調査 — 受理・方法論検証・リスク審査・結果公表 — 営み OS",
+     "text": 4131,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-7320/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-7810",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-7810/",
+    "loaded": true,
+    "facts": {
+     "title": "職業紹介 — 受理・マッチング・就職 — 営み OS",
+     "text": 4555,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-7810/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-8121",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-8121/",
+    "loaded": true,
+    "facts": {
+     "title": "建物清掃 — 作業記録・清掃手配・資材発注調整・安全懸念 — 営み OS",
+     "text": 3498,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-8121/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-8129",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-8129/",
+    "loaded": true,
+    "facts": {
+     "title": "産業清掃 — 作業記録・作業手配・資材発注調整・安全懸念 — 営み OS",
+     "text": 3493,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-8129/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-851",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-851/",
+    "loaded": true,
+    "facts": {
+     "title": "初等教育 — 出欠・面談・調達 — 営み OS",
+     "text": 3322,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-851/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-852",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-852/",
+    "loaded": true,
+    "facts": {
+     "title": "中等教育 — 出欠・面談・調達 — 営み OS",
+     "text": 3174,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-852/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-853",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-853/",
+    "loaded": true,
+    "facts": {
+     "title": "高等教育 — 履修・施設・調達 — 営み OS",
+     "text": 3465,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-853/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-854",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-854/",
+    "loaded": true,
+    "facts": {
+     "title": "職業教育 — 受講・施設・調達 — 営み OS",
+     "text": 3381,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-854/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-9101",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-9101/",
+    "loaded": true,
+    "facts": {
+     "title": "図書館・アーカイブ — 受入・法域評価・貸出・保存処置 — 営み OS",
+     "text": 6687,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-9101/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg1"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-9411",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-9411/",
+    "loaded": true,
+    "facts": {
+     "title": "事業者団体・使用者団体 — 会員受理・法域判定・ロビー登録審査・公表意見の公表 — 営み OS",
+     "text": 4780,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-9411/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-9522",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-9522/",
+    "loaded": true,
+    "facts": {
+     "title": "家電修理 — 受理・法域判定・安全審査・冷媒資格審査・修理完了・返却 — 営み OS",
+     "text": 6090,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-9522/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-9523",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-9523/",
+    "loaded": true,
+    "facts": {
+     "title": "靴・革製品修理 — 受理・法域判定・安全審査・真贋審査・修理完了・返却 — 営み OS",
+     "text": 5733,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-9523/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-9601",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-9601/",
+    "loaded": true,
+    "facts": {
+     "title": "クリーニング業 — 受理・取扱方法検証・資格審査・洗濯処理・返却 — 営み OS",
+     "text": 5345,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-9601/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-9601-carpet",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-9601-carpet/",
+    "loaded": true,
+    "facts": {
+     "title": "カーペット清掃 — 受付・ケア計画検証・繊維/色堅牢度審査・洗浄工程・返却 — 営み OS",
+     "text": 5605,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-9601-carpet/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-9601-coinlaundry",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-9601-coinlaundry/",
+    "loaded": true,
+    "facts": {
+     "title": "コインランドリー — 機器登録・衛生計画検証・点検審査・機器停止・残置物保管 — 営み OS",
+     "text": 4729,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-9601-coinlaundry/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-9609",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-9609/",
+    "loaded": true,
+    "facts": {
+     "title": "その他個人サービス — 受理・法域判定・身元審査・紹介確定 — 営み OS",
+     "text": 4885,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-9609/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-isic-9609-petcare",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/cloud-itonami-isic-9609-petcare/",
+    "loaded": true,
+    "facts": {
+     "title": "ペットケア — 受付・ケア計画検証・狂犬病予防注射審査・施術・返却 — 営み OS",
+     "text": 5646,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/cloud-itonami-isic-9609-petcare/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "dapp:cloud-itonami/cloud-itonami-rirekisho",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [],
+   "complete": true,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/app/cloud-itonami-rirekisho/",
+    "loaded": true,
+    "facts": {
+     "title": "履歴書をつくる — 厚生労働省 様式例(2021)",
+     "text": 4030,
+     "fields": 40,
+     "buttons": 3,
+     "scripts": 5,
+     "links": 83,
+     "saved": 0,
+     "path": "/sites/app/cloud-itonami-rirekisho/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "dapp:cloud-itonami/inkan",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [],
+   "complete": true,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/app/inkan/",
+    "loaded": true,
+    "facts": {
+     "title": "inkan — 印影をつくる",
+     "text": 3918,
+     "fields": 7,
+     "buttons": 3,
+     "scripts": 6,
+     "links": 83,
+     "saved": 0,
+     "path": "/sites/app/inkan/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "dapp:cloud-itonami/ma",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/ma/",
+    "loaded": true,
+    "facts": {
+     "title": "M&A マッチング — マンデート受理・本人確認・組み合わせ審査・ショートリスト・引き合わせ — 営み OS",
+     "text": 6005,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/ma/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "dapp:cloud-itonami/os",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/cloud-itonami/os/",
+    "loaded": true,
+    "facts": {
+     "title": "cloud-itonami — 営み — 営み OS",
+     "text": 72343,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 134,
+     "saved": 0,
+     "path": "/sites/cloud-itonami/os/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "dapp:cloud-itonami/shirohan",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [],
+   "complete": true,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/app/shirohan/",
+    "loaded": true,
+    "facts": {
+     "title": "白版をつくる — shirohan",
+     "text": 4675,
+     "fields": 14,
+     "buttons": 14,
+     "scripts": 19,
+     "links": 83,
+     "saved": 0,
+     "path": "/sites/app/shirohan/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "dapp:kotoba-lang/kami-app-daw",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [],
+   "complete": true,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/kotoba-lang/kami-app-daw/",
+    "loaded": true,
+    "facts": {
+     "title": "KAMI DAW",
+     "text": 4111,
+     "fields": 58,
+     "buttons": 36,
+     "scripts": 1,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/kotoba-lang/kami-app-daw/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "dapp:kotoba-lang/kami-app-nle",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [],
+   "complete": true,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/kotoba-lang/kami-app-nle/",
+    "loaded": true,
+    "facts": {
+     "title": "KAMI NLE",
+     "text": 4293,
+     "fields": 39,
+     "buttons": 23,
+     "scripts": 1,
+     "links": 81,
+     "saved": 0,
+     "path": "/sites/kotoba-lang/kami-app-nle/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "dapp:kotoba-lang/kami-genko",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [],
+   "complete": true,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/sites/kotoba-lang/kami-genko/",
+    "loaded": true,
+    "facts": {
+     "title": "原稿 genko",
+     "text": 2773,
+     "fields": 2,
+     "buttons": 14,
+     "scripts": 1,
+     "links": 81,
+     "saved": 1,
+     "path": "/sites/kotoba-lang/kami-genko/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg2"
+  },
+  {
+   "id": "web:aozora.app",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "still-loading"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://aozora.app/",
+    "loaded": true,
+    "facts": {
+     "title": "Aozora · Awai AT Protocol & OSDK",
+     "text": 154,
+     "fields": 0,
+     "buttons": 12,
+     "scripts": 1,
+     "links": 1,
+     "saved": 0,
+     "path": "/",
+     "loading": true
+    },
+    "hosts": [
+     "aozora.app",
+     "appview.aozora.app"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg3"
+  },
+  {
+   "id": "web:awai.network",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "undeclared-hosts"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://awai.network/",
+    "loaded": true,
+    "facts": {
+     "title": "A network for collective well-becoming. — awai.network",
+     "text": 7321,
+     "fields": 2,
+     "buttons": 3,
+     "scripts": 4,
+     "links": 60,
+     "saved": 0,
+     "path": "/",
+     "loading": false
+    },
+    "hosts": [
+     "awai.network",
+     "static.cloudflareinsights.com"
+    ],
+    "undeclaredHosts": [
+     "static.cloudflareinsights.com"
+    ],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg3"
+  },
+  {
+   "id": "web:itonami.app",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "still-loading",
+    "page-errors"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.app/",
+    "loaded": true,
+    "facts": {
+     "title": "Itonami — Agent Orchestration IDE",
+     "text": 1155,
+     "fields": 8,
+     "buttons": 127,
+     "scripts": 2,
+     "links": 2,
+     "saved": 1,
+     "path": "/",
+     "loading": true
+    },
+    "hosts": [
+     "itonami.app"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": [
+     {
+      "text": "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self' 'wa",
+      "line": 0
+     },
+     {
+      "text": "Warning: validateDOMNesting(...): %s cannot appear as a descendant of <%s>.%s <button> button \n    at button\n    at button\n    at div\n    at details\n    at section\n    at main\n    at X6t (https://iton",
+      "line": 70
+     },
+     {
+      "text": "Connecting to 'http://127.0.0.1:18490/v1/profile' violates the following Content Security Policy directive: \"connect-src 'self' https://yataverse.com\". The action has been blocked.",
+      "line": 1694
+     },
+     {
+      "text": "Fetch API cannot load http://127.0.0.1:18490/v1/profile. Refused to connect because it violates the document's Content Security Policy.",
+      "line": 1694
+     },
+     {
+      "text": "Connecting to 'http://127.0.0.1:18490/v1/health' violates the following Content Security Policy directive: \"connect-src 'self' https://yataverse.com\". The action has been blocked.",
+      "line": 1694
+     }
+    ]
+   },
+   "run": "webg3"
+  },
+  {
+   "id": "web:itonami.cloud",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [],
+   "complete": true,
+   "crashes": 0,
+   "web": {
+    "url": "https://itonami.cloud/",
+    "loaded": true,
+    "facts": {
+     "title": "cloud-itonami — the operating system for how work gets done",
+     "text": 5149,
+     "fields": 0,
+     "buttons": 19,
+     "scripts": 4,
+     "links": 31,
+     "saved": 0,
+     "path": "/",
+     "loading": false
+    },
+    "hosts": [
+     "itonami.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": []
+   },
+   "run": "webg3"
+  },
+  {
+   "id": "web:murakumo.cloud",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "page-errors"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://murakumo.cloud/",
+    "loaded": true,
+    "facts": {
+     "title": "Murakumo — 新しいチャット",
+     "text": 247,
+     "fields": 3,
+     "buttons": 5,
+     "scripts": 3,
+     "links": 6,
+     "saved": 1,
+     "path": "/",
+     "loading": false
+    },
+    "hosts": [
+     "murakumo.cloud"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [
+     {
+      "main": false,
+      "host": "murakumo.cloud",
+      "path": "/api/v1/insight",
+      "status": 422
+     },
+     {
+      "main": false,
+      "host": "murakumo.cloud",
+      "path": "/api/v1/insight",
+      "status": 422
+     },
+     {
+      "main": false,
+      "host": "murakumo.cloud",
+      "path": "/api/v1/insight",
+      "status": 422
+     },
+     {
+      "main": false,
+      "host": "murakumo.cloud",
+      "path": "/api/v1/insight",
+      "status": 422
+     },
+     {
+      "main": false,
+      "host": "murakumo.cloud",
+      "path": "/api/v1/insight",
+      "status": 422
+     }
+    ],
+    "consoleErrors": []
+   },
+   "run": "webg3"
+  },
+  {
+   "id": "web:shinshi.club",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "page-errors"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://shinshi.club/",
+    "loaded": true,
+    "facts": {
+     "title": "Shinshi — AI Cosplay Cast & Yataverse Ontology",
+     "text": 5237,
+     "fields": 1,
+     "buttons": 39,
+     "scripts": 2,
+     "links": 4,
+     "saved": 0,
+     "path": "/",
+     "loading": false
+    },
+    "hosts": [
+     "shinshi.club"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [],
+    "consoleErrors": [
+     {
+      "text": "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self'\". N",
+      "line": 0
+     }
+    ]
+   },
+   "run": "webg3"
+  },
+  {
+   "id": "web:store.itonami.app",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "nothing-to-use",
+    "page-errors"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://store.itonami.app/",
+    "loaded": true,
+    "facts": {
+     "title": "Itonami Store",
+     "text": 3960,
+     "fields": 0,
+     "buttons": 0,
+     "scripts": 0,
+     "links": 9,
+     "saved": 0,
+     "path": "/",
+     "loading": false
+    },
+    "hosts": [
+     "store.itonami.app"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [
+     {
+      "main": false,
+      "host": "store.itonami.app",
+      "path": "/favicon.ico",
+      "status": 404
+     }
+    ],
+    "consoleErrors": []
+   },
+   "run": "webg3"
+  },
+  {
+   "id": "web:yataverse.com",
+   "package": "network.awai.webcheck",
+   "sha256": "883d8719127fca745e2d882fe3323a6c4f8b3acbca014ea76c83c6e5fa78ca9f",
+   "problems": [
+    "page-errors"
+   ],
+   "complete": false,
+   "crashes": 0,
+   "web": {
+    "url": "https://yataverse.com/",
+    "loaded": true,
+    "facts": {
+     "title": "Yataverse — Information is Physics",
+     "text": 785,
+     "fields": 2,
+     "buttons": 3,
+     "scripts": 3,
+     "links": 17,
+     "saved": 0,
+     "path": "/",
+     "loading": false
+    },
+    "hosts": [
+     "yataverse.com"
+    ],
+    "undeclaredHosts": [],
+    "loadErrors": [
+     {
+      "main": false,
+      "host": "yataverse.com",
+      "path": "/favicon.ico",
+      "status": 404
+     }
+    ],
+    "consoleErrors": [
+     {
+      "text": "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'none'\". N",
+      "line": 0
+     }
+    ]
+   },
+   "run": "webg3"
+  }
+ ]
+}

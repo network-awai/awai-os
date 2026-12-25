@@ -576,16 +576,19 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   own ticket. The holder process on gad lives as long as the client's ssh session. When the client ends or is killed, the
   holder ends the run's containers, removes its folders and frees the slot; a client that was still waiting keeps its
   place for 10 minutes. The slot is taken under one lock file.
-  - At most 7 jobs run at once (`DesignDecision` `awai-4687.ci-slots`, criteria set `design-default@2026-12-18.2`). The
+  - At most 7 jobs run at once (`DesignDecision` `awai-4687.ci-order-paths-and-slots`, criteria set `design-default@2026-12-18.2`). The
     Murakumo reserve (8 GiB), the memory floor (1 GiB) and the shared-memory (8 GiB) and disk (30 GiB) floors are those of
     `SANDBOX_LIMITS`. Memory and shared memory must also hold what the admitted jobs are still expected to take.
   - What is kept for a job comes from its last nine successful runs in the ledger, and the failed ones between them: the
     most any of them took and a quarter more, at least 1.5 GiB of memory (`reserveOf`). A receipt notes it as `peak`: the
     largest step (of parallel steps the largest three together) and the run's folders in `/dev/shm`. A job without a
-    record is kept all it may take: the limit of its containers and 3 GiB for the folder. The limit itself
+    record is kept the limit of its containers, and 3 GiB for the folder until one run has measured it. The limit itself
     (`memoryMiB` in `.awai/ci.json`, 1024 to 6144) does not change, so a run that needs more once is not killed.
   - At most two Android builds (`apk` in the job's name) run at once, so short jobs always have a way through. The builds
     that wait step back behind all others, and go in the usual order when one ends.
+  - While the first job does not fit into memory or storage, one job at a time may go past it that takes at most 4 minutes
+    and 4 GiB (memory and folder together, both from the ledger) and fits by itself. After 10 minutes nobody passes any
+    more, so the first job gets what the running ones free (`passer`).
   - A refusal for memory or storage names the three largest consumers: processes by resident memory, folders of
     `/dev/shm` by size, and for the root disk the processes of the last 24 hours by bytes written.
   - When its turn comes, a run gives the slot back at once in two cases (`awai-repo-ci-settled.mts`): the pull request has a

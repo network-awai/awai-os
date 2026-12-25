@@ -29,12 +29,25 @@ export function envFile(token: string): string {
   ].join("\n");
 }
 
+/**
+ * The site that was uploaded for the published pointer. Its address depends on the build time, so activation builds with
+ * the same time and finds the upload instead of needing write access. A new pointer needs a new upload and a new line here;
+ * gad-cutover.test.mts fails until then.
+ */
+export const UPLOADED = {
+  pointerSequence: 7,
+  now: 1798154192,
+  rootCid: "bafybeiesy56456vj5iwjxcoowi6wdvs7vusxbo2fcl4bwnyqsdaacx6e7m",
+} as const;
+
 export const ACTIVATE = [
   "set -eu",
   "umask 077",
   `cat > ${ENV_FILE}`,
   `chown gad:gad ${ENV_FILE}`,
-  `${AS_GAD} AWAI_STORE_NOW=1798114703 env -C /home/gad/workspaces/awai-os /bin/sh -c "set -a; . ${ENV_FILE}; set +a; /home/gad/.local/bin/node store/site/sync-from-pointer.mts --publish --out ${OUT} --receipt-out /home/gad/.local/state/awai-store-site/last-receipt.json; code=\\$?; rm -rf ${OUT} ${OUT}-cars; exit \\$code"`,
+  `${AS_GAD} git -C /home/gad/workspaces/awai-os fetch --quiet --depth 1 origin main`,
+  `${AS_GAD} git -C /home/gad/workspaces/awai-os checkout --quiet --detach FETCH_HEAD`,
+  `${AS_GAD} AWAI_STORE_NOW=${UPLOADED.now} env -C /home/gad/workspaces/awai-os /bin/sh -c "set -a; . ${ENV_FILE}; set +a; /home/gad/.local/bin/node store/site/sync-from-pointer.mts --publish --out ${OUT} --receipt-out /home/gad/.local/state/awai-store-site/last-receipt.json; code=\\$?; rm -rf ${OUT} ${OUT}-cars; exit \\$code"`,
   `${AS_GAD} systemctl --user enable --now ${TIMER}`,
 ].join("\n");
 

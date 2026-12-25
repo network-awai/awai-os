@@ -8,7 +8,8 @@
 //
 // `hold` lives as long as the client: the client keeps the ssh session open, and when it ends or is killed, stdin closes
 // here. Then the ticket goes, and so do the containers and folders of the run. The first ticket in the order (waitingInOrder)
-// is the only one that may take a slot, and it does so under one lock file, so two clients never take the same one.
+// may take a slot, and while it does not fit one short job may go past it (passer); both do so under one lock file, so two
+// clients never take the same one.
 //
 // A run's folder is `<root>/rci-<12 hex>-<job>-<base36 time>` and its pnpm store is the same name plus `.store`. The client
 // removes both when it ends. When the client is killed they stay, in shared memory: on 2026-12-24 six of them held 12.4 GB
@@ -193,6 +194,12 @@ const POLL_MS = 5_000, BEAT_MS = 30_000, SWEEP_EVERY_MS = 5 * 60 * 1000;
 export const SILENT_MS = 4 * BEAT_MS;
 /** A request that waited this long goes before all shorter ones, so a long job always gets its turn. */
 export const LATE_MS = 25 * 60 * 1000;
+/**
+ * While the first request does not fit, one job at a time may go past it that is this short and keeps no more than this,
+ * memory and folder together. On 2026-12-25 a job of 9 GiB waited for 4 GiB more, and 73 others waited behind it, most of
+ * them shorter than a minute. After BLOCKED_MS nobody passes any more, so the first one gets what the running jobs free.
+ */
+export const PASS_MS = 4 * 60 * 1000, PASS_MIB = 4096, BLOCKED_MS = 10 * 60 * 1000;
 /** The receipts of the runs (REPO_CI_LEDGER in awai-repo-ci.mts; a test keeps both the same). */
 export const RUN_LEDGER = "/home/gad/.local/state/itonami-vm/awai-repo-ci-ledger.jsonl";
 /** What a job is expected to take when no run of it succeeded yet. */
@@ -227,6 +234,12 @@ export interface Ticket extends CiRequest {
   expectedMs?: number;
   /** The client knows that at most MAX_APK_JOBS run at once. */
   apkLimit?: true;
+  /** The client knows that a short job may go past the first one. */
+  mayPass?: true;
+  /** This running job went past the first one. */
+  passed?: true;
+  /** Since when it is the first and does not fit. */
+  blockedAtMs?: number;
 }
 
 /** What the gates keep free for one job. */
@@ -272,6 +285,17 @@ export function waitingInOrder(v: Pick<QueueView, "tickets" | "alive" | "nowMs">
     group(a) - group(b) || (group(a) === 1 ? a.expectedMs! - b.expectedMs! : 0) || a.requestedAtMs - b.requestedAtMs || (a.runId < b.runId ? -1 : 1));
 }
 
+/** The waiting request that may go past the first one, if that does not fit; the gates for memory and storage still apply. */
+export function passer(v: Pick<QueueView, "tickets" | "alive" | "nowMs" | "reserve">, order = waitingInOrder(v)): Ticket | null {
+  const first = order[0];
+  if (!first || (first.blockedAtMs !== undefined && v.nowMs - first.blockedAtMs > BLOCKED_MS)) return null;
+  if (v.tickets.some((t) => t.state === "running" && t.passed)) return null;
+  return order.slice(1).find((t) => {
+    const k = v.reserve?.(t);
+    return t.mayPass && !isApkJob(t.job) && t.expectedMs !== undefined && t.expectedMs <= PASS_MS && k !== undefined && k.memoryMiB + k.folderMiB <= PASS_MIB;
+  }) ?? null;
+}
+
 /** The median length of the last successful runs of a job, from the lines of the ledger; a failed run may have ended early. */
 export function expectedMsOf(ledger: string, repo: string, job: string): number {
   const last: number[] = [];
@@ -288,9 +312,10 @@ export function expectedMsOf(ledger: string, repo: string, job: string): number 
 }
 
 /**
- * What to keep for a job: the most that its last runs took and a quarter more, never more than it may take. Runs from
- * before the receipt had `peak` count until three with it are there: with their three largest steps together, because three
- * may have run at once, and with a full folder. Without a successful run the job keeps everything it may take.
+ * What to keep for a job: the most that its last runs took and a quarter more; of memory never more than it may take. Runs
+ * from before the receipt had `peak` count until three with it are there, with their three largest steps together, because
+ * three may have run at once. They say nothing about the folder, which has no limit of its own: JOB_FOLDER_MIB until one run
+ * has measured it. Without a successful run the job keeps everything it may take.
  */
 export function reserveOf(ledger: string, repo: string, job: string, memoryMiB: number): Reserve {
   type Run = { repo: string; context: string; state: string; peak?: Reserve; steps?: Array<{ use?: { memoryPeakMiB: number } }> };
@@ -307,14 +332,13 @@ export function reserveOf(ledger: string, repo: string, job: string, memoryMiB: 
     if (r.repo !== repo || r.context !== `awai-vm/${job}`) continue;
     const steps = (r.steps ?? []).flatMap((s) => (s.use && s.use.memoryPeakMiB > 0 ? [s.use.memoryPeakMiB] : [])).sort((a, b) => b - a);
     if (r.peak && r.peak.memoryMiB > 0 && r.peak.folderMiB > 0) measured.push(r.peak);
-    else if (steps.length) older.push({ memoryMiB: steps.slice(0, 3).reduce((n, x) => n + x, 0), folderMiB: JOB_FOLDER_MIB });
+    else if (steps.length) older.push({ memoryMiB: steps.slice(0, 3).reduce((n, x) => n + x, 0), folderMiB: 0 });
     else continue;
     if (r.state === "success" && ++ended === LAST_RUNS) break;
   }
-  const runs = measured.length >= 3 ? measured : [...measured, ...older];
-  const most = (of: (r: Reserve) => number) => Math.ceil(Math.max(...runs.map(of)) * RESERVE_MARGIN);
+  const most = (runs: Reserve[], of: (r: Reserve) => number) => Math.ceil(Math.max(...runs.map(of)) * RESERVE_MARGIN);
   if (ended === 0) return { memoryMiB, folderMiB: JOB_FOLDER_MIB };
-  return { memoryMiB: Math.min(memoryMiB, Math.max(MIN_RESERVE_MIB, most((r) => r.memoryMiB))), folderMiB: Math.min(JOB_FOLDER_MIB, most((r) => r.folderMiB)) };
+  return { memoryMiB: Math.min(memoryMiB, Math.max(MIN_RESERVE_MIB, most(measured.length >= 3 ? measured : [...measured, ...older], (r) => r.memoryMiB))), folderMiB: measured.length ? most(measured, (r) => r.folderMiB) : JOB_FOLDER_MIB };
 }
 
 /** A later request for another commit of the same pull request: this one is probably outdated. The client asks GitHub. */
@@ -329,7 +353,7 @@ export function newerRequest(tickets: Ticket[], mine: Ticket): string | null {
  * expected to take: the memory gate wants the reserves and the new job's share free after every admitted job took the rest
  * of its own.
  */
-export function queueGates(v: QueueView, runId: string | null): { gates: QueueGate[]; slot: number | null; oldLabel: boolean } {
+export function queueGates(v: QueueView, runId: string | null): { gates: QueueGate[]; slot: number | null; oldLabel: boolean; passes: boolean } {
   const order = waitingInOrder(v);
   const at = runId === null ? order.length : order.findIndex((t) => t.runId === runId);
   const running = v.tickets.filter((t) => t.state === "running");
@@ -346,8 +370,9 @@ export function queueGates(v: QueueView, runId: string | null): { gates: QueueGa
   const used = new Set(running.map((t) => t.slot));
   let slot = 1;
   while (used.has(slot)) slot++;
+  const passes = at > 0 && passer(v, order)?.runId === runId && queueGates(v, order[0]!.runId).slot === null;
   const gates: QueueGate[] = [
-    { id: "g0-first-come", passed: at === 0, detail: at < 0 ? "no ticket" : `position=${at + 1} waiting=${order.length}` },
+    { id: "g0-first-come", passed: at === 0 || passes, detail: at < 0 ? "no ticket" : `position=${at + 1} waiting=${order.length}${passes ? "; the first does not fit, and this short job goes past it" : ""}` },
     {
       id: "g3-memory-murakumo-headroom",
       passed: memoryLeft >= memoryNeed,
@@ -364,7 +389,7 @@ export function queueGates(v: QueueView, runId: string | null): { gates: QueueGa
   if (order[at] && isApkJob(order[at].job) && apkFull(v.tickets)) gates.push({ id: "g6-apk-jobs", passed: false, detail: `${MAX_APK_JOBS} Android builds run` });
   const go = gates.every((g) => g.passed);
   // The top slots carry the label that old clients count, so they stop admitting themselves before the total passes max.
-  return { gates, slot: go ? slot : null, oldLabel: slot > v.max - OLD_CLIENT_MAX };
+  return { gates, slot: go ? slot : null, oldLabel: slot > v.max - OLD_CLIENT_MAX, passes };
 }
 
 /** Whether a dead ticket still counts, and what to do with it. */
@@ -500,7 +525,7 @@ export function takeTicket(d: QueueDeps, r: CiRequest): Ticket {
     if (deadTicket(t, false, now) === "keep") requestedAtMs = Math.min(requestedAtMs, t.requestedAtMs);
     dropTicket(d, t.runId);
   }
-  const ticket: Ticket = { schema: TICKET_SCHEMA, ...r, requestedAtMs, state: "waiting", holder: d.self, beatAtMs: now, slot: null, startedAtMs: null, folderMiB: 0, expectedMs: d.expectedMs(r.repo, r.job), apkLimit: true };
+  const ticket: Ticket = { schema: TICKET_SCHEMA, ...r, requestedAtMs, state: "waiting", holder: d.self, beatAtMs: now, slot: null, startedAtMs: null, folderMiB: 0, expectedMs: d.expectedMs(r.repo, r.job), apkLimit: true, mayPass: true };
   writeTicket(d, ticket);
   return ticket;
 }
@@ -525,9 +550,9 @@ export function tryTakeSlot(d: QueueDeps, mine: Ticket): { ticket: Ticket; gates
     dropTicket(d, t.runId);
   }
   const view = queueView(d);
-  const { gates, slot, oldLabel } = queueGates(view, mine.runId);
+  const { gates, slot, oldLabel, passes } = queueGates(view, mine.runId);
   if (slot === null) return { ticket: mine, gates: nameLargest(gates, view.host, d.largest), oldLabel };
-  const ticket: Ticket = { ...mine, state: "running", slot, startedAtMs: now, beatAtMs: now };
+  const ticket: Ticket = { ...mine, state: "running", slot, startedAtMs: now, beatAtMs: now, ...(passes ? { passed: true as const } : {}) };
   writeTicket(d, ticket);
   return { ticket, gates, oldLabel };
 }
@@ -558,9 +583,10 @@ export async function hold(d: QueueDeps, r: CiRequest, gone: Promise<void>, say:
     while (!left && ticket.state === "waiting") {
       const tickets = readTickets(d), later = newerRequest(tickets, ticket);
       if (later && later !== newer) say({ newer: (newer = later) });
-      const ahead = waitingInOrder({ tickets, alive: (t) => d.alive(t.holder), nowMs: d.now() }).findIndex((t) => t.runId === r.runId);
+      const now = { tickets, alive: (t: Ticket) => d.alive(t.holder), nowMs: d.now(), reserve: d.reserve }, order = waitingInOrder(now);
+      const ahead = order.findIndex((t) => t.runId === r.runId);
       let gates: QueueGate[] = [{ id: "g0-first-come", passed: false, detail: `position=${ahead + 1}` }];
-      if (ahead === 0) {
+      if (ahead === 0 || (ahead > 0 && passer(now, order)?.runId === r.runId)) {
         if (d.now() - sweptAt > SWEEP_EVERY_MS) {
           sweptAt = d.now();
           doSweep();
@@ -573,6 +599,7 @@ export async function hold(d: QueueDeps, r: CiRequest, gone: Promise<void>, say:
             say({ go: true, slot: ticket.slot, oldLabel: t.oldLabel, gates, requestedAtMs: ticket.requestedAtMs, startedAtMs: ticket.startedAtMs });
             break;
           }
+          if (ahead === 0 && ticket.blockedAtMs === undefined) writeTicket(d, (ticket = { ...ticket, blockedAtMs: d.now() }));
         } catch (e) {
           gates = [{ id: "g2-host-allowlist", passed: false, detail: `gad cannot be measured: ${e instanceof Error ? e.message.split("\n")[0] : e}` }];
         }

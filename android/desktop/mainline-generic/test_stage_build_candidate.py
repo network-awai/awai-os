@@ -132,6 +132,7 @@ class StageBuildCandidateTest(unittest.TestCase):
             }
             self.assertEqual(shipped, expected)
             cfg = shipped["rro/AwaiFrameworkDefaultsOverlay/res/values/config.xml"].decode()
+            self.assertIn('<bool name="config_dreamsActivatedOnSleepByDefault">true</bool>', cfg)  # AWAI-4072: a PC has no dock
             self.assertIn('name="config_enabledCredentialProviderService"', cfg)
             self.assertIn('name="config_primaryCredentialProviderService"', cfg)
             self.assertIn("network.awai.kagitaba/.KagitabaCredentialProviderService", cfg)

@@ -351,6 +351,8 @@ test("6. Android API 37 Java 8 compile check with kiken-saito-delta/v1 wired int
         "Catalog.java",
         "InstallReceiver.java",
         "AccountGate.java",
+        "AgeClasses.java",
+        "LaunchRule.java",
         "StoreEntitlementVerifier.java",
         "ScreenProvider.java",
         "ScreenVisibility.java",
@@ -369,7 +371,8 @@ test("6. Android API 37 Java 8 compile check with kiken-saito-delta/v1 wired int
     ];
     execFileSync(
       "javac",
-      ["--release", "8", "-Xlint:-options", "-encoding", "UTF-8", "-cp", androidJar, "-d", outDir, ...sources],
+      // what the listed files use is found by itself, so a new class in this package does not break this check
+      ["--release", "8", "-Xlint:-options", "-encoding", "UTF-8", "-cp", androidJar, "-sourcepath", path.resolve(PLATFORM_DIR, "../../.."), "-d", outDir, ...sources],
       { stdio: "inherit" },
     );
   } finally {
