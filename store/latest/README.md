@@ -53,7 +53,7 @@ later. They are reinstalled (owner default 2026-11-22) by installing a current b
 
 The pointer carries no publisher of its own: each app's publisher comes from the signed catalog
 it pins, and production catalogs write the single publisher defined once in
-`store/catalog-source/series-apps.json` (`Awai Network LLC`). Development catalogs keep the
-publisher they were signed with. See `store/README.md` for the key custody rule (production key
+`store/catalog-source/series-apps.json` (`Awai Network LLC`). Since r118 the development
+catalogs write that one publisher too (`android/next-catalog.mts`); up to r117 an entry kept the name it was signed with. See `store/README.md` for the key custody rule (production key
 stays with the owner; this repository holds only the public key and chain), the Store-then-Play
 order, and the `rel-YYYYMMDD-rNNN` one-file release record.

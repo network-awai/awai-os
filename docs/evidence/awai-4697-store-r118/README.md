@@ -32,3 +32,14 @@ Not checked: ARM devices, physical devices, and the Store app itself fetching th
 
 The private keys stay in the keychain of the release host; only their names and public fingerprints are recorded. The APK itself
 is signed by the development identity `2507930b…`, which is not one of these keychain keys.
+
+## After publication
+
+Pointer: network-awai/awai-os#1506, merge `f7ff8672071c3f27dff6e954e947afbb43e30fc5` (2026-12-25T02:33:27Z).
+
+| Check | Result |
+|---|---|
+| Public address ([`live-probe.json`](live-probe.json)) | Key list, pointer and catalog signatures are valid; all 21 files match size and SHA-256. One publisher name for 20 of 20 apps. |
+| `store.itonami.app` ([`site-probe.json`](site-probe.json)) | Pointer 9, catalog 118, 20 apps; the page equals the upload byte for byte and all 20 download addresses answer. Worker `store-site`, version `b8af7926-0ed4-4022-8bc4-f5c164623b7f`, deployed from network-awai/app-itonami-yataverse#523. Before: `6fdead0d-a47b-421d-b1ca-a3d63f5084be` (r117). |
+
+The published Hozon has the SHA-256 of the APK that was checked on the device before publication, so the check was not repeated.
