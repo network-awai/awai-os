@@ -258,7 +258,7 @@ test("a job is kept the most its last runs took and a quarter more", () => {
   const all = { memoryMiB: 6144, folderMiB: JOB_FOLDER_MIB };
   assert.deepEqual(of([run(1000, 400), run(2000, 800), run(1600, 100)]), { memoryMiB: 2500, folderMiB: 1000 });
   assert.deepEqual(of([run(100, 40), run(100, 40), run(100, 40)]), { memoryMiB: MIN_RESERVE_MIB, folderMiB: 50 });
-  assert.deepEqual(of([run(6000, 9000), run(1, 1), run(1, 1)]), all);
+  assert.deepEqual(of([run(6000, 8000), run(1, 1), run(1, 1)]), { memoryMiB: 6144, folderMiB: 10_000 });
   assert.equal(of([run(2000, 1), run(1, 1), run(1, 1)], 1024).memoryMiB, 1024);
   // no record, or none that succeeded
   assert.deepEqual([of([]), of([run(10, 10, { state: "failure" })]), of([run(10, 10, { repo: "o/r2" }), run(10, 10, { context: "awai-vm/web-tests" }), "cut"])], [all, all, all]);
@@ -266,7 +266,7 @@ test("a job is kept the most its last runs took and a quarter more", () => {
   assert.equal(of([run(1000, 1), run(1000, 1), run(4000, 1, { state: "failure" })]).memoryMiB, 5000);
   // before `peak`: the three largest steps together, until three runs have it
   assert.deepEqual(of([old(100, 1000, 900, 800)]), { memoryMiB: 3375, folderMiB: JOB_FOLDER_MIB });
-  assert.equal(of([old(3000), run(1000, 1), run(1000, 1)]).memoryMiB, 3750);
+  assert.deepEqual(of([old(3000), run(1000, 400), run(1000, 1)]), { memoryMiB: 3750, folderMiB: 500 });
   assert.equal(of([old(3000), run(1000, 1), run(1000, 1), run(1000, 1)]).memoryMiB, MIN_RESERVE_MIB);
   // only the last nine successes count
   assert.equal(of([run(4000, 1), ...Array.from({ length: 9 }, () => run(2000, 1))]).memoryMiB, 2500);
