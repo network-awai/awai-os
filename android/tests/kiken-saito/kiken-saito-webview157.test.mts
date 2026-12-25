@@ -303,6 +303,8 @@ test("4. Android SDK compile check for KikenSaitoWebViewKanshi.java and HostActi
         "UTF-8",
         "-cp",
         androidJar,
+        "-sourcepath", // what the listed files use is found by itself, so a new class in this package does not break this check
+        path.resolve(PLATFORM_DIR, "../../.."),
         "-d",
         outDir,
         ...sharedSources,

@@ -281,6 +281,8 @@ test("4. Android API 37 Java 8 compile check for CallScreeningService, ApkPreIns
       path.join(PLATFORM_DIR, "Catalog.java"),
       path.join(PLATFORM_DIR, "InstallReceiver.java"),
       path.join(PLATFORM_DIR, "AccountGate.java"),
+      path.join(PLATFORM_DIR, "AgeClasses.java"),
+      path.join(PLATFORM_DIR, "LaunchRule.java"),
       path.join(PLATFORM_DIR, "StoreEntitlementVerifier.java"),
       path.join(PLATFORM_DIR, "ScreenProvider.java"),
       path.join(PLATFORM_DIR, "ScreenVisibility.java"),
@@ -307,6 +309,8 @@ test("4. Android API 37 Java 8 compile check for CallScreeningService, ApkPreIns
         "UTF-8",
         "-cp",
         androidJar,
+        "-sourcepath", // what the listed files use is found by itself, so a new class in this package does not break this check
+        path.resolve(PLATFORM_DIR, "../../.."),
         "-d",
         outDir,
         ...androidSources,

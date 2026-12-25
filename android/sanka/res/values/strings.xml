@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sanka</string>
+    <string name="order_title">Confirm order</string>
+    <string name="order_approve">Approve</string>
+    <string name="order_deny">Deny</string>
+    <string name="acceptance_title">Accept result</string>
+    <string name="acceptance_accept">Accept</string>
+    <string name="acceptance_reject">Reject</string>
+    <string name="idle_title">Nothing to confirm</string>
+    <string name="idle_body">A request appears here when a bot needs your approval.</string>
+    <string name="done_title">Done</string>
+    <string name="done_approve">You approved this order.</string>
+    <string name="done_deny">You denied this order. Nothing was reserved.</string>
+    <string name="done_accept">You accepted the result.</string>
+    <string name="done_reject">You rejected the result. Nothing is paid.</string>
+    <string name="refuse_title">Cannot confirm</string>
+    <string name="refuse_unknown_kind">This kind of request is not known. Nothing was signed.</string>
+    <string name="refuse_not_order">This request is not an order. Nothing was signed.</string>
+    <string name="refuse_mismatch">The answer does not match the receipt. Nothing was signed.</string>
+    <string name="refuse_unreadable">This request cannot be read. Nothing was signed.</string>
+    <string name="refuse_sign_failed">Signing failed. No answer was sent.</string>
+    <string name="field_amount">Amount</string>
+    <string name="field_value_class">Value</string>
+    <string name="field_provider">Provider</string>
+    <string name="field_expires">Expires</string>
+    <string name="field_data">Data sent</string>
+    <string name="field_max_tokens">Maximum tokens</string>
+    <string name="field_demand">Demand</string>
+    <string name="field_answer">Answer</string>
+    <string name="field_measured">Measured</string>
+    <string name="field_order_id">Order ID</string>
+    <string name="field_receipt_id">Receipt ID</string>
+    <string name="field_node">Node</string>
+    <string name="field_model_revision">Model revision</string>
+    <string name="field_model_digest">Model digest</string>
+    <string name="field_owner_key">Your approval key</string>
+    <string name="field_error">Error</string>
+    <string name="value_devnet">Devnet: no real value</string>
+    <string name="value_simulation">Simulation: no real value</string>
+    <string name="demand_owner_internal">Internal use by the owner</string>
+    <string name="data_prompt">Prompt</string>
+    <string name="measured_tokens">%1$s in, %2$s out (tokens)</string>
+    <string name="unknown">Not stated</string>
+    <string name="details_show">Show technical details</string>
+    <string name="details_hide">Hide technical details</string>
+</resources>
