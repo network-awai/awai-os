@@ -849,6 +849,12 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const reading=currentCursor(s,cursor);
   const history=transcriptPage(s,reading?.ordinal);
   const jumpTarget=useRef<HTMLParagraphElement>(null);
+  // A screen reader reads a live region as a whole when it appears, and no key interrupts it. Only an answer to
+  // something asked while this chat is open is live; the page itself and the older turns are read with the reader's keys.
+  // The page has no role "log" either: Android's WebView announces that role even with aria-live="off".
+  const opened=useRef({session:s,turns:s.turns.length});
+  if(opened.current.session!==s) opened.current={session:s,turns:s.turns.length};
+  const asked=s.turns.findIndex((t,i)=>i>=opened.current.turns && t.by==="me");
   const navigating=busy || locked(s);
   function jumpTo(ordinal:number,focus:"first"|"last"){
     if(book.items[0]!==s || busy || locked(s) || history.total!==s.turns.length) return;
@@ -1281,7 +1287,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           <div className="ms-body">
             <section className="ms-thread">
               <div className="ms-scroll" ref={transcript} onScroll={event=>rememberScroll(event.currentTarget)}
-                role="log" aria-label={msg("nav.chat")} aria-live={reading?"off":"polite"} aria-relevant="additions">
+                role="region" aria-label={msg("nav.chat")}>
                 <div className="ms-inner">
                   <div className="ms-mark">
                     <I k="spark" />
@@ -1292,7 +1298,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       store={actions.openStore} settings={actions.openSettings}
                       model={model ? ()=>send(msg("request.openApp",{app:"Murakumo"}),model) : undefined}/>
                   </OsdkProvider>}
-                  <HomeStatus />
+                  <HomeStatus openStore={actions.openStore} />
                   {query.error || tools.error ? (
                     <p role="alert">
                       {msg("thread.appsFailed")}<button onClick={() => go("apps")}>{msg("thread.toApps")}</button>
@@ -1316,7 +1322,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     return (
                       <div key={s.sessionId+"-"+i} className={"ms-line " + t.by}>
                         {t.by === "assistant" && <strong>Manimani</strong>}
-                        <p ref={jump?jumpTarget:undefined} tabIndex={jump?-1:undefined}>
+                        <p ref={jump?jumpTarget:undefined} tabIndex={jump?-1:undefined}
+                          aria-live={!reading && t.by==="assistant" && asked>=0 && i>asked ? "polite" : undefined}>
                           {match?.location.kind===t.by && match.location.ordinal===i+1 ? highlight(t.text) : t.text}
                         </p>
                         {t.priorMemo && <SourceChange session={s} index={i} busy={busy} onOpen={showSource}/>}
@@ -1687,7 +1694,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       {msg(hint.control==="review"?"composer.delegateReview":"composer.delegateStop")}
                     </button>}
                   </div> : modelHelp && !citation ? null :
-                <small role="status">
+                <small role={running || busy || topic || citation || folded ? "status" : undefined}>
                   {msg(running ? "composer.statusRunning" : busy
                     ? navigation.current ? "composer.statusWeb" : "composer.statusBusy"
                     : topic ? !turnAvailable ? "composer.statusTopicOffline"

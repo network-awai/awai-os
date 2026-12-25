@@ -2,12 +2,13 @@ import {msg} from "./messages.ts";
 import {useOsdkObjects} from "@osdk/react";
 import {HomeAgent,HomeApp,HomeDevice} from "./ontology.ts";
 import {ThreatListConsent} from "./ThreatListConsent.tsx";
+import {NearbyApps} from "./NearbyApps.tsx";
 
 type Row=Record<string,string>;
 const rows=(q:{data?:unknown})=>q.data as Row[]|undefined;
 
 /** This device, its apps and its bots, from the on-device ontology. What nobody measured says so (AWAI-4357). */
-export function HomeStatus(){
+export function HomeStatus({openStore}:{openStore?:()=>void}){
   const devices=useOsdkObjects(HomeDevice), apps=useOsdkObjects(HomeApp,{pageSize:1024}), agents=useOsdkObjects(HomeAgent);
   const device=rows(devices)?.[0], installed=rows(apps), bots=rows(agents);
   const none=msg("unit.unmeasured");
@@ -30,5 +31,6 @@ export function HomeStatus(){
     </dl>
     <p>{msg("unit.note")}</p>
     <ThreatListConsent />
+    <NearbyApps installed={(installed ?? []).map(a=>({id:a.appId,label:a.label}))} openStore={openStore} />
   </details>;
 }

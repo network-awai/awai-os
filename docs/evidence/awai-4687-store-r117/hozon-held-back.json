@@ -1,0 +1,205 @@
+{
+ "schema": "awai.app-check.v1",
+ "date": "2026-12-25",
+ "product": "aosp_cf_x86_64_only_phone",
+ "bootCompleted": true,
+ "apps": [
+  {
+   "package": "network.awai.hozon",
+   "sha256": "105fa697859dafdcb14de8890b81d7a689887138ff55511d5f89927cdf6e119c",
+   "problems": [
+    "saved-data-not-found-after-forced-stop",
+    "unexpected-network"
+   ],
+   "labels": {},
+   "id": "hozon:stop-0.7s",
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 2001,
+   "internetPermission": true,
+   "activity": "network.awai.hozon/.MainActivity",
+   "coldStartMs": 619,
+   "startLabels": [
+    "Awai Drive",
+    "PDF",
+    "すべて",
+    "ゴミ箱",
+    "スター",
+    "テキスト",
+    "ドライブで検索",
+    "ホーム",
+    "マイドライブ",
+    "共有",
+    "動画",
+    "最近使ったファイル",
+    "最近使ったファイルはありません。",
+    "画像",
+    "端末"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "stopAfterMs": 700,
+   "warmRestartMs": 721,
+   "dataFoundAgain": false,
+   "reopenStoppedAt": null,
+   "againLabels": [
+    "Awai Drive",
+    "PDF",
+    "すべて",
+    "ゴミ箱",
+    "スター",
+    "テキスト",
+    "ドライブで検索",
+    "ホーム",
+    "マイドライブ",
+    "共有",
+    "動画",
+    "最近使ったファイル",
+    "最近使ったファイルはありません。",
+    "画像",
+    "端末"
+   ],
+   "network": {
+    "uid": "10124",
+    "bytesBefore": null,
+    "bytesAfter": [
+     440,
+     11,
+     660,
+     11
+    ],
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": false
+  },
+  {
+   "package": "network.awai.hozon",
+   "sha256": "105fa697859dafdcb14de8890b81d7a689887138ff55511d5f89927cdf6e119c",
+   "problems": [
+    "data-lost-on-update",
+    "saved-data-not-found-after-forced-stop",
+    "unexpected-network"
+   ],
+   "labels": {},
+   "id": "hozon:update",
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "over": [
+    {
+     "package": "network.awai.hozon",
+     "sha256": "bb5dd5cb9de713e0eb4b3ef82a4806d70d3bf2f4be1cf22586dd9ee9130ef2d6",
+     "ok": true,
+     "versionCode": 2000,
+     "stoppedAt": null,
+     "labels": [
+      "Awai Drive",
+      "▸ Before update フォルダ",
+      "この端末",
+      "この端末 · AwaiFS 未接続",
+      "この端末に保存しました。",
+      "すべて",
+      "その他",
+      "クリア",
+      "テキストを保存",
+      "ファイル",
+      "ファイルを追加",
+      "ファイル名で検索",
+      "フォルダを作成",
+      "保存先について",
+      "動画",
+      "更新",
+      "検索",
+      "画像",
+      "種類",
+      "端末"
+     ]
+    }
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 2001,
+   "internetPermission": true,
+   "activity": "network.awai.hozon/.MainActivity",
+   "coldStartMs": 469,
+   "startLabels": [
+    "Awai Drive",
+    "PDF",
+    "すべて",
+    "ゴミ箱",
+    "スター",
+    "テキスト",
+    "ドライブで検索",
+    "ホーム",
+    "マイドライブ",
+    "共有",
+    "動画",
+    "最近使ったファイル",
+    "最近使ったファイルはありません。",
+    "画像",
+    "端末"
+   ],
+   "inFront": true,
+   "carriedOver": false,
+   "mainScreenUsed": true,
+   "savedShown": true,
+   "savedShownMs": 2691,
+   "warmRestartMs": 1106,
+   "dataFoundAgain": false,
+   "reopenStoppedAt": null,
+   "againLabels": [
+    "Awai Drive",
+    "PDF",
+    "すべて",
+    "ゴミ箱",
+    "スター",
+    "テキスト",
+    "ドライブで検索",
+    "ホーム",
+    "マイドライブ",
+    "共有",
+    "動画",
+    "最近使ったファイル",
+    "最近使ったファイルはありません。",
+    "画像",
+    "端末"
+   ],
+   "network": {
+    "uid": "10125",
+    "bytesBefore": [
+     8376,
+     15,
+     4253,
+     20
+    ],
+    "bytesAfter": [
+     8816,
+     26,
+     4913,
+     31
+    ],
+    "remotes": [],
+    "hosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": false
+  }
+ ]
+}

@@ -1,0 +1,130 @@
+{
+ "schema": "awai.app-check.v1",
+ "product": "aosp_cf_x86_64_only_phone",
+ "bootCompleted": true,
+ "date": "2026-12-24",
+ "apps": [
+  {
+   "id": "yotei:clean",
+   "package": "network.awai.yotei",
+   "sha256": "8d640131243d9f92c4d7f6782cc25486ab2163101ba38bfd32c1973957eee98d",
+   "versionCode": 4000,
+   "problems": [],
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "savedShown": true,
+   "savedShownMs": 2742,
+   "dataFoundAgain": true,
+   "coldStartMs": 342,
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true
+  },
+  {
+   "id": "yotei:stop-0.7s",
+   "package": "network.awai.yotei",
+   "sha256": "8d640131243d9f92c4d7f6782cc25486ab2163101ba38bfd32c1973957eee98d",
+   "versionCode": 4000,
+   "problems": [],
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "dataFoundAgain": true,
+   "coldStartMs": 230,
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true
+  },
+  {
+   "id": "yotei-old-id:clean",
+   "package": "network.itonami.yotei",
+   "sha256": "453aaefb75cc9a6b9f12d5548e272245cf6f935768a4c9e4f46533ba94e5bcb9",
+   "versionCode": 4000,
+   "problems": [],
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "savedShown": true,
+   "savedShownMs": 2605,
+   "dataFoundAgain": true,
+   "coldStartMs": 223,
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true
+  },
+  {
+   "id": "yotei-old-id:stop-0.7s",
+   "package": "network.itonami.yotei",
+   "sha256": "453aaefb75cc9a6b9f12d5548e272245cf6f935768a4c9e4f46533ba94e5bcb9",
+   "versionCode": 4000,
+   "problems": [],
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "dataFoundAgain": true,
+   "coldStartMs": 239,
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true
+  },
+  {
+   "id": "yotei-old-id:over-r114",
+   "package": "network.itonami.yotei",
+   "sha256": "453aaefb75cc9a6b9f12d5548e272245cf6f935768a4c9e4f46533ba94e5bcb9",
+   "versionCode": 4000,
+   "problems": [],
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "savedShown": true,
+   "savedShownMs": 2589,
+   "dataFoundAgain": true,
+   "coldStartMs": 565,
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true
+  },
+  {
+   "id": "yotei:handover-from-r114",
+   "package": "network.awai.yotei",
+   "sha256": "8d640131243d9f92c4d7f6782cc25486ab2163101ba38bfd32c1973957eee98d",
+   "versionCode": 4000,
+   "problems": [],
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "savedShown": true,
+   "savedShownMs": 2472,
+   "dataFoundAgain": true,
+   "coldStartMs": 437,
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true
+  },
+  {
+   "id": "yotei:over-r115",
+   "package": "network.awai.yotei",
+   "sha256": "8d640131243d9f92c4d7f6782cc25486ab2163101ba38bfd32c1973957eee98d",
+   "versionCode": 4000,
+   "problems": [],
+   "abis": [
+    "arm64-v8a",
+    "x86_64"
+   ],
+   "savedShown": true,
+   "savedShownMs": 2780,
+   "dataFoundAgain": true,
+   "coldStartMs": 0,
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true
+  }
+ ]
+}

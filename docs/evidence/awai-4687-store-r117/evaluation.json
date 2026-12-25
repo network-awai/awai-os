@@ -1,0 +1,42 @@
+{
+  "schema": "awai-store-release-evaluation.v1",
+  "policyCommit": "56d9bc26669d312c69ffd846fc98c0790edb6baa",
+  "observedAt": "2026-12-25T00:44:56.676Z",
+  "commitSha": "c6a8915b627a429cd5053712491140b1f1c16ff2",
+  "artifacts": {
+    "store/latest/pointer-envelope.json": "d89b8450130e641998c1108ad3e4e29ebf8b8eda400bc0c797f9e3f345188ad3",
+    "store/distribution/dev-20261225-r117/catalog-envelope.json": "bd8238b12312ca4d0a6e44a389e76c46066d611f151c6eae4a2715900c24ba88",
+    "store/distribution/dev-20261225-r117/torihiki-bot.apk": "9e13b84b46651f9a379f2723516059c09994ead294256e8f017a7ac9e8f7d6ef",
+    "store/distribution/dev-20261225-r117/deai.apk": "5233e16bcbfde5130dab2fb4ba9e48a0f58748c5091f9186680c635699b2d289"
+  },
+  "results": [
+    {
+      "signs": "catalog r117",
+      "keyRef": "awai-store-catalog-20261217",
+      "publicKeySha256": "ff4460bb038c5c2fd126454e390dd791264593e46ac5eaab792762ef41d5b5e6",
+      "decision": "agent-autonomous-execute",
+      "requiresOwner": false,
+      "reasons": [
+        "owner-directive-2026-12-16:agent-decides-production-deploy-and-signed-release",
+        "key-custody:21mbp/macos-keychain",
+        "key-never-leaves-keystore(ADR-0093)",
+        "pre-release-verification+deploy-gate+rollback+live-probe+audit"
+      ],
+      "digest": "1401dc97c77d5ac4da153aba734e8016d5fdf73f9326f86506695ae97bacaa48"
+    },
+    {
+      "signs": "pointer sequence 8",
+      "keyRef": "awai-store-pointer-20261217",
+      "publicKeySha256": "14c0686c58dc284882057545ce4fa881b126f072d6ab806b0f6fcf32c035dbc8",
+      "decision": "agent-autonomous-execute",
+      "requiresOwner": false,
+      "reasons": [
+        "owner-directive-2026-12-16:agent-decides-production-deploy-and-signed-release",
+        "key-custody:21mbp/macos-keychain",
+        "key-never-leaves-keystore(ADR-0093)",
+        "pre-release-verification+deploy-gate+rollback+live-probe+audit"
+      ],
+      "digest": "9c6189a457deb46859b0aa2332f7ffc9d2c4940f03e54ad680990cade916605d"
+    }
+  ]
+}
