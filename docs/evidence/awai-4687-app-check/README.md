@@ -1,6 +1,6 @@
 # Do the apps really work? 31 apps on a virtual Android device (AWAI-4687)
 
-Date: 2026-12-24; rows of Yotei, Memo, Yoro, Chosei, Kensaku, Renrakusaki and Otegami: 2026-12-25 with their repaired builds.
+Date: 2026-12-24; rows of Yotei, Memo, Yoro, Ongaku, Chosei, Kensaku, Renrakusaki, Otegami, Torihiki Bot and Deai: 2026-12-25 with their newer builds.
 Device: a throwaway Cuttlefish (Android 17, `aosp_cf_x86_64_only_phone`) on gad, deleted after each run.
 How: the Action `cuttlefish-app-check` with `android/desktop/pc-ab-device/osdk/app-check-plan.json`. Raw results:
 [`results.json`](results.json).
@@ -29,9 +29,9 @@ as it showed the saved entry, and started again. "Data found" is checked only wh
 | `network.awai.yoro` | 2000 | yes | yes | yes | none |
 | `network.awai.renrakusaki` | 2000 | yes | yes | yes | none |
 | `network.awai.chosei` | 2000 | yes | yes | yes | none |
-| `network.awai.ongaku` | 1000 | yes | yes | yes | none |
-| `network.itonami.torihiki.bot` | 1000 | no | – | not checked | not-in-front-after-start, no-x86-64-code |
-| `network.itonami.deai` | 1000 | no | – | not checked | not-in-front-after-start, no-x86-64-code |
+| `network.awai.ongaku` | 2000 | yes | yes | yes | none |
+| `network.itonami.torihiki.bot` | 2001 | yes | only started | not checked | none |
+| `network.itonami.deai` | 2000 | yes | yes | not checked | none |
 | `network.itonami.registry.assoc` | 1001 | no | – | not checked | not-in-front-after-start, no-x86-64-code |
 | `network.itonami.paymentdrafts` | 1000 | no | – | not checked | not-in-front-after-start, no-x86-64-code |
 | `network.itonami.securitiesdrafts` | 1000 | no | – | not checked | not-in-front-after-start, no-x86-64-code |
