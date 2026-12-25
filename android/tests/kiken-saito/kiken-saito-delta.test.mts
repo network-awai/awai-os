@@ -351,6 +351,8 @@ test("6. Android API 37 Java 8 compile check with kiken-saito-delta/v1 wired int
         "Catalog.java",
         "InstallReceiver.java",
         "AccountGate.java",
+        "AgeClasses.java",
+        "LaunchRule.java",
         "StoreEntitlementVerifier.java",
         "ScreenProvider.java",
         "ScreenVisibility.java",
