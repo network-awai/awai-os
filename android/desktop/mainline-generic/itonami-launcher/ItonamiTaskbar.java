@@ -54,6 +54,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.android.launcher3.R;
+import com.android.launcher3.util.AwaiLaunchRule;
 import com.android.systemui.shared.system.ActivityManagerWrapper;
 import com.android.systemui.shared.system.TaskStackChangeListener;
 import com.android.systemui.shared.system.TaskStackChangeListeners;
@@ -303,7 +304,7 @@ final class ItonamiTaskbar {
     }
 
     private void launch(Intent intent) {
-        if (!canShow()) {
+        if (!canShow() || AwaiLaunchRule.refuses(mPanelContext, intent)) {
             return;
         }
         WindowMetrics metrics = mWindows.getMaximumWindowMetrics();
