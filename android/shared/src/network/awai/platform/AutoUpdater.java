@@ -39,6 +39,19 @@ public final class AutoUpdater {
         transport = updateTransport;
     }
 
+    /**
+     * Whether this build has the update job at all. A Store that gets its apps from the F-Droid repository has INTERNET but
+     * no AutoUpdateJob; scheduling it there threw at every start once a person had turned the updates on (AWAI-4412).
+     */
+    static boolean supported(Context c) {
+        try {
+            c.getPackageManager().getServiceInfo(new ComponentName(c, AutoUpdateJob.class), 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException absent) {
+            return false;
+        }
+    }
+
     /** Keeps the scheduled job in line with the approval: scheduled while active, cancelled otherwise. */
     public static void sync(Context c) {
         JobScheduler js = c.getSystemService(JobScheduler.class);
@@ -46,7 +59,7 @@ public final class AutoUpdater {
         UpdatePolicy.Approval a = approval(c);
         long now = System.currentTimeMillis() / 1000;
         boolean hasInternet = c.checkSelfPermission(Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED;
-        if (!hasInternet || !isAllowedFeed(c) || !UpdatePolicy.approvalRefusals(a, CHECK_OPERATION, now).isEmpty()) {
+        if (!supported(c) || !hasInternet || !isAllowedFeed(c) || !UpdatePolicy.approvalRefusals(a, CHECK_OPERATION, now).isEmpty()) {
             js.cancel(JOB_ID);
             return;
         }
