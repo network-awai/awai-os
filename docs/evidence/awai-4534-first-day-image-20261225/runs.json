@@ -1,0 +1,22 @@
+{
+  "schema": "awai.evidence.first-day-image.v1",
+  "issue": "AWAI-4534",
+  "abi": "x86_64",
+  "device": "Cuttlefish on gad, AOSP 17 userdebug, 1920x1080, 160 dpi, WebView 157",
+  "signing": "AOSP public test keys; not a release candidate",
+  "image": {
+    "action": "cuttlefish-dev-image",
+    "runId": "cuttlefish-dev-image.20261225005317",
+    "product": {"beforeBytes": 406978560, "afterBytes": 625156096, "sha256": "87e223be2e4c5dc5100189f493aa91c409650b5794bd0acb92ff9f141d121e26"},
+    "systemExt": {"beforeBytes": 424296448, "afterBytes": 315645952, "sha256": "dab59246af2ee7b975f62741077ab7d360b6633e43df2cf23b5b86e898400162"},
+    "imageBytes": {"AwaiStandardYomiage": 32587776, "AwaiStandardNyuryoku": 30167040, "AwaiStandardTalkback": 28172288, "Launcher3QuickStep": 14143488, "LineageSetupWizard": 7995392}
+  },
+  "runs": [
+    {"id": "k1", "image": "dev5", "input": "keyboard", "graphics": "gfxstream", "locale": "ja", "timeZoneAfterSetup": "Asia/Tokyo", "pinSet": true, "deviceProvisioned": 1, "memAvailableAtHomeKb": 2144876, "homePssKb": 117020, "keyboardPssKb": 49069, "memoOpenedFrom": "home app list", "memoText": "今日はいい天気です新しいメモ", "memoSavedAfterRestart": true, "unlockAfterRestart": "pointer; keyboard failed while SystemUI hung", "anr": ["com.android.systemui: RenderThread in vkQueueWaitIdle of the virtual GPU"], "timeZoneAfterRestart": "Etc/UTC, from the simulated mobile operator", "screensaver": {"idleSettingSeconds": 10, "startedAfterSeconds": 9.3, "endedByKey": true}},
+    {"id": "r1", "image": "dev4", "input": "keyboard and TalkBack", "graphics": "guest_swiftshader", "locale": "ja", "timeZoneAfterSetup": "Asia/Tokyo", "pinSet": true, "deviceProvisioned": 1, "readerToLastPageSeconds": 120, "memAvailableAtHomeKb": 1845560, "homePssMb": 173, "talkbackPssMb": 63, "speechPssMb": 55, "anr": []}
+  ],
+  "homeStartWithReaderSeconds": {
+    "before": [1.4, 1.2, 1.4, 2.0, 34.4, 1.5, 11.3, 2.7, 2.3, 3.1, 3.1, 33.5, 3.5, 36.4],
+    "after": [2.5, 1.5, 1.5, 1.9, 0.7, 1.5, 1.4, 1.5]
+  }
+}
