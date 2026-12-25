@@ -25,12 +25,12 @@ test('the published pointer and catalog build a page that matches the catalog', 
   const catalog = JSON.parse(JSON.parse(input.read(catalogPath(input)).toString('utf8')).raw);
   assert.equal(store.signer, DEV_SIGNER);
   assert.equal(store.sequence, input.pointer.sequence);
-  assert.equal(store.sequence, 8);
+  assert.equal(store.sequence, 9);
   assert.equal(store.revision, catalog.revision);
-  assert.equal(store.revision, 117);
+  assert.equal(store.revision, 118);
   assert.equal(store.apps.length, 20);
   assert.equal(store.trust.sequence, 3);
-  assert.equal(store.pointerExpiresAt, 1800751486);
+  assert.equal(store.pointerExpiresAt, 1800757784);
   assert.deepEqual(store.apps.map(a => a.id), catalog.apps.map(a => a.id));
   const html = files['index.html'].toString('utf8');
   assert(html.includes(ITONAMI_CLOUD_SITES_URL));
