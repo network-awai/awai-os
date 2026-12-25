@@ -19,3 +19,16 @@ In the published build a folder, a text file and a text file inside the folder w
 
 Not carried over: an **empty** folder from the old ID (see `docs/evidence/awai-4697-update/`). It stays in the old app.
 Not checked: ARM devices, physical devices, and the Store app itself fetching the pointer.
+
+## Publication
+
+| Step | Result |
+|---|---|
+| Artifacts | network-awai/awai-os#1505, merge `f928c44dd4176638696ccda05706fcd18e8714fd`. Catalog r118 in `store/distribution/dev-20261225-r118`, signed by `awai-store-catalog-20261217` (`ff4460bb…`). |
+| Files at the public address | All 21 pinned files (the catalog and 20 APKs) were downloaded before the pointer was published; size and SHA-256 match. |
+| Decision | `evaluateKeystoreSignedRelease` for both keys: `agent-autonomous-execute`, `requiresOwner: false` ([`evaluation.json`](evaluation.json)). |
+| Pointer | Sequence 9, signed by `awai-store-pointer-20261217` (`14c0686c…`), expires 2027-01-24. |
+| Way back | A Store that has accepted sequence 9 refuses lower numbers. The way back is catalog r119 with the entries of r117 (its files stay in place) and pointer 10. Android does not put 0.2.0 over an installed 0.2.1, so people who already updated need a newer build. For the page: the previous `SITE_ROOT` `bafybeifeqb65behwrfgbbkt5gky7pcp2ehnq4vevdp4drfs6wfatdpiuae` (r117). |
+
+The private keys stay in the keychain of the release host; only their names and public fingerprints are recorded. The APK itself
+is signed by the development identity `2507930b…`, which is not one of these keychain keys.

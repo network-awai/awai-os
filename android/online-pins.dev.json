@@ -1,108 +1,108 @@
 {
-  "revision": "c6a8915b627a429cd5053712491140b1f1c16ff2",
+  "revision": "f928c44dd4176638696ccda05706fcd18e8714fd",
   "catalog": {
-    "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261225-r117/catalog-envelope.json",
-    "sha256": "bd8238b12312ca4d0a6e44a389e76c46066d611f151c6eae4a2715900c24ba88",
-    "maxBytes": 15318
+    "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261225-r118/catalog-envelope.json",
+    "sha256": "79d949d90e113143bf44fe8f4b12f876339dac071483f62f22723794176394bd",
+    "maxBytes": 15268
   },
   "apks": {
     "network.awai.yotei": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261225-r116/awai-yotei.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261225-r116/awai-yotei.apk",
       "sha256": "8d640131243d9f92c4d7f6782cc25486ab2163101ba38bfd32c1973957eee98d",
       "maxBytes": 18979760
     },
     "network.itonami.yotei": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261225-r116/yotei.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261225-r116/yotei.apk",
       "sha256": "453aaefb75cc9a6b9f12d5548e272245cf6f935768a4c9e4f46533ba94e5bcb9",
       "maxBytes": 18963376
     },
     "network.awai.hozon": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261217-r115/awai-hozon.apk",
-      "sha256": "bb5dd5cb9de713e0eb4b3ef82a4806d70d3bf2f4be1cf22586dd9ee9130ef2d6",
-      "maxBytes": 37811764
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261225-r118/awai-hozon.apk",
+      "sha256": "313e5cdf2192c4697d1e834287cc7b51aee5cea85109163f8cffcac43c7a1006",
+      "maxBytes": 22915858
     },
     "network.awai.drive": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261217-r115/awai-drive.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261217-r115/awai-drive.apk",
       "sha256": "4f41f56a95ee73cc7d7dc1b51ce5c655f065c91016005510742fea19f0b8322c",
       "maxBytes": 37811764
     },
     "network.itonami.app": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261120-r106/itonami.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261120-r106/itonami.apk",
       "sha256": "b1a5f7f73a0bc37dfdf924e92889136670feac1772ce02e8ddc4b76e87771dab",
       "maxBytes": 55456456
     },
     "network.itonami.torihiki.bot": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261225-r117/torihiki-bot.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261225-r117/torihiki-bot.apk",
       "sha256": "9e13b84b46651f9a379f2723516059c09994ead294256e8f017a7ac9e8f7d6ef",
       "maxBytes": 19027296
     },
     "network.itonami.torihiki": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261118-r103/torihiki.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261118-r103/torihiki.apk",
       "sha256": "0717795a3c05934d70a7791edaa2848d8264210ba1af6e2b2d01f0429a7cf86f",
       "maxBytes": 4206342
     },
     "network.itonami.deai": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261225-r117/deai.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261225-r117/deai.apk",
       "sha256": "5233e16bcbfde5130dab2fb4ba9e48a0f58748c5091f9186680c635699b2d289",
       "maxBytes": 15743928
     },
     "network.itonami.registry.assoc": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261119-r105/registry-assoc.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261119-r105/registry-assoc.apk",
       "sha256": "c731003027201adc5cd5b5c0da9972f9541cfae3785d48258069586bb69239f8",
       "maxBytes": 16288100
     },
     "network.itonami.hiring": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261120-r107/hiring.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261120-r107/hiring.apk",
       "sha256": "2003428177fedbf812a45ece64f3062e42bd5051a1c944e84126aeef28c0e5d4",
       "maxBytes": 33722306
     },
     "network.itonami.shirohan": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261121-r109/shirohan.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261121-r109/shirohan.apk",
       "sha256": "cbe5122d22b050360a2f22e7a3e3573f35311e33b3d0b8b0583c1e8a2767494c",
       "maxBytes": 213914
     },
     "network.itonami.paymentdrafts": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261123-r111/paymentdrafts.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261123-r111/paymentdrafts.apk",
       "sha256": "2637069876b59e9ac8e6cfc7138e3a6a7885d3b26e3727e007e697bf9acaaa28",
       "maxBytes": 21801241
     },
     "network.itonami.securitiesdrafts": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261123-r111/securitiesdrafts.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261123-r111/securitiesdrafts.apk",
       "sha256": "b246bf08434302c8f8a6f793d8bb97f63cea35dbd19a1fd46f829e4929446062",
       "maxBytes": 21798452
     },
     "network.itonami.animeka": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261123-r112/animeka.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261123-r112/animeka.apk",
       "sha256": "ab1398625a682e256cbcf4c129cc3d0624eb3cea50b7df6be410c7f3280899ef",
       "maxBytes": 12552458
     },
     "network.itonami.dougaka": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261123-r113/dougaka.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261123-r113/dougaka.apk",
       "sha256": "0d5a08ac015140085b88e7e76145a08d5e0fc94cc42c16fd2c0ae22006379f73",
       "maxBytes": 12802310
     },
     "network.awai.gaka": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261123-r112/gaka.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261123-r112/gaka.apk",
       "sha256": "29df849813a9acdc60b96e03872c01474be5f9d87e592dc9868964ab00d51421",
       "maxBytes": 4788881
     },
     "network.itonami.gameka": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261123-r112/gameka.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261123-r112/gameka.apk",
       "sha256": "98cc34e8e4bdee8861319e2dac34dccd6f89da2ed5c8b68fabaa2ae2272837b9",
       "maxBytes": 12519692
     },
     "network.itonami.isco2641": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261123-r112/isco2641.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261123-r112/isco2641.apk",
       "sha256": "e50b41fe057f5067b276c529fc752939a8ed1c7a8f68baddfd5fb8114c179675",
       "maxBytes": 12544269
     },
     "network.itonami.mangaka": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261123-r112/mangaka.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261123-r112/mangaka.apk",
       "sha256": "25ed2f70c38ed5c51335f92d028b187b521ef3493191c79e7bf5016b1eafbbcf",
       "maxBytes": 12495110
     },
     "network.itonami.ongakuka": {
-      "url": "https://raw.githubusercontent.com/network-awai/awai-os/c6a8915b627a429cd5053712491140b1f1c16ff2/store/distribution/dev-20261123-r112/ongakuka.apk",
+      "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261123-r112/ongakuka.apk",
       "sha256": "4fb20e8c4d9493d03f8fe507d8f733198fcd09b117144883b44cfb021b2fadfb",
       "maxBytes": 12564751
     }

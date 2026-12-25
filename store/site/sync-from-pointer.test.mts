@@ -39,27 +39,27 @@ function publishedInput(nowOverride?: number) {
   };
 }
 
-test("r117 / pointer seq 8 / key list seq 3 builds 20 verified apps with cross-links and no allowlist-only leaks", async () => {
+test("r118 / pointer seq 9 / key list seq 3 builds 20 verified apps with cross-links and no allowlist-only leaks", async () => {
   const input = publishedInput();
   const { store, files } = await buildSite(input);
-  assert.equal(store.sequence, 8);
-  assert.equal(store.revision, 117);
+  assert.equal(store.sequence, 9);
+  assert.equal(store.revision, 118);
   assert.equal(store.apps.length, 20);
   assert.equal(store.trust.mode, "key-list");
   assert.equal(store.trust.sequence, 3);
   assert(store.trust.rootSha256.startsWith("90e7742d"));
   assert(store.trust.catalogKeys[0].startsWith("ff4460bb"));
   assert(store.trust.pointerKeys[0].startsWith("14c0686c"));
-  assert.equal(store.pointerExpiresAt, 1800751486);
-  assert.equal(store.validity.expiresAtIso, "2027-01-24T00:44:46Z");
+  assert.equal(store.pointerExpiresAt, 1800757784);
+  assert.equal(store.validity.expiresAtIso, "2027-01-24T02:29:44Z");
 
   const html = files["index.html"].toString("utf8");
   const manifestText = files["site-manifest.json"].toString("utf8");
   const manifest = JSON.parse(manifestText);
-  assert.equal(manifest.pointerSequence, 8);
-  assert.equal(manifest.catalogRevision, 117);
+  assert.equal(manifest.pointerSequence, 9);
+  assert.equal(manifest.catalogRevision, 118);
   assert.equal(manifest.apps.length, 20);
-  assert.equal(manifest.pointerExpiresAt, 1800751486);
+  assert.equal(manifest.pointerExpiresAt, 1800757784);
   assert.equal(manifest.correspondenceSource.schema, AWAI_APP_STORE_SYNC_SCHEMA);
   assert.equal(manifest.correspondenceSource.mode, "deterministic-fallback");
   assert.equal(manifest.correspondenceSource.mappedCount, 2);
@@ -91,7 +91,7 @@ test("AWAI-4412 expiry states render valid, expiring-soon warning, and fail-clos
   assert.equal(validStore.validity.status, "valid");
   const validHtml = renderHtml(validStore);
   assert(validHtml.includes("署名の有効状態（有効）"));
-  assert(validHtml.includes("2027-01-24T00:44:46Z"));
+  assert(validHtml.includes("2027-01-24T02:29:44Z"));
   assert(validHtml.includes("復旧手順（AWAI-4412）"));
 
   const soonNow = input.pointer.expiresAt - 3 * 86_400;
@@ -121,7 +121,7 @@ test("AWAI-4412 expiry states render valid, expiring-soon warning, and fail-clos
   assert(expiredHtml.includes("有効期限切れ（fail-closed・再公開が必要です）"));
 });
 
-test("drift detection catches stale r109 / seq 3 / 8 apps vs repo r117 / seq 8 / 20 apps", async () => {
+test("drift detection catches stale r109 / seq 3 / 8 apps vs repo r118 / seq 9 / 20 apps", async () => {
   const input = publishedInput();
   const store = await verifyStore(input);
   const repo = {
@@ -161,9 +161,9 @@ test("drift detection catches stale r109 / seq 3 / 8 apps vs repo r117 / seq 8 /
     repo,
     live: {
       schema: "awai.store-site.v1",
-      pointerSequence: 8,
+      pointerSequence: 9,
       pointerExpiresAt: repo.pointerExpiresAt,
-      catalogRevision: 117,
+      catalogRevision: 118,
       sourceRevision: repo.sourceRevision,
       apps: store.apps.map((a: { id: string }) => ({ id: a.id })),
       trust: { mode: store.trust.mode, sequence: store.trust.sequence },
@@ -181,9 +181,9 @@ test("drift detection catches stale r109 / seq 3 / 8 apps vs repo r117 / seq 8 /
     repo,
     live: {
       schema: "awai.store-site.v1",
-      pointerSequence: 8,
+      pointerSequence: 9,
       pointerExpiresAt: repo.pointerExpiresAt,
-      catalogRevision: 117,
+      catalogRevision: 118,
       sourceRevision: repo.sourceRevision,
       apps: store.apps.map((a: { id: string }) => ({ id: a.id })),
       trust: { mode: store.trust.mode, sequence: store.trust.sequence },
@@ -269,7 +269,7 @@ test("Ontology SQL awai.app-store-sync.v1 parser accepts verified links, skips a
   assert.equal(store.correspondenceSource.status, "unmeasured");
 });
 
-test("live readback verifies exact r117 bytes, no-transform header, expiry date, and itonami.cloud link", async () => {
+test("live readback verifies exact r118 bytes, no-transform header, expiry date, and itonami.cloud link", async () => {
   const input = publishedInput();
   const { files } = await buildSite(input);
   const manifest = JSON.parse(files["site-manifest.json"].toString("utf8"));
@@ -479,7 +479,7 @@ test("extractCarFilePaths handles yataverse site-pack object entries and rejects
   assert.throws(() => extractCarFilePaths([{}]), { message: "site-pack-invalid-car-entry" });
 });
 
-test("runSyncPipeline dry-run builds r117 output and emits a verified receipt JSON", async () => {
+test("runSyncPipeline dry-run builds r118 output and emits a verified receipt JSON", async () => {
   const dir = mkdtempSync(join(tmpdir(), "awai-store-sync-test-"));
   try {
     const input = publishedInput();
@@ -500,8 +500,8 @@ test("runSyncPipeline dry-run builds r117 output and emits a verified receipt JS
     assert.equal(receipt.dryRun, true);
     assert(/^[0-9a-f]{64}$/.test(receipt.receiptSha256));
     assert.equal(receipt.build.ok, true);
-    assert.equal(receipt.build.pointerSequence, 8);
-    assert.equal(receipt.build.catalogRevision, 117);
+    assert.equal(receipt.build.pointerSequence, 9);
+    assert.equal(receipt.build.catalogRevision, 118);
     assert.equal(receipt.build.apps, 20);
     assert.equal(receipt.verification.built.ok, true);
     assert(readFileSync(join(dir, "index.html"), "utf8").includes("2027-01-24"));

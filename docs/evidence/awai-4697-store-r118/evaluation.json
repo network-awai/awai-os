@@ -1,0 +1,41 @@
+{
+  "schema": "awai-store-release-evaluation.v1",
+  "policyCommit": "fb01e3503b1995e94123aa32248553159f7ba445",
+  "observedAt": "2026-12-25T02:29:45.563Z",
+  "commitSha": "f928c44dd4176638696ccda05706fcd18e8714fd",
+  "artifacts": {
+    "store/latest/pointer-envelope.json": "ed6c0bcacb3754b3327a83a4b3dc712dc7461b55c9e3947381bc6fcd27b72bd9",
+    "store/distribution/dev-20261225-r118/catalog-envelope.json": "79d949d90e113143bf44fe8f4b12f876339dac071483f62f22723794176394bd",
+    "store/distribution/dev-20261225-r118/awai-hozon.apk": "313e5cdf2192c4697d1e834287cc7b51aee5cea85109163f8cffcac43c7a1006"
+  },
+  "results": [
+    {
+      "signs": "catalog r118",
+      "keyRef": "awai-store-catalog-20261217",
+      "publicKeySha256": "ff4460bb038c5c2fd126454e390dd791264593e46ac5eaab792762ef41d5b5e6",
+      "decision": "agent-autonomous-execute",
+      "requiresOwner": false,
+      "reasons": [
+        "owner-directive-2026-12-16:agent-decides-production-deploy-and-signed-release",
+        "key-custody:21mbp/macos-keychain",
+        "key-never-leaves-keystore(ADR-0093)",
+        "pre-release-verification+deploy-gate+rollback+live-probe+audit"
+      ],
+      "digest": "03dd4b2f5b9625a3fc893ab2d873cb48caba50dcce90a8ccdcf61a94195e7351"
+    },
+    {
+      "signs": "pointer sequence 9",
+      "keyRef": "awai-store-pointer-20261217",
+      "publicKeySha256": "14c0686c58dc284882057545ce4fa881b126f072d6ab806b0f6fcf32c035dbc8",
+      "decision": "agent-autonomous-execute",
+      "requiresOwner": false,
+      "reasons": [
+        "owner-directive-2026-12-16:agent-decides-production-deploy-and-signed-release",
+        "key-custody:21mbp/macos-keychain",
+        "key-never-leaves-keystore(ADR-0093)",
+        "pre-release-verification+deploy-gate+rollback+live-probe+audit"
+      ],
+      "digest": "427bcda7e33517b5270632dd17008a023c604e0fb2c20813cfd0309ebddc295b"
+    }
+  ]
+}
