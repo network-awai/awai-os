@@ -3,7 +3,7 @@
  * The next Store catalog: carries the previous one forward and replaces the APKs of the named apps (AWAI-4687).
  *
  *   node android/next-catalog.mts --base store/distribution/<previous>/catalog-revN-raw.json --revision N+1 \
- *        --out store/distribution/<new directory> --apk network.awai.yotei=FILE [--apk ID=FILE ...]
+ *        --out store/distribution/<new directory> [--apk network.awai.yotei=FILE ...]
  *   node android/next-catalog.mts pins --dir store/distribution/<new directory> --commit SHA
  *   node android/next-catalog.mts key-list --out DIR
  *   node android/next-catalog.mts expiry
@@ -11,7 +11,9 @@
  * The first form writes catalog-revN-raw.json and the APKs under their catalog names. An app that the previous catalog
  * does not list is refused: installed Stores reject a whole catalog that names an app they do not know (Catalog.java).
  * Every new APK must have the entry's package, a higher versionCode, the same signer, code for arm64-v8a and x86_64, and
- * must not be debuggable. The second form rewrites android/online-pins.dev.json for the commit that holds the directory.
+ * must not be debuggable. Each app's "minimumAge" is copied from android/home/reviewed-age-classes.json, the one table that
+ * Home reads too: an approved class is stated, a waiting one is left out (the Store then refuses the app), and an app
+ * without a row stops the run. After an approval the first form runs without --apk. The second form rewrites android/online-pins.dev.json for the commit that holds the directory.
  * The third writes the published key list and root (public data) as the files that sign-catalog-envelope.py --key-list reads.
  * The fourth prints the days left on what store/latest publishes and fails when something has to be renewed.
  * Nothing is signed or published here. Run it, and the signing that follows, through sign-publish.mts: the specs
@@ -28,6 +30,7 @@ export interface Artifact { platform: string; runtime: string; kind: string; ass
 export interface Entry { id: string; name: string; versionCode: number; versionName: string; artifacts: Artifact[]; [k: string]: unknown }
 export interface Catalog { schema: string; revision: number; expiresAt: number; apps: Entry[] }
 export interface ApkFacts { package: string; versionCode: number; versionName: string; abis: string[]; signers: string[]; debuggable: boolean; bytes: number; sha256: string }
+export interface AgeClass { package: string; signerSha256: string; minimum: string; approval: string | null; reason?: string }
 export interface Pins { revision: string; catalog: { url: string; sha256: string; maxBytes: number }; apks: Record<string, { url: string; sha256: string; maxBytes: number }> }
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -41,11 +44,18 @@ const apkOf = (e: Entry): Artifact => {
   return all[0]!;
 };
 
-export function nextCatalog(base: Catalog, revision: number, apks: ReadonlyMap<string, ApkFacts>, now: number): Catalog {
+/** The entry with the class the owner approved for this app of this publisher (AWAI-181, AWAI-4261), or with none. */
+export function withAgeClass(e: Entry, classes: readonly AgeClass[]): Entry {
+  const { minimumAge: _, ...rest } = e, signer = apkOf(e).signerSha256;
+  const row = classes.find((c) => c.package === e.id && c.signerSha256 === signer);
+  if (!row) throw new Error(`${e.id}: no row for signer ${signer} in android/home/reviewed-age-classes.json; propose a class there`);
+  return { ...rest, ...(row.approval ? { minimumAge: row.minimum } : {}) } as Entry;
+}
+
+export function nextCatalog(base: Catalog, revision: number, apks: ReadonlyMap<string, ApkFacts>, classes: readonly AgeClass[], now: number): Catalog {
   if (revision !== base.revision + 1) throw new Error(`revision must be ${base.revision + 1}`);
-  if (apks.size === 0) throw new Error("no APK to replace");
   for (const id of apks.keys()) if (!base.apps.some((e) => e.id === id)) throw new Error(`${id}: not in catalog ${base.revision}; installed Stores would refuse the whole catalog`);
-  const apps = base.apps.map((e): Entry => {
+  const replaced = base.apps.map((e): Entry => {
     const f = apks.get(e.id);
     if (!f) return e;
     const old = apkOf(e);
@@ -57,6 +67,8 @@ export function nextCatalog(base: Catalog, revision: number, apks: ReadonlyMap<s
     if (missing.length) throw new Error(`${e.id}: no code for ${missing.join(", ")}`);
     return { ...e, versionCode: f.versionCode, versionName: f.versionName, artifacts: e.artifacts.map((a) => (a === old ? { ...a, bytes: f.bytes, sha256: f.sha256 } : a)) };
   });
+  const apps = replaced.map((e) => withAgeClass(e, classes));
+  if (apks.size === 0 && apps.every((e, i) => e.minimumAge === base.apps[i]!.minimumAge)) throw new Error("no APK to replace and no age class that changed");
   return { ...base, revision, expiresAt: now + LIFETIME_DAYS * 86_400, apps };
 }
 
@@ -82,6 +94,8 @@ export function expiry(ends: { keys: number; catalog: number; pointer: number },
   const days = Object.fromEntries(Object.entries(ends).map(([k, at]) => [k, Math.floor((at - now) / 86_400)]));
   return { days, renew: (Object.keys(limit) as (keyof typeof limit)[]).filter((k) => !(days[k]! >= limit[k])) };
 }
+
+export const ageClasses = (): AgeClass[] => JSON.parse(readFileSync(join(ROOT, "android/home/reviewed-age-classes.json"), "utf8")).classes;
 
 export function apkFacts(file: string): ApkFacts {
   const dir = join(process.env.ANDROID_HOME ?? join(homedir(), "Library/Android/sdk"), "build-tools");
@@ -131,10 +145,10 @@ function main(): void {
     process.exitCode = r.renew.length ? 1 : 0;
     return;
   }
-  if (!v.base || !v.out || !v.revision) throw new Error("--base, --revision, --out and --apk are required");
+  if (!v.base || !v.out || !v.revision) throw new Error("--base, --revision and --out are required");
   const files = new Map((v.apk ?? []).map((x) => { const i = x.indexOf("="); return [x.slice(0, i), resolve(x.slice(i + 1))] as const; }));
   const facts = new Map([...files].map(([id, f]) => [id, apkFacts(f)] as const));
-  const next = nextCatalog(JSON.parse(readFileSync(v.base, "utf8")), Number(v.revision), facts, Math.floor(Date.now() / 1000));
+  const next = nextCatalog(JSON.parse(readFileSync(v.base, "utf8")), Number(v.revision), facts, ageClasses(), Math.floor(Date.now() / 1000));
   const raw = join(v.out, `catalog-rev${next.revision}-raw.json`);
   if (existsSync(raw)) throw new Error(`${raw} exists; a distribution directory is never rewritten`);
   mkdirSync(v.out, { recursive: true });
