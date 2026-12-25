@@ -281,6 +281,8 @@ test("4. Android API 37 Java 8 compile check for CallScreeningService, ApkPreIns
       path.join(PLATFORM_DIR, "Catalog.java"),
       path.join(PLATFORM_DIR, "InstallReceiver.java"),
       path.join(PLATFORM_DIR, "AccountGate.java"),
+      path.join(PLATFORM_DIR, "AgeClasses.java"),
+      path.join(PLATFORM_DIR, "LaunchRule.java"),
       path.join(PLATFORM_DIR, "StoreEntitlementVerifier.java"),
       path.join(PLATFORM_DIR, "ScreenProvider.java"),
       path.join(PLATFORM_DIR, "ScreenVisibility.java"),
