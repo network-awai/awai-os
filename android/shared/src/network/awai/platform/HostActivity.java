@@ -858,6 +858,7 @@ public abstract class HostActivity extends Activity {
         @JavascriptInterface public String autoUpdateState(){
             if(!"store".equals(mode()))return "{}";
             try{UpdatePolicy.Approval a=loadApproval();long now=System.currentTimeMillis()/1000;JSONObject o=new JSONObject();
+                o.put("supported",AutoUpdater.supported(HostActivity.this));
                 o.put("enabled",a.enabled);o.put("active",a.enabled&&a.grantedAt<=now&&a.expiresAt>now);
                 o.put("expiresAt",a.expiresAt);o.put("unmeteredOnly",a.unmeteredOnly);o.put("excluded",new JSONArray(a.excludedApps));
                 o.put("developmentKey",true);
@@ -925,6 +926,7 @@ public abstract class HostActivity extends Activity {
         d.show();
     }
     private void confirmAutoUpdate(boolean unmeteredOnly){
+        if(!AutoUpdater.supported(this))return;
         long now=System.currentTimeMillis()/1000;
         LatestPointer.Feed feed=LatestPointer.Feed.forPackage(getPackageName());
         String until=java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG,Strings.locale(this)).format(new Date((now+UpdatePolicy.MAX_APPROVAL_SECONDS)*1000));
