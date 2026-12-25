@@ -13,7 +13,8 @@
  * Every new APK must have the entry's package, a higher versionCode, the same signer, code for arm64-v8a and x86_64, and
  * must not be debuggable. Each app's "minimumAge" is copied from android/home/reviewed-age-classes.json, the one table that
  * Home reads too: an approved class is stated, a waiting one is left out (the Store then refuses the app), and an app
- * without a row stops the run. After an approval the first form runs without --apk. The second form rewrites android/online-pins.dev.json for the commit that holds the directory.
+ * without a row stops the run. After an approval the first form runs without --apk.
+ * Every entry gets the one publisher name of store/catalog-source/series-apps.json (AWAI-3882). The second form rewrites android/online-pins.dev.json for the commit that holds the directory.
  * The third writes the published key list and root (public data) as the files that sign-catalog-envelope.py --key-list reads.
  * The fourth prints the days left on what store/latest publishes and fails when something has to be renewed.
  * Nothing is signed or published here. Run it, and the signing that follows, through sign-publish.mts: the specs
@@ -70,6 +71,12 @@ export function nextCatalog(base: Catalog, revision: number, apks: ReadonlyMap<s
   const apps = replaced.map((e) => withAgeClass(e, classes));
   if (apks.size === 0 && apps.every((e, i) => e.minimumAge === base.apps[i]!.minimumAge)) throw new Error("no APK to replace and no age class that changed");
   return { ...base, revision, expiresAt: now + LIFETIME_DAYS * 86_400, apps };
+}
+
+/** The catalog with one publisher name for every app (AWAI-3882); entries carried forward kept the name they once had. */
+export function withPublisher(catalog: Catalog, publisher: unknown): Catalog {
+  if (typeof publisher !== "string" || !publisher.trim()) throw new Error("no publisher name");
+  return { ...catalog, apps: catalog.apps.map((e) => ({ ...e, publisher })) };
 }
 
 /** Pins of the new catalog: replaced APKs at `commit`, every other APK as it was pinned before. */
@@ -148,7 +155,8 @@ function main(): void {
   if (!v.base || !v.out || !v.revision) throw new Error("--base, --revision and --out are required");
   const files = new Map((v.apk ?? []).map((x) => { const i = x.indexOf("="); return [x.slice(0, i), resolve(x.slice(i + 1))] as const; }));
   const facts = new Map([...files].map(([id, f]) => [id, apkFacts(f)] as const));
-  const next = nextCatalog(JSON.parse(readFileSync(v.base, "utf8")), Number(v.revision), facts, ageClasses(), Math.floor(Date.now() / 1000));
+  const next = withPublisher(nextCatalog(JSON.parse(readFileSync(v.base, "utf8")), Number(v.revision), facts, ageClasses(), Math.floor(Date.now() / 1000)),
+    JSON.parse(readFileSync(join(ROOT, "store/catalog-source/series-apps.json"), "utf8")).publisher);
   const raw = join(v.out, `catalog-rev${next.revision}-raw.json`);
   if (existsSync(raw)) throw new Error(`${raw} exists; a distribution directory is never rewritten`);
   mkdirSync(v.out, { recursive: true });

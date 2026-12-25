@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { expiry, nextCatalog, nextPins, type AgeClass, type ApkFacts, type Catalog, type Pins } from "../next-catalog.mts";
+import { expiry, nextCatalog, nextPins, withPublisher, type AgeClass, type ApkFacts, type Catalog, type Pins } from "../next-catalog.mts";
 
 const h = (c: string): string => c.repeat(64);
 const entry = (id: string, versionCode: number) => ({ id, name: id, versionCode, versionName: "0.1.0", artifacts: [
@@ -17,6 +17,11 @@ test("the named app gets its new APK; everything else is carried forward unchang
   assert.deepEqual(c.apps[1], base.apps[1]);
   assert.deepEqual([c.apps[0]!.versionCode, c.apps[0]!.versionName, c.apps[0]!.artifacts[0]!.sha256, c.apps[0]!.artifacts[0]!.bytes], [2000, "0.2.0", h("c"), 20]);
   assert.deepEqual(c.apps[0]!.artifacts[1], base.apps[0]!.artifacts[1]);
+});
+
+test("every app gets the one publisher name; without a name nothing is made", () => {
+  assert.deepEqual(withPublisher(make(), "Awai Network LLC").apps, make().apps.map((e) => ({ ...e, publisher: "Awai Network LLC" })));
+  for (const none of [undefined, "", " "]) assert.throws(() => withPublisher(make(), none), /no publisher name/);
 });
 
 test("refused: an app installed Stores do not know, an older or equal version, another signer, a debug build, a missing ABI, a skipped revision", () => {

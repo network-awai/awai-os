@@ -26,12 +26,16 @@ for (const [revision, { dir, file }] of releases) if (revision >= 116) test(`r${
   assert.equal(await authentic(await keys(), "catalog", enc(env.raw.replace(`"revision":${revision}`, `"revision":${revision + 1}`)), b64(env.signature)), false);
   assert.equal(catalog.revision, revision);
   assert.deepEqual(catalog.apps.map((e) => e.id), before.apps.map((e) => e.id), "installed Stores refuse a catalog with an app they do not know");
+  // Up to r117 a carried entry kept the publisher name it once had; from r118 on there is one name (AWAI-3882).
+  const { publisher } = json(join(root, "store/catalog-source/series-apps.json"));
+  const carried = (e: Entry): Entry => (revision >= 118 ? { ...e, publisher } : e);
   const own = new Set(readdirSync(dir).filter((f) => f.endsWith(".apk")));
   assert.ok(own.size > 0 || catalog.apps.some((e, i) => e.minimumAge !== before.apps[i]!.minimumAge), "a release changes an APK or an age class");
   catalog.apps.forEach((e, i) => {
     const old = before.apps[i]!, apk = apkOf(e), f = basename(apk.asset);
-    if (!own.delete(f)) return assert.deepEqual(ageless(e), ageless(old), e.id);
+    if (!own.delete(f)) return assert.deepEqual(ageless(e), ageless(carried(old)), e.id);
     assert.deepEqual([apk.bytes, apk.sha256, apk.signerSha256], [read(join(dir, f)).length, sha256(read(join(dir, f))), apkOf(old).signerSha256], e.id);
+    assert.equal(e.publisher, carried(old).publisher, e.id);
     assert.ok(e.versionCode > old.versionCode, e.id);
   });
   assert.deepEqual([...own], [], "every APK of the directory is listed");
