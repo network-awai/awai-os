@@ -1,0 +1,54 @@
+{
+ "beforeExpiry": "itonami Store 署名付きカタログを確認 おすすめ 暮らし Yotei 予定を、手元に。 大切な時間を、自分のペースで。予定の作成・表示はこの端末で。 Yotei を見る この端末で使える 同梱アプリはオフラインで追加できます。オンライン確認では取得ごとに確認画面が開きます。 署名済みカタログ revision 1000（2027-01-24 まで有効）。リンクを押すまで外部と通信しません。 見つける ライブラリ 更新",
+ "clock": "Wed Feb  3 04:26:27 UTC 2027",
+ "expired": "追加を停止しました カタログの有効期限または内容を確認できません。署名済みの Store を更新してください。 署名付きカタログを確認",
+ "button": false,
+ "installWhileExpired": {
+  "id": "network.itonami.yotei",
+  "bundled": [
+   "network.itonami.yotei",
+   "network.itonami.torihiki"
+  ],
+  "dialog": false,
+  "installed": "",
+  "says": "追加を停止しました カタログの有効期限または内容を確認できません。署名済みの Store を更新してください。 署名付きカタログを確認 配布元またはカタログを確認できません。追加を停止しました。"
+ },
+ "server:404": {
+  "pressed": true,
+  "confirmed": true,
+  "requests": [
+   "404 /pc/repo/catalog-envelope.json"
+  ],
+  "log": "fdroid-download",
+  "screen": "追加を停止しました カタログの有効期限または内容を確認できません。署名済みの Store を更新してください。 署名付きカタログを確認 署名付き標準アプリカタログを確認できませんでした。"
+ },
+ "server:other-key": {
+  "pressed": true,
+  "confirmed": true,
+  "requests": [
+   "200 /pc/repo/catalog-envelope.json"
+  ],
+  "log": "catalog-signature",
+  "screen": "追加を停止しました カタログの有効期限または内容を確認できません。署名済みの Store を更新してください。 署名付きカタログを確認 署名付き標準アプリカタログを確認できませんでした。"
+ },
+ "server:also-expired": {
+  "pressed": true,
+  "confirmed": true,
+  "requests": [
+   "200 /pc/repo/catalog-envelope.json"
+  ],
+  "log": "catalog-expired",
+  "screen": "追加を停止しました カタログの有効期限または内容を確認できません。署名済みの Store を更新してください。 署名付きカタログを確認 署名付き標準アプリカタログを確認できませんでした。"
+ },
+ "server:newer": {
+  "pressed": true,
+  "confirmed": true,
+  "requests": [
+   "200 /pc/repo/catalog-envelope.json"
+  ],
+  "log": null,
+  "screen": "itonami Store 署名付きカタログを確認 おすすめ 現在、この条件で追加できるアプリはありません。 署名済みカタログ revision 1002（2027-02-08 まで有効）。リンクを押すまで外部と通信しません。 見つける ライブラリ 更新 署名付き標準アプリカタログを確認しました。"
+ },
+ "afterRestart": "itonami Store 署名付きカタログを確認 おすすめ 現在、この条件で追加できるアプリはありません。 署名済みカタログ revision 1002（2027-02-08 まで有効）。リンクを押すまで外部と通信しません。 見つける ライブラリ 更新",
+ "crashes": "0"
+}

@@ -1,0 +1,21 @@
+Install command complete in 153 ms
+probe-b:
+      network.awai.drive.permission.HOST_IPC: granted=true
+{"bound":true,"head":"none","claimed":"none","members":0,"get":"unauthorized","version":"version-unsupported","put":"{\"generation\":2,\"seq\":1,\"state\":\"committed\",\"v\":1}","tooLarge":"too-large","own":"readable"}
+Install command complete in 146 ms
+probe-c:
+{"bound":false}
+Install command complete in 134 ms
+probe2-b:
+      network.awai.drive.permission.HOST_IPC: granted=true
+refused uid 10128
+refused uid 10128
+refused uid 10128
+{"bound":true,"head":"unauthorized","claimed":"unauthorized","error":"JSONException"}
+Install command complete in 124 ms
+itonami-b:
+      network.awai.drive.permission.HOST_IPC: granted=true
+refused uid 10129
+refused uid 10129
+refused uid 10129
+{"bound":true,"head":"unauthorized","claimed":"unauthorized","error":"JSONException"}

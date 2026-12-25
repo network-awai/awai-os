@@ -1,0 +1,20 @@
+network.awai.backupcontrol
+apps/network.awai.backupcontrol/_manifest
+apps/network.awai.backupcontrol/f/m.txt
+1
+0
+== device transfer
+Wiped backup data for network.awai.backupcontrol on com.android.localtransport/.LocalTransport
+Running non-incremental backup for 2 requested packages.
+Package network.awai.backupcontrol with progress: 2048/1024
+Package network.awai.backupcontrol with progress: 3072/1024
+Package network.awai.backupcontrol with result: Success
+Package network.awai.hozon with result: Transport rejected package because it wasn't able to process it at the time
+Backup finished with result: Success
+total 10
+drwx------ 2 system system 3452 2026-12-25 05:31 .
+drwx------ 4 system system 3452 2026-12-25 05:30 ..
+-rw------- 1 system system 3072 2026-12-25 05:31 network.awai.backupcontrol
+tar: _full/network.awai.hozon: No such file or directory
+Deleted 1 rows
+Backup Manager now disabled

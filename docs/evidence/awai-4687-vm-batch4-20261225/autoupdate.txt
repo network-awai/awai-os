@@ -1,0 +1,49 @@
+Success
+Install command complete in 341 ms
+Status: ok
+tapped 更新 1196 972
+tapped すべての回線で有効にする 960 284
+tapped 自動更新を有効にする 1281 669
+v19 crashes after the switch: 1
+v19 crashes after two more starts: 3 running: 
+Install command complete in 258 ms
+Status: ok
+tapped カタログの有効期限または内容を確認できません。署名済みの Store を更新してください。 960 122
+カレンダー [824,1028][872,1076] *
+ギャラリー [888,1028][936,1076] *
+Independent Employment Placement Coordination Practice [1048,1028][1096,1076] *
+Governed HR and Talent-Management Actor [1112,1028][1160,1076] *
+4:27 [4,4][32,20] 
+Awai Otehon [0,24][1920,1024] 
+追加を停止しました [608,56][824,91] 
+カタログの有効期限または内容を確認できません。署名済みの Store を更新してください。 [608,110][1312,134] 
+署名付きカタログを確認 [608,153][1312,206] *
+v20 crashes: 0 approval kept: 1 running: 12884
+fresh v20:
+Fri Dec 25 04:28:13 UTC 2026
+Success
+Install command complete in 443 ms
+Status: ok
+署名付きカタログを確認 [608,110][1312,163] *
+おすすめ [608,258][1312,307] *
+現在、この条件で追加できるアプリはありません。 [608,326][1312,398] 
+署名済みカタログ revision 16（2026-12-27 まで有効）。リンクを押すまで外部と通信しません。 [608,417][1312,444] 
+見つける [608,936][840,1008] *
+ライブラリ [844,936][1076,1008] *
+更新 [1080,936][1312,1008] *
+crashes 0
+fresh v20, updates page:
+tapped 更新 1196 972
+アプリの更新 [608,56][752,91] 
+現在、追加済みアプリの更新はありません。 [608,110][1312,134] 
+見つける [608,936][840,1008] *
+ライブラリ [844,936][1076,1008] *
+更新 [1080,936][1312,1008] *
+v18 of RC 147 (23dd1e7d):
+Success
+Success
+Status: ok
+tapped 更新 1201 972
+tapped すべての回線で有効にする 960 284
+tapped 自動更新を有効にする 1281 669
+v18 crashes after the switch and one more start: 2

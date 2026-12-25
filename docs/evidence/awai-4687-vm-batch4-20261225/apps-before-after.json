@@ -1,0 +1,196 @@
+{
+ "isco-1": {
+  "versionCode": "1000",
+  "versionName": "0.1.0",
+  "requested": [],
+  "light": {
+   "status": "#ffffff",
+   "nav": "#ffffff",
+   "body": "#ffffff",
+   "apr": "LIGHT_NAVIGATION_BARS LIGHT_STATUS_BARS",
+   "secure": false
+  },
+  "firstNode": [
+   "ISCO Major 1 — Managers",
+   "[0,63][1080,2274]"
+  ],
+  "screenshotNotBlack": true,
+  "dark": {
+   "status": "#141414",
+   "nav": "#141414",
+   "body": "#141414",
+   "apr": "LIGHT_NAVIGATION_BARS",
+   "secure": false
+  },
+  "samePidAfterThemeSwitch": true,
+  "scrolls": true,
+  "recentsCardNotBlack": true,
+  "recentsHasTask": true,
+  "positionKeptAfterHomeAndReturn": true,
+  "frontAfterBack": false,
+  "positionAfterBackAndReopen": "top",
+  "offlineSameTexts": true,
+  "crashes": 0,
+  "textsOfFirstScreenSame": true,
+  "tabs": {
+   "概要": {
+    "onlyBefore": [],
+    "onlyAfter": [],
+    "maxRight": [
+     1080,
+     1080
+    ]
+   },
+   "操作卓の見本": {
+    "onlyBefore": [],
+    "onlyAfter": [],
+    "maxRight": [
+     1080,
+     1080
+    ]
+   },
+   "物理仕様": {
+    "onlyBefore": [],
+    "onlyAfter": [],
+    "maxRight": [
+     1080,
+     1080
+    ]
+   },
+   "この app について": {
+    "onlyBefore": [],
+    "onlyAfter": [
+     "app/app-descriptor.json: 79cf445d26637452ac78caf11c9a842fc216b0fea141dacbc5164bd11724b581"
+    ],
+    "maxRight": [
+     1080,
+     1080
+    ]
+   }
+  }
+ },
+ "isco-3333": {
+  "versionCode": "1000",
+  "versionName": "0.1.0",
+  "requested": [],
+  "light": {
+   "status": "#ffffff",
+   "nav": "#ffffff",
+   "body": "#ffffff",
+   "apr": "LIGHT_NAVIGATION_BARS LIGHT_STATUS_BARS",
+   "secure": false
+  },
+  "firstNode": [
+   "Independent Employment Placement Coordination Practice",
+   "[0,63][1080,2274]"
+  ],
+  "screenshotNotBlack": true,
+  "dark": {
+   "status": "#141414",
+   "nav": "#141414",
+   "body": "#141414",
+   "apr": "LIGHT_NAVIGATION_BARS",
+   "secure": false
+  },
+  "samePidAfterThemeSwitch": true,
+  "scrolls": true,
+  "recentsCardNotBlack": true,
+  "recentsHasTask": true,
+  "positionKeptAfterHomeAndReturn": true,
+  "frontAfterBack": false,
+  "positionAfterBackAndReopen": "top",
+  "offlineSameTexts": true,
+  "crashes": 0,
+  "textsOfFirstScreenSame": true,
+  "tabs": {
+   "概要": {
+    "onlyBefore": [],
+    "onlyAfter": [],
+    "maxRight": [
+     1080,
+     1080
+    ]
+   },
+   "物理仕様": {
+    "onlyBefore": [],
+    "onlyAfter": [],
+    "maxRight": [
+     1080,
+     1080
+    ]
+   },
+   "この app について": {
+    "onlyBefore": [],
+    "onlyAfter": [
+     "app/app-descriptor.json: 40686e587774b34888366fce6bc9651f578f47d91e2a8c52541ce4a7175bb815"
+    ],
+    "maxRight": [
+     1080,
+     1080
+    ]
+   }
+  }
+ },
+ "isic-6310": {
+  "versionCode": "1000",
+  "versionName": "0.1.0",
+  "requested": [],
+  "light": {
+   "status": "#ffffff",
+   "nav": "#ffffff",
+   "body": "#ffffff",
+   "apr": "LIGHT_NAVIGATION_BARS LIGHT_STATUS_BARS",
+   "secure": false
+  },
+  "firstNode": [
+   "Governed HR and Talent-Management Actor",
+   "[0,63][1080,2274]"
+  ],
+  "screenshotNotBlack": true,
+  "dark": {
+   "status": "#141414",
+   "nav": "#141414",
+   "body": "#141414",
+   "apr": "LIGHT_NAVIGATION_BARS",
+   "secure": false
+  },
+  "samePidAfterThemeSwitch": true,
+  "scrolls": true,
+  "recentsCardNotBlack": true,
+  "recentsHasTask": true,
+  "positionKeptAfterHomeAndReturn": true,
+  "frontAfterBack": false,
+  "positionAfterBackAndReopen": "top",
+  "offlineSameTexts": true,
+  "crashes": 0,
+  "textsOfFirstScreenSame": true,
+  "tabs": {
+   "概要": {
+    "onlyBefore": [],
+    "onlyAfter": [],
+    "maxRight": [
+     1080,
+     1080
+    ]
+   },
+   "操作卓の見本": {
+    "onlyBefore": [],
+    "onlyAfter": [],
+    "maxRight": [
+     1080,
+     1080
+    ]
+   },
+   "この app について": {
+    "onlyBefore": [],
+    "onlyAfter": [
+     "app/app-descriptor.json: a8aa5ad1acc35983d2f6a1d49f29f4a8b08ea934d9097b93b38b6caa1605fd5d"
+    ],
+    "maxRight": [
+     1080,
+     1080
+    ]
+   }
+  }
+ }
+}
