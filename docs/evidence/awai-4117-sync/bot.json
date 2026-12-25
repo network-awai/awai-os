@@ -1,0 +1,87 @@
+{
+ "schema": "awai.storage-check.v1",
+ "role": "bot",
+ "date": "2026-12-24",
+ "product": "aosp_cf_x86_64_only_phone",
+ "apks": {
+  "drive": "ff2612f4fe8a350366313a20c0e07aa1ab09a7c7d191af24eb797f8a1f63cd5f",
+  "itonami": "098d4e45e90798caf157cec2bf263392a83e0c1295f9d87fb3dff1110f5eba4e"
+ },
+ "checks": [
+  {
+   "check": "the bot's timer is on at the start",
+   "ok": true
+  },
+  {
+   "check": "it can be paused",
+   "ok": true
+  },
+  {
+   "check": "without Drive the change is in Itonami's own file",
+   "ok": true
+  },
+  {
+   "check": "Itonami may use the storage host, installed after it",
+   "ok": true
+  },
+  {
+   "check": "the timer is still paused with Drive",
+   "ok": true
+  },
+  {
+   "check": "it can be switched on again",
+   "ok": true
+  },
+  {
+   "check": "the change is not in Itonami's own file any more",
+   "ok": true
+  },
+  {
+   "check": "the storage host of Drive has it",
+   "ok": true,
+   "bytes": 466394
+  },
+  {
+   "check": "Drive holds no readable 'Watch PR'",
+   "ok": true
+  },
+  {
+   "check": "Drive holds no readable 'auto:watch-pr'",
+   "ok": true
+  },
+  {
+   "check": "Drive holds no readable 'SyachiAutomation'",
+   "ok": true
+  },
+  {
+   "check": "processes are gone after the kill",
+   "ok": true
+  },
+  {
+   "check": "after a restart the timer is on, as only Drive knows it",
+   "ok": true
+  },
+  {
+   "check": "it can be paused again",
+   "ok": true
+  },
+  {
+   "check": "the last change is there after SIGKILL",
+   "ok": true
+  },
+  {
+   "check": "the last change is there after a restart of the device",
+   "ok": true
+  },
+  {
+   "check": "no app crashed",
+   "ok": true,
+   "lines": []
+  },
+  {
+   "check": "the device log has neither the note nor the key",
+   "ok": true,
+   "lines": []
+  }
+ ]
+}

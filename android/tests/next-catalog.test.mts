@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { expiry, nextCatalog, nextPins, withPublisher, type AgeClass, type ApkFacts, type Catalog, type Pins } from "../next-catalog.mts";
+import { expiry, nextCatalog, nextPins, withPublisher, type AgeClass, type ApkFacts, type Catalog, type Checked, type Pins } from "../next-catalog.mts";
 
 const h = (c: string): string => c.repeat(64);
 const entry = (id: string, versionCode: number) => ({ id, name: id, versionCode, versionName: "0.1.0", artifacts: [
@@ -42,6 +42,25 @@ test("the age class comes from the table: approved is stated, waiting is left ou
   assert.throws(() => nextCatalog(base, 8, new Map(), classes, 1), /no age class that changed/);
   assert.throws(() => nextCatalog(base, 8, new Map([["network.awai.one", apk]]), classes.slice(0, 1), 1), /network\.awai\.two: no row/);
   assert.throws(() => nextCatalog(base, 8, new Map([["network.awai.one", apk]]), classes.map((x) => ({ ...x, signerSha256: h("6") })), 1), /no row for signer/);
+});
+
+test("Hozon and Drive: refused until an app check of this very APK found the files of the published builds again", () => {
+  const drive = entry("network.awai.drive", 1000), hozon = entry("network.awai.hozon", 1000);
+  drive.artifacts[0]!.sha256 = h("d");
+  const store: Catalog = { ...base, apps: [drive, hozon] }, id = "network.awai.hozon", f = { ...apk, package: id };
+  const ages: AgeClass[] = store.apps.map((e) => ({ package: e.id, signerSha256: h("5"), minimum: "13-17", approval: null }));
+  const over = (pkg: string, sha: string, more: Partial<Checked> = {}): Checked =>
+    ({ package: id, sha256: f.sha256, complete: true, carriedOver: true, dataFoundAgain: true, over: [{ package: pkg, sha256: sha, ok: true }], ...more });
+  const from = (...checked: Checked[]) => () => nextCatalog(store, 8, new Map([[id, f]]), ages, 1, checked);
+  const same = over(id, h("a")), old = over("network.awai.drive", h("d"));
+  assert.throws(from(), /over the published network\.awai\.hozon, network\.awai\.drive;/);
+  assert.throws(from(same), /over the published network\.awai\.drive;/);
+  assert.equal(from(same, old)().apps[1]!.versionCode, 2000);
+  // Another APK, another published build, an app that lost the files, and a result without the field do not count.
+  const { carriedOver: _, ...silent } = same;
+  for (const bad of [{ ...same, sha256: h("e") }, over(id, h("e")), over(id, h("a"), { carriedOver: false }), over(id, h("a"), { dataFoundAgain: false }), over(id, h("a"), { complete: false }), silent])
+    assert.throws(from(bad, old), /over the published network\.awai\.hozon;/);
+  assert.throws(() => nextCatalog(store, 8, new Map([["network.awai.drive", { ...apk, package: "network.awai.drive" }]]), ages, 1, [same, old]), /over the published network\.awai\.drive;/);
 });
 
 test("pins: every file is read from the one new commit, with the digest it had", () => {

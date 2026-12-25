@@ -3,7 +3,7 @@
  * The next Store catalog: carries the previous one forward and replaces the APKs of the named apps (AWAI-4687).
  *
  *   node android/next-catalog.mts --base store/distribution/<previous>/catalog-revN-raw.json --revision N+1 \
- *        --out store/distribution/<new directory> [--apk network.awai.yotei=FILE ...]
+ *        --out store/distribution/<new directory> [--apk network.awai.yotei=FILE ...] [--checked results.json ...]
  *   node android/next-catalog.mts pins --dir store/distribution/<new directory> --commit SHA
  *   node android/next-catalog.mts key-list --out DIR
  *   node android/next-catalog.mts expiry
@@ -11,7 +11,8 @@
  * The first form writes catalog-revN-raw.json and the APKs under their catalog names. An app that the previous catalog
  * does not list is refused: installed Stores reject a whole catalog that names an app they do not know (Catalog.java).
  * Every new APK must have the entry's package, a higher versionCode, the same signer, code for arm64-v8a and x86_64, and
- * must not be debuggable. Each app's "minimumAge" is copied from android/home/reviewed-age-classes.json, the one table that
+ * must not be debuggable. An app in KEEPS_FILES holds a person's files: its new APK is refused without the results.json of a
+ * cuttlefish-app-check that installed that very APK over the published one and found the files again (AWAI-4697). Each app's "minimumAge" is copied from android/home/reviewed-age-classes.json, the one table that
  * Home reads too: an approved class is stated, a waiting one is left out (the Store then refuses the app), and an app
  * without a row stops the run. After an approval the first form runs without --apk.
  * Every entry gets the one publisher name of store/catalog-source/series-apps.json (AWAI-3882). The second form rewrites android/online-pins.dev.json for the commit that holds the directory.
@@ -34,6 +35,16 @@ export interface ApkFacts { package: string; versionCode: number; versionName: s
 export interface AgeClass { package: string; signerSha256: string; minimum: string; approval: string | null; reason?: string }
 export interface Pins { revision: string; catalog: { url: string; sha256: string; maxBytes: number }; apks: Record<string, { url: string; sha256: string; maxBytes: number }> }
 
+/** One app of an `awai.app-check.v1` result (cuttlefish-app-check), as far as it is read here. */
+export interface Checked { package: string; sha256: string; complete?: boolean; carriedOver?: boolean; dataFoundAgain?: boolean; over?: { package: string; sha256: string; ok: boolean }[] }
+
+/** Apps that hold a person's files, and the published packages whose files each new build has to show. Hozon also takes over the files of its old ID. */
+export const KEEPS_FILES: Readonly<Record<string, readonly string[]>> = {
+  "network.awai.hozon": ["network.awai.hozon", "network.awai.drive"],
+  "network.awai.drive": ["network.awai.drive"],
+};
+
+export const CHECK_SCHEMA = "awai.app-check.v1", CHECKED_FILE = "checked.json";
 const ROOT = resolve(import.meta.dirname, "..");
 const LIFETIME_DAYS = 30;
 const KEYS_EXPIRE = /^expires (\d+)$/m;
@@ -45,6 +56,15 @@ const apkOf = (e: Entry): Artifact => {
   return all[0]!;
 };
 
+/** The published packages whose files no passing check found again after the update to the APK `sha`. */
+export function unprovenUpdates(id: string, sha: string, base: Catalog, checked: readonly Checked[]): string[] {
+  return (KEEPS_FILES[id] ?? []).filter((from) => {
+    const published = base.apps.find((e) => e.id === from);
+    return published && !checked.some((c) => c.package === id && c.sha256 === sha && c.complete === true && c.carriedOver === true && c.dataFoundAgain === true
+      && c.over?.some((o) => o.package === from && o.sha256 === apkOf(published).sha256 && o.ok === true));
+  });
+}
+
 /** The entry with the class the owner approved for this app of this publisher (AWAI-181, AWAI-4261), or with none. */
 export function withAgeClass(e: Entry, classes: readonly AgeClass[]): Entry {
   const { minimumAge: _, ...rest } = e, signer = apkOf(e).signerSha256;
@@ -53,7 +73,7 @@ export function withAgeClass(e: Entry, classes: readonly AgeClass[]): Entry {
   return { ...rest, ...(row.approval ? { minimumAge: row.minimum } : {}) } as Entry;
 }
 
-export function nextCatalog(base: Catalog, revision: number, apks: ReadonlyMap<string, ApkFacts>, classes: readonly AgeClass[], now: number): Catalog {
+export function nextCatalog(base: Catalog, revision: number, apks: ReadonlyMap<string, ApkFacts>, classes: readonly AgeClass[], now: number, checked: readonly Checked[] = []): Catalog {
   if (revision !== base.revision + 1) throw new Error(`revision must be ${base.revision + 1}`);
   for (const id of apks.keys()) if (!base.apps.some((e) => e.id === id)) throw new Error(`${id}: not in catalog ${base.revision}; installed Stores would refuse the whole catalog`);
   const replaced = base.apps.map((e): Entry => {
@@ -66,6 +86,8 @@ export function nextCatalog(base: Catalog, revision: number, apks: ReadonlyMap<s
     if (f.debuggable) throw new Error(`${e.id}: the APK is debuggable`);
     const missing = ABIS.filter((a) => !f.abis.includes(a));
     if (missing.length) throw new Error(`${e.id}: no code for ${missing.join(", ")}`);
+    const unproven = unprovenUpdates(e.id, f.sha256, base, checked);
+    if (unproven.length) throw new Error(`${e.id}: no passing app check of this APK over the published ${unproven.join(", ")}; a person's files could be out of sight after the update (AWAI-4697)`);
     return { ...e, versionCode: f.versionCode, versionName: f.versionName, artifacts: e.artifacts.map((a) => (a === old ? { ...a, bytes: f.bytes, sha256: f.sha256 } : a)) };
   });
   const apps = replaced.map((e) => withAgeClass(e, classes));
@@ -104,6 +126,12 @@ export function expiry(ends: { keys: number; catalog: number; pointer: number },
 
 export const ageClasses = (): AgeClass[] => JSON.parse(readFileSync(join(ROOT, "android/home/reviewed-age-classes.json"), "utf8")).classes;
 
+export function readChecked(file: string): Checked[] {
+  const r = JSON.parse(readFileSync(file, "utf8")) as { schema?: string; apps?: Checked[] };
+  if (r.schema !== CHECK_SCHEMA || !Array.isArray(r.apps)) throw new Error(`${file}: not the results.json of an app check`);
+  return r.apps;
+}
+
 export function apkFacts(file: string): ApkFacts {
   const dir = join(process.env.ANDROID_HOME ?? join(homedir(), "Library/Android/sdk"), "build-tools");
   const tools = join(dir, readdirSync(dir).filter((n) => /^\d+\.\d+\.\d+$/.test(n)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1)!);
@@ -119,7 +147,7 @@ export function apkFacts(file: string): ApkFacts {
 
 function main(): void {
   const { values: v, positionals } = parseArgs({ allowPositionals: true, options: {
-    base: { type: "string" }, revision: { type: "string" }, out: { type: "string" }, apk: { type: "string", multiple: true }, dir: { type: "string" }, commit: { type: "string" } } });
+    base: { type: "string" }, revision: { type: "string" }, out: { type: "string" }, apk: { type: "string", multiple: true }, checked: { type: "string", multiple: true }, dir: { type: "string" }, commit: { type: "string" } } });
   if (positionals[0] === "pins") {
     const dir = resolve(v.dir ?? ""), rel = relative(ROOT, dir), files = new Set(readdirSync(dir));
     const raw = [...files].filter((f) => /^catalog-rev\d+-raw\.json$/.test(f));
@@ -155,13 +183,17 @@ function main(): void {
   if (!v.base || !v.out || !v.revision) throw new Error("--base, --revision and --out are required");
   const files = new Map((v.apk ?? []).map((x) => { const i = x.indexOf("="); return [x.slice(0, i), resolve(x.slice(i + 1))] as const; }));
   const facts = new Map([...files].map(([id, f]) => [id, apkFacts(f)] as const));
-  const next = withPublisher(nextCatalog(JSON.parse(readFileSync(v.base, "utf8")), Number(v.revision), facts, ageClasses(), Math.floor(Date.now() / 1000)),
+  const checked = (v.checked ?? []).flatMap(readChecked);
+  const next = withPublisher(nextCatalog(JSON.parse(readFileSync(v.base, "utf8")), Number(v.revision), facts, ageClasses(), Math.floor(Date.now() / 1000), checked),
     JSON.parse(readFileSync(join(ROOT, "store/catalog-source/series-apps.json"), "utf8")).publisher);
   const raw = join(v.out, `catalog-rev${next.revision}-raw.json`);
   if (existsSync(raw)) throw new Error(`${raw} exists; a distribution directory is never rewritten`);
   mkdirSync(v.out, { recursive: true });
   for (const [id, f] of files) copyFileSync(f, join(v.out, basename(apkOf(next.apps.find((e) => e.id === id)!).asset)));
   writeFileSync(raw, JSON.stringify(next));
+  // The proof travels with the release: store-release.test.mts reads it again, whatever made the catalog.
+  const proof = checked.filter((c) => KEEPS_FILES[c.package] && facts.get(c.package)?.sha256 === c.sha256);
+  if (proof.length) writeFileSync(join(v.out, CHECKED_FILE), JSON.stringify({ schema: CHECK_SCHEMA, apps: proof }, null, 1) + "\n");
   console.log(JSON.stringify({ raw, revision: next.revision, apps: next.apps.length, replaced: Object.fromEntries(facts) }, null, 1));
 }
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) main();

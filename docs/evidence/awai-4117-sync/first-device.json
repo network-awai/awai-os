@@ -1,0 +1,154 @@
+{
+ "schema": "awai.storage-check.v1",
+ "role": "sync-write",
+ "date": "2026-12-25",
+ "product": "aosp_cf_x86_64_only_phone",
+ "apks": {
+  "drive": "9091a8fe5ad886773543e993be29c29a4c65cb946a722066c1769a4d05b58110",
+  "memo": "ce2eb51cf9f487b98f886c9b467910918982791fdfe9e65ff3a03eb900c18d8b",
+  "probe": "f0a29922785e3f0b7ea8142e0347a0b92cc471738851a7d15cf701f1d807d31d",
+  "foreign": "acc1a60571e7805425b0ea9bb42239dd35665e3f876302f8f1557e50a678e2d7"
+ },
+ "checks": [
+  {
+   "check": "memo may use the storage host, installed before it",
+   "ok": true
+  },
+  {
+   "check": "a plan event sets the limit of the account",
+   "ok": true
+  },
+  {
+   "check": "nothing is sent before the person agrees",
+   "ok": true
+  },
+  {
+   "check": "the dialog says what goes out, to whom, and that it can be stopped",
+   "ok": true
+  },
+  {
+   "check": "nothing is sent after a cancel",
+   "ok": true
+  },
+  {
+   "check": "an account that is not on the list is told so",
+   "ok": true
+  },
+  {
+   "check": "no data went out for it",
+   "ok": true
+  },
+  {
+   "check": "a mistyped account key is refused",
+   "ok": true
+  },
+  {
+   "check": "the notes are sent",
+   "ok": true
+  },
+  {
+   "check": "one commit is on the server",
+   "ok": true
+  },
+  {
+   "check": "the recovery key is shown on request",
+   "ok": true
+  },
+  {
+   "check": "a save is sent without opening Drive",
+   "ok": true,
+   "seconds": -2
+  },
+  {
+   "check": "without a network Drive says that it is not sent, and saved here",
+   "ok": true
+  },
+  {
+   "check": "a connection that breaks in the middle is said",
+   "ok": true
+  },
+  {
+   "check": "the break came after something was sent",
+   "ok": true
+  },
+  {
+   "check": "a broken sync has made no commit",
+   "ok": true
+  },
+  {
+   "check": "a lost answer is not taken for a success",
+   "ok": true
+  },
+  {
+   "check": "the next run finds the commit that had arrived",
+   "ok": true
+  },
+  {
+   "check": "it was committed once",
+   "ok": true
+  },
+  {
+   "check": "a plan event that comes too early is refused",
+   "ok": true
+  },
+  {
+   "check": "the plan ends, and the same event twice changes nothing",
+   "ok": true
+  },
+  {
+   "check": "above the limit Drive says so",
+   "ok": true
+  },
+  {
+   "check": "nothing was sent above the limit",
+   "ok": true
+  },
+  {
+   "check": "the limit is raised again",
+   "ok": true
+  },
+  {
+   "check": "with a higher limit it goes on",
+   "ok": true
+  },
+  {
+   "check": "the note above the limit is on the server",
+   "ok": true
+  },
+  {
+   "check": "Drive says that nothing is sent any more",
+   "ok": true
+  },
+  {
+   "check": "after the withdrawal there is no request",
+   "ok": true
+  },
+  {
+   "check": "after a new consent it goes on with the same account",
+   "ok": true
+  },
+  {
+   "check": "everything is on the server",
+   "ok": true
+  },
+  {
+   "check": "the first device has all its notes",
+   "ok": true
+  },
+  {
+   "check": "no app crashed",
+   "ok": true,
+   "lines": []
+  },
+  {
+   "check": "no request held a note, a key or an app name",
+   "ok": true,
+   "requests": 47
+  },
+  {
+   "check": "the device log has neither the note nor the key",
+   "ok": true,
+   "lines": []
+  }
+ ]
+}

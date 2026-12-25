@@ -122,7 +122,8 @@ again and looks for what was saved. It also records crashes, open connections, l
 The result is `results.json` in the evidence folder: `complete` only with steps done, data found and no `problems`.
 
 - An app's failure never fails the run; it is written down as that app's result.
-- `network: "none"` in the plan means the app must not connect to anything during these steps.
+- `network: "none"` in the plan means the app must not connect to anything during these steps. `packetsLeft` counts its packets
+  that leave the device; the byte counters also hold loopback, where WebView's form service is answered by a closed port.
 - An APK without x86_64 code cannot run there; its result says `no-x86-64-code`.
 - `maturity.json` on awai.network reads the committed `docs/evidence/awai-4687-app-check/results.json`.
 - An entry with `web` and `id` is a page instead of an APK. `web-check-shell/` (built by its `build.mts`, pinned by SHA-256)
@@ -132,6 +133,11 @@ The result is `results.json` in the evidence folder: `complete` only with steps 
   and no button), `page-errors`, `undeclared-hosts`. Steps and the forced stop work as for an app.
 - `over` lists earlier builds that are installed and used first, for example the published build or the old package of a
   handover. `carried` is the entry saved there; if the new build does not show it, the problem is `data-lost-on-update`.
+- Hozon and Drive hold a person's files. `android/next-catalog.mts` refuses a new APK of either one unless `--checked results.json`
+  shows that this very APK was installed over the published build and the files were found again (AWAI-4697). For Hozon that
+  is needed twice: over the published Hozon and over the published Drive (its old ID). The entries of the plan are
+  `network.awai.hozon/over-published`, `…/from-old-id`, `…/from-old-id-through-published` and `…/over-published-700ms`.
+  An OS image asks for the same: `stage-target-files` takes these results as `updateChecks`.
 
 ### Does an app's data come back: `cuttlefish-storage-check` (AWAI-4117)
 
@@ -145,6 +151,13 @@ same probe signed with another key (`tauri/test/host-probe/build.mts` in network
   The right key brings the note back, and Memo goes on saving.
 - `carry` is a directory on the host that holds the backup and its key between the runs. The notes and the key are made
   up. The key is removed from the evidence. Delete `carry` afterwards.
+- `role: "sync-write"` and `role: "sync-restore"`: the same two devices, but the content goes through yataverse.com, with no
+  file carried by hand. `serverVersion` names a Worker version at 0 percent whose allow list has one made-up account.
+  `carry` holds the key of that account and three signed plan events. The device reaches the server only through a relay in the step, which
+  can cut a connection, lose an answer, leave out a block or change one. An account works for one pair of runs. To use it
+  again, make a new one: the server keeps what it was sent.
+- `role: "bot"`: one device, Drive and Itonami. The pause button of a bot's timer is pressed without Drive, then with it. After
+  a kill and after a reboot of the device the timer must be as it was left, and Drive must hold nothing readable.
 - Every check is one entry in `results.json`; one that fails makes the run fail.
 
 ## Gates: every check through one Action (item 1336, decisions-gates)

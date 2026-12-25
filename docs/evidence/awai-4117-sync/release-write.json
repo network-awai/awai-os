@@ -1,0 +1,118 @@
+{
+ "schema": "awai.storage-check.v1",
+ "role": "write",
+ "date": "2026-12-24",
+ "product": "aosp_cf_x86_64_only_phone",
+ "apks": {
+  "drive": "d41fa28992e069e69e622599550d8c222ccd8c690327fe3df92f611b3c933053",
+  "memo": "425f05ca5855f69a842adf5647faf3dbf3b3e4567ebf9eb4185d425ef6ea87f5",
+  "probe": "3089cf870a82061b2a8d1fd19e53e278b1a272133287942505e86aee6a0cc5ae",
+  "foreign": "43487503fc0bf8bbb184018357757aac729ccc4ce2a9c296c42c87ba44d7ef71"
+ },
+ "checks": [
+  {
+   "check": "memo may use the storage host, installed before it",
+   "ok": true
+  },
+  {
+   "check": "processes are gone after the kill",
+   "ok": true
+  },
+  {
+   "check": "the note is there after the kill",
+   "ok": true
+  },
+  {
+   "check": "the storage host of Drive has files",
+   "ok": true,
+   "files": 16
+  },
+  {
+   "check": "Drive holds no readable note",
+   "ok": true,
+   "found": ""
+  },
+  {
+   "check": "another app cannot read the namespace of Memo",
+   "ok": true,
+   "probe": {
+    "bound": true,
+    "head": "none",
+    "claimed": "none",
+    "members": 0,
+    "get": "unauthorized",
+    "version": "version-unsupported",
+    "put": "{\"generation\":3,\"seq\":10,\"state\":\"committed\",\"v\":1}",
+    "tooLarge": "too-large",
+    "own": "readable"
+   }
+  },
+  {
+   "check": "an app with another signer cannot bind",
+   "ok": true,
+   "probe": {
+    "bound": false
+   }
+  },
+  {
+   "check": "the panel says where the notes are",
+   "ok": true
+  },
+  {
+   "check": "the recovery key is shown on request",
+   "ok": true
+  },
+  {
+   "check": "Memo says that the backup is saved",
+   "ok": true
+  },
+  {
+   "check": "the backup file exists",
+   "ok": true
+  },
+  {
+   "check": "the backup is not readable without the key",
+   "ok": true,
+   "bytes": 2071,
+   "sha256": "22a4708bd13f46980ba56c03acdc1c637f0403343c9e3cca22db8e3f4ce81523"
+  },
+  {
+   "check": "an older volume is refused by the storage host",
+   "ok": true,
+   "sentence": [
+    "保存先で問題が見つかった"
+   ],
+   "screen": "メモ メモを開けません。 保存先で問題が見つかったため、保存を止めています。Awai Drive を開いて確かめてください。 再読み込みする"
+  },
+  {
+   "check": "an older copy of all of Drive is refused by Memo",
+   "ok": true,
+   "sentence": [
+    "前に見た内容より古く"
+   ],
+   "screen": "4文字ずつ14組です。大文字と小文字は区別しません。 Awai Drive で別の端末の内容を取り込んだときは、保存先の内容で続けられます。取り込んだ覚えがないときは、続けずにバックアップから戻してください。 このバックアップを戻す バックアップのファイルと、控えてある復旧キーが必要です。 バックアップを選ぶ メモ メモを開けません。 保存先の内容が、この端末で前に見た内容より古くなっています。上書きを防ぐため、保存を止めました。 保存先の内容で開く 再読み込みする 復旧キー"
+  },
+  {
+   "check": "changed blocks are refused (54 bits)",
+   "ok": true,
+   "sentence": [
+    "保存先で問題が見つかった"
+   ],
+   "screen": "メモ メモを開けません。 保存先で問題が見つかったため、保存を止めています。Awai Drive を開いて確かめてください。 再読み込みする"
+  },
+  {
+   "check": "with the right files the notes are back",
+   "ok": true
+  },
+  {
+   "check": "no app crashed",
+   "ok": true,
+   "lines": []
+  },
+  {
+   "check": "the device log has neither the note nor the key",
+   "ok": true,
+   "lines": []
+  }
+ ]
+}
