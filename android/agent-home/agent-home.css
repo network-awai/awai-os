@@ -437,6 +437,12 @@
 .ms-consent input{flex:none;inline-size:24px;block-size:24px;margin:0;accent-color:var(--blue)}
 .ms-consent small{display:block;margin-block-start:4px;font-size:.9375rem;font-weight:400;color:var(--hint)}
 .ms .ms-route button{color:var(--blue);background:var(--tint);margin:0 8px 14px 0}
+.ms-nearby{border-block-start:1px solid var(--line);padding-block:14px 2px}
+.ms-nearby h3{margin:0 0 6px;font-size:1rem}
+.ms-nearby-row{display:flex;flex-wrap:wrap}
+.ms-nearby-digits{display:block;margin-block:6px 14px;font-size:3rem;font-weight:700;font-variant-numeric:tabular-nums}
+.ms-nearby ul{list-style:none;margin:0 0 14px;padding:0}
+.ms-nearby li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding-block:4px}
 
 .ms-line .ms-origin{display:block;color:var(--hint);font-size:.875rem;line-height:1.6;margin-block:6px;overflow-wrap:anywhere}
 

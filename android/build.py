@@ -291,6 +291,8 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
                   '<permission android:name="network.awai.permission.ACCOUNT_ELIGIBILITY" android:protectionLevel="signature"/>'
                   '<permission android:name="network.awai.permission.HOST_ACCOUNT" android:protectionLevel="signature"/>')
         perms += '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>'
+        # AWAI-4342: find and pair a device on the same network. Android asks the person the first time.
+        perms += '<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK"/>'
         extra = ('<service android:name="network.awai.home.LauncherWatchJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>'
                  '<activity android:name="network.awai.home.AppearanceActivity" android:exported="false" android:label="@string/home_appearance_title"/>'
                  '<activity android:name="network.awai.home.AccountBrokerActivity" android:exported="true" android:excludeFromRecents="true" android:label="@string/home_account_title"/>'

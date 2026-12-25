@@ -9,6 +9,7 @@ public final class HomeActivity extends network.awai.platform.HostActivity {
     private SessionBridge session;
     private AppPages pages;
     private SavedSearch search;
+    private NearbyBridge nearby;
     private volatile java.util.Map<String,String> sessionDocuments=java.util.Collections.emptyMap();
 
     @Override protected boolean isSessionDocument(android.net.Uri url) {
@@ -68,10 +69,23 @@ public final class HomeActivity extends network.awai.platform.HostActivity {
         view.addJavascriptInterface(vault, "AwaiHomeVault");
         search = new SavedSearch(vault, view, ORIGIN + "/awai/index.html");
         view.addJavascriptInterface(search, "AwaiSavedSearch");
+        if (android.os.Build.VERSION.SDK_INT >= 37) { // the first Android that lets the person allow the local network
+            nearby = new NearbyBridge(this, view, ORIGIN + "/awai/index.html");
+            view.addJavascriptInterface(nearby, "AwaiNearby");
+        }
     }
     @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
         if (preferences != null && preferences.receive(request, result)) return;
         if (session == null || !session.receive(request, result, data)) super.onActivityResult(request, result, data);
+    }
+    @Override public void onRequestPermissionsResult(int request, String[] names, int[] results) {
+        super.onRequestPermissionsResult(request, names, results);
+        if (nearby != null) nearby.permission(request, results);
+    }
+    @Override protected void onStop() {
+        // Visible to other devices only while Home is on the screen. The permission dialog pauses Home but does not stop it.
+        if (nearby != null) nearby.stopAll();
+        super.onStop();
     }
     @Override protected void onPause() {
         if (search != null) search.hide();
