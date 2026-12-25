@@ -491,7 +491,7 @@ elif "topResumedActivity" in c: print("topResumedActivity=" + s["top"] + "/.Main
 elif c.startswith("dumpsys package"): print("appId=%d versionCode=7 android.permission.INTERNET" % (10100 + P.index(c.split()[-1])))
 elif c.startswith("cmd package query-activities"): print("\\n".join("  %s/.MainActivity" % p for p in P))
 elif c.startswith("logcat -b crash -d") and "arm" in s["top"]: print("Process: network.awai.arm, PID: 1")
-elif c == "dumpsys netstats": print("mAppUidStatsMap:\\n  10102 %d 2 3 4" % s["log"].count(c))
+elif c == "dumpsys netstats": n = s["log"].count(c); print("mAppUidStatsMap:\\n  10102 %d 2 3 4\\n  10100 %d %d %d %d" % (n, 40 * n, n, 60 * n, n))
 elif c.startswith("cat /proc/net"): print("  0: 0100007F:1F90 00000000:0000 0A 0:0 00:0 0 10100 0 1\\n  1: 0100007F:1F90 0302010A:01BB 01 0:0 00:0 0 10102 0 1")
 elif c.startswith("cat /data/local/tmp"):
     n = '<node text="%s" package="' + s["top"] + '" bounds="[0,0][10,10]"/>'
