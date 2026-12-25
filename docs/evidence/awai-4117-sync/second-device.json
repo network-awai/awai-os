@@ -1,0 +1,113 @@
+{
+ "schema": "awai.storage-check.v1",
+ "role": "sync-restore",
+ "date": "2026-12-25",
+ "product": "aosp_cf_x86_64_only_phone",
+ "apks": {
+  "drive": "9091a8fe5ad886773543e993be29c29a4c65cb946a722066c1769a4d05b58110",
+  "memo": "ce2eb51cf9f487b98f886c9b467910918982791fdfe9e65ff3a03eb900c18d8b",
+  "probe": "f0a29922785e3f0b7ea8142e0347a0b92cc471738851a7d15cf701f1d807d31d",
+  "foreign": "acc1a60571e7805425b0ea9bb42239dd35665e3f876302f8f1557e50a678e2d7"
+ },
+ "checks": [
+  {
+   "check": "memo may use the storage host, installed after it",
+   "ok": true
+  },
+  {
+   "check": "the second device starts without the notes",
+   "ok": true
+  },
+  {
+   "check": "a missing block is said",
+   "ok": true
+  },
+  {
+   "check": "a changed block is said",
+   "ok": true
+  },
+  {
+   "check": "a break while restoring is said",
+   "ok": true
+  },
+  {
+   "check": "none of these left anything behind",
+   "ok": true
+  },
+  {
+   "check": "the data comes back",
+   "ok": true
+  },
+  {
+   "check": "without the recovery key Memo shows nothing",
+   "ok": true
+  },
+  {
+   "check": "the key of somebody else opens nothing",
+   "ok": true
+  },
+  {
+   "check": "every note of the lost device is here",
+   "ok": true
+  },
+  {
+   "check": "the second device sends its own note",
+   "ok": true
+  },
+  {
+   "check": "it went on from the commit of the lost device",
+   "ok": true
+  },
+  {
+   "check": "the device that was away does not have it",
+   "ok": true
+  },
+  {
+   "check": "it is told that both have changed",
+   "ok": true
+  },
+  {
+   "check": "it has sent nothing",
+   "ok": true
+  },
+  {
+   "check": "the loss is said before it happens",
+   "ok": true
+  },
+  {
+   "check": "the newer content is loaded",
+   "ok": true
+  },
+  {
+   "check": "Memo asks before it goes on with another history",
+   "ok": true
+  },
+  {
+   "check": "the newer note is here and the older device's is not",
+   "ok": true
+  },
+  {
+   "check": "it can save and send again",
+   "ok": true
+  },
+  {
+   "check": "both notes are on the server, each commit after the one before",
+   "ok": true
+  },
+  {
+   "check": "no app crashed",
+   "ok": true,
+   "lines": []
+  },
+  {
+   "check": "no request held a note, a key or an app name",
+   "ok": true,
+   "requests": 49
+  },
+  {
+   "check": "the device log has neither the note nor the key",
+   "ok": true,
+   "lines": []
+  }
+ ]
+}

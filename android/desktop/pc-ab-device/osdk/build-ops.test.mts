@@ -482,7 +482,7 @@ if args[:1] == ["pull"]:
     rec = lambda b: bytes(8) + len(b).to_bytes(4, "little") * 2 + b
     open(args[2], "wb").write(bytes(20) + (276).to_bytes(4, "little") + rec(pkt([10, 1, 2, 3], b"example.com")) + rec(pkt([10, 9, 9, 9], b"other.example"))); sys.exit(0)
 if args[:1] != ["shell"]: sys.exit(0)
-c = args[1]; P = ["network.awai.good", "network.awai.loses", "network.awai.noisy", "network.awai.arm", "network.awai.silent", "network.awai.early"]
+c = args[1]; P = ["network.awai.good", "network.awai.loses", "network.awai.noisy", "network.awai.arm", "network.awai.silent", "network.awai.early", "network.awai.leaks"]
 s["log"].append(c)
 if c.startswith("am start -W -n"): s["top"] = c.split()[-1].strip("'").split("/")[0]; print("TotalTime: 300")
 elif c.startswith("am force-stop"):
@@ -492,7 +492,10 @@ elif "topResumedActivity" in c: print("topResumedActivity=" + s["top"] + "/.Main
 elif c.startswith("dumpsys package"): print("appId=%d versionCode=7 android.permission.INTERNET" % (10100 + P.index(c.split()[-1])))
 elif c.startswith("cmd package query-activities"): print("\\n".join("  %s/.MainActivity" % p for p in P))
 elif c.startswith("logcat -b crash -d") and "arm" in s["top"]: print("Process: network.awai.arm, PID: 1")
-elif c == "dumpsys netstats": n = s["log"].count(c); print("mAppUidStatsMap:\\n  10102 %d 2 3 4\\n  10100 %d %d %d %d" % (n, 40 * n, n, 60 * n, n))
+elif c == "dumpsys netstats": print("mAppUidStatsMap:" + "".join("\\n  %d %d 2 3 4" % (u, s["log"].count(c)) for u in (10100, 10102, 10106)))
+elif c.endswith("-nvxL OUTPUT"):
+    uid = [l for l in s["log"] if " -I OUTPUT 1 ! -o lo " in l][-1].split()[-1]
+    print("Chain OUTPUT\\n pkts bytes\\n  %d 0 all -- * !lo 0.0.0.0/0 0.0.0.0/0 owner UID match %s" % (2 if uid == "10106" else 0, uid))
 elif c.startswith("cat /proc/net"): print("  0: 0100007F:1F90 00000000:0000 0A 0:0 00:0 0 10100 0 1\\n  1: 0100007F:1F90 0302010A:01BB 01 0:0 00:0 0 10102 0 1")
 elif c.startswith("cat /data/local/tmp"):
     n = '<node text="%s" package="' + s["top"] + '" bounds="[0,0][10,10]"/>'
@@ -515,7 +518,7 @@ json.dump(s, open(state, "w"))
     netRoot: fakeTaps(path.join(dir, "net"), 8), setupRestart: false, apkDir: apks };
   const good = entry("good");
   const missing = { ...good, package: "network.awai.missing", sha256: hex("missing") };
-  const all = planFile([good, entry("loses"), entry("noisy"), missing, entry("arm"), entry("silent"), { ...entry("early"), stopAfterMs: 500 }]);
+  const all = planFile([good, entry("loses"), entry("noisy"), missing, entry("arm"), entry("silent"), { ...entry("early"), stopAfterMs: 500 }, entry("leaks")]);
   const r = runStep(CUTTLEFISH_APP_CHECK_STEP, { ...base, ...all, evidence: path.join(dir, "ev") });
   assert.equal(r.ok, true, JSON.stringify(r));
   const apps = Object.fromEntries((r.checks as Record<string, any>).apps.map((a: any) => [a.package.split(".").pop(), a]));
@@ -525,9 +528,11 @@ json.dump(s, open(state, "w"))
   assert.deepEqual([apps.early.stopAfterMs, apps.early.savedShown, apps.early.dataFoundAgain], [500, undefined, true]);
   assert.deepEqual([apps.silent.problems, apps.silent.dataFoundAgain], [["save-not-shown"], undefined], "text still only in its input field is not a save, and says nothing about lost data");
   assert.deepEqual([apps.noisy.problems, apps.noisy.network.hosts, apps.good.network.hosts], [["unexpected-network"], ["example.com"], []]);
+  assert.deepEqual([apps.good.network.packetsLeft, apps.good.network.bytesBefore[0] < apps.good.network.bytesAfter[0]], [0, true], "traffic inside the device is not a connection to somebody");
+  assert.deepEqual([apps.leaks.problems, apps.leaks.network.packetsLeft], [["unexpected-network"], 4]);
   assert.deepEqual([apps.arm.abis, apps.arm.problems], [["arm64-v8a"], ["no-x86-64-code"]], "a crash of an APK without x86_64 code is named as that");
   const record = JSON.parse(readFileSync(path.join(dir, "ev", "results.json"), "utf8"));
-  assert.deepEqual([record.schema, record.bootCompleted, record.apps.length], ["awai.app-check.v1", true, 7]);
+  assert.deepEqual([record.schema, record.bootCompleted, record.apps.length], ["awai.app-check.v1", true, 8]);
   assert.deepEqual(apps.missing.problems, ["apk-missing-or-changed"]);
   // Between the save and the forced stop there is only the socket read and the one look at the screen that shows the entry.
   const log = JSON.parse(readFileSync(path.join(dir, "state.json"), "utf8")).log as string[];
@@ -1589,6 +1594,25 @@ test("staging refuses an image whose system apps were built without a repair of 
   assert.equal(stage("neither-app", { previousTree: donor, sourceRepairs: [{ id: "x", marker: "y", entries: ["SYSTEM/app/None/None.apk"] }] }).ok, true);
 });
 
+test("staging refuses Hozon and Drive until an app check found a person's files again after the update (AWAI-4697)", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "keeps-")), donor = path.join(dir, "donor");
+  for (const d of ["META", "IMAGES"]) mkdirSync(path.join(donor, d), { recursive: true });
+  writeFileSync(path.join(donor, "IMAGES/boot.img"), "boot"); writeFileSync(path.join(donor, "META/misc_info.txt"), "x=1\n");
+  const source = path.join(dir, "hozon.apk"); writeFileSync(source, "new hozon");
+  const apk = { entry: "SYSTEM/product/app/AwaiStandardHozon/AwaiStandardHozon.apk", source, sha256: hex("new hozon") };
+  let n = 0;
+  const stage = (check?: object, sha?: string) => {
+    const file = path.join(dir, `results-${++n}.json`), body = JSON.stringify({ apps: check ? [check] : [] }); writeFileSync(file, body);
+    return runStep(STAGE_TARGET_FILES_STEP, { previousTree: donor, previousBootSha256: hex("boot"), tree: path.join(dir, `tree-${n}`), addApps: [apk], updateChecks: [{ source: file, sha256: sha ?? hex(body) }] });
+  };
+  const pass = { sha256: apk.sha256, complete: true, carriedOver: true, dataFoundAgain: true };
+  for (const bad of [undefined, { ...pass, sha256: hex("other") }, { ...pass, carriedOver: undefined }, { ...pass, complete: false }])
+    assert.match(String(stage(bad).error), /no passing app check over the published build .*AwaiStandardHozon/);
+  assert.match(String(stage(pass, hex("other")).error), /updateChecks digest mismatch/);
+  const good = stage(pass);
+  assert.equal(good.ok, true, String(good.error));
+});
+
 test("stage-target-files allows replacing SYSTEM/product/app/AwaiHome/AwaiHome.apk and rejects invalid product paths", async () => {
   const c = ctx();
   const dir = mkdtempSync(path.join(tmpdir(), "home-rep-"));
@@ -2291,16 +2315,25 @@ test("cuttlefish-storage-check: refuses wrong APKs, a wrong role and an instance
   const base = { hostPackage: host, images: dir, timeoutSec: 30, shmRoot: shm, baseInstanceNum: "8", flags: ["--daemon"], netRoot: fakeTaps(path.join(dir, "net"), 8), setupRestart: false, carry, ...apks };
   const run = (tag: string, input: Record<string, unknown>) => runStep(CUTTLEFISH_STORAGE_CHECK_STEP, { ...base, role: "write", runTag: tag, evidence: path.join(dir, tag), ...input });
   assert.match(String(run("s1", { memoSha256: hex("other") }).error), /memo APK does not match/);
-  assert.match(String(run("s2", { role: "wipe" }).error), /role is write or restore/);
+  assert.match(String(run("s2", { role: "wipe" }).error), /role is write, restore, sync-write, sync-restore or bot/);
   const empty = run("s3", {});
   assert.equal(empty.ok, false);
   assert.match(String(empty.error), /not on screen: 新しいメモ/);
   assert.equal(empty.runtimeRemoved, true);
+  const version = "00000000-0000-4000-8000-000000000001", versions = { serverVersion: version };
+  assert.match(String(run("s4", { role: "sync-write" }).error), /needs serverVersion/);
+  writeFileSync(path.join(carry, "account-key"), "not a key");
+  assert.match(String(run("s5", { role: "sync-write", ...versions }).error), /carry has no account key/);
+  writeFileSync(path.join(carry, "account-key"), Array(14).fill("0000").join("-"));
+  assert.match(String(run("s6", { role: "sync-write", ...versions }).error), /plan-1\.json/);
+  const itonamiApk = path.join(dir, "itonami.apk"); writeFileSync(itonamiApk, "itonami");
+  assert.match(String(run("s7", { role: "bot", itonamiApk, itonamiSha256: hex("other") }).error), /itonami APK does not match/);
+  assert.match(String(run("s8", { role: "bot", itonamiApk, itonamiSha256: hex("itonami") }).error), /not on screen: オートメーション/);
   const c = ctx(), W = "/home/gad/github/workspaces/x/";
   const ok = { hostPackage: W + "host", images: W + "images", evidence: W + "ev", role: "restore", carry: W + "carry", runTag: "s1", baseInstanceNum: "4",
     ...Object.fromEntries(["drive", "memo", "probe", "foreign"].flatMap((n) => [[n + "Apk", W + n + ".apk"], [n + "Sha256", hex(n)]])) };
   assert.equal((await validate(c, "cuttlefish-storage-check", ok)).decision, "allow-execute");
-  for (const bad of [{ baseInstanceNum: "1" }, { role: "wipe" }, { carry: "/tmp/x" }]) {
+  for (const bad of [{ baseInstanceNum: "1" }, { role: "wipe" }, { carry: "/tmp/x" }, { role: "sync-write", serverVersion: "latest" }]) {
     assert.equal((await validate(c, "cuttlefish-storage-check", { ...ok, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
   }
 });

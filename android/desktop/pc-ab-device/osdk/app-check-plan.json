@@ -57,6 +57,539 @@
    "proof": "~Check4687"
   },
   {
+   "id": "network.awai.hozon/over-published",
+   "package": "network.awai.hozon",
+   "sha256": "8e9afb97f6f26e16fa25297a284b209c74b3316d765d7120898a2b12c767585a",
+   "source": "release build of network-awai/app-hozon#61; it and the published builds in `over` were signed again with one key made for the run",
+   "network": "none",
+   "over": [
+    {
+     "package": "network.awai.hozon",
+     "sha256": "bf229ef8cb1a3a76d920c140f5ac7cdd133cbbb10d0c47e71bbf69c092e5cf89",
+     "steps": [
+      {
+       "tap": "フォルダを作成"
+      },
+      {
+       "type": "Folder 4697",
+       "into": "名前"
+      },
+      {
+       "tap": "保存",
+       "pick": "last"
+      },
+      {
+       "see": "~Folder 4697"
+      },
+      {
+       "tap": "テキストを保存"
+      },
+      {
+       "type": "Note4697.txt",
+       "into": "名前"
+      },
+      {
+       "type": "Saved before the update",
+       "into": "内容"
+      },
+      {
+       "tap": "保存",
+       "pick": "last"
+      },
+      {
+       "see": "~Note4697.txt"
+      },
+      {
+       "tap": "~Folder 4697"
+      },
+      {
+       "see": "ファイルはまだありません。"
+      },
+      {
+       "tap": "テキストを保存"
+      },
+      {
+       "type": "Inside4697.txt",
+       "into": "名前"
+      },
+      {
+       "type": "In the folder before the update",
+       "into": "内容"
+      },
+      {
+       "tap": "保存",
+       "pick": "last"
+      },
+      {
+       "see": "~Inside4697.txt"
+      }
+     ],
+     "proof": "~Inside4697.txt"
+    }
+   ],
+   "carried": "~Folder 4697",
+   "reopen": [
+    {
+     "tap": "~マイドライブ",
+     "pick": "last"
+    }
+   ],
+   "steps": [
+    {
+     "shot": "carried"
+    },
+    {
+     "tap": "~この端末のファイル"
+    },
+    {
+     "tap": "~Note4697.txt"
+    },
+    {
+     "see": "~Saved before the update"
+    },
+    {
+     "shot": "opened-note"
+    },
+    {
+     "tap": "戻る"
+    },
+    {
+     "tap": "戻る"
+    },
+    {
+     "tap": "~Folder 4697"
+    },
+    {
+     "tap": "~Inside4697.txt"
+    },
+    {
+     "see": "~In the folder before the update"
+    },
+    {
+     "shot": "opened-insi"
+    },
+    {
+     "tap": "戻る"
+    },
+    {
+     "tap": "戻る"
+    },
+    {
+     "tap": "フォルダを作成"
+    },
+    {
+     "type": "After 4697",
+     "into": "フォルダ名"
+    },
+    {
+     "tap": "作成",
+     "pick": "last"
+    }
+   ],
+   "proof": "~After 4697"
+  },
+  {
+   "id": "network.awai.hozon/from-old-id",
+   "package": "network.awai.hozon",
+   "sha256": "8e9afb97f6f26e16fa25297a284b209c74b3316d765d7120898a2b12c767585a",
+   "source": "release build of network-awai/app-hozon#61; it and the published builds in `over` were signed again with one key made for the run",
+   "network": "none",
+   "over": [
+    {
+     "package": "network.awai.drive",
+     "sha256": "279ff515f60b167635c04627198e523d69431acce773c4e8a8a486ea38436334",
+     "steps": [
+      {
+       "tap": "フォルダを作成"
+      },
+      {
+       "type": "Folder 4697",
+       "into": "名前"
+      },
+      {
+       "tap": "保存",
+       "pick": "last"
+      },
+      {
+       "see": "~Folder 4697"
+      },
+      {
+       "tap": "テキストを保存"
+      },
+      {
+       "type": "Note4697.txt",
+       "into": "名前"
+      },
+      {
+       "type": "Saved before the update",
+       "into": "内容"
+      },
+      {
+       "tap": "保存",
+       "pick": "last"
+      },
+      {
+       "see": "~Note4697.txt"
+      },
+      {
+       "tap": "~Folder 4697"
+      },
+      {
+       "see": "ファイルはまだありません。"
+      },
+      {
+       "tap": "テキストを保存"
+      },
+      {
+       "type": "Inside4697.txt",
+       "into": "名前"
+      },
+      {
+       "type": "In the folder before the update",
+       "into": "内容"
+      },
+      {
+       "tap": "保存",
+       "pick": "last"
+      },
+      {
+       "see": "~Inside4697.txt"
+      }
+     ],
+     "proof": "~Inside4697.txt"
+    }
+   ],
+   "carried": "~Folder 4697",
+   "reopen": [
+    {
+     "tap": "~マイドライブ",
+     "pick": "last"
+    }
+   ],
+   "steps": [
+    {
+     "shot": "carried"
+    },
+    {
+     "tap": "~この端末のファイル"
+    },
+    {
+     "tap": "~Note4697.txt"
+    },
+    {
+     "see": "~Saved before the update"
+    },
+    {
+     "shot": "opened-note"
+    },
+    {
+     "tap": "戻る"
+    },
+    {
+     "tap": "戻る"
+    },
+    {
+     "tap": "~Folder 4697"
+    },
+    {
+     "tap": "~Inside4697.txt"
+    },
+    {
+     "see": "~In the folder before the update"
+    },
+    {
+     "shot": "opened-insi"
+    },
+    {
+     "tap": "戻る"
+    },
+    {
+     "tap": "戻る"
+    },
+    {
+     "tap": "フォルダを作成"
+    },
+    {
+     "type": "After 4697",
+     "into": "フォルダ名"
+    },
+    {
+     "tap": "作成",
+     "pick": "last"
+    }
+   ],
+   "proof": "~After 4697"
+  },
+  {
+   "id": "network.awai.hozon/from-old-id-through-published",
+   "package": "network.awai.hozon",
+   "sha256": "8e9afb97f6f26e16fa25297a284b209c74b3316d765d7120898a2b12c767585a",
+   "source": "release build of network-awai/app-hozon#61; it and the published builds in `over` were signed again with one key made for the run",
+   "network": "none",
+   "over": [
+    {
+     "package": "network.awai.drive",
+     "sha256": "279ff515f60b167635c04627198e523d69431acce773c4e8a8a486ea38436334",
+     "steps": [
+      {
+       "tap": "フォルダを作成"
+      },
+      {
+       "type": "Folder 4697",
+       "into": "名前"
+      },
+      {
+       "tap": "保存",
+       "pick": "last"
+      },
+      {
+       "see": "~Folder 4697"
+      },
+      {
+       "tap": "テキストを保存"
+      },
+      {
+       "type": "Note4697.txt",
+       "into": "名前"
+      },
+      {
+       "type": "Saved before the update",
+       "into": "内容"
+      },
+      {
+       "tap": "保存",
+       "pick": "last"
+      },
+      {
+       "see": "~Note4697.txt"
+      },
+      {
+       "tap": "~Folder 4697"
+      },
+      {
+       "see": "ファイルはまだありません。"
+      },
+      {
+       "tap": "テキストを保存"
+      },
+      {
+       "type": "Inside4697.txt",
+       "into": "名前"
+      },
+      {
+       "type": "In the folder before the update",
+       "into": "内容"
+      },
+      {
+       "tap": "保存",
+       "pick": "last"
+      },
+      {
+       "see": "~Inside4697.txt"
+      }
+     ],
+     "proof": "~Inside4697.txt"
+    },
+    {
+     "package": "network.awai.hozon",
+     "sha256": "bf229ef8cb1a3a76d920c140f5ac7cdd133cbbb10d0c47e71bbf69c092e5cf89"
+    }
+   ],
+   "carried": "~Folder 4697",
+   "reopen": [
+    {
+     "tap": "~マイドライブ",
+     "pick": "last"
+    }
+   ],
+   "steps": [
+    {
+     "shot": "carried"
+    },
+    {
+     "tap": "~この端末のファイル"
+    },
+    {
+     "tap": "~Note4697.txt"
+    },
+    {
+     "see": "~Saved before the update"
+    },
+    {
+     "shot": "opened-note"
+    },
+    {
+     "tap": "戻る"
+    },
+    {
+     "tap": "戻る"
+    },
+    {
+     "tap": "~Folder 4697"
+    },
+    {
+     "tap": "~Inside4697.txt"
+    },
+    {
+     "see": "~In the folder before the update"
+    },
+    {
+     "shot": "opened-insi"
+    },
+    {
+     "tap": "戻る"
+    },
+    {
+     "tap": "戻る"
+    },
+    {
+     "tap": "フォルダを作成"
+    },
+    {
+     "type": "After 4697",
+     "into": "フォルダ名"
+    },
+    {
+     "tap": "作成",
+     "pick": "last"
+    }
+   ],
+   "proof": "~After 4697"
+  },
+  {
+   "id": "network.awai.hozon/over-published-700ms",
+   "package": "network.awai.hozon",
+   "sha256": "8e9afb97f6f26e16fa25297a284b209c74b3316d765d7120898a2b12c767585a",
+   "source": "release build of network-awai/app-hozon#61; it and the published builds in `over` were signed again with one key made for the run",
+   "network": "none",
+   "over": [
+    {
+     "package": "network.awai.hozon",
+     "sha256": "bf229ef8cb1a3a76d920c140f5ac7cdd133cbbb10d0c47e71bbf69c092e5cf89",
+     "steps": [
+      {
+       "tap": "フォルダを作成"
+      },
+      {
+       "type": "Folder 4697",
+       "into": "名前"
+      },
+      {
+       "tap": "保存",
+       "pick": "last"
+      },
+      {
+       "see": "~Folder 4697"
+      },
+      {
+       "tap": "テキストを保存"
+      },
+      {
+       "type": "Note4697.txt",
+       "into": "名前"
+      },
+      {
+       "type": "Saved before the update",
+       "into": "内容"
+      },
+      {
+       "tap": "保存",
+       "pick": "last"
+      },
+      {
+       "see": "~Note4697.txt"
+      },
+      {
+       "tap": "~Folder 4697"
+      },
+      {
+       "see": "ファイルはまだありません。"
+      },
+      {
+       "tap": "テキストを保存"
+      },
+      {
+       "type": "Inside4697.txt",
+       "into": "名前"
+      },
+      {
+       "type": "In the folder before the update",
+       "into": "内容"
+      },
+      {
+       "tap": "保存",
+       "pick": "last"
+      },
+      {
+       "see": "~Inside4697.txt"
+      }
+     ],
+     "proof": "~Inside4697.txt"
+    }
+   ],
+   "carried": "~Folder 4697",
+   "reopen": [
+    {
+     "tap": "~マイドライブ",
+     "pick": "last"
+    }
+   ],
+   "steps": [
+    {
+     "shot": "carried"
+    },
+    {
+     "tap": "~この端末のファイル"
+    },
+    {
+     "tap": "~Note4697.txt"
+    },
+    {
+     "see": "~Saved before the update"
+    },
+    {
+     "shot": "opened-note"
+    },
+    {
+     "tap": "戻る"
+    },
+    {
+     "tap": "戻る"
+    },
+    {
+     "tap": "~Folder 4697"
+    },
+    {
+     "tap": "~Inside4697.txt"
+    },
+    {
+     "see": "~In the folder before the update"
+    },
+    {
+     "shot": "opened-insi"
+    },
+    {
+     "tap": "戻る"
+    },
+    {
+     "tap": "戻る"
+    },
+    {
+     "tap": "フォルダを作成"
+    },
+    {
+     "type": "After 4697",
+     "into": "フォルダ名"
+    },
+    {
+     "tap": "作成",
+     "pick": "last"
+    }
+   ],
+   "proof": "~After 4697",
+   "stopAfterMs": 700
+  },
+  {
    "package": "network.itonami.yotei",
    "sha256": "bdd8d01dba52af852372b8cb3424419efd772cf9e00fd700887e3fe464df71cd",
    "source": "https://raw.githubusercontent.com/network-awai/awai-os/2590326abdb850a4b2764c9825126afe0a8061a1/store/distribution/dev-20261217-r115/yotei.apk",
