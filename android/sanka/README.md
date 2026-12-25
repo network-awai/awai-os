@@ -5,10 +5,10 @@ rejects its result. The bot's EN signer (`dapps/en-devnet/host/signer.cljs`) ref
 without that approval, and refuses to pay without that acceptance. Tracking:
 [AWAI-3123](https://linear.app/kotobalabs/issue/AWAI-3123).
 
-**Status: qualification prototype.** The cards prove the trust boundary. They are not the product
-UI: they have no Figma design (required by the Otehon design-first contract) and their labels are
-hard-coded Japanese/English, not translation keys. Both are needed before the cards are shown to
-users.
+**Status: qualification prototype.** The cards prove the trust boundary. Their texts are Android
+resources in English and Japanese (`res/values`, `res/values-ja`), and numbers and times follow the
+reader's locale. Identifiers and digests are behind one control, "Show technical details". The
+Figma states are tracked in [AWAI-3127](https://linear.app/kotobalabs/issue/AWAI-3127).
 
 ## How it works
 
