@@ -849,6 +849,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const reading=currentCursor(s,cursor);
   const history=transcriptPage(s,reading?.ordinal);
   const jumpTarget=useRef<HTMLParagraphElement>(null);
+  // A screen reader reads a live region as a whole when it appears, and no key interrupts it. Only an answer that
+  // arrives while this chat is open is live; the page itself and the older turns are read with the reader's keys.
+  const opened=useRef({session:s,turns:s.turns.length});
+  if(opened.current.session!==s) opened.current={session:s,turns:s.turns.length};
   const navigating=busy || locked(s);
   function jumpTo(ordinal:number,focus:"first"|"last"){
     if(book.items[0]!==s || busy || locked(s) || history.total!==s.turns.length) return;
@@ -1281,7 +1285,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           <div className="ms-body">
             <section className="ms-thread">
               <div className="ms-scroll" ref={transcript} onScroll={event=>rememberScroll(event.currentTarget)}
-                role="log" aria-label={msg("nav.chat")} aria-live={reading?"off":"polite"} aria-relevant="additions">
+                role="log" aria-label={msg("nav.chat")} aria-live="off">
                 <div className="ms-inner">
                   <div className="ms-mark">
                     <I k="spark" />
@@ -1316,7 +1320,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     return (
                       <div key={s.sessionId+"-"+i} className={"ms-line " + t.by}>
                         {t.by === "assistant" && <strong>Manimani</strong>}
-                        <p ref={jump?jumpTarget:undefined} tabIndex={jump?-1:undefined}>
+                        <p ref={jump?jumpTarget:undefined} tabIndex={jump?-1:undefined}
+                          aria-live={!reading && t.by==="assistant" && i>=opened.current.turns ? "polite" : undefined}>
                           {match?.location.kind===t.by && match.location.ordinal===i+1 ? highlight(t.text) : t.text}
                         </p>
                         {t.priorMemo && <SourceChange session={s} index={i} busy={busy} onOpen={showSource}/>}
