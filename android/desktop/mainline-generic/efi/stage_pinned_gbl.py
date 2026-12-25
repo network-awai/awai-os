@@ -24,9 +24,9 @@ PROVIDER_FILES = (
     "linked-backend.c", "linked-backend.h", "locked-boot-policy.c", "locked-boot-policy.h", "factory-slot-state.h",
     "release-avb-key.h", "secure-boot-efi.h", "boot-pcr-evidence.h", "tpm-nv-rollback.c", "tpm-nv-rollback.h",
     "tpm-nv-tcg2.c", "tpm-nv-tcg2.h", "boot-state-record.c", "boot-state-record.h", "boot-state-efi.c",
-    "boot-state-efi.h",
+    "boot-state-efi.h", "start-guard.c", "start-guard.h", "stop-message.h",
 )
-PATCHES = ("verified-generic-handoff.patch", "product-boot-console.patch", "recovery-request.patch")
+PATCHES = ("verified-generic-handoff.patch", "product-boot-console.patch", "recovery-request.patch", "start-guard.patch")
 
 
 class StageError(Exception):
@@ -71,7 +71,7 @@ def stage(root: Path, backend: Path | None = None, backend_sha256: str | None = 
                 or backend.read_bytes() == none.read_bytes()):
             raise StageError("product staging requires a separate backend C source and its SHA-256")
 
-    # One stream, because recovery-request.patch changes lines the first patch adds.
+    # One stream, because the later patches change lines the first patch adds.
     patches = b"".join((HERE / name).read_bytes() for name in PATCHES)
     subprocess.run(["git", "-C", str(root), "apply", "--index", "--check"], input=patches, check=True)
     # Hash the staged copy so the compiled source is the one checked.

@@ -12,6 +12,7 @@ import { MURAKUMO_PIN,
   CUTTLEFISH_DAILY_USE_QA_STEP, CUTTLEFISH_APP_CHECK_STEP, CUTTLEFISH_STORAGE_CHECK_STEP, ADD_IMG_STEP, AUDIOFX_REMOVE_ENTRIES, AVB_RELEASE_PUBLIC_KEY, DOCUMENTSUI_TARGETS, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, CUTTLEFISH_DEV_IMAGE_STEP, CUTTLEFISH_LAUNCHER_QA_STEP, CUTTLEFISH_MANIMANI_IPC_QA_STEP, CUTTLEFISH_PREOTA_RC_QA_STEP, CUTTLEFISH_STORE_YOTEI_QA_STEP, BUILD_RECORD_STEP, IMAGE_APK_INVENTORY_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   SOURCE_REPAIRS, STAGE_TARGET_FILES_STEP, SERVICES_TARGETS, FRAMEWORK_DEFAULTS_RRO_MODULES, FRAMEWORK_DEFAULTS_RRO_TARGETS, WAGARA_RRO_MODULES, WAGARA_RRO_TARGETS, LINEAGE_SETUPWIZARD_TARGETS, CUTTLEFISH_RC148_4BUG_QA_STEP, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
+import { LAUNCHER3_OAT_REMOVE_ENTRIES, LAUNCHER3_QUICKSTEP_TARGETS, LINEAGE_SETTINGS_PROVIDER_OAT_REMOVE_ENTRIES, LINEAGE_SETTINGS_PROVIDER_TARGETS, REMOVABLE_ENTRY, SYSTEM_APP_TARGETS } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
 import { cli as guardCli } from "./run-guard.mts";
 import { TARGET_FILES_ENTRY_PY } from "./build-recipes.mts";
@@ -2070,6 +2071,115 @@ test("AWAI-4683: stage-target-files addApps, DocumentsUI oat cleanup, LineageSet
   assert.match(readFileSync(path.join(dir, "staged/META/apkcerts.txt"), "utf8"), /name="AwaiStandardKagitaba\.apk" certificate="PRESIGNED"/);
   assert.doesNotMatch(readFileSync(path.join(dir, "staged/META/filesystem_config.txt"), "utf8"), /DocumentsUI\.odex/);
   assert.doesNotMatch(readFileSync(path.join(dir, "staged/META/filesystem_config.txt"), "utf8"), /DocumentsUI\/oat/);
+});
+
+test("AWAI-4694: source-build-overlay builds Launcher3QuickStep and LineageSettingsProvider only with their repairs, stage-target-files drops their stale oat", async () => {
+  const targets = BUILD_ACTIONS["source-build-overlay"].params.targets.re;
+  assert.equal(targets.test(LAUNCHER3_QUICKSTEP_TARGETS), true);
+  assert.equal(targets.test(LINEAGE_SETTINGS_PROVIDER_TARGETS), true);
+  assert.equal(targets.test("Launcher3QuickStep LineageSettingsProvider"), false);
+  // Every repair that stage-target-files demands (AWAI-4687) is one these builds prove before staging.
+  for (const rep of SOURCE_REPAIRS) {
+    const name = rep.entries[0].split("/").at(-2) as keyof typeof SYSTEM_APP_TARGETS;
+    assert.ok((SYSTEM_APP_TARGETS[name].dexMarkers as readonly string[]).includes(rep.marker), rep.id);
+  }
+  const c = ctx();
+  for (const t of [LAUNCHER3_QUICKSTEP_TARGETS, LINEAGE_SETTINGS_PROVIDER_TARGETS]) {
+    const val = await validate(c, "source-build-overlay", {
+      lowerSource: "/home/gad/awai-desktop-e0b6e768/src", layerRoot: `/home/gad/github/workspaces/x/layer-${t.toLowerCase()}`, targets: t,
+    }, { runId: `ov-${t.toLowerCase()}` });
+    assert.equal(val.decision, "allow-execute", val.reasons.join());
+  }
+  for (const e of [...LAUNCHER3_OAT_REMOVE_ENTRIES, ...LINEAGE_SETTINGS_PROVIDER_OAT_REMOVE_ENTRIES]) assert.match(e, REMOVABLE_ENTRY);
+  assert.doesNotMatch("SYSTEM/system_ext/priv-app/Launcher3QuickStep/Launcher3QuickStep.apk", REMOVABLE_ENTRY);
+  assert.doesNotMatch("SYSTEM/system_ext/priv-app/Launcher3QuickStep/oat/x86_64/LineageSettingsProvider.odex", REMOVABLE_ENTRY);
+
+  const build = (name: keyof typeof SYSTEM_APP_TARGETS, withPatches: boolean, dexText: string) => {
+    const spec = SYSTEM_APP_TARGETS[name];
+    const dir = mkdtempSync(path.join(tmpdir(), `sysapp-${name}-`));
+    const src = path.join(dir, "src");
+    mkdirSync(path.join(src, "build/soong"), { recursive: true });
+    for (const [rel, marker] of Object.values(spec.sourceMarkers)) {
+      const f = path.join(src, spec.sourceDir, rel);
+      mkdirSync(path.dirname(f), { recursive: true });
+      writeFileSync(f, (existsSync(f) ? readFileSync(f, "utf8") : "upstream\n") + (withPatches ? `${marker}\n` : ""));
+    }
+    writeFileSync(path.join(src, "build/soong/soong_ui.bash"), `#!/usr/bin/env python3
+import os, sys, zipfile
+assert sys.argv[3:] == [${JSON.stringify(name)}], sys.argv
+out = os.path.join(os.environ["OUT_DIR"], "target/product/Generic_x86_64/system/system_ext/priv-app", ${JSON.stringify(name)})
+os.makedirs(out, exist_ok=True)
+with zipfile.ZipFile(os.path.join(out, ${JSON.stringify(name + ".apk")}), "w") as z:
+    z.writestr("classes.dex", ${JSON.stringify(dexText)})
+`);
+    chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
+    return runStep(SOURCE_BUILD_OVERLAY_STEP, {
+      lowerSource: src, lowerLayers: [], layerRoot: path.join(dir, "l"), hide: [], binds: [],
+      product: "lineage_Generic_x86_64_awai_ab", variant: "user", jobs: 4, outDirName: "out_awai_ab",
+      targets: name, minFreeGiB: 0, stopBelowGiB: 0,
+    });
+  };
+  const good = build(LAUNCHER3_QUICKSTEP_TARGETS, true, "dex awai-taskbar: opening without Recents ItonamiTaskbar overlapsRailFreeform");
+  assert.equal(good.ok, true, JSON.stringify(good));
+  assert.ok((good.artifacts as Record<string, { sha256: string }>)["Launcher3QuickStep.apk"].sha256.match(/^[0-9a-f]{64}$/));
+  assert.equal(Object.values(good.appChecks as Record<string, boolean>).every(Boolean), true);
+  // RC 148's launcher: built from an unpatched tree, no Itonami rail in its dex.
+  const stale = build(LAUNCHER3_QUICKSTEP_TARGETS, false, "dex upstream");
+  assert.equal(stale.ok, false);
+  assert.match(String(stale.error), /Launcher3QuickStep lacks required patches: .*singleAppWithoutRecents/);
+  assert.match(String(stale.error), /dex:ItonamiTaskbar/);
+  const noRail = build(LAUNCHER3_QUICKSTEP_TARGETS, true, "dex awai-taskbar: opening without Recents ItonamiTaskbar");
+  assert.equal(noRail.ok, false);
+  assert.match(String(noRail.error), /dex:overlapsRailFreeform/);
+  const lsp = build(LINEAGE_SETTINGS_PROVIDER_TARGETS, true, "dex awai: no upstream Trust welcome");
+  assert.equal(lsp.ok, true, JSON.stringify(lsp));
+  assert.ok((lsp.artifacts as Record<string, { sha256: string }>)["LineageSettingsProvider.apk"]);
+  const lspStale = build(LINEAGE_SETTINGS_PROVIDER_TARGETS, false, "dex upstream");
+  assert.equal(lspStale.ok, false);
+  assert.match(String(lspStale.error), /LineageSettingsProvider lacks required patches: .*dex:awai: no upstream Trust welcome.*noTrustWelcome|noTrustWelcome/);
+
+  // RC 149: both rebuilt apps replace RC 148's, their old precompiled code goes, and the AWAI-4687 repair gate passes.
+  const dir = mkdtempSync(path.join(tmpdir(), "awai-rc149-sysapps-stage-"));
+  const donor = path.join(dir, "donor");
+  mkdirSync(path.join(donor, "META"), { recursive: true });
+  mkdirSync(path.join(donor, "IMAGES"), { recursive: true });
+  writeFileSync(path.join(donor, "IMAGES/boot.img"), "boot");
+  writeFileSync(path.join(donor, "META/misc_info.txt"), "x=1\n");
+  let fsLines = "", apkcerts = "";
+  const replacements: { entry: string; source: string; sha256: string }[] = [];
+  const dexApk = (file: string, text: string) => execFileSync("python3", ["-c", "import sys, zipfile\nwith zipfile.ZipFile(sys.argv[1], 'w') as z: z.writestr('classes.dex', sys.argv[2])", file, text]);
+  for (const [name, marker] of [[LAUNCHER3_QUICKSTEP_TARGETS, "awai-taskbar: opening without Recents"], [LINEAGE_SETTINGS_PROVIDER_TARGETS, "awai: no upstream Trust welcome"]]) {
+    const app = `SYSTEM/system_ext/priv-app/${name}`;
+    mkdirSync(path.join(donor, app, "oat/x86_64"), { recursive: true });
+    dexApk(path.join(donor, app, `${name}.apk`), "rc148 upstream");
+    writeFileSync(path.join(donor, app, `oat/x86_64/${name}.odex`), "old-odex");
+    writeFileSync(path.join(donor, app, `oat/x86_64/${name}.vdex`), "old-vdex");
+    const low = app.replace(/^SYSTEM/, "system");
+    fsLines += `${low}/${name}.apk 0 0 644 capabilities=0x0\n${low}/oat/x86_64/${name}.odex 0 0 644 capabilities=0x0\n` +
+      `${low}/oat/x86_64/${name}.vdex 0 0 644 capabilities=0x0\n${low}/oat/x86_64 0 0 755 capabilities=0x0\n${low}/oat 0 0 755 capabilities=0x0\n`;
+    apkcerts += `name="${name}.apk" certificate="build/make/target/product/security/platform.x509.pem" private_key="build/make/target/product/security/platform.pk8"\n`;
+    const rebuilt = path.join(dir, `${name}.apk`);
+    dexApk(rebuilt, `rc149 ${marker}`);
+    replacements.push({ entry: `${app}/${name}.apk`, source: rebuilt, sha256: createHash("sha256").update(readFileSync(rebuilt)).digest("hex") });
+  }
+  writeFileSync(path.join(donor, "META/filesystem_config.txt"), fsLines);
+  writeFileSync(path.join(donor, "META/apkcerts.txt"), apkcerts);
+  const removeEntries = [...LAUNCHER3_OAT_REMOVE_ENTRIES, ...LINEAGE_SETTINGS_PROVIDER_OAT_REMOVE_ENTRIES];
+  // Without the rebuilt apps the repair gate of #1488 refuses the tree.
+  const refused = runStep(STAGE_TARGET_FILES_STEP, { previousTree: donor, previousBootSha256: hex("boot"), tree: path.join(dir, "refused"), sourceRepairs: SOURCE_REPAIRS, removeEntries });
+  assert.equal(refused.ok, false);
+  assert.match(String(refused.error), /launcher3-taskbar-single-app-without-recents, lineage-sdk-no-trust-welcome/);
+  const staged = runStep(STAGE_TARGET_FILES_STEP, { previousTree: donor, previousBootSha256: hex("boot"), tree: path.join(dir, "staged"), sourceRepairs: SOURCE_REPAIRS, replacements, removeEntries });
+  assert.equal(staged.ok, true, String(staged.error));
+  assert.deepEqual((staged.sourceRepairs as { present: boolean }[]).map((r) => r.present), [true, true]);
+  const fsCfg = readFileSync(path.join(dir, "staged/META/filesystem_config.txt"), "utf8");
+  for (const name of [LAUNCHER3_QUICKSTEP_TARGETS, LINEAGE_SETTINGS_PROVIDER_TARGETS]) {
+    assert.equal(existsSync(path.join(dir, "staged/SYSTEM/system_ext/priv-app", name, "oat")), false, name);
+    assert.match(fsCfg, new RegExp(`${name}/${name}\\.apk 0 0 644`));
+    assert.doesNotMatch(fsCfg, new RegExp(`${name}/oat`));
+  }
+  // The platform signer of the release step still signs LineageSettingsProvider: staging keeps its apkcerts line.
+  assert.match(readFileSync(path.join(dir, "staged/META/apkcerts.txt"), "utf8"), /name="LineageSettingsProvider\.apk" certificate="build\/make\/target\/product\/security\/platform\.x509\.pem"/);
 });
 
 test("cuttlefish-store-yotei-qa: digest gate, rootable clock expiry v18/v19, Yotei banner check, runtime removed", () => {

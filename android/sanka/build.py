@@ -31,9 +31,10 @@ def main():
     stage = out / "stage"
     shutil.rmtree(stage, ignore_errors=True)
     (stage / "classes").mkdir(parents=True)
+    run([tools / "aapt2", "compile", "--dir", HERE / "res", "-o", stage / "res.zip"])
     run([tools / "aapt2", "link", "-o", stage / "resources.apk", "--manifest", HERE / "AndroidManifest.xml",
-         "-I", jar, "--debug-mode"])
-    sources = sorted((HERE / "src").rglob("*.java")) + sorted((ROOT / "packages/awai-system-bars/android").rglob("*.java"))
+         "-I", jar, "--java", stage / "gen", "--debug-mode", stage / "res.zip"])
+    sources = sorted((HERE / "src").rglob("*.java")) + sorted((stage / "gen").rglob("*.java")) + sorted((ROOT / "packages/awai-system-bars/android").rglob("*.java"))
     run([args.java / "javac", "--release", "8", "-encoding", "UTF-8", "-cp", jar, "-d", stage / "classes", *sources])
     run([tools / "d8", "--min-api", "35", "--lib", jar, "--output", stage, *sorted((stage / "classes").rglob("*.class"))])
     unsigned = stage / "unsigned.apk"
