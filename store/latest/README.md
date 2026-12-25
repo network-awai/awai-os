@@ -28,6 +28,7 @@ Published:
 - sequence 4 (2026-11-22, catalog r110 at `60c5e04`, signed by the development catalog key). First pointer signed by the development pointer key of the key list. Expires 2026-12-22.
 - sequence 6 (2026-12-17, catalog r115 at `2590326a`; first pointer under key list sequence 3, signed by the keychain pointer key `14c0686c…`). r115 adds `network.awai.yotei`, `network.awai.hozon` and the handover builds under `network.itonami.yotei` and `network.awai.drive`; 20 apps pinned. Expires 2027-01-15. Stores built before key list sequence 3 refuse it until re-set up (`docs/otehon/store-rekey-device-resetup-20261217.md`).
 - sequence 7 (2026-12-25, catalog r116 at `53fa85a5`, same keys as sequence 6). r116 replaces both Yotei builds by 0.4.0, because the builds of r115 cannot save; the other 18 apps are unchanged. Expires 2027-01-23.
+- sequence 8 (2026-12-25, catalog r117 at `c6a8915b`, same keys as sequence 6). r117 replaces Torihiki Bot and Deai by builds that also run on x86-64; the other 18 apps are unchanged. Expires 2027-01-24.
 - sequence 5 (2026-11-23, catalog r114; first catalog and pointer under key list sequence 2, signed by the new development catalog `73e8cf0d…` and pointer `c1587368…` keys). Carries forward the 17 apps pinned since r112/r113 unchanged. Expires 2026-12-23. The pins revision names the r114 artifacts commit; after the squash merge it is re-pointed at the merge head in a follow-up (same as #474), then the pointer is re-signed once more if the merge owner republishes.
 
 ## Key list
