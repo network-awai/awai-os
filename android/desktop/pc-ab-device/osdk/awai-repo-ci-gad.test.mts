@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { cleanRun, containerOfRun, deadTicket, expectedMsOf, flockOn, hold, JOB_FOLDER_MIB, JOB_MEMORY_MIB, LATE_MS, MAX_CONTAINER_MS, MAX_SLOTS, nameLargest, newerRequest, OLD_CLIENT_MAX, parseRequest, perProcess, PLACE_KEPT_MS, queueGates, queueView, QUIET_MS, readMax, readTickets, remembered, RESERVE, RUN_LEDGER, runOf, SILENT_MS, sweep, takeTicket, topOf, tryTakeSlot, UNKNOWN_JOB_MS, waitingInOrder, isApkJob, MAX_APK_JOBS, MIN_RESERVE_MIB, reserveOf, writeTicket, type QueueDeps, type QueueView, type SweepDeps, type Ticket } from "./awai-repo-ci-gad.mts";
+import { BLOCKED_MS, cleanRun, containerOfRun, deadTicket, expectedMsOf, flockOn, hold, JOB_FOLDER_MIB, JOB_MEMORY_MIB, LATE_MS, MAX_CONTAINER_MS, MAX_SLOTS, nameLargest, newerRequest, OLD_CLIENT_MAX, parseRequest, perProcess, PLACE_KEPT_MS, queueGates, queueView, QUIET_MS, readMax, readTickets, remembered, RESERVE, RUN_LEDGER, runOf, SILENT_MS, sweep, takeTicket, topOf, tryTakeSlot, UNKNOWN_JOB_MS, waitingInOrder, isApkJob, MAX_APK_JOBS, PASS_MS, MIN_RESERVE_MIB, reserveOf, writeTicket, type QueueDeps, type QueueView, type SweepDeps, type Ticket } from "./awai-repo-ci-gad.mts";
 import { SANDBOX_LIMITS } from "./awai-pr-ci.mts";
 import { buildRepoCiDockerArgs, REPO_CI_LEDGER } from "./awai-repo-ci.mts";
 
@@ -294,6 +294,28 @@ test("two Android builds run at most, and those that wait hold up nobody", () =>
     return failed(queueGates({ ...v, host: { ...roomy, memAvailableMiB: 1e6 } }, late.runId));
   };
   assert.deepEqual([gates(MAX_APK_JOBS - 1), gates(MAX_APK_JOBS)], [[], ["g6-apk-jobs"]]);
+});
+
+test("while the first job does not fit, one short and small job at a time goes past it, and not for ever", () => {
+  const small = { memoryMiB: 1536, folderMiB: 512 }, now = 1_000_000;
+  const big = waiting(1, 0, 1000), short = waiting(2, 1, 2000, { mayPass: true }), next = waiting(3, 2, 3000, { mayPass: true });
+  const need = RESERVE.floorMiB + RESERVE.murakumoMiB;
+  const at = (tickets: Ticket[], mine: Ticket, free = 3000) => {
+    const v: QueueView = { ...view(0, { nowMs: now, tickets }), host: { ...roomy, memAvailableMiB: need + free }, reserve: (t) => (t.job === big.job ? { memoryMiB: 6144, folderMiB: 3072 } : small) };
+    return queueGates(v, mine.runId);
+  };
+  const p = at([big, short, next], short);
+  assert.deepEqual([p.slot, p.passes, failed(p)], [1, true, []]);
+  assert.deepEqual(failed(at([big, short, next], next)), ["g0-first-come"], "one of them, not each");
+  assert.deepEqual(failed(at([big, short, next], short, 20_000)), ["g0-first-come"], "the first one fits: it goes");
+  assert.deepEqual(failed(at([big, short, next], short, 2047)), ["g3-memory-murakumo-headroom"], "it has to fit itself");
+  const running: Ticket = { ...short, state: "running", slot: 1, passed: true };
+  assert.deepEqual(failed(at([big, running, next], next, 6000)), ["g0-first-come"], "one at a time");
+  assert.equal(at([big, { ...running, passed: undefined }, next], next, 6000).slot, 2);
+  const blocked = (ms: number) => at([{ ...big, blockedAtMs: now - ms }, short], short).passes;
+  assert.deepEqual([blocked(BLOCKED_MS), blocked(BLOCKED_MS + 1)], [true, false]);
+  const other = (more: Partial<Ticket>) => at([big, { ...short, ...more }], { ...short, ...more }).passes;
+  assert.deepEqual([other({ expectedMs: PASS_MS }), other({ expectedMs: PASS_MS + 1 }), other({ mayPass: undefined }), other({ job: "home-apk" })], [true, false, false, false]);
 });
 
 test("the storage floors stay, and count the folders that admitted jobs may still fill", () => {

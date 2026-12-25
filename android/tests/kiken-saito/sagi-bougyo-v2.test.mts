@@ -307,6 +307,8 @@ test("4. Android API 37 Java 8 compile check for CallScreeningService, ApkPreIns
         "UTF-8",
         "-cp",
         androidJar,
+        "-sourcepath", // what the listed files use is found by itself, so a new class in this package does not break this check
+        path.resolve(PLATFORM_DIR, "../../.."),
         "-d",
         outDir,
         ...androidSources,

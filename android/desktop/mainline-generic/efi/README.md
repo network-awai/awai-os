@@ -282,6 +282,30 @@ and must be back to the commissioned state before Android starts, because PCR 7 
 also zeroes `misc`, but erases user data. A commissioned unit takes the new GBL only through the measured replacement
 below, because PCR 4 is in its TPM policy.
 
+### A PC that restarts without end is stopped (AWAI-3612)
+
+When dm-verity meets damage it cannot repair, it restarts the PC a few seconds after the kernel starts. A slot that has
+once been marked good no longer uses up its tries, so the PC used to restart like this for ever and told nobody.
+
+`start-guard.patch` lets the loader count (`start-guard.h` decides, `start-guard.c` talks to the firmware):
+
+- A start that follows the one before within 300 seconds, loader to loader, is a quick restart. Five in a row are still
+  a normal start. A start after a longer time begins again at zero.
+- At the sixth, the loader tries the other slot once, if that slot can start and automatic switching is allowed. If Android
+  marks it good, it is counted like any other slot. If it does not, the next quick restart stops the PC.
+- Without another slot, or when no slot has a try left, the PC stops. The screen says in Japanese and English that
+  Awai OS could not start, why, that nothing was erased, and what to do: Enter starts again, and if the screen comes back
+  Awai OS has to be installed again. `AWAI_EFI_STOPPED=QUICK_RESTARTS` is printed.
+- Enter gives the first slot new tries, deletes the count and restarts. The PC stays stopped until then.
+
+Nothing is loosened: every start is verified as before, and the refusal of damaged data stays. The count is in the UEFI
+variable `AwaiQuickStarts` (nonvolatile, boot services only). Without a readable count or a plausible clock the PC starts
+normally, so a firmware fault cannot stop a sound PC. Someone who switches the PC off and on six times within five minutes
+each also gets the other slot or the stop screen; Enter leads out of it.
+
+`stop-message.h` is a picture of the text, because the loader has no Japanese font. `render-stop-message.mts` makes it.
+The decision is checked by `check_host.py`. VM results with a test key: [evidence](../../../../docs/evidence/awai-3612-20261225/README.md).
+
 ## Measured EFI replacement
 
 An already-enrolled PC rejects a direct EFI replacement when the measured

@@ -16,7 +16,14 @@ Runs on one host with a disposable emulator that this run owns (pass its serial)
 The receipt is a fixture: its fields have the V2 shape but no provider desk made it. Binding a real
 receipt is V5. Taps come from `adb shell input`, standing in for the owner's finger.
 
-usage: python3 android/sanka/test/live_v4.py --serial emulator-5620 --apk APK --out DIR
+The card texts come from the app's own `res/values*/strings.xml`; --lang picks the language (ja, en).
+A picture of every state is written to DIR.
+
+usage: python3 android/sanka/test/live_v4.py --serial emulator-5620 --apk APK --out DIR [--lang en]
+       [--size 1080x2400 --density 420] [--looks]
+--size and --density set the display for the run and reset it afterwards. --looks checks no signer: it takes
+pictures of the cards (as set, tablet width, dark mode) and walks them with the Tab key.
+SANKA_ADB names another adb. A serial of the form HOST:PORT is connected first.
 """
 import argparse, base64, hashlib, json, os, re, subprocess, sys, time, xml.etree.ElementTree as ET
 
@@ -27,6 +34,12 @@ PKG = "network.awai.sanka"
 PORT = 18792
 NODE = f"http://127.0.0.1:{PORT}"
 CHAIN = "awai-en-devnet/adr0027-v4"
+RES = os.path.join(ROOT, "android/sanka/res")
+
+
+def strings(lang):
+    path = os.path.join(RES, "values" if lang == "en" else "values-" + lang, "strings.xml")
+    return {e.get("name"): e.text for e in ET.parse(path).getroot()}
 
 
 def canonical(v):
@@ -41,7 +54,11 @@ def cid(data):
 class Run:
     def __init__(self, a):
         self.a, self.out, self.results = a, a.out, []
-        self.adb = [os.path.expanduser("~/Library/Android/sdk/platform-tools/adb"), "-s", a.serial]
+        self.s = strings(a.lang)
+        adb = os.environ.get("SANKA_ADB", os.path.expanduser("~/Library/Android/sdk/platform-tools/adb"))
+        if ":" in a.serial:
+            subprocess.run([adb, "connect", a.serial], check=True, capture_output=True, timeout=60)
+        self.adb = [adb, "-s", a.serial]
 
     def check(self, name, ok, detail=None):
         self.results.append({"check": name, "passed": bool(ok), "detail": detail})
@@ -80,6 +97,41 @@ class Run:
                 self.sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
                 time.sleep(1.5)
                 return True
+        return False
+
+    def picture(self, name):
+        png = subprocess.run(self.adb + ["exec-out", "screencap", "-p"], capture_output=True, timeout=120).stdout
+        open(os.path.join(self.out, name + ".png"), "wb").write(png)
+
+    def details(self):
+        """Open the technical details, scrolling to the control when it is off the screen."""
+        for _ in range(4):
+            if self.tap(self.s["details_show"]):
+                return self.scrolled_texts()
+            self.scroll()
+        return []
+
+    def scroll(self):
+        w, h = map(int, re.findall(rb"(\d+)x(\d+)", self.sh("wm", "size"))[-1])
+        self.sh("input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 4), "300")
+        time.sleep(0.8)
+
+    def scrolled_texts(self):
+        seen = self.texts()
+        for _ in range(4):
+            self.scroll()
+            more = self.texts()
+            if set(more) <= set(seen):
+                break
+            seen += more
+        return seen
+
+    def answer(self, key):
+        """Tap one of the card's own buttons, scrolling to it when it is off the screen."""
+        for _ in range(4):
+            if self.tap(self.s[key]):
+                return True
+            self.scroll()
         return False
 
     def card(self, kind, data, answer=None):
@@ -129,12 +181,80 @@ class Run:
                 "ledger-head": order_cid, "demand": "owner-internal", "nonce": "fixture",
                 "signer": self.node_did, "signature": "fixture-not-signed"}
 
+    # -- display, dark mode and keyboard --
+    def display(self, size=None, density=None):
+        self.sh("wm", "size", size or "reset")
+        self.sh("wm", "density", str(density or "reset"))
+        time.sleep(3)
+
+    def focused(self):
+        self.sh("uiautomator", "dump", "/sdcard/sanka-ui.xml")
+        xml = self.sh("cat", "/sdcard/sanka-ui.xml").decode("utf-8", "replace")
+        return [(n.get("text") or "", (n.get("class") or "").split(".")[-1])
+                for n in ET.fromstring(xml[xml.index("<?xml"):]).iter("node") if n.get("focused") == "true" and n.get("package") == PKG]
+
+    def tab(self, name, want):
+        """Press Tab until every wanted button had the focus, or 24 times."""
+        seen = []
+        for _ in range(24):
+            self.sh("input", "keyevent", "KEYCODE_TAB")
+            time.sleep(0.4)
+            seen += [t for t, c in self.focused() if c == "Button"]
+            if set(want) <= set(seen):
+                break
+        self.check(name, set(want) <= set(seen), {"wanted": want, "buttons focused, in order": list(dict.fromkeys(seen))})
+
+    def looks(self):
+        a, s = self.a, self.s
+        subprocess.run(self.adb + ["install", "-r", a.apk], check=True, capture_output=True)
+        self.sh("cmd", "locale", "set-app-locales", PKG, "--user", "0", "--locales", a.lang)
+        self.provider, self.bot, self.node_did = ("did:key:z6Mk" + c * 44 for c in "PBN")
+        self.launch()
+        order = canonical(self.order("looks"))
+        answer = canonical({"content": "Tokyo is the capital of Japan.", "role": "assistant"})
+        receipt = canonical(self.receipt(cid(order), answer))
+
+        def pictures(tag):
+            self.card("order", order)
+            self.picture("look-order-" + tag)
+            self.scroll()
+            self.picture("look-order-end-" + tag)
+            self.card("acceptance", receipt, answer)
+            self.picture("look-acceptance-" + tag)
+
+        pictures("light")
+        self.card("order", order)
+        self.tab("Tab reaches the details control, Approve and Deny", [s["details_show"], s["order_approve"], s["order_deny"]])
+        self.picture("look-order-tab")
+        self.card("acceptance", receipt, answer)
+        self.tab("Tab reaches the details control, Accept and Reject", [s["details_show"], s["acceptance_accept"], s["acceptance_reject"]])
+        self.sh("cmd", "uimode", "night", "yes")
+        try:
+            pictures("dark")
+            self.card("order", order)
+            self.tab("Tab reaches the same controls in dark mode", [s["details_show"], s["order_approve"], s["order_deny"]])
+            self.picture("look-order-tab-dark")
+        finally:
+            self.sh("cmd", "uimode", "night", "no")
+        self.display("1600x2560", 320)
+        try:
+            pictures("tablet")
+        finally:
+            self.display(a.size, a.density)
+        return {"schema": "awai.sanka.looks/1", "issue": "AWAI-3127", "serial": a.serial, "lang": a.lang,
+                "apk-sha256": hashlib.sha256(open(a.apk, "rb").read()).hexdigest(),
+                "checks": self.results, "passed": sum(r["passed"] for r in self.results), "total": len(self.results)}
+
     def go(self):
         a, o = self.a, self.out
+        en, ja = strings("en"), strings("ja")
+        self.check("every text exists in English and Japanese", set(en) == set(ja) and all(en.values()) and all(ja.values()))
         # App and owner key.
         subprocess.run(self.adb + ["install", "-r", a.apk], check=True, capture_output=True)
         self.sh("run-as", PKG, "rm", "-f", "files/request.kind", "files/request.bin", "files/answer.json", "files/result.json")
+        self.sh("cmd", "locale", "set-app-locales", PKG, "--user", "0", "--locales", a.lang)
         self.launch()
+        self.picture("state-idle")
         owner = json.loads(self.get("owner.json"))
         self.check("the app makes an owner key in Android Keystore", owner.get("kind") == "awai.sanka.owner-key/1")
         perms = self.sh("dumpsys", "package", PKG).decode()
@@ -166,11 +286,19 @@ class Run:
         r = self.n("host/signer.cljs", "reserve", bs, NODE, ca, "1")
         self.check("no reservation without the owner's approval", r.get("cause") == ":owner-approval-required", r)
         self.card("order", canonical(order_a))
-        shown = self.texts()
-        want = [self.provider, "1 native/engi/EN", "devnet — no real value / 実際の価値なし", "prompt", ca, "owner-internal"]
+        self.picture("state-order")
+        shown = self.scrolled_texts()
+        self.check("identifiers stay behind the details control", ca not in shown and self.s["details_show"] in shown)
+        self.launch()
+        shown += self.details()
+        self.picture("state-order-details")
+        want = [self.s["order_title"], self.provider, "1 native/engi/EN", self.s["value_devnet"], self.s["data_prompt"], self.s["demand_owner_internal"],
+                ca, order_a["model"]["revision"], order_a["model"]["digest"]]
         missing = [w for w in want if w not in shown]
         self.check("the native card shows the order's own fields", not missing, missing)
-        self.check("the owner taps Approve on the card", self.tap("承認する · Approve"))
+        self.check("the owner taps Approve on the card", self.answer("order_approve"))
+        self.check("the card says what was done", self.s["done_approve"] in self.texts())
+        self.picture("state-done")
         approval = self.result("approval-a.json")
         r = self.n("host/signer.cljs", "reserve-approved", bs, NODE, oa, approval)
         self.check("the approved order is reserved", r.get("state") == ":reserved", r)
@@ -185,7 +313,7 @@ class Run:
         self.check("an approval for another order is refused", r.get("cause") == ":approval-for-another-order", r)
         order_b = self.order("v4-b")
         self.card("order", canonical(order_b))
-        self.tap("拒否する · Deny")
+        self.answer("order_deny")
         r = self.n("host/signer.cljs", "reserve-approved", bs, NODE, self.save("order-b.json", order_b), self.result("approval-b.json"))
         self.check("a denied order is not reserved", r.get("cause") == ":owner-denied", r)
 
@@ -196,10 +324,11 @@ class Run:
         r = self.n("host/signer.cljs", "propose", bs, ca, "acceptance-label", self.provider, "600000")
         self.check("no settlement without the owner's acceptance", r.get("cause") == ":owner-acceptance-required", r)
         self.card("acceptance", canonical(receipt_a), answer)
-        shown = self.texts()
+        self.picture("state-acceptance")
+        shown = self.texts() + self.details()
         self.check("the acceptance card shows the answer and the receipt",
                    "Tokyo is the capital of Japan." in shown and cid(canonical(receipt_a)) in shown)
-        self.check("the owner taps Accept", self.tap("受け入れる · Accept"))
+        self.check("the owner taps Accept", self.answer("acceptance_accept"))
         acceptance = self.result("acceptance-a.json")
         other = dict(receipt_a, nonce="other")
         r = self.n("host/signer.cljs", "settle-accepted", bs, self.save("receipt-other.json", other), acceptance, "600000")
@@ -214,17 +343,24 @@ class Run:
         # Order C: approved, then rejected: no payment.
         order_c = self.order("v4-c")
         self.card("order", canonical(order_c))
-        self.tap("承認する · Approve")
+        self.answer("order_approve")
         oc, cc = self.save("order-c.json", order_c), cid(canonical(order_c))
         self.n("host/signer.cljs", "reserve-approved", bs, NODE, oc, self.result("approval-c.json"))
         bad_answer = canonical({"content": "Osaka.", "role": "assistant"})
         receipt_c = self.receipt(cc, bad_answer)
         self.card("acceptance", canonical(receipt_c), answer)  # the answer does not match receipt C
-        shown = self.texts()
+        self.picture("state-mismatch")
+        shown = self.scrolled_texts()
         self.check("an answer that does not match its receipt gets no buttons",
-                   "受け入れる · Accept" not in shown and any("一致しません" in t for t in shown))
+                   self.s["acceptance_accept"] not in shown and self.s["acceptance_reject"] not in shown
+                   and self.s["refuse_mismatch"] in shown)
+        self.card("order", b"not an order")
+        self.picture("state-refused")
+        shown = self.scrolled_texts()
+        self.check("an unreadable request gets no buttons",
+                   self.s["order_approve"] not in shown and self.s["refuse_unreadable"] in shown)
         self.card("acceptance", canonical(receipt_c), bad_answer)
-        self.tap("受け入れない · Reject")
+        self.answer("acceptance_reject")
         before = self.balance()
         r = self.n("host/signer.cljs", "settle-accepted", bs, self.save("receipt-c.json", receipt_c), self.result("acceptance-c.json"), "600000")
         self.check("a rejected result releases the reservation and pays nothing",
@@ -234,7 +370,7 @@ class Run:
         self.check("signer, ledger and journal reconcile", r.get("match") is True, r)
         head = json.loads(subprocess.run(["curl", "-s", NODE + "/v1/head"], capture_output=True).stdout)
         self.node_proc.terminate()
-        return {"schema": "awai.sanka.v4-evidence/1", "issue": "AWAI-3123", "serial": a.serial,
+        return {"schema": "awai.sanka.v4-evidence/1", "issue": "AWAI-3123", "serial": a.serial, "lang": a.lang,
                 "apk-sha256": hashlib.sha256(open(a.apk, "rb").read()).hexdigest(),
                 "owner-spki-sha256": hashlib.sha256(base64.b64decode(owner["spki"])).hexdigest(),
                 "chain-id": CHAIN, "value-class": "devnet", "head": head,
@@ -259,11 +395,24 @@ def main():
     ap.add_argument("--serial", required=True)
     ap.add_argument("--apk", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--lang", choices=["ja", "en"], default="ja")
+    ap.add_argument("--size", help="display size for the run, such as 1080x2400")
+    ap.add_argument("--density", type=int)
+    ap.add_argument("--looks", action="store_true")
     a = ap.parse_args()
     if os.path.exists(a.out):
         raise SystemExit("out exists")
     os.makedirs(a.out)
-    ev = Run(a).go()
+    run = Run(a)
+    if a.size or a.density:
+        run.display(a.size, a.density)
+    try:
+        ev = run.looks() if a.looks else run.go()
+    finally:
+        if getattr(run, "node_proc", None):
+            run.node_proc.terminate()
+        if a.size or a.density:
+            run.display()
     json.dump(ev, open(os.path.join(a.out, "evidence.json"), "w"), indent=2, ensure_ascii=False)
     print(f"{ev['passed']} of {ev['total']} checks")
     sys.exit(0 if ev["passed"] == ev["total"] else 1)

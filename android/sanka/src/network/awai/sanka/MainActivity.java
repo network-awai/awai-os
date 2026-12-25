@@ -2,13 +2,21 @@ package network.awai.sanka;
 
 import android.app.Activity;
 import network.awai.systembars.SystemBars;
+import android.graphics.Insets;
+import android.content.res.Configuration;
+import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.os.Bundle;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
+import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -18,6 +26,7 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.KeyPairGenerator;
@@ -26,7 +35,8 @@ import java.security.MessageDigest;
 import java.security.PrivateKey;
 import java.security.Signature;
 import java.security.spec.ECGenParameterSpec;
-import java.text.SimpleDateFormat;
+import java.text.DateFormat;
+import java.text.NumberFormat;
 import java.util.Date;
 import java.util.Locale;
 
@@ -48,18 +58,33 @@ public final class MainActivity extends Activity {
     static final String BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
 
     private LinearLayout root;
+    private boolean detailsOpen;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        detailsOpen = state != null && state.getBoolean("details");
         SystemBars.applyForUiMode(this, getResources().getConfiguration());
         ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setOnApplyWindowInsetsListener((v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsets.CONSUMED;
+        });
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (24 * getResources().getDisplayMetrics().density);
-        root.setPadding(pad, pad, pad, pad);
-        scroll.addView(root);
+        root.setPadding(dp(24), dp(24), dp(24), dp(24));
+        // A column that stays readable on a tablet: full width up to 600 dp, then centred.
+        int width = getResources().getConfiguration().screenWidthDp > 600 ? dp(600) : FrameLayout.LayoutParams.MATCH_PARENT;
+        scroll.addView(root, new FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
         setContentView(scroll);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean("details", detailsOpen);
     }
 
     @Override
@@ -74,9 +99,9 @@ public final class MainActivity extends Activity {
             String spki = ensureKey();
             File kind = file("request.kind");
             if (!kind.exists()) {
-                title("参加 Sanka");
-                row("Pending request", "None / 確認待ちはありません");
-                row("Owner key", spki.substring(0, 24) + "…");
+                title(R.string.idle_title);
+                text(getString(R.string.idle_body));
+                details(new String[][] {{getString(R.string.field_owner_key), spki}});
                 return;
             }
             String k = read(kind).trim();
@@ -86,10 +111,10 @@ public final class MainActivity extends Activity {
             } else if ("acceptance".equals(k)) {
                 acceptanceCard(bytes);
             } else {
-                refuseCard("Unknown request kind / 不明な依頼です");
+                refuseCard(R.string.refuse_unknown_kind, null);
             }
         } catch (Exception e) {
-            refuseCard("This request cannot be shown / 表示できません: " + e.getClass().getSimpleName());
+            refuseCard(R.string.refuse_unreadable, e);
         }
     }
 
@@ -97,22 +122,23 @@ public final class MainActivity extends Activity {
         JSONObject o = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
         String cid = cid(bytes);
         if (!"awai.order/1".equals(o.optString("kind"))) {
-            refuseCard("Not an order / 注文ではありません");
+            refuseCard(R.string.refuse_not_order, null);
             return;
         }
-        title("注文の確認 · Confirm order");
-        row("Provider / 提供者", o.optString("provider"));
-        row("Amount / 金額", o.optString("amount") + " " + o.optString("asset"));
-        row("Value class / 価値区分", label(o.optString("value-class")));
-        row("Expires / 期限", time(o.optLong("expires-at") * 1000));
-        row("Data sent / 送るデータ", join(o.optJSONArray("data-categories")));
+        title(R.string.order_title);
+        row(R.string.field_amount, number(o.optString("amount")) + " " + o.optString("asset"));
+        row(R.string.field_value_class, valueClass(o.optString("value-class")));
+        row(R.string.field_provider, o.optString("provider"));
+        row(R.string.field_expires, time(o.optLong("expires-at") * 1000));
+        row(R.string.field_data, categories(o.optJSONArray("data-categories")));
+        row(R.string.field_max_tokens, number(o.optString("max-tokens")));
+        row(R.string.field_demand, demand(o.optString("demand")));
         JSONObject m = o.optJSONObject("model");
-        row("Model / モデル", m == null ? "?" : m.optString("revision").substring(0, Math.min(12, m.optString("revision").length()))
-                + " · " + m.optString("digest").substring(0, Math.min(19, m.optString("digest").length())));
-        row("Max tokens", String.valueOf(o.optLong("max-tokens")));
-        row("Demand / 需要", o.optString("demand"));
-        row("Order", cid);
-        buttons("承認する · Approve", "拒否する · Deny", verdict ->
+        details(new String[][] {
+                {getString(R.string.field_order_id), cid},
+                {getString(R.string.field_model_revision), m == null ? "" : m.optString("revision")},
+                {getString(R.string.field_model_digest), m == null ? "" : m.optString("digest")}});
+        buttons(R.string.order_approve, R.string.order_deny, verdict ->
                 sign("awai.sanka.approval/1\norder=" + cid + "\nverdict=" + verdict + "\nat=" + System.currentTimeMillis()),
                 "approve", "deny");
     }
@@ -122,23 +148,25 @@ public final class MainActivity extends Activity {
         byte[] answerBytes = Files.readAllBytes(file("answer.json").toPath());
         String answerCid = cid(answerBytes);
         if (!"awai.work-receipt/1".equals(r.optString("kind")) || !answerCid.equals(r.optString("output"))) {
-            refuseCard("The answer does not match the receipt / 回答が受領記録と一致しません");
+            refuseCard(R.string.refuse_mismatch, null);
             return;
         }
         String receiptCid = cid(receiptBytes);
         JSONObject answer = new JSONObject(new String(answerBytes, StandardCharsets.UTF_8));
         JSONObject measured = r.optJSONObject("measured");
-        title("結果の受入 · Accept result");
-        row("Provider / 提供者", r.optString("provider"));
-        row("Node", r.optString("node"));
-        row("Model / モデル", r.optJSONObject("model") == null ? "?" : r.optJSONObject("model").optString("digest"));
-        row("Measured / 計測", measured == null ? "?" : measured.optLong("prompt-tokens") + " + "
-                + measured.optLong("completion-tokens") + " tokens");
-        row("Answer / 回答", answer.optString("content"));
-        row("Order", r.optString("order"));
-        row("Receipt", receiptCid);
+        JSONObject m = r.optJSONObject("model");
         String order = r.optString("order");
-        buttons("受け入れる · Accept", "受け入れない · Reject", verdict ->
+        title(R.string.acceptance_title);
+        row(R.string.field_answer, answer.optString("content"));
+        row(R.string.field_provider, r.optString("provider"));
+        row(R.string.field_measured, measured == null ? "" : getString(R.string.measured_tokens,
+                number(measured.optString("prompt-tokens")), number(measured.optString("completion-tokens"))));
+        details(new String[][] {
+                {getString(R.string.field_receipt_id), receiptCid},
+                {getString(R.string.field_order_id), order},
+                {getString(R.string.field_node), r.optString("node")},
+                {getString(R.string.field_model_digest), m == null ? "" : m.optString("digest")}});
+        buttons(R.string.acceptance_accept, R.string.acceptance_reject, verdict ->
                 sign("awai.sanka.acceptance/1\norder=" + order + "\nreceipt=" + receiptCid
                         + "\nverdict=" + verdict + "\nat=" + System.currentTimeMillis()),
                 "accept", "reject");
@@ -146,18 +174,14 @@ public final class MainActivity extends Activity {
 
     interface Signer { void run(String verdict) throws Exception; }
 
-    private void buttons(String yes, String no, Signer signer, String yesVerdict, String noVerdict) {
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.addView(button(no, signer, noVerdict));
-        bar.addView(button(yes, signer, yesVerdict));
-        root.addView(bar);
+    private void buttons(int yes, int no, Signer signer, String yesVerdict, String noVerdict) {
+        // One under the other, so a long label never cuts the other one off.
+        root.addView(button(yes, signer, yesVerdict));
+        root.addView(button(no, signer, noVerdict));
     }
 
-    private Button button(String text, Signer signer, String verdict) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setAllCaps(false);
+    private Button button(int text, Signer signer, String verdict) {
+        Button b = plainButton(text);
         // Refuse taps that pass through another app's overlay (tapjacking).
         b.setFilterTouchesWhenObscured(true);
         b.setOnClickListener((View v) -> {
@@ -165,9 +189,25 @@ public final class MainActivity extends Activity {
                 signer.run(verdict);
                 done(verdict);
             } catch (Exception e) {
-                refuseCard("Signing failed / 署名できません: " + e.getClass().getSimpleName());
+                refuseCard(R.string.refuse_sign_failed, e);
             }
         });
+        return b;
+    }
+
+    private Button plainButton(int text) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setMinHeight(dp(48));
+        // A ring that a keyboard user can see: the default focus tint is only about 1.3:1.
+        GradientDrawable ring = new GradientDrawable();
+        ring.setColor(Color.TRANSPARENT);
+        ring.setCornerRadius(dp(6));
+        ring.setStroke(dp(3), dark() ? 0xFFA8C7FA : 0xFF0B57D0);
+        StateListDrawable focus = new StateListDrawable();
+        focus.addState(new int[] {android.R.attr.state_focused}, ring);
+        b.setForeground(focus);
         return b;
     }
 
@@ -190,8 +230,10 @@ public final class MainActivity extends Activity {
 
     private void done(String verdict) {
         root.removeAllViews();
-        title("Done / 完了");
-        row("Signed", verdict);
+        title(R.string.done_title);
+        text(getString("approve".equals(verdict) ? R.string.done_approve
+                : "deny".equals(verdict) ? R.string.done_deny
+                : "accept".equals(verdict) ? R.string.done_accept : R.string.done_reject));
     }
 
     private String ensureKey() throws Exception {
@@ -239,48 +281,121 @@ public final class MainActivity extends Activity {
 
     // -- views and files --
 
-    private void title(String text) {
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private boolean dark() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** Text colours with at least 4.5:1 on the window background; the platform default is fainter. */
+    private int ink() { return dark() ? 0xFFE6E6EA : 0xFF1B1B1F; }
+
+    private int label() { return dark() ? 0xFFB4B6C0 : 0xFF55575F; }
+
+    private void title(int text) {
         TextView t = new TextView(this);
+        t.setTextColor(ink());
         t.setText(text);
         t.setTextSize(22);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(0, 0, 0, 24);
+        t.setPadding(0, 0, 0, dp(16));
+        t.setAccessibilityHeading(true);
         root.addView(t);
     }
 
-    private void row(String name, String value) {
+    private void text(String value) {
+        TextView t = new TextView(this);
+        t.setTextColor(ink());
+        t.setText(value);
+        t.setTextSize(16);
+        t.setPadding(0, 0, 0, dp(16));
+        root.addView(t);
+    }
+
+    private void row(int name, String value) {
+        row(root, getString(name), value);
+    }
+
+    private void row(LinearLayout parent, String name, String value) {
         TextView n = new TextView(this);
         n.setText(name);
-        n.setTextSize(12);
+        n.setTextSize(14);
+        n.setTextColor(label());
         TextView v = new TextView(this);
-        v.setText(value);
+        v.setText(value.isEmpty() ? getString(R.string.unknown) : value);
         v.setTextSize(16);
+        v.setTextColor(ink());
         v.setTextIsSelectable(true);
-        v.setPadding(0, 0, 0, 16);
-        root.addView(n);
-        root.addView(v);
+        v.setPadding(0, 0, 0, dp(12));
+        parent.addView(n);
+        parent.addView(v);
     }
 
-    private void refuseCard(String why) {
+    /** Identifiers and digests: shown in full, behind one named control. */
+    private void details(String[][] rows) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        for (String[] r : rows) row(box, r[0], r[1]);
+        Button toggle = plainButton(R.string.details_show);
+        Runnable show = () -> {
+            box.setVisibility(detailsOpen ? View.VISIBLE : View.GONE);
+            toggle.setText(detailsOpen ? R.string.details_hide : R.string.details_show);
+        };
+        toggle.setOnClickListener(v -> {
+            detailsOpen = !detailsOpen;
+            show.run();
+        });
+        show.run();
+        root.addView(toggle);
+        root.addView(box);
+    }
+
+    private void refuseCard(int why, Exception cause) {
         root.removeAllViews();
-        title("確認できません · Cannot confirm");
-        row("Reason", why);
+        title(R.string.refuse_title);
+        text(getString(why));
+        if (cause != null) details(new String[][] {{getString(R.string.field_error), cause.getClass().getSimpleName()}});
     }
 
-    private static String label(String valueClass) {
-        if ("devnet".equals(valueClass)) return "devnet — no real value / 実際の価値なし";
-        if ("simulation".equals(valueClass)) return "simulation — no real value / 実際の価値なし";
-        return valueClass;
+    private Locale locale() {
+        return getResources().getConfiguration().getLocales().get(0);
     }
 
-    private static String time(long ms) {
-        return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.ROOT).format(new Date(ms));
+    private String valueClass(String value) {
+        if ("devnet".equals(value)) return getString(R.string.value_devnet);
+        if ("simulation".equals(value)) return getString(R.string.value_simulation);
+        return value;
     }
 
-    private static String join(JSONArray a) {
-        if (a == null) return "?";
+    /** Digits grouped for the reader's locale. Anything that is not a plain number is shown as it came. */
+    private String number(String value) {
+        if (!value.matches("[0-9]{1,40}(\\.[0-9]{1,18})?")) return value;
+        BigDecimal n = new BigDecimal(value);
+        NumberFormat f = NumberFormat.getNumberInstance(locale());
+        f.setMinimumFractionDigits(n.scale());
+        f.setMaximumFractionDigits(n.scale());
+        return f.format(n);
+    }
+
+    private String time(long ms) {
+        return DateFormat.getDateTimeInstance(DateFormat.LONG, DateFormat.LONG, locale()).format(new Date(ms));
+    }
+
+    /** A known value in the reader's language; an unknown one is shown exactly as it came. */
+    private String demand(String value) {
+        return "owner-internal".equals(value) ? getString(R.string.demand_owner_internal) : value;
+    }
+
+    private String category(String value) {
+        return "prompt".equals(value) ? getString(R.string.data_prompt) : value;
+    }
+
+    private String categories(JSONArray a) {
+        if (a == null) return "";
         StringBuilder s = new StringBuilder();
-        for (int i = 0; i < a.length(); i++) s.append(i == 0 ? "" : ", ").append(a.optString(i));
+        for (int i = 0; i < a.length(); i++) s.append(i == 0 ? "" : ", ").append(category(a.optString(i)));
         return s.toString();
     }
 
