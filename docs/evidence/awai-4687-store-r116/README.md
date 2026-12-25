@@ -27,3 +27,15 @@ r115 itself cannot save, so there is no data that was made in r115.
 | Rollback | Reverting `store/latest/` stops the offer for Stores that have not seen it. A Store that has accepted sequence 7 and r116 refuses lower numbers, so for it the way back is a new catalog revision with other builds and a pointer with a higher sequence. |
 
 The private keys stay in the keychain of the release host; only their names and public fingerprints are recorded.
+
+## After publication
+
+Pointer: network-awai/awai-os#1479, merge `ca2a170d8e22467db337260bcd95eabdd7cf6233` (2026-12-24T23:13:56Z).
+
+| Check | Result |
+|---|---|
+| Public address ([`live-probe.json`](live-probe.json)) | Key list, pointer and catalog signatures are valid; all 21 files match size and SHA-256. |
+| Same device checks with the APKs downloaded from the public address ([`vm-after.json`](vm-after.json)) | 7 of 7 pass, 0 crashes: clean start and stop after 0.7 seconds for both IDs, update over r114, handover from r114, update over r115. |
+| `store.itonami.app` | Still shows r109. The page for r116 is uploaded; the DNS record that names it needs a Cloudflare token of the owner (`docs/otehon/store-site-dns-cutover-runbook.md`). |
+
+Not checked: the Store app itself fetching pointer 7, and physical devices.
