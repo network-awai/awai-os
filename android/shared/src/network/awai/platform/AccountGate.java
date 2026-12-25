@@ -67,8 +67,18 @@ public final class AccountGate {
         } catch (SecurityException outsideStore) {
             listed = YOTEI.equals(id);
         }
-        // No class is approved yet (android/home/reviewed-age-classes.json, AWAI-4261), so none is passed.
-        return LaunchRule.decide(listed, inSystemImage(context, id), null, declaredAge.now(context));
+        return LaunchRule.decide(listed, inSystemImage(context, id), approvedMinimum(context, id), declaredAge.now(context));
+    }
+
+    /** The class the owner approved for this app of this publisher; null when there is none or it cannot be read. */
+    private static Integer approvedMinimum(Context context, String id) {
+        try {
+            int minimum = AgeClasses.load(context).approvedMinimum(id, signer(context.getPackageManager().getPackageInfo(
+                    id, PackageManager.GET_SIGNING_CERTIFICATES)));
+            return minimum < 0 ? null : minimum;
+        } catch (Exception unknown) {
+            return null;
+        }
     }
 
     private static boolean isApprovedCalendar(Context context) {

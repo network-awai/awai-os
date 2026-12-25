@@ -1,4 +1,14 @@
 {
   "schema": "awai.android.age-classes.v1",
-  "classes": []
+  "classes": [
+    {"package": "network.awai.burauza", "signerSha256": "3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2", "minimum": "18-plus", "region": "neutral", "approval": null},
+    {"package": "network.awai.drive", "signerSha256": "0edfbeb60127d4b69e98fd584206f8e9323b623d768b02e33280d66c90c95a85", "minimum": "under-13", "region": "neutral", "approval": null},
+    {"package": "network.awai.gaka", "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4", "minimum": "18-plus", "region": "neutral", "approval": null},
+    {"package": "network.awai.kagitaba", "signerSha256": "829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c", "minimum": "13-17", "region": "neutral", "approval": null},
+    {"package": "network.awai.murakumo", "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4", "minimum": "18-plus", "region": "neutral", "approval": null},
+    {"package": "network.awai.murakumo.net", "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4", "minimum": "18-plus", "region": "neutral", "approval": null},
+    {"package": "network.awai.store", "signerSha256": "424f814de7f56a3302f38dcb5a72ed14c2eb7692816a435145dfbc4493f849d5", "minimum": "13-17", "region": "neutral", "approval": null},
+    {"package": "network.itonami.app", "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4", "minimum": "18-plus", "region": "neutral", "approval": null},
+    {"package": "network.itonami.dougaka", "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4", "minimum": "18-plus", "region": "neutral", "approval": null}
+  ]
 }
