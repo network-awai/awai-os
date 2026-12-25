@@ -1,0 +1,41 @@
+{
+ "schema": "awai-store-site-probe.v1",
+ "at": "2026-12-25T02:48:21.333Z",
+ "site": "https://store.itonami.app/",
+ "pointerSequence": 9,
+ "catalogRevision": 118,
+ "apps": 20,
+ "hozon": {
+  "id": "network.awai.hozon",
+  "publisher": "Awai Network LLC",
+  "versionCode": 2001,
+  "sha256": "313e5cdf2192c4697d1e834287cc7b51aee5cea85109163f8cffcac43c7a1006",
+  "url": "https://raw.githubusercontent.com/network-awai/awai-os/f928c44dd4176638696ccda05706fcd18e8714fd/store/distribution/dev-20261225-r118/awai-hozon.apk"
+ },
+ "publishers": [
+  "Awai Network LLC"
+ ],
+ "downloadsAnswering": 20,
+ "files": {
+  "index.html": {
+   "status": 200,
+   "sha256": "d6f818330e178f537859ee0aa19eb6e58c000be64a69cec4d9cb4371d4562a51",
+   "equalsUpload": true
+  },
+  "site-manifest.json": {
+   "status": 200,
+   "sha256": "fe9161908f32491adbb242265b96e266ea2ab89b1313661779eeb8db2333bfcc",
+   "equalsUpload": true
+  },
+  "style.css": {
+   "status": 200,
+   "sha256": "b610c2cef9eabf03a8c342e1b99d10799a3de53b20970da336862cb7379c1b65",
+   "equalsUpload": true
+  },
+  "logo.png": {
+   "status": 200,
+   "sha256": "04cf2339835973db14dc84ef1d797cf74ddc82f4094429caaa3f869d40185444",
+   "equalsUpload": true
+  }
+ }
+}
