@@ -4,7 +4,7 @@
     python3 -I check_host.py GBL_CHECKOUT RUSTC OUTPUT_DIRECTORY [--json]
 
 Replaces check-host.sh (AWAI-4373). Compiles and runs check-linked-backend, check-boot-state-record,
-check-boot-state-efi (C, with $CC or cc) and the awai_generic.rs unit tests (rustc). Stops at the first failure.
+check-boot-state-efi, check-start-guard (C, with $CC or cc) and the awai_generic.rs unit tests (rustc). Stops at the first failure.
 """
 import argparse
 import json
@@ -34,6 +34,8 @@ def checks(gbl: Path, rustc: str) -> list[tuple[str, list[str]]]:
             *here("boot-state-record.c", "check-boot-state-record.c"), *pinned("avb-platform.c")]),
         ("check-boot-state-efi", [cc, *C_FLAGS, "-I", str(awai), "-I", str(types),
             *here("boot-state-efi.c", "boot-state-record.c", "check-boot-state-efi.c")]),
+        ("check-start-guard", [cc, *C_FLAGS, "-Wno-unused-function", "-I", str(awai), "-I", str(types),
+            *here("check-start-guard.c", "start-guard.c")]),
         ("check-bootconfig", [rustc, "--edition", "2024", "--test", str(HERE / "awai_generic.rs")]),
     ]
 
