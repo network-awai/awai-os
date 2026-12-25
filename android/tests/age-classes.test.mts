@@ -12,7 +12,7 @@ test("every row of the table can be read by Home, and an approval names where th
   assert.equal(table.schema, /SCHEMA = "([^"]+)"/.exec(reader)![1]);
   const codes = [...reader.matchAll(/"([\w-]+)"\.equals\(code\)/g)].map((m) => m[1]);
   assert.deepEqual(codes, ["under-13", "13-17", "18-plus"]);
-  const seen = new Set<string>();
+  const seen = new Set<string>(), byPackage = new Map<unknown, unknown>();
   for (const row of table.classes) {
     const key = `${row.package}/${row.signerSha256}`;
     assert.match(key, /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+\/[0-9a-f]{64}$/);
@@ -20,6 +20,9 @@ test("every row of the table can be read by Home, and an approval names where th
     seen.add(key);
     assert.ok(codes.includes(row.minimum as string), key);
     assert.equal(row.region, "neutral", key);
+    const same = JSON.stringify([row.minimum, row.approval]), first = byPackage.get(row.package) ?? same;
+    assert.equal(same, first, `${row.package}: one app has one class and one approval, whoever signed it`);
+    byPackage.set(row.package, first);
     assert.ok(row.approval === null || /^https:\/\/linear\.app\/kotobalabs\/issue\//.test(row.approval as string), `${key}: approval`);
   }
 });

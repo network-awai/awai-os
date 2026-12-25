@@ -30,11 +30,15 @@ login keychain. Write down key IDs, list and pointer numbers and dates; never a 
 
 | When | What to do |
 |---|---|
-| A new app version, or fewer than 7 days left on the catalog or pointer (each lasts 30 days) | A new catalog and pointer: `store.next-catalog`, `store.catalog-envelope` (its `--key-list DIR` comes from `node android/next-catalog.mts key-list --out DIR`), merge, `store.next-pins`, `store.latest-pointer`, merge. For a renewal without new apps only the pointer is signed again while the catalog is valid |
+| A new app version, or fewer than 7 days left on the catalog or pointer (each lasts 30 days) | A new catalog and pointer: `store.next-catalog`, `store.catalog-envelope` (its `--key-list DIR` comes from `node android/next-catalog.mts key-list --out DIR`), merge, `store.next-pins`, `store.latest-pointer`, merge. Hozon and Drive need `--checked results.json` of a `cuttlefish-app-check` of the signed APK over the published one (AWAI-4697). For a renewal without new apps only the pointer is signed again while the catalog is valid |
 | Fewer than 30 days left on the key list (it expires 2027-06-14) | The root signs a list with the next number and the same keys (commands below) |
 | A catalog or pointer key is replaced | The new key goes into the next list **beside** the old one. Sign with the new key from then on. The list after that, at least 31 days later, drops the old key: until then an older pointer or catalog can still be valid |
 | A catalog or pointer key is lost or leaked | The next list leaves it out at once, with no overlap; then sign catalog and pointer again with the new key. A Store that is offline trusts the old key until its list expires |
 | The root is lost or leaked | A new root. Installed Stores pin the old one and refuse the new list, so each device needs a new Store: `docs/otehon/store-rekey-device-resetup-20261217.md`. This is an owner decision |
+
+Age classes: `store.next-catalog` copies them from `android/home/reviewed-age-classes.json`, the table that Home reads too.
+After the owner approves the table (AWAI-181), put the link of that answer into `approval` of every row it covers, build Home
+again, and run `store.next-catalog` without `--apk`. One answer opens the apps in the image and the Store.
 
 What is left: `node android/next-catalog.mts expiry` prints the days left on the list, the catalog and the pointer, and ends
 with status 1 when one of the limits above is reached. Both kinds of change were carried out with development keys: sequence 1 to 2 (2026-11-23, lost root) and

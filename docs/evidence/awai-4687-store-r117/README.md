@@ -39,3 +39,14 @@ The private keys stay in the keychain of the release host; only their names and 
 0.2.1 it is not in 「マイドライブ」. The new screen reads another store. These builds must not be published (AWAI-4697).
 
 Not checked: ARM devices, physical devices, and the Store app itself fetching the pointer.
+
+## After publication
+
+Pointer: network-awai/awai-os#1499, merge `ff9dca6f0757c1214321ef8478d0cfd3ce90a03c` (2026-12-25T00:49:51Z).
+
+| Check | Result |
+|---|---|
+| Public address ([`live-probe.json`](live-probe.json)) | Key list, pointer and catalog signatures are valid; all 21 files match size and SHA-256. |
+| Same device checks with the APKs downloaded from the public address ([`vm-after.json`](vm-after.json)) | 4 of 4 without a problem: clean start and update over the published build for both apps, 0 crashes, no connection. |
+| Use | Deai: a name typed into the profile form is shown. Torihiki Bot: only started; its three data buttons are switched off in this version, and 「Preview Order Draft」 on the empty form showed no message. |
+| `store.itonami.app` | Still shows r109; the r117 page is uploaded and waits for the owner's DNS token. |

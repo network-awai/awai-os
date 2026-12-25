@@ -734,6 +734,7 @@ FRAMEWORK_ENTRY = r"SYSTEM/framework/(?:services\.jar(?:\.prof)?(?:\.fsv_meta)?|
 REMOVABLE_ENTRY = r"SYSTEM/(?:system_ext/(?:priv-app/AudioFX/(?:AudioFX\.apk|oat/x86_64/AudioFX\.(?:odex|vdex))|etc/permissions/AudioFX\.xml|priv-app/(Launcher3QuickStep|LineageSettingsProvider)/oat/x86_64/\1\.(?:odex|vdex))|priv-app/DocumentsUI/oat/x86_64/DocumentsUI\.(?:odex|vdex))"
 ADD_APP_ENTRY = r"SYSTEM/product/app/AwaiStandard[A-Za-z0-9]+/AwaiStandard[A-Za-z0-9]+\.apk"
 PROP_KEY = r"ro\.([a-z_]+\.)?build\.(version\.incremental|fingerprint|description|display\.id|date\.utc)"
+KEEPS_FILES = ("AwaiStandardHozon.apk", "AwaiStandardDrive.apk")
 PRESERVED_IMAGES = ("boot.img", "vendor_boot.img", "super_empty.img", "unsparse_super_empty.img")
 try:
     has_zip = bool(a.get("previousTargetFiles"))
@@ -757,6 +758,15 @@ try:
             raise ValueError("invalid addApp " + str(ap.get("entry")))
         if sha256_file(host_path(ap["source"], "addApp source")) != ap["sha256"]:
             raise ValueError("addApp digest mismatch: " + ap["entry"])
+    # Hozon and Drive hold a person's files: this very APK must have been installed over the published build and shown them again.
+    proven = set()
+    for u in a.get("updateChecks", []):
+        if sha256_file(host_path(u["source"], "updateChecks source")) != u["sha256"]:
+            raise ValueError("updateChecks digest mismatch: " + u["source"])
+        proven |= {p["sha256"] for p in json.load(open(u["source"]))["apps"] if p.get("complete") is True and p.get("carriedOver") is True and p.get("dataFoundAgain") is True}
+    unproven = [e["entry"] for e in reps + add_apps if os.path.basename(e["entry"]) in KEEPS_FILES and e["sha256"] not in proven]
+    if unproven:
+        raise ValueError("no passing app check over the published build (AWAI-4697): " + ", ".join(unproven))
     etc_files = a.get("etcFiles", [])
     for e in etc_files:
         if not re.fullmatch(ETC_ENTRY, e["entry"]) or not re.fullmatch(r"[0-9a-f]{64}", e["sha256"]):
@@ -3080,11 +3090,15 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
     def traffic(uid):
         m = re.search(r"^\s*%s\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*$" % uid, sh("dumpsys netstats", timeout=60).split("mAppUidStatsMap", 1)[-1], re.M)
         return [int(v) for v in m.groups()] if m else None
-    def only_refused(before, after):
-        # Connection attempts that were turned away at once: a 60 byte SYN each, a 40 byte reset each, no data.
-        # An app that sends Google's form service to a closed port on the device (awai-webview-privacy) leaves this trace.
-        rx, rx_n, tx, tx_n = (a - b for a, b in zip(after, before or [0, 0, 0, 0]))
-        return rx_n == tx_n > 0 and rx == 40 * rx_n and tx == 60 * tx_n
+    # The byte counters above hold loopback too: the WebView rule that turns the form service off answers on a closed local
+    # port. A firewall counter of the same app counts only packets that leave the device's own interface.
+    LEAVING = "OUTPUT %s ! -o lo -m owner --uid-owner %s"
+    def leaving(uid):
+        n = [re.search(r"^\s*(\d+)\s+\d+\s.*owner UID match %s\b" % uid, sh("%s -w -nvxL OUTPUT" % t), re.M) for t in ("iptables", "ip6tables")]
+        return sum(int(m.group(1)) for m in n) if all(n) else None
+    def count_leaving(uid, on):
+        for t in ("iptables", "ip6tables"):
+            sh("%s -w %s %s" % (t, "-I" if on else "-D", LEAVING % ("1" if on else "", uid)))
     PCAP = "/data/local/tmp/app-check.pcap"
     def names(tag, seen):
         # The host name from the TLS hello of each connection to an address this app had open. Other apps' names stay out.
@@ -3246,7 +3260,7 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
                 bad("no-launcher-activity"); continue
             if "web" in p:
                 installed[pkg] = p["sha256"]
-            sh("logcat -b all -c"); before, seen = traffic(uid), set()
+            sh("logcat -b all -c"); before, seen = traffic(uid), set(); count_leaving(uid, True)
             sh("nohup tcpdump -i any -U -s 2048 -w %s 'tcp port 443' >/dev/null 2>&1 &" % PCAP); wait(1)
             r["coldStartMs"] = start(comp, p.get("web"))
             if "web" in p:
@@ -3296,9 +3310,9 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
             capture(tag + "-again", 1)
             r["againLabels"] = app_labels(tag + "-again", pkg)[:60]
             sockets(uid, seen)
-            after = traffic(uid); sh("pkill -INT tcpdump"); wait(1)
-            r["network"] = {"uid": uid, "bytesBefore": before, "bytesAfter": after, "remotes": sorted(seen)[:20], "hosts": names(tag, seen)[:20] if "web" not in p else [], "guestOnline": checks["online"], "expected": p.get("network", "none")}
-            if "web" not in p and p.get("network", "none") == "none" and (seen or (after and after != before and not only_refused(before, after))):
+            after, left = traffic(uid), leaving(uid); count_leaving(uid, False); sh("pkill -INT tcpdump"); wait(1)
+            r["network"] = {"uid": uid, "bytesBefore": before, "bytesAfter": after, "packetsLeft": left, "remotes": sorted(seen)[:20], "hosts": names(tag, seen)[:20] if "web" not in p else [], "guestOnline": checks["online"], "expected": p.get("network", "none")}
+            if "web" not in p and p.get("network", "none") == "none" and (seen or (left if left is not None else after and after != before)):
                 bad("unexpected-network")
                 with open(os.path.join(ev, tag + "-network.txt"), "w") as f:
                     f.write(sh("dumpsys dnsresolver", timeout=60)[-40000:] + sh("logcat -d -b main,system,events | grep -iE 'cr_|chromium|webview|dns|connect|%s'" % uid, timeout=120)[-40000:])
@@ -3334,20 +3348,27 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
  * place and must be refused with a sentence. role=restore: a fresh device refuses a changed backup and wrong keys, then
  * restores the note. "carry" holds the backup and the key between the runs. Notes and keys are made up in this step;
  * the key is removed from the evidence. Device commands are fixed strings here; no parameter reaches the device.
+ * role=sync-write and sync-restore: the same question for the sync with yataverse.com. The device reaches it only through a
+ * relay in this step, which names a Worker version that serves the one test account of "carry" and can break, lose or
+ * change an answer.
  */
-export const CUTTLEFISH_STORAGE_CHECK_STEP = CF_QA_HEAD + String.raw`    PKGS = {"drive": "network.awai.hozon", "memo": "network.awai.memo", "probe": "network.awai.storageprobe"}
-    DRIVE, MEMO, PROBE = PKGS["drive"], PKGS["memo"], PKGS["probe"]
+export const CUTTLEFISH_STORAGE_CHECK_STEP = CF_QA_HEAD + String.raw`    import http.client, http.server, threading
+    PKGS = {"drive": "network.awai.hozon", "memo": "network.awai.memo", "probe": "network.awai.storageprobe", "itonami": "network.itonami.app"}
+    DRIVE, MEMO, PROBE, ITONAMI = PKGS["drive"], PKGS["memo"], PKGS["probe"], PKGS["itonami"]
     HOST, SEEN = "/data/user/0/%s/no_backup/drive-host-v1" % DRIVE, "/data/user/0/%s/no_backup/storage-seen.v1.json" % MEMO
     KEY_RE = re.compile(r"\b(?:[0-9A-HJKMNP-TV-Z]{4}-){13}[0-9A-HJKMNP-TV-Z]{4}\b")
     NOTE, SECOND = "Storage check 4117", "Second note 4117"
     role, carry = a["role"], host_path(a["carry"], "carry")
     apks = {}
-    for name in ("drive", "memo", "probe", "foreign"):
+    for name in ("drive", "itonami") if role == "bot" else ("drive", "memo", "probe", "foreign"):
         apks[name] = host_path(a[name + "Apk"], name + "Apk")
         if sha256_file(apks[name]) != a[name + "Sha256"]:
             raise ValueError("%s APK does not match its expected digest" % name)
-    if role not in ("write", "restore") or not os.path.isdir(carry):
-        raise ValueError("role is write or restore and carry is a directory")
+    if role not in ("write", "restore", "sync-write", "sync-restore", "bot") or not os.path.isdir(carry):
+        raise ValueError("role is write, restore, sync-write, sync-restore or bot, and carry is a directory")
+    syncing = role.startswith("sync-")
+    if syncing and not a.get("serverVersion"):
+        raise ValueError("a sync role needs serverVersion")
     wait = lambda secs: time.sleep(0 if allow_any else secs)
     results = checks["storage"] = []
     def note(what, ok, **more):
@@ -3359,7 +3380,7 @@ export const CUTTLEFISH_STORAGE_CHECK_STEP = CF_QA_HEAD + String.raw`    PKGS = 
         if rc:
             raise RuntimeError("install %s: %s" % (name, text.strip()[-300:]))
     def seen_labels(tag):
-        return labels([n for n in nodes(tag) if n.get("package") in (MEMO, "com.android.documentsui", "com.google.android.documentsui")])
+        return labels([n for n in nodes(tag) if n.get("package") in (MEMO, DRIVE, ITONAMI, "com.android.documentsui", "com.google.android.documentsui")])
     def hits(tag, label):
         want, part = (label[1:], True) if label.startswith("~") else (label, False)
         out_ = []
@@ -3401,8 +3422,9 @@ export const CUTTLEFISH_STORAGE_CHECK_STEP = CF_QA_HEAD + String.raw`    PKGS = 
             sh("input keyevent KEYCODE_BACK"); wait(1)
     def stop_all():
         # SIGKILL to both apps and the storage host process: no save hook of an app runs.
-        sh("for p in $(pgrep -f '^(%s|%s)'); do kill -9 $p; done" % (MEMO.replace(".", "[.]"), DRIVE.replace(".", "[.]")))
-        sh("am force-stop " + MEMO); sh("am force-stop " + DRIVE)
+        sh("for p in $(pgrep -f '^(%s|%s|%s)'); do kill -9 $p; done" % tuple(p.replace(".", "[.]") for p in (MEMO, DRIVE, ITONAMI)))
+        for p in (MEMO, DRIVE, ITONAMI):
+            sh("am force-stop " + p)
     def open_memo(tag):
         sh("am start -W -n %s/.MainActivity" % MEMO, timeout=90); wait(5)
         capture(tag, 1)
@@ -3437,14 +3459,160 @@ export const CUTTLEFISH_STORAGE_CHECK_STEP = CF_QA_HEAD + String.raw`    PKGS = 
             time.sleep(1)
         adb("uninstall", PROBE, timeout=120)
         return json.loads(m.group(1)) if m else {}
+    def shown_key(tag):
+        found = None
+        for _ in range(6):
+            for n in nodes(tag + "-shown"):
+                found = found or KEY_RE.search((n.get("text") or "") + " " + (n.get("content-desc") or ""))
+            if found:
+                break
+            sh("input swipe 960 760 960 500 300"); wait(1)
+        note("the recovery key is shown on request", bool(found))
+        with open(os.path.join(carry, "key"), "w") as f:
+            f.write(found.group(0) if found else "no key was shown")
+        return found.group(0) if found else "no key was shown"
+    raw = bytes([1] * 32); raw += hashlib.sha256(b"awai-recovery-key/v1" + raw).digest()[:3]
+    digits = "".join("0123456789ABCDEFGHJKMNPQRSTVWXYZ"[int.from_bytes(raw, "big") >> (275 - 5 * i) & 31] for i in range(56))
+    foreign_key = "-".join(digits[i:i + 4] for i in range(0, 56, 4))
+    # ---- the sync roles: every request of Drive goes through this relay, which can break, drop or change it.
+    THIRD, FOURTH, FIFTH, LATER, OTHER = "Third note 4117", "Fourth note 4117", "Fifth note 4117", "From the newer device", "From the older device"
+    secrets_ = [w.encode() for w in (NOTE, SECOND, THIRD, FOURTH, FIFTH, LATER, OTHER, "network.awai.memo", "ontology-journal")]
+    relay = {"version": a.get("serverVersion"), "down": False, "cut": None, "fault": None, "lose": False, "log": [], "leaks": 0, "refused": 0}
+    class Relay(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        def log_message(self, *_):
+            pass
+        def hang_up(self):
+            relay["refused"] += 1; self.close_connection = True
+            try:
+                self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+        def go(self):
+            body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            if relay["down"] or relay["cut"] == 0:
+                return self.hang_up()
+            if relay["cut"]:
+                relay["cut"] -= 1
+            sent = self.path.encode() + b"\n" + str(self.headers).encode() + b"\n" + body
+            relay["leaks"] += any(w in sent for w in secrets_)
+            c = http.client.HTTPSConnection("yataverse.com", timeout=80)
+            try:
+                headers = {k: self.headers[k] for k in ("Awai-Volume-Auth", "Content-Type", "User-Agent") if self.headers[k]}
+                headers["Cloudflare-Workers-Version-Overrides"] = 'yataverse-bytes="%s"' % relay["version"]
+                c.request(self.command, self.path, body or None, headers)
+                r = c.getresponse(); status, out_ = r.status, r.read()
+            except OSError as exc:
+                status, out_ = 599, str(exc)[:80].encode()
+            finally:
+                c.close()
+            what = self.path.split("/", 5)[-1]
+            entry = {"at": round(time.time(), 1), "method": self.command, "what": what, "status": status, "sent": len(body), "got": len(out_)}
+            if status >= 400 or what in ("usage", "commits"):
+                entry["answer"] = out_[:160].decode("utf-8", "replace")
+            relay["log"].append(entry)
+            if status == 599 or (relay["lose"] and self.command == "POST"):
+                relay["lose"] = False
+                return self.hang_up()
+            if relay["fault"] and status == 200 and self.command == "GET" and what.startswith("objects/") and not out_.startswith(b'{"'):
+                entry["fault"] = relay["fault"]
+                if relay["fault"] == "missing":
+                    status, out_ = 404, b'{"error":"object-not-found"}'
+                else:
+                    out_ = out_[:len(out_) // 2] + bytes([out_[len(out_) // 2] ^ 1]) + out_[len(out_) // 2 + 1:]
+            self.send_response(status); self.send_header("Content-Length", str(len(out_))); self.end_headers(); self.wfile.write(out_)
+        do_GET = do_PUT = do_POST = go
+    def plan(n):
+        # An event that changes the limit of the test account, signed before this step by the test issuer.
+        body = open(os.path.join(carry, "plan-%d.json" % n), "rb").read()
+        c = http.client.HTTPSConnection("yataverse.com", timeout=80)
+        c.request("POST", "/awai-drive/v1/volumes/%s/plans" % json.loads(body)["volume"], body, {"User-Agent": "awai-drive", "Content-Type": "application/json", "Cloudflare-Workers-Version-Overrides": 'yataverse-bytes="%s"' % relay["version"]})
+        r = c.getresponse(); got = (r.status, r.read()[:200].decode("utf-8", "replace")); c.close(); time.sleep(11)
+        checks.setdefault("plans", []).append([n, *got])
+        return got
+    def until(test, secs):
+        end = time.time() + (0 if allow_any else secs)
+        while not test() and time.time() < end:
+            time.sleep(1)
+        return test()
+    stored = lambda: [e for e in relay["log"] if e["method"] == "POST" and e["status"] == 201]
+    puts = lambda: len([e for e in relay["log"] if e["method"] == "PUT"])
+    def open_drive(tag):
+        sh("am start -W -n %s/.MainActivity" % DRIVE, timeout=90); wait(5)
+        tap(tag + "-tab", "端末", last=True)
+        if not look(tag + "-card", "アプリのデータの同期", 20):
+            raise RuntimeError("Drive does not offer the sync: %s" % json.dumps(seen_labels(tag + "-nocard"), ensure_ascii=False)[:600])
+    def sync_says(what, tag, sentence, press="今すぐ同期", secs=150):
+        if press:
+            tap(tag + "-press", press)
+        # The sentence of the run before stays until the new run has ended, and the buttons move with it.
+        for _ in range(0 if allow_any else 100):
+            if not hits(tag + "-busy", "~同期しています…"):
+                break
+            time.sleep(1.5)
+        got = bool(look(tag + "-said", sentence, secs)); capture(tag, 0)
+        note(what, got, **({} if got else {"screen": " ".join(seen_labels(tag + "-screen"))[:600]}))
+        return got
+    def type_account(tag, text):
+        fill(tag + "-key", "アカウントキー", text); tap(tag + "-agree", "同意して始める")
+    if syncing:
+        account = open(os.path.join(carry, "account-key")).read().strip()
+        if not KEY_RE.fullmatch(account):
+            raise ValueError("carry has no account key")
+        secrets_.append(account.encode())
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Relay); server.daemon_threads = True
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        port = server.server_address[1]
+        rc, text = adb("reverse", "tcp:%d" % port, "tcp:%d" % port)
+        sh("settings put global awai_drive_volume_origin http://127.0.0.1:%d" % port)
     sh("logcat -b all -c")
-    # Both orders of installation must give Memo its permission: a permission can be defined after it was asked for.
-    for name in (("memo", "drive") if role == "write" else ("drive", "memo")):
-        install(name)
-    perm = sh("dumpsys package %s | grep 'HOST_IPC: granted'" % MEMO)
-    note("memo may use the storage host, installed %s it" % ("before" if role == "write" else "after"), "granted=true" in perm)
-    open_memo("01-start")
-    if role == "write":
+    if role != "bot":
+        # Both orders of installation must give Memo its permission: a permission can be defined after it was asked for.
+        for name in (("memo", "drive") if role.endswith("write") else ("drive", "memo")):
+            install(name)
+        perm = sh("dumpsys package %s | grep 'HOST_IPC: granted'" % MEMO)
+        note("memo may use the storage host, installed %s it" % ("before" if role.endswith("write") else "after"), "granted=true" in perm)
+        open_memo("01-start")
+    if role == "bot":
+        # The timer of a bot in Itonami. "paused" and "on" are read from the button of the first timer.
+        own = "/data/user/0/%s/itonami-store.sealed" % ITONAMI
+        def timers(tag):
+            sh("am start -W -n %s/.MainActivity" % ITONAMI, timeout=90); wait(8)
+            tap(tag + "-nav", "オートメーション"); capture(tag, 1)
+            scroll_to(tag + "-list", "~Watch PR")
+            return "paused" if look(tag + "-state", "有効化", 4) else "on" if look(tag + "-state", "一時停止", 4) else "unknown"
+        def switch(tag, press, then):
+            tap(tag + "-press", press); wait(1)
+            sure = look(tag + "-sure", "実行を確定", 4) or look(tag + "-sure", "確定", 2)
+            if sure:
+                sh("input tap %d %d" % center(sure[-1]))
+            return bool(look(tag + "-then", then, 20))
+        install("itonami")
+        note("the bot's timer is on at the start", timers("01") == "on")
+        note("it can be paused", switch("02", "一時停止", "有効化"))
+        note("without Drive the change is in Itonami's own file", own in sh("ls " + own))
+        before = sh("sha256sum " + own).split(" ")[0]
+        stop_all(); install("drive")
+        note("Itonami may use the storage host, installed after it", "granted=true" in sh("dumpsys package %s | grep 'HOST_IPC: granted'" % ITONAMI))
+        note("the timer is still paused with Drive", timers("03") == "paused")
+        note("it can be switched on again", switch("04", "有効化", "一時停止"))
+        note("the change is not in Itonami's own file any more", before == sh("sha256sum " + own).split(" ")[0])
+        files = [l.split(None, 1) for l in sh("find %s -type f -exec stat -c '%%s %%n' {} +" % HOST).splitlines()]
+        checks["volumeFiles"] = files[:40]; note("the storage host of Drive has it", sum(int(f[0]) for f in files) > 4096, bytes=sum(int(f[0]) for f in files))
+        for word in ("Watch PR", "auto:watch-pr", "SyachiAutomation"):
+            note("Drive holds no readable '%s'" % word, not sh("grep -rl '%s' %s /data/user/0/%s/files 2>/dev/null" % (word, HOST, DRIVE)).strip())
+        stop_all(); note("processes are gone after the kill", not sh("pgrep -f '^(%s|%s)'" % (ITONAMI, DRIVE)).strip())
+        note("after a restart the timer is on, as only Drive knows it", timers("05") == "on")
+        note("it can be paused again", switch("06", "一時停止", "有効化")); stop_all()
+        note("the last change is there after SIGKILL", timers("07") == "paused")
+        sh("reboot"); wait(20)
+        rc, _ = adb("wait-for-device", timeout=300); end = time.time() + (0 if allow_any else 300)
+        while sh("getprop sys.boot_completed").strip() != "1" and time.time() < end:
+            time.sleep(3)
+        adb("root", timeout=60); adb("wait-for-device", timeout=60); wait(10); sh("wm dismiss-keyguard")
+        note("the last change is there after a restart of the device", timers("08") == "paused")
+        key = "no key in this role"
+    elif role == "write":
         write_note("02", NOTE, True)
         stop_all(); note("processes are gone after the kill", not sh("pgrep -f '^(%s|%s)'" % (MEMO, DRIVE)).strip())
         open_memo("03-again"); note("the note is there after the kill", memo_shows("03", NOTE))
@@ -3463,17 +3631,7 @@ export const CUTTLEFISH_STORAGE_CHECK_STEP = CF_QA_HEAD + String.raw`    PKGS = 
         sh("am start -W -n %s/.MainActivity" % MEMO); wait(2)
         tap("04-panel", "保存と復旧"); note("the panel says where the notes are", bool(look("04-where", "~Awai Drive に保存しています")))
         tap("05-key", "復旧キーを表示する"); wait(2)
-        found = None
-        for _ in range(6):
-            for n in nodes("05-shown"):
-                found = found or KEY_RE.search((n.get("text") or "") + " " + (n.get("content-desc") or ""))
-            if found:
-                break
-            sh("input swipe 960 760 960 500 300"); wait(1)
-        note("the recovery key is shown on request", bool(found))
-        key = found.group(0) if found else "no key was shown"
-        with open(os.path.join(carry, "key"), "w") as f:
-            f.write(key)
+        key = shown_key("05")
         tap("06-hide", "復旧キーを隠す"); tap("06-backup", "バックアップを作る"); wait(4); capture("06-picker", 1)
         save = look("06-save", "保存", 15) or look("06-save", "SAVE", 3) or look("06-save", "Save", 2)
         if not save:
@@ -3511,6 +3669,92 @@ export const CUTTLEFISH_STORAGE_CHECK_STEP = CF_QA_HEAD + String.raw`    PKGS = 
         refused("changed blocks are refused (%d bits)" % changed, "11-changed", "壊れているか、書き換えられています", "保存先で問題が見つかった", "前に見た内容より古く")
         stop_all(); put_back("new")
         open_memo("12-back"); note("with the right files the notes are back", memo_shows("12", SECOND))
+    elif role == "sync-write":
+        note("a plan event sets the limit of the account", plan(1)[0] == 201)
+        write_note("02", NOTE, True); wait(8)
+        note("nothing is sent before the person agrees", not relay["log"])
+        open_drive("03"); tap("03-start", "同期を始める"); capture("03-consent", 1)
+        note("the dialog says what goes out, to whom, and that it can be stopped", all(look("03-words", "~" + w, 5) for w in ("yataverse.com に送ります", "アプリの名前と内容は分かりません", "いつでも止められます")))
+        tap("03-cancel", "キャンセル"); wait(5); note("nothing is sent after a cancel", not relay["log"])
+        # An account that the server does not have on its list.
+        tap("04-start", "同期を始める"); tap("04-agree", "同意して始める")
+        if look("04-key", "閉じる", 60):
+            tap("04-close", "閉じる")
+        sync_says("an account that is not on the list is told so", "04-new", "~このアカウントでは、まだ同期を使えません", press=None)
+        note("no data went out for it", puts() == 0 and not stored())
+        stop_all(); sh("rm -rf /data/user/0/%s/no_backup/drive-sync-v1" % DRIVE)
+        open_drive("05"); tap("05-start", "同期を始める"); tap("05-existing", "~別の端末のアカウントキーを入力する")
+        type_account("05-typo", ("0000-" * 14)[:-1]); note("a mistyped account key is refused", bool(look("05-said", "~入力の間違い", 30)))
+        type_account("05", account); sync_says("the notes are sent", "05-sent", "~送信済み", press=None)
+        note("one commit is on the server", until(lambda: len(stored()) == 1, 5))
+        sh("am start -W -n %s/.MainActivity" % MEMO); wait(2)
+        tap("06-panel", "保存と復旧"); tap("06-key", "復旧キーを表示する"); wait(2); key = shown_key("06"); secrets_.append(key.encode())
+        tap("06-hide", "復旧キーを隠す")
+        open_memo("07-second"); write_note("07", SECOND, True); at = time.time(); sh("input keyevent KEYCODE_HOME")
+        sent = until(lambda: len(stored()) == 2, 180); checks["job"] = sh("dumpsys jobscheduler %s | grep -E 'JOB #|Required|Satisfied|Unsatisfied' | head -12" % DRIVE)
+        note("a save is sent without opening Drive", sent, seconds=round(stored()[-1]["at"] - at) if sent else None)
+        relay["down"] = True
+        open_memo("08-offline"); write_note("08", THIRD, True)
+        open_drive("08-drive"); sync_says("without a network Drive says that it is not sent, and saved here", "08-said", "~つながらないため")
+        relay["cut"], relay["down"] = 4, False
+        sync_says("a connection that breaks in the middle is said", "09-cut", "~つながらないため"); note("the break came after something was sent", relay["refused"] > 0 and relay["cut"] == 0)
+        note("a broken sync has made no commit", len(stored()) == 2)
+        relay["cut"], relay["lose"] = None, True
+        sync_says("a lost answer is not taken for a success", "10-lost", "~つながらないため")
+        sync_says("the next run finds the commit that had arrived", "10-found", "~送信済み"); note("it was committed once", len(stored()) == 3)
+        early = plan(3); note("a plan event that comes too early is refused", early[0] == 409 and "plan-event-early" in early[1])
+        note("the plan ends, and the same event twice changes nothing", (plan(2)[0], plan(2)[0]) == (201, 200))
+        open_memo("11-limit"); write_note("11", FOURTH, True); before = puts()
+        open_drive("11-drive"); sync_says("above the limit Drive says so", "11-said", "~上限を超える")
+        note("nothing was sent above the limit", len(stored()) == 3 and puts() == before)
+        note("the limit is raised again", plan(3)[0] == 201)
+        sync_says("with a higher limit it goes on", "12-more", "~送信済み"); note("the note above the limit is on the server", len(stored()) == 4)
+        tap("13-stop", "同期を止める"); tap("13-sure", "止める"); note("Drive says that nothing is sent any more", bool(look("13-off", "~今は何も送っていません", 30)))
+        before = (len(relay["log"]), relay["refused"])
+        open_memo("13-memo"); write_note("13", FIFTH, True); wait(60)
+        note("after the withdrawal there is no request", before == (len(relay["log"]), relay["refused"]))
+        open_drive("14"); tap("14-start", "同期を始める"); tap("14-agree", "同意して始める")
+        sync_says("after a new consent it goes on with the same account", "14-sent", "~送信済み", press=None); note("everything is on the server", len(stored()) == 5)
+        stop_all(); open_memo("15-end"); note("the first device has all its notes", memo_shows("15", FIFTH))
+    elif role == "sync-restore":
+        key = open(os.path.join(carry, "key")).read().strip(); secrets_.append(key.encode())
+        note("the second device starts without the notes", not look("01-none", "~4117", 3))
+        relay["fault"] = "missing"
+        open_drive("02"); tap("02-start", "同期を始める"); tap("02-existing", "~別の端末のアカウントキーを入力する"); type_account("02", account)
+        sync_says("a missing block is said", "02-missing", "~見つかりません", press=None)
+        relay["fault"] = "changed"
+        sync_says("a changed block is said", "03-changed", "~壊れているか、書き換えられています")
+        relay["fault"], relay["cut"] = None, 2
+        sync_says("a break while restoring is said", "04-cut", "~つながらないため"); relay["cut"] = None
+        stop_all(); open_memo("04-memo"); note("none of these left anything behind", bool(look("04-empty", "~メモはまだありません", 20)))
+        open_drive("05"); sync_says("the data comes back", "05-back", "~送信済み")
+        stop_all(); open_memo("06"); note("without the recovery key Memo shows nothing", bool(look("06-asks", "復旧キーで開く", 30)) and not hits("06-hidden", "~4117"))
+        fill("06-foreign", "復旧キー", foreign_key); tap("06-go", "復旧キーで開く"); note("the key of somebody else opens nothing", bool(look("06-said", "~復旧キーが違います")))
+        fill("07-key", "復旧キー", key); tap("07-go", "復旧キーで開く"); wait(5); capture("07-open", 1)
+        note("every note of the lost device is here", all(scroll_to("07-" + str(i), "~" + w) for i, w in enumerate((FIFTH, FOURTH, THIRD, SECOND, NOTE))))
+        # Two writers. The state of now is kept, the device goes on and syncs, and then the kept state is put back:
+        # that is a second device of the same person which was away in the meantime.
+        kept = [(p, "/data/local/tmp/sc/%d" % i) for i, p in enumerate("/data/user/0/%s/%s" % p for p in ((DRIVE, "no_backup"), (MEMO, "no_backup"), (MEMO, "app_webview")))]
+        stop_all(); sh("rm -rf /data/local/tmp/sc; mkdir /data/local/tmp/sc")
+        for live, copy in kept:
+            sh("cp -a %s %s" % (live, copy))
+        open_memo("08"); write_note("08", LATER, True); open_drive("08-drive"); sync_says("the second device sends its own note", "08-sent", "~送信済み")
+        first = stored()[:1]; note("it went on from the commit of the lost device", allow_any or (len(first) == 1 and '"baseEpoch":5,"epoch":6' in first[0]["answer"]))
+        stop_all()
+        for live, copy in kept:
+            sh("rm -rf %s && cp -a %s %s && restorecon -R %s" % (live, copy, live, live))
+        open_memo("09"); note("the device that was away does not have it", bool(look("09-has", "~" + FIFTH, 20)) and not hits("09-not", "~" + LATER))
+        before = (puts(), len(stored())); write_note("09", OTHER, True)
+        open_drive("10"); sync_says("it is told that both have changed", "10-both", "~この端末と別の端末の両方で変更されています")
+        note("it has sent nothing", before == (puts(), len(stored())))
+        tap("11-load", "新しい内容を取り込む"); note("the loss is said before it happens", bool(look("11-warns", "~この端末だけにある変更は消えます", 10))); capture("11-warning", 0)
+        tap("11-sure", "取り込む"); sync_says("the newer content is loaded", "11-loaded", "~送信済み", press=None)
+        stop_all(); open_memo("12"); note("Memo asks before it goes on with another history", bool(look("12-asks", "保存先の内容で開く", 30)))
+        tap("12-open", "保存先の内容で開く"); tap("12-sure", "この内容で続ける"); wait(5); capture("12-open", 1)
+        note("the newer note is here and the older device's is not", bool(look("12-new", "~" + LATER, 25)) and not hits("12-old", "~" + OTHER))
+        write_note("13", OTHER, True); open_drive("13-drive"); sync_says("it can save and send again", "13-sent", "~送信済み"); epochs = [int(m.group(1)) for m in (re.search(r'"epoch":(\d+)', e["answer"]) for e in stored()) if m]
+        # A new note may go out in two commits, when Drive runs between the empty note and its text.
+        note("both notes are on the server, each commit after the one before", allow_any or (len(epochs) > before[1] and epochs == list(range(6, 6 + len(epochs)))))
     else:
         key = open(os.path.join(carry, "key")).read().strip()
         backup = open(os.path.join(carry, "backup"), "rb").read()
@@ -3523,9 +3767,6 @@ export const CUTTLEFISH_STORAGE_CHECK_STEP = CF_QA_HEAD + String.raw`    PKGS = 
             adb("push", local, "/sdcard/Download/" + name, timeout=60)
             sh("content call --uri content://media --method scan_file --arg /storage/emulated/0/Download/" + name)
         wrong = ("0000-" * 14)[:-1]
-        raw = bytes([1] * 32); raw += hashlib.sha256(b"awai-recovery-key/v1" + raw).digest()[:3]
-        digits = "".join("0123456789ABCDEFGHJKMNPQRSTVWXYZ"[int.from_bytes(raw, "big") >> (275 - 5 * i) & 31] for i in range(56))
-        foreign_key = "-".join(digits[i:i + 4] for i in range(0, 56, 4))
         def choose(tag, name):
             tap(tag + "-choose", "バックアップを選ぶ"); wait(4)
             if not look(tag + "-file", "~" + name, 8):
@@ -3553,12 +3794,16 @@ export const CUTTLEFISH_STORAGE_CHECK_STEP = CF_QA_HEAD + String.raw`    PKGS = 
         write_note("08", SECOND, False); stop_all(); open_memo("09-goes-on")
         note("Memo goes on saving on the second device", memo_shows("09", SECOND))
     log = sh("logcat -d -v brief -b main,system,crash", timeout=180)
-    crash = [l for l in log.splitlines() if re.search(r"Process: (%s|%s)|>>> (%s|%s)" % (MEMO, DRIVE, MEMO, DRIVE), l)]
+    crash = [l for l in log.splitlines() if re.search(r"Process: (%s|%s|%s)|>>> (%s|%s|%s)" % ((MEMO, DRIVE, ITONAMI) * 2), l)]
     note("no app crashed", not crash, lines=crash[:5])
+    if syncing:
+        note("no request held a note, a key or an app name", relay["leaks"] == 0 and len(relay["log"]) > 0, requests=len(relay["log"]))
+        checks["requests"] = {"served": len(relay["log"]), "refusedByTheRelay": relay["refused"], "put": puts(), "bytesSent": sum(e["sent"] for e in relay["log"]), "waited429": len([e for e in relay["log"] if e["status"] == 429])}
+        open(os.path.join(ev, "requests.json"), "w").write(json.dumps(relay["log"], indent=1))
     # adbd logs every command of this check, so the typed key is in its lines. No other process may write it.
-    told = [l for l in log.splitlines() if any(w in l for w in (NOTE, SECOND, key)) and not re.match(r"I/adbd\s*\(\s*\d+\): adbd service requested 'shell[^']*:input text ", l)]
+    told = [l for l in log.splitlines() if any(w in l for w in (NOTE, SECOND, key) + ((account, LATER, OTHER) if syncing else ())) and not re.match(r"I/adbd\s*\(\s*\d+\): adbd service requested 'shell[^']*:input text ", l)]
     note("the device log has neither the note nor the key", not told, lines=[KEY_RE.sub("[key]", l)[:200] for l in told[:5]])
-    open(os.path.join(ev, "logcat-storage.txt"), "w").write("\n".join(l for l in log.splitlines() if re.search(r"AwaiDrive|awai_drive|MemoStorage|avc: .*(hozon|memo)", l))[-60000:].replace(key, "[key]"))
+    open(os.path.join(ev, "logcat-storage.txt"), "w").write("\n".join(l for l in log.splitlines() if re.search(r"AwaiDrive|awai_drive|AwaiDriveSync|MemoStorage|avc: .*(hozon|memo)", l))[-60000:].replace(key, "[key]"))
     for f in os.listdir(ev):
         if f.endswith((".xml", ".txt")):
             p = os.path.join(ev, f); body = open(p, errors="replace").read(); open(p, "w").write(KEY_RE.sub("[key]", body))
@@ -3982,6 +4227,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       frameworkFiles: { re: /^\[.{0,12000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/framework/services.jar","source":"/home/gad/...","sha256":"..."}]' },
       removeEntries: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON ["SYSTEM/system_ext/priv-app/AudioFX/AudioFX.apk", ...] (AudioFX allowlist only)' },
       incremental: { re: /^[0-9]{1,12}$/, doc: "new ro.build.version.incremental (larger than the previous)" },
+      updateChecks: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"source":"/home/gad/.../results.json","sha256":"..."}] of cuttlefish-app-check runs over the published build; needed to put AwaiStandardHozon.apk or AwaiStandardDrive.apk into an image' },
       acceptMissingRepairs: { re: /^(yes|no)$/, default: "no", doc: "yes: stage although a system app was built without a repair of SOURCE_REPAIRS; the receipt names it" },
     },
     impl: {
@@ -3990,7 +4236,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
         previousTargetFiles: p.previousTargetFiles, previousSha256: p.previousSha256,
         previousTree: p.previousTree, previousBootSha256: p.previousBootSha256,
         tree: p.tree, replacements: JSON.parse(p.replacements), addApps: JSON.parse(p.addApps), etcFiles: JSON.parse(p.etcFiles), overlayFiles: JSON.parse(p.overlayFiles), frameworkFiles: JSON.parse(p.frameworkFiles), removeEntries: JSON.parse(p.removeEntries), incremental: p.incremental,
-        sourceRepairs: SOURCE_REPAIRS, acceptMissingRepairs: p.acceptMissingRepairs === "yes",
+        updateChecks: JSON.parse(p.updateChecks), sourceRepairs: SOURCE_REPAIRS, acceptMissingRepairs: p.acceptMissingRepairs === "yes",
       }),
     },
     replaces: ["stage1NN.py (per-RC scratch scripts on gad, RC 129-140)"],
@@ -4285,12 +4531,14 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
     params: {
       hostPackage: host("Cuttlefish host package (bin/launch_cvd, bin/adb)"), images: host("development Cuttlefish images directory"),
       evidence: host("new directory for the screenshots, window dumps and results"),
-      role: { re: /^(write|restore)$/, required: true, doc: "write on the first device, restore on the second" },
+      role: { re: /^((sync-)?(write|restore)|bot)$/, required: true, doc: "write on the first device, restore on the second; sync-: through yataverse.com instead of a backup file; bot: a bot's timer in Itonami, on one device" },
+      serverVersion: { re: /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, doc: "sync roles: version of the yataverse-bytes Worker that serves the test account" },
       carry: host("directory that holds the backup and the recovery key between the two runs; delete it afterwards"),
       driveApk: host("Hozon (Awai Drive) APK"), driveSha256: digest("driveApk SHA-256"),
-      memoApk: host("Memo APK, same signer as driveApk"), memoSha256: digest("memoApk SHA-256"),
-      probeApk: host("probe app of app-hozon tauri/test/host-probe, same signer"), probeSha256: digest("probeApk SHA-256"),
-      foreignApk: host("the probe app with another signer"), foreignSha256: digest("foreignApk SHA-256"),
+      memoApk: host("Memo APK, same signer as driveApk; every role but bot", false), memoSha256: digest("memoApk SHA-256", false),
+      probeApk: host("probe app of app-hozon tauri/test/host-probe, same signer; every role but bot", false), probeSha256: digest("probeApk SHA-256", false),
+      foreignApk: host("the probe app with another signer; every role but bot", false), foreignSha256: digest("foreignApk SHA-256", false),
+      itonamiApk: host("role bot: Itonami APK, same signer as driveApk", false), itonamiSha256: digest("itonamiApk SHA-256", false),
       runTag: { re: RE.label, required: true }, timeoutSec: { re: /^\d{2,4}$/, default: "900" },
       baseInstanceNum: { re: /^([2-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance (never 1), as for cuttlefish-launcher-qa" },
       gpuMode: { re: /^(gfxstream_guest_angle|guest_swiftshader)$/, default: "gfxstream_guest_angle" },
@@ -4298,9 +4546,10 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
     impl: {
       kind: "hosted", step: CUTTLEFISH_STORAGE_CHECK_STEP, user: "gad-cvd", timeoutMs: 3600_000,
       input: (p) => ({ hostPackage: p.hostPackage, images: p.images, evidence: p.evidence, runTag: p.runTag, timeoutSec: Number(p.timeoutSec),
-        baseInstanceNum: p.baseInstanceNum, setupRestart: false, role: p.role, carry: p.carry,
+        baseInstanceNum: p.baseInstanceNum, setupRestart: false, role: p.role, carry: p.carry, serverVersion: p.serverVersion,
         driveApk: p.driveApk, driveSha256: p.driveSha256, memoApk: p.memoApk, memoSha256: p.memoSha256,
         probeApk: p.probeApk, probeSha256: p.probeSha256, foreignApk: p.foreignApk, foreignSha256: p.foreignSha256,
+        itonamiApk: p.itonamiApk, itonamiSha256: p.itonamiSha256,
         flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)) }),
     },
     replaces: ["adb install / kill / copy of app data typed by hand to see whether an app gets its data back (AWAI-4117)"],
