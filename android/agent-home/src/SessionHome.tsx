@@ -1694,7 +1694,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       {msg(hint.control==="review"?"composer.delegateReview":"composer.delegateStop")}
                     </button>}
                   </div> : modelHelp && !citation ? null :
-                <small role="status">
+                <small role={running || busy || topic || citation || folded ? "status" : undefined}>
                   {msg(running ? "composer.statusRunning" : busy
                     ? navigation.current ? "composer.statusWeb" : "composer.statusBusy"
                     : topic ? !turnAvailable ? "composer.statusTopicOffline"

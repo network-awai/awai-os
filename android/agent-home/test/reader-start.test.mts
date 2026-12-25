@@ -14,6 +14,7 @@ test("nothing on the page that opens is announced by itself, with and without ea
   const {home,render}=await loadHome();
   const first=chat(await render(snapshot));
   assert.doesNotMatch(first,live);
+  assert.match(first,/<small>端末内の操作のみ/); // the idle caption is text, not a status
   home.book.items[0].turns.push({by:"me",text:"earlier question"},{by:"assistant",text:"earlier answer"});
   const again=chat(await render(snapshot));
   assert.match(again,/<p>earlier answer/);
