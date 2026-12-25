@@ -36,6 +36,10 @@ login keychain. Write down key IDs, list and pointer numbers and dates; never a 
 | A catalog or pointer key is lost or leaked | The next list leaves it out at once, with no overlap; then sign catalog and pointer again with the new key. A Store that is offline trusts the old key until its list expires |
 | The root is lost or leaked | A new root. Installed Stores pin the old one and refuse the new list, so each device needs a new Store: `docs/otehon/store-rekey-device-resetup-20261217.md`. This is an owner decision |
 
+Age classes: `store.next-catalog` copies them from `android/home/reviewed-age-classes.json`, the table that Home reads too.
+After the owner approves the table (AWAI-181), put the link of that answer into `approval` of every row it covers, build Home
+again, and run `store.next-catalog` without `--apk`. One answer opens the apps in the image and the Store.
+
 What is left: `node android/next-catalog.mts expiry` prints the days left on the list, the catalog and the pointer, and ends
 with status 1 when one of the limits above is reached. Both kinds of change were carried out with development keys: sequence 1 to 2 (2026-11-23, lost root) and
 sequence 2 to 3 (2026-12-17, new keys, old ones dropped).
