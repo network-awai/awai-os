@@ -560,6 +560,36 @@ test("home.build-unsigned fixes the guarded Home arguments without invoking help
   assert.equal(sys.calls.some(c=>c.includes("--help")),false);
 });
 
+test("store.build-vm-trust takes only the throwaway trust of the VM check (AWAI-4261)", async () => {
+  const sys = fakeSys(), dir = tmp(), ctx = { sys, audit: new Audit(tmp()), repo: REPO_ROOT };
+  const file = (name: string) => { const f = join(dir, name); writeFileSync(f, name); return f; };
+  const args = ["--store-only", "--skip-cljs", "--in-repo-yotei", "--version", "1000", "--sdk", dir, "--java", "/usr/lib/jvm/java-21/bin", "--out", join(dir, "store"),
+    "--fdroid-update-config", file("fdroid-update.json"), "--vm-tls-ca", file("ca.pem"), "--key-list", dir, "--catalog-keystore", file("catalog.p12"), "--catalog-key-alias", "test", "--catalog-pass-env", "AWAI_TEST_PASS",
+    "--keystore", file("apk.p12"), "--key-alias", "test", "--keystore-pass-env", "AWAI_TEST_PASS"];
+  const check = (a: string[]) => validate(ctx, "script", { spec: "store.build-vm-trust", build: "1796450148", args: JSON.stringify(a) });
+  const good = await check(args);
+  assert.equal(good.decision, "allow-validate-only", good.reasons.join(","));
+  const without = (flag: string) => args.filter((_, i) => args[i] !== flag && args[i - 1] !== flag);
+  for (const bad of [[...args, "--release"], [...args, "--catalog-keychain", "x"], [...args, "--online-pins", "x"], without("--key-list"), without("--vm-tls-ca"), without("--catalog-keystore"), without("--keystore"),
+    args.map((a) => a === "AWAI_TEST_PASS" ? "STORE_PASS" : a), args.map((a) => a === "test" ? "release" : a), args.map((a) => a === "/usr/lib/jvm/java-21/bin" ? "/tmp" : a)])
+    assert.equal((await check(bad)).decision, "fail-closed-block");
+  assert.equal(sys.calls.some((c) => c.includes("--help")), false);
+});
+
+test("home.build-vm-trust builds only a Home with throwaway trust and its own table of age classes (AWAI-4261)", async () => {
+  const sys = fakeSys(), dir = tmp(), ctx = { sys, audit: new Audit(tmp()), repo: REPO_ROOT };
+  const file = (name: string) => { const f = join(dir, name); writeFileSync(f, name); return f; };
+  const args = ["--home-only", "--skip-cljs", "--version", "1000", "--sdk", dir, "--java", "/usr/lib/jvm/java-21/bin", "--out", join(dir, "home"), "--age-classes", file("age-classes.json"),
+    "--key-list", dir, "--catalog-keystore", file("catalog.p12"), "--catalog-key-alias", "test", "--catalog-pass-env", "AWAI_TEST_PASS", "--keystore", file("apk.p12"), "--key-alias", "test", "--keystore-pass-env", "AWAI_TEST_PASS"];
+  const check = (a: string[]) => validate(ctx, "script", { spec: "home.build-vm-trust", build: "1796450148", args: JSON.stringify(a) });
+  const good = await check(args);
+  assert.equal(good.decision, "allow-validate-only", good.reasons.join(","));
+  const without = (flag: string) => args.filter((_, i) => args[i] !== flag && args[i - 1] !== flag);
+  for (const bad of [[...args, "--release"], [...args, "--catalog-keychain", "x"], without("--age-classes"), without("--key-list"), without("--keystore"), args.filter((a) => a !== "--home-only"),
+    args.map((a) => a === "AWAI_TEST_PASS" ? "HOME_PASS" : a), args.map((a) => a === "test" ? "release" : a)])
+    assert.equal((await check(bad)).decision, "fail-closed-block");
+});
+
 test("validateOtaPolicy and make-ota-manifest enforce policy schema and minimumBuild <= build (AWAI-4294)", async () => {
   const dir = tmp(), audit = new Audit(tmp());
   const bytes = Buffer.from("ota-policy-test"), name = `${sha(bytes)}.zip`, asset = join(dir, name);

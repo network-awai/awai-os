@@ -176,8 +176,8 @@ public final class AccountProfileInstrumentation extends Instrumentation {
             AccountProfile.save(context, adult, null, "JP");
             AccountProfile.save(context, child, null, AccountProfile.EARTH);
         }
-        check(AccountEligibility.rule("network.itonami.yotei", Action.DISPLAY, 1, key("digest")) == null,
-                "fixture policies do not enable production targets");
+        check(AccountEligibility.rule("network.itonami.yotei", Action.DISPLAY, 1, key("digest"), null, null, null,
+                network.awai.platform.AgeClasses.load(context), now / 1000) == null, "without a signed catalog there is no rule");
     }
 
     private void decision(AccountProfile profile, Rule rule, CountryPolicy policy, String jurisdiction, long now, Decision expected) {

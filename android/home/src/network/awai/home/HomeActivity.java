@@ -1,5 +1,7 @@
 package network.awai.home;
 
+import network.awai.platform.AccountGate;
+import network.awai.platform.LaunchRule;
 import org.json.JSONObject;
 
 public final class HomeActivity extends network.awai.platform.HostActivity {
@@ -32,7 +34,31 @@ public final class HomeActivity extends network.awai.platform.HostActivity {
             sessionDocuments=java.util.Collections.unmodifiableMap(map);
         } catch (Exception unavailable) { sessionDocuments=java.util.Collections.emptyMap(); }
     }
+    @Override protected void explainClosedApp(String id, LaunchRule.Outcome why, Runnable retry) { explainClosedApp(id, why, retry, () -> {}); }
+    /** Runs {@code retry} when a fresh read of the age group opens the app after all, else {@code closed} and a dialog. */
+    void explainClosedApp(String id, LaunchRule.Outcome why, Runnable retry, Runnable closed) {
+        if (why == LaunchRule.Outcome.DECLARE_AGE && LaunchAge.now(this) == LaunchRule.Declared.UNREADABLE) {
+            LaunchAge.read(this, () -> runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                LaunchRule.Outcome now = AccountGate.launch(this, id);
+                if (now == LaunchRule.Outcome.OPEN) { retry.run(); return; }
+                closed.run();
+                ClosedApp.show(this, id, now, this::declareAge);
+            }));
+            return;
+        }
+        closed.run();
+        ClosedApp.show(this, id, why, this::declareAge);
+    }
+    private void declareAge() {
+        if (LaunchAge.linked(this)) { showAccountPreferences(null); return; }
+        // The page has the account step of the setup; after it links, Home asks for the age group.
+        web.evaluateJavascript("window.awaiLinkAccount?.()", opened -> {
+            if (!"true".equals(opened) && !isFinishing()) showAccountPreferences(null);
+        });
+    }
     @Override protected void attachSessionInterface(android.webkit.WebView view) {
+        LaunchAge.read(this, null);
         loadDocumentRoutes();
         session = new SessionBridge(this, view);
         view.addJavascriptInterface(session, "AwaiSession");

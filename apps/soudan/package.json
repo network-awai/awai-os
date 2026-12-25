@@ -30,6 +30,7 @@
     "@osdk/maker": "0.95.0",
     "@tauri-apps/cli": "3.0.0-alpha.6",
     "esbuild": "0.25.12",
+    "jsdom": "26.1.0",
     "multiformats": "13.4.2",
     "tsx": "4.21.0"
   }

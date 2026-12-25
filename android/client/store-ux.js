@@ -208,6 +208,7 @@ export const LOCAL_APPS = new Set([
   'network.itonami.tawami', 'network.itonami.yudane', 'network.itonami.minori', 'network.itonami.torifune',
   'network.itonami.hiramekietz', 'network.itonami.umisachi', 'network.itonami.tomoshibi', 'network.itonami.tsumugi',
   'network.itonami.shirohan', 'network.itonami.paymentdrafts', 'network.itonami.securitiesdrafts',
+  'network.itonami.publicfunds',
 ]);
 
 const PRESENTATIONS_JA = {

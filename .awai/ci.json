@@ -1,6 +1,6 @@
 {
   "schema": "awai-repo-ci.v1",
-  "image": "awai-ci-node24:20261216",
+  "image": "awai-ci-android:20261224",
   "jobs": [
     {
       "id": "osdk-cicscd-toc",
@@ -10,7 +10,8 @@
         "npm ci --prefix packages/awai-ui --no-audit --no-fund",
         "pnpm --dir packages/awai-storybook install --frozen-lockfile",
         "pnpm --dir android/agent-home install --frozen-lockfile",
-        "npm ci --prefix otehon/shell --ignore-scripts --no-audit --no-fund"
+        "npm ci --prefix otehon/shell --ignore-scripts --no-audit --no-fund",
+        "pnpm --dir apps/soudan install --frozen-lockfile"
       ],
       "steps": [
         {
@@ -44,7 +45,7 @@
         {
           "id": "osdk-coverage",
           "parallel": true,
-          "run": "node --test osdk-coverage.test.mts run-guard.test.mts gates.test.mts host-ops.test.mts && node maturity.mts osdk-coverage --check osdk-coverage-baseline.json",
+          "run": "node --test osdk-coverage.test.mts run-guard.test.mts gates.test.mts draft-apks.test.mts host-ops.test.mts && node maturity.mts osdk-coverage --check osdk-coverage-baseline.json",
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {
@@ -76,6 +77,11 @@
           "id": "horei",
           "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci horei"
+        },
+        {
+          "id": "soudan",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci soudan"
         },
         {
           "id": "kiken-saito-device-preflight",
@@ -145,6 +151,35 @@
           "run": "node pipeline-ops.mts run-all --state /tmp/ci-pipeline-state.json --skip-remote --json > /tmp/run-all.json",
           "workdir": "android/desktop/pc-ab-device/osdk"
         }
+      ]
+    },
+    {
+      "id": "apk",
+      "tier": "main",
+      "paths": [
+        "apps/payment-drafts/",
+        "apps/securities-drafts/",
+        "packages/",
+        "scripts/ci/draft-apks.mts",
+        "android/desktop/pc-ab-device/osdk/gates.mts",
+        "android/desktop/pc-ab-device/osdk/ci-images/"
+      ],
+      "install": [
+        "npm ci --prefix apps/payment-drafts --no-audit --no-fund",
+        "npm --prefix apps/payment-drafts run build:android",
+        "npm ci --prefix apps/securities-drafts --no-audit --no-fund",
+        "npm --prefix apps/securities-drafts run build:android"
+      ],
+      "steps": [
+        {
+          "id": "draft-apks",
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci draft-apks",
+          "timeoutSec": 3600
+        }
+      ],
+      "artifacts": [
+        "release-apk/paymentdrafts-unsigned.apk",
+        "release-apk/securitiesdrafts-unsigned.apk"
       ]
     }
   ]

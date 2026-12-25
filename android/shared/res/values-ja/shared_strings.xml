@@ -37,6 +37,9 @@
     <string name="store_send_online_suffix">（取得時に配信先へ IP 等が伝わります）</string>
     <string name="store_confirm_torihiki_note">\nアプリ使用時: devnet ノードへ読み取り・署名した devnet 取引（送信ごとに確認）</string>
     <string name="store_confirm_install_body">配布元: %1$s\n版: %2$s\n取得先: %3$s\n外部への送信: なし%4$s%5$s\n\n署名と SHA-256 を確認した後、Android のインストール画面に進みます。\n\nSHA-256\n%6$s</string>
+    <string name="store_age_not_approved">このアプリの対象年齢は、まだ承認されていません。承認されるまで、追加も更新もできません。</string>
+    <string name="store_age_not_set">年齢層を確認できません。画面ロックを設定し、Awai Home のアカウント設定で年齢層を選んでから、もう一度お試しください。</string>
+    <string name="store_age_too_young">このアプリは、設定されている年齢層では使えません。</string>
     <string name="store_catalog_or_publisher_invalid">配布元またはカタログを確認できません。追加を停止しました。</string>
     <string name="store_wait_android_install">Android の追加確認をお待ちください。</string>
     <string name="store_file_verify_failed">ファイルの署名または整合性を確認できません。追加を停止しました。</string>

@@ -1920,6 +1920,7 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
       "android/desktop/pc-ab-device/patches/launcher3-home-priority-fallback.patch",
       "android/desktop/pc-ab-device/patches/launcher3-taskbar-single-app-without-recents.patch",
       "android/desktop/pc-ab-device/patches/settings-internet-skip-keyboard.patch",
+      "android/desktop/pc-ab-device/patches/settings-screen-reader-in-setup.patch",
       "android/desktop/pc-ab-device/patches/documentsui-overlayable-launcher-icons.patch",
       "android/desktop/pc-ab-device/patches/virt-common-awai-pc.patch",
       "android/desktop/pc-ab-device/patches/virt-common-awai-boot-name.patch",

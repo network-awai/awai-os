@@ -626,6 +626,17 @@ except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
 `;
 
 /**
+ * Repairs that live in the source of a system app. A release image starts from the tree of the one before, so an app that
+ * nobody rebuilt keeps its old code: RC 1796450148 still could not open an app from the taskbar, three weeks after the patch
+ * (AWAI-4687). Each patch writes a text into the app; staging looks for it and refuses a tree without it.
+ */
+const systemExtApp = (name: string) => ["SYSTEM/system_ext", "SYSTEM_EXT"].map((p) => `${p}/priv-app/${name}/${name}.apk`);
+export const SOURCE_REPAIRS = [
+  { id: "launcher3-taskbar-single-app-without-recents", marker: "awai-taskbar: opening without Recents", entries: systemExtApp("Launcher3QuickStep") },
+  { id: "lineage-sdk-no-trust-welcome", marker: "awai: no upstream Trust welcome", entries: systemExtApp("LineageSettingsProvider") },
+];
+
+/**
  * stage-target-files (as gad): the RC derivation (the stage1NN.py scripts of RC 129-140): unpack the previous RC's
  * unsigned target-files (pinned by SHA-256) into a new tree, replace existing APK entries with pinned APKs, and
  * optionally raise the build incremental in every build.prop. Adds no entry and signs nothing. IMAGES/ is left out:
@@ -759,6 +770,17 @@ try:
         if sha256_file(dst) != r["sha256"]:
             raise ValueError("copy digest mismatch: " + r["entry"])
         replaced.append({"entry": r["entry"], "before": before, "after": r["sha256"]})
+    repairs = []
+    for rep in a.get("sourceRepairs", []):
+        apk = next((p for p in (os.path.join(tree, e) for e in rep["entries"]) if os.path.isfile(p)), None)
+        present = False
+        if apk:
+            with zipfile.ZipFile(apk) as az:
+                present = any(rep["marker"].encode() in az.read(n) for n in az.namelist() if n.endswith(".dex"))
+        repairs.append({"id": rep["id"], "app": os.path.relpath(apk, tree) if apk else None, "present": present})
+    missing_repairs = [x["id"] for x in repairs if x["app"] and not x["present"]]
+    if missing_repairs and not a.get("acceptMissingRepairs"):
+        raise ValueError("built without a repair of this repository: " + ", ".join(missing_repairs) + " (build the app from patched source and give it in replacements, or set acceptMissingRepairs=yes)")
     added_apps = []
     fs_config_path = os.path.join(tree, "META/filesystem_config.txt")
     apkcerts_path = os.path.join(tree, "META/apkcerts.txt")
@@ -957,7 +979,7 @@ try:
                 os.lchown(p, gad.pw_uid, gad.pw_gid)
                 if not os.path.islink(p):
                     os.chmod(p, (os.lstat(p).st_mode & 0o7777) | 0o600)
-    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "symlinks": symlinks, "imagesPreserved": images_preserved, "imagesDropped": images_dropped, "replaced": replaced, "addedApps": added_apps, "etcInstalled": etc_installed, "overlayInstalled": overlay_installed, "frameworkReplaced": framework_replaced, "removedEntries": removed_entries, "incremental": incremental})
+    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "symlinks": symlinks, "sourceRepairs": repairs, "imagesPreserved": images_preserved, "imagesDropped": images_dropped, "replaced": replaced, "addedApps": added_apps, "etcInstalled": etc_installed, "overlayInstalled": overlay_installed, "frameworkReplaced": framework_replaced, "removedEntries": removed_entries, "incremental": incremental})
 except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
@@ -3871,6 +3893,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       frameworkFiles: { re: /^\[.{0,12000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/framework/services.jar","source":"/home/gad/...","sha256":"..."}]' },
       removeEntries: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON ["SYSTEM/system_ext/priv-app/AudioFX/AudioFX.apk", ...] (AudioFX allowlist only)' },
       incremental: { re: /^[0-9]{1,12}$/, doc: "new ro.build.version.incremental (larger than the previous)" },
+      acceptMissingRepairs: { re: /^(yes|no)$/, default: "no", doc: "yes: stage although a system app was built without a repair of SOURCE_REPAIRS; the receipt names it" },
     },
     impl: {
       kind: "hosted", step: STAGE_TARGET_FILES_STEP, user: "root", timeoutMs: 2 * 3600_000,
@@ -3878,6 +3901,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
         previousTargetFiles: p.previousTargetFiles, previousSha256: p.previousSha256,
         previousTree: p.previousTree, previousBootSha256: p.previousBootSha256,
         tree: p.tree, replacements: JSON.parse(p.replacements), addApps: JSON.parse(p.addApps), etcFiles: JSON.parse(p.etcFiles), overlayFiles: JSON.parse(p.overlayFiles), frameworkFiles: JSON.parse(p.frameworkFiles), removeEntries: JSON.parse(p.removeEntries), incremental: p.incremental,
+        sourceRepairs: SOURCE_REPAIRS, acceptMissingRepairs: p.acceptMissingRepairs === "yes",
       }),
     },
     replaces: ["stage1NN.py (per-RC scratch scripts on gad, RC 129-140)"],

@@ -50,7 +50,7 @@ import {
   type AdmissionResult,
   type PrRef,
 } from "./awai-pr-ci.mts";
-import { JOB_MEMORY_MIB, MIN_JOB_MEMORY_MIB, type CiRequest, type QueueGate } from "./awai-repo-ci-gad.mts";
+import { JOB_MEMORY_MIB, MIN_JOB_MEMORY_MIB, QUEUE_DIR, type CiRequest, type QueueGate, type Reserve } from "./awai-repo-ci-gad.mts";
 import { compareArgs, notNeededText, parseChanged, pathsErrors, splitByPaths } from "./awai-repo-ci-paths.mts";
 import { newerHead, parseUse, settledReceipt, useCommand, useTrap, type StepUse } from "./awai-repo-ci-settled.mts";
 import { fetchOnGad, gadSource, placesOf, sendCommit, unpackCommand } from "./awai-repo-ci-source.mts";
@@ -352,6 +352,8 @@ export function buildRepoCiReceipt(input: {
   artifacts?: RepoCiArtifact[];
   /** When the job was asked for and when it got its slot, on gad's clock. */
   queue?: { requestedAt: string; startedAt: string; waitMs: number; slot: number };
+  /** The most the run took: what the queue keeps for the next runs of this job comes from it (reserveOf). */
+  peak?: Reserve;
 }) {
   const plane = evaluateCiExecutionPlane({ executionPlane: GAD_HOST.executionPlane, phase: "ci", repo: input.repo });
   const passed = input.steps.filter((s) => s.passed).length;
@@ -377,6 +379,7 @@ export function buildRepoCiReceipt(input: {
     macosWorktreesCreated: 0,
     recordedAt: input.recordedAt,
     ...(input.queue ? { queue: input.queue } : {}),
+    ...(input.peak ? { peak: input.peak } : {}),
     ...(input.artifacts?.length ? { artifacts: input.artifacts } : {}),
   };
   return { ...base, receiptDigest: sha256(stableStringify(base)) };
@@ -403,6 +406,23 @@ export function phaseGroups<T extends { parallel?: boolean }>(phases: T[]): T[][
   }
   return groups;
 }
+
+/**
+ * The most memory a run took at once: its largest step, or of a group the PARALLEL_STEPS largest together. Null when a step
+ * was not measured, because a killed one may have taken the most.
+ */
+export function memoryPeakOf(steps: RepoCiStepResult[], parallel: ReadonlySet<string>): number | null {
+  if (!steps.length || steps.some((s) => !s.use)) return null;
+  return Math.max(...phaseGroups(steps.map((s) => ({ mib: s.use!.memoryPeakMiB, parallel: parallel.has(s.id) })))
+    .map((g) => g.map((x) => x.mib).sort((a, b) => b - a).slice(0, PARALLEL_STEPS).reduce((n, x) => n + x, 0)));
+}
+
+/** Prints the size of a run's folders now and the largest that its ticket noted, `awai-folder <MiB>` each. */
+export function folderPeakCommand(workDir: string, ticket: string): string {
+  return `du -scm ${q(workDir)} ${q(repoCiStoreDir(workDir))} 2>/dev/null | sed -n 's/^\\([0-9]*\\)[[:space:]]*total$/awai-folder \\1/p'; sed -n 's/.*"folderPeakMiB":\\([0-9]*\\).*/awai-folder \\1/p' ${q(ticket)} 2>/dev/null; true`;
+}
+
+export const parseFolderPeak = (text: string): number => Math.max(0, ...[...text.matchAll(/^awai-folder (\d+)$/gm)].map((m) => Number(m[1])));
 
 /**
  * The gad command that runs a group of phases, at most `width` at a time. All of them run to their end, so a failure does not
@@ -763,6 +783,7 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
     const artifacts: RepoCiArtifact[] = [];
     let error: string | undefined;
     let failedTail: string | null = null;
+    let peak: Reserve | undefined;
     let tmp: string | null = null;
     let sent: string | Error | null = null;
     try {
@@ -846,8 +867,11 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
           break;
         }
       }
-      const used = parseUse(gad(useCommand(`${workDir}/.awai-ci`), undefined, 30_000).stdout.toString("utf8"));
+      const measured = gad(`${useCommand(`${workDir}/.awai-ci`)}; ${folderPeakCommand(workDir, `${QUEUE_DIR}/tickets/${runId}.json`)}`, undefined, 60_000).stdout.toString("utf8");
+      const used = parseUse(measured);
       for (const s of steps) if (used.has(s.id)) s.use = used.get(s.id)!;
+      const memoryMiB = memoryPeakOf(steps, new Set(job.steps.filter((s) => s.parallel).map((s) => s.id))), folderMiB = parseFolderPeak(measured);
+      if (memoryMiB && folderMiB) peak = { memoryMiB, folderMiB };
       if (steps.length === totalSteps && steps.every((s) => s.passed)) {
         for (const file of job.artifacts ?? []) {
           const kept = gad(keepArtifactCommand(workDir, file), undefined, 120_000);
@@ -864,7 +888,7 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
     }
     const receipt = buildRepoCiReceipt({
       repo: target.ref.slug, sha: target.sha, jobId: job.id, prNumber: target.prNumber, admissionDigest: admission.digest,
-      steps, totalSteps, durationMs: Date.now() - started, recordedAt: new Date().toISOString(), error, artifacts,
+      steps, totalSteps, durationMs: Date.now() - started, recordedAt: new Date().toISOString(), error, artifacts, peak,
       queue: { requestedAt: new Date(lease.requestedAtMs).toISOString(), startedAt: new Date(lease.startedAtMs).toISOString(), waitMs: lease.startedAtMs - lease.requestedAtMs, slot: lease.slot },
     });
     const append = gad(`mkdir -p "$(dirname ${q(REPO_CI_LEDGER)})" && cat >> ${q(REPO_CI_LEDGER)} && grep -c ${q(receipt.receiptDigest)} ${q(REPO_CI_LEDGER)}`, Buffer.from(`${JSON.stringify(receipt)}\n`), 30_000);

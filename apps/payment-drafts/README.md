@@ -22,10 +22,10 @@ Only ADR 0042 level **L1** (syntax of the modeled subset) is checked. **L2** (us
 npm ci
 npm test
 npm run build                  # dist/: static files, each pinned in release.json
-npm run build:android          # arm64 APK; JDK21, SDK 37, NDK 27.0.12077973
+npm run build:android          # unsigned release APK for arm64 and x86_64; JDK21, SDK 37, NDK 27.0.12077973
 ```
 
-Debug APK for an emulator: `npx tauri android build --debug --apk --target aarch64`.
+Debug APK for an emulator: `npx tauri android build --debug --apk --target aarch64 --target x86_64`.
 
 ## Boundaries
 

@@ -1,0 +1,21 @@
+AWAI-168: the accessibility page of the setup lists the reader by package name, and ours is the open-source build.
+
+diff --git a/src/com/android/settings/accessibility/AccessibilitySettingsForSetupWizard.java b/src/com/android/settings/accessibility/AccessibilitySettingsForSetupWizard.java
+index 3758f6b..fa5f412 100644
+--- a/src/com/android/settings/accessibility/AccessibilitySettingsForSetupWizard.java
++++ b/src/com/android/settings/accessibility/AccessibilitySettingsForSetupWizard.java
+@@ -71,12 +71,12 @@ public class AccessibilitySettingsForSetupWizard extends DashboardFragment
+ 
+     // Package names and service names used to identify screen reader and SelectToSpeak services.
+     @VisibleForTesting
+-    static final String SCREEN_READER_PACKAGE_NAME = "com.google.android.marvin.talkback";
++    static final String SCREEN_READER_PACKAGE_NAME = "com.android.talkback";
+     @VisibleForTesting
+     static final String SCREEN_READER_SERVICE_NAME =
+             "com.google.android.marvin.talkback.TalkBackService";
+     @VisibleForTesting
+-    static final String SELECT_TO_SPEAK_PACKAGE_NAME = "com.google.android.marvin.talkback";
++    static final String SELECT_TO_SPEAK_PACKAGE_NAME = "com.android.talkback";
+     @VisibleForTesting
+     static final String SELECT_TO_SPEAK_SERVICE_NAME =
+             "com.google.android.accessibility.selecttospeak.SelectToSpeakService";
