@@ -2996,6 +2996,11 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
     def traffic(uid):
         m = re.search(r"^\s*%s\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*$" % uid, sh("dumpsys netstats", timeout=60).split("mAppUidStatsMap", 1)[-1], re.M)
         return [int(v) for v in m.groups()] if m else None
+    def only_refused(before, after):
+        # Connection attempts that were turned away at once: a 60 byte SYN each, a 40 byte reset each, no data.
+        # An app that sends Google's form service to a closed port on the device (awai-webview-privacy) leaves this trace.
+        rx, rx_n, tx, tx_n = (a - b for a, b in zip(after, before or [0, 0, 0, 0]))
+        return rx_n == tx_n > 0 and rx == 40 * rx_n and tx == 60 * tx_n
     PCAP = "/data/local/tmp/app-check.pcap"
     def names(tag, seen):
         # The host name from the TLS hello of each connection to an address this app had open. Other apps' names stay out.
@@ -3209,7 +3214,7 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
             sockets(uid, seen)
             after = traffic(uid); sh("pkill -INT tcpdump"); wait(1)
             r["network"] = {"uid": uid, "bytesBefore": before, "bytesAfter": after, "remotes": sorted(seen)[:20], "hosts": names(tag, seen)[:20] if "web" not in p else [], "guestOnline": checks["online"], "expected": p.get("network", "none")}
-            if "web" not in p and p.get("network", "none") == "none" and (seen or (after and after != before)):
+            if "web" not in p and p.get("network", "none") == "none" and (seen or (after and after != before and not only_refused(before, after))):
                 bad("unexpected-network")
                 with open(os.path.join(ev, tag + "-network.txt"), "w") as f:
                     f.write(sh("dumpsys dnsresolver", timeout=60)[-40000:] + sh("logcat -d -b main,system,events | grep -iE 'cr_|chromium|webview|dns|connect|%s'" % uid, timeout=120)[-40000:])

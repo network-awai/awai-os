@@ -1,6 +1,7 @@
-# Do the apps really work? 30 apps on a virtual Android device (AWAI-4687)
+# Do the apps really work? 31 apps on a virtual Android device (AWAI-4687)
 
-Date: 2026-12-24. Device: a throwaway Cuttlefish (Android 17, `aosp_cf_x86_64_only_phone`) on gad, deleted after each run.
+Date: 2026-12-24; rows of Yotei, Memo, Yoro, Chosei, Kensaku, Renrakusaki and Otegami: 2026-12-25 with their repaired builds.
+Device: a throwaway Cuttlefish (Android 17, `aosp_cf_x86_64_only_phone`) on gad, deleted after each run.
 How: the Action `cuttlefish-app-check` with `android/desktop/pc-ab-device/osdk/app-check-plan.json`. Raw results:
 [`results.json`](results.json).
 
@@ -12,8 +13,8 @@ as it showed the saved entry, and started again. "Data found" is checked only wh
 | `network.awai.store` | 18 | yes | yes | not checked | unexpected-network, content-autofill.googleapis.com |
 | `network.awai.drive` | 1000 | yes | yes | yes | unexpected-network, content-autofill.googleapis.com |
 | `network.awai.hozon` | 2000 | yes | yes | yes | unexpected-network, content-autofill.googleapis.com |
-| `network.itonami.yotei` | 3000 | yes | yes | not checked | save-not-shown |
-| `network.awai.yotei` | 3000 | yes | yes | not checked | save-not-shown |
+| `network.itonami.yotei` | 4000 | yes | yes | yes | none |
+| `network.awai.yotei` | 4000 | yes | yes | yes | none |
 | `network.awai.kagitaba` | 1000 | yes | no | not checked | main-screen-step-failed, not on screen: ~鍵を追加 |
 | `network.awai.burauza` | 1000 | yes | yes | not checked | none |
 | `network.awai.murakumo` | 1001 | yes | yes | not checked | none |
@@ -23,11 +24,11 @@ as it showed the saved entry, and started again. "Data found" is checked only wh
 | `network.itonami.torihiki` | 1 | yes | yes | yes | unexpected-network, content-autofill.googleapis.com |
 | `network.itonami.hiring` | 1001 | yes | yes | not checked | none |
 | `network.itonami.shirohan` | 1 | yes | yes | not checked | none |
-| `network.awai.kensaku` | 1000 | yes | yes | not checked | none |
-| `network.awai.memo` | 1000 | yes | yes | yes | none |
-| `network.awai.yoro` | 1000 | yes | yes | yes | none |
-| `network.awai.renrakusaki` | 1000 | yes | yes | not checked | save-not-shown |
-| `network.awai.chosei` | 1000 | yes | yes | yes | none |
+| `network.awai.kensaku` | 2000 | yes | yes | yes | none |
+| `network.awai.memo` | 2000 | yes | yes | yes | none |
+| `network.awai.yoro` | 2000 | yes | yes | yes | none |
+| `network.awai.renrakusaki` | 2000 | yes | yes | yes | none |
+| `network.awai.chosei` | 2000 | yes | yes | yes | none |
 | `network.awai.ongaku` | 1000 | yes | yes | yes | none |
 | `network.itonami.torihiki.bot` | 1000 | no | – | not checked | not-in-front-after-start, no-x86-64-code |
 | `network.itonami.deai` | 1000 | no | – | not checked | not-in-front-after-start, no-x86-64-code |
@@ -39,6 +40,7 @@ as it showed the saved entry, and started again. "Data found" is checked only wh
 | `network.itonami.isco2641` | 1000 | no | – | not checked | not-in-front-after-start, no-x86-64-code |
 | `network.itonami.mangaka` | 1000 | no | – | not checked | not-in-front-after-start, no-x86-64-code |
 | `network.itonami.ongakuka` | 1000 | no | – | not checked | not-in-front-after-start, no-x86-64-code |
+| `network.awai.otegami` | 2000 | yes | yes | yes | none |
 
 
 ## Who calls Google, and what does not stop it
@@ -66,9 +68,8 @@ the same form. The one that sends every host except its own to a closed local po
 ## What the problems mean
 
 - `save-not-shown`: the steps ran, but the app never showed the entry. This says nothing about lost data.
-  - Both published Yotei builds show an error at the first start and their save buttons are disabled. A build of
-    `app-yotei` main works, so a new release is needed.
-  - Renrakusaki stores nothing under the typed name: its dialog writes into the search field (AWAI-4687).
+  The Yotei builds of catalog r115 and an early Renrakusaki build had it; Yotei 0.4.0 (catalog r116) and the repaired
+  Renrakusaki do not.
 - `unexpected-network`: the app connected to the internet although its plan says it needs no connection for these steps.
   The only host seen is `content-autofill.googleapis.com`, the form service of the Android WebView.
 - `no-x86-64-code`: the APK has code only for 64-bit ARM, so it cannot run on this device. This says nothing about an
@@ -124,4 +125,6 @@ a finished run of the business; a visitor can only read them.
 ## Limits
 
 Not checked: physical devices, ARM code, sign-in, purchases, anything that needs a server, and long use. Memo, Yoro,
-Ongaku, Chosei, Renrakusaki and Kensaku are debug builds from their repositories; the others are the published APKs.
+Ongaku, Chosei, Renrakusaki, Kensaku and Otegami are builds from their repositories that the Store does not offer yet
+(installed Stores refuse a catalog with an app they do not know, network-awai/awai-os#1460); the others are the
+published APKs.
