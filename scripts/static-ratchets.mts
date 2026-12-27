@@ -194,7 +194,7 @@ function walkRepoFiles(root: string): string[] {
       if (entry.isSymbolicLink()) continue;
       const child = rel ? `${rel}/${entry.name}` : entry.name;
       if (entry.isDirectory()) {
-        if (SKIP_DIRS.has(entry.name) || child === "docs/evidence") continue;
+        if (SKIP_DIRS.has(entry.name) || entry.name.startsWith("dist-") || child === "docs/evidence") continue;
         visit(child);
       } else if (entry.isFile()) {
         try {
@@ -375,6 +375,7 @@ function scanSyncIoAndPolling(root: string, files: string[], cache: Map<string, 
   const samples: string[] = [];
   for (const rel of files) {
     if (!RUNTIME_EXT_RE.test(rel) || isTestFile(rel) || isSelfFile(rel)) continue;
+    if (/\.(?:gen|generated)\./.test(rel)) continue;
     if (!RUNTIME_ROOTS.some((r) => rel.startsWith(r))) continue;
     if (/(?:^|\/)scripts\//.test(rel) || rel.startsWith("android/desktop/pc-ab-device/osdk/")) continue;
     const lines = readText(root, rel, cache).split("\n");
@@ -400,7 +401,7 @@ function scanMaxFileLines(root: string, files: string[], cache: Map<string, stri
   const pinnedFiles: Record<string, number> = {};
   for (const rel of files) {
     if (!SOURCE_EXT_RE.test(rel) || isSelfFile(rel)) continue;
-    if (rel.includes("src-tauri/gen/") || /\.generated\./.test(rel)) continue;
+    if (rel.includes("src-tauri/gen/") || /\.(?:gen|generated)\./.test(rel)) continue;
     const text = readText(root, rel, cache);
     const lineCount = text.length === 0 ? 0 : text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
     if (lineCount > MAX_FILE_LINES) pinnedFiles[rel] = lineCount;

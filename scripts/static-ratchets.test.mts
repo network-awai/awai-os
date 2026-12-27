@@ -140,6 +140,17 @@ test("ratchet-max-file-lines pins files above 800 lines and drops pins monotonic
   assert.equal(shrunk.ratchets["ratchet-max-file-lines"].mode, "hard-deny");
 });
 
+test("generated dist-* dirs and *.gen.* files are skipped by sync-io and line-count ratchets", (t) => {
+  const bigPoll = `${Array.from({ length: MAX_FILE_LINES + 10 }, (_, i) => `const x${i} = ${i};`).join("\n")}\nsetInterval(() => {}, 1000);\n`;
+  const dir = makeTree(t, {
+    "apps/demo/dist-tauri/app.js": bigPoll,
+    "otehon/shell/src/vendor-runtime.gen.js": bigPoll,
+  });
+  const findings = runAllRatchets(dir);
+  assert.equal(findings["ratchet-sync-io-and-polling"].count, 0);
+  assert.equal(findings["ratchet-max-file-lines"].count, 0);
+});
+
 test("ratchet-unapproved-runtime-dep enforces allowlist and hard-denies hermes", (t) => {
   const dir = makeTree(t, {
     "apps/a/package.json": JSON.stringify({ dependencies: { zod: "3.0.0" } }),
