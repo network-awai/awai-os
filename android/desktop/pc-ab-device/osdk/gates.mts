@@ -95,6 +95,10 @@ export const GATES: Gate[] = [
     steps: [{ argv: node("--test", "packages/awai-webview-privacy/test/form-service-off.test.mts") }] },
   { id: "draft-apks", kind: "ci", runsOn: "awai-ci", ciStep: "draft-apks", description: "Release APKs of Payment Drafts and Securities Drafts for arm64 and x86_64 (unsigned)", programs: ["scripts/ci/draft-apks.mts", "apps/payment-drafts/package.json", "apps/securities-drafts/package.json"],
     steps: [{ argv: node("scripts/ci/draft-apks.mts") }] },
+  { id: "static-ratchets", kind: "ci", runsOn: "awai-ci", ciStep: "static-ratchets", description: "7 canonical static analysis ratchets and unit tests (AWAI-4732)", programs: ["scripts/static-ratchets.mts", "scripts/static-ratchets.test.mts", "contracts/ratchet-baseline.json"],
+    steps: [{ argv: node("scripts/static-ratchets.mts", "--check") }, { argv: node("--test", "scripts/static-ratchets.test.mts") }] },
+  { id: "golden-journeys-v1", kind: "ci", runsOn: "awai-ci", ciStep: "golden-journeys-v1", description: "Awai OS Golden Journey v1 OSDK contract checks and unit tests (AWAI-4732)", programs: ["tests/golden-journeys/awai-os-golden-journeys.mts", "tests/golden-journeys/awai-os-golden-journeys.test.mts"],
+    steps: [{ argv: node("tests/golden-journeys/awai-os-golden-journeys.mts", "--check") }, { argv: node("--test", "tests/golden-journeys/awai-os-golden-journeys.test.mts") }] },
 
   // ---------- gates migrated from .github/workflows (GitHub Actions is disabled for this repository) ----------
   { id: "agent-home", kind: "ci", runsOn: "awai-ci", migratedFrom: ".github/workflows/agent-home.yml", description: "Agent Home ontology drift, polyglot check, tests and build", programs: ["android/agent-home/package.json"],

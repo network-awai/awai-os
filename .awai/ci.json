@@ -147,6 +147,16 @@
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci awai-storybook-build"
         },
         {
+          "id": "static-ratchets",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci static-ratchets"
+        },
+        {
+          "id": "golden-journeys-v1",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci golden-journeys-v1"
+        },
+        {
           "id": "pipeline-run-all",
           "run": "node pipeline-ops.mts run-all --state /tmp/ci-pipeline-state.json --skip-remote --json > /tmp/run-all.json",
           "workdir": "android/desktop/pc-ab-device/osdk"
