@@ -26,6 +26,11 @@
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {
+          "id": "static-ratchets",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci static-ratchets"
+        },
+        {
           "id": "fleet-host-programs",
           "parallel": true,
           "run": "node --test app-ownership.test.mts app-ontologies.test.mts fleet-ops.test.mts vm-network-step.test.mts platform-state.test.mts disk-control.test.mts device-procedures.test.mts device-profile.test.mts esp-preserving-recovery.test.mts",
@@ -145,6 +150,11 @@
         {
           "id": "awai-storybook-build",
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci awai-storybook-build"
+        },
+        {
+          "id": "golden-journeys-v1",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci golden-journeys-v1"
         },
         {
           "id": "pipeline-run-all",

@@ -39,7 +39,9 @@
     "pipeline": "node pipeline-ops.mts",
     "pipeline:daily": "node pipeline-ops.mts daily-kaizen",
     "adr-state": "node adr-state.mts",
-    "recruitment": "node recruitment.mts"
+    "recruitment": "node recruitment.mts",
+    "ratchets": "node ../../../../scripts/static-ratchets.mts --check",
+    "golden-journeys": "node --test ../../../../tests/golden-journeys/awai-os-golden-journeys.test.mts"
   },
   "devDependencies": {
     "@osdk/client": "2.96.0",
