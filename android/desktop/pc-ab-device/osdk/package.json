@@ -44,8 +44,8 @@
     "golden-journeys": "node --test ../../../../tests/golden-journeys/awai-os-golden-journeys.test.mts"
   },
   "devDependencies": {
-    "@osdk/client": "2.96.0",
-    "@osdk/maker": "0.94.0",
+    "@osdk/client": "2.107.0",
+    "@osdk/maker": "0.103.0",
     "@types/node": "24.13.2"
   }
 }

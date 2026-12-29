@@ -53,7 +53,7 @@
             "buildId": {
               "apiName": "buildId",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "BuildId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -83,7 +83,7 @@
             "product": {
               "apiName": "product",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Product",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -113,7 +113,7 @@
             "buildType": {
               "apiName": "buildType",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "BuildType",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -245,7 +245,7 @@
             "unitId": {
               "apiName": "unitId",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "UnitId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -275,7 +275,7 @@
             "serial": {
               "apiName": "serial",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Serial",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -335,7 +335,7 @@
             "avbState": {
               "apiName": "avbState",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "AvbState",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -365,7 +365,7 @@
             "deviceState": {
               "apiName": "deviceState",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "DeviceState",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -395,7 +395,7 @@
             "slot": {
               "apiName": "slot",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Slot",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -425,7 +425,7 @@
             "homeActivity": {
               "apiName": "homeActivity",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "HomeActivity",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -455,7 +455,7 @@
             "setupComplete": {
               "apiName": "setupComplete",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "SetupComplete",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -485,7 +485,7 @@
             "deviceProvisioned": {
               "apiName": "deviceProvisioned",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "DeviceProvisioned",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -515,7 +515,7 @@
             "adbChannel": {
               "apiName": "adbChannel",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "AdbChannel",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -545,7 +545,7 @@
             "measuredAt": {
               "apiName": "measuredAt",
               "displayMetadata": {
-                "displayName": "FirstSeenAt",
+                "displayName": "MeasuredAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -571,7 +571,7 @@
             "source": {
               "apiName": "source",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Source",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -705,7 +705,7 @@
             "componentId": {
               "apiName": "componentId",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "ComponentId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -735,7 +735,7 @@
             "unitId": {
               "apiName": "unitId",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "UnitId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -765,7 +765,7 @@
             "packageName": {
               "apiName": "packageName",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "PackageName",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -795,7 +795,7 @@
             "role": {
               "apiName": "role",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Role",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -825,7 +825,7 @@
             "versionCode": {
               "apiName": "versionCode",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "VersionCode",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -855,7 +855,7 @@
             "codePath": {
               "apiName": "codePath",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "CodePath",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -885,7 +885,7 @@
             "sha256": {
               "apiName": "sha256",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Sha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -915,7 +915,7 @@
             "digestMatchesReceipt": {
               "apiName": "digestMatchesReceipt",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "DigestMatchesReceipt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -945,7 +945,7 @@
             "launchOk": {
               "apiName": "launchOk",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "LaunchOk",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -975,7 +975,7 @@
             "measuredAt": {
               "apiName": "measuredAt",
               "displayMetadata": {
-                "displayName": "FirstSeenAt",
+                "displayName": "MeasuredAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1097,7 +1097,7 @@
             "appId": {
               "apiName": "appId",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "AppId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1127,7 +1127,7 @@
             "repo": {
               "apiName": "repo",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Repo",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1157,7 +1157,7 @@
             "commit": {
               "apiName": "commit",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Commit",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1213,7 +1213,7 @@
             "signalsTotal": {
               "apiName": "signalsTotal",
               "displayMetadata": {
-                "displayName": "SignalsTrue",
+                "displayName": "SignalsTotal",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1239,7 +1239,7 @@
             "level": {
               "apiName": "level",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Level",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1269,7 +1269,7 @@
             "missing": {
               "apiName": "missing",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Missing",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1299,7 +1299,7 @@
             "probedAt": {
               "apiName": "probedAt",
               "displayMetadata": {
-                "displayName": "FirstSeenAt",
+                "displayName": "ProbedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1413,7 +1413,7 @@
             "botId": {
               "apiName": "botId",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "BotId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1443,7 +1443,7 @@
             "tier": {
               "apiName": "tier",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Tier",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1473,7 +1473,7 @@
             "inProgress": {
               "apiName": "inProgress",
               "displayMetadata": {
-                "displayName": "SignalsTrue",
+                "displayName": "InProgress",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1499,7 +1499,7 @@
             "waiting": {
               "apiName": "waiting",
               "displayMetadata": {
-                "displayName": "SignalsTrue",
+                "displayName": "Waiting",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1525,7 +1525,7 @@
             "needsYou": {
               "apiName": "needsYou",
               "displayMetadata": {
-                "displayName": "SignalsTrue",
+                "displayName": "NeedsYou",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1551,7 +1551,7 @@
             "planned": {
               "apiName": "planned",
               "displayMetadata": {
-                "displayName": "SignalsTrue",
+                "displayName": "Planned",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1577,7 +1577,7 @@
             "totalActive": {
               "apiName": "totalActive",
               "displayMetadata": {
-                "displayName": "SignalsTrue",
+                "displayName": "TotalActive",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1603,7 +1603,7 @@
             "probeOk": {
               "apiName": "probeOk",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "ProbeOk",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1633,7 +1633,7 @@
             "cycleId": {
               "apiName": "cycleId",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "CycleId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1663,7 +1663,7 @@
             "observedAt": {
               "apiName": "observedAt",
               "displayMetadata": {
-                "displayName": "FirstSeenAt",
+                "displayName": "ObservedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1785,7 +1785,7 @@
             "nodeId": {
               "apiName": "nodeId",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "NodeId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1815,7 +1815,7 @@
             "pool": {
               "apiName": "pool",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Pool",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1845,7 +1845,7 @@
             "ready": {
               "apiName": "ready",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Ready",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1875,7 +1875,7 @@
             "observedAt": {
               "apiName": "observedAt",
               "displayMetadata": {
-                "displayName": "FirstSeenAt",
+                "displayName": "ObservedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1901,7 +1901,7 @@
             "cycleId": {
               "apiName": "cycleId",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "CycleId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2007,7 +2007,7 @@
             "metricId": {
               "apiName": "metricId",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "MetricId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2037,7 +2037,7 @@
             "pool": {
               "apiName": "pool",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Pool",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2067,7 +2067,7 @@
             "name": {
               "apiName": "name",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Name",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2097,7 +2097,7 @@
             "value": {
               "apiName": "value",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Value",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2127,7 +2127,7 @@
             "observedAt": {
               "apiName": "observedAt",
               "displayMetadata": {
-                "displayName": "FirstSeenAt",
+                "displayName": "ObservedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2153,7 +2153,7 @@
             "cycleId": {
               "apiName": "cycleId",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "CycleId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2263,7 +2263,7 @@
             "assessmentId": {
               "apiName": "assessmentId",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "AssessmentId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2293,7 +2293,7 @@
             "subject": {
               "apiName": "subject",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Subject",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2323,7 +2323,7 @@
             "score": {
               "apiName": "score",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Score",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2353,7 +2353,7 @@
             "summary": {
               "apiName": "summary",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Summary",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2383,7 +2383,7 @@
             "basis": {
               "apiName": "basis",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Basis",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2413,7 +2413,7 @@
             "measuredAt": {
               "apiName": "measuredAt",
               "displayMetadata": {
-                "displayName": "FirstSeenAt",
+                "displayName": "MeasuredAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2519,7 +2519,7 @@
             "blockerId": {
               "apiName": "blockerId",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "BlockerId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2549,7 +2549,7 @@
             "issueKey": {
               "apiName": "issueKey",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "IssueKey",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2579,7 +2579,7 @@
             "metric": {
               "apiName": "metric",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Metric",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2609,7 +2609,7 @@
             "comparator": {
               "apiName": "comparator",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Comparator",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2665,7 +2665,7 @@
             "measured": {
               "apiName": "measured",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Measured",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2695,7 +2695,7 @@
             "cleared": {
               "apiName": "cleared",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Cleared",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2725,7 +2725,7 @@
             "measuredAt": {
               "apiName": "measuredAt",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "MeasuredAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2843,7 +2843,7 @@
             "edgeId": {
               "apiName": "edgeId",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "EdgeId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2873,7 +2873,7 @@
             "routeId": {
               "apiName": "routeId",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "RouteId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2903,7 +2903,7 @@
             "fromState": {
               "apiName": "fromState",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "FromState",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2933,7 +2933,7 @@
             "toState": {
               "apiName": "toState",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "ToState",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2963,7 +2963,7 @@
             "label": {
               "apiName": "label",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Label",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2993,7 +2993,7 @@
             "costHours": {
               "apiName": "costHours",
               "displayMetadata": {
-                "displayName": "Threshold",
+                "displayName": "CostHours",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3045,7 +3045,7 @@
             "state": {
               "apiName": "state",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "State",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3075,7 +3075,7 @@
             "onPlan": {
               "apiName": "onPlan",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "OnPlan",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3197,7 +3197,7 @@
             "coverageId": {
               "apiName": "coverageId",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "CoverageId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3227,7 +3227,7 @@
             "area": {
               "apiName": "area",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Area",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3257,7 +3257,7 @@
             "covered": {
               "apiName": "covered",
               "displayMetadata": {
-                "displayName": "SignalsTrue",
+                "displayName": "Covered",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3283,7 +3283,7 @@
             "denominator": {
               "apiName": "denominator",
               "displayMetadata": {
-                "displayName": "SignalsTrue",
+                "displayName": "Denominator",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3309,7 +3309,7 @@
             "ratio": {
               "apiName": "ratio",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Ratio",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3339,7 +3339,7 @@
             "target": {
               "apiName": "target",
               "displayMetadata": {
-                "displayName": "Threshold",
+                "displayName": "Target",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3365,7 +3365,7 @@
             "basis": {
               "apiName": "basis",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Basis",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3395,7 +3395,7 @@
             "commit": {
               "apiName": "commit",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Commit",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3425,7 +3425,7 @@
             "measuredAt": {
               "apiName": "measuredAt",
               "displayMetadata": {
-                "displayName": "FirstSeenAt",
+                "displayName": "MeasuredAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3543,7 +3543,7 @@
             "itemId": {
               "apiName": "itemId",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "ItemId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3573,7 +3573,7 @@
             "area": {
               "apiName": "area",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Area",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3603,7 +3603,7 @@
             "kind": {
               "apiName": "kind",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Kind",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3633,7 +3633,7 @@
             "path": {
               "apiName": "path",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Path",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3663,7 +3663,7 @@
             "line": {
               "apiName": "line",
               "displayMetadata": {
-                "displayName": "SignalsTrue",
+                "displayName": "Line",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3689,7 +3689,7 @@
             "text": {
               "apiName": "text",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Text",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3719,7 +3719,7 @@
             "covered": {
               "apiName": "covered",
               "displayMetadata": {
-                "displayName": "NeedsOwner",
+                "displayName": "Covered",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3745,7 +3745,7 @@
             "reason": {
               "apiName": "reason",
               "displayMetadata": {
-                "displayName": "ReleaseId",
+                "displayName": "Reason",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3775,7 +3775,7 @@
             "measuredAt": {
               "apiName": "measuredAt",
               "displayMetadata": {
-                "displayName": "FirstSeenAt",
+                "displayName": "MeasuredAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4457,7 +4457,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "UnitId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4469,7 +4469,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "Serial",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4493,7 +4493,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "AvbState",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4505,7 +4505,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "DeviceState",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4517,7 +4517,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "Slot",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4529,7 +4529,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "HomeActivity",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4541,7 +4541,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "SetupComplete",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4553,7 +4553,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "DeviceProvisioned",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4565,7 +4565,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "AdbChannel",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4577,7 +4577,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "FirstSeenAt",
+                  "displayName": "MeasuredAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4589,7 +4589,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "Source",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5017,7 +5017,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "ComponentId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5029,7 +5029,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "UnitId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5041,7 +5041,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "PackageName",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5053,7 +5053,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "Role",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5065,7 +5065,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "VersionCode",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5077,7 +5077,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "CodePath",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5089,7 +5089,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "Sha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5101,7 +5101,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "DigestMatchesReceipt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5113,7 +5113,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "LaunchOk",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5125,7 +5125,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "FirstSeenAt",
+                  "displayName": "MeasuredAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5421,7 +5421,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "AssessmentId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5433,7 +5433,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "Subject",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5445,7 +5445,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "Score",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5457,7 +5457,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "Summary",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5469,7 +5469,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "Basis",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5481,7 +5481,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "FirstSeenAt",
+                  "displayName": "MeasuredAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5876,7 +5876,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "CoverageId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5888,7 +5888,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "Area",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5900,7 +5900,7 @@
                   "long": {}
                 },
                 "displayMetadata": {
-                  "displayName": "SignalsTrue",
+                  "displayName": "Covered",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5912,7 +5912,7 @@
                   "long": {}
                 },
                 "displayMetadata": {
-                  "displayName": "SignalsTrue",
+                  "displayName": "Denominator",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5924,7 +5924,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "Ratio",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5936,7 +5936,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "Threshold",
+                  "displayName": "Target",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5948,7 +5948,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "Basis",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5960,7 +5960,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "ReleaseId",
+                  "displayName": "Commit",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5972,7 +5972,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "FirstSeenAt",
+                  "displayName": "MeasuredAt",
                   "description": "",
                   "typeClasses": []
                 }

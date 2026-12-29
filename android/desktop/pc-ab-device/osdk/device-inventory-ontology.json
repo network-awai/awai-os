@@ -53,7 +53,7 @@
             "kind": {
               "apiName": "kind",
               "displayMetadata": {
-                "displayName": "DeviceId",
+                "displayName": "Kind",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -83,7 +83,7 @@
             "model": {
               "apiName": "model",
               "displayMetadata": {
-                "displayName": "DeviceId",
+                "displayName": "Model",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -113,7 +113,7 @@
             "serialSha256": {
               "apiName": "serialSha256",
               "displayMetadata": {
-                "displayName": "DeviceId",
+                "displayName": "SerialSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -143,7 +143,7 @@
             "abi": {
               "apiName": "abi",
               "displayMetadata": {
-                "displayName": "DeviceId",
+                "displayName": "Abi",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -173,7 +173,7 @@
             "os": {
               "apiName": "os",
               "displayMetadata": {
-                "displayName": "DeviceId",
+                "displayName": "Os",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -203,7 +203,7 @@
             "build": {
               "apiName": "build",
               "displayMetadata": {
-                "displayName": "DeviceId",
+                "displayName": "Build",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -233,7 +233,7 @@
             "imageSha256": {
               "apiName": "imageSha256",
               "displayMetadata": {
-                "displayName": "DeviceId",
+                "displayName": "ImageSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -289,7 +289,7 @@
             "route": {
               "apiName": "route",
               "displayMetadata": {
-                "displayName": "DeviceId",
+                "displayName": "Route",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -319,7 +319,7 @@
             "address": {
               "apiName": "address",
               "displayMetadata": {
-                "displayName": "DeviceId",
+                "displayName": "Address",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -375,7 +375,7 @@
             "acceptance": {
               "apiName": "acceptance",
               "displayMetadata": {
-                "displayName": "DeviceId",
+                "displayName": "Acceptance",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -405,7 +405,7 @@
             "issueKey": {
               "apiName": "issueKey",
               "displayMetadata": {
-                "displayName": "DeviceId",
+                "displayName": "IssueKey",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -435,7 +435,7 @@
             "note": {
               "apiName": "note",
               "displayMetadata": {
-                "displayName": "DeviceId",
+                "displayName": "Note",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1210,7 +1210,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "DeviceId",
+                  "displayName": "Kind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -1222,7 +1222,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "DeviceId",
+                  "displayName": "Model",
                   "description": "",
                   "typeClasses": []
                 }
@@ -1234,7 +1234,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "DeviceId",
+                  "displayName": "SerialSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -1246,7 +1246,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "DeviceId",
+                  "displayName": "Abi",
                   "description": "",
                   "typeClasses": []
                 }
@@ -1258,7 +1258,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "DeviceId",
+                  "displayName": "Os",
                   "description": "",
                   "typeClasses": []
                 }
@@ -1270,7 +1270,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "DeviceId",
+                  "displayName": "Build",
                   "description": "",
                   "typeClasses": []
                 }
@@ -1282,7 +1282,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "DeviceId",
+                  "displayName": "ImageSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -1306,7 +1306,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "DeviceId",
+                  "displayName": "Route",
                   "description": "",
                   "typeClasses": []
                 }
@@ -1318,7 +1318,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "DeviceId",
+                  "displayName": "Address",
                   "description": "",
                   "typeClasses": []
                 }
@@ -1342,7 +1342,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "DeviceId",
+                  "displayName": "Acceptance",
                   "description": "",
                   "typeClasses": []
                 }
@@ -1354,7 +1354,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "DeviceId",
+                  "displayName": "IssueKey",
                   "description": "",
                   "typeClasses": []
                 }
@@ -1366,7 +1366,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "DeviceId",
+                  "displayName": "Note",
                   "description": "",
                   "typeClasses": []
                 }

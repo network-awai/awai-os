@@ -53,7 +53,7 @@
             "fleetId": {
               "apiName": "fleetId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "FleetId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -83,7 +83,7 @@
             "wiredMac": {
               "apiName": "wiredMac",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "WiredMac",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -113,7 +113,7 @@
             "smbiosUuid": {
               "apiName": "smbiosUuid",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "SmbiosUuid",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -143,7 +143,7 @@
             "diskEui": {
               "apiName": "diskEui",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "DiskEui",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -173,7 +173,7 @@
             "diskModel": {
               "apiName": "diskModel",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "DiskModel",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -203,7 +203,7 @@
             "lanAddress": {
               "apiName": "lanAddress",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "LanAddress",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -233,7 +233,7 @@
             "pxeAddress": {
               "apiName": "pxeAddress",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "PxeAddress",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -263,7 +263,7 @@
             "secureBootKeys": {
               "apiName": "secureBootKeys",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "SecureBootKeys",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -293,7 +293,7 @@
             "pxeState": {
               "apiName": "pxeState",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "PxeState",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -323,7 +323,7 @@
             "installedImageId": {
               "apiName": "installedImageId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "InstalledImageId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -353,7 +353,7 @@
             "bootOrder": {
               "apiName": "bootOrder",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "BootOrder",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -383,7 +383,7 @@
             "notes": {
               "apiName": "notes",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "Notes",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -439,7 +439,7 @@
             "networkState": {
               "apiName": "networkState",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "NetworkState",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -469,7 +469,7 @@
             "adbEndpoint": {
               "apiName": "adbEndpoint",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "AdbEndpoint",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -499,7 +499,7 @@
             "networkCheckedAt": {
               "apiName": "networkCheckedAt",
               "displayMetadata": {
-                "displayName": "UpdatedAt",
+                "displayName": "NetworkCheckedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -525,7 +525,7 @@
             "escalation": {
               "apiName": "escalation",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "Escalation",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -555,7 +555,7 @@
             "escalatedAt": {
               "apiName": "escalatedAt",
               "displayMetadata": {
-                "displayName": "UpdatedAt",
+                "displayName": "EscalatedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -713,7 +713,7 @@
             "artifactId": {
               "apiName": "artifactId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "ArtifactId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -743,7 +743,7 @@
             "displayName": {
               "apiName": "displayName",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "DisplayName",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -773,7 +773,7 @@
             "kind": {
               "apiName": "kind",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "Kind",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -803,7 +803,7 @@
             "unsignedSha256": {
               "apiName": "unsignedSha256",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "UnsignedSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -859,7 +859,7 @@
             "signedSha256": {
               "apiName": "signedSha256",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "SignedSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -889,7 +889,7 @@
             "signerKey": {
               "apiName": "signerKey",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "SignerKey",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -919,7 +919,7 @@
             "approvalRef": {
               "apiName": "approvalRef",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "ApprovalRef",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -949,7 +949,7 @@
             "signedAt": {
               "apiName": "signedAt",
               "displayMetadata": {
-                "displayName": "UpdatedAt",
+                "displayName": "SignedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -975,7 +975,7 @@
             "sourceRef": {
               "apiName": "sourceRef",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "SourceRef",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1005,7 +1005,7 @@
             "buildRunId": {
               "apiName": "buildRunId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "BuildRunId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1035,7 +1035,7 @@
             "issueKey": {
               "apiName": "issueKey",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "IssueKey",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1065,7 +1065,7 @@
             "notes": {
               "apiName": "notes",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "Notes",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1203,7 +1203,7 @@
             "imageId": {
               "apiName": "imageId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "ImageId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1233,7 +1233,7 @@
             "release": {
               "apiName": "release",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "Release",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1263,7 +1263,7 @@
             "rawSha256": {
               "apiName": "rawSha256",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "RawSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1293,7 +1293,7 @@
             "rawBytes": {
               "apiName": "rawBytes",
               "displayMetadata": {
-                "displayName": "UnsignedBytes",
+                "displayName": "RawBytes",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1319,7 +1319,7 @@
             "zstSha256": {
               "apiName": "zstSha256",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "ZstSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1349,7 +1349,7 @@
             "zstBytes": {
               "apiName": "zstBytes",
               "displayMetadata": {
-                "displayName": "UnsignedBytes",
+                "displayName": "ZstBytes",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1375,7 +1375,7 @@
             "gblArtifactId": {
               "apiName": "gblArtifactId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "GblArtifactId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1405,7 +1405,7 @@
             "composedAt": {
               "apiName": "composedAt",
               "displayMetadata": {
-                "displayName": "UpdatedAt",
+                "displayName": "ComposedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1431,7 +1431,7 @@
             "sourceRef": {
               "apiName": "sourceRef",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "SourceRef",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1461,7 +1461,7 @@
             "issueKey": {
               "apiName": "issueKey",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "IssueKey",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1587,7 +1587,7 @@
             "operationId": {
               "apiName": "operationId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "OperationId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1617,7 +1617,7 @@
             "kind": {
               "apiName": "kind",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "Kind",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1677,7 +1677,7 @@
             "artifactId": {
               "apiName": "artifactId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "ArtifactId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1707,7 +1707,7 @@
             "imageId": {
               "apiName": "imageId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "ImageId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1737,7 +1737,7 @@
             "parametersJson": {
               "apiName": "parametersJson",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "ParametersJson",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1767,7 +1767,7 @@
             "state": {
               "apiName": "state",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "State",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1797,7 +1797,7 @@
             "approvalRef": {
               "apiName": "approvalRef",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "ApprovalRef",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1827,7 +1827,7 @@
             "requestedBy": {
               "apiName": "requestedBy",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "RequestedBy",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1857,7 +1857,7 @@
             "createdAt": {
               "apiName": "createdAt",
               "displayMetadata": {
-                "displayName": "UpdatedAt",
+                "displayName": "CreatedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1935,7 +1935,7 @@
             "resultSummary": {
               "apiName": "resultSummary",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "ResultSummary",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1965,7 +1965,7 @@
             "evidenceSha256": {
               "apiName": "evidenceSha256",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "EvidenceSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1995,7 +1995,7 @@
             "issueKey": {
               "apiName": "issueKey",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "IssueKey",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2140,7 +2140,7 @@
             "transitionId": {
               "apiName": "transitionId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "TransitionId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2170,7 +2170,7 @@
             "operationId": {
               "apiName": "operationId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "OperationId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2200,7 +2200,7 @@
             "seq": {
               "apiName": "seq",
               "displayMetadata": {
-                "displayName": "LastTransitionSeq",
+                "displayName": "Seq",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2226,7 +2226,7 @@
             "fromState": {
               "apiName": "fromState",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "FromState",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2256,7 +2256,7 @@
             "toState": {
               "apiName": "toState",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "ToState",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2286,7 +2286,7 @@
             "at": {
               "apiName": "at",
               "displayMetadata": {
-                "displayName": "UpdatedAt",
+                "displayName": "At",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2312,7 +2312,7 @@
             "actor": {
               "apiName": "actor",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "Actor",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2342,7 +2342,7 @@
             "approvalRef": {
               "apiName": "approvalRef",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "ApprovalRef",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2372,7 +2372,7 @@
             "gateAdmissionId": {
               "apiName": "gateAdmissionId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "GateAdmissionId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2402,7 +2402,7 @@
             "gateReceiptId": {
               "apiName": "gateReceiptId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "GateReceiptId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2432,7 +2432,7 @@
             "resultSummary": {
               "apiName": "resultSummary",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "ResultSummary",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2462,7 +2462,7 @@
             "evidenceSha256": {
               "apiName": "evidenceSha256",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "EvidenceSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2596,7 +2596,7 @@
             "stepId": {
               "apiName": "stepId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "StepId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2656,7 +2656,7 @@
             "step": {
               "apiName": "step",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "Step",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2686,7 +2686,7 @@
             "sender": {
               "apiName": "sender",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "Sender",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2716,7 +2716,7 @@
             "at": {
               "apiName": "at",
               "displayMetadata": {
-                "displayName": "UpdatedAt",
+                "displayName": "At",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2742,7 +2742,7 @@
             "operationId": {
               "apiName": "operationId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "OperationId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2852,7 +2852,7 @@
             "observationId": {
               "apiName": "observationId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "ObservationId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2882,7 +2882,7 @@
             "summary": {
               "apiName": "summary",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "Summary",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2912,7 +2912,7 @@
             "subject": {
               "apiName": "subject",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "Subject",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2972,7 +2972,7 @@
             "vmRun": {
               "apiName": "vmRun",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "VmRun",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3002,7 +3002,7 @@
             "bootIndex": {
               "apiName": "bootIndex",
               "displayMetadata": {
-                "displayName": "LastTransitionSeq",
+                "displayName": "BootIndex",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3028,7 +3028,7 @@
             "bootPath": {
               "apiName": "bootPath",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "BootPath",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3058,7 +3058,7 @@
             "gblArtifactId": {
               "apiName": "gblArtifactId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "GblArtifactId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3088,7 +3088,7 @@
             "imageId": {
               "apiName": "imageId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "ImageId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3144,7 +3144,7 @@
             "providersRegistered": {
               "apiName": "providersRegistered",
               "displayMetadata": {
-                "displayName": "TpmCommissioned",
+                "displayName": "ProvidersRegistered",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3170,7 +3170,7 @@
             "refusal": {
               "apiName": "refusal",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "Refusal",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3200,7 +3200,7 @@
             "avbColor": {
               "apiName": "avbColor",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "AvbColor",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3230,7 +3230,7 @@
             "kernelHandoff": {
               "apiName": "kernelHandoff",
               "displayMetadata": {
-                "displayName": "TpmCommissioned",
+                "displayName": "KernelHandoff",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3256,7 +3256,7 @@
             "returnedToFirmware": {
               "apiName": "returnedToFirmware",
               "displayMetadata": {
-                "displayName": "TpmCommissioned",
+                "displayName": "ReturnedToFirmware",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3282,7 +3282,7 @@
             "gblStarts": {
               "apiName": "gblStarts",
               "displayMetadata": {
-                "displayName": "LastTransitionSeq",
+                "displayName": "GblStarts",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3308,7 +3308,7 @@
             "bootCompleted": {
               "apiName": "bootCompleted",
               "displayMetadata": {
-                "displayName": "TpmCommissioned",
+                "displayName": "BootCompleted",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3334,7 +3334,7 @@
             "bootSeconds": {
               "apiName": "bootSeconds",
               "displayMetadata": {
-                "displayName": "LastTransitionSeq",
+                "displayName": "BootSeconds",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3360,7 +3360,7 @@
             "bootFailure": {
               "apiName": "bootFailure",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "BootFailure",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3390,7 +3390,7 @@
             "targetFilesSha256": {
               "apiName": "targetFilesSha256",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "TargetFilesSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3420,7 +3420,7 @@
             "pcr4Sha256": {
               "apiName": "pcr4Sha256",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "Pcr4Sha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3450,7 +3450,7 @@
             "pcr7Sha256": {
               "apiName": "pcr7Sha256",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "Pcr7Sha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3480,7 +3480,7 @@
             "pcr13Sha256": {
               "apiName": "pcr13Sha256",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "Pcr13Sha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3510,7 +3510,7 @@
             "source": {
               "apiName": "source",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "Source",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3540,7 +3540,7 @@
             "evidenceRef": {
               "apiName": "evidenceRef",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "EvidenceRef",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3570,7 +3570,7 @@
             "evidenceSha256": {
               "apiName": "evidenceSha256",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "EvidenceSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3600,7 +3600,7 @@
             "observedAt": {
               "apiName": "observedAt",
               "displayMetadata": {
-                "displayName": "UpdatedAt",
+                "displayName": "ObservedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3626,7 +3626,7 @@
             "operationId": {
               "apiName": "operationId",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "OperationId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3656,7 +3656,7 @@
             "issueKey": {
               "apiName": "issueKey",
               "displayMetadata": {
-                "displayName": "UnitId",
+                "displayName": "IssueKey",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4989,7 +4989,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "FleetId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5001,7 +5001,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "WiredMac",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5013,7 +5013,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "SmbiosUuid",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5025,7 +5025,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "DiskEui",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5037,7 +5037,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "DiskModel",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5049,7 +5049,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "LanAddress",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5061,7 +5061,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "PxeAddress",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5073,7 +5073,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "SecureBootKeys",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5085,7 +5085,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "PxeState",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5097,7 +5097,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "InstalledImageId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5109,7 +5109,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "BootOrder",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5121,7 +5121,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Notes",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5145,7 +5145,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "NetworkState",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5157,7 +5157,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "AdbEndpoint",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5169,7 +5169,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "NetworkCheckedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5181,7 +5181,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Escalation",
                   "description": "",
                   "typeClasses": []
                 }
@@ -5193,7 +5193,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "EscalatedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6054,7 +6054,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "FleetId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6066,7 +6066,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "WiredMac",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6078,7 +6078,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "SmbiosUuid",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6090,7 +6090,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "DiskEui",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6102,7 +6102,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "DiskModel",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6114,7 +6114,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "LanAddress",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6126,7 +6126,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "PxeAddress",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6138,7 +6138,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "SecureBootKeys",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6150,7 +6150,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "PxeState",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6162,7 +6162,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "InstalledImageId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6174,7 +6174,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "BootOrder",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6186,7 +6186,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Notes",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6210,7 +6210,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "NetworkState",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6222,7 +6222,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "AdbEndpoint",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6234,7 +6234,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "NetworkCheckedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6246,7 +6246,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Escalation",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6258,7 +6258,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "EscalatedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6785,7 +6785,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "ArtifactId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6797,7 +6797,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "DisplayName",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6809,7 +6809,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Kind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6821,7 +6821,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "UnsignedSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6845,7 +6845,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "SignedSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6857,7 +6857,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "SignerKey",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6869,7 +6869,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "ApprovalRef",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6881,7 +6881,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "SignedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6893,7 +6893,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "SourceRef",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6905,7 +6905,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "BuildRunId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6917,7 +6917,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "IssueKey",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6929,7 +6929,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Notes",
                   "description": "",
                   "typeClasses": []
                 }
@@ -7617,7 +7617,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "DisplayName",
                   "description": "",
                   "typeClasses": []
                 }
@@ -7629,7 +7629,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Kind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -7641,7 +7641,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "UnsignedSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -7665,7 +7665,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "SignedSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -7677,7 +7677,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "SignerKey",
                   "description": "",
                   "typeClasses": []
                 }
@@ -7689,7 +7689,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "ApprovalRef",
                   "description": "",
                   "typeClasses": []
                 }
@@ -7701,7 +7701,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "SignedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -7713,7 +7713,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "SourceRef",
                   "description": "",
                   "typeClasses": []
                 }
@@ -7725,7 +7725,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "BuildRunId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -7737,7 +7737,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "IssueKey",
                   "description": "",
                   "typeClasses": []
                 }
@@ -7749,7 +7749,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Notes",
                   "description": "",
                   "typeClasses": []
                 }
@@ -8177,7 +8177,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "ImageId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -8189,7 +8189,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Release",
                   "description": "",
                   "typeClasses": []
                 }
@@ -8201,7 +8201,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "RawSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -8213,7 +8213,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnsignedBytes",
+                  "displayName": "RawBytes",
                   "description": "",
                   "typeClasses": []
                 }
@@ -8225,7 +8225,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "ZstSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -8237,7 +8237,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnsignedBytes",
+                  "displayName": "ZstBytes",
                   "description": "",
                   "typeClasses": []
                 }
@@ -8249,7 +8249,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "GblArtifactId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -8261,7 +8261,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "ComposedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -8273,7 +8273,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "SourceRef",
                   "description": "",
                   "typeClasses": []
                 }
@@ -8285,7 +8285,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "IssueKey",
                   "description": "",
                   "typeClasses": []
                 }
@@ -8944,7 +8944,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "OperationId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -8956,7 +8956,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Kind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -8980,7 +8980,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "ArtifactId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -8992,7 +8992,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "ImageId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -9004,7 +9004,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "ParametersJson",
                   "description": "",
                   "typeClasses": []
                 }
@@ -9016,7 +9016,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "State",
                   "description": "",
                   "typeClasses": []
                 }
@@ -9028,7 +9028,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "ApprovalRef",
                   "description": "",
                   "typeClasses": []
                 }
@@ -9040,7 +9040,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "RequestedBy",
                   "description": "",
                   "typeClasses": []
                 }
@@ -9052,7 +9052,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "CreatedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -9088,7 +9088,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "ResultSummary",
                   "description": "",
                   "typeClasses": []
                 }
@@ -9100,7 +9100,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "EvidenceSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -9112,7 +9112,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "IssueKey",
                   "description": "",
                   "typeClasses": []
                 }
@@ -9997,7 +9997,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "TransitionId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -10009,7 +10009,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "OperationId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -10021,7 +10021,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "LastTransitionSeq",
+                  "displayName": "Seq",
                   "description": "",
                   "typeClasses": []
                 }
@@ -10033,7 +10033,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "FromState",
                   "description": "",
                   "typeClasses": []
                 }
@@ -10045,7 +10045,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "ToState",
                   "description": "",
                   "typeClasses": []
                 }
@@ -10057,7 +10057,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "At",
                   "description": "",
                   "typeClasses": []
                 }
@@ -10069,7 +10069,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Actor",
                   "description": "",
                   "typeClasses": []
                 }
@@ -10081,7 +10081,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "ApprovalRef",
                   "description": "",
                   "typeClasses": []
                 }
@@ -10093,7 +10093,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "GateAdmissionId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -10105,7 +10105,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "GateReceiptId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -10117,7 +10117,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "ResultSummary",
                   "description": "",
                   "typeClasses": []
                 }
@@ -10129,7 +10129,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "EvidenceSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -10440,7 +10440,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "StepId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -10464,7 +10464,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Step",
                   "description": "",
                   "typeClasses": []
                 }
@@ -10476,7 +10476,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Sender",
                   "description": "",
                   "typeClasses": []
                 }
@@ -10488,7 +10488,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "At",
                   "description": "",
                   "typeClasses": []
                 }
@@ -10500,7 +10500,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "OperationId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11573,7 +11573,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "ObservationId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11585,7 +11585,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Summary",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11597,7 +11597,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Subject",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11621,7 +11621,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "VmRun",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11633,7 +11633,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "LastTransitionSeq",
+                  "displayName": "BootIndex",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11645,7 +11645,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "BootPath",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11657,7 +11657,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "GblArtifactId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11669,7 +11669,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "ImageId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11693,7 +11693,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TpmCommissioned",
+                  "displayName": "ProvidersRegistered",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11705,7 +11705,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Refusal",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11717,7 +11717,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "AvbColor",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11729,7 +11729,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TpmCommissioned",
+                  "displayName": "KernelHandoff",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11741,7 +11741,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TpmCommissioned",
+                  "displayName": "ReturnedToFirmware",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11753,7 +11753,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "LastTransitionSeq",
+                  "displayName": "GblStarts",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11765,7 +11765,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TpmCommissioned",
+                  "displayName": "BootCompleted",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11777,7 +11777,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "LastTransitionSeq",
+                  "displayName": "BootSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11789,7 +11789,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "BootFailure",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11801,7 +11801,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "TargetFilesSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11813,7 +11813,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Pcr4Sha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11825,7 +11825,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Pcr7Sha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11837,7 +11837,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Pcr13Sha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11849,7 +11849,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "Source",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11861,7 +11861,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "EvidenceRef",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11873,7 +11873,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "EvidenceSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11885,7 +11885,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UpdatedAt",
+                  "displayName": "ObservedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11897,7 +11897,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "OperationId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11909,7 +11909,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "UnitId",
+                  "displayName": "IssueKey",
                   "description": "",
                   "typeClasses": []
                 }

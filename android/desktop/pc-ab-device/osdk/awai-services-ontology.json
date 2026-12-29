@@ -53,7 +53,7 @@
             "issueKey": {
               "apiName": "issueKey",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "IssueKey",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -109,7 +109,7 @@
             "ble": {
               "apiName": "ble",
               "displayMetadata": {
-                "displayName": "Lan",
+                "displayName": "Ble",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -135,7 +135,7 @@
             "wifiDirect": {
               "apiName": "wifiDirect",
               "displayMetadata": {
-                "displayName": "Lan",
+                "displayName": "WifiDirect",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -161,7 +161,7 @@
             "wifiAware": {
               "apiName": "wifiAware",
               "displayMetadata": {
-                "displayName": "Lan",
+                "displayName": "WifiAware",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -187,7 +187,7 @@
             "screen": {
               "apiName": "screen",
               "displayMetadata": {
-                "displayName": "Lan",
+                "displayName": "Screen",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -213,7 +213,7 @@
             "mic": {
               "apiName": "mic",
               "displayMetadata": {
-                "displayName": "Lan",
+                "displayName": "Mic",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -239,7 +239,7 @@
             "speaker": {
               "apiName": "speaker",
               "displayMetadata": {
-                "displayName": "Lan",
+                "displayName": "Speaker",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -265,7 +265,7 @@
             "source": {
               "apiName": "source",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "Source",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -421,7 +421,7 @@
             "linkId": {
               "apiName": "linkId",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "LinkId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -451,7 +451,7 @@
             "nodeA": {
               "apiName": "nodeA",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "NodeA",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -481,7 +481,7 @@
             "nodeB": {
               "apiName": "nodeB",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "NodeB",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -511,7 +511,7 @@
             "sessionId": {
               "apiName": "sessionId",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "SessionId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -541,7 +541,7 @@
             "transport": {
               "apiName": "transport",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "Transport",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -571,7 +571,7 @@
             "trust": {
               "apiName": "trust",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "Trust",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -627,7 +627,7 @@
             "createdAt": {
               "apiName": "createdAt",
               "displayMetadata": {
-                "displayName": "MeasuredAt",
+                "displayName": "CreatedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -653,7 +653,7 @@
             "revokedAt": {
               "apiName": "revokedAt",
               "displayMetadata": {
-                "displayName": "MeasuredAt",
+                "displayName": "RevokedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -771,7 +771,7 @@
             "sessionId": {
               "apiName": "sessionId",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "SessionId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -801,7 +801,7 @@
             "nodeA": {
               "apiName": "nodeA",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "NodeA",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -831,7 +831,7 @@
             "nodeB": {
               "apiName": "nodeB",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "NodeB",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -861,7 +861,7 @@
             "transport": {
               "apiName": "transport",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "Transport",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -891,7 +891,7 @@
             "oobChannel": {
               "apiName": "oobChannel",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "OobChannel",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -921,7 +921,7 @@
             "nonceSha256": {
               "apiName": "nonceSha256",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "NonceSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -951,7 +951,7 @@
             "state": {
               "apiName": "state",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "State",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -981,7 +981,7 @@
             "refusal": {
               "apiName": "refusal",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "Refusal",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1011,7 +1011,7 @@
             "openedAt": {
               "apiName": "openedAt",
               "displayMetadata": {
-                "displayName": "MeasuredAt",
+                "displayName": "OpenedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1037,7 +1037,7 @@
             "expiresAt": {
               "apiName": "expiresAt",
               "displayMetadata": {
-                "displayName": "MeasuredAt",
+                "displayName": "ExpiresAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1159,7 +1159,7 @@
             "moduleId": {
               "apiName": "moduleId",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "ModuleId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1189,7 +1189,7 @@
             "issueKey": {
               "apiName": "issueKey",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "IssueKey",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1219,7 +1219,7 @@
             "replaces": {
               "apiName": "replaces",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "Replaces",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1249,7 +1249,7 @@
             "aidl": {
               "apiName": "aidl",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "Aidl",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1279,7 +1279,7 @@
             "recipient": {
               "apiName": "recipient",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "Recipient",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1309,7 +1309,7 @@
             "dataCategories": {
               "apiName": "dataCategories",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "DataCategories",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1339,7 +1339,7 @@
             "consent": {
               "apiName": "consent",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "Consent",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1369,7 +1369,7 @@
             "defaultState": {
               "apiName": "defaultState",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "DefaultState",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1399,7 +1399,7 @@
             "version": {
               "apiName": "version",
               "displayMetadata": {
-                "displayName": "NodeId",
+                "displayName": "Version",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1955,7 +1955,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "IssueKey",
                   "description": "",
                   "typeClasses": []
                 }
@@ -1979,7 +1979,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "Lan",
+                  "displayName": "Ble",
                   "description": "",
                   "typeClasses": []
                 }
@@ -1991,7 +1991,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "Lan",
+                  "displayName": "WifiDirect",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2003,7 +2003,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "Lan",
+                  "displayName": "WifiAware",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2015,7 +2015,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "Lan",
+                  "displayName": "Screen",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2027,7 +2027,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "Lan",
+                  "displayName": "Mic",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2039,7 +2039,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "Lan",
+                  "displayName": "Speaker",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2051,7 +2051,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "Source",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2458,7 +2458,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "ModuleId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2470,7 +2470,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "IssueKey",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2482,7 +2482,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "Replaces",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2494,7 +2494,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "Aidl",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2506,7 +2506,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "Recipient",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2518,7 +2518,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "DataCategories",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2530,7 +2530,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "Consent",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2542,7 +2542,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "DefaultState",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2554,7 +2554,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "Version",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2982,7 +2982,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "SessionId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2994,7 +2994,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "NodeA",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3006,7 +3006,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "NodeB",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3018,7 +3018,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "Transport",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3030,7 +3030,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "OobChannel",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3042,7 +3042,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "NonceSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3054,7 +3054,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "State",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3066,7 +3066,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "Refusal",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3078,7 +3078,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "MeasuredAt",
+                  "displayName": "OpenedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3090,7 +3090,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "MeasuredAt",
+                  "displayName": "ExpiresAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3485,7 +3485,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "LinkId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3497,7 +3497,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "NodeA",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3509,7 +3509,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "NodeB",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3521,7 +3521,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "SessionId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3533,7 +3533,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "Transport",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3545,7 +3545,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "Trust",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3569,7 +3569,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "MeasuredAt",
+                  "displayName": "CreatedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3581,7 +3581,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "MeasuredAt",
+                  "displayName": "RevokedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4042,7 +4042,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "NodeA",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4054,7 +4054,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "NodeB",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4066,7 +4066,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "SessionId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4078,7 +4078,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "Transport",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4090,7 +4090,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "NodeId",
+                  "displayName": "Trust",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4114,7 +4114,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "MeasuredAt",
+                  "displayName": "CreatedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4126,7 +4126,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "MeasuredAt",
+                  "displayName": "RevokedAt",
                   "description": "",
                   "typeClasses": []
                 }
