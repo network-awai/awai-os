@@ -1,0 +1,112 @@
+{
+ "schema": "awai.build-record-receipt.v1",
+ "build": "1796450148",
+ "awaiOsRevision": "0cb19783180eacbc8f40b69e79f4c9334a353281",
+ "recordSha256": "d83857810b89b1f830fcacf8aa61fe4168e2c9a2e8de06413fec8f5dc8995abc",
+ "targetFilesSha256": "2b17d79b33f59f4680d2becb4ee41587a5ed9fbfded91404425e24c833821c8c",
+ "image": {
+  "rawSha256": "3b59ad9af6e48f358238e706221325aa573960d40474bc090f47c6cd948863ee",
+  "zstSha256": "f414a962a2120418eddc0f8ed4904c42398ce91196aa99b555508ad501c081af",
+  "rawBytes": 34359738368
+ },
+ "status": "partial",
+ "checks": [
+  {
+   "id": "derivation",
+   "status": "pass",
+   "detail": "16 target-files, 1796280975 to 1796450148"
+  },
+  {
+   "id": "pinned-manifest",
+   "status": "pass",
+   "detail": "1261 projects with fixed revisions, 0 at another revision than the pin, 2 not in it"
+  },
+  {
+   "id": "kernel-manifest",
+   "status": "pass",
+   "detail": "pins the projects that pinned-manifest.xml lacks: external/debian-linux, kernel/mainline/android-mainline"
+  },
+  {
+   "id": "kernel-source",
+   "status": "pass",
+   "detail": "7.3.0-gaef13bd66e42 is the revision of a recorded project"
+  },
+  {
+   "id": "patch-inputs",
+   "status": "pass",
+   "detail": "68 patches equal those of the commit"
+  },
+  {
+   "id": "patches-applied",
+   "status": "unmeasured",
+   "detail": "45 of 68 patches were not found in the kept source; this does not say that the image lacks them"
+  },
+  {
+   "id": "apps",
+   "status": "pass",
+   "detail": "170 apps with package and digest; no versionCode declared: SYSTEM/priv-app/IntentResolver/IntentResolver.apk"
+  },
+  {
+   "id": "release-target-files",
+   "status": "pass",
+   "detail": "the release evidence names the same target-files"
+  },
+  {
+   "id": "release-image",
+   "status": "pass",
+   "detail": "the fleet manifest ships the image of the release evidence"
+  }
+ ],
+ "patches": {
+  "total": 68,
+  "applied": 20,
+  "changedLater": 3,
+  "notFound": [
+   "android/desktop/mainline-generic/ab/protected-v3/early-graphics-property-contexts.patch",
+   "android/desktop/mainline-generic/ab/protected-v3/generic-init-first-stage.patch",
+   "android/desktop/mainline-generic/ab/protected-v3/handle-display-probe-errors.patch",
+   "android/desktop/mainline-generic/ab/protected-v3/mainline-boot-control-kmsg.patch",
+   "android/desktop/mainline-generic/ab/protected-v3/mainline-grub-boot-state.patch",
+   "android/desktop/mainline-generic/ab/protected-v3/wait-for-graphics-coldboot.patch",
+   "android/desktop/mainline-generic/ab/zstd-vendor-visibility.patch",
+   "android/desktop/mainline-generic/brave/product.patch",
+   "android/desktop/mainline-generic/efi/product-boot-console.patch",
+   "android/desktop/mainline-generic/efi/verified-generic-handoff.patch",
+   "android/desktop/mainline-generic/patches/launcher3-itonami-taskbar.patch",
+   "android/desktop/mainline-generic/patches/launcher3-pin-taskbar-by-default.patch",
+   "android/desktop/mainline-generic/patches/launcher3-show-pinned-taskbar-on-home.patch",
+   "android/desktop/mainline-generic/patches/lineage-cf-phone-dev-product.patch",
+   "android/desktop/mainline-generic/patches/mainline-common-graphics-mapper-labels.patch",
+   "android/desktop/mainline-generic/patches/mainline-common-swcodec-seccomp.patch",
+   "android/desktop/mainline-generic/patches/mainline-common-wifi-sta-p2p-disabled.patch",
+   "android/desktop/mainline-generic/patches/mainline-hardware-gralloc-keep-stdio.patch",
+   "android/desktop/mainline-generic/patches/setupwizard-itonami-taskbar-navigation.patch",
+   "android/desktop/pc-ab-device/patches/build-no-trade-in-mode-trigger.patch",
+   "android/desktop/pc-ab-device/patches/documentsui-overlayable-launcher-icons.patch",
+   "android/desktop/pc-ab-device/patches/launcher3-home-priority-fallback.patch",
+   "android/desktop/pc-ab-device/patches/launcher3-taskbar-single-app-without-recents.patch",
+   "android/desktop/pc-ab-device/patches/settings-internet-skip-keyboard.patch",
+   "android/desktop/pc-ab-device/patches/updater-ab-auto-resume.patch",
+   "android/desktop/pc-ab-device/patches/updater-direct-boot-storage.patch",
+   "android/desktop/pc-ab-device/patches/updater-generic-auto-maintenance.patch",
+   "android/desktop/pc-ab-device/patches/updater-policy-minimum-build.patch",
+   "android/desktop/pc-ab-device/patches/updater-restart-deadline.patch",
+   "android/desktop/pc-ab-device/patches/updater-serialize-ab-preparation.patch",
+   "android/desktop/pc-ab-device/patches/updater-signed-release-manifest.patch",
+   "android/desktop/pc-ab-device/patches/vendor-lineage-exclude-audiofx.patch",
+   "android/desktop/pc-ab-device/patches/vendor-lineage-no-ota-downgrade.patch",
+   "android/desktop/pc-ab-device/patches/vendor-lineage-stats-default-off.patch",
+   "android/desktop/pc-ab-device/patches/virt-common-awai-vbmeta-stock.patch",
+   "android/desktop/pc-ab-device/patches/virtio-common-aw-mesa-drm-labels.patch",
+   "android/desktop/pc-ab-device/patches/virtio-common-awai-apps.patch",
+   "android/desktop/pc-ab-device/patches/virtio-common-awai-userdata-grow.patch",
+   "android/desktop/pc-ab-device/patches/virtio-common-awai-wagara-icon-overlays.patch",
+   "android/desktop/pc-ab-device/patches/virtio-userdata-block-checkpoint.patch",
+   "android/desktop/pc-ab-device/patches/virtio-userdata-ext4-checkpoint.patch",
+   "android/desktop/pc-ab-device/patches/virtio-userdata.patch",
+   "android/desktop/pc-ab-device/patches/virtio-x86-64-awai-avb-build.patch",
+   "android/desktop/pc-ab-device/patches/virtio-x86-64-awai-radeon.patch",
+   "android/desktop/target-files/mkbootimg-header-version.patch"
+  ]
+ }
+}
