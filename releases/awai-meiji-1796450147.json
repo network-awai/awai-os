@@ -1,0 +1,56 @@
+{
+  "schema": "awai.os.release-record.v1",
+  "tag": "awai-meiji-1796450147",
+  "codename": "Meiji",
+  "issueKey": "AWAI-4808",
+  "state": "draft",
+  "note": "Dry-run record of the newest 7735HS build that passes every required criterion. No tag or release with this name exists.",
+  "targets": [
+    {
+      "id": "7735hs",
+      "build": "1796450147",
+      "artifacts": [
+        {
+          "role": "ota-full",
+          "name": "7735hs-3b0845d4283182ce06ce764f151131577d6b284b2aeea292b4dd38e3cc8fa014.zip",
+          "bytes": 1319000479,
+          "sha256": "3b0845d4283182ce06ce764f151131577d6b284b2aeea292b4dd38e3cc8fa014",
+          "from": {
+            "tag": "awai-meiji-7735hs-1796450147-os-ota",
+            "name": "3b0845d4283182ce06ce764f151131577d6b284b2aeea292b4dd38e3cc8fa014.zip"
+          }
+        },
+        {
+          "role": "ota-manifest",
+          "name": "7735hs-ota-manifest.json",
+          "bytes": 441,
+          "sha256": "4152e98d3bd97d842b4f9cb2127462782604eb05e4611d83807af0a6919d92b5",
+          "from": {
+            "tag": "awai-meiji-7735hs-1796450147-os-ota",
+            "name": "ota-manifest.json"
+          }
+        },
+        {
+          "role": "ota-manifest-signature",
+          "name": "7735hs-ota-manifest.json.sig",
+          "bytes": 89,
+          "sha256": "0abd244bf104ecaf935c4c9db5a46ab0bee48b1a3e2a767aba36424cc797f313",
+          "from": {
+            "tag": "awai-meiji-7735hs-1796450147-os-ota",
+            "name": "ota-manifest.json.sig"
+          }
+        }
+      ],
+      "criteria": {
+        "user-release-keys": "pass",
+        "avb-ab": "pass",
+        "standard-apps": "pass",
+        "agent-access": "pass",
+        "product-signed-ota": "pass",
+        "boots-on-fleet-unit": "pass",
+        "ota-from-installed": "pass",
+        "data-full-disk": "pass"
+      }
+    }
+  ]
+}
