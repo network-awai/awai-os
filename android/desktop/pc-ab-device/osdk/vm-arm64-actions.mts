@@ -20,11 +20,26 @@ def as_gad(argv, **kw):
     user = {} if allow_any else {"user": "gad", "group": "gad", "extra_groups": []}
     env = dict(PATH="/usr/local/bin:/usr/bin:/bin", HOME=gad.pw_dir if gad else w, GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0")
     return subprocess.run(argv, capture_output=True, text=True, cwd="/", env=env, **user, **kw)
+# gad has no git-lfs: files are read as they are, and changes() compares a downloaded one with its pointer.
+NO_LFS = [x for k in ("process=", "clean=cat", "smudge=cat", "required=false") for x in ("-c", "filter.lfs." + k)]
 def git(repo, *args):
-    p = as_gad(["git", "-C", repo, *args])
+    p = as_gad(["git", "-C", repo, *NO_LFS, *args])
     if p.returncode:
         raise ValueError("git %s in %s: %s" % (args[0], repo, p.stderr.strip()[-300:]))
     return p.stdout.strip()
+def changes(repo):
+    left = []
+    for line in p.splitlines() if (p := git(repo, "status", "--porcelain", "--ignore-submodules")) else []:
+        rel = line.strip().split(" ", 1)[1].strip('"')
+        if line.strip().startswith("M "):
+            head = as_gad(["git", "-C", repo, *NO_LFS, "show", "HEAD:" + rel], errors="replace").stdout
+            oid = re.match(r"version https://git-lfs[^\n]*\noid sha256:([0-9a-f]{64})\n", head)
+            if oid:
+                with open(os.path.join(repo, rel), "rb") as f:
+                    if hashlib.file_digest(f, "sha256").hexdigest() == oid[1]:
+                        continue
+        left.append(line)
+    return left
 def projects(text):
     root = ET.fromstring(text)
     fetch = {r.get("name"): r.get("fetch") for r in root.findall("remote")}
@@ -45,7 +60,7 @@ try:
         wrong = {p: heads[p] for p in pins if heads[p] != pins[p][0]}
         if wrong:
             raise ValueError("projects not at their pinned revision: " + json.dumps(wrong)[:1500])
-        states = dict(zip(pins, pool.map(lambda p: git(os.path.join(lower, p), "status", "--porcelain", "--ignore-submodules"), pins)))
+        states = dict(zip(pins, pool.map(lambda p: changes(os.path.join(lower, p)), pins)))
     dirty = sorted(p for p in pins if states[p])
     known = set(pins) | set(extra)
     parents = {"/".join(p.split("/")[:i]) for p in known for i in range(1, p.count("/") + 1)}
@@ -104,7 +119,7 @@ try:
             raise ValueError(p + ": not at its pinned revision")
     info = {"projects": len(pins), "notOnThisHost": otherHost, "reset": dirty, "hidden": unmanaged, "added": sorted(extra)}
     if first:
-        left = [p for p in dirty if git(os.path.join(merged, p), "status", "--porcelain", "--ignore-submodules")]
+        left = [p for p in dirty if changes(os.path.join(merged, p))]
         if left:
             raise ValueError("still changed after the reset: " + ", ".join(left))
         with open(marker, "w") as f:

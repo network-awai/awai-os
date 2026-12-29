@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -21,6 +22,11 @@ test("prepare-vm-arm64-source resets changed projects in its own tree, hides unm
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const lower = path.join(base, "lower");
   const a = repo(path.join(lower, "device/a"), "pinned\n");
+  // A project with a downloaded Git LFS file, on a host without git-lfs.
+  const lfs = path.join(lower, "device/lfs");
+  const apk = "webview\n";
+  const b = repo(lfs, `version https://git-lfs.github.com/spec/v1\noid sha256:${createHash("sha256").update(apk).digest("hex")}\nsize ${apk.length}\n`);
+  writeFileSync(path.join(lfs, "f"), apk);
   const extra = repo(path.join(base, "remote/arm"), "arm\n");
   git(path.join(base, "remote/arm"), "config", "uploadpack.allowAnySHA1InWant", "true");
   writeFileSync(path.join(lower, "device/a/f"), "PC patch\n");
@@ -31,7 +37,7 @@ test("prepare-vm-arm64-source resets changed projects in its own tree, hides unm
     const xml = (p: string) => `<manifest><remote name="r" fetch="${base}/remote"/>${p}</manifest>`;
     writeFileSync(path.join(work, "in.json"), JSON.stringify({
       testMode: true, workdir: work, lowerSource: lower, root: path.join(work, "root"), sizeGiB: 250, imageDir: base,
-      pinnedManifest: xml(`<project name="a" path="device/a" remote="r" revision="${revision}"/><project name="mac" path="prebuilts/mac" remote="r" revision="${"1".repeat(40)}" groups="pdk,notdefault,platform-darwin"/>`),
+      pinnedManifest: xml(`<project name="a" path="device/a" remote="r" revision="${revision}"/><project name="lfs" path="device/lfs" remote="r" revision="${b}"/><project name="mac" path="prebuilts/mac" remote="r" revision="${"1".repeat(40)}" groups="pdk,notdefault,platform-darwin"/>`),
       extraManifest: xml(`<project name="arm" path="device/arm" remote="r" revision="${extra}"/>`),
     }));
     const p = spawnSync("python3", ["-I", "-", path.join(work, "in.json"), path.join(work, "out.json")], { input: (spec.impl as { step: string }).step, encoding: "utf8" });
@@ -44,6 +50,7 @@ test("prepare-vm-arm64-source resets changed projects in its own tree, hides unm
   assert.deepEqual([out.reset, out.hidden, out.added, out.notOnThisHost], [["device/a"], ["device/other"], ["device/arm"], ["prebuilts/mac"]]);
   assert.equal(readFileSync(path.join(work, "root/source/device/a/f"), "utf8"), "pinned\n");
   assert.equal(readFileSync(path.join(work, "root/source/device/arm/f"), "utf8"), "arm\n");
+  assert.equal(readFileSync(path.join(work, "root/source/device/lfs/f"), "utf8"), apk);
   // The shared checkout is as it was.
   assert.equal(readFileSync(path.join(lower, "device/a/f"), "utf8"), "PC patch\n");
   assert.equal(readFileSync(path.join(lower, "device/other/x"), "utf8"), "x");
