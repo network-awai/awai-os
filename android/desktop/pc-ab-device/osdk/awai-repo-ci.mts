@@ -59,7 +59,7 @@ import { evaluateCiExecutionPlane } from "./pipeline-functions.mts";
 export const AWAI_REPO_CI_SCHEMA = "awai-repo-ci.v1" as const;
 export const AWAI_REPO_CI_RECEIPT_SCHEMA = "awai-repo-ci-receipt.v1" as const;
 /** Reviewed CI images; definitions live in ./ci-images/<name>.Containerfile and are built on gad by `image-build`. */
-export const ALLOWED_IMAGE_RE = /^awai-ci-(?:node24|clj24|native|android):\d{8}$/;
+export const ALLOWED_IMAGE_RE = /^awai-ci-(?:node24|clj24|native|android|rust):\d{8}$/;
 /** Extra build contexts on gad, by image: read-only host directories an image copies from. */
 const IMAGE_BUILD_CONTEXTS: Readonly<Record<string, string>> = { "awai-ci-android": "--build-context android-sdk=/home/gad/android-sdk" };
 /** Kept job artifacts on gad, one directory per SHA-256. */
@@ -143,7 +143,7 @@ export function validateRepoCiSpec(raw: unknown): { ok: true; spec: RepoCiSpec }
   const s = raw as Partial<RepoCiSpec> | null;
   if (!s || typeof s !== "object") return { ok: false, errors: ["spec must be an object"] };
   if (s.schema !== AWAI_REPO_CI_SCHEMA) errors.push(`schema must be ${AWAI_REPO_CI_SCHEMA}`);
-  if (typeof s.image !== "string" || !ALLOWED_IMAGE_RE.test(s.image)) errors.push("image must be an allowlisted awai-ci-{node24,clj24,native,android}:YYYYMMDD image");
+  if (typeof s.image !== "string" || !ALLOWED_IMAGE_RE.test(s.image)) errors.push("image must be an allowlisted awai-ci-{node24,clj24,native,android,rust}:YYYYMMDD image");
   if (!Array.isArray(s.jobs) || s.jobs.length === 0) errors.push("jobs must be a non-empty array");
   let total = 0;
   const jobIds = new Set<string>();

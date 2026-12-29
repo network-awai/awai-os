@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -30,6 +30,8 @@ test("repo CI spec validation is fail-closed", () => {
   assert.equal(bad((s) => (s.jobs[0].artifacts = ["app/build/app-debug.apk"])), true);
   for (const wrong of [[], ["../x.apk"], ["/etc/passwd"], ["app/"], ["a b.apk"], ["a.apk;id"], Array(6).fill("a.apk"), "a.apk"]) assert.equal(bad((s) => (s.jobs[0].artifacts = wrong)), false, JSON.stringify(wrong));
   assert.equal(bad((s) => (s.image = "awai-ci-tauri-rust:0839563634a0")), false);
+  assert.equal(bad((s) => (s.image = "awai-ci-rust:20261230")), true);
+  assert.equal(bad((s) => (s.image = "awai-ci-rust:latest")), false);
   assert.equal(bad((s) => (s.jobs[0].steps[0].workdir = "../etc")), false);
   assert.equal(bad((s) => (s.jobs[0].steps[0].workdir = "/abs")), false);
   assert.equal(bad((s) => (s.jobs[0].steps[0].env = { GITHUB_TOKEN: "x" })), false);
@@ -40,6 +42,12 @@ test("repo CI spec validation is fail-closed", () => {
   assert.equal(bad((s) => (s.jobs[0].steps[0].parallel = true)), true);
   assert.equal(bad((s) => (s.jobs[0].steps[0].parallel = "yes")), false);
   for (const wrong of [512, 8192, 2048.5, "2048"]) assert.equal(bad((s) => (s.jobs[0].memoryMiB = wrong)), false);
+});
+
+test("every allowlisted image family has a reviewed Containerfile (AWAI-4839)", () => {
+  for (const name of ["node24", "clj24", "native", "android", "rust"]) {
+    assert.ok(existsSync(new URL(`./ci-images/awai-ci-${name}.Containerfile`, import.meta.url)), name);
+  }
 });
 
 test("the committed awai-os .awai/ci.json is valid", () => {
