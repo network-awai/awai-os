@@ -76,13 +76,13 @@ export function resolveProfile(t: TargetProfile, common: ShipCommon): ShipProfil
 }
 
 /** Read a target profile and the common criteria file it names, which lies next to it. */
-export function loadShipProfile(path: string | URL): ShipProfile & { targetId: string } {
+export function loadShipProfile(path: string | URL, read = (f: string) => readFileSync(f, "utf8")): ShipProfile & { targetId: string } {
   const file = path instanceof URL ? fileURLToPath(path) : path;
-  const t: TargetProfile = JSON.parse(readFileSync(file, "utf8"));
+  const t: TargetProfile = JSON.parse(read(file));
   if (typeof t.commonCriteria !== "string" || basename(t.commonCriteria) !== t.commonCriteria) {
     throw new Error(`${file}: commonCriteria must name a file next to the profile`);
   }
-  const p = resolveProfile(t, JSON.parse(readFileSync(join(dirname(file), t.commonCriteria), "utf8")));
+  const p = resolveProfile(t, JSON.parse(read(join(dirname(file), t.commonCriteria))));
   validate(p);
   return p;
 }

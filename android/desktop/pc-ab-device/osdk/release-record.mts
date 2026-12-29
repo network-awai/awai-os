@@ -12,7 +12,8 @@
 // A release is publishable only when every required criterion of every target it declares is measured pass in that
 // target's ship profile. Unknown is not pass, and a target or criterion without a measurement is unknown. The record
 // repeats the results so that it can be read alone; a result that differs from the profile makes it unpublishable.
-// Nothing here creates a tag or a release. A program that does must call requirePublishable first.
+// Nothing here creates a tag or a release. The publish-common-release Action (sign-publish.mts) does, and calls
+// requirePublishable on the record as merged on main.
 import { readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,18 +43,20 @@ const REPO = new URL("../../../../", import.meta.url);
 const BUILD = /^\d{10}$/;
 export const releaseTag = (codename: string, builds: string[]): string => `awai-${codename.toLowerCase()}-${[...builds].sort().at(-1)}`;
 
-export function repoContext(): ReleaseContext {
-  const products = loadProducts();
-  const { codename } = JSON.parse(readFileSync(new URL("release.json", REPO), "utf8")) as { codename: string };
+/** The context from the files `read` returns by repository path; publish-common-release reads them from merged main. */
+export function contextFrom(read: (path: string) => string): ReleaseContext {
+  const products = loadProducts("android/desktop/products.json", (f) => read(String(f)));
+  const { codename } = JSON.parse(read("release.json")) as { codename: string };
   return {
     codename, products,
     profile: (id) => {
       const target = products.targets.find((t) => t.id === id);
       if (!target) throw new Error(`target ${id} is not in products.json`);
-      return loadShipProfile(new URL(target.shipProfile, import.meta.url));
+      return loadShipProfile(`android/desktop/pc-ab-device/osdk/${target.shipProfile}`, read);
     },
   };
 }
+export const repoContext = (): ReleaseContext => contextFrom((path) => readFileSync(new URL(path, REPO), "utf8"));
 
 /** The measured result of every criterion of one target's build; a build or criterion nobody measured is unknown. */
 export function criteriaResults(profile: ShipProfile, build: string): Record<string, Value> {
@@ -110,6 +113,8 @@ export function assessRelease(r: ReleaseRecord, ctx: ReleaseContext): ReleaseVer
   return { tag: r.tag, publishable: reasons.length === 0, malformed, reasons, targets };
 }
 
+export const releaseTitle = (r: ReleaseRecord): string => `Awai OS ${r.codename} ${r.tag.split("-").at(-1)}`;
+
 /** The gate a publishing program calls before it creates the tag. */
 export function requirePublishable(r: ReleaseRecord, ctx: ReleaseContext = repoContext()): ReleaseVerdict {
   const v = assessRelease(r, ctx);
@@ -159,7 +164,7 @@ export function main(argv: string[], print: (s: string) => void = console.log): 
       return 0;
     }
     const v = assessRelease(record, ctx);
-    print(JSON.stringify({ ...v, dryRun: true, tagCreated: false, wouldPublish: v.publishable ? { tag: record.tag, title: `Awai OS ${record.codename} ${record.tag.split("-").at(-1)}`, assets: record.targets.flatMap((t) => t.artifacts.map((a) => a.name)) } : null }, null, 2));
+    print(JSON.stringify({ ...v, dryRun: true, tagCreated: false, wouldPublish: v.publishable ? { tag: record.tag, title: releaseTitle(record), assets: record.targets.flatMap((t) => t.artifacts.map((a) => a.name)) } : null }, null, 2));
     return v.publishable ? 0 : 1;
   }
   print("usage: release-record.mts check [--dir DIR] | dry-run --in RECORD.json | refresh --in RECORD.json");
