@@ -31,7 +31,7 @@ test("prepare-vm-arm64-source resets changed projects in its own tree, hides unm
     const xml = (p: string) => `<manifest><remote name="r" fetch="${base}/remote"/>${p}</manifest>`;
     writeFileSync(path.join(work, "in.json"), JSON.stringify({
       testMode: true, workdir: work, lowerSource: lower, root: path.join(work, "root"), sizeGiB: 250, imageDir: base,
-      pinnedManifest: xml(`<project name="a" path="device/a" remote="r" revision="${revision}"/>`),
+      pinnedManifest: xml(`<project name="a" path="device/a" remote="r" revision="${revision}"/><project name="mac" path="prebuilts/mac" remote="r" revision="${"1".repeat(40)}" groups="pdk,notdefault,platform-darwin"/>`),
       extraManifest: xml(`<project name="arm" path="device/arm" remote="r" revision="${extra}"/>`),
     }));
     const p = spawnSync("python3", ["-I", "-", path.join(work, "in.json"), path.join(work, "out.json")], { input: (spec.impl as { step: string }).step, encoding: "utf8" });
@@ -41,7 +41,7 @@ test("prepare-vm-arm64-source resets changed projects in its own tree, hides unm
 
   const { work, out } = run("ok", a);
   assert.equal(out.ok, true, out.error);
-  assert.deepEqual([out.reset, out.hidden, out.added], [["device/a"], ["device/other"], ["device/arm"]]);
+  assert.deepEqual([out.reset, out.hidden, out.added, out.notOnThisHost], [["device/a"], ["device/other"], ["device/arm"], ["prebuilts/mac"]]);
   assert.equal(readFileSync(path.join(work, "root/source/device/a/f"), "utf8"), "pinned\n");
   assert.equal(readFileSync(path.join(work, "root/source/device/arm/f"), "utf8"), "arm\n");
   // The shared checkout is as it was.

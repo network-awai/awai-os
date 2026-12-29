@@ -35,6 +35,11 @@ try:
         raise ValueError("lowerSource is not a shared source tree")
     pins, fetch = projects(a["pinnedManifest"])
     extra, _ = projects(a["extraManifest"])
+    # Repo leaves out the projects of another build host unless they are asked for.
+    otherHost = sorted(p.get("path") for p in ET.fromstring(a["pinnedManifest"]).findall("project")
+                       if "platform-darwin" in re.split(r"[,\s]+", p.get("groups") or "") and not os.path.isdir(os.path.join(lower, p.get("path") or "")))
+    for p in otherHost:
+        del pins[p]
     with ThreadPoolExecutor(16) as pool:
         heads = dict(zip(pins, pool.map(lambda p: git(os.path.join(lower, p), "rev-parse", "HEAD") if os.path.isdir(os.path.join(lower, p)) else "missing", pins)))
         wrong = {p: heads[p] for p in pins if heads[p] != pins[p][0]}
@@ -97,7 +102,7 @@ try:
             git(repo, "checkout", "-q", "--detach", "FETCH_HEAD")
         if git(repo, "rev-parse", "HEAD") != revision:
             raise ValueError(p + ": not at its pinned revision")
-    info = {"projects": len(pins), "reset": dirty, "hidden": unmanaged, "added": sorted(extra)}
+    info = {"projects": len(pins), "notOnThisHost": otherHost, "reset": dirty, "hidden": unmanaged, "added": sorted(extra)}
     if first:
         left = [p for p in dirty if git(os.path.join(merged, p), "status", "--porcelain", "--ignore-submodules")]
         if left:
