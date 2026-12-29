@@ -5,7 +5,7 @@
 Usage: stage-vm-arm64.py [--check] [--updater-feed URL] <source tree root>
 
 Run it last: after the shared source patch profiles, `apply.py --target vm-arm64` and
-`stage-standard-apps.py --target vm-arm64`. Everything here belongs to arm64 only, so the PC patches stay as they are.
+the recipe stage-standard-apps-vm-arm64. Everything here belongs to arm64 only, so the PC patches stay as they are.
 Every text it replaces must be present exactly once; otherwise it stops. A second run changes nothing.
 """
 

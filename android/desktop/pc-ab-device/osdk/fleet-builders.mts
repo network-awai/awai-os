@@ -1941,7 +1941,7 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
     script: "android/desktop/target-files/apply.py",
     files: ["android/desktop/target-files/apply.py", "android/desktop/target-files/mkbootimg-header-version.patch"],
   },
-  "vm-arm64": VM_ARM64_PROFILE,
+  "vm-arm64": VM_ARM64_PROFILE, // android/desktop/vm-arm64/stage-vm-arm64.py
 };
 SOURCE_PATCH_PROFILES["pc-ab-device-vm-arm64"] = { ...SOURCE_PATCH_PROFILES["pc-ab-device"], target: "vm-arm64" };
 

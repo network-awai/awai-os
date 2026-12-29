@@ -1,4 +1,4 @@
-# AWAI-4098: Awai parts of lineage_virtio_arm64only. stage-vm-arm64.py includes this file from the product makefile.
+# AWAI-4098: Awai parts of lineage_virtio_arm64only. the vm-arm64 source patch profile includes this file from the product makefile.
 # Awai Home and Launcher3 desktop parts come from the shared source patches; this file only selects packages.
 AWAI_VM_ARM64 := device/virt/virtio_arm64only
 

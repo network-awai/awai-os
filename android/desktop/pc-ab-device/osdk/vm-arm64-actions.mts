@@ -12,11 +12,13 @@ const manifest = (name: string) => readFileSync(new URL(`../../manifest/${name}`
  * arm64 projects are fetched at their pins. A second run mounts what is there again and repeats the checks.
  */
 export const PREPARE_VM_ARM64_SOURCE_BODY = String.raw`
+import pwd
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
+gad = None if allow_any else pwd.getpwnam("gad")
 def as_gad(argv, **kw):
     user = {} if allow_any else {"user": "gad", "group": "gad", "extra_groups": []}
-    env = dict(PATH="/usr/local/bin:/usr/bin:/bin", HOME=w if allow_any else "/home/gad", GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0")
+    env = dict(PATH="/usr/local/bin:/usr/bin:/bin", HOME=gad.pw_dir if gad else w, GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0")
     return subprocess.run(argv, capture_output=True, text=True, cwd="/", env=env, **user, **kw)
 def git(repo, *args):
     p = as_gad(["git", "-C", repo, *args])
@@ -29,7 +31,7 @@ def projects(text):
     return {p.get("path") or p.get("name"): (p.get("revision"), p.get("remote"), p.get("name")) for p in root.findall("project")}, fetch
 try:
     lower, root, size = a["lowerSource"], host_path(a["root"], "root"), int(a["sizeGiB"])
-    if not allow_any and not re.fullmatch(r"/home/gad/awai-desktop-[0-9a-f]{8}/src", lower):
+    if not allow_any and not re.fullmatch(re.escape(gad.pw_dir) + r"/awai-desktop-[0-9a-f]{8}/src", lower):
         raise ValueError("lowerSource is not a shared source tree")
     pins, fetch = projects(a["pinnedManifest"])
     extra, _ = projects(a["extraManifest"])
@@ -72,7 +74,6 @@ try:
             os.makedirs(d, exist_ok=True)
         if not os.path.ismount(merged):
             subprocess.run(["mount", "-t", "overlay", "overlay", "-o", "lowerdir=%s,upperdir=%s,workdir=%s,redirect_dir=on" % (lower, upper, work), merged], check=True, capture_output=True, text=True)
-        gad = __import__("pwd").getpwnam("gad")
         for d in (root, disk, upper, merged):
             os.chown(d, gad.pw_uid, gad.pw_gid)
     marker = os.path.join(merged, ".awai-vm-arm64.json")
