@@ -36,7 +36,7 @@ import {
 } from "./fleet-ops.mts";
 import { RECIPES, SAFE_ARG, TEST_SUITES, expandStep, guardedStep, recipeFiles, type Step } from "./build-recipes.mts";
 import { guardBinding, guardEnv } from "./run-guard.mts";
-import { BUILD_RECORD_BODY } from "./build-record-step.mts";
+import { BUILD_RECORD_BODY } from "./build-record-step.mts"; import { vmArm64Actions } from "./vm-arm64-actions.mts";
 import { makeCuttlefishRc149QaStep, makeCuttlefishStoreYoteiQaStep } from "./cuttlefish-rc149-qa.mts";
 import { pilot143 } from "../../../agent-home/design/session-versions.mts";
 
@@ -249,7 +249,7 @@ export const SOURCE_BUILD_STEP = PRELUDE_PY + String.raw`
 try:
     src = host_path(a["source"], "source")
     product, variant, jobs = a["product"], a["variant"], int(a["jobs"])
-    if product not in ("lineage_Generic_x86_64_awai_ab", "lineage_Generic_x86_64", "lineage_virtio_x86_64"):
+    if product not in ("lineage_Generic_x86_64_awai_ab", "lineage_Generic_x86_64", "lineage_virtio_x86_64", "lineage_virtio_arm64only"):
         raise ValueError("product not allowlisted")
     if variant not in ("user", "userdebug") or not 1 <= jobs <= 64:
         raise ValueError("variant or jobs out of range")
@@ -266,7 +266,7 @@ try:
     if a.get("outDir"):
         out_dir = env["OUT_DIR"] = host_path(a["outDir"], "outDir")
     started = time.time()
-    rc, tail = logged([soong, "--make-mode", "-j%d" % jobs, "target-files-package", "otatools"], os.path.join(w, "build.log"), cwd=src, env=env)
+    rc, tail = logged([soong, "--make-mode", "-j%d" % jobs, "target-files-package", "otatools", *(["diskimage-vda"] if product == "lineage_virtio_arm64only" else [])], os.path.join(w, "build.log"), cwd=src, env=env)
     if rc:
         finish({"ok": False, "error": "soong exited %d" % rc, "logTail": tail})
     found = sorted(glob.glob(os.path.join(out_dir, "target/product/*/obj/PACKAGING/target_files_intermediates/" + product + "-target_files*.zip")), key=os.path.getmtime)
@@ -343,7 +343,7 @@ try:
     bind_src = [host_path(b["source"], "bind source") for b in binds]
     tools = host_path(a["hostTools"], "hostTools") if a.get("hostTools") else None
     product, variant, jobs = a["product"], a["variant"], int(a["jobs"])
-    if product not in ("lineage_Generic_x86_64_awai_ab", "lineage_Generic_x86_64", "lineage_virtio_x86_64", CF_PRODUCT):
+    if product not in ("lineage_Generic_x86_64_awai_ab", "lineage_Generic_x86_64", "lineage_virtio_x86_64", "lineage_virtio_arm64only", CF_PRODUCT):
         raise ValueError("product not allowlisted")
     if variant not in ("user", "userdebug") or not 1 <= jobs <= 64 or not re.fullmatch(r"out[a-z0-9_]{0,30}", a["outDirName"]):
         raise ValueError("variant, jobs or outDirName out of range")
@@ -3988,7 +3988,7 @@ export const FLEET_BUILD_ACTIONS: Record<string, BuildActionSpec> = {
 };
 
 export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
-  ...FLEET_BUILD_ACTIONS,
+  ...FLEET_BUILD_ACTIONS, ...vmArm64Actions(PRELUDE_PY, host),
   "stage-build-candidate": {
     effect: "state-changing", stage: "source",
     params: {
@@ -4013,7 +4013,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
     effect: "state-changing", stage: "source",
     params: {
       source: host("staged Repo checkout (gad workspaces or the Extreme scratch mount)"),
-      product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab" },
+      product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64|lineage_virtio_arm64only)$/, default: "lineage_Generic_x86_64_awai_ab" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "32" },
       buildNumber: { re: /^[0-9]{1,12}$/ }, targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, outDir: host("OUT_DIR on the scratch disk", false),
     },
@@ -4034,7 +4034,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       hostTools: host("unpacked host-tool root layered read-only over /usr/bin and two library directories", false),
       soongNinja: flag("SOONG_NINJA=ninja, as the earlier build whose out/ is reused"), ccache: flag("USE_CCACHE with /usr/bin/ccache"),
       mergedAt: host("existing empty directory to mount the tree at, in the namespace only (the path an earlier build's out/ names)", false),
-      product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64|lineage_cf_phone_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab", doc: "lineage_cf_phone_x86_64: development Cuttlefish for the launcher QA only, with targets=\"droid hosttar\"" },
+      product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64|lineage_virtio_arm64only|lineage_cf_phone_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab", doc: "lineage_cf_phone_x86_64: development Cuttlefish for the launcher QA only, with targets=\"droid hosttar\"" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
       targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
       targets: { re: new RegExp(`^(target-files-package otatools|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${FRAMEWORK_DEFAULTS_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS}|${LINEAGE_SETUPWIZARD_TARGETS}|${LAUNCHER3_QUICKSTEP_TARGETS}|${LINEAGE_SETTINGS_PROVIDER_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },

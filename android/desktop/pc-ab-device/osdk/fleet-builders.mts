@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { VM_ARM64_PROFILE } from "./vm-arm64-patch-profile.mts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DESKTOP = path.resolve(HERE, "..", "..");
@@ -1938,12 +1939,11 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
   },
   "target-files": {
     script: "android/desktop/target-files/apply.py",
-    files: [
-      "android/desktop/target-files/apply.py",
-      "android/desktop/target-files/mkbootimg-header-version.patch",
-    ],
+    files: ["android/desktop/target-files/apply.py", "android/desktop/target-files/mkbootimg-header-version.patch"],
   },
+  "vm-arm64": VM_ARM64_PROFILE,
 };
+SOURCE_PATCH_PROFILES["pc-ab-device-vm-arm64"] = { ...SOURCE_PATCH_PROFILES["pc-ab-device"], target: "vm-arm64" };
 
 /**
  * apply-source-patches step (as gad): replaces the 14 host-side source patch applier .sh scripts

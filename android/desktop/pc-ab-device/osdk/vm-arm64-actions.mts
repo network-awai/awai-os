@@ -1,0 +1,134 @@
+// AWAI-4098: the build-ops Action that prepares the arm64 VM source on gad (android/desktop/vm-arm64/README.md).
+// build-ops.mts passes its Python prelude and parameter helpers in, so this file has no runtime import of it.
+import { readFileSync } from "node:fs";
+import type { BuildActionSpec } from "./build-ops.mts";
+
+const manifest = (name: string) => readFileSync(new URL(`../../manifest/${name}`, import.meta.url), "utf8");
+
+/**
+ * prepare-vm-arm64-source (as root): one btrfs image of this task on the external build disk, and an overlay whose
+ * lower layer is the shared pinned checkout. The shared checkout is only read. Every project must be at its pinned
+ * revision; a project with local changes is reset, and an unmanaged directory hidden, in the overlay alone. The two
+ * arm64 projects are fetched at their pins. A second run mounts what is there again and repeats the checks.
+ */
+export const PREPARE_VM_ARM64_SOURCE_BODY = String.raw`
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+def as_gad(argv, **kw):
+    user = {} if allow_any else {"user": "gad", "group": "gad", "extra_groups": []}
+    env = dict(PATH="/usr/local/bin:/usr/bin:/bin", HOME=w if allow_any else "/home/gad", GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0")
+    return subprocess.run(argv, capture_output=True, text=True, cwd="/", env=env, **user, **kw)
+def git(repo, *args):
+    p = as_gad(["git", "-C", repo, *args])
+    if p.returncode:
+        raise ValueError("git %s in %s: %s" % (args[0], repo, p.stderr.strip()[-300:]))
+    return p.stdout.strip()
+def projects(text):
+    root = ET.fromstring(text)
+    fetch = {r.get("name"): r.get("fetch") for r in root.findall("remote")}
+    return {p.get("path") or p.get("name"): (p.get("revision"), p.get("remote"), p.get("name")) for p in root.findall("project")}, fetch
+try:
+    lower, root, size = a["lowerSource"], host_path(a["root"], "root"), int(a["sizeGiB"])
+    if not allow_any and not re.fullmatch(r"/home/gad/awai-desktop-[0-9a-f]{8}/src", lower):
+        raise ValueError("lowerSource is not a shared source tree")
+    pins, fetch = projects(a["pinnedManifest"])
+    extra, _ = projects(a["extraManifest"])
+    with ThreadPoolExecutor(16) as pool:
+        heads = dict(zip(pins, pool.map(lambda p: git(os.path.join(lower, p), "rev-parse", "HEAD") if os.path.isdir(os.path.join(lower, p)) else "missing", pins)))
+        wrong = {p: heads[p] for p in pins if heads[p] != pins[p][0]}
+        if wrong:
+            raise ValueError("projects not at their pinned revision: " + json.dumps(wrong)[:1500])
+        states = dict(zip(pins, pool.map(lambda p: git(os.path.join(lower, p), "status", "--porcelain", "--ignore-submodules"), pins)))
+    dirty = sorted(p for p in pins if states[p])
+    known = set(pins) | set(extra)
+    parents = {"/".join(p.split("/")[:i]) for p in known for i in range(1, p.count("/") + 1)}
+    unmanaged = []
+    for parent in sorted(parents):
+        if parent in known or not os.path.isdir(os.path.join(lower, parent)):
+            continue
+        for name in sorted(os.listdir(os.path.join(lower, parent))):
+            rel = parent + "/" + name
+            if os.path.isdir(os.path.join(lower, rel)) and not os.path.islink(os.path.join(lower, rel)) and rel not in known and rel not in parents:
+                unmanaged.append(rel)
+    disk, merged = os.path.join(root, "disk"), os.path.join(root, "source")
+    image = a["imageDir"] + "/awai-4098-vm-arm64-%dg.btrfs" % size
+    if allow_any:
+        shutil.copytree(lower, merged, symlinks=True)
+    else:
+        if not os.path.ismount(a["imageDir"]):
+            raise ValueError("the external build disk is not mounted")
+        for d in (root, disk, merged):
+            os.makedirs(d, exist_ok=True)
+        if not os.path.exists(image):
+            if shutil.disk_usage(a["imageDir"]).free < (size + 100) * 2**30:
+                raise ValueError("less than the image and 100 GiB free on the external build disk")
+            with open(image, "xb") as f:
+                f.truncate(size * 2**30)
+            subprocess.run(["mkfs.btrfs", "-q", "-L", "awai4098-arm64", image], check=True, capture_output=True, text=True)
+        if not os.path.ismount(disk):
+            subprocess.run(["mount", "-t", "btrfs", "-o", "loop,compress-force=zstd:1,noatime,nosuid,nodev", image, disk], check=True, capture_output=True, text=True)
+        upper, work = os.path.join(disk, "upper"), os.path.join(disk, "work")
+        for d in (upper, work):
+            os.makedirs(d, exist_ok=True)
+        if not os.path.ismount(merged):
+            subprocess.run(["mount", "-t", "overlay", "overlay", "-o", "lowerdir=%s,upperdir=%s,workdir=%s,redirect_dir=on" % (lower, upper, work), merged], check=True, capture_output=True, text=True)
+        gad = __import__("pwd").getpwnam("gad")
+        for d in (root, disk, upper, merged):
+            os.chown(d, gad.pw_uid, gad.pw_gid)
+    marker = os.path.join(merged, ".awai-vm-arm64.json")
+    first = not os.path.exists(marker)
+    if first:
+        # A patched project belongs to an earlier task; this tree starts from the pins. Only the overlay is written.
+        for p in dirty:
+            repo = os.path.join(merged, p)
+            if not os.path.realpath(git(repo, "rev-parse", "--absolute-git-dir")).startswith(os.path.realpath(merged) + "/"):
+                raise ValueError(p + ": its Git directory is outside the overlay")
+            git(repo, "reset", "-q", "--hard", "HEAD"); git(repo, "clean", "-qfd")
+        for rel in unmanaged:
+            shutil.rmtree(os.path.join(merged, rel))
+    for p, (revision, remote, name) in extra.items():
+        repo = os.path.join(merged, p)
+        if not os.path.isdir(os.path.join(repo, ".git")):
+            made = as_gad(["git", "init", "-q", repo])
+            if made.returncode:
+                raise ValueError(made.stderr[-300:])
+            git(repo, "fetch", "-q", "--depth=1", fetch[remote].rstrip("/") + "/" + name, revision)
+            git(repo, "checkout", "-q", "--detach", "FETCH_HEAD")
+        if git(repo, "rev-parse", "HEAD") != revision:
+            raise ValueError(p + ": not at its pinned revision")
+    info = {"projects": len(pins), "reset": dirty, "hidden": unmanaged, "added": sorted(extra)}
+    if first:
+        left = [p for p in dirty if git(os.path.join(merged, p), "status", "--porcelain", "--ignore-submodules")]
+        if left:
+            raise ValueError("still changed after the reset: " + ", ".join(left))
+        with open(marker, "w") as f:
+            json.dump(info, f)
+    finish({"ok": True, "source": merged, "image": image, "firstRun": first, **info,
+            "freeGiB": shutil.disk_usage(merged).free >> 30, "externalFreeGiB": shutil.disk_usage(a["imageDir"]).free >> 30})
+except subprocess.CalledProcessError as exc:
+    finish({"ok": False, "error": (str(exc) + " " + str(exc.stderr))[-2000:]})
+except (OSError, ValueError, KeyError, ET.ParseError) as exc:
+    finish({"ok": False, "error": str(exc)[-2000:]})
+`;
+
+type Params = BuildActionSpec["params"];
+export function vmArm64Actions(prelude: string, host: (doc: string) => Params[string]): Record<string, BuildActionSpec> {
+  return {
+    "prepare-vm-arm64-source": {
+      effect: "state-changing", stage: "source",
+      params: {
+        lowerSource: { re: /^\/home\/gad\/awai-desktop-[0-9a-f]{8}\/src$/, required: true, doc: "shared pinned checkout: only read, the overlay's lower layer" },
+        root: host("this task's directory: disk/ (its image) and source/ (the tree to stage and build)"),
+        sizeGiB: { re: /^(1[5-9]\d|2[0-4]\d|250)$/, default: "250", doc: "size of the task's image on the external build disk" },
+      },
+      impl: {
+        kind: "hosted", step: prelude + PREPARE_VM_ARM64_SOURCE_BODY, user: "root", timeoutMs: 3600_000,
+        input: (p) => ({
+          lowerSource: p.lowerSource, root: p.root, sizeGiB: Number(p.sizeGiB), imageDir: "/mnt/gad-extreme-ro",
+          pinnedManifest: manifest("pinned-manifest.xml"), extraManifest: manifest("vm-arm64.xml"),
+        }),
+      },
+      replaces: ["mount of a build image and an overlay, git reset in it (typed in a shell on gad)"],
+    },
+  };
+}

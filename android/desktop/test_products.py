@@ -20,6 +20,7 @@ import test_source_appliers as appliers  # noqa: E402
 PC = HERE / "pc-ab-device"
 APPLY = runpy.run_path(str(PC / "apply.py"))
 FIRMWARE = runpy.run_path(str(PC / "pc-firmware.py"))
+NOT_FOR_ARM64 = APPLY["PC_ONLY_PATCHES"] | {APPLY["VIRTIO_PC_APPS_PATCH"]}
 PC_MARKERS = [marker for _, name, marker in APPLY["VIRTIO_COMMON_PATCHES"] if name in APPLY["PC_ONLY_PATCHES"]]
 ARM64 = {"id": "arm64-test", "arch": "arm64", "abi": "arm64-v8a", "pcHardware": False, "product": "lineage_arm64_test",
          "deviceTree": "device/virt/virtio_arm64", "productMakefile": "lineage_arm64_test.mk", "shipProfile": "ship-os-arm64-test.json"}
@@ -58,7 +59,7 @@ class ProductTargets(unittest.TestCase):
         virtio = self.tree / "device/virt/virtio-common"
         for _, name, marker in APPLY["VIRTIO_COMMON_PATCHES"]:
             with self.subTest(patch=name):
-                self.assertEqual(APPLY["has_marker"](virtio, marker), name not in APPLY["PC_ONLY_PATCHES"])
+                self.assertEqual(APPLY["has_marker"](virtio, marker), name not in NOT_FOR_ARM64)
         for config in (virtio / "configs/kernel").glob("*"):
             self.assertNotRegex(config.read_text(encoding="utf-8"), r"CONFIG_(DRM_AMDGPU|RTW89|R8169|E1000E|IGC)\w*=")
         self.assertFalse((virtio / "configs/kernel/awai-pc.config").exists())

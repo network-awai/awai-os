@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { BUILD_ACTIONS } from "./build-ops.mts";
+
+const spec = BUILD_ACTIONS["prepare-vm-arm64-source"];
+const git = (dir: string, ...args: string[]) =>
+  execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
+function repo(dir: string, text: string): string {
+  mkdirSync(dir, { recursive: true });
+  git(dir, "init", "-q"); writeFileSync(path.join(dir, "f"), text); git(dir, "add", "-A"); git(dir, "commit", "-qm", "x");
+  return git(dir, "rev-parse", "HEAD");
+}
+
+test("prepare-vm-arm64-source resets changed projects in its own tree, hides unmanaged ones and adds the arm64 pins", (t) => {
+  assert.ok(spec.impl.kind === "hosted");
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), "vm-arm64-")));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const lower = path.join(base, "lower");
+  const a = repo(path.join(lower, "device/a"), "pinned\n");
+  const extra = repo(path.join(base, "remote/arm"), "arm\n");
+  git(path.join(base, "remote/arm"), "config", "uploadpack.allowAnySHA1InWant", "true");
+  writeFileSync(path.join(lower, "device/a/f"), "PC patch\n");
+  mkdirSync(path.join(lower, "device/other")); writeFileSync(path.join(lower, "device/other/x"), "x");
+  const run = (name: string, revision: string) => {
+    const work = path.join(base, name);
+    mkdirSync(work);
+    const xml = (p: string) => `<manifest><remote name="r" fetch="${base}/remote"/>${p}</manifest>`;
+    writeFileSync(path.join(work, "in.json"), JSON.stringify({
+      testMode: true, workdir: work, lowerSource: lower, root: path.join(work, "root"), sizeGiB: 250, imageDir: base,
+      pinnedManifest: xml(`<project name="a" path="device/a" remote="r" revision="${revision}"/>`),
+      extraManifest: xml(`<project name="arm" path="device/arm" remote="r" revision="${extra}"/>`),
+    }));
+    const p = spawnSync("python3", ["-I", "-", path.join(work, "in.json"), path.join(work, "out.json")], { input: (spec.impl as { step: string }).step, encoding: "utf8" });
+    assert.equal(p.status, 0, p.stderr);
+    return { work, out: JSON.parse(readFileSync(path.join(work, "out.json"), "utf8")) };
+  };
+
+  const { work, out } = run("ok", a);
+  assert.equal(out.ok, true, out.error);
+  assert.deepEqual([out.reset, out.hidden, out.added], [["device/a"], ["device/other"], ["device/arm"]]);
+  assert.equal(readFileSync(path.join(work, "root/source/device/a/f"), "utf8"), "pinned\n");
+  assert.equal(readFileSync(path.join(work, "root/source/device/arm/f"), "utf8"), "arm\n");
+  // The shared checkout is as it was.
+  assert.equal(readFileSync(path.join(lower, "device/a/f"), "utf8"), "PC patch\n");
+  assert.equal(readFileSync(path.join(lower, "device/other/x"), "utf8"), "x");
+
+  const wrong = run("wrong", "0".repeat(40)).out;
+  assert.equal(wrong.ok, false);
+  assert.match(wrong.error, /not at their pinned revision/);
+});
