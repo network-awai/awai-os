@@ -381,8 +381,9 @@ try:
         merged = src  # tests: no namespace and no mounts; the fake tree is built in place
     else:
         # Everything below happens in this unit's own mount namespace; it ends with the unit.
-        os.unshare(os.CLONE_NEWNS)
-        mnt("--make-rprivate", "/")
+        os.unshare(os.CLONE_NEWNS); mnt("--make-rprivate", "/")
+        # A spike slows this build, not the rest of the host (AWAI-4098: about 20 GiB of process memory measured).
+        subprocess.run(["systemctl", "set-property", "--runtime", open("/proc/self/cgroup").read().strip().rsplit("/", 1)[1], "MemoryHigh=36G"], check=True, capture_output=True)
         mnt("--bind", src, src); mnt("-o", "remount,bind,ro", src)
         for x in lowers:
             mnt("--bind", x, x); mnt("-o", "remount,bind,ro", x)
@@ -410,8 +411,7 @@ try:
                GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0="*")
     env.update({name: a[key] for key, name in (("targetRelease", "TARGET_RELEASE"), ("buildNumber", "BUILD_NUMBER")) if a.get(key)})
     # Reusing an earlier out/ needs the same executor and compiler wrapper it was built with, or every action reruns.
-    if a.get("soongNinja"):
-        env["SOONG_NINJA"] = "ninja"
+    env.update({"SOONG_NINJA": "ninja"} if a.get("soongNinja") else {})
     if a.get("ccache") and os.path.exists("/usr/bin/ccache"):
         env["USE_CCACHE"] = "1"; env["CCACHE_EXEC"] = "/usr/bin/ccache"
     as_gad = {} if allow_any else {"user": "gad", "group": "gad", "extra_groups": []}
@@ -3977,7 +3977,7 @@ export const FLEET_BUILD_ACTIONS: Record<string, BuildActionSpec> = {
   "compose-fleet-factory": fleetAction("compose-fleet-factory", "image", "state-changing", ["build", "targetFiles", "targetFilesSha256", "vbmeta", "vbmetaSha256", "gbl", "gblSha256"], ["v4", "rec", "out", "minFreeGb", "keepRaw", "otatools"], ["manual RC 147+ fleet factory composition (AWAI-4683 / AWAI-4678)"]),
   "build-derived-images": fleetAction("build-derived-images", "image", "state-changing", ["base", "apks"], ["out"], ["derived-image/build-images.sh (retired, AWAI-4377)"]),
   "create-persistence-images": fleetAction("create-persistence-images", "image", "state-changing", ["sourceDir", "outDir"], ["userdataBytes", "metadataBytes", "cacheBytes", "minFreeKb"], ["persistence/create-images.sh (retired, AWAI-4377)"]),
-  "gbl-build": fleetAction("gbl-build", "image", "state-changing", ["efiRev"], ["profile", "profileSha256"], ["bazel product build of the GBL (typed in a shell on gad)"], "required"),
+  "gbl-build": fleetAction("gbl-build", "image", "state-changing", ["efiRev"], ["profile", "profileSha256", "arch", "testAvbKey"], ["bazel product build of the GBL (typed in a shell on gad)"], "required"),
   "ab-packaging-check": fleetAction("ab-packaging-check", "boot-check", "read-only", ["profile", "check"], ["lineageRoot", "hardwareRoot", "out", "sharedPersistHeader"], ["ab/check-*.sh (retired, AWAI-4377)"]),
   "qemu-boot-check": fleetAction("vm-boot-test", "boot-check", "read-only", ["raw"], ["cert", "sequence", "label", "secs", "swapArtifact", "targetFiles", "targetSha256", "vbmeta", "vbmetaSha256", "upgradeTargetFiles", "upgradeTargetSha256", "upgradeVbmeta", "upgradeVbmetaSha256", "scratch"], ["qemu-system-x86_64 boots of a disk copy (typed in a shell on gad)"], "optional"),
   "factory-install-check": fleetAction("vm-boot-test", "boot-check", "read-only", ["sequence", "zst", "zstSha256", "rawSha256", "uki", "ukiSha256", "initrdTree"], ["cert", "label", "secs", "settle", "poll"], ["fleet installer VM rehearsal (typed in a shell on gad)"]),

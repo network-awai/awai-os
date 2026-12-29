@@ -47,10 +47,8 @@
 //                      network=record gives android boots a recorded network that reaches nothing outside, tries ADB from it and
 //                      lists what the guest sent; "flag" puts /metadata/.enable_insecure_debugging on the disk; sequence
 //                      "control flag control" with raw + rawSha256 boots a development disk that must fail those checks
-//   gbl-build          --artifact NEW, params efiRev (awai-os commit), [profile, profileSha256]: sends the efi tree of
-//                      efiRev, stages it into the pinned GBL (stage_pinned_gbl.py), runs check_host.py and the bazel
-//                      build of the loader library's tests and the product, as user gad, stores the EFI by SHA-256 and
-//                      records the EfiArtifact; a missing toolchain is fetched at its pinned revisions first
+//   gbl-build          --artifact NEW, params efiRev (awai-os commit), [profile, profileSha256, arch, testAvbKey]: builds the
+//                      loader of efiRev as user gad (README, "gbl-build") and records it as an EfiArtifact
 //   vm-sign            --artifact SOURCE, param as=NEW: signs SOURCE with the VM-only db key into NEW (signerKey vm-only)
 //   vm-uefi-keys-test  param scenario=enroll (uki, [signed]) or append (dbUki, dbxUki, v2, v1): OVMF boots of UEFI key
 //                      enrollment/append UKIs from a USB stick, each with an expected verdict (runs, refused, starts)
@@ -523,7 +521,8 @@ if not os.path.exists(os.path.join(efi, "stage_pinned_gbl.py")): finish({"ok": F
 gbl = os.path.join(w, "gbl"); shutil.rmtree(gbl, ignore_errors=True)
 run("clone", ["git", "clone", "-q", "--shared", "--no-checkout", LAB, gbl])
 run("checkout", ["git", "-C", gbl, "-c", "advice.detachedHead=false", "checkout", "-q", "--detach", PIN])
-profile = [a["profile"], a["profileSha256"]] if a.get("profile") else []
+cpu = {"x86_64": "x86_64", "arm64": "aarch64"}[a.get("arch") or "x86_64"]
+profile = ([a["profile"], a["profileSha256"]] if a.get("profile") else []) + (["--arch", "arm64"] if cpu == "aarch64" else []) + (["--test-avb-key", a["testAvbKey"]] if a.get("testAvbKey") else [])
 backend = json.loads(run("stage", [sys.executable, "-I", os.path.join(efi, "stage_pinned_gbl.py"), gbl, *profile, "--json"]).strip().splitlines()[-1])
 run("host-check", [sys.executable, "-I", os.path.join(efi, "check_host.py"), gbl, RUSTC, os.path.join(w, "host-out"), "--json"])
 # tools/bazel in the GBL source is a wrapper that runs bazel.py with the bundled interpreter; call them directly.
@@ -533,8 +532,8 @@ def bazel(verb, link, target):
                   "--output_base=" + OUTPUT_BASE, verb, "--jobs=8", "--lockfile_mode=off", "--symlink_prefix=" + os.path.join(w, link),
                   "--override_module=gbl=" + gbl + "/gbl", target], cwd=SRC, timeout=4 * 3600)
 bazel("test", "test-", "@gbl//libgbl:libgbl_test")
-bazel("build", "bazel-", "@gbl//efi:x86_64_prod")
-data = open(os.path.join(w, "bazel-bin", "external", "gbl+", "efi", "gbl_x86_64_prod.efi"), "rb").read()
+bazel("build", "bazel-", "@gbl//efi:" + cpu + "_prod")
+data = open(os.path.join(w, "bazel-bin", "external", "gbl+", "efi", "gbl_" + cpu + "_prod.efi"), "rb").read()
 digest = hashlib.sha256(data).hexdigest()
 target = os.path.join(store, digest + ".efi")
 open(target + ".tmp", "wb").write(data); os.replace(target + ".tmp", target)
@@ -542,7 +541,7 @@ artifact = osdk.EfiArtifact(artifact_id=a["artifactId"], kind="gbl", unsigned_sh
 problems = validated("record_efi_artifact", artifact_id=artifact.artifact_id, kind=artifact.kind, unsigned_sha256=artifact.unsigned_sha256,
                      unsigned_bytes=artifact.unsigned_bytes, signer_key=artifact.signer_key, build_run_id=artifact.build_run_id)
 if problems: finish({"ok": False, "error": "AWAI_OSDK_INVALID", "problems": problems})
-finish({"ok": True, "unsignedSha256": digest, "unsignedBytes": len(data), "backendMode": backend["mode"], "backendSha256": backend["backendSha256"], "path": target,
+finish({"ok": True, "unsignedSha256": digest, "unsignedBytes": len(data), "backendMode": backend["mode"], "backendSha256": backend["backendSha256"], "arch": cpu, "avbKey": backend.get("avbKey", "release"), "path": target,
         "efiArtifact": artifact.to_dict()})
 `, "file");
 
@@ -1767,16 +1766,17 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
       const efiRev = need(params.efiRev, RE.rev, "param efiRev");
       const profile = opt(params.profile, RE.hostPath, "param profile");
       const profileSha256 = profile ? need(params.profileSha256, RE.sha256, "param profileSha256") : undefined;
+      const arch = opt(params.arch, /^(x86_64|arm64)$/, "param arch"), testAvbKey = opt(params.testAvbKey, RE.hostPath, "param testAvbKey"); // stage_pinned_gbl.py refuses the key for the PC
       const tree = (ctx.efiTree ?? gitEfiTree)(efiRev);
       const result = ctx.runner(HOSTED_PROGRAM, hostedInput(String(op.operationId), GBL_BUILD_STEP, "gad",
-        { tree: tree.toString("base64"), treeSha256: sha256(tree), profile, profileSha256, artifactId, operationId: String(op.operationId) }), 6 * 3600_000);
+        { tree: tree.toString("base64"), treeSha256: sha256(tree), profile, profileSha256, arch, testAvbKey, artifactId, operationId: String(op.operationId) }), 6 * 3600_000);
       if (!result.ok) return { ok: false, summary: `build failed: ${result.error}`, evidence: JSON.stringify(result) };
       const typed = typedRow(result, "efiArtifact", { artifactId, kind: "gbl", signerKey: "none", buildRunId: String(op.operationId) });
       const unsignedSha256 = need(String(typed.unsignedSha256), RE.sha256, "the build's SHA-256");
       await act(ctx.writer, "record-efi-artifact", {
         artifactId, displayName: `GBL ${profile ? "product" : "reference"} build of awai-os ${efiRev.slice(0, 12)}`, kind: "gbl",
         unsignedSha256, unsignedBytes: Number(typed.unsignedBytes), signerKey: "none", buildRunId: String(op.operationId),
-        sourceRef: `network-awai/awai-os@${efiRev}:android/desktop/mainline-generic/efi; gbl f0b55183; backend ${result.backendMode} ${result.backendSha256}`,
+        sourceRef: `network-awai/awai-os@${efiRev}:android/desktop/mainline-generic/efi; gbl f0b55183; backend ${result.backendMode} ${result.backendSha256}${arch === "arm64" ? `; aarch64, AVB key ${result.avbKey}` : ""}`,
         issueKey: op.issueKey,
       });
       return { ok: true, summary: `${artifactId}: unsigned ${unsignedSha256}, backend ${result.backendMode} ${String(result.backendSha256).slice(0, 12)}`, evidence: JSON.stringify(result) };

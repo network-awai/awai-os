@@ -197,6 +197,20 @@ export const RECIPES: Record<string, Recipe> = {
     ],
     replaces: ["cc seed-boot-state + run (efi README)"],
   },
+  // The disk of the arm64 VM (AWAI-4098), on gad. Between the two: fleet-ops gbl-build with arch=arm64 and the profile, then vm-sign.
+  "vm-arm64-disk-profile": {
+    kind: "action", stage: "image", params: { targetFiles: abs("arm64 target-files"), hostTools: abs("unpacked otatools of the same build"), seed: abs("boot-state seed"), out: abs("new directory") },
+    steps: [{ argv: ["python3", "-I", "android/desktop/vm-arm64/vm-disk.py", "profile", "--target-files", "{targetFiles}", "--host-tools", "{hostTools}", "--seed", "{seed}", "--out", "{out}"], inputs: [`${EFI}/render-product-profile.py`] }],
+    replaces: ["qualification, NV plan and profile of the VM disk (written by hand)"],
+  },
+  "vm-arm64-disk-compose": {
+    kind: "action", stage: "image",
+    params: { targetFiles: abs("arm64 target-files"), hostTools: abs("unpacked otatools of the same build"), seed: abs("boot-state seed"), mtools: abs("directory with mcopy and mmd"),
+      loader: abs("signed arm64 loader"), loaderSha256: sha(), out: abs("new disk image") },
+    steps: [{ argv: ["python3", "-I", "android/desktop/vm-arm64/vm-disk.py", "compose", "--target-files", "{targetFiles}", "--host-tools", "{hostTools}", "--seed", "{seed}", "--mtools", "{mtools}",
+      "--loader", "{loader}", "--loader-sha256", "{loaderSha256}", "--out", "{out}"] }],
+    replaces: ["sgdisk, mke2fs, mcopy and dd of the VM disk (typed in a shell)"],
+  },
   "awai-pc-install-apply": {
     kind: "action", stage: "installer",
     params: { disk: abs("disk image file (never a block device)"), image: abs("verified install image"), sourceSha256: sha(), record: abs("record JSON") },

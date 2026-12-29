@@ -88,3 +88,13 @@ test("the arm64 product decision recomputes to its recorded totals, digest and s
   assert.equal(first[0], d.expectedWinner);
   assert.ok(first[1] > second[1]);
 });
+
+test("vm-arm64-run takes only a VM directory of this task and image files, and passes the steps on as they are", () => {
+  const run = BUILD_ACTIONS["vm-arm64-run"];
+  assert.ok(run.impl.kind === "local");
+  assert.deepEqual(run.impl.argv({ command: "start", dir: "/Volumes/Extreme SSD/awai-4098/vm", memory: "4096", steps: "[]", system: "/a/disk.img", firmware: "/a/code.fd", variables: "/a/vars.fd" }),
+    ["start", "/Volumes/Extreme SSD/awai-4098/vm", "[]", "--memory", "4096", "--system", "/a/disk.img", "--firmware", "/a/code.fd", "--variables", "/a/vars.fd"]);
+  assert.match("/Volumes/Extreme SSD/awai-4098/vm", run.params.dir.re);
+  for (const dir of ["/Volumes/Extreme SSD/other/vm", "/Users/x/awai-4098", "/tmp/awai-4098"]) assert.doesNotMatch(dir, run.params.dir.re);
+  for (const file of ["/a/disk.qcow2", "a/disk.img", "/a/disk.img\n"]) assert.doesNotMatch(file, run.params.system.re);
+});

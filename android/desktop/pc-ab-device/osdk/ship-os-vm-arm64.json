@@ -18,9 +18,9 @@
   "candidates": [],
   "platformConstraints": [
     {
-      "id": "arm64-loader-not-merged",
-      "statement": "The product and its A/B layer are those of the 7735HS (lineage_Generic_arm64_awai_ab). Its loader, the Awai GBL, is built and released for x86_64 only; until the arm64 port is merged and measured, boots-on-target and ota-from-installed cannot pass.",
-      "evidence": "android/desktop/mainline-generic/efi/stage_pinned_gbl.py; Linear AWAI-4098"
+      "id": "arm64-loader-not-measured",
+      "statement": "The product and its A/B layer are those of the 7735HS (lineage_Generic_arm64_awai_ab). Its loader, the Awai GBL, is ported to arm64 in this repository but has no release; until it is measured, boots-on-target and ota-from-installed cannot pass.",
+      "evidence": "android/desktop/mainline-generic/efi/arm64-handoff.patch; Linear AWAI-4098"
     }
   ]
 }

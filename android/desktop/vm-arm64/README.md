@@ -30,6 +30,20 @@ Each step is an OSDK Action: validate, then execute.
 7. `build-ops` `unmount-vm-arm64-source`, then `source-build-overlay` with `lowerLayers=<root>/disk/upper`,
    `product=lineage_Generic_arm64_awai_ab`, `variant=user` and a 10-digit `buildNumber`.
 
+## Loader and disk
+
+The VM starts as the PC does: Secure Boot, the Awai GBL, its slot state and TPM rollback counters, then the verified slot.
+
+1. `build-ops` `vm-arm64-disk-profile`: the loader profile of this disk, from the build's root vbmeta.
+2. `fleet-ops` `gbl-build` with `arch=arm64`, that profile and `testAvbKey`; then `vm-sign` with the VM-only certificate.
+3. `build-ops` `vm-arm64-disk-compose`: a 64 GiB disk with the partitions of the factory disk. `/data` takes the rest.
+4. On the Mac, `vm-arm64-run`: `start` with the disk, a Secure Boot build of AAVMF and variables that trust the VM-only
+   certificate, then `do`, `status`, `stop` and `cut`. The VM has no window; screens come from `["shot", name]`.
+
+What the arm64 loader does differently is in [`arm64-handoff.patch`](../mainline-generic/efi/arm64-handoff.patch): the
+kernel gets the firmware's device tree, without its command line, because the images carry none. QEMU therefore runs
+with `acpi=off`. The handoff marker stays `generic_x86_64_v3`; it names the protocol, not the processor.
+
 ## Limits
 
-The arm64 port of the loader (Awai GBL) is not in the repository yet, so target-files of this product do not boot.
+The disk and the loader are made with test keys. No release key covers this product, so nothing built this way can be shipped.
