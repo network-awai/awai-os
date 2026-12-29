@@ -51,6 +51,9 @@ lines = [l for l in data.decode("utf-8", "replace").splitlines() if prefix and l
 print(json.dumps({"entry": entry, "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data), "lines": lines}))
 `;
 
+/** Owner GUID of the test certificate in the UEFI variables of the arm64 VM; it names nobody. */
+const VM_OWNER = "a4098a64-0000-4000-8000-000000000001";
+
 export const RECIPES: Record<string, Recipe> = {
   // ------------------------------------------------------------------ app builds (android/build.py is sign-publish store.build)
   "store-client-cljs": {
@@ -210,6 +213,12 @@ export const RECIPES: Record<string, Recipe> = {
     steps: [{ argv: ["python3", "-I", "android/desktop/vm-arm64/vm-disk.py", "compose", "--target-files", "{targetFiles}", "--host-tools", "{hostTools}", "--seed", "{seed}", "--mtools", "{mtools}",
       "--loader", "{loader}", "--loader-sha256", "{loaderSha256}", "--out", "{out}"] }],
     replaces: ["sgdisk, mke2fs, mcopy and dd of the VM disk (typed in a shell)"],
+  },
+  "vm-arm64-firmware-variables": {
+    kind: "action", stage: "vm", params: { tool: abs("unpacked python3-virt-firmware package"), template: abs("empty AAVMF variables"), certificate: abs("VM-only certificate (PEM)"), out: abs("new variables file") },
+    steps: [{ argv: ["{tool}/usr/bin/virt-fw-vars", "--input", "{template}", "--output", "{out}", "--set-pk", VM_OWNER, "{certificate}", "--add-kek", VM_OWNER, "{certificate}", "--add-db", VM_OWNER, "{certificate}", "--secure-boot"],
+      env: { PYTHONPATH: "{tool}/usr/lib/python3/dist-packages" } }],
+    replaces: ["virt-fw-vars for the VM's Secure Boot keys (typed in a shell)"],
   },
   "awai-pc-install-apply": {
     kind: "action", stage: "installer",
