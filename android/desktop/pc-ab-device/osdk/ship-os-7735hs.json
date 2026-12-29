@@ -520,6 +520,52 @@
           "source": "no real-unit /data readback on 1796450148 recorded yet; factory image retains 16 GiB p13 pending post-boot installer-relocate-userdata.efi"
         }
       }
+    },
+    {
+      "build": "1796450149",
+      "label": "RC 1796450149 (pre-pilot staged; Store v20, Launcher3QuickStep #1483/#554/#1412, LineageSettingsProvider #1475)",
+      "measurements": {
+        "user-release-keys": {
+          "value": "pass",
+          "at": "2026-12-29T06:47:00Z",
+          "source": "tf-1796450149.zip (3469416559 B, sha256 d036a7e3c716f42f24037d4316c3d33327b1ec4d34ddf08d073783b0271527e4): staged with sourceRepairs=[true, true] and no acceptMissingRepairs override; Launcher3QuickStep (22086738 B, b87085c0..., releasekey-apk 614bd915..., ledger #140, ItonamiTaskbar+overlapsRailFreeform dex True); LineageSettingsProvider v37 (66286 B, c14b692c..., platform-apk f4387023..., ledger #141, trust_interface_hinted dex True); DocumentsUI v37 (88fe5b99..., f4387023...); LineageSetupWizard v5 (982d3ca5..., f4387023...); AwaiHome v26 (f0110423...); AudioFX absent"
+        },
+        "avb-ab": {
+          "value": "pass",
+          "at": "2026-12-29T06:35:51Z",
+          "source": "product-vbmeta-1796450149.img (8192 B, sha256 1a2d8fa0a51b64a185210a3968585a576947a01788a7b9c561edc49ede3fce30, delegated ledger #142, rollback index 5): 7/7 AVB partitions verified GREEN via avbtool verify_image --follow_chain_partitions; fac149disk (op-2026-12-29-e18c7c0f, AVB green, TPM2 NV commissioned); gate149prod (op-2026-12-29-64bf2fab, BootObservation op-2026-12-29-64bf2fab.boot1, AVB green, BOOT_COMPLETED=yes in 223s, UPDATER_PERIODIC_SCHEDULED=yes); upg147to149 (op-2026-12-29-4b99033c, 219s->111s green); upg148to149 (op-2026-12-29-d4fc6689, 214s->113s green)"
+        },
+        "standard-apps": {
+          "value": "pass",
+          "at": "2026-12-29T06:47:00Z",
+          "source": "image-apk-inventory.20261229062139 on super-1796450149.raw.zst (16bb147ea17f96efb60530155f4b0046c0f71d2092b458444451df45f775a765): 15/15 key APKs verified signatureVerified=true debuggable=false, 0 AudioFX — Store v20 (13579924 B, dc587534..., prod signer 424f814d..., 0 AutoUpdateJob manifest services), plus all RC 148 standard APKs and AwaiHome v26 preserved. Cuttlefish instance 9 (cuttlefish-rc149-qa.20261229064107, runtimeRemoved=true): trust_interface_hinted=1 and zero Trust welcome; Store v20 Yotei visible JA/EN, Torihiki hidden, rev 20 valid until 2027-01-24, auto-update toggle hidden, recovery dialog opens; Launcher3 launched Gallery (taskbar), Files and Settings (All Apps) with AwaiHome v26 as HOME role; Burauza b48451c2 auth URL, MurakumoNet resumed, Kagitaba primary, shell refused; clock expiry recovery separately proven in #1508 on rootable AOSP 17 (lineage_cf_phone_x86_64 guest stayed rootUid=2000)"
+        },
+        "agent-access": {
+          "value": "pass",
+          "at": "2026-12-29T06:22:19Z",
+          "source": "image-apk-inventory.20261229062139 confirms AwaiAgentAccess v3 (90501 B, c2c5a498bbc3293e1810979719de31ec6526ec27257ebdf0f6db633fcd2b8284, signer a27a93b0...) preserved from RC 146/147/148"
+        },
+        "product-signed-ota": {
+          "value": "unknown",
+          "at": "2026-12-29T06:44:26Z",
+          "source": "ota-1796450149-inc148.zip (17476841 B, c2e8fa75..., ledger #143-#145) and ota-1796450149-inc147.zip (66099813 B, d1ff84ed..., ledger #146-#148) passed verify-ota --require-streaming; ota-full payloads signed (#149-#150) on build host with whole-file sign/upload deferred off DERP relay. release-2026-12 manifest signing, prerelease upload, and pilot feed deploy run immediately after this prep PR merges"
+        },
+        "boots-on-fleet-unit": {
+          "value": "unknown",
+          "at": "2026-12-29T06:47:00Z",
+          "source": "no fleet unit booted 1796450149 yet"
+        },
+        "ota-from-installed": {
+          "value": "unknown",
+          "at": "2026-12-29T06:47:00Z",
+          "source": "no real-unit OTA readback from installed 147/148 to 149 recorded yet"
+        },
+        "data-full-disk": {
+          "value": "unknown",
+          "at": "2026-12-29T06:47:00Z",
+          "source": "no real-unit /data readback on 1796450149 recorded yet; factory image retains 16 GiB p13 pending post-boot relocate"
+        }
+      }
     }
   ],
   "platformConstraints": [

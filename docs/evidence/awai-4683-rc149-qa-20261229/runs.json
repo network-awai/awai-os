@@ -1,0 +1,48 @@
+{
+  "schema": "awai.evidence.runs.v1",
+  "issue": "AWAI-4683",
+  "related": ["AWAI-4412", "AWAI-4694", "AWAI-3563", "AWAI-4593"],
+  "build": "1796450149",
+  "date": "2026-12-29",
+  "approvalRef": "AWAI-4683:orca:item:1550#e31437",
+  "prs": {
+    "platformApkAllowlist": "network-awai/awai-os#1511 (5344df26)",
+    "cuttlefishRc149Qa": "network-awai/awai-os#1512 (50dac4ab)",
+    "cuttlefishRc149QaSelectors": "network-awai/awai-os#1513 (7aa393d2)"
+  },
+  "delegatedLedger": {
+    "140": "releasekey-apk apk build 37 Launcher3QuickStep (b87085c01ce2e764075dd8ccd4912daa8fa411c11723c37a73ba9f56abbcb1ca)",
+    "141": "platform-apk apk build 37 LineageSettingsProvider (c14b692cd96d076b12b2ba9f25a08e23316aaaf6be66a9d0cf082c0c56c3bb34)",
+    "142": "production avb-release vbmeta build 1796450149 (product-vbmeta 1a2d8fa0a51b64a185210a3968585a576947a01788a7b9c561edc49ede3fce30)",
+    "143": "production ota-release ota-payload inc148 p0",
+    "144": "production ota-release ota-payload inc148 p1",
+    "145": "production ota-release ota-whole-file inc148 (c2e8fa7574e309dadb02e51cdf38f9bd1e997547ea1e9b5e6425cf809940d9b6)",
+    "146": "production ota-release ota-payload inc147 p0",
+    "147": "production ota-release ota-payload inc147 p1",
+    "148": "production ota-release ota-whole-file inc147 (d1ff84ed9984d58a490f844267dce2a69fbfc6b454131ab3ea54f8aaf204c120)",
+    "149": "production ota-release ota-payload full p0 (whole-file sign/upload deferred off DERP)",
+    "150": "production ota-release ota-payload full p1 (whole-file sign/upload deferred off DERP)"
+  },
+  "artifacts": {
+    "targetFiles": { "bytes": 3469416559, "sha256": "d036a7e3c716f42f24037d4316c3d33327b1ec4d34ddf08d073783b0271527e4" },
+    "vbmeta": { "bytes": 8192, "sha256": "1a2d8fa0a51b64a185210a3968585a576947a01788a7b9c561edc49ede3fce30", "rollbackIndex": 5 },
+    "superZst": { "bytes": 1365074085, "sha256": "16bb147ea17f96efb60530155f4b0046c0f71d2092b458444451df45f775a765" },
+    "factoryRaw": { "bytes": 34359738368, "sha256": "5b6a2acd7797928e31527a8bc421aecd1ff9265bc5aaa1d0f7533056841d4cae" },
+    "factoryZst": { "bytes": 1455658677, "sha256": "89eb74776c2b664a7db887ad6a54c088237d205c2b6f6ae7b778c097fb07aa40" },
+    "otaInc148": { "bytes": 17476841, "sha256": "c2e8fa7574e309dadb02e51cdf38f9bd1e997547ea1e9b5e6425cf809940d9b6", "streamingVerified": true },
+    "otaInc147": { "bytes": 66099813, "sha256": "d1ff84ed9984d58a490f844267dce2a69fbfc6b454131ab3ea54f8aaf204c120", "streamingVerified": true },
+    "otaFullUnsigned": { "bytes": 1320090546, "status": "deferred-off-derp-payload-signed" }
+  },
+  "operations": {
+    "factoryCompose": "op-2026-12-29-af870641",
+    "inventory": "image-apk-inventory.20261229062139",
+    "qemuFactoryDiskDbV2": "op-2026-12-29-e18c7c0f",
+    "qemuGate149Prod": "op-2026-12-29-64bf2fab",
+    "bootObservationId": "op-2026-12-29-64bf2fab.boot1",
+    "qemuUpgrade147To149": "op-2026-12-29-4b99033c",
+    "qemuUpgrade148To149": "op-2026-12-29-d4fc6689",
+    "cuttlefishDevImage": "cuttlefish-dev-image.20261229062216",
+    "cuttlefishRc149Qa01": "cuttlefish-rc149-qa.20261229062938",
+    "cuttlefishRc149Qa02": "cuttlefish-rc149-qa.20261229064107"
+  }
+}
