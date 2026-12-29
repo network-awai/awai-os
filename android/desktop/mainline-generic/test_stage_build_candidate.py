@@ -97,6 +97,10 @@ class StageBuildCandidateTest(unittest.TestCase):
         self.assertEqual(len(pc), len(vm))
         product = vm[f"{generic}Generic_arm64/lineage_Generic_arm64_awai_ab.mk"].decode()
         added = f"PRODUCT_PACKAGES += AwaiAgentAccess\n$(call inherit-product, {generic}awai-bootanimation/product.mk)\n"
+        # The PC's own GPU drivers stay out of the virtual machine; the PC board file has no such filter.
+        self.assertRegex(vm[f"{generic}Generic_arm64/BoardConfig.mk"].decode(),
+                         r"BOARD_MESA3D_VULKAN_DRIVERS := \$\(filter-out [^,]* amd [^,]* radeonsi,")
+        self.assertNotIn("MESA3D", pc[f"{generic}Generic_x86_64/BoardConfig.mk"].decode())
         self.assertEqual(product.replace(added, "").replace("arm64", "x86_64"),
                          pc[f"{generic}Generic_x86_64/lineage_Generic_x86_64_awai_ab.mk"].decode())
         own_text = b"".join(vm[name.replace("{}", "arm64")] for name in own).decode()
