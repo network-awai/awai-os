@@ -5,12 +5,12 @@
   "proposalOnly": true,
   "grantsAuthority": false,
   "dataEqualsAuthority": false,
-  "baselineDigest": "cd282cac1b1000fda4011ab6015837a7915e6edd5aee3eec67b5a2e20e0e801d",
+  "baselineDigest": "454109bf4bb3d179fd948d12da3af6bff4697027d13c3ca1644eebed4c7f02bf",
   "ratchets": {
     "ratchet-zero-sh-mjs": {
       "id": "ratchet-zero-sh-mjs",
       "mode": "ratchet",
-      "count": 32,
+      "count": 27,
       "description": "Zero new .sh / .mjs automation scripts in scripts/, ci/, ontology/scripts/",
       "files": [
         "ci/android/run.mjs",
@@ -21,13 +21,8 @@
         "scripts/ci/python-suite.sh",
         "scripts/ci/sanka-vm-gate.sh",
         "scripts/design/juice.mjs",
-        "scripts/operator/actions-to-awaifs.mjs",
-        "scripts/operator/awaifs-offsite.mjs",
-        "scripts/operator/publish-recovery-root.mjs",
         "scripts/operator/queue-vke-pc-release.sh",
-        "scripts/operator/recover-actions.mjs",
         "scripts/operator/release-artifacts-secret.mjs",
-        "scripts/operator/remote-cold-proof.mjs",
         "scripts/operator/same-build/build-inside.sh",
         "scripts/operator/same-build/workflow.sh",
         "scripts/operator/testdata/fake-kubectl.mjs",
@@ -56,10 +51,10 @@
     "ratchet-adr-0093-secrets-pii": {
       "id": "ratchet-adr-0093-secrets-pii",
       "mode": "ratchet",
-      "count": 818,
+      "count": 816,
       "description": "ADR-0093 secrets (hard-deny) and legacy local paths / private IPs / emails (ratchet)",
       "secretCount": 0,
-      "piiPathIpCount": 818
+      "piiPathIpCount": 816
     },
     "ratchet-sync-io-and-polling": {
       "id": "ratchet-sync-io-and-polling",
@@ -87,9 +82,9 @@
         "android/desktop/pc-ab-device/osdk/awai-pr-ci.mts": 1163,
         "android/desktop/pc-ab-device/osdk/awai-repo-ci-gad.mts": 843,
         "android/desktop/pc-ab-device/osdk/awai-repo-ci.mts": 1130,
-        "android/desktop/pc-ab-device/osdk/build-ops.mts": 5225,
+        "android/desktop/pc-ab-device/osdk/build-ops.mts": 5098,
         "android/desktop/pc-ab-device/osdk/build-ops.test.mts": 2339,
-        "android/desktop/pc-ab-device/osdk/device-ops.mts": 3665,
+        "android/desktop/pc-ab-device/osdk/device-ops.mts": 3649,
         "android/desktop/pc-ab-device/osdk/device-ops.test.mts": 2288,
         "android/desktop/pc-ab-device/osdk/device-procedures.mts": 868,
         "android/desktop/pc-ab-device/osdk/fleet-builders.mts": 2493,
