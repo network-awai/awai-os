@@ -52,31 +52,15 @@ import {
 } from "./awai-pr-ci.mts";
 import { JOB_MEMORY_MIB, MIN_JOB_MEMORY_MIB, QUEUE_DIR, type CiRequest, type QueueGate, type Reserve } from "./awai-repo-ci-gad.mts";
 import { compareArgs, notNeededText, parseChanged, pathsErrors, splitByPaths } from "./awai-repo-ci-paths.mts";
+import { ALLOWED_IMAGE_RE, DEBUG_KEYSTORE, IMAGE_BUILD_CONTEXTS, debugKeyCommand, isAndroidImage, jobImage, runImages } from "./awai-repo-ci-images.mts";
 import { newerHead, parseUse, settledReceipt, useCommand, useTrap, type StepUse } from "./awai-repo-ci-settled.mts";
 import { fetchOnGad, gadSource, placesOf, sendCommit, unpackCommand } from "./awai-repo-ci-source.mts";
 import { evaluateCiExecutionPlane } from "./pipeline-functions.mts";
 
 export const AWAI_REPO_CI_SCHEMA = "awai-repo-ci.v1" as const;
 export const AWAI_REPO_CI_RECEIPT_SCHEMA = "awai-repo-ci-receipt.v1" as const;
-/** Reviewed CI images; definitions live in ./ci-images/<name>.Containerfile and are built on gad by `image-build`. */
-export const ALLOWED_IMAGE_RE = /^awai-ci-(?:node24|clj24|native|android):\d{8}$/;
-/** Extra build contexts on gad, by image: read-only host directories an image copies from. */
-const IMAGE_BUILD_CONTEXTS: Readonly<Record<string, string>> = { "awai-ci-android": "--build-context android-sdk=/home/gad/android-sdk" };
 /** Kept job artifacts on gad, one directory per SHA-256. */
 export const REPO_CI_ARTIFACT_ROOT = "/home/gad/awai-ci-artifacts" as const;
-/**
- * One debug key for all Android jobs. Gradle makes a new one in every fresh home, and then two builds of one commit differ in
- * their signature only. It is Android's public debug key by name and password, made on gad once; it signs no release.
- */
-export const DEBUG_KEYSTORE = "/home/gad/awai-ci-debug-key/debug.keystore";
-const isAndroidImage = (image: string) => image.startsWith("awai-ci-android:");
-
-/** The gad command that makes DEBUG_KEYSTORE when it is missing; of two at once, the first file stays. */
-export function debugKeyCommand(image: string): string {
-  const dir = DEBUG_KEYSTORE.slice(0, DEBUG_KEYSTORE.lastIndexOf("/"));
-  const make = "keytool -genkeypair -keystore /k/$0 -storetype PKCS12 -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10950 -dname 'CN=Android Debug,O=Android,C=US'";
-  return `test -s ${q(DEBUG_KEYSTORE)} || { mkdir -p ${q(dir)} && docker run --rm --network none --user ${GAD_HOST.user} --cap-drop ALL --volume ${q(`${dir}:/k:rw`)} ${q(image)} bash -c ${q(make)} new.$$ && mv -n ${q(dir)}/new.$$ ${q(DEBUG_KEYSTORE)}; }`;
-}
 
 const MAX_ARTIFACTS = 5, MAX_ARTIFACT_BYTES = 200 * 1024 * 1024;
 export const REPO_CI_LEDGER = "/home/gad/.local/state/itonami-vm/awai-repo-ci-ledger.jsonl" as const;
@@ -111,6 +95,8 @@ export const REPO_CI_TIERS: readonly RepoCiTier[] = ["pr", "main"];
 export interface RepoCiJob {
   id: string;
   tier?: RepoCiTier;
+  /** Image for this job (AWAI-4839: a spec mixes node and Rust jobs). Missing: the spec image. */
+  image?: string;
   workdir?: string;
   install?: string[];
   steps: RepoCiStep[];
@@ -143,7 +129,7 @@ export function validateRepoCiSpec(raw: unknown): { ok: true; spec: RepoCiSpec }
   const s = raw as Partial<RepoCiSpec> | null;
   if (!s || typeof s !== "object") return { ok: false, errors: ["spec must be an object"] };
   if (s.schema !== AWAI_REPO_CI_SCHEMA) errors.push(`schema must be ${AWAI_REPO_CI_SCHEMA}`);
-  if (typeof s.image !== "string" || !ALLOWED_IMAGE_RE.test(s.image)) errors.push("image must be an allowlisted awai-ci-{node24,clj24,native,android}:YYYYMMDD image");
+  if (typeof s.image !== "string" || !ALLOWED_IMAGE_RE.test(s.image)) errors.push("image must be an allowlisted awai-ci-{node24,clj24,native,android,rust}:YYYYMMDD image");
   if (!Array.isArray(s.jobs) || s.jobs.length === 0) errors.push("jobs must be a non-empty array");
   let total = 0;
   const jobIds = new Set<string>();
@@ -152,6 +138,7 @@ export function validateRepoCiSpec(raw: unknown): { ok: true; spec: RepoCiSpec }
     jobIds.add(j?.id);
     if (!safePath(j?.workdir)) errors.push(`job ${j?.id}: unsafe workdir`);
     if (j?.tier !== undefined && !REPO_CI_TIERS.includes(j.tier)) errors.push(`job ${j?.id}: tier must be one of ${REPO_CI_TIERS.join(", ")}`);
+    if (j?.image !== undefined && !ALLOWED_IMAGE_RE.test(j.image)) errors.push(`job ${j?.id}: image must be an allowlisted awai-ci-{node24,clj24,native,android,rust}:YYYYMMDD image`);
     if (j?.install !== undefined && (!Array.isArray(j.install) || j.install.some((c) => typeof c !== "string" || !c.trim()))) {
       errors.push(`job ${j?.id}: install must be non-empty strings`);
     }
@@ -612,7 +599,9 @@ function whyNeedless(target: Target, job: RepoCiJob, requestedAtMs: number): { r
 }
 
 /** Every job of a run in a process of its own, side by side; each waits for its own slot. */
-async function runJobsSideBySide(target: Target, jobs: RepoCiJob[], opts: RunOptions) {
+async function runJobsSideBySide(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[], opts: RunOptions) {
+  const missing = runImages(spec, jobs).filter((image) => gad(`docker image inspect ${q(image)} >/dev/null 2>&1`, undefined, 30_000).status !== 0);
+  if (missing.length > 0) return { ok: false, phase: "VALIDATE_AND_EXECUTE", code: "IMAGE_NOT_PROVISIONED", images: missing };
   const outcomes = await Promise.all(jobs.map((job) => new Promise<Record<string, any>>((ok) => {
     const args = ["--no-warnings", fileURLToPath(import.meta.url), "run", "--repo", target.ref.slug, "--sha", target.sha, "--job", job.id, "--execute", "--wait-min", String((opts.waitMs ?? DEFAULT_WAIT_MS) / 60_000)];
     if (opts.publish) args.push("--publish");
@@ -739,7 +728,7 @@ function sayNotNeeded(target: Target, jobs: RepoCiJob[], publish: boolean) {
 }
 
 async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[], opts: RunOptions): Promise<Record<string, unknown>> {
-  if (opts.execute && jobs.length > 1) return runJobsSideBySide(target, jobs, opts);
+  if (opts.execute && jobs.length > 1) return runJobsSideBySide(target, spec, jobs, opts);
   const probe = probeGad();
   const base = evaluateAdmission(target.ref, probe, GAD_HOST.hostId, gadDeviceDecision(probe));
   const refusal = (queue: QueueGate[], more: Record<string, unknown> = {}) => {
@@ -750,12 +739,14 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
   // what no turn can change is refused at once, without a ticket
   if (base.gates.some((g) => !g.passed && !/^g[345]-/.test(g.id))) return refusal([]);
 
-  const imageOk = gad(`docker image inspect ${q(spec.image)} >/dev/null 2>&1`, undefined, 30_000).status === 0;
-  if (!imageOk) return { ok: false, phase: "VALIDATE_AND_EXECUTE", code: "IMAGE_NOT_PROVISIONED", image: spec.image };
-
   const isPublic = (sh("gh", ["api", `repos/${target.ref.slug}`, "-q", ".private"], { timeoutMs: 30_000 }).stdout.toString("utf8").trim()) === "false";
+  // Every image all jobs will run is checked once, before the first job starts: a missing image
+  // refuses the run while nothing has run, so no finished result is lost to a later job's image.
+  const missing = runImages(spec, jobs).filter((image) => gad(`docker image inspect ${q(image)} >/dev/null 2>&1`, undefined, 30_000).status !== 0);
+  if (missing.length > 0) return { ok: false, phase: "VALIDATE_AND_EXECUTE", code: "IMAGE_NOT_PROVISIONED", images: missing };
   const results: Array<Record<string, unknown>> = [];
   for (const job of jobs) {
+    const image = jobImage(spec, job);
     // room for the longest name of a phase, so a container's name always starts with its run's
     const runId = `rci-${target.sha.slice(0, 12)}-${job.id.slice(0, 24)}-${Date.now().toString(36)}`;
     // The commit is brought to gad while the run waits, so its slot is not spent on that.
@@ -827,8 +818,8 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
         }
         if (up.status !== 0) throw new Error(`stage to gad failed: ${String(up.stderr ?? "").trim().slice(-400)}`);
       }
-      if (isAndroidImage(spec.image)) {
-        const key = gad(debugKeyCommand(spec.image), undefined, 120_000);
+      if (isAndroidImage(image)) {
+        const key = gad(debugKeyCommand(image), undefined, 120_000);
         if (key.status !== 0) throw new Error(`no debug key on gad: ${key.stderr.trim().slice(-200)}`);
       }
       const phases: Array<{ id: string; phase: "install" | "step"; run: string; workdir: string; network: "none" | "bridge"; env?: Record<string, string>; timeoutSec: number; parallel?: boolean }> = [
@@ -838,7 +829,7 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
       const commandOf = (p: (typeof phases)[number], memoryMiB: number | undefined) => {
         // the number keeps names apart that are the same after the cut
         const name = `${runId}-${phases.indexOf(p)}-${p.id}`.slice(0, 63);
-        const argv = buildRepoCiDockerArgs({ name, workDir, image: spec.image, workdir: p.workdir, network: p.network, env: p.env, command: useTrap(p.id) + p.run, slot: lease.slot, oldLabel: lease.oldLabel, memoryMiB });
+        const argv = buildRepoCiDockerArgs({ name, workDir, image, workdir: p.workdir, network: p.network, env: p.env, command: useTrap(p.id) + p.run, slot: lease.slot, oldLabel: lease.oldLabel, memoryMiB });
         return phaseCommand(argv, name, `${workDir}/.awai-ci/${p.id}.log`, p.timeoutSec);
       };
       for (const group of phaseGroups(phases)) {

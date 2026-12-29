@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { sharedConnection } from "./awai-pr-ci.mts";
-import { buildRepoCiDockerArgs, buildRepoCiReceipt, DEBUG_KEYSTORE, debugKeyCommand, folderPeakCommand, gadHelperCommand, groupCommand, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, memoryPeakOf, mergeJobOutcomes, parseFolderPeak, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicStageFetch, publicTarballUrl, readSpec, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, repoCiStoreDir, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, folderPeakCommand, gadHelperCommand, groupCommand, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, memoryPeakOf, mergeJobOutcomes, parseFolderPeak, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicStageFetch, publicTarballUrl, readSpec, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, repoCiStoreDir, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
+import { DEBUG_KEYSTORE, debugKeyCommand } from "./awai-repo-ci-images.mts";
 
 const good = {
   schema: "awai-repo-ci.v1",
@@ -30,6 +31,8 @@ test("repo CI spec validation is fail-closed", () => {
   assert.equal(bad((s) => (s.jobs[0].artifacts = ["app/build/app-debug.apk"])), true);
   for (const wrong of [[], ["../x.apk"], ["/etc/passwd"], ["app/"], ["a b.apk"], ["a.apk;id"], Array(6).fill("a.apk"), "a.apk"]) assert.equal(bad((s) => (s.jobs[0].artifacts = wrong)), false, JSON.stringify(wrong));
   assert.equal(bad((s) => (s.image = "awai-ci-tauri-rust:0839563634a0")), false);
+  assert.equal(bad((s) => (s.image = "awai-ci-rust:20261230")), true);
+  assert.equal(bad((s) => (s.image = "awai-ci-rust:latest")), false);
   assert.equal(bad((s) => (s.jobs[0].steps[0].workdir = "../etc")), false);
   assert.equal(bad((s) => (s.jobs[0].steps[0].workdir = "/abs")), false);
   assert.equal(bad((s) => (s.jobs[0].steps[0].env = { GITHUB_TOKEN: "x" })), false);
@@ -40,6 +43,17 @@ test("repo CI spec validation is fail-closed", () => {
   assert.equal(bad((s) => (s.jobs[0].steps[0].parallel = true)), true);
   assert.equal(bad((s) => (s.jobs[0].steps[0].parallel = "yes")), false);
   for (const wrong of [512, 8192, 2048.5, "2048"]) assert.equal(bad((s) => (s.jobs[0].memoryMiB = wrong)), false);
+});
+
+test("a job image must be an allowlisted reviewed image (AWAI-4839)", () => {
+  const withJob = (patch: (s: any) => void) => {
+    const s = structuredClone(good) as any;
+    patch(s);
+    return validateRepoCiSpec(s).ok;
+  };
+  assert.equal(withJob((s) => (s.jobs[0].image = "awai-ci-rust:20261229")), true);
+  assert.equal(withJob((s) => (s.jobs[0].image = "awai-ci-rust:latest")), false);
+  assert.equal(withJob((s) => (s.jobs[0].image = "ubuntu:latest")), false);
 });
 
 test("the committed awai-os .awai/ci.json is valid", () => {
