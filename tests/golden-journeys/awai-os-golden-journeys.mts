@@ -5,6 +5,8 @@
  * Canonical specs (network-awai-apex docs/agent-delivery-research-20261227.ja.md §7.5):
  *   1. gj-awai-os-01-cuttlefish-boot-webview
  *   2. gj-awai-os-02-ota-delta-rollback
+ *   3. gj-awai-os-03-awaifs-mount-persist
+ *   4. gj-awai-os-04-sandbox-egress-isolation
  *
  * Hard boundary:
  *   - Uses real `device-ops.mts` / `fleet-ops.mts` / `emulators.mts` OSDK contracts (`VALIDATE_ONLY -> VALIDATE_AND_EXECUTE`).
@@ -45,6 +47,12 @@ import {
   type Writer,
 } from "../../android/desktop/pc-ab-device/osdk/fleet-ops.mts";
 import { platformState } from "../../android/desktop/pc-ab-device/osdk/platform-state.mts";
+import {
+  runAwaifsMountPersistJourney,
+  runSandboxEgressIsolationJourney,
+} from "./awai-os-golden-journeys-part2.mts";
+
+export { runAwaifsMountPersistJourney, runSandboxEgressIsolationJourney };
 
 export const GOLDEN_JOURNEY_SCHEMA = "awai.golden-journeys.v1" as const;
 export const GOLDEN_JOURNEY_REPO = "network-awai/awai-os" as const;
@@ -65,7 +73,11 @@ export interface JourneyCheck {
 }
 
 export interface GoldenJourneyResult {
-  readonly journeyId: "gj-awai-os-01-cuttlefish-boot-webview" | "gj-awai-os-02-ota-delta-rollback";
+  readonly journeyId:
+    | "gj-awai-os-01-cuttlefish-boot-webview"
+    | "gj-awai-os-02-ota-delta-rollback"
+    | "gj-awai-os-03-awaifs-mount-persist"
+    | "gj-awai-os-04-sandbox-egress-isolation";
   readonly ok: boolean;
   readonly executionMode: "osdk-contract-deterministic";
   readonly liveCuttlefishTarget: typeof LIVE_CUTTLEFISH_TARGET;
@@ -74,6 +86,12 @@ export interface GoldenJourneyResult {
   readonly realDeviceAcceptanceCompleted: false;
   readonly physicalFlashAttempted?: false;
   readonly physicalFlashRequiresOwner?: true;
+  readonly hostMountsCount?: 0;
+  readonly macosWorktreesCreated?: 0;
+  readonly networkMode?: "none";
+  readonly egressDenied?: true;
+  readonly leftoverProcessCount?: 0;
+  readonly secretsDetected?: 0;
   readonly macosGuiTccUsed: false;
   readonly proposalOnly: true;
   readonly grantsAuthority: false;
@@ -491,9 +509,11 @@ export async function runOtaDeltaRollbackJourney(): Promise<GoldenJourneyResult>
 }
 
 export async function runAllGoldenJourneys(): Promise<GoldenJourneySuiteReport> {
-  const journeys = [
+  const journeys: GoldenJourneyResult[] = [
     await runCuttlefishBootWebviewJourney(),
     await runOtaDeltaRollbackJourney(),
+    await runAwaifsMountPersistJourney(),
+    await runSandboxEgressIsolationJourney(),
   ];
   return {
     schema: GOLDEN_JOURNEY_SCHEMA,
