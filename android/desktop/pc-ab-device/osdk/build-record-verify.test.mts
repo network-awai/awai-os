@@ -22,7 +22,7 @@ function fixture(): { record: BuildRecord; inputs: VerifyInputs } {
     },
     inputs: {
       recordSha256: sha("record"), patches: { "1.patch": "one", "2.patch": "two" }, pinnedManifest, kernelManifest,
-      runs: { build: "101", artifacts: { targetFiles: target, factoryRaw: raw, factoryZst: { sha256: sha("zst") } } },
+      runs: { build: "101", artifacts: { targetFiles: { ...target }, factoryRaw: raw, factoryZst: { sha256: sha("zst") } } },
       fleet: { image: { filename: "Awai-101-Factory.raw.zst", rawSha256: raw.sha256, rawBytes: raw.bytes, zstSha256: sha("zst") } },
     },
   };
