@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { sharedConnection } from "./awai-pr-ci.mts";
-import { buildRepoCiDockerArgs, buildRepoCiReceipt, DEBUG_KEYSTORE, debugKeyCommand, folderPeakCommand, gadHelperCommand, groupCommand, jobImage, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, memoryPeakOf, mergeJobOutcomes, parseFolderPeak, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicStageFetch, publicTarballUrl, readSpec, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, repoCiStoreDir, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, DEBUG_KEYSTORE, debugKeyCommand, folderPeakCommand, gadHelperCommand, groupCommand, jobImage, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, memoryPeakOf, mergeJobOutcomes, parseFolderPeak, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicStageFetch, publicTarballUrl, readSpec, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, repoCiStoreDir, runImages, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
 
 const good = {
   schema: "awai-repo-ci.v1",
@@ -56,6 +56,12 @@ test("a job runs its own reviewed image, else the spec image (AWAI-4839)", () =>
   assert.equal(withJob((s) => (s.jobs[0].image = "awai-ci-rust:20261229")), true);
   assert.equal(withJob((s) => (s.jobs[0].image = "awai-ci-rust:latest")), false);
   assert.equal(withJob((s) => (s.jobs[0].image = "ubuntu:latest")), false);
+});
+
+test("the run collects every job image once, before the first job starts (AWAI-4839)", () => {
+  const spec = { image: "awai-ci-node24:20261216" };
+  assert.deepEqual(runImages(spec, []), []);
+  assert.deepEqual(runImages(spec, [{}, { image: "awai-ci-rust:20261229" }, {}]), ["awai-ci-node24:20261216", "awai-ci-rust:20261229"]);
 });
 
 test("every allowlisted image family has a reviewed Containerfile (AWAI-4839)", () => {

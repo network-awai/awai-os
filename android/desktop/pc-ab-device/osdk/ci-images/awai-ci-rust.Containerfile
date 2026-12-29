@@ -1,7 +1,8 @@
 # awai-ci-rust:20261229 — Rust image for awai-repo-ci.mts (AWAI-4839).
 # Built on gad: node awai-repo-ci.mts image-build --image awai-ci-rust:20261229
-# Base is digest-pinned so the tag rebuilds byte-identically; rustc 1.100.1 clears the
-# itonami MSRV (1.95). WebKit/GTK -dev packages mirror awai-ci-tauri-rust (proven to compile
+# Base is digest-pinned for a stable foundation, but the apt packages below float: a
+# rebuild is not byte-identical, so the reviewed tag is the fixed point, never a rebuild.
+# rustc 1.100.1 clears the itonami MSRV (1.95). WebKit/GTK -dev packages mirror awai-ci-tauri-rust (proven to compile
 # src-tauri): libwebkit2gtk-4.1-dev pulls javascriptcore, libsoup-3.0-dev matches its gir set.
 # sqlite3, procps (ps) and lsof: src-tauri tests shell out to them (orca_import WAL fixtures,
 # workspace_cleanup process checks, agent checks). openssh-client: ssh_sftp tests run real

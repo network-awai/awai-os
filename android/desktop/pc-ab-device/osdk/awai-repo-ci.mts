@@ -246,6 +246,11 @@ export function jobImage(spec: Pick<RepoCiSpec, "image">, job: Pick<RepoCiJob, "
   return job.image ?? spec.image;
 }
 
+/** Every image the jobs will run, each once, in job order: checked before the first job starts. */
+export function runImages(spec: Pick<RepoCiSpec, "image">, jobs: Array<Pick<RepoCiJob, "image">>): string[] {
+  return [...new Set(jobs.map((job) => jobImage(spec, job)))];
+}
+
 /** docker run argv for one phase; install phases get reviewed egress, steps get --network none. */
 export function buildRepoCiDockerArgs(input: {
   name: string;
@@ -620,7 +625,9 @@ function whyNeedless(target: Target, job: RepoCiJob, requestedAtMs: number): { r
 }
 
 /** Every job of a run in a process of its own, side by side; each waits for its own slot. */
-async function runJobsSideBySide(target: Target, jobs: RepoCiJob[], opts: RunOptions) {
+async function runJobsSideBySide(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[], opts: RunOptions) {
+  const missing = runImages(spec, jobs).filter((image) => gad(`docker image inspect ${q(image)} >/dev/null 2>&1`, undefined, 30_000).status !== 0);
+  if (missing.length > 0) return { ok: false, phase: "VALIDATE_AND_EXECUTE", code: "IMAGE_NOT_PROVISIONED", images: missing };
   const outcomes = await Promise.all(jobs.map((job) => new Promise<Record<string, any>>((ok) => {
     const args = ["--no-warnings", fileURLToPath(import.meta.url), "run", "--repo", target.ref.slug, "--sha", target.sha, "--job", job.id, "--execute", "--wait-min", String((opts.waitMs ?? DEFAULT_WAIT_MS) / 60_000)];
     if (opts.publish) args.push("--publish");
@@ -747,7 +754,7 @@ function sayNotNeeded(target: Target, jobs: RepoCiJob[], publish: boolean) {
 }
 
 async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[], opts: RunOptions): Promise<Record<string, unknown>> {
-  if (opts.execute && jobs.length > 1) return runJobsSideBySide(target, jobs, opts);
+  if (opts.execute && jobs.length > 1) return runJobsSideBySide(target, spec, jobs, opts);
   const probe = probeGad();
   const base = evaluateAdmission(target.ref, probe, GAD_HOST.hostId, gadDeviceDecision(probe));
   const refusal = (queue: QueueGate[], more: Record<string, unknown> = {}) => {
@@ -759,11 +766,13 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
   if (base.gates.some((g) => !g.passed && !/^g[345]-/.test(g.id))) return refusal([]);
 
   const isPublic = (sh("gh", ["api", `repos/${target.ref.slug}`, "-q", ".private"], { timeoutMs: 30_000 }).stdout.toString("utf8").trim()) === "false";
+  // Every image all jobs will run is checked once, before the first job starts: a missing image
+  // refuses the run while nothing has run, so no finished result is lost to a later job's image.
+  const missing = runImages(spec, jobs).filter((image) => gad(`docker image inspect ${q(image)} >/dev/null 2>&1`, undefined, 30_000).status !== 0);
+  if (missing.length > 0) return { ok: false, phase: "VALIDATE_AND_EXECUTE", code: "IMAGE_NOT_PROVISIONED", images: missing };
   const results: Array<Record<string, unknown>> = [];
   for (const job of jobs) {
     const image = jobImage(spec, job);
-    const imageOk = gad(`docker image inspect ${q(image)} >/dev/null 2>&1`, undefined, 30_000).status === 0;
-    if (!imageOk) return { ok: false, phase: "VALIDATE_AND_EXECUTE", code: "IMAGE_NOT_PROVISIONED", image };
     // room for the longest name of a phase, so a container's name always starts with its run's
     const runId = `rci-${target.sha.slice(0, 12)}-${job.id.slice(0, 24)}-${Date.now().toString(36)}`;
     // The commit is brought to gad while the run waits, so its slot is not spent on that.
