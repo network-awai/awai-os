@@ -22,8 +22,10 @@ Each step is an OSDK Action: validate, then execute.
    `shipping-debug-lockdown`, `bootanimation` and `target-files`.
 3. `build-ops` `stage-standard-apps-vm-arm64` with a lock of arm64 APKs.
 4. `apply-source-patches` with the profile `vm-arm64`.
-5. `build-ops` `source-build` with `product=lineage_virtio_arm64only`, `variant=user` and a 10-digit `buildNumber`. It
-   makes target-files and the system disk image (`vda`). User data is a second, empty disk (`vdb`).
+5. `build-ops` `unmount-vm-arm64-source`, then `source-build-overlay` with `lowerLayers=<root>/disk/upper`,
+   `product=lineage_virtio_arm64only`, `variant=user`, a 10-digit `buildNumber` and
+   `targets="target-files-package otatools diskimage-vda"`. It makes target-files and the system disk image (`vda`).
+   User data is a second, empty disk (`vdb`).
 
 ## What `stage-vm-arm64.py` changes
 

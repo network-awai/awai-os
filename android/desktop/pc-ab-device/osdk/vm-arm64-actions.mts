@@ -132,6 +132,22 @@ except (OSError, ValueError, KeyError, ET.ParseError) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
 
+/** unmount-vm-arm64-source (as root): the staged layer must not be mounted while source-build-overlay builds on it. */
+export const UNMOUNT_VM_ARM64_SOURCE_BODY = String.raw`
+try:
+    root, done = host_path(a["root"], "root"), []
+    for d in ("source", *(["disk"] if a["disk"] else [])):
+        path = os.path.join(root, d)
+        if os.path.ismount(path):
+            subprocess.run(["umount", path], check=True, capture_output=True, text=True)
+            done.append(path)
+    finish({"ok": True, "unmounted": done})
+except subprocess.CalledProcessError as exc:
+    finish({"ok": False, "error": (str(exc) + " " + str(exc.stderr))[-2000:]})
+except (OSError, ValueError, KeyError) as exc:
+    finish({"ok": False, "error": str(exc)[-2000:]})
+`;
+
 type Params = BuildActionSpec["params"];
 export function vmArm64Actions(prelude: string, host: (doc: string) => Params[string]): Record<string, BuildActionSpec> {
   return {
@@ -150,6 +166,18 @@ export function vmArm64Actions(prelude: string, host: (doc: string) => Params[st
         }),
       },
       replaces: ["mount of a build image and an overlay, git reset in it (typed in a shell on gad)"],
+    },
+    "unmount-vm-arm64-source": {
+      effect: "state-changing", stage: "source",
+      params: {
+        root: host("this task's directory"),
+        disk: { re: /^(yes|no)$/, default: "no", doc: "yes: also the image, when the work is finished; no file is deleted" },
+      },
+      impl: {
+        kind: "hosted", step: prelude + UNMOUNT_VM_ARM64_SOURCE_BODY, user: "root", timeoutMs: 300_000,
+        input: (p) => ({ root: p.root, disk: p.disk === "yes" }),
+      },
+      replaces: ["umount of the overlay and the build image (typed in a shell on gad)"],
     },
   };
 }

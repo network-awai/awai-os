@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { BUILD_ACTIONS } from "./build-ops.mts";
+import { BUILD_ACTIONS, SOURCE_BUILD_OVERLAY_STEP } from "./build-ops.mts";
 
 const spec = BUILD_ACTIONS["prepare-vm-arm64-source"];
 const git = (dir: string, ...args: string[]) =>
@@ -58,4 +58,31 @@ test("prepare-vm-arm64-source resets changed projects in its own tree, hides unm
   const wrong = run("wrong", "0".repeat(40)).out;
   assert.equal(wrong.ok, false);
   assert.match(wrong.error, /not at their pinned revision/);
+});
+
+test("source-build-overlay makes the arm64 system disk with the build number, and only for the arm64 product", (t) => {
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), "vm-arm64-build-")));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const src = path.join(base, "src");
+  mkdirSync(path.join(src, "build/soong"), { recursive: true });
+  writeFileSync(path.join(src, "build/soong/soong_ui.bash"), `#!/usr/bin/env python3
+import os, sys
+assert sys.argv[-1] == "diskimage-vda" and os.environ["BUILD_NUMBER"] == "1796450001", sys.argv
+p = os.path.join(os.environ["OUT_DIR"], "target/product/virtio_arm64only"); d = os.path.join(p, "obj/PACKAGING/target_files_intermediates"); os.makedirs(d)
+open(os.path.join(d, os.environ["TARGET_PRODUCT"] + "-target_files.zip"), "w").write("tf")
+open(os.path.join(p, "disk-vda.img"), "w").write("disk")
+`, { mode: 0o755 });
+  const input = { testMode: true, lowerSource: src, lowerLayers: [], hide: [], binds: [], product: "lineage_virtio_arm64only", variant: "user", jobs: 4, outDirName: "out",
+    targets: "target-files-package otatools diskimage-vda", buildNumber: "1796450001", minFreeGiB: 0, stopBelowGiB: 0 };
+  const run = (name: string, over: object) => {
+    const work = path.join(base, name); mkdirSync(work);
+    writeFileSync(path.join(work, "in.json"), JSON.stringify({ ...input, workdir: work, layerRoot: path.join(work, "layer"), ...over }));
+    const p = spawnSync("python3", ["-I", "-", path.join(work, "in.json"), path.join(work, "out.json")], { input: SOURCE_BUILD_OVERLAY_STEP, encoding: "utf8" });
+    assert.equal(p.status, 0, p.stderr);
+    return JSON.parse(readFileSync(path.join(work, "out.json"), "utf8"));
+  };
+  const out = run("ok", {});
+  assert.equal(out.ok, true, JSON.stringify(out));
+  assert.deepEqual(out.diskImages, { "out/target/product/virtio_arm64only/disk-vda.img": { sha256: createHash("sha256").update("disk").digest("hex"), bytes: 4 } });
+  assert.match(run("pc", { product: "lineage_Generic_x86_64_awai_ab" }).error, /diskimage-vda is for lineage_virtio_arm64only/);
 });

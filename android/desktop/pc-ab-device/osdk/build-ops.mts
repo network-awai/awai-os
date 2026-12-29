@@ -249,7 +249,7 @@ export const SOURCE_BUILD_STEP = PRELUDE_PY + String.raw`
 try:
     src = host_path(a["source"], "source")
     product, variant, jobs = a["product"], a["variant"], int(a["jobs"])
-    if product not in ("lineage_Generic_x86_64_awai_ab", "lineage_Generic_x86_64", "lineage_virtio_x86_64", "lineage_virtio_arm64only"):
+    if product not in ("lineage_Generic_x86_64_awai_ab", "lineage_Generic_x86_64", "lineage_virtio_x86_64"):
         raise ValueError("product not allowlisted")
     if variant not in ("user", "userdebug") or not 1 <= jobs <= 64:
         raise ValueError("variant or jobs out of range")
@@ -266,7 +266,7 @@ try:
     if a.get("outDir"):
         out_dir = env["OUT_DIR"] = host_path(a["outDir"], "outDir")
     started = time.time()
-    rc, tail = logged([soong, "--make-mode", "-j%d" % jobs, "target-files-package", "otatools", *(["diskimage-vda"] if product == "lineage_virtio_arm64only" else [])], os.path.join(w, "build.log"), cwd=src, env=env)
+    rc, tail = logged([soong, "--make-mode", "-j%d" % jobs, "target-files-package", "otatools"], os.path.join(w, "build.log"), cwd=src, env=env)
     if rc:
         finish({"ok": False, "error": "soong exited %d" % rc, "logTail": tail})
     found = sorted(glob.glob(os.path.join(out_dir, "target/product/*/obj/PACKAGING/target_files_intermediates/" + product + "-target_files*.zip")), key=os.path.getmtime)
@@ -299,7 +299,7 @@ HOST_DIRS = ("/usr/bin", "/usr/lib/x86_64-linux-gnu", "/usr/lib/python3/dist-pac
 LUNCH_BUILD = 'set -e; jobs="$4"; source build/envsetup.sh >/dev/null; lunch "$1" $2 "$3"; shift 4; exec build/soong/soong_ui.bash --make-mode "$jobs" "$@"'
 CF_PRODUCT, CF_TARGETS = "lineage_cf_phone_x86_64", "droid hosttar"
 ALLOWED_TARGETS = (
-    "target-files-package otatools",
+    "target-files-package otatools", "target-files-package otatools diskimage-vda",
     CF_TARGETS,
     "Updater sysconfig_awai_updater",
     "AwaiAgentAccess privapp_allowlist_network.awai.agentaccess.xml hiddenapi_allowlist_network.awai.agentaccess.xml default-permissions_network.awai.agentaccess.xml",
@@ -352,8 +352,8 @@ try:
         raise ValueError("targets not allowlisted: " + str(targets_str))
     # The Cuttlefish development product (AWAI-4244 launcher QA) builds only its images and host package, and those
     # targets only for it: it is never a release product.
-    if (product == CF_PRODUCT) != (targets_str == CF_TARGETS):
-        raise ValueError("the Cuttlefish development product builds only " + CF_TARGETS)
+    if (product == CF_PRODUCT) != (targets_str == CF_TARGETS) or (product != "lineage_virtio_arm64only" and "diskimage-vda" in targets_str):
+        raise ValueError("the Cuttlefish development product builds only " + CF_TARGETS + "; diskimage-vda is for lineage_virtio_arm64only")
     targets = targets_str.split()
     if targets_str == "${SERVICES_TARGETS}" and not allow_any:
         fw = os.path.join(a["outDirName"], "target/product/Generic_x86_64/system/framework")
@@ -408,8 +408,7 @@ try:
     env = dict(PATH="/usr/bin:/bin", HOME=home, TMPDIR=tmp, USER="gad", TARGET_PRODUCT=product, TARGET_BUILD_VARIANT=variant, OUT_DIR=a["outDirName"],
                GOMAXPROCS="8", GOMEMLIMIT="24GiB", PYTHONDONTWRITEBYTECODE="1",
                GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0="*")
-    if a.get("targetRelease"):
-        env["TARGET_RELEASE"] = a["targetRelease"]
+    env.update({name: a[key] for key, name in (("targetRelease", "TARGET_RELEASE"), ("buildNumber", "BUILD_NUMBER")) if a.get(key)})
     # Reusing an earlier out/ needs the same executor and compiler wrapper it was built with, or every action reruns.
     if a.get("soongNinja"):
         env["SOONG_NINJA"] = "ninja"
@@ -699,7 +698,8 @@ try:
         if rc == 0 and found:
             tf = found[-1]
             out.update({"targetFiles": os.path.relpath(tf, merged), "targetFilesSha256": sha256_file(tf), "targetFilesBytes": os.path.getsize(tf),
-                        "targetFilesWritten": os.path.exists(os.path.join(upper, os.path.relpath(tf, merged)))})
+                        "targetFilesWritten": os.path.exists(os.path.join(upper, os.path.relpath(tf, merged))),
+                        "diskImages": {os.path.relpath(f, merged): {"sha256": sha256_file(f), "bytes": os.path.getsize(f)} for f in sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/disk*vda*.img"))) if "diskimage-vda" in targets}})
         elif rc == 0:
             out.update({"ok": False, "error": "no target-files zip"})
     out["upperBytes"] = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(upper) for f in fs if os.path.isfile(os.path.join(r, f)))
@@ -4013,7 +4013,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
     effect: "state-changing", stage: "source",
     params: {
       source: host("staged Repo checkout (gad workspaces or the Extreme scratch mount)"),
-      product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64|lineage_virtio_arm64only)$/, default: "lineage_Generic_x86_64_awai_ab" },
+      product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "32" },
       buildNumber: { re: /^[0-9]{1,12}$/ }, targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, outDir: host("OUT_DIR on the scratch disk", false),
     },
@@ -4036,8 +4036,8 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       mergedAt: host("existing empty directory to mount the tree at, in the namespace only (the path an earlier build's out/ names)", false),
       product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64|lineage_virtio_arm64only|lineage_cf_phone_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab", doc: "lineage_cf_phone_x86_64: development Cuttlefish for the launcher QA only, with targets=\"droid hosttar\"" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
-      targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
-      targets: { re: new RegExp(`^(target-files-package otatools|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${FRAMEWORK_DEFAULTS_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS}|${LINEAGE_SETUPWIZARD_TARGETS}|${LAUNCHER3_QUICKSTEP_TARGETS}|${LINEAGE_SETTINGS_PROVIDER_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
+      targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, buildNumber: { re: /^\d{10}$/, doc: "ro.build.version.incremental" }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
+      targets: { re: new RegExp(`^(target-files-package otatools( diskimage-vda)?|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${FRAMEWORK_DEFAULTS_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS}|${LINEAGE_SETUPWIZARD_TARGETS}|${LAUNCHER3_QUICKSTEP_TARGETS}|${LINEAGE_SETTINGS_PROVIDER_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
       minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
     },
     impl: {
@@ -4045,7 +4045,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       input: (p) => ({
         lowerSource: p.lowerSource, lowerLayers: split(p.lowerLayers), layerRoot: p.layerRoot, hide: split(p.hide),
         binds: split(p.binds).map((b) => ({ target: b.slice(0, b.indexOf("=")), source: b.slice(b.indexOf("=") + 1) })),
-        hostTools: p.hostTools, mergedAt: p.mergedAt, soongNinja: truthy(p.soongNinja), ccache: truthy(p.ccache), product: p.product, variant: p.variant, jobs: Number(p.jobs), targetRelease: p.targetRelease,
+        hostTools: p.hostTools, mergedAt: p.mergedAt, soongNinja: truthy(p.soongNinja), ccache: truthy(p.ccache), product: p.product, variant: p.variant, jobs: Number(p.jobs), targetRelease: p.targetRelease, buildNumber: p.buildNumber,
         outDirName: p.outDirName, targets: p.targets, minFreeGiB: Number(p.minFreeGiB), stopBelowGiB: Number(p.stopBelowGiB),
       }),
     },
