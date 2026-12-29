@@ -105,7 +105,8 @@ def gpu_genfs_contexts(pci_path, nodes):
     return "".join(f"genfscon sysfs {path} u:object_r:{label}:s0\n" for path, label in entries).encode()
 
 
-# Where vm.py puts the display of the arm64 VM. QEMU's `virt` machine started from a device tree has its PCI root here.
+# The display of the arm64 VM; test_stage_build_candidate.py holds the runner to it.
+# QEMU's `virt` machine started from a device tree has its PCI root here.
 VM_GPU = "/devices/platform/4010000000.pcie/pci0000:00/0000:00:02.0"
 
 

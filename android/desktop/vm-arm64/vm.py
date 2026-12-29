@@ -113,7 +113,7 @@ def start(directory, system, firmware, variables, memory, cpus):
         "-device", "nvme,id=awai,serial=AWAI-VM-ARM64,bootindex=1", "-device", "nvme-ns,drive=disk,bus=awai,nsid=1",
         # ppi=off: that 4 KiB memory block cannot be mapped with the 16 KiB pages of HVF, and nothing here uses it.
         "-chardev", "socket,id=tpm,path=tpm.sock", "-tpmdev", "emulator,id=tpm0,chardev=tpm", "-device", "tpm-tis-device,tpmdev=tpm0,ppi=off",
-        # The OS reads the display only at this PCI address (VM_GPU in stage-build-candidate.py).
+        # The OS reads the display only at this PCI address (VM_GPU of the arm64 build candidate).
         "-device", f"virtio-gpu-pci,bus=pcie.0,addr=0x2,xres={WIDTH},yres={HEIGHT}", "-device", "virtio-tablet-pci", "-device", "virtio-keyboard-pci",
         "-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0,romfile=", "-device", "virtio-rng-pci",
         "-chardev", "file,id=serial,path=serial.log,append=on", "-serial", "chardev:serial",
