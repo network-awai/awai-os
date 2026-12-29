@@ -9,6 +9,7 @@
 // numbers and artifact SHA-256 only. The delegated signing ledger, its STOP file and its limits are unchanged and
 // remain the authority on what may be signed. Pilot publish Actions address only the pilot feed; deploying a
 // customer feed index change via deploy-feed-worker requires customerChange=true and owner approval.
+// publish-common-release publishes a release that covers one or more targets and always needs owner approval.
 // Self-contained: only @osdk/maker is imported.
 import { defineCreateObjectAction, defineModifyObjectAction, defineObject } from "@osdk/maker";
 
@@ -21,6 +22,7 @@ const integer = { type: "integer" } as const;
 export const SIGN_PUBLISH_ACTION_NAMES = [
   "sign-factory-evaluation",
   "publish-factory-evaluation",
+  "publish-common-release",
   "sign-build",
   "delegated-sign",
   "make-ota-manifest",
@@ -32,7 +34,7 @@ export const SIGN_PUBLISH_ACTION_NAMES = [
   "deploy-feed-worker",
 ];
 /** The read-only Functions. */
-export const SIGN_PUBLISH_FUNCTION_NAMES = ["factory-key-status", "ledger-status", "manifest-verify", "release-asset-readback", "feed-readback", "customer-feed-readback", "manifest-key-present"];
+export const SIGN_PUBLISH_FUNCTION_NAMES = ["factory-key-status", "ledger-status", "manifest-verify", "release-asset-readback", "feed-readback", "customer-feed-readback", "manifest-key-present", "common-release-agreement"];
 
 export const signPublishRun = defineObject({
   apiName: "SignPublishRun",
@@ -68,7 +70,7 @@ export const signPublishRun = defineObject({
     evidenceSha256: string,
     policyVersion: string,
     issueKey: string,
-    /** sign-efi: true (the owner approves the UEFI key in 1Password). Others: false. */
+    /** True for sign-efi, sign-manifest-owner, publish-common-release, a customer feed change and owner-gated scripts. */
     requiresOwner: boolean,
     approvalRef: string,
     /** Line number of this run in the hash-chained audit file. */

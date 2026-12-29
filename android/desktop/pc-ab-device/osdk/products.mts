@@ -34,8 +34,8 @@ export function productErrors(p: Products): string[] {
   return errors;
 }
 
-export function loadProducts(file: string | URL = PRODUCTS_FILE): Products {
-  const products = JSON.parse(readFileSync(file, "utf8")) as Products;
+export function loadProducts(file: string | URL = PRODUCTS_FILE, read = (f: string | URL) => readFileSync(f, "utf8")): Products {
+  const products = JSON.parse(read(file)) as Products;
   const errors = productErrors(products);
   if (errors.length > 0) throw new Error(`products.json: ${errors.join("; ")}`);
   return products;
