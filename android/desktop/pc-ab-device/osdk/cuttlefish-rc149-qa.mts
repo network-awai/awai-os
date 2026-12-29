@@ -221,19 +221,41 @@ export function makeCuttlefishRc149QaStep(cfHead: string, cfTail: string): strin
     def install(f):
         rc, text = adb("install", "-r", f, timeout=600)
         return {"rc": rc, "out": text.strip()[-200:]}
+    def ensure_root():
+        if sh("id -u").strip() == "0":
+            return ""
+        adb("root", timeout=60); wait(4); boot_wait(60)
+        if sh("id -u").strip() == "0":
+            return ""
+        if sh("su 0 id -u 2>&1").strip() == "0":
+            return "su 0 "
+        return None
+    def nodes_until(tag, *needles, tries=8, delay=2, contains=True):
+        ns = []
+        for i in range(1 if allow_any else tries):
+            ns = nodes("%s-%d" % (tag, i))
+            if find(ns, *needles, contains=contains):
+                return ns
+            wait(delay)
+        return ns
     def set_clock(mmddhhmmyyyy, min_epoch):
+        pfx = root_pfx if root_pfx is not None else ""
         sh("settings put global auto_time 0")
         sh("cmd time_detector set_auto_detection_enabled false")
-        sh("date -u " + mmddhhmmyyyy)
-        ep_s = sh("date +%s").strip()
+        sh("%sdate -u %s" % (pfx, mmddhhmmyyyy))
+        ep_s = sh("date -u +%s").strip()
         ep = int(ep_s) if ep_s.isdigit() else 0
         if ep < min_epoch:
-            sh("toybox date -u " + mmddhhmmyyyy)
-            ep_s = sh("date +%s").strip()
+            sh("%stoybox date -u %s" % (pfx, mmddhhmmyyyy))
+            ep_s = sh("date -u +%s").strip()
+            ep = int(ep_s) if ep_s.isdigit() else 0
+        if ep < min_epoch:
+            sh("%sdate -u -s @%d" % (pfx, min_epoch))
+            ep_s = sh("date -u +%s").strip()
             ep = int(ep_s) if ep_s.isdigit() else 0
         if ep < min_epoch:
             sh("cmd time_detector suggest_manual_time --unix_epoch_time_millis %d" % (min_epoch * 1000))
-            ep_s = sh("date +%s").strip()
+            ep_s = sh("date -u +%s").strip()
             ep = int(ep_s) if ep_s.isdigit() else 0
         return (ep >= min_epoch, ep)
     def scroll_collect(prefix, count=3):
@@ -246,11 +268,15 @@ export function makeCuttlefishRc149QaStep(cfHead: string, cfTail: string): strin
         return sorted(set(seen))
     sh("svc power stayon true")
     sh("settings put system screen_off_timeout 1800000")
+    root_pfx = ensure_root()
+    checks["rootPrefix"] = root_pfx
+    checks["rootUid"] = sh("id -u").strip()[:20]
     adb("logcat", "-c")
-    orig_epoch_s = sh("date +%s").strip()
+    orig_epoch_s = sh("date -u +%s").strip()
     orig_epoch = int(orig_epoch_s) if orig_epoch_s.isdigit() else 1798500000
     def restore_clock():
-        sh("toybox date -u @%d" % orig_epoch)
+        pfx = root_pfx if root_pfx is not None else ""
+        sh("%stoybox date -u @%d" % (pfx, orig_epoch))
         sh("cmd time_detector set_auto_detection_enabled true")
         sh("settings put global auto_time 1")
     # --- A. LineageSettingsProvider (#1475) on fresh DB boot ---
@@ -297,16 +323,16 @@ export function makeCuttlefishRc149QaStep(cfHead: string, cfTail: string): strin
         st["clockAdvanced"], st["expiredEpoch"] = set_clock("020100002027.00", 1801440000)
         sh("am force-stop network.awai.store")
         sh("am start -W -n network.awai.store/.StoreActivity")
-        wait(5)
+        ns_exp = nodes_until("06-store-v20-expired", "追加を停止しました", "Installation paused", "署名付きカタログを確認", "Check signed catalog", tries=10, delay=2)
         capture("06-store-v20-expired", 1)
-        ns_exp = nodes("06-store-v20-expired")
         st["expiredLabels"] = labels(ns_exp)
         rec_btn = find(ns_exp, "署名付きカタログを確認", "Check signed catalog", "オンラインカタログ", contains=True)
         st["recoveryButton"] = list(rec_btn) if rec_btn else None
         if rec_btn:
             sh("input tap %d %d" % rec_btn); wait(3)
+            ns_dlg = nodes_until("07-store-v20-recovery-dialog", "ota.awai.network", "catalog-envelope", "確認", "Check", "キャンセル", "Cancel", tries=5, delay=1)
             capture("07-store-v20-recovery-dialog", 1)
-            st["recoveryDialogLabels"] = labels(nodes("07-store-v20-recovery-dialog"))
+            st["recoveryDialogLabels"] = labels(ns_dlg)
     finally:
         restore_clock()
         sh("cmd locale set-device-locale ja-JP")
@@ -324,31 +350,33 @@ export function makeCuttlefishRc149QaStep(cfHead: string, cfTail: string): strin
     checks["credPrimary"] = sh("settings get secure credential_service_primary").strip()[:200]
     checks["credService"] = sh("cmd package query-services --brief -a android.service.credentials.CredentialProviderService 2>&1").strip()[:400]
     # Bug #3: AwaiHome v26 Option B 2-step setup
-    sh("input keyevent KEYCODE_HOME"); wait(6)
-    ns_h0 = nodes("08-home-v26-setup")
+    sh("input keyevent KEYCODE_HOME")
+    ns_h0 = nodes_until("08-home-v26-setup", "あとで設定", "Set up later", "次へ", "Next", "Awai をひらく", "Open Awai", tries=12, delay=2)
     capture("08-home-v26-setup", 1)
     h0_labels = labels(ns_h0)
     later = find(ns_h0, "あとで設定", "Set up later", "次へ", "Next", contains=True)
     if later:
         sh("input tap %d %d" % later); wait(3)
     sh("locksettings set-pin 1234"); wait(2)
-    sh("input keyevent KEYCODE_HOME"); wait(3)
-    ns_h1 = nodes("08b-home-pin")
+    sh("input keyevent KEYCODE_HOME")
+    ns_h1 = nodes_until("08b-home-pin", "Awai をひらく", "Open Awai", "あとで設定", "Set up later", tries=10, delay=2)
     open_btn = find(ns_h1, "Awai をひらく", "Open Awai", contains=True)
     if not open_btn:
         b2 = find(ns_h1, "あとで設定", "Set up later", "次へ", "Next", contains=True)
         if b2:
-            sh("input tap %d %d" % b2); wait(3)
-        open_btn = find(nodes("08c-home-step2"), "Awai をひらく", "Open Awai", contains=True)
+            sh("input tap %d %d" % b2)
+        ns_h2 = nodes_until("08c-home-step2", "Awai をひらく", "Open Awai", tries=10, delay=2)
+        open_btn = find(ns_h2, "Awai をひらく", "Open Awai", contains=True)
     if open_btn:
         sh("input tap %d %d" % open_btn); wait(5)
+    ns_hr = nodes_until("09-home-v26-ready", "送信", "メッセージ", "Manimani に頼む", "Send", tries=10, delay=2)
     capture("09-home-v26-ready", 1)
-    h_ready_labels = labels(nodes("09-home-v26-ready"))
+    h_ready_labels = labels(ns_hr)
     checks["bug3"] = {"initialLabels": h0_labels[:60], "noNineStepRepeat": not any("Step 1 of 9" in l or "9 ステップ" in l for l in h0_labels), "readyLabels": h_ready_labels[:60]}
     # Bug #1: Readiness provider + Murakumo engine provider + Home composer turn confirmation
     readiness = sh("content call --uri content://network.itonami.app.manimani.readiness --method manimani-readiness-v1 2>&1").strip()[:400]
     engine = sh("content call --uri content://network.awai.murakumo.engine --method status 2>&1").strip()[:400]
-    ns_c = nodes("10-bug1-home")
+    ns_c = ns_hr
     comp = find(ns_c, "メッセージ", "Manimani に頼む", contains=True)
     if not comp:
         for n in ns_c:
@@ -358,10 +386,10 @@ export function makeCuttlefishRc149QaStep(cfHead: string, cfTail: string): strin
     if comp:
         sh("input tap %d %d" % comp); wait(1)
         sh("input text hello"); wait(2)
-        send_btn = find(nodes("10-bug1-typed"), "送信", "Send", "質問する")
+        send_btn = find(nodes_until("10-bug1-typed", "送信", "Send", "質問する", tries=5, delay=1), "送信", "Send", "質問する")
         if send_btn:
-            sh("input tap %d %d" % send_btn); wait(5)
-            ns_cf = nodes("10-bug1-confirm")
+            sh("input tap %d %d" % send_btn)
+            ns_cf = nodes_until("10-bug1-confirm", "Manimani に渡しますか", "からの生成", "今回のみ", "生成する", tries=12, delay=2)
             confirm_seen = any(find(ns_cf, k, contains=True) for k in ("Manimani に渡しますか", "からの生成", "今回のみ", "生成する"))
             capture("10-bug1-manimani-confirm", 1)
             dismiss = find(ns_cf, "やめる", "キャンセル")
@@ -391,22 +419,27 @@ export function makeCuttlefishRc149QaStep(cfHead: string, cfTail: string): strin
     capture("14-launcher3-taskbar", 1)
     tb_ns = nodes("14-launcher3-taskbar")
     tb_windows = sh("dumpsys window windows | grep -iE 'Taskbar|Launcher' | head -20").strip()[:1200]
-    all_apps_btn = find(tb_ns, "All Apps", "すべてのアプリ", "アプリ一覧", contains=True)
+    ALL_APPS = ("アプリのリスト", "Apps list", "All Apps", "すべてのアプリ", "アプリ一覧")
+    all_apps_btn = find(tb_ns, *ALL_APPS, contains=True)
     if all_apps_btn:
         sh("input tap %d %d" % all_apps_btn); wait(3)
     capture("15-launcher3-all-apps", 1)
     aa_ns = nodes("15-launcher3-all-apps")
     aa_labels = labels(aa_ns)
-    def try_launch_from_taskbar(tag, names, expect_substr):
-        sh("am start -W -n com.android.settings/.Settings"); wait(3)
+    def try_launch_from_taskbar(tag, names, expect_substr, from_app="com.android.settings/.Settings"):
+        sh("am start -W -n " + from_app); wait(3)
         ns_tb = nodes(tag + "-tb")
         btn = find(ns_tb, *names, contains=True)
         via = "taskbar"
         if not btn:
-            aa = find(ns_tb, "All Apps", "すべてのアプリ", "アプリ一覧", contains=True)
+            aa = find(ns_tb, *ALL_APPS, contains=True)
             if aa:
                 sh("input tap %d %d" % aa); wait(3)
-                btn = find(nodes(tag + "-aa"), *names, contains=True)
+                ns_aa = nodes(tag + "-aa")
+                btn = find(ns_aa, *names, contains=True)
+                if not btn:
+                    sh("input swipe 960 760 960 280 300"); wait(2)
+                    btn = find(nodes(tag + "-aa2"), *names, contains=True)
                 via = "all-apps"
         if btn:
             sh("input tap %d %d" % btn); wait(4)
@@ -417,22 +450,7 @@ export function makeCuttlefishRc149QaStep(cfHead: string, cfTail: string): strin
     if not gallery_res["matched"] and "gallery" in gallery_res["top"].lower():
         gallery_res["matched"] = True
     files_res = try_launch_from_taskbar("17-launcher3-launch-files", ("Files", "ファイル"), "documentsui")
-    # For Settings, launch from Gallery/Files or taskbar directly so top changes!
-    sh("am start -W -n com.android.documentsui/.files.FilesActivity 2>&1"); wait(3)
-    ns_s = nodes("18-settings-tb")
-    s_btn = find(ns_s, "Settings", "設定", contains=True)
-    s_via = "taskbar"
-    if not s_btn:
-        aa = find(ns_s, "All Apps", "すべてのアプリ", "アプリ一覧", contains=True)
-        if aa:
-            sh("input tap %d %d" % aa); wait(3)
-            s_btn = find(nodes("18-settings-aa"), "Settings", "設定", contains=True)
-            s_via = "all-apps"
-    if s_btn:
-        sh("input tap %d %d" % s_btn); wait(4)
-    capture("18-launcher3-launch-settings", 1)
-    s_top = top()
-    settings_res = {"via": s_via, "found": s_btn is not None, "top": s_top, "matched": "com.android.settings" in s_top}
+    settings_res = try_launch_from_taskbar("18-launcher3-launch-settings", ("Settings", "設定"), "com.android.settings", from_app="com.android.documentsui/.files.FilesActivity")
     checks["launcher3"] = {"apk": l3_info, "taskbarWindows": tb_windows, "allAppsLabels": aa_labels[:100], "gallery": gallery_res, "files": files_res, "settings": settings_res}
     # --- E. Negative security & crash audit ---
     adb("unroot", timeout=60); wait(5); boot_wait(120)
