@@ -173,7 +173,7 @@ class UpdaterFeedTest(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, error):
                             updater.target_build(package, digest)
                     else:
-                        self.assertTrue(updater.is_mainline_generic(updater.target_build(package, digest)))
+                        self.assertTrue(updater.mainline_generic_device(updater.target_build(package, digest)))
 
             publisher = b"-----BEGIN CERTIFICATE-----\nYQ==\n-----END CERTIFICATE-----\n"
             alternate = b"-----BEGIN CERTIFICATE-----\nYg==\n-----END CERTIFICATE-----\n"
@@ -199,7 +199,7 @@ class UpdaterFeedTest(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, error):
                             updater.target_build(package, digest, ota_certificate_sha256=pin)
                     else:
-                        self.assertTrue(updater.is_mainline_generic(
+                        self.assertTrue(updater.mainline_generic_device(
                             updater.target_build(package, digest, ota_certificate_sha256=pin)))
 
     def test_mainline_generic_avb_requires_a_verified_digest_for_each_boot_partition(self):

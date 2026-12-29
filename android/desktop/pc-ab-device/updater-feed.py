@@ -386,28 +386,21 @@ def verify_standard_apks(archive, expected_apks):
     return verified
 
 
-# The PC product and the same product built for arm64 (AWAI-4098): one layout, one set of checks.
-MAINLINE_GENERIC_DEVICES = ("Generic_x86_64", "Generic_arm64")
+MAINLINE_GENERIC_DEVICES = ("Generic_x86_64", "Generic_arm64")  # the PC, and the same product for arm64 (AWAI-4098)
 MAINLINE_GENERIC_LOGICAL = {"system", "vendor", "system_dlkm", "vendor_dlkm"}
 MAINLINE_GENERIC_AVB = MAINLINE_GENERIC_LOGICAL | {"boot", "vendor_boot"}
 MAINLINE_GENERIC_PROTECTED = {
     "efi", "bios", "esp", "awai_esp", "awai_generic", "misc", "persist",
-    "metadata", "userdata", "awai_ab_metadata", "awai_ab_userdata", "awai_boot_state",
-    "super", "firmware",
+    "metadata", "userdata", "awai_ab_metadata", "awai_ab_userdata", "awai_boot_state", "super", "firmware",
 }
 
 
 def mainline_generic_device(build):
     """The Mainline Generic device this build is for, or None for any other device."""
-    named = {build.get(key) for key in ("ro.product.device", "ro.product.system.device", "ro.lineage.device")}
-    devices = [device for device in MAINLINE_GENERIC_DEVICES if device in named]
+    devices = {build.get(key) for key in ("ro.product.device", "ro.product.system.device", "ro.lineage.device")} & set(MAINLINE_GENERIC_DEVICES)
     if len(devices) > 1:
         raise ValueError("build names more than one Mainline Generic device")
-    return devices[0] if devices else None
-
-
-def is_mainline_generic(build):
-    return mainline_generic_device(build) is not None
+    return devices.pop() if devices else None
 
 
 def verify_mainline_generic_ab(archive, metadata):
@@ -669,7 +662,7 @@ def read_target_build(package, digest, *, ota_certificate_sha256=None, read_roll
             metadata = properties(target.read("META/misc_info.txt").decode())
             if metadata.get("ab_update") != "true":
                 raise ValueError("expected A/B target-files")
-            if is_mainline_generic(build):
+            if mainline_generic_device(build):
                 verify_mainline_generic_ab(target, metadata)
                 if ota_certificate_sha256 is not None:
                     verify_system_ota_certificate(target, ota_certificate_sha256)
@@ -696,7 +689,7 @@ def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_dig
         raise ValueError("installed target-files and their SHA-256 are required for publication")
     build, rollback = read_target_build(target, target_digest, ota_certificate_sha256=cert_digest,
                                         read_rollback=check_rollback)
-    if require_mainline_generic and not is_mainline_generic(build):
+    if require_mainline_generic and not mainline_generic_device(build):
         raise ValueError("expected Mainline Generic target-files")
     with ota.open("rb") as file:
         ota_digest = hashlib.file_digest(file, "sha256").hexdigest()
@@ -706,8 +699,7 @@ def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_dig
             metadata = properties(package.read("META-INF/com/android/metadata").decode())
             if metadata.get("ota-type") != "AB" or "payload.bin" not in package.namelist():
                 raise ValueError("expected an A/B OTA payload")
-            device = mainline_generic_device(build)
-            if device and metadata.get("pre-device") != device:
+            if (device := mainline_generic_device(build)) and metadata.get("pre-device") != device:
                 raise ValueError(f"expected OTA device identity {device}")
             if require_streaming:
                 stream_ranges = metadata.get("ota-property-files")
