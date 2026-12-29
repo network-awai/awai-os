@@ -300,7 +300,7 @@ test("Functions: control paths, adb mDNS by serial hash only, readback through t
   assert.equal((await execute(octx, "ota", vo.receipt, "x")).state, "done");
   assert.match(String(ota.journal.objects().get("DeviceActionRun")?.get("ota")?.resultSummary), /hand-started job 7/);
 
-  const profile = JSON.parse(readFileSync(new URL("./ship-os-7735hs.json", import.meta.url), "utf8"));
+  const profile = new URL("./ship-os-7735hs.json", import.meta.url);
   assert.ok(shipOsAssess(profile).length >= 1);
 });
 

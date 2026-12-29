@@ -717,7 +717,7 @@ function writeCustomerFixture(
   };
   put(CUSTOMER.files[0], JSON.stringify(idx, null, 2) + "\n");
   put(CUSTOMER.files[1], `export const CUSTOMER_INDEXES = ${JSON.stringify(opts.jsObj ?? idx, null, 2)};\n`);
-  put(CUSTOMER.shipProfile, readFileSync(join(REPO_ROOT, CUSTOMER.shipProfile), "utf8"));
+  for (const f of [CUSTOMER.shipProfile, CUSTOMER.shipCommon]) put(f, readFileSync(join(REPO_ROOT, f), "utf8"));
   put(PATHS.releasePub, opts.pubKey ?? readFileSync(join(REPO_ROOT, PATHS.releasePub), "utf8"));
   return dir;
 }
@@ -808,7 +808,7 @@ test("deploy-feed-worker: customer feed change requires customerChange=true and 
   put("deploy/ota-feed/test/customer.test.js", "import test from 'node:test'; test('ok', () => {});\n");
   put(PILOT.files[0], JSON.stringify({ "Generic_x86_64/1796450143": [] }, null, 2) + "\n");
   put(PILOT.files[1], "export const INDEXES = {};\n");
-  put(CUSTOMER.shipProfile, readFileSync(join(REPO_ROOT, CUSTOMER.shipProfile), "utf8"));
+  for (const f of [CUSTOMER.shipProfile, CUSTOMER.shipCommon]) put(f, readFileSync(join(REPO_ROOT, f), "utf8"));
   put(PATHS.releasePub, readFileSync(join(REPO_ROOT, PATHS.releasePub), "utf8"));
   gitRun("add", ".");
   gitRun("commit", "-m", "base");

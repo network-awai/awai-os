@@ -157,6 +157,11 @@
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci golden-journeys-v1"
         },
         {
+          "id": "common-ship-bar",
+          "parallel": true,
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci common-ship-bar"
+        },
+        {
           "id": "cuttlefish-snapshot-ota-contract",
           "parallel": true,
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci cuttlefish-snapshot-ota-contract"

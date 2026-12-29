@@ -1,8 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { assess, rank, validate, type ShipProfile, type Value } from "./ship-os.mts";
+import { fileURLToPath } from "node:url";
+import { AWAI_4808_DECISION, computeInputsDigest, computeTotals } from "./common-release-decision.mts";
+import { assess, loadShipProfile, rank, resolveProfile, validate, type ShipCommon, type ShipProfile, type TargetProfile, type Value } from "./ship-os.mts";
 
+const PROFILE_7735HS = fileURLToPath(new URL("./ship-os-7735hs.json", import.meta.url));
+const readJson = (name: string) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
 const at = "2026-12-08T00:00:00Z";
 const profile = (vals: Record<string, Record<string, Value>>, optional: string[] = []): ShipProfile => ({
   profileId: "p", issueKey: "X-1", device: "d", platformConstraints: [],
@@ -52,7 +56,7 @@ test("a measured value needs its source, and criteria must exist", () => {
 });
 
 test("the 7735HS profile: RC 147, RC 146 and RC 145 reach 8/8 ship (pilot only for 147), RC 143 is 7/8, RC 144 is not-ship", () => {
-  const p: ShipProfile = JSON.parse(readFileSync(new URL("./ship-os-7735hs.json", import.meta.url), "utf8"));
+  const p = loadShipProfile(PROFILE_7735HS);
   const r = rank(p);
   assert.deepEqual(r.filter(a => a.verdict === "ship").map(a => a.build), ["1796450147", "1796450146", "1796450145"]);
   assert.equal(r[0].build, "1796450147");
@@ -91,4 +95,48 @@ test("the 7735HS profile: RC 147, RC 146 and RC 145 reach 8/8 ship (pilot only f
   assert.equal(c149.passed, 4);
   assert.deepEqual(c149.failed, []);
   assert.deepEqual(c149.unknown, ["product-signed-ota", "boots-on-fleet-unit", "ota-from-installed", "data-full-disk"]);
+});
+
+test("the split keeps the 7735HS bar: same criteria, and the same assessment for every recorded build", () => {
+  const before: ShipProfile = { ...readJson("./ship-os-7735hs.json"), ...readJson("./ship-os-7735hs.criteria-baseline.json") };
+  delete (before as Partial<TargetProfile>).commonCriteria;
+  const after = loadShipProfile(PROFILE_7735HS);
+  assert.deepEqual(after.criteria.map(({ common: _c, ...c }) => c), before.criteria);
+  assert.ok(after.candidates.length >= 11);
+  assert.deepEqual(rank(after), rank(before));
+});
+
+test("only the boot criterion of 7735HS names its hardware; the rest is the common bar", () => {
+  const t: TargetProfile = readJson("./ship-os-7735hs.json");
+  assert.deepEqual(t.criteria.map(c => [c.id, c.specializes]), [["boots-on-fleet-unit", "boots-on-target"]]);
+  const common: ShipCommon = readJson("./ship-common.json");
+  assert.doesNotMatch(JSON.stringify(common.criteria), /TPM|GBL|609|LBA|Comet/);
+  assert.deepEqual(loadShipProfile(PROFILE_7735HS).criteria.map(c => c.common), common.criteria.map(c => c.id));
+});
+
+test("a target cannot drop a common criterion, make it optional or skip the common file", () => {
+  const common: ShipCommon = { schema: "awai.ship-common.v1", issueKey: "X-1", note: "", criteria: ["a", "b"].map(id => ({ id, label: id, required: true, probe: "", basis: "" })) };
+  const target = (over: Partial<TargetProfile>): TargetProfile => ({
+    profileId: "t", targetId: "t", issueKey: "X-1", device: "d", commonCriteria: "c.json", restated: {}, criteria: [], candidates: [{ build: "1", label: "1", measurements: {} }], platformConstraints: [], ...over,
+  });
+  const own = (id: string, more = {}) => ({ id, label: id, required: true, probe: "", basis: "", ...more });
+  const bare = resolveProfile(target({}), common);
+  assert.deepEqual(rank(bare)[0].unknown, ["a", "b"]);
+  assert.equal(rank(bare)[0].verdict, "unknown");
+  assert.deepEqual(resolveProfile(target({ criteria: [own("x"), own("b2", { specializes: "b" })] }), common).criteria.map(c => c.id), ["a", "b2", "x"]);
+  assert.throws(() => resolveProfile(target({ restated: { a: { required: false } as object } }), common), /cannot restate required/);
+  assert.throws(() => resolveProfile(target({ restated: { z: { label: "z" } } }), common), /unknown common criterion z/);
+  assert.throws(() => resolveProfile(target({ criteria: [own("a")] }), common), /restate it instead/);
+  assert.throws(() => resolveProfile(target({ criteria: [own("a2", { specializes: "a", required: false })] }), common), /must stay required/);
+  assert.throws(() => resolveProfile(target({ criteria: [own("a2", { specializes: "a" }), own("a3", { specializes: "a" })] }), common), /replaced twice/);
+  assert.throws(() => rank(target({}) as unknown as ShipProfile), /not resolved/);
+});
+
+test("the AWAI-4808 DesignDecision recomputes to its recorded totals, winner and digest", () => {
+  const d = AWAI_4808_DECISION, totals = computeTotals(d.input);
+  assert.equal(computeInputsDigest(d.input), d.expectedInputsDigest);
+  assert.deepEqual(totals, d.expectedTotals);
+  const [first, second] = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+  assert.equal(first[0], d.expectedWinner);
+  assert.ok(first[1] > second[1]);
 });

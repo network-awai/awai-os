@@ -15,7 +15,7 @@ import {
   runOperation, sshRunner, type Gate, type HostRunner, type Writer,
 } from "./fleet-ops.mts";
 import { platformState, type PlatformState } from "./platform-state.mts";
-import { rank, type ShipProfile } from "./ship-os.mts";
+import { loadShipProfile, rank } from "./ship-os.mts";
 import { COMET_CLICK_TARGETS, COMET_PROCEDURES, COMET_Q, clickTargetAllowed, createCometBackend, keyAllowed, launcherBackend, textAllowed, type CometBackend } from "./comet.mts";
 import { captureSnapshotToPath, gadMdnsProbe, gadReachabilityProbe, resolveCometIp, withGadTunnel } from "./device-ops-jump.mts";
 
@@ -348,8 +348,8 @@ export function fleetServerEvents(runner: HostRunner, unitId: string, operationI
 }
 
 /** Function ship-os-assess: ship-os.mts ranking of a ship profile. */
-export function shipOsAssess(profile: ShipProfile) {
-  return rank(profile);
+export function shipOsAssess(file: string | URL) {
+  return rank(loadShipProfile(file));
 }
 
 /** The facts the Functions build from the journal (Device + ControlPath rows). */
@@ -3597,7 +3597,7 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
     }
     case "function": {
       const name = positional[0];
-      if (name === "ship-os-assess") return shipOsAssess(JSON.parse(readFileSync(String(flags.in), "utf8")));
+      if (name === "ship-os-assess") return shipOsAssess(String(flags.in));
       const deviceId = id(flags.device, "--device");
       if (name === "device-state") return deviceState(writer, deviceId);
       if (name === "control-paths-available") return controlPathsAvailable(factsOf(writer, deviceId).controlPaths, nowOf(ctx));
