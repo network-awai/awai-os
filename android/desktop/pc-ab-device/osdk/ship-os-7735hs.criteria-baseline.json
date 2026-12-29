@@ -1,0 +1,61 @@
+{
+  "note": "The 7735HS criteria as they were at main fb07c672, before AWAI-4808 split them into ship-common.json and target criteria. ship-os.test.mts requires the resolved 7735HS criteria to equal this list. Change it only with a decision to change the 7735HS ship bar.",
+  "criteria": [
+    {
+      "id": "user-release-keys",
+      "label": "user build signed with release keys",
+      "required": true,
+      "probe": "target-files SYSTEM/build.prop: ro.build.type=user and ro.build.tags=release-keys",
+      "basis": "user builds close adb over TCP (fact user-no-adb-tcp); shipping builds are user"
+    },
+    {
+      "id": "avb-ab",
+      "label": "AVB on and A/B updates",
+      "required": true,
+      "probe": "target-files META/misc_info.txt: avb_enable=true and ab_update=true",
+      "basis": "OTA and rollback depend on A/B; GBL verifies AVB"
+    },
+    {
+      "id": "standard-apps",
+      "label": "standard apps in the image: Murakumo, Itonami, Gaka, Dougaka, Drive, Store",
+      "required": true,
+      "probe": "target-files SYSTEM/product/app/AwaiStandard{Murakumo,Itonami,Gaka,Dougaka,Drive,ItonamiStore}",
+      "basis": "decisions-7735hs goal; owner decision apps-bundled"
+    },
+    {
+      "id": "agent-access",
+      "label": "sanctioned agent access (AwaiAgentAccess setup step)",
+      "required": true,
+      "probe": "target-files SYSTEM/system_ext/priv-app/AwaiAgentAccess",
+      "basis": "owner: Awai OS is operated by AI agents (fact agent-operated); task setup-agent-rc"
+    },
+    {
+      "id": "product-signed-ota",
+      "label": "product-signed OTA published with an Ed25519-signed manifest",
+      "required": true,
+      "probe": "ota-feed indexes.json entry for the build and its manifest signature",
+      "basis": "customer and pilot units update only from signed manifests"
+    },
+    {
+      "id": "boots-on-fleet-unit",
+      "label": "boots on a fleet unit under the GBL and TPM policy, AVB green and locked, no AWAI_EFI_REFUSED",
+      "required": true,
+      "probe": "Comet screen or adb: GBL log and Android boot; fleet dnsmasq lease",
+      "basis": "a build that does not boot on the real firmware and TPM cannot ship"
+    },
+    {
+      "id": "ota-from-installed",
+      "label": "OTA from the installed build applied on a unit with user data kept",
+      "required": true,
+      "probe": "unit readback after the OTA: build incremental, app list, /data kept",
+      "basis": "decisions-7735hs task ota-unit2"
+    },
+    {
+      "id": "data-full-disk",
+      "label": "/data uses the whole disk on the unit",
+      "required": true,
+      "probe": "unit readback: sgdisk -i 13 starts at LBA 60434432 and ends at the last 1 MiB boundary before the backup GPT; getprop vendor.awai.userdata_grow.result is grown:/full: with device equal to p13; df /data near the p13 size",
+      "basis": "decisions-7735hs goal; facts userdata-16g and p14-after-userdata. AWAI-4332: the factory image stays 16 GiB; the build grows /data online (awai_userdata_grow, OTA) and the installer moves p13 behind p14 keeping its data (fact userdata-full-disk-design)"
+    }
+  ]
+}

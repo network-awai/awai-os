@@ -37,7 +37,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { guardBinding, guardEnv } from "./run-guard.mts";
 import { SCRIPT_SPECS, SECRET_MARKERS, fixedFlags, flagsFromHelp, parseArgs, programArgv, refValue, specById, type ParsedArgs, type ScriptSpec } from "./script-actions.mts";
-import { rank, type ShipProfile } from "./ship-os.mts";
+import { loadShipProfile, rank } from "./ship-os.mts";
 
 export const SIGN_PUBLISH_POLICY = {
   scope: "codex:osdk-sign-publish",
@@ -80,7 +80,7 @@ export const CUSTOMER = {
   devices: ["Generic_x86_64"],
   feedBase: "https://ota.awai.network/v1/pc/",
   files: ["deploy/ota-feed/indexes/customer-indexes.json", "deploy/ota-feed/src/customer-indexes.js"],
-  shipProfile: "android/desktop/pc-ab-device/osdk/ship-os-7735hs.json",
+  shipProfile: "android/desktop/pc-ab-device/osdk/ship-os-7735hs.json", shipCommon: "android/desktop/pc-ab-device/osdk/ship-common.json",
 } as const;
 const ASSET_MAX_BYTES = 2 * 1024 ** 3 - 1;
 
@@ -1374,8 +1374,7 @@ export function validateCustomerIndex(repo: string): { reasons: string[]; keys: 
 
   let shipByBuild: Map<string, ReturnType<typeof rank>[number]>;
   try {
-    const profile = JSON.parse(readFileSync(profilePath, "utf8")) as ShipProfile;
-    shipByBuild = new Map(rank(profile).map((a) => [a.build, a]));
+    shipByBuild = new Map(rank(loadShipProfile(profilePath)).map((a) => [a.build, a]));
   } catch {
     return { reasons: [...reasons, "ship-profile-invalid"], keys: [], offeredBuilds: [], sha256s: [] };
   }

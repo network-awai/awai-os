@@ -1,0 +1,63 @@
+{
+  "schema": "awai.ship-common.v1",
+  "issueKey": "AWAI-4808",
+  "note": "What every Awai OS target must satisfy before it ships. A target profile (ship-os-<target>.json) names this file, may restate a label, probe or basis for its hardware, and may specialize a criterion with a stricter one of its own. It cannot drop a criterion or make it optional (ship-os.mts resolveProfile).",
+  "criteria": [
+    {
+      "id": "user-release-keys",
+      "label": "user build signed with release keys",
+      "required": true,
+      "probe": "target-files SYSTEM/build.prop: ro.build.type=user and ro.build.tags=release-keys",
+      "basis": "user builds close adb over TCP (fact user-no-adb-tcp); shipping builds are user"
+    },
+    {
+      "id": "avb-ab",
+      "label": "AVB on and A/B updates",
+      "required": true,
+      "probe": "target-files META/misc_info.txt: avb_enable=true and ab_update=true",
+      "basis": "OTA and rollback depend on A/B; the boot chain verifies AVB"
+    },
+    {
+      "id": "standard-apps",
+      "label": "standard apps in the image: Murakumo, Itonami, Gaka, Dougaka, Drive, Store",
+      "required": true,
+      "probe": "target-files SYSTEM/product/app/AwaiStandard{Murakumo,Itonami,Gaka,Dougaka,Drive,ItonamiStore}",
+      "basis": "decisions-7735hs goal; owner decision apps-bundled"
+    },
+    {
+      "id": "agent-access",
+      "label": "sanctioned agent access (AwaiAgentAccess setup step)",
+      "required": true,
+      "probe": "target-files SYSTEM/system_ext/priv-app/AwaiAgentAccess",
+      "basis": "owner: Awai OS is operated by AI agents (fact agent-operated); task setup-agent-rc"
+    },
+    {
+      "id": "product-signed-ota",
+      "label": "product-signed OTA published with an Ed25519-signed manifest",
+      "required": true,
+      "probe": "ota-feed indexes.json entry for the build and its manifest signature",
+      "basis": "customer and pilot units update only from signed manifests"
+    },
+    {
+      "id": "boots-on-target",
+      "label": "boots on the target under its verified boot policy",
+      "required": true,
+      "probe": "readback from the target: sys.boot_completed=1, ro.boot.verifiedbootstate=green, ro.boot.vbmeta.device_state=locked, and the build incremental",
+      "basis": "a build that does not boot on the hardware or VM it is released for cannot ship"
+    },
+    {
+      "id": "ota-from-installed",
+      "label": "OTA from the installed build applied on the target with user data kept",
+      "required": true,
+      "probe": "target readback after the OTA: build incremental, app list, /data kept",
+      "basis": "an installed system must take the next build and keep its user data"
+    },
+    {
+      "id": "data-full-disk",
+      "label": "/data uses the whole disk of the target",
+      "required": true,
+      "probe": "target readback: the userdata partition ends at the last 1 MiB boundary before the backup GPT; df /data near the partition size",
+      "basis": "a factory image has a fixed userdata size; without the grow step the rest of the disk is lost to the user"
+    }
+  ]
+}

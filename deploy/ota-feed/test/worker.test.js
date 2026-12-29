@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { createPublicKey, verify as edVerify } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
+import { loadShipProfile } from "../../../android/desktop/pc-ab-device/osdk/ship-os.mts";
 import worker from "../src/worker.js";
 import { CUSTOMER_INDEXES } from "../src/customer-indexes.js";
 import { INDEXES } from "../src/indexes.js";
@@ -334,8 +336,8 @@ test("pilot routes remain intact for 1796450143, 1796450144, 1796450145, 1796450
 });
 
 test("customer feed fail-closed safety guard: only 8/8 ship, non-UNSHIPPABLE, non-rehearsal, release-2026-12 signed offers", async () => {
-  const profile = JSON.parse(
-    await readFile(new URL("../../../android/desktop/pc-ab-device/osdk/ship-os-7735hs.json", import.meta.url), "utf8"),
+  const profile = loadShipProfile(
+    fileURLToPath(new URL("../../../android/desktop/pc-ab-device/osdk/ship-os-7735hs.json", import.meta.url)),
   );
   const required = profile.criteria.filter((c) => c.required).map((c) => c.id);
   assert.equal(required.length, 8);
