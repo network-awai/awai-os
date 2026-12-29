@@ -29,6 +29,8 @@ Each step is an OSDK Action: validate, then execute.
    Updater patches as changed.
 7. `build-ops` `unmount-vm-arm64-source`, then `source-build-overlay` with `lowerLayers=<root>/disk/upper`,
    `product=lineage_Generic_arm64_awai_ab`, `variant=user` and a 10-digit `buildNumber`.
+   `binds=vendor/motorola=<dir>`, where `<dir>` holds only the `.git` links of its two projects: their `Android.bp` needs
+   sources this tree does not have, but `build-manifest.xml` asks Git for their revisions, so `hide` fails at the end.
 
 ## Loader and disk
 
