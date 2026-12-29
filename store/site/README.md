@@ -159,7 +159,8 @@ answers `404 name-not-published`.
 
 - `correspondence.mts` validates `awai.app-store-sync.v1` mappings from Yataverse Ontology SQL
   (bounded GET with SSRF guard and fail-closed fallback to the verified deterministic map for
-  `network.itonami.shirohan` -> `https://itonami.cloud/app/shirohan/` (`exact-match`) and
+  `network.itonami.shirohan` -> `https://itonami.cloud/app/shirohan/` (`exact-match`),
+  `network.itonami.dougaka` -> `https://itonami.cloud/app/dougaka/` (`exact-match`), and
   `network.itonami.hiring` -> `https://itonami.cloud/cloud-itonami/cloud-itonami-isic-7810/`
   (`classification-only`)). Allowlist-only entries not published in the signed catalog
   (`network.itonami.soudan`, `network.itonami.bengoshi`) are never rendered.

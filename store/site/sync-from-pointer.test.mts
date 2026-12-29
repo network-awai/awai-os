@@ -62,15 +62,21 @@ test("r118 / pointer seq 9 / key list seq 3 builds 20 verified apps with cross-l
   assert.equal(manifest.pointerExpiresAt, 1800757784);
   assert.equal(manifest.correspondenceSource.schema, AWAI_APP_STORE_SYNC_SCHEMA);
   assert.equal(manifest.correspondenceSource.mode, "deterministic-fallback");
-  assert.equal(manifest.correspondenceSource.mappedCount, 2);
+  assert.equal(manifest.correspondenceSource.mappedCount, 3);
 
   // Header & footer cross-links to itonami.cloud/sites/.
   assert.equal(html.split(`href="${ITONAMI_CLOUD_SITES_URL}"`).length - 1, 2);
   // Verified deterministic cross-links.
   assert(html.includes('href="https://itonami.cloud/app/shirohan/"'));
+  assert(html.includes('href="https://itonami.cloud/app/dougaka/"'));
   assert(html.includes("exact-match"));
   assert(html.includes('href="https://itonami.cloud/cloud-itonami/cloud-itonami-isic-7810/"'));
   assert(html.includes("classification-only"));
+  const dougaka = manifest.apps.find((a: { id: string }) => a.id === "network.itonami.dougaka");
+  assert.deepEqual(dougaka?.itonamiCloud, {
+    url: "https://itonami.cloud/app/dougaka/",
+    relationType: "exact-match",
+  });
 
   // Unmapped apps carry no itonami.cloud link.
   const yotei = manifest.apps.find((a: { id: string }) => a.id === "network.awai.yotei");
@@ -205,6 +211,11 @@ test("Ontology SQL awai.app-store-sync.v1 parser accepts verified links, skips a
           relation_type: "exact-match",
         },
         {
+          app_id: "network.itonami.dougaka",
+          itonami_cloud_url: "https://itonami.cloud/app/dougaka/",
+          relation_type: "exact-match",
+        },
+        {
           app_id: "network.itonami.hiring",
           itonami_cloud_url: "https://itonami.cloud/cloud-itonami/cloud-itonami-isic-7810/",
           relation_type: "classification-only",
@@ -236,8 +247,14 @@ test("Ontology SQL awai.app-store-sync.v1 parser accepts verified links, skips a
   );
   assert.equal(parsed.mode, "upstream");
   assert.equal(parsed.status, "verified");
-  assert.equal(parsed.entries.size, 2);
+  assert.equal(parsed.entries.size, 3);
   assert.equal(parsed.skippedCount, 4);
+  assert.deepEqual(parsed.entries.get("network.itonami.dougaka"), {
+    appId: "network.itonami.dougaka",
+    url: "https://itonami.cloud/app/dougaka/",
+    relationType: "exact-match",
+    source: "upstream",
+  });
 
   // Unreachable / 500 / malformed / SSRF URLs fall back cleanly without failing Store builds.
   const http500 = await fetchAppStoreSync({

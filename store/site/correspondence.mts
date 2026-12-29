@@ -52,15 +52,25 @@ export interface PointerValidity {
   warningThresholdDays: number;
 }
 
-// Verified live against https://itonami.cloud/sites/registry.json on 2026-12-24.
-// Only entries with confirmed targets are listed; all other r115 apps remain unmapped
-// unless supplied by a verified upstream awai.app-store-sync.v1 payload.
+// Verified live against https://itonami.cloud/sites/registry.json and HTTP 200 probes on 2026-12-29
+// for all 20 r118 apps. Only confirmed HTTP 200 targets are listed; unmapped apps and unregistered
+// 404 classification-only targets remain excluded unless supplied by a verified upstream
+// awai.app-store-sync.v1 payload.
 export const DEFAULT_CORRESPONDENCE_ENTRIES: ReadonlyArray<readonly [string, AppCorrespondence]> = [
   [
     "network.itonami.shirohan",
     {
       appId: "network.itonami.shirohan",
       url: "https://itonami.cloud/app/shirohan/",
+      relationType: "exact-match",
+      source: "deterministic-fallback",
+    },
+  ],
+  [
+    "network.itonami.dougaka",
+    {
+      appId: "network.itonami.dougaka",
+      url: "https://itonami.cloud/app/dougaka/",
       relationType: "exact-match",
       source: "deterministic-fallback",
     },

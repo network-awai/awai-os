@@ -36,6 +36,7 @@ test('the published pointer and catalog build a page that matches the catalog', 
   assert(html.includes(ITONAMI_CLOUD_SITES_URL));
   assert(html.includes('2027-01-24'));
   assert(html.includes('https://itonami.cloud/app/shirohan/'));
+  assert(html.includes('https://itonami.cloud/app/dougaka/'));
   assert(html.includes('https://itonami.cloud/cloud-itonami/cloud-itonami-isic-7810/'));
   assert(!html.includes('network.itonami.soudan'));
   assert(!html.includes('network.itonami.bengoshi'));
@@ -55,6 +56,8 @@ test('the published pointer and catalog build a page that matches the catalog', 
   assert.equal(manifest.files['index.html'], sha256(files['index.html']));
   assert.equal(manifest.files['style.css'], sha256(files['style.css']));
   assert.equal(manifest.files['logo.png'], sha256(files['logo.png']));
+  const dougaka = manifest.apps.find(a => a.id === 'network.itonami.dougaka');
+  assert.deepEqual(dougaka?.itonamiCloud, {url: 'https://itonami.cloud/app/dougaka/', relationType: 'exact-match'});
 });
 
 test('the page is a document: no script, one same-origin image, strict CSP', async () => {
