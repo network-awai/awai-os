@@ -91,7 +91,8 @@ class StageBuildCandidateTest(unittest.TestCase):
         projects, vm, patches = staged(True, arch="arm64")
         self.assertEqual(patches, pc_patches)
         own = {f"{generic}Generic_{{}}/BoardConfig.mk", f"{generic}Generic_{{}}/lineage_Generic_{{}}_awai_ab.mk", f"{generic}AndroidProducts.mk",
-               f"{generic}awai-ab/sepolicy/genfs_contexts", f"{generic}awai-ab/sepolicy/awai_gpu_identity.te"}
+               f"{generic}awai-ab/sepolicy/genfs_contexts", f"{generic}awai-ab/sepolicy/awai_gpu_identity.te",
+               f"{generic}awai-ab/sepolicy/awai_software_graphics.te"}
         for arch, files in (("x86_64", pc), ("arm64", vm)):
             shared = {path: body for path, body in files.items() if path not in {name.replace("{}", arch) for name in own}}
             self.assertEqual(shared, {path: body for path, body in pc.items() if path in shared})
@@ -104,6 +105,9 @@ class StageBuildCandidateTest(unittest.TestCase):
         self.assertNotIn("MESA3D", pc[f"{generic}Generic_x86_64/BoardConfig.mk"].decode())
         self.assertEqual(product.replace(added, "").replace("arm64", "x86_64"),
                          pc[f"{generic}Generic_x86_64/lineage_Generic_x86_64_awai_ab.mk"].decode())
+        # Only the machine without a 3D display lets the compositor run generated code.
+        self.assertIsNone(pc[f"{generic}awai-ab/sepolicy/awai_software_graphics.te"])
+        self.assertIn(b"execmem", vm[f"{generic}awai-ab/sepolicy/awai_software_graphics.te"])
         own_text = b"".join(vm[name.replace("{}", "arm64")] for name in sorted(own)).decode()
         # The line that takes the PC's GPU drivers out is the one place that may name them.
         own_text = "\n".join(line for line in own_text.splitlines() if "$(filter-out " not in line)

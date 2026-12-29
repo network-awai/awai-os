@@ -252,6 +252,8 @@ PRODUCT_DEVICE := {name_of_device}
     gpu_identity = (HERE / "sepolicy/awai_gpu_identity.te").read_bytes() if gpu_labels is not None else None
     yield policy / "genfs_contexts", None, gpu_labels
     yield policy / "awai_gpu_identity.te", None, gpu_identity
+    software = (HERE / "sepolicy/awai_software_graphics.te").read_bytes() if arch == "arm64" else None
+    yield policy / "awai_software_graphics.te", None, software
 
     if ota_layout:
         for name in ["dynamic-super-board.mk", "dynamic-super-product.mk"]:

@@ -48,4 +48,7 @@ with `acpi=off`. The handoff marker stays `generic_x86_64_v3`; it names the prot
 
 ## Limits
 
+QEMU on the Mac offers no 3D, so SwiftShader draws the screen. That needs one permission the PC does not give:
+SurfaceFlinger and the boot animation may run code they generate (`execmem`).
+
 The disk and the loader are made with test keys. No release key covers this product, so nothing built this way can be shipped.
