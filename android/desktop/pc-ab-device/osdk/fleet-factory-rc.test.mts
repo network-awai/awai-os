@@ -11,7 +11,9 @@ import {
   FORBIDDEN_609D34_GBL_SHA256,
   RC147_COMPOSITION_INPUTS,
   RC148_COMPOSITION_INPUTS,
+  RC149_COMPOSITION_INPUTS,
   renderFleetAutorun,
+  resolveFleetUrls,
   validateCompositionManifest,
   verifyFleetInstallerPayload,
   type FleetConfig,
@@ -160,6 +162,28 @@ test("7735hs-fleet-rc148 renders valid BusyBox script passing all fail-closed ch
   assert.deepEqual(res, { ok: true, errors: [] });
   assert.deepEqual(validateCompositionManifest(RC148_COMPOSITION_INPUTS), []);
   const dir = mkdtempSync(path.join(tmpdir(), "awai-rc148-"));
+  const p = path.join(dir, "autorun.sh");
+  writeFileSync(p, autorunText);
+  execFileSync("/bin/sh", ["-n", p]);
+});
+
+test("7735hs-fleet-rc149 synthesizes URL from lanPool.network and passes all fail-closed checks (AWAI-4683)", () => {
+  const rc149Path = fileURLToPath(
+    new URL("../devices/fleets/7735hs-fleet-rc149.json", import.meta.url),
+  );
+  const fleet = JSON.parse(readFileSync(rc149Path, "utf8")) as FleetConfig;
+  const { server, imageUrl } = resolveFleetUrls(fleet);
+  assert.equal(server, `http://${fleet.lanPool.network}22:8777`);
+  assert.equal(imageUrl, `${server}/Awai-7735HS-1796450149-Factory-RC.raw.zst`);
+  const autorunText = renderFleetAutorun(fleet);
+  const res = verifyFleetInstallerPayload({
+    fleet,
+    autorunText,
+    composition: RC149_COMPOSITION_INPUTS,
+  });
+  assert.deepEqual(res, { ok: true, errors: [] });
+  assert.deepEqual(validateCompositionManifest(RC149_COMPOSITION_INPUTS), []);
+  const dir = mkdtempSync(path.join(tmpdir(), "awai-rc149-"));
   const p = path.join(dir, "autorun.sh");
   writeFileSync(p, autorunText);
   execFileSync("/bin/sh", ["-n", p]);

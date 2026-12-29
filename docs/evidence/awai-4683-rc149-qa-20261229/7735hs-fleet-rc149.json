@@ -1,0 +1,29 @@
+{
+  "schema": "awai.pc.fleet.v1",
+  "fleetId": "7735hs-fleet-rc149",
+  "comment": "AWAI-4683 / AWAI-4412: reusable factory RC 1796450149 image and installer for fresh confirmed AMD Ryzen 7 7735HS fleet units. Updates Store v20 (424f814d, rev 20 valid until 2027-01-24, AutoUpdateJob absent from manifest per #1508), Launcher3QuickStep (#1483/#554/#1412, releasekey-apk 614bd915), and LineageSettingsProvider (#1475, platform-apk f4387023) while preserving all RC 148 standard apps, AwaiHome v26, AwaiAgentAccess v3, DocumentsUI v37, LineageSetupWizard v5, 22 classical kamon RROs + AwaiFrameworkDefaultsOverlay, zero AudioFX, boot_a/b (p9/p10), vendor_boot_a/b, super, vbmeta_a/b (rollback 5), metadata, userdata (16 GiB; relocate post-boot), bootstate.seed, and fresh-TPM db-v2 GBL fa58f262. Uses serverHostOctet/serverPort/image.filename so this JSON carries no literal IPv4.",
+  "banner": "AWAI 7735HS FLEET FACTORY 1796450149 RC (AWAI-4683 / AWAI-4412)",
+  "reference": "7735hs-shipment-1",
+  "idPrefix": "7735hs",
+  "serverHostOctet": 22,
+  "serverPort": 8777,
+  "image": {
+    "filename": "Awai-7735HS-1796450149-Factory-RC.raw.zst",
+    "diskGuid": "DE8E770F-775E-4D96-8ACD-E3AF4ED8DF1D",
+    "zstSha256": "89eb74776c2b664a7db887ad6a54c088237d205c2b6f6ae7b778c097fb07aa40",
+    "rawSha256": "5b6a2acd7797928e31527a8bc421aecd1ff9265bc5aaa1d0f7533056841d4cae",
+    "rawBytes": 34359738368
+  },
+  "lanPool": {
+    "network": "10.10.10.",
+    "first": 31,
+    "last": 60,
+    "prefix": 24
+  },
+  "probeAddresses": {
+    "network": "10.10.10.",
+    "first": 100,
+    "count": 50,
+    "prefix": 24
+  }
+}
