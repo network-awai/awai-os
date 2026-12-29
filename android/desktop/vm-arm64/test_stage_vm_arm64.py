@@ -13,6 +13,7 @@ STAGER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(STAGER)
 PATCHES = {
     "TaskbarLauncherStateController.java": "mainline-generic/patches/launcher3-show-pinned-taskbar-on-home.patch",
+    "ItonamiTaskbar.java": "mainline-generic/itonami-launcher/ItonamiTaskbar.java",
     "NavigationSettingsActivity.kt": "mainline-generic/patches/setupwizard-itonami-taskbar-navigation.patch",
     "FactoryResetReceiver.kt": "mainline-generic/patches/setupwizard-close-factory-reset.patch",
     "PcPackagePolicy.java": "pc-ab-device/patches/updater-generic-auto-maintenance.patch",
@@ -21,7 +22,9 @@ PATCHES = {
 
 
 def added(patch):
-    """The text a patch adds, which is what the stager finds in the tree after the shared profiles."""
+    """The text a patch or a copied file adds, which is what the stager finds in the tree after the shared profiles."""
+    if not patch.endswith(".patch"):
+        return (DESKTOP / patch).read_text(encoding="utf-8")
     lines = (DESKTOP / patch).read_text(encoding="utf-8").splitlines()
     return "".join(line[1:] + "\n" for line in lines if line.startswith("+") and not line.startswith("+++"))
 
@@ -39,7 +42,7 @@ class StageVmArm64(unittest.TestCase):
     def test_stages_once_and_checks(self):
         with self.assertRaisesRegex(ValueError, "not fully staged"):
             STAGER.run(self.src, True)
-        self.assertEqual(STAGER.run(self.src, False), "changed 5 files")
+        self.assertEqual(STAGER.run(self.src, False), "changed 6 files")
         self.assertEqual(STAGER.run(self.src, True), "staged")
         self.assertEqual(STAGER.run(self.src, False), "changed 0 files")
         for path, _, _ in STAGER.EDITS:
@@ -59,12 +62,13 @@ class StageVmArm64(unittest.TestCase):
 
 
 class Definition(unittest.TestCase):
-    def test_every_device_check_of_the_shared_patches_is_covered(self):
+    def test_every_device_check_of_the_shared_sources_is_covered(self):
         found = set()
-        for directory in ("mainline-generic/patches", "pc-ab-device/patches"):
-            for patch in (DESKTOP / directory).glob("*.patch"):
-                if any(name in added(patch.relative_to(DESKTOP)) for name in ('"Generic_x86_64"', '"pc-x86_64"')):
-                    found.add(patch.relative_to(DESKTOP).as_posix())
+        for file in DESKTOP.rglob("*"):
+            if file.suffix in (".patch", ".java", ".kt", ".cpp", ".c", ".rc", ".xml", ".te"):
+                path = file.relative_to(DESKTOP).as_posix()
+                if any(name in added(path) for name in ('"Generic_x86_64"', '"pc-x86_64"')):
+                    found.add(path)
         self.assertEqual(found, set(PATCHES.values()))
 
     def test_the_target_is_the_pc_product_for_arm64(self):

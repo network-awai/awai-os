@@ -19,8 +19,9 @@ SETUP = "packages/apps/SetupWizard/app/src/main/java/org/lineageos/setupwizard"
 UPDATER_JAVA = "packages/apps/Updater/app/src/main/java/org/lineageos/updater"
 # (file, text, replacement)
 EDITS = (
-    ("packages/apps/Launcher3/quickstep/src/com/android/launcher3/taskbar/TaskbarLauncherStateController.java",
-     '"Generic_x86_64".equals(Build.DEVICE)', f'"{DEVICE}".equals(Build.DEVICE)'),
+    *((f"packages/apps/Launcher3/quickstep/src/com/android/launcher3/taskbar/{name}.java",
+       '"Generic_x86_64".equals(Build.DEVICE)', f'"{DEVICE}".equals(Build.DEVICE)')
+      for name in ("TaskbarLauncherStateController", "ItonamiTaskbar")),
     (f"{SETUP}/settings/NavigationSettingsActivity.kt",
      'Build.DEVICE == "Generic_x86_64" &&', f'Build.DEVICE == "{DEVICE}" &&'),
     (f"{SETUP}/receiver/FactoryResetReceiver.kt", 'Build.DEVICE != "Generic_x86_64" ||', f'Build.DEVICE != "{DEVICE}" ||'),
