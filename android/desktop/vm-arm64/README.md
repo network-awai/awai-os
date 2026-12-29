@@ -52,3 +52,9 @@ QEMU on the Mac offers no 3D, so SwiftShader draws the screen. That needs one pe
 SurfaceFlinger and the boot animation may run code they generate (`execmem`).
 
 The disk and the loader are made with test keys. No release key covers this product, so nothing built this way can be shipped.
+
+Drive is not in the image: it has no arm64 APK a `user` build can take. The measured state of each build against the
+common ship criteria is in [`ship-os-vm-arm64.json`](../pc-ab-device/osdk/ship-os-vm-arm64.json).
+
+A new slot that fails verification sends the loader back to the firmware, which stops there. The old slot starts at the
+third power cycle, once the new slot has no tries left.
