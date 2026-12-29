@@ -53,7 +53,7 @@
             "family": {
               "apiName": "family",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Family",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -177,7 +177,7 @@
             "sessionId": {
               "apiName": "sessionId",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "SessionId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -237,7 +237,7 @@
             "project": {
               "apiName": "project",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Project",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -293,7 +293,7 @@
             "lastActiveAt": {
               "apiName": "lastActiveAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "LastActiveAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -395,7 +395,7 @@
             "worktreeId": {
               "apiName": "worktreeId",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "WorktreeId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -425,7 +425,7 @@
             "path": {
               "apiName": "path",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Path",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -455,7 +455,7 @@
             "hostId": {
               "apiName": "hostId",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "HostId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -485,7 +485,7 @@
             "branch": {
               "apiName": "branch",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Branch",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -515,7 +515,7 @@
             "head": {
               "apiName": "head",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Head",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -545,7 +545,7 @@
             "linkedLinearIssue": {
               "apiName": "linkedLinearIssue",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "LinkedLinearIssue",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -575,7 +575,7 @@
             "linkedPr": {
               "apiName": "linkedPr",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "LinkedPr",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -605,7 +605,7 @@
             "workspaceStatus": {
               "apiName": "workspaceStatus",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "WorkspaceStatus",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -635,7 +635,7 @@
             "lastActivityAt": {
               "apiName": "lastActivityAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "LastActivityAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -661,7 +661,7 @@
             "archived": {
               "apiName": "archived",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Archived",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -787,7 +787,7 @@
             "issueKey": {
               "apiName": "issueKey",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "IssueKey",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -817,7 +817,7 @@
             "title": {
               "apiName": "title",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Title",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -847,7 +847,7 @@
             "state": {
               "apiName": "state",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "State",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -877,7 +877,7 @@
             "stateType": {
               "apiName": "stateType",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "StateType",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -907,7 +907,7 @@
             "updatedAt": {
               "apiName": "updatedAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "UpdatedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1009,7 +1009,7 @@
             "prId": {
               "apiName": "prId",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "PrId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1039,7 +1039,7 @@
             "issueKey": {
               "apiName": "issueKey",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "IssueKey",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1069,7 +1069,7 @@
             "repository": {
               "apiName": "repository",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Repository",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1099,7 +1099,7 @@
             "number": {
               "apiName": "number",
               "displayMetadata": {
-                "displayName": "Sessions",
+                "displayName": "Number",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1125,7 +1125,7 @@
             "state": {
               "apiName": "state",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "State",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1155,7 +1155,7 @@
             "headRefName": {
               "apiName": "headRefName",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "HeadRefName",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1185,7 +1185,7 @@
             "url": {
               "apiName": "url",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Url",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1299,7 +1299,7 @@
             "branchId": {
               "apiName": "branchId",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "BranchId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1329,7 +1329,7 @@
             "repository": {
               "apiName": "repository",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Repository",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1359,7 +1359,7 @@
             "name": {
               "apiName": "name",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Name",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1389,7 +1389,7 @@
             "prId": {
               "apiName": "prId",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "PrId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1491,7 +1491,7 @@
             "consumerId": {
               "apiName": "consumerId",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "ConsumerId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1521,7 +1521,7 @@
             "path": {
               "apiName": "path",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Path",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1577,7 +1577,7 @@
             "ownerAgentId": {
               "apiName": "ownerAgentId",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "OwnerAgentId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1607,7 +1607,7 @@
             "ownerSessionId": {
               "apiName": "ownerSessionId",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "OwnerSessionId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1637,7 +1637,7 @@
             "ownerBasis": {
               "apiName": "ownerBasis",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "OwnerBasis",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1667,7 +1667,7 @@
             "issueKey": {
               "apiName": "issueKey",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "IssueKey",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1697,7 +1697,7 @@
             "touchedBySessions": {
               "apiName": "touchedBySessions",
               "displayMetadata": {
-                "displayName": "Sessions",
+                "displayName": "TouchedBySessions",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1723,7 +1723,7 @@
             "lastActiveAt": {
               "apiName": "lastActiveAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "LastActiveAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1749,7 +1749,7 @@
             "openPrs": {
               "apiName": "openPrs",
               "displayMetadata": {
-                "displayName": "Sessions",
+                "displayName": "OpenPrs",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1775,7 +1775,7 @@
             "verdict": {
               "apiName": "verdict",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Verdict",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1805,7 +1805,7 @@
             "reason": {
               "apiName": "reason",
               "displayMetadata": {
-                "displayName": "AgentId",
+                "displayName": "Reason",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1835,7 +1835,7 @@
             "measuredAt": {
               "apiName": "measuredAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "MeasuredAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2464,7 +2464,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "Family",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2739,7 +2739,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "SessionId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2763,7 +2763,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "Project",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2787,7 +2787,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "LastActiveAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3215,7 +3215,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "WorktreeId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3227,7 +3227,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "Path",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3239,7 +3239,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "HostId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3251,7 +3251,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "Branch",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3263,7 +3263,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "Head",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3275,7 +3275,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "LinkedLinearIssue",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3287,7 +3287,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "LinkedPr",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3299,7 +3299,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "WorkspaceStatus",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3311,7 +3311,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "LastActivityAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3323,7 +3323,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "Archived",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3586,7 +3586,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "IssueKey",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3598,7 +3598,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "Title",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3610,7 +3610,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "State",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3622,7 +3622,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "StateType",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3634,7 +3634,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "UpdatedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3963,7 +3963,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "PrId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3975,7 +3975,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "IssueKey",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3987,7 +3987,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "Repository",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3999,7 +3999,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "Sessions",
+                  "displayName": "Number",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4011,7 +4011,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "State",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4023,7 +4023,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "HeadRefName",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4035,7 +4035,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "Url",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4265,7 +4265,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "BranchId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4277,7 +4277,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "Repository",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4289,7 +4289,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "Name",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4301,7 +4301,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "PrId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4828,7 +4828,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "ConsumerId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4840,7 +4840,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "Path",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4864,7 +4864,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "OwnerAgentId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4876,7 +4876,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "OwnerSessionId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4888,7 +4888,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "OwnerBasis",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4900,7 +4900,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "IssueKey",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4912,7 +4912,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "Sessions",
+                  "displayName": "TouchedBySessions",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4924,7 +4924,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "LastActiveAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4936,7 +4936,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "Sessions",
+                  "displayName": "OpenPrs",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4948,7 +4948,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "Verdict",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4960,7 +4960,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "AgentId",
+                  "displayName": "Reason",
                   "description": "",
                   "typeClasses": []
                 }
@@ -4972,7 +4972,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "MeasuredAt",
                   "description": "",
                   "typeClasses": []
                 }

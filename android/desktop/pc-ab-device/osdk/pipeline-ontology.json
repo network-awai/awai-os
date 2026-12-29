@@ -53,7 +53,7 @@
             "displayName": {
               "apiName": "displayName",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "DisplayName",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -83,7 +83,7 @@
             "repo": {
               "apiName": "repo",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Repo",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -113,7 +113,7 @@
             "commitSha": {
               "apiName": "commitSha",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "CommitSha",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -143,7 +143,7 @@
             "branch": {
               "apiName": "branch",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Branch",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -173,7 +173,7 @@
             "policyId": {
               "apiName": "policyId",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "PolicyId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -203,7 +203,7 @@
             "robotnixMode": {
               "apiName": "robotnixMode",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "RobotnixMode",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -233,7 +233,7 @@
             "currentPhase": {
               "apiName": "currentPhase",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "CurrentPhase",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -263,7 +263,7 @@
             "overallStatus": {
               "apiName": "overallStatus",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "OverallStatus",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -319,7 +319,7 @@
             "totalWaitSeconds": {
               "apiName": "totalWaitSeconds",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "TotalWaitSeconds",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -345,7 +345,7 @@
             "flowEfficiencyPct": {
               "apiName": "flowEfficiencyPct",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "FlowEfficiencyPct",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -371,7 +371,7 @@
             "drumResource": {
               "apiName": "drumResource",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "DrumResource",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -401,7 +401,7 @@
             "bufferZone": {
               "apiName": "bufferZone",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "BufferZone",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -457,7 +457,7 @@
             "finishedAt": {
               "apiName": "finishedAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "FinishedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -624,7 +624,7 @@
             "stageId": {
               "apiName": "stageId",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "StageId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -684,7 +684,7 @@
             "displayName": {
               "apiName": "displayName",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "DisplayName",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -714,7 +714,7 @@
             "phase": {
               "apiName": "phase",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Phase",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -744,7 +744,7 @@
             "stageKind": {
               "apiName": "stageKind",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "StageKind",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -774,7 +774,7 @@
             "status": {
               "apiName": "status",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Status",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -804,7 +804,7 @@
             "executionPlane": {
               "apiName": "executionPlane",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ExecutionPlane",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -834,7 +834,7 @@
             "commitSha": {
               "apiName": "commitSha",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "CommitSha",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -890,7 +890,7 @@
             "nixCacheHitRatePct": {
               "apiName": "nixCacheHitRatePct",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "NixCacheHitRatePct",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -916,7 +916,7 @@
             "diskFreeGiB": {
               "apiName": "diskFreeGiB",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "DiskFreeGiB",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -968,7 +968,7 @@
             "testsFailed": {
               "apiName": "testsFailed",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "TestsFailed",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -994,7 +994,7 @@
             "reproducibleDigest": {
               "apiName": "reproducibleDigest",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ReproducibleDigest",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1024,7 +1024,7 @@
             "touchTimeSeconds": {
               "apiName": "touchTimeSeconds",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "TouchTimeSeconds",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1050,7 +1050,7 @@
             "waitTimeSeconds": {
               "apiName": "waitTimeSeconds",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "WaitTimeSeconds",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1076,7 +1076,7 @@
             "evidenceSha256": {
               "apiName": "evidenceSha256",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "EvidenceSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1106,7 +1106,7 @@
             "summary": {
               "apiName": "summary",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Summary",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1136,7 +1136,7 @@
             "recordedAt": {
               "apiName": "recordedAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "RecordedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1343,7 +1343,7 @@
             "gateId": {
               "apiName": "gateId",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "GateId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1403,7 +1403,7 @@
             "displayName": {
               "apiName": "displayName",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "DisplayName",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1433,7 +1433,7 @@
             "phase": {
               "apiName": "phase",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Phase",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1463,7 +1463,7 @@
             "gateKind": {
               "apiName": "gateKind",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "GateKind",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1493,7 +1493,7 @@
             "status": {
               "apiName": "status",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Status",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1523,7 +1523,7 @@
             "executionPlane": {
               "apiName": "executionPlane",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ExecutionPlane",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1553,7 +1553,7 @@
             "commitSha": {
               "apiName": "commitSha",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "CommitSha",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1583,7 +1583,7 @@
             "csVerdict": {
               "apiName": "csVerdict",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "CsVerdict",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1613,7 +1613,7 @@
             "criticalFindings": {
               "apiName": "criticalFindings",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "CriticalFindings",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1639,7 +1639,7 @@
             "highFindings": {
               "apiName": "highFindings",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "HighFindings",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1665,7 +1665,7 @@
             "zeroShellMjsVerified": {
               "apiName": "zeroShellMjsVerified",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "ZeroShellMjsVerified",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1691,7 +1691,7 @@
             "secretScanClean": {
               "apiName": "secretScanClean",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "SecretScanClean",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1717,7 +1717,7 @@
             "greenCrossReviewed": {
               "apiName": "greenCrossReviewed",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "GreenCrossReviewed",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1743,7 +1743,7 @@
             "sbomDigestSha256": {
               "apiName": "sbomDigestSha256",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "SbomDigestSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1773,7 +1773,7 @@
             "remediationRequired": {
               "apiName": "remediationRequired",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "RemediationRequired",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1803,7 +1803,7 @@
             "touchTimeSeconds": {
               "apiName": "touchTimeSeconds",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "TouchTimeSeconds",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1829,7 +1829,7 @@
             "waitTimeSeconds": {
               "apiName": "waitTimeSeconds",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "WaitTimeSeconds",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1855,7 +1855,7 @@
             "evidenceSha256": {
               "apiName": "evidenceSha256",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "EvidenceSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1885,7 +1885,7 @@
             "recordedAt": {
               "apiName": "recordedAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "RecordedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2120,7 +2120,7 @@
             "candidateId": {
               "apiName": "candidateId",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "CandidateId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2180,7 +2180,7 @@
             "releaseLabel": {
               "apiName": "releaseLabel",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ReleaseLabel",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2210,7 +2210,7 @@
             "phase": {
               "apiName": "phase",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Phase",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2240,7 +2240,7 @@
             "status": {
               "apiName": "status",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Status",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2270,7 +2270,7 @@
             "executionPlane": {
               "apiName": "executionPlane",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ExecutionPlane",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2300,7 +2300,7 @@
             "commitSha": {
               "apiName": "commitSha",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "CommitSha",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2330,7 +2330,7 @@
             "artifactKind": {
               "apiName": "artifactKind",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ArtifactKind",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2360,7 +2360,7 @@
             "artifactSha256": {
               "apiName": "artifactSha256",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ArtifactSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2390,7 +2390,7 @@
             "signingState": {
               "apiName": "signingState",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "SigningState",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2420,7 +2420,7 @@
             "csVerdict": {
               "apiName": "csVerdict",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "CsVerdict",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2450,7 +2450,7 @@
             "sbomDigestSha256": {
               "apiName": "sbomDigestSha256",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "SbomDigestSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2480,7 +2480,7 @@
             "deliveryReady": {
               "apiName": "deliveryReady",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "DeliveryReady",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2506,7 +2506,7 @@
             "humanApprovalState": {
               "apiName": "humanApprovalState",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "HumanApprovalState",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2536,7 +2536,7 @@
             "approvedBy": {
               "apiName": "approvedBy",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ApprovedBy",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2566,7 +2566,7 @@
             "approvedAt": {
               "apiName": "approvedAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "ApprovedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2592,7 +2592,7 @@
             "approvalRef": {
               "apiName": "approvalRef",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ApprovalRef",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2622,7 +2622,7 @@
             "storeExpiryAt": {
               "apiName": "storeExpiryAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "StoreExpiryAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2648,7 +2648,7 @@
             "blockedReasons": {
               "apiName": "blockedReasons",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "BlockedReasons",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2678,7 +2678,7 @@
             "touchTimeSeconds": {
               "apiName": "touchTimeSeconds",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "TouchTimeSeconds",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2704,7 +2704,7 @@
             "waitTimeSeconds": {
               "apiName": "waitTimeSeconds",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "WaitTimeSeconds",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2730,7 +2730,7 @@
             "evidenceSha256": {
               "apiName": "evidenceSha256",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "EvidenceSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -2760,7 +2760,7 @@
             "recordedAt": {
               "apiName": "recordedAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "RecordedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3007,7 +3007,7 @@
             "rolloutId": {
               "apiName": "rolloutId",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "RolloutId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3067,7 +3067,7 @@
             "candidateId": {
               "apiName": "candidateId",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "CandidateId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3097,7 +3097,7 @@
             "displayName": {
               "apiName": "displayName",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "DisplayName",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3127,7 +3127,7 @@
             "phase": {
               "apiName": "phase",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Phase",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3157,7 +3157,7 @@
             "status": {
               "apiName": "status",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Status",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3187,7 +3187,7 @@
             "executionPlane": {
               "apiName": "executionPlane",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ExecutionPlane",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3217,7 +3217,7 @@
             "commitSha": {
               "apiName": "commitSha",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "CommitSha",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3247,7 +3247,7 @@
             "targetChannel": {
               "apiName": "targetChannel",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "TargetChannel",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3277,7 +3277,7 @@
             "autoDeployEligible": {
               "apiName": "autoDeployEligible",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "AutoDeployEligible",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3303,7 +3303,7 @@
             "rolloutState": {
               "apiName": "rolloutState",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "RolloutState",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3333,7 +3333,7 @@
             "canaryHealthScore": {
               "apiName": "canaryHealthScore",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "CanaryHealthScore",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3359,7 +3359,7 @@
             "rollbackTargetSha256": {
               "apiName": "rollbackTargetSha256",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "RollbackTargetSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3389,7 +3389,7 @@
             "deployedUnits": {
               "apiName": "deployedUnits",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "DeployedUnits",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3415,7 +3415,7 @@
             "failedUnits": {
               "apiName": "failedUnits",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "FailedUnits",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3441,7 +3441,7 @@
             "rollbackTriggered": {
               "apiName": "rollbackTriggered",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "RollbackTriggered",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3467,7 +3467,7 @@
             "rollbackReason": {
               "apiName": "rollbackReason",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "RollbackReason",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3497,7 +3497,7 @@
             "touchTimeSeconds": {
               "apiName": "touchTimeSeconds",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "TouchTimeSeconds",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3523,7 +3523,7 @@
             "waitTimeSeconds": {
               "apiName": "waitTimeSeconds",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "WaitTimeSeconds",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3549,7 +3549,7 @@
             "evidenceSha256": {
               "apiName": "evidenceSha256",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "EvidenceSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3579,7 +3579,7 @@
             "recordedAt": {
               "apiName": "recordedAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "RecordedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3794,7 +3794,7 @@
             "snapshotId": {
               "apiName": "snapshotId",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "SnapshotId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3854,7 +3854,7 @@
             "robotnixRev": {
               "apiName": "robotnixRev",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "RobotnixRev",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3884,7 +3884,7 @@
             "androidVersion": {
               "apiName": "androidVersion",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "AndroidVersion",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3910,7 +3910,7 @@
             "apiLevel": {
               "apiName": "apiLevel",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "ApiLevel",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3936,7 +3936,7 @@
             "manifestProjects": {
               "apiName": "manifestProjects",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "ManifestProjects",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3962,7 +3962,7 @@
             "evalOk": {
               "apiName": "evalOk",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "EvalOk",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -3988,7 +3988,7 @@
             "efiGoldenOk": {
               "apiName": "efiGoldenOk",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "EfiGoldenOk",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4014,7 +4014,7 @@
             "abStagingOk": {
               "apiName": "abStagingOk",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "AbStagingOk",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4040,7 +4040,7 @@
             "fullImgBuilt": {
               "apiName": "fullImgBuilt",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "FullImgBuilt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4066,7 +4066,7 @@
             "ciWorkflowWired": {
               "apiName": "ciWorkflowWired",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "CiWorkflowWired",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4092,7 +4092,7 @@
             "diskRequiredGiB": {
               "apiName": "diskRequiredGiB",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "DiskRequiredGiB",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4118,7 +4118,7 @@
             "gadFreeGiB": {
               "apiName": "gadFreeGiB",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "GadFreeGiB",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4144,7 +4144,7 @@
             "diskGapGiB": {
               "apiName": "diskGapGiB",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "DiskGapGiB",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4170,7 +4170,7 @@
             "releaseSigningReady": {
               "apiName": "releaseSigningReady",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "ReleaseSigningReady",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4196,7 +4196,7 @@
             "standardAppsWired": {
               "apiName": "standardAppsWired",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "StandardAppsWired",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4222,7 +4222,7 @@
             "singleSuperLayoutSet": {
               "apiName": "singleSuperLayoutSet",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "SingleSuperLayoutSet",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4248,7 +4248,7 @@
             "contentHashLockReady": {
               "apiName": "contentHashLockReady",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "ContentHashLockReady",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4274,7 +4274,7 @@
             "prebuiltOverlayWired": {
               "apiName": "prebuiltOverlayWired",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "PrebuiltOverlayWired",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4300,7 +4300,7 @@
             "blockingGap": {
               "apiName": "blockingGap",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "BlockingGap",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4330,7 +4330,7 @@
             "measuredAt": {
               "apiName": "measuredAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "MeasuredAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4496,7 +4496,7 @@
             "layerId": {
               "apiName": "layerId",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "LayerId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4556,7 +4556,7 @@
             "displayName": {
               "apiName": "displayName",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "DisplayName",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4586,7 +4586,7 @@
             "phase": {
               "apiName": "phase",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Phase",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4616,7 +4616,7 @@
             "layerKind": {
               "apiName": "layerKind",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "LayerKind",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4646,7 +4646,7 @@
             "status": {
               "apiName": "status",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Status",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4676,7 +4676,7 @@
             "executionPlane": {
               "apiName": "executionPlane",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ExecutionPlane",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4706,7 +4706,7 @@
             "commitSha": {
               "apiName": "commitSha",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "CommitSha",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4736,7 +4736,7 @@
             "baseOsRevisionsSha256": {
               "apiName": "baseOsRevisionsSha256",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "BaseOsRevisionsSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4766,7 +4766,7 @@
             "derivationHash": {
               "apiName": "derivationHash",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "DerivationHash",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4796,7 +4796,7 @@
             "nixTargetsCsv": {
               "apiName": "nixTargetsCsv",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "NixTargetsCsv",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4826,7 +4826,7 @@
             "changedPathsCount": {
               "apiName": "changedPathsCount",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "ChangedPathsCount",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4852,7 +4852,7 @@
             "cacheHit": {
               "apiName": "cacheHit",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "CacheHit",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4878,7 +4878,7 @@
             "avoidedFullAospRebuild": {
               "apiName": "avoidedFullAospRebuild",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "AvoidedFullAospRebuild",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4904,7 +4904,7 @@
             "savedMinutes": {
               "apiName": "savedMinutes",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "SavedMinutes",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4930,7 +4930,7 @@
             "savedDiskGiB": {
               "apiName": "savedDiskGiB",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "SavedDiskGiB",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4956,7 +4956,7 @@
             "nixStorePath": {
               "apiName": "nixStorePath",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "NixStorePath",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -4986,7 +4986,7 @@
             "rebuiltAppsCsv": {
               "apiName": "rebuiltAppsCsv",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "RebuiltAppsCsv",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5016,7 +5016,7 @@
             "ccacheEnabled": {
               "apiName": "ccacheEnabled",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "CcacheEnabled",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5042,7 +5042,7 @@
             "touchTimeSeconds": {
               "apiName": "touchTimeSeconds",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "TouchTimeSeconds",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5068,7 +5068,7 @@
             "waitTimeSeconds": {
               "apiName": "waitTimeSeconds",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "WaitTimeSeconds",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5094,7 +5094,7 @@
             "evidenceSha256": {
               "apiName": "evidenceSha256",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "EvidenceSha256",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5124,7 +5124,7 @@
             "recordedAt": {
               "apiName": "recordedAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "RecordedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5347,7 +5347,7 @@
             "snapshotId": {
               "apiName": "snapshotId",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "SnapshotId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5407,7 +5407,7 @@
             "windowDate": {
               "apiName": "windowDate",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "WindowDate",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5437,7 +5437,7 @@
             "drumPhase": {
               "apiName": "drumPhase",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "DrumPhase",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5467,7 +5467,7 @@
             "drumResource": {
               "apiName": "drumResource",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "DrumResource",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5497,7 +5497,7 @@
             "drumUtilizationPct": {
               "apiName": "drumUtilizationPct",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "DrumUtilizationPct",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5523,7 +5523,7 @@
             "avgCiLeadSeconds": {
               "apiName": "avgCiLeadSeconds",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "AvgCiLeadSeconds",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5549,7 +5549,7 @@
             "avgCsLeadSeconds": {
               "apiName": "avgCsLeadSeconds",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "AvgCsLeadSeconds",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5575,7 +5575,7 @@
             "avgCd1LeadSeconds": {
               "apiName": "avgCd1LeadSeconds",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "AvgCd1LeadSeconds",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5601,7 +5601,7 @@
             "avgCd2LeadSeconds": {
               "apiName": "avgCd2LeadSeconds",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "AvgCd2LeadSeconds",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5627,7 +5627,7 @@
             "flowEfficiencyPct": {
               "apiName": "flowEfficiencyPct",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "FlowEfficiencyPct",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5653,7 +5653,7 @@
             "wipCount": {
               "apiName": "wipCount",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "WipCount",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5679,7 +5679,7 @@
             "wipCap": {
               "apiName": "wipCap",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "WipCap",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5705,7 +5705,7 @@
             "approvalQueueCount": {
               "apiName": "approvalQueueCount",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "ApprovalQueueCount",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5731,7 +5731,7 @@
             "approvalBufferCap": {
               "apiName": "approvalBufferCap",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "ApprovalBufferCap",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5757,7 +5757,7 @@
             "bufferZone": {
               "apiName": "bufferZone",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "BufferZone",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5787,7 +5787,7 @@
             "exploitAction": {
               "apiName": "exploitAction",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ExploitAction",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5817,7 +5817,7 @@
             "subordinateRule": {
               "apiName": "subordinateRule",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "SubordinateRule",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5847,7 +5847,7 @@
             "elevatePlan": {
               "apiName": "elevatePlan",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ElevatePlan",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -5877,7 +5877,7 @@
             "measuredAt": {
               "apiName": "measuredAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "MeasuredAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6060,7 +6060,7 @@
             "improvementId": {
               "apiName": "improvementId",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ImprovementId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6090,7 +6090,7 @@
             "snapshotId": {
               "apiName": "snapshotId",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "SnapshotId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6120,7 +6120,7 @@
             "dateJst": {
               "apiName": "dateJst",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "DateJst",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6150,7 +6150,7 @@
             "targetConstraint": {
               "apiName": "targetConstraint",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "TargetConstraint",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6180,7 +6180,7 @@
             "bufferZone": {
               "apiName": "bufferZone",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "BufferZone",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6210,7 +6210,7 @@
             "hypothesis": {
               "apiName": "hypothesis",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Hypothesis",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6240,7 +6240,7 @@
             "actionTaken": {
               "apiName": "actionTaken",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ActionTaken",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6270,7 +6270,7 @@
             "beforeMetric": {
               "apiName": "beforeMetric",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "BeforeMetric",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6300,7 +6300,7 @@
             "afterMetric": {
               "apiName": "afterMetric",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "AfterMetric",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6330,7 +6330,7 @@
             "deltaPct": {
               "apiName": "deltaPct",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "DeltaPct",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6356,7 +6356,7 @@
             "outcome": {
               "apiName": "outcome",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Outcome",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6386,7 +6386,7 @@
             "prUrl": {
               "apiName": "prUrl",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "PrUrl",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6416,7 +6416,7 @@
             "linearIssueKey": {
               "apiName": "linearIssueKey",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "LinearIssueKey",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6446,7 +6446,7 @@
             "recordedAt": {
               "apiName": "recordedAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "RecordedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6605,7 +6605,7 @@
             "policyId": {
               "apiName": "policyId",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "PolicyId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6635,7 +6635,7 @@
             "name": {
               "apiName": "name",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Name",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6665,7 +6665,7 @@
             "csFailClosed": {
               "apiName": "csFailClosed",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "CsFailClosed",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6691,7 +6691,7 @@
             "requireZeroShMjs": {
               "apiName": "requireZeroShMjs",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "RequireZeroShMjs",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6717,7 +6717,7 @@
             "cd1RequiresHumanShipForProduction": {
               "apiName": "cd1RequiresHumanShipForProduction",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "Cd1RequiresHumanShipForProduction",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6743,7 +6743,7 @@
             "cd2AutoDeployChannelsCsv": {
               "apiName": "cd2AutoDeployChannelsCsv",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Cd2AutoDeployChannelsCsv",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6773,7 +6773,7 @@
             "minCanaryHealthScore": {
               "apiName": "minCanaryHealthScore",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "MinCanaryHealthScore",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6799,7 +6799,7 @@
             "maxWipRuns": {
               "apiName": "maxWipRuns",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "MaxWipRuns",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6825,7 +6825,7 @@
             "approvalBufferCap": {
               "apiName": "approvalBufferCap",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "ApprovalBufferCap",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6851,7 +6851,7 @@
             "minGadFreeGiBForRobotnix": {
               "apiName": "minGadFreeGiBForRobotnix",
               "displayMetadata": {
-                "displayName": "TotalTouchSeconds",
+                "displayName": "MinGadFreeGiBForRobotnix",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6877,7 +6877,7 @@
             "canonicalCiExecutionPlanesCsv": {
               "apiName": "canonicalCiExecutionPlanesCsv",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "CanonicalCiExecutionPlanesCsv",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6907,7 +6907,7 @@
             "forbidGithubHostedCanonicalExecution": {
               "apiName": "forbidGithubHostedCanonicalExecution",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "ForbidGithubHostedCanonicalExecution",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -6933,7 +6933,7 @@
             "updatedAt": {
               "apiName": "updatedAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "UpdatedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7067,7 +7067,7 @@
             "receiptDigest": {
               "apiName": "receiptDigest",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ReceiptDigest",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7127,7 +7127,7 @@
             "policyId": {
               "apiName": "policyId",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "PolicyId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7157,7 +7157,7 @@
             "repo": {
               "apiName": "repo",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "Repo",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7187,7 +7187,7 @@
             "prNumber": {
               "apiName": "prNumber",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "PrNumber",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7213,7 +7213,7 @@
             "headSha": {
               "apiName": "headSha",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "HeadSha",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7243,7 +7243,7 @@
             "statusContext": {
               "apiName": "statusContext",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "StatusContext",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7273,7 +7273,7 @@
             "state": {
               "apiName": "state",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "State",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7303,7 +7303,7 @@
             "executionPlane": {
               "apiName": "executionPlane",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ExecutionPlane",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7333,7 +7333,7 @@
             "hostId": {
               "apiName": "hostId",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "HostId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7363,7 +7363,7 @@
             "planeDecision": {
               "apiName": "planeDecision",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "PlaneDecision",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7393,7 +7393,7 @@
             "admissionDigest": {
               "apiName": "admissionDigest",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "AdmissionDigest",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7423,7 +7423,7 @@
             "gatesPassed": {
               "apiName": "gatesPassed",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "GatesPassed",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7449,7 +7449,7 @@
             "gatesTotal": {
               "apiName": "gatesTotal",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "GatesTotal",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7475,7 +7475,7 @@
             "durationMs": {
               "apiName": "durationMs",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "DurationMs",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7501,7 +7501,7 @@
             "networkPolicy": {
               "apiName": "networkPolicy",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "NetworkPolicy",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7531,7 +7531,7 @@
             "recordedAt": {
               "apiName": "recordedAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "RecordedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7681,7 +7681,7 @@
             "replacementId": {
               "apiName": "replacementId",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ReplacementId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7711,7 +7711,7 @@
             "policyId": {
               "apiName": "policyId",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "PolicyId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7741,7 +7741,7 @@
             "legacyPath": {
               "apiName": "legacyPath",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "LegacyPath",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7771,7 +7771,7 @@
             "legacyKind": {
               "apiName": "legacyKind",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "LegacyKind",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7801,7 +7801,7 @@
             "replacementPhase": {
               "apiName": "replacementPhase",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ReplacementPhase",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7831,7 +7831,7 @@
             "cutoverState": {
               "apiName": "cutoverState",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "CutoverState",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7861,7 +7861,7 @@
             "priorityOrder": {
               "apiName": "priorityOrder",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "PriorityOrder",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7887,7 +7887,7 @@
             "hasForbiddenShMjs": {
               "apiName": "hasForbiddenShMjs",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "HasForbiddenShMjs",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7913,7 +7913,7 @@
             "requiresFullRobotnixImg": {
               "apiName": "requiresFullRobotnixImg",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "RequiresFullRobotnixImg",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7939,7 +7939,7 @@
             "consecutiveGreenRuns": {
               "apiName": "consecutiveGreenRuns",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "ConsecutiveGreenRuns",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7965,7 +7965,7 @@
             "requiredGreenRuns": {
               "apiName": "requiredGreenRuns",
               "displayMetadata": {
-                "displayName": "TestsPassed",
+                "displayName": "RequiredGreenRuns",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -7991,7 +7991,7 @@
             "debugCycleStable": {
               "apiName": "debugCycleStable",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "DebugCycleStable",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -8017,7 +8017,7 @@
             "deliveryCycleStable": {
               "apiName": "deliveryCycleStable",
               "displayMetadata": {
-                "displayName": "RobotnixUsed",
+                "displayName": "DeliveryCycleStable",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -8043,7 +8043,7 @@
             "replacementTarget": {
               "apiName": "replacementTarget",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "ReplacementTarget",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -8073,7 +8073,7 @@
             "drumResource": {
               "apiName": "drumResource",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "DrumResource",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -8103,7 +8103,7 @@
             "bufferZone": {
               "apiName": "bufferZone",
               "displayMetadata": {
-                "displayName": "RunId",
+                "displayName": "BufferZone",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -8133,7 +8133,7 @@
             "verifiedAt": {
               "apiName": "verifiedAt",
               "displayMetadata": {
-                "displayName": "StartedAt",
+                "displayName": "VerifiedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -11071,7 +11071,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "DisplayName",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11083,7 +11083,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Repo",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11095,7 +11095,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CommitSha",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11107,7 +11107,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Branch",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11119,7 +11119,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "PolicyId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11131,7 +11131,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "RobotnixMode",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11143,7 +11143,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CurrentPhase",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11155,7 +11155,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "OverallStatus",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11179,7 +11179,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "TotalWaitSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11191,7 +11191,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "FlowEfficiencyPct",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11203,7 +11203,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "DrumResource",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11215,7 +11215,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "BufferZone",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11239,7 +11239,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "FinishedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11980,7 +11980,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "DisplayName",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11992,7 +11992,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Repo",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12004,7 +12004,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CommitSha",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12016,7 +12016,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Branch",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12028,7 +12028,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "PolicyId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12040,7 +12040,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "RobotnixMode",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12052,7 +12052,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CurrentPhase",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12064,7 +12064,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "OverallStatus",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12088,7 +12088,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "TotalWaitSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12100,7 +12100,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "FlowEfficiencyPct",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12112,7 +12112,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "DrumResource",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12124,7 +12124,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "BufferZone",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12148,7 +12148,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "FinishedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12873,7 +12873,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "StageId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12897,7 +12897,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "DisplayName",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12909,7 +12909,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Phase",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12921,7 +12921,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "StageKind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12933,7 +12933,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Status",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12945,7 +12945,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ExecutionPlane",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12957,7 +12957,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CommitSha",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12981,7 +12981,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "NixCacheHitRatePct",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12993,7 +12993,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "DiskFreeGiB",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13017,7 +13017,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "TestsFailed",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13029,7 +13029,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ReproducibleDigest",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13041,7 +13041,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "TouchTimeSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13053,7 +13053,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "WaitTimeSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13065,7 +13065,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "EvidenceSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13077,7 +13077,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Summary",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13089,7 +13089,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "RecordedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13847,7 +13847,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "GateId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13871,7 +13871,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "DisplayName",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13883,7 +13883,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Phase",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13895,7 +13895,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "GateKind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13907,7 +13907,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Status",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13919,7 +13919,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ExecutionPlane",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13931,7 +13931,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CommitSha",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13943,7 +13943,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CsVerdict",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13955,7 +13955,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "CriticalFindings",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13967,7 +13967,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "HighFindings",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13979,7 +13979,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "ZeroShellMjsVerified",
                   "description": "",
                   "typeClasses": []
                 }
@@ -13991,7 +13991,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "SecretScanClean",
                   "description": "",
                   "typeClasses": []
                 }
@@ -14003,7 +14003,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "GreenCrossReviewed",
                   "description": "",
                   "typeClasses": []
                 }
@@ -14015,7 +14015,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "SbomDigestSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -14027,7 +14027,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "RemediationRequired",
                   "description": "",
                   "typeClasses": []
                 }
@@ -14039,7 +14039,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "TouchTimeSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -14051,7 +14051,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "WaitTimeSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -14063,7 +14063,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "EvidenceSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -14075,7 +14075,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "RecordedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -14932,7 +14932,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CandidateId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -14956,7 +14956,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ReleaseLabel",
                   "description": "",
                   "typeClasses": []
                 }
@@ -14968,7 +14968,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Phase",
                   "description": "",
                   "typeClasses": []
                 }
@@ -14980,7 +14980,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Status",
                   "description": "",
                   "typeClasses": []
                 }
@@ -14992,7 +14992,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ExecutionPlane",
                   "description": "",
                   "typeClasses": []
                 }
@@ -15004,7 +15004,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CommitSha",
                   "description": "",
                   "typeClasses": []
                 }
@@ -15016,7 +15016,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ArtifactKind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -15028,7 +15028,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ArtifactSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -15040,7 +15040,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "SigningState",
                   "description": "",
                   "typeClasses": []
                 }
@@ -15052,7 +15052,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CsVerdict",
                   "description": "",
                   "typeClasses": []
                 }
@@ -15064,7 +15064,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "SbomDigestSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -15076,7 +15076,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "DeliveryReady",
                   "description": "",
                   "typeClasses": []
                 }
@@ -15088,7 +15088,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "HumanApprovalState",
                   "description": "",
                   "typeClasses": []
                 }
@@ -15100,7 +15100,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ApprovedBy",
                   "description": "",
                   "typeClasses": []
                 }
@@ -15112,7 +15112,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "ApprovedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -15124,7 +15124,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ApprovalRef",
                   "description": "",
                   "typeClasses": []
                 }
@@ -15136,7 +15136,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "StoreExpiryAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -15148,7 +15148,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "BlockedReasons",
                   "description": "",
                   "typeClasses": []
                 }
@@ -15160,7 +15160,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "TouchTimeSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -15172,7 +15172,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "WaitTimeSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -15184,7 +15184,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "EvidenceSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -15196,7 +15196,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "RecordedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16229,7 +16229,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ReleaseLabel",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16241,7 +16241,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Phase",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16253,7 +16253,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Status",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16265,7 +16265,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ExecutionPlane",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16277,7 +16277,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CommitSha",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16289,7 +16289,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ArtifactKind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16301,7 +16301,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ArtifactSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16313,7 +16313,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "SigningState",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16325,7 +16325,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CsVerdict",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16337,7 +16337,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "SbomDigestSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16349,7 +16349,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "DeliveryReady",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16361,7 +16361,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "HumanApprovalState",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16373,7 +16373,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ApprovedBy",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16385,7 +16385,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "ApprovedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16397,7 +16397,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ApprovalRef",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16409,7 +16409,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "StoreExpiryAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16421,7 +16421,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "BlockedReasons",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16433,7 +16433,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "TouchTimeSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16445,7 +16445,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "WaitTimeSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16457,7 +16457,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "EvidenceSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -16469,7 +16469,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "RecordedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17260,7 +17260,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "RolloutId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17284,7 +17284,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CandidateId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17296,7 +17296,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "DisplayName",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17308,7 +17308,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Phase",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17320,7 +17320,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Status",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17332,7 +17332,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ExecutionPlane",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17344,7 +17344,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CommitSha",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17356,7 +17356,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "TargetChannel",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17368,7 +17368,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "AutoDeployEligible",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17380,7 +17380,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "RolloutState",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17392,7 +17392,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "CanaryHealthScore",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17404,7 +17404,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "RollbackTargetSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17416,7 +17416,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "DeployedUnits",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17428,7 +17428,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "FailedUnits",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17440,7 +17440,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "RollbackTriggered",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17452,7 +17452,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "RollbackReason",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17464,7 +17464,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "TouchTimeSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17476,7 +17476,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "WaitTimeSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17488,7 +17488,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "EvidenceSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -17500,7 +17500,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "RecordedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18453,7 +18453,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CandidateId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18465,7 +18465,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "DisplayName",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18477,7 +18477,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Phase",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18489,7 +18489,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Status",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18501,7 +18501,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ExecutionPlane",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18513,7 +18513,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CommitSha",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18525,7 +18525,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "TargetChannel",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18537,7 +18537,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "AutoDeployEligible",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18549,7 +18549,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "RolloutState",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18561,7 +18561,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "CanaryHealthScore",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18573,7 +18573,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "RollbackTargetSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18585,7 +18585,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "DeployedUnits",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18597,7 +18597,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "FailedUnits",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18609,7 +18609,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "RollbackTriggered",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18621,7 +18621,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "RollbackReason",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18633,7 +18633,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "TouchTimeSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18645,7 +18645,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "WaitTimeSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18657,7 +18657,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "EvidenceSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -18669,7 +18669,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "RecordedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19460,7 +19460,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "SnapshotId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19484,7 +19484,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "RobotnixRev",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19496,7 +19496,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "AndroidVersion",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19508,7 +19508,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "ApiLevel",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19520,7 +19520,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "ManifestProjects",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19532,7 +19532,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "EvalOk",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19544,7 +19544,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "EfiGoldenOk",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19556,7 +19556,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "AbStagingOk",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19568,7 +19568,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "FullImgBuilt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19580,7 +19580,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "CiWorkflowWired",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19592,7 +19592,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "DiskRequiredGiB",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19604,7 +19604,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "GadFreeGiB",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19616,7 +19616,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "DiskGapGiB",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19628,7 +19628,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "ReleaseSigningReady",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19640,7 +19640,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "StandardAppsWired",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19652,7 +19652,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "SingleSuperLayoutSet",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19664,7 +19664,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "ContentHashLockReady",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19676,7 +19676,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "PrebuiltOverlayWired",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19688,7 +19688,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "BlockingGap",
                   "description": "",
                   "typeClasses": []
                 }
@@ -19700,7 +19700,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "MeasuredAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20557,7 +20557,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "LayerId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20581,7 +20581,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "DisplayName",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20593,7 +20593,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Phase",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20605,7 +20605,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "LayerKind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20617,7 +20617,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Status",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20629,7 +20629,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ExecutionPlane",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20641,7 +20641,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CommitSha",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20653,7 +20653,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "BaseOsRevisionsSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20665,7 +20665,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "DerivationHash",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20677,7 +20677,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "NixTargetsCsv",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20689,7 +20689,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "ChangedPathsCount",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20701,7 +20701,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "CacheHit",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20713,7 +20713,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "AvoidedFullAospRebuild",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20725,7 +20725,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "SavedMinutes",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20737,7 +20737,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "SavedDiskGiB",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20749,7 +20749,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "NixStorePath",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20761,7 +20761,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "RebuiltAppsCsv",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20773,7 +20773,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "CcacheEnabled",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20785,7 +20785,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "TouchTimeSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20797,7 +20797,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "WaitTimeSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20809,7 +20809,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "EvidenceSha256",
                   "description": "",
                   "typeClasses": []
                 }
@@ -20821,7 +20821,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "RecordedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21579,7 +21579,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "SnapshotId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21603,7 +21603,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "WindowDate",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21615,7 +21615,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "DrumPhase",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21627,7 +21627,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "DrumResource",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21639,7 +21639,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "DrumUtilizationPct",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21651,7 +21651,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "AvgCiLeadSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21663,7 +21663,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "AvgCsLeadSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21675,7 +21675,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "AvgCd1LeadSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21687,7 +21687,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "AvgCd2LeadSeconds",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21699,7 +21699,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "FlowEfficiencyPct",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21711,7 +21711,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "WipCount",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21723,7 +21723,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "WipCap",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21735,7 +21735,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "ApprovalQueueCount",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21747,7 +21747,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "ApprovalBufferCap",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21759,7 +21759,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "BufferZone",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21771,7 +21771,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ExploitAction",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21783,7 +21783,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "SubordinateRule",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21795,7 +21795,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ElevatePlan",
                   "description": "",
                   "typeClasses": []
                 }
@@ -21807,7 +21807,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "MeasuredAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -22367,7 +22367,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ImprovementId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -22379,7 +22379,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "SnapshotId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -22391,7 +22391,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "DateJst",
                   "description": "",
                   "typeClasses": []
                 }
@@ -22403,7 +22403,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "TargetConstraint",
                   "description": "",
                   "typeClasses": []
                 }
@@ -22415,7 +22415,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "BufferZone",
                   "description": "",
                   "typeClasses": []
                 }
@@ -22427,7 +22427,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Hypothesis",
                   "description": "",
                   "typeClasses": []
                 }
@@ -22439,7 +22439,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ActionTaken",
                   "description": "",
                   "typeClasses": []
                 }
@@ -22451,7 +22451,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "BeforeMetric",
                   "description": "",
                   "typeClasses": []
                 }
@@ -22463,7 +22463,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "AfterMetric",
                   "description": "",
                   "typeClasses": []
                 }
@@ -22475,7 +22475,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "DeltaPct",
                   "description": "",
                   "typeClasses": []
                 }
@@ -22487,7 +22487,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Outcome",
                   "description": "",
                   "typeClasses": []
                 }
@@ -22499,7 +22499,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "PrUrl",
                   "description": "",
                   "typeClasses": []
                 }
@@ -22511,7 +22511,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "LinearIssueKey",
                   "description": "",
                   "typeClasses": []
                 }
@@ -22523,7 +22523,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "RecordedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -23182,7 +23182,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ReplacementId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -23194,7 +23194,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "PolicyId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -23206,7 +23206,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "LegacyPath",
                   "description": "",
                   "typeClasses": []
                 }
@@ -23218,7 +23218,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "LegacyKind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -23230,7 +23230,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ReplacementPhase",
                   "description": "",
                   "typeClasses": []
                 }
@@ -23242,7 +23242,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CutoverState",
                   "description": "",
                   "typeClasses": []
                 }
@@ -23254,7 +23254,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "PriorityOrder",
                   "description": "",
                   "typeClasses": []
                 }
@@ -23266,7 +23266,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "HasForbiddenShMjs",
                   "description": "",
                   "typeClasses": []
                 }
@@ -23278,7 +23278,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "RequiresFullRobotnixImg",
                   "description": "",
                   "typeClasses": []
                 }
@@ -23290,7 +23290,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "ConsecutiveGreenRuns",
                   "description": "",
                   "typeClasses": []
                 }
@@ -23302,7 +23302,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "RequiredGreenRuns",
                   "description": "",
                   "typeClasses": []
                 }
@@ -23314,7 +23314,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "DebugCycleStable",
                   "description": "",
                   "typeClasses": []
                 }
@@ -23326,7 +23326,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "DeliveryCycleStable",
                   "description": "",
                   "typeClasses": []
                 }
@@ -23338,7 +23338,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ReplacementTarget",
                   "description": "",
                   "typeClasses": []
                 }
@@ -23350,7 +23350,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "DrumResource",
                   "description": "",
                   "typeClasses": []
                 }
@@ -23362,7 +23362,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "BufferZone",
                   "description": "",
                   "typeClasses": []
                 }
@@ -23374,7 +23374,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "VerifiedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24155,7 +24155,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "PolicyId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24167,7 +24167,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "LegacyPath",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24179,7 +24179,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "LegacyKind",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24191,7 +24191,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ReplacementPhase",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24203,7 +24203,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CutoverState",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24215,7 +24215,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "PriorityOrder",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24227,7 +24227,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "HasForbiddenShMjs",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24239,7 +24239,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "RequiresFullRobotnixImg",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24251,7 +24251,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "ConsecutiveGreenRuns",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24263,7 +24263,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "RequiredGreenRuns",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24275,7 +24275,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "DebugCycleStable",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24287,7 +24287,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "DeliveryCycleStable",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24299,7 +24299,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ReplacementTarget",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24311,7 +24311,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "DrumResource",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24323,7 +24323,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "BufferZone",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24335,7 +24335,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "VerifiedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24956,7 +24956,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Name",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24968,7 +24968,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "CsFailClosed",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24980,7 +24980,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "RequireZeroShMjs",
                   "description": "",
                   "typeClasses": []
                 }
@@ -24992,7 +24992,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "Cd1RequiresHumanShipForProduction",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25004,7 +25004,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Cd2AutoDeployChannelsCsv",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25016,7 +25016,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "MinCanaryHealthScore",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25028,7 +25028,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "MaxWipRuns",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25040,7 +25040,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "ApprovalBufferCap",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25052,7 +25052,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TotalTouchSeconds",
+                  "displayName": "MinGadFreeGiBForRobotnix",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25064,7 +25064,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "CanonicalCiExecutionPlanesCsv",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25076,7 +25076,7 @@
                   "boolean": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RobotnixUsed",
+                  "displayName": "ForbidGithubHostedCanonicalExecution",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25088,7 +25088,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "UpdatedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25747,7 +25747,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ReceiptDigest",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25771,7 +25771,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "PolicyId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25783,7 +25783,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "Repo",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25795,7 +25795,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "PrNumber",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25807,7 +25807,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "HeadSha",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25819,7 +25819,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "StatusContext",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25831,7 +25831,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "State",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25843,7 +25843,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "ExecutionPlane",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25855,7 +25855,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "HostId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25867,7 +25867,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "PlaneDecision",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25879,7 +25879,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "AdmissionDigest",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25891,7 +25891,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "GatesPassed",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25903,7 +25903,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "GatesTotal",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25915,7 +25915,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "TestsPassed",
+                  "displayName": "DurationMs",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25927,7 +25927,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RunId",
+                  "displayName": "NetworkPolicy",
                   "description": "",
                   "typeClasses": []
                 }
@@ -25939,7 +25939,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "StartedAt",
+                  "displayName": "RecordedAt",
                   "description": "",
                   "typeClasses": []
                 }

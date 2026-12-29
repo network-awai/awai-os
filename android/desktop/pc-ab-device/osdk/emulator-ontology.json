@@ -53,7 +53,7 @@
             "name": {
               "apiName": "name",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "Name",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -83,7 +83,7 @@
             "hostId": {
               "apiName": "hostId",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "HostId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -113,7 +113,7 @@
             "issueKey": {
               "apiName": "issueKey",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "IssueKey",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -143,7 +143,7 @@
             "uiPlace": {
               "apiName": "uiPlace",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "UiPlace",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -173,7 +173,7 @@
             "pcImagePlace": {
               "apiName": "pcImagePlace",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "PcImagePlace",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -203,7 +203,7 @@
             "basis": {
               "apiName": "basis",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "Basis",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -233,7 +233,7 @@
             "nextStep": {
               "apiName": "nextStep",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "NextStep",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -381,7 +381,7 @@
             "readingId": {
               "apiName": "readingId",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "ReadingId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -467,7 +467,7 @@
             "compared": {
               "apiName": "compared",
               "displayMetadata": {
-                "displayName": "Differing",
+                "displayName": "Compared",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -493,7 +493,7 @@
             "differ": {
               "apiName": "differ",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "Differ",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -523,7 +523,7 @@
             "measuredAt": {
               "apiName": "measuredAt",
               "displayMetadata": {
-                "displayName": "RecordedAt",
+                "displayName": "MeasuredAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -549,7 +549,7 @@
             "source": {
               "apiName": "source",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "Source",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -663,7 +663,7 @@
             "runId": {
               "apiName": "runId",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "RunId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -693,7 +693,7 @@
             "envId": {
               "apiName": "envId",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "EnvId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -723,7 +723,7 @@
             "issueKey": {
               "apiName": "issueKey",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "IssueKey",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -753,7 +753,7 @@
             "vmm": {
               "apiName": "vmm",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "Vmm",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -783,7 +783,7 @@
             "gpuMode": {
               "apiName": "gpuMode",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "GpuMode",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -813,7 +813,7 @@
             "at": {
               "apiName": "at",
               "displayMetadata": {
-                "displayName": "RecordedAt",
+                "displayName": "At",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -865,7 +865,7 @@
             "note": {
               "apiName": "note",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "Note",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -921,7 +921,7 @@
             "frameMs50": {
               "apiName": "frameMs50",
               "displayMetadata": {
-                "displayName": "LaunchSeconds",
+                "displayName": "FrameMs50",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -947,7 +947,7 @@
             "frameMs95": {
               "apiName": "frameMs95",
               "displayMetadata": {
-                "displayName": "LaunchSeconds",
+                "displayName": "FrameMs95",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -973,7 +973,7 @@
             "jankyPercent": {
               "apiName": "jankyPercent",
               "displayMetadata": {
-                "displayName": "LaunchSeconds",
+                "displayName": "JankyPercent",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -999,7 +999,7 @@
             "frames": {
               "apiName": "frames",
               "displayMetadata": {
-                "displayName": "Differing",
+                "displayName": "Frames",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1025,7 +1025,7 @@
             "settingsStartMs": {
               "apiName": "settingsStartMs",
               "displayMetadata": {
-                "displayName": "Differing",
+                "displayName": "SettingsStartMs",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1051,7 +1051,7 @@
             "homeStartMs": {
               "apiName": "homeStartMs",
               "displayMetadata": {
-                "displayName": "Differing",
+                "displayName": "HomeStartMs",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1077,7 +1077,7 @@
             "android": {
               "apiName": "android",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "Android",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1107,7 +1107,7 @@
             "webview": {
               "apiName": "webview",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "Webview",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1137,7 +1137,7 @@
             "abi": {
               "apiName": "abi",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "Abi",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1295,7 +1295,7 @@
             "policyId": {
               "apiName": "policyId",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "PolicyId",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1325,7 +1325,7 @@
             "role": {
               "apiName": "role",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "Role",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1385,7 +1385,7 @@
             "issueKey": {
               "apiName": "issueKey",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "IssueKey",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1415,7 +1415,7 @@
             "decidedBy": {
               "apiName": "decidedBy",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "DecidedBy",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1445,7 +1445,7 @@
             "decidedAt": {
               "apiName": "decidedAt",
               "displayMetadata": {
-                "displayName": "RecordedAt",
+                "displayName": "DecidedAt",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1471,7 +1471,7 @@
             "scope": {
               "apiName": "scope",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "Scope",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1501,7 +1501,7 @@
             "exceptions": {
               "apiName": "exceptions",
               "displayMetadata": {
-                "displayName": "EnvironmentId",
+                "displayName": "Exceptions",
                 "visibility": "NORMAL"
               },
               "indexedForSearch": true,
@@ -1987,7 +1987,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "Name",
                   "description": "",
                   "typeClasses": []
                 }
@@ -1999,7 +1999,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "HostId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2011,7 +2011,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "IssueKey",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2023,7 +2023,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "UiPlace",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2035,7 +2035,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "PcImagePlace",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2047,7 +2047,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "Basis",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2059,7 +2059,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "NextStep",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2400,7 +2400,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "ReadingId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2436,7 +2436,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "Differing",
+                  "displayName": "Compared",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2448,7 +2448,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "Differ",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2460,7 +2460,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RecordedAt",
+                  "displayName": "MeasuredAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -2472,7 +2472,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "Source",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3164,7 +3164,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "RunId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3176,7 +3176,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "EnvId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3188,7 +3188,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "IssueKey",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3200,7 +3200,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "Vmm",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3212,7 +3212,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "GpuMode",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3224,7 +3224,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RecordedAt",
+                  "displayName": "At",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3248,7 +3248,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "Note",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3272,7 +3272,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "LaunchSeconds",
+                  "displayName": "FrameMs50",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3284,7 +3284,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "LaunchSeconds",
+                  "displayName": "FrameMs95",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3296,7 +3296,7 @@
                   "double": {}
                 },
                 "displayMetadata": {
-                  "displayName": "LaunchSeconds",
+                  "displayName": "JankyPercent",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3308,7 +3308,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "Differing",
+                  "displayName": "Frames",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3320,7 +3320,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "Differing",
+                  "displayName": "SettingsStartMs",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3332,7 +3332,7 @@
                   "integer": {}
                 },
                 "displayMetadata": {
-                  "displayName": "Differing",
+                  "displayName": "HomeStartMs",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3344,7 +3344,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "Android",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3356,7 +3356,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "Webview",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3368,7 +3368,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "Abi",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3730,7 +3730,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "PolicyId",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3742,7 +3742,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "Role",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3766,7 +3766,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "IssueKey",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3778,7 +3778,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "DecidedBy",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3790,7 +3790,7 @@
                   "timestamp": {}
                 },
                 "displayMetadata": {
-                  "displayName": "RecordedAt",
+                  "displayName": "DecidedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3802,7 +3802,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "Scope",
                   "description": "",
                   "typeClasses": []
                 }
@@ -3814,7 +3814,7 @@
                   "string": {}
                 },
                 "displayMetadata": {
-                  "displayName": "EnvironmentId",
+                  "displayName": "Exceptions",
                   "description": "",
                   "typeClasses": []
                 }
