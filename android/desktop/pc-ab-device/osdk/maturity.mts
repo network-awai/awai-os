@@ -11,23 +11,16 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { plan, type Route } from "./route.mts";
+import { loadProducts } from "./products.mts";
 import { baselineOf, checkCoverage, coverageObjects, fsTree, osdkCoverage, REPO_ROOT, type CoverageBaseline } from "./osdk-coverage.mts";
 
 export type Tri = "true" | "false" | "unknown";
 const tri = (v: boolean | undefined | null): Tri => (v === undefined || v === null ? "unknown" : v ? "true" : "false");
 
 // ---------- unit probe ----------
-export const STANDARD_APPS: Record<string, string> = {
-  "network.awai.murakumo": "AwaiStandardMurakumo.apk",
-  "network.itonami.app": "AwaiStandardItonami.apk",
-  "network.awai.gaka": "AwaiStandardGaka.apk",
-  "network.itonami.dougaka": "AwaiStandardDougaka.apk",
-  // codex:awai-app-android-pkg-wamei: Hozon ships as network.awai.hozon; network.awai.drive stays only as the
-  // final handover build while an updated image still has data under the retired ID.
-  "network.awai.hozon": "AwaiStandardHozon.apk",
-  "network.awai.drive": "AwaiStandardDrive.apk",
-  "network.awai.store": "AwaiStandardItonamiStore.apk",
-};
+/** Package -> APK name of the standard apps a unit is probed for, from the app list all targets share (AWAI-4808). */
+export const STANDARD_APPS: Record<string, string> = Object.fromEntries(
+  loadProducts().apps.filter((a) => a.unitProbe).map((a) => [a.package, `${a.module}.apk`]));
 export const ROLE: Record<string, string> = {
   "network.awai.home": "home",
   "org.lineageos.setupwizard": "setup-wizard",

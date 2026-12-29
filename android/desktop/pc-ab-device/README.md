@@ -17,9 +17,17 @@ Apply to a synced source tree with the `apply-source-patches` Action, profile `p
 (`build-ops.mts validate --action apply-source-patches --param profile=pc-ab-device --param srcRoot=<tree>`, then
 `execute` with the receipt; [`osdk/README.md`](osdk/README.md#build-and-rc-actions-build-opsmts)). `apply.py` is its implementation.
 
+[`../products.json`](../products.json) lists what every Awai OS target shares (the standard apps) and each target's
+architecture, ABI, product and ship profile (AWAI-4808). `apply.py --target <id>` applies the shared patches, and the
+ones in `PC_ONLY_PATCHES` (Radeon, Realtek and Intel hardware) only for a target with `pcHardware: true`. Without
+`--target` it prepares the 7735HS as before. To add a target: an entry in `products.json`, its `ship-os-<id>.json`, and a
+profile with `target: "<id>"` in `SOURCE_PATCH_PROFILES`. Stage its apps with `stage-standard-apps.py --target <id>`, and
+check its target-files with `pc-firmware.py verify-absent <target-files.zip>`: PC firmware in it is an error.
+
 | Patch | Project (revision) | What it changes |
 | --- | --- | --- |
-| `patches/virtio-common-awai-pc.patch` | `device/virt/virtio-common` (`e6f2a7d2`) | SELinux labels for `/dev/block/by-name/{super,misc,userdata,persist,metadata,boot_[ab],vendor_boot_[ab]}`, kernel config fragment `awai-pc.config`, and Intel NIC modules in the boot-time load list. |
+| `patches/virtio-common-awai-partition-labels.patch` | `device/virt/virtio-common` (`e6f2a7d2`) | SELinux labels for `/dev/block/by-name/{super,misc,userdata,persist,metadata,boot_[ab],vendor_boot_[ab]}`. Shared by every target. |
+| `patches/virtio-common-awai-pc.patch` | `device/virt/virtio-common` (`e6f2a7d2`) | PC hardware only: kernel config fragment `awai-pc.config`, and Intel NIC modules in the boot-time load list. |
 | `patches/virtio-userdata*.patch` | `device/virt/virtio-common` | Mounts userdata by partition name while preserving the existing ext4 and f2fs mount options. |
 | `patches/virtio-common-awai-apps.patch` | `device/virt/virtio-common` (`9d5c9307`) | Prebuilt `AwaiHome` and `AwaiStore` (`BUILD_PREBUILT`, `PRESIGNED`) and their `PRODUCT_PACKAGES` entries. The product include is fail-closed: missing APK, unset expected signer or a signer mismatch stops the build; `AWAI_WITHOUT_APPS=1` is refused on release builds. Yotei is not added. |
 | `patches/virtio-common-awai-userdata-grow.patch` | `device/virt/virtio-common` (`9d5c930`) | AWAI-4332: the vendor step `awai_userdata_grow` (sources in `userdata-grow/`), its init service and SELinux policy. See "/data on the whole disk". |

@@ -14,37 +14,22 @@ import zipfile
 
 
 SCHEMA = "awai.desktop.standard-apps.v1"
-STAGE = Path("device/mainline/generic/awai-standard-apps")
-HOME_ID = "home"
-HOME_APP = ("network.awai.home", "AwaiHome")
-APPS = {
-    "itonami-store": ("network.awai.store", "AwaiStandardItonamiStore"),
-    "itonami": ("network.itonami.app", "AwaiStandardItonami"),
-    "murakumo": ("network.awai.murakumo", "AwaiStandardMurakumo"),
-    "murakumo-net": ("network.awai.murakumo.net", "AwaiStandardMurakumoNet"),
-    "gaka": ("network.awai.gaka", "AwaiStandardGaka"),
-    "dougaka": ("network.itonami.dougaka", "AwaiStandardDougaka"),
-    # codex:awai-app-android-pkg-wamei: Hozon ships as network.awai.hozon. "drive" stays only for the
-    # final network.awai.drive handover build (app-hozon AWAI_PACKAGE_ROLE=legacy) while an updated
-    # image still has data under the retired ID; drop it once no image ships network.awai.drive.
-    "hozon": ("network.awai.hozon", "AwaiStandardHozon"),
-    "drive": ("network.awai.drive", "AwaiStandardDrive"),
-    # AWAI-4593 / AWAI-4683: Kagitaba CredentialProviderService + Burauza GMS-free WebAuthn browser.
-    "kagitaba": ("network.awai.kagitaba", "AwaiStandardKagitaba"),
-    "burauza": ("network.awai.burauza", "AwaiStandardBurauza"),
-    # AWAI-168: the Japanese keyboard, from network-awai/app-nyuryoku. Android turns it on by itself only when it is
-    # preinstalled and the system language is Japanese.
-    "nyuryoku": ("network.awai.nyuryoku", "AwaiStandardNyuryoku"),
-    # AWAI-168: the offline speech engine and the screen reader (TalkBack), from network-awai/app-yomiage. Two packages,
-    # so that one can be replaced without the other. TalkBack finds the engine by itself.
-    "yomiage": ("network.awai.yomiage", "AwaiStandardYomiage"),
-    "talkback": ("com.android.talkback", "AwaiStandardTalkback"),
-}
+# The app list and the targets are shared by every Awai OS target (AWAI-4808).
+PRODUCTS = json.loads((Path(__file__).resolve().parents[1] / "products.json").read_text(encoding="utf-8"))
+HOME_ID = PRODUCTS["home"]["id"]
+HOME_APP = (PRODUCTS["home"]["package"], PRODUCTS["home"]["module"])
+APPS = {app["id"]: (app["package"], app["module"]) for app in PRODUCTS["apps"]}
 # Services without an icon. Each must declare the service it is there for instead of a launcher activity.
-SERVICE_ONLY = {
-    "network.awai.yomiage": "android.intent.action.TTS_SERVICE",
-    "com.android.talkback": "android.accessibilityservice.AccessibilityService",
-}
+SERVICE_ONLY = {app["package"]: app["serviceOnly"] for app in PRODUCTS["apps"] if "serviceOnly" in app}
+TARGETS = {target["id"]: target for target in PRODUCTS["targets"]}
+DEFAULT_TARGET = TARGETS[PRODUCTS["defaultTarget"]]
+
+
+def stage_dir(target):
+    return Path(target["deviceTree"]) / "awai-standard-apps"
+
+
+STAGE = stage_dir(DEFAULT_TARGET)
 LAUNCHER3_MANIFESTS = (
     Path("packages/apps/Launcher3/AndroidManifest.xml"),
     Path("packages/apps/Launcher3/quickstep/AndroidManifest-launcher.xml"),
@@ -201,7 +186,7 @@ def verify_home_intent(apk, tools):
             )
 
 
-def verify_apk(apk, pin, tools):
+def verify_apk(apk, pin, tools, abi=DEFAULT_TARGET["abi"]):
     with apk.open("rb") as source:
         sha256 = hashlib.file_digest(source, "sha256").hexdigest()
     if sha256 != pin["sha256"]:
@@ -225,8 +210,8 @@ def verify_apk(apk, pin, tools):
             entry for entry in package_zip.infolist()
             if re.fullmatch(r"lib/[^/]+/[^/]+\.so", entry.filename)
         ]
-    if native and not any(entry.filename.startswith("lib/x86_64/") for entry in native):
-        raise ValueError(f"{apk.name}: native libraries do not support x86_64")
+    if native and not any(entry.filename.startswith(f"lib/{abi}/") for entry in native):
+        raise ValueError(f"{apk.name}: native libraries do not support {abi}")
     if "application-debuggable" in badging or pin["signerSha256"] == KNOWN_DEBUG_SIGNER:
         raise ValueError(f"{apk.name}: debug build or known debug signer")
     if any(entry.compress_type != zipfile.ZIP_STORED for entry in native):
@@ -238,8 +223,8 @@ def verify_apk(apk, pin, tools):
         raise ValueError(f"{apk.name}: expected exactly the pinned signing certificate")
 
 
-def verify_home_apk(apk, pin, tools):
-    verify_apk(apk, pin, tools)
+def verify_home_apk(apk, pin, tools, abi=DEFAULT_TARGET["abi"]):
+    verify_apk(apk, pin, tools, abi)
     verify_home_intent(apk, tools)
 
 
@@ -335,12 +320,13 @@ def _copy_locked_apk(lock, pin, staged, module):
     return apk
 
 
-def stage_apps(source_root, tools, lock):
+def stage_apps(source_root, tools, lock, target=DEFAULT_TARGET):
+    stage, abi = stage_dir(target), target["abi"]
     home_pin = load_home(lock)
     pins = load_lock(lock)
-    destination = source_root / STAGE
-    if not (destination.parent / "Generic_x86_64/lineage_Generic_x86_64.mk").is_file():
-        raise ValueError("source root does not contain the Mainline Generic x86_64 product")
+    destination = source_root / stage
+    if not (destination.parent / target["productMakefile"]).is_file():
+        raise ValueError(f"source root does not contain the {target['id']} product {target['deviceTree']}/{target['productMakefile']}")
     if destination.exists():
         raise ValueError(f"stage already exists: {destination}; use a fresh source worktree")
     verify_launcher3_fallback(source_root)
@@ -354,18 +340,18 @@ def stage_apps(source_root, tools, lock):
 
         home_module = HOME_APP[1]
         home_apk = _copy_locked_apk(lock, home_pin, staged, home_module)
-        verify_home_apk(home_apk, home_pin, tools)
+        verify_home_apk(home_apk, home_pin, tools, abi)
         modules.append(home_module)
         checksums.append(f"{home_pin['sha256']}  {home_apk.name}\n")
-        home_receipt = dict(home_pin, path=str(STAGE / home_apk.name))
+        home_receipt = dict(home_pin, path=str(stage / home_apk.name))
 
         for pin in pins:
             _, module = APPS[pin["id"]]
             apk = _copy_locked_apk(lock, pin, staged, module)
-            verify_apk(apk, pin, tools)
+            verify_apk(apk, pin, tools, abi)
             modules.append(module)
             checksums.append(f"{pin['sha256']}  {apk.name}\n")
-            receipt.append(dict(pin, path=str(STAGE / apk.name)))
+            receipt.append(dict(pin, path=str(stage / apk.name)))
 
         (staged / "Android.bp").write_text(
             "".join(
@@ -382,14 +368,14 @@ def stage_apps(source_root, tools, lock):
         checker.write_text(_check_home_fallback_source(), encoding="utf-8")
         checker.chmod(0o755)
         (staged / "product.mk").write_text(
-            f"awai_standard_apps_verified := $(shell cd {STAGE} "
+            f"awai_standard_apps_verified := $(shell cd {stage} "
             "&& sha256sum -c --status SHA256SUMS && echo verified)\n"
             "ifneq ($(awai_standard_apps_verified),verified)\n"
             "  $(error AWAI-4094: staged standard apps failed the APK digest check)\n"
             "endif\n"
             "# AWAI-4357 / AWAI-4094: AwaiHome is a non-privileged product app (priority 0);\n"
             "# Launcher3 stays installed as fallback with android:priority=\"-1\" in both manifests.\n"
-            f"awai_home_fallback_verified := $(shell python3 {STAGE}/check-home-fallback.py 2>&1)\n"
+            f"awai_home_fallback_verified := $(shell python3 {stage}/check-home-fallback.py 2>&1)\n"
             "ifeq ($(filter AWAI_HOME_FALLBACK_OK:%,$(awai_home_fallback_verified)),)\n"
             "  $(error AWAI-4357: default-home fallback check failed: $(awai_home_fallback_verified))\n"
             "endif\n"
@@ -409,9 +395,10 @@ def main():
     parser.add_argument("--source-root", type=Path, required=True)
     parser.add_argument("--build-tools", type=Path, required=True)
     parser.add_argument("--lock", type=Path, required=True)
+    parser.add_argument("--target", choices=sorted(TARGETS), default=DEFAULT_TARGET["id"])
     args = parser.parse_args()
     try:
-        print(stage_apps(args.source_root.resolve(), args.build_tools.resolve(), args.lock.resolve()))
+        print(stage_apps(args.source_root.resolve(), args.build_tools.resolve(), args.lock.resolve(), TARGETS[args.target]))
     except (OSError, ValueError, zipfile.BadZipFile) as error:
         parser.exit(1, f"{error}\n")
 

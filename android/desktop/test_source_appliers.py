@@ -609,7 +609,7 @@ class PcAbDeviceAppliersTest(unittest.TestCase):
         # virtio-common chained patches (rtw89, aw-mesa-sphal, aw-mesa-drm-labels) apply on top
         # of awai-pc.patch; only include base patches when generating the clean preimage.
         virtio_base_patches = [
-            p / "virtio-common-awai-pc.patch",
+            p / "virtio-common-awai-partition-labels.patch", p / "virtio-common-awai-pc.patch",
             p / "virtio-common-awai-pc-gpu-sysfs.patch",
             p / "virtio-common-awai-apps.patch",
             p / "virtio-common-awai-userdata-grow.patch",

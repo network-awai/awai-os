@@ -34,7 +34,8 @@ ed9eacea16b97901f32aec688cf10a404490803b551e1b06b414a27036f98d60  android/deskto
 4a2b4adae8aa18b131a304c33c782c8829264a2968d6a63b0609b15c58867e83  android/desktop/pc-ab-device/patches/virt-common-awai-pc.patch
 7bcc960ab4565d4335d5ad51957d6fb5c63173fb732d17fb04f5ad511f174c39  android/desktop/pc-ab-device/patches/virt-common-user-no-adb-tcp.patch
 5e825c710eb39e94eaea9da326fb00723746296d3cbe03b613dc4b367ad232d9  android/desktop/pc-ab-device/patches/virtio-common-aw-mesa-sphal.patch
-bb54d99ebf22eb3e5e2dcb8fb09e36f3845d43be84978eecbbb8a7eec9a50297  android/desktop/pc-ab-device/patches/virtio-common-awai-pc.patch
+5e837b1feea2ac9d915244c3bfa8589deba97ec2e42d22b53beed95d220e1f3f  android/desktop/pc-ab-device/patches/virtio-common-awai-partition-labels.patch
+dc6521118842e2d4368857377a569e6d1d3f8da06927d995b7b4359d298c62a1  android/desktop/pc-ab-device/patches/virtio-common-awai-pc.patch
 36900715c29cb8e7a7b4d8c168d9900fc2ed3c7835bb0ff6b25634a49a7dde1d  android/desktop/pc-ab-device/patches/virtio-userdata-block-checkpoint.patch
 bbe964dd61d84e514ec0d0133b101092b4cc4b5382b2fe26b9dfed1b72b10d48  android/desktop/pc-ab-device/patches/virtio-userdata-ext4-checkpoint-wait.patch
 755884f70760bd87d7a5429d76cfaf33bf868658c6ed177b3758dad342bd69f3  android/desktop/pc-ab-device/patches/virtio-userdata-ext4-checkpoint.patch
