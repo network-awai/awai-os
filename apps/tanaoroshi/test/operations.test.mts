@@ -18,7 +18,9 @@ execFileSync("python3", [join(here, "collector/tanaoroshi_scan.py"), "scan", "--
   db.exec("UPDATE entry SET alloc=100000000 WHERE name IN ('graph.ext4','backup.tar.age')");
   db.close();
 }
-const { call, operations, provenanceReading } = await import("../operations/tanaoroshi.mts");
+const { app, call, operations, provenanceReading, screens } = await import("../operations/tanaoroshi.mts");
+const { bindOperations } = await import("../../itonami/operations/owner/core.mts");
+const { applications: catalog } = await import("../../itonami/operations/owner/catalog.mts");
 const domain = await import("../src/domain.js");
 const why = (p: string) => call("why", { volume: "t:/", path: p }).structured;
 
@@ -89,6 +91,10 @@ test("record adds the user's words and changes no ledger", () => {
 });
 test("only record writes, and it asks", () => {
   assert.deepEqual(operations.filter((o) => !o.readOnly).map((o) => [o.name, !!(o as any).consent]), [["record", true]]);
+});
+test("exported operations and screens match the owner-locked Itonami catalog contract (AWAI-4770)", () => {
+  const row = bindOperations([...catalog], app.appId, "tanaoroshi", operations, screens.map((s) => s.id));
+  assert.equal(row.id, "network.itonami.tanaoroshi");
 });
 test("the local page needs its token and the loopback host", async (t) => {
   if (!existsSync(join(here, "../../packages/awai-ui/dist/integrity.json"))) return t.skip("Awai UI is not built");
