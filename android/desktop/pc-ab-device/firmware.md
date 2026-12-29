@@ -34,6 +34,9 @@ vendor files in the final signed archive.
 node android/desktop/pc-ab-device/osdk/build-ops.mts function pc-firmware-verify --param targetFiles="$SIGNED_TARGET_FILES" --param firmware="$FIRMWARE_GIT"
 ```
 
+The AMD paths also need newer graphics sources than the pinned ones: libdrm 2.4.133, and Awai's changes to Mesa 26.2.3
+and Minigbm. `apply-source-patches` with the profile `pc-graphics` applies them in order (AWAI-4863).
+
 Save the emitted SHA-256 list with the signing record. Verify Radeon display
 output and Realtek link on the physical PC using that same signed image.
 Track hardware acceptance in AWAI-3605.

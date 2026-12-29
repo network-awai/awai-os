@@ -1,0 +1,181 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { BuildJournal, execute, REPO_ROOT, runFunction, validate, type BuildOpsContext } from "./build-ops.mts";
+import { SOURCE_PATCH_PROFILES } from "./fleet-builders.mts";
+import { pcSourceInput, pcSourceRecord, requireRecordedSource } from "./pc-source-compare.mts";
+
+const sha = (b: string | Buffer) => createHash("sha256").update(b).digest("hex");
+/** The step exactly as the Function sends it. */
+const sent = await (async () => {
+  let program = "", user = "", input: Record<string, unknown> = {};
+  const ctx = { runner: (_p: string, i: Record<string, unknown>) => { program = String(i.program); user = String(i.user); input = i.input as Record<string, unknown>; return { ok: true }; }, now: () => "2026-12-30T00:00:00.000Z" };
+  await runFunction(ctx as unknown as BuildOpsContext, "compare-pc-source", {});
+  return { program, user, input };
+})();
+/** The shared tree, the Function's default. */
+const SOURCE = String(sent.input.source);
+
+const git = (dir: string, ...args: string[]) =>
+  execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" });
+function repo(dir: string, files: Record<string, string>): string {
+  mkdirSync(dir, { recursive: true });
+  git(dir, "init", "-q");
+  for (const [name, text] of Object.entries(files)) { mkdirSync(path.dirname(path.join(dir, name)), { recursive: true }); writeFileSync(path.join(dir, name), text); }
+  git(dir, "add", "-A"); git(dir, "commit", "-qm", "x");
+  return git(dir, "rev-parse", "HEAD").trim();
+}
+const diff = (name: string, from: string, to: string) => `diff --git a/${name} b/${name}\n--- a/${name}\n+++ b/${name}\n@@ -1 +1 @@\n-${from}\n+${to}\n`;
+
+test("compare-pc-source passes on pins plus recorded patches and names every other change", (t) => {
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), "pc-source-")));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const clean = path.join(base, "clean");
+  const a = repo(path.join(clean, "device/a"), { "f": "one\n", "g": "same\n", ".gitignore": "*.pyc\nlocal.mk\n" });
+  const b = repo(path.join(clean, "device/b"), { "h": "b\n", "setup.sh.txt": "x\n" });
+  const created = "diff --git a/new.c b/new.c\nnew file mode 100644\n--- /dev/null\n+++ b/new.c\n@@ -0,0 +1 @@\n+int x;\n";
+  const patches: Record<string, string> = { "1.patch": diff("f", "one", "two") + created, "2.patch": diff("f", "two", "three") };
+  writeFileSync(path.join(clean, "device/a/f"), "three\n"); writeFileSync(path.join(clean, "device/a/new.c"), "int x;\n"); writeFileSync(path.join(clean, "device/a/logo"), "png");
+  mkdirSync(path.join(clean, "device/a/__pycache__")); writeFileSync(path.join(clean, "device/a/__pycache__/m.pyc"), "cache");
+  mkdirSync(path.join(clean, "vendor/awai"), { recursive: true }); writeFileSync(path.join(clean, "vendor/awai/fw.bin"), "fw");
+  mkdirSync(path.join(clean, ".repo")); symlinkSync("device/b/setup.sh.txt", path.join(clean, "setup"));
+  const record = {
+    projects: { "device/a": { patches: Object.entries(patches).map(([patch, text]) => ({ patch, sha256: sha(text), origin: "test" })), files: [{ path: "logo", sha256: sha("png") }] } },
+    directories: { "vendor/awai": { origin: "test", files: [{ path: "fw.bin", sha256: sha("fw") }] } },
+  };
+  const pinnedManifest = `<manifest><project name="a" path="device/a" revision="${a}"/><project name="b" path="device/b" revision="${b}"><linkfile src="setup.sh.txt" dest="setup"/></project><project name="v" path="vendor/other" revision="${b}"/><project name="m" path="prebuilts/mac" revision="${b}" groups="notdefault,platform-darwin"/></manifest>`;
+  cpSync(path.join(clean, "device/b"), path.join(clean, "vendor/other"), { recursive: true });
+  let n = 0;
+  const run = (change: (dir: string) => void, over: object = {}) => {
+    const dir = path.join(base, `t${++n}`), work = path.join(base, `w${n}`), out = path.join(work, "out.json");
+    cpSync(clean, dir, { recursive: true, verbatimSymlinks: true }); mkdirSync(work);
+    change(dir);
+    const state = () => git(path.join(dir, "device/a"), "status", "--porcelain") + sha(readFileSync(path.join(dir, "device/a/.git/index")));
+    git(path.join(dir, "device/a"), "status"); // settles the copied index, so a write by the step would show
+    const before = state();
+    writeFileSync(path.join(work, "in.json"), JSON.stringify({ testMode: true, workdir: work, source: dir, record, patches, pinnedManifest, ...over }));
+    const p = spawnSync("python3", ["-I", "-", path.join(work, "in.json"), out], { input: sent.program, encoding: "utf8" });
+    assert.equal(p.status, 0, p.stderr);
+    assert.equal(state(), before, "the source tree changed");
+    const r = JSON.parse(readFileSync(out, "utf8"));
+    return { r, found: (r.differences ?? []).map((d: Record<string, string>) => [[d.project, d.path].filter(Boolean).join("/"), d.why]) };
+  };
+  const put = (rel: string, text: string) => (dir: string) => { mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); writeFileSync(path.join(dir, rel), text); };
+
+  const ok = run(() => {});
+  assert.equal(ok.r.ok, true, ok.r.error);
+  assert.deepEqual([ok.r.projects, ok.r.notOnThisHost, ok.r.compared, ok.r.recordedDirectories, ok.r.pythonCaches],
+    [3, ["prebuilts/mac"], { "device/a": { files: 3, patches: 2 } }, ["vendor/awai"], 1]);
+
+  const cases: [string, (dir: string) => void, string[][]][] = [
+    ["a change in a project without patches", put("device/b/h", "edited\n"), [["device/b/h", "changed, not recorded"]]],
+    ["a new file", put("device/b/sub/n", "n"), [["device/b/sub/n", "changed, not recorded"]]],
+    ["a further change of a patched file", put("device/a/f", "four\n"), [["device/a/f", "differs from the recorded change"]]],
+    ["a patched file set back to the pin", put("device/a/f", "one\n"), [["device/a/f", "recorded change is not in the tree"]]],
+    ["a file the patches create is gone", (d) => rmSync(path.join(d, "device/a/new.c")), [["device/a/new.c", "missing"]]],
+    ["a copied file with other content", put("device/a/logo", "other"), [["device/a/logo", "differs from the recorded change"]]],
+    ["an ignored build input", put("device/a/local.mk", "X := 1\n"), [["device/a/local.mk", "changed, not recorded"]]],
+    ["a change hidden by an index flag", (d) => { git(path.join(d, "device/b"), "update-index", "--assume-unchanged", "h"); put("device/b/h", "hidden\n")(d); }, [["device/b/h", "hidden from git status by an index flag"]]],
+    ["a directory in no project", put("device/c/Android.bp", ""), [["device/c", "in no project, not recorded"]]],
+    ["a file at the top", put("Android.bp", ""), [["Android.bp", "in no project, not recorded"]]],
+    ["another file in a recorded directory", put("vendor/awai/x.mk", ""), [["vendor/awai/x.mk", "in no project, not recorded"]]],
+    ["a local commit", (d) => { git(path.join(d, "device/b"), "commit", "-q", "--allow-empty", "-m", "y"); }, []],
+  ];
+  for (const [name, change, want] of cases) {
+    const { r, found } = run(change);
+    assert.equal(r.ok, false, name);
+    if (want.length) assert.deepEqual(found, want, name); else assert.match(found[0][1], new RegExp(`pinned ${b}`), name);
+    assert.equal(r.differenceCount, found.length, name);
+  }
+  assert.match(run(() => {}, { patches: { ...patches, "1.patch": "x" } }).r.error, /not the recorded SHA-256/);
+});
+
+test("the record: patches are pinned twice, copied files equal their source, and pc-graphics applies the recorded files", () => {
+  const record = pcSourceRecord(), inputs = readFileSync(path.join(REPO_ROOT, "android/desktop/manifest/manifest-inputs.sha256"), "utf8");
+  const all = Object.values(record.projects).flatMap((p) => p.patches);
+  for (const p of all) {
+    assert.equal(sha(readFileSync(path.join(REPO_ROOT, p.patch))), p.sha256, p.patch);
+    if (!p.patch.startsWith("scripts/")) assert.ok(inputs.includes(`${p.sha256}  ${p.patch}\n`), `${p.patch} is not in manifest-inputs.sha256`);
+    assert.ok(p.origin.length > 10, p.patch);
+  }
+  for (const p of Object.values(record.projects)) for (const f of p.files ?? []) {
+    assert.ok(f.source || f.origin, f.path);
+    if (f.source) assert.equal(sha(readFileSync(path.join(REPO_ROOT, f.source))), f.sha256, f.path);
+  }
+  const { script, files } = SOURCE_PATCH_PROFILES["pc-graphics"], applier = readFileSync(path.join(REPO_ROOT, script), "utf8");
+  const listed = [...applier.matchAll(/"([^"]+\.patch)", "([0-9a-f]{64})"/g)].map((m) => [`android/desktop/pc-ab-device/patches/${m[1]}`, m[2]]);
+  assert.equal(listed.length, 4);
+  assert.deepEqual(files, [script, ...listed.map(([f]) => f)]);
+  for (const [f, digest] of listed) assert.equal(all.find((p) => p.patch === f)?.sha256, digest, f);
+  assert.match(SOURCE, /\/awai-desktop-e0b6e768\/src$/);
+  assert.equal(sent.user, "gad");
+  assert.deepEqual(sent.input, JSON.parse(JSON.stringify(pcSourceInput(SOURCE))));
+});
+
+test("apply-pc-graphics applies in order, repeats without a change, and changes nothing after a conflict", (t) => {
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), "pc-graphics-")));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  mkdirSync(path.join(base, "patches"));
+  const projects = ["external/libdrm", "external/mesa", "external/minigbm-upstream", "device/virt/virtio_x86_64"];
+  let text = readFileSync(path.join(REPO_ROOT, SOURCE_PATCH_PROFILES["pc-graphics"].script), "utf8"), i = 0;
+  text = text.replace(/"([^"]+\.patch)", "[0-9a-f]{64}"/g, (_m, name) => {
+    const file = i === 3 ? "BoardConfig.mk" : "f", body = diff(file, i === 3 ? "-DDRV_AMDGPU" : "old", `new${i++}`);
+    writeFileSync(path.join(base, "patches", name), body);
+    return `"${name}", "${sha(body)}"`;
+  });
+  writeFileSync(path.join(base, "apply.py"), text);
+  const tree = (name: string, over: Record<string, string> = {}) => {
+    const src = path.join(base, name);
+    projects.forEach((p, k) => repo(path.join(src, p), k === 3 ? { "BoardConfig.mk": over[p] ?? "-DDRV_AMDGPU\n" } : { f: over[p] ?? "old\n" }));
+    return { run: (...args: string[]) => spawnSync("python3", ["-I", path.join(base, "apply.py"), ...args, src], { encoding: "utf8" }),
+      read: () => projects.map((p, k) => readFileSync(path.join(src, p, k === 3 ? "BoardConfig.mk" : "f"), "utf8").trim()) };
+  };
+  const ok = tree("ok");
+  assert.equal(ok.run("--check").status, 0);
+  assert.deepEqual(ok.read(), ["old", "old", "old", "-DDRV_AMDGPU"]);
+  assert.equal(ok.run().status, 0);
+  assert.deepEqual(ok.read(), ["new0", "new1", "new2", "new3"]);
+  assert.equal(ok.run().stdout.match(/already applied/g)?.length, 4);
+  const pinned = tree("pinned", { [projects[3]]: "-DDRV_XE\n" });
+  assert.match(pinned.run().stdout, /not needed/);
+  assert.deepEqual(pinned.read(), ["new0", "new1", "new2", "-DDRV_XE"]);
+  const conflict = tree("conflict", { [projects[2]]: "other\n" });
+  assert.equal(conflict.run().status, 1);
+  assert.deepEqual(conflict.read(), ["old", "old", "other", "-DDRV_AMDGPU"]);
+});
+
+test("a PC build does not start on a source tree with an unrecorded change", () => {
+  const answer = (r: object) => () => r as Record<string, unknown>;
+  const params = { product: "lineage_Generic_x86_64_awai_ab", lowerSource: SOURCE };
+  requireRecordedSource(answer({ ok: true }), "", params, "2026-12-30T00:00:00.000Z");
+  for (const r of [{ ok: false, error: "1 differences from the recorded source: external/mesa/x: changed, not recorded" }, {}]) {
+    assert.throws(() => requireRecordedSource(answer(r), "", params, "2026-12-30T00:00:00.000Z"), /awai-desktop-e0b6e768\/src: /);
+  }
+  // The arm64 VM resets every changed project in its own layer.
+  requireRecordedSource(() => { throw new Error("not asked"); }, "", { ...params, product: "lineage_Generic_arm64_awai_ab" }, "2026-12-30T00:00:00.000Z");
+});
+
+test("source-build-overlay runs the check first and sends no build step when it fails", async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), "pc-source-build-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const layers = SOURCE.replace(/awai-desktop.*/, "github/workspaces/x");
+  const run = async (runId: string, same: boolean) => {
+    const sentPrograms: string[] = [];
+    let clock = Date.parse("2026-12-30T00:00:00.000Z");
+    const c: BuildOpsContext = { writer: { journal: new BuildJournal(path.join(dir, runId)), mirror: async () => "local:test" }, now: () => new Date((clock += 1000)).toISOString(),
+      runner: (_p, i) => { sentPrograms.push(String((i as Record<string, unknown>).program)); return sentPrograms.length === 1 && !same ? { ok: false, error: "external/mesa/x: changed, not recorded" } : { ok: true }; } };
+    const v = await validate(c, "source-build-overlay", { lowerSource: SOURCE, layerRoot: `${layers}/layer` }, { runId });
+    assert.equal(v.decision, "allow-execute", v.reasons.join());
+    const outcome = await execute(c, runId, v.receipt, "AWAI-4863").then((r) => JSON.stringify(r), (e) => String(e));
+    assert.equal(sentPrograms[0], sent.program);
+    return { n: sentPrograms.length, outcome };
+  };
+  const stopped = await run("differs", false);
+  assert.equal(stopped.n, 1);
+  assert.match(stopped.outcome, /external\/mesa\/x: changed, not recorded/);
+  assert.equal((await run("same", true)).n, 2);
+});

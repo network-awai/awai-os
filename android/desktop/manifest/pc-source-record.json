@@ -1,7 +1,7 @@
 {
  "schema": "awai.pc-source-record.v1",
  "issue": "AWAI-4863",
- "source": "gad:/home/gad/awai-desktop-e0b6e768/src",
+ "source": "awai-desktop-e0b6e768/src on the build host gad",
  "pinnedManifestSha256": "61c11f507fa14329229c16a635890b2c6d5f2f4e5a648a77045a09f7f4194d7d",
  "projects": {
   "build/make": {

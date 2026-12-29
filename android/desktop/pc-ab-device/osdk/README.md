@@ -101,6 +101,10 @@ node build-ops.mts function coverage                         # before/after of e
   arguments, run in order without a shell; the receipt binds the steps and the SHA-256 of every repo file they
   name. `function run-tests --param suite=NAME` runs one named test suite (`pc-ab-device`, `installer`,
   `provider-host`, `android-domain`, ...).
+- Function `compare-pc-source` (AWAI-4863) compares the shared PC source tree with the pinned revisions plus the
+  patches in [`../../manifest/pc-source-record.json`](../../manifest/README.md#changes-on-top-of-the-pins-awai-4863).
+  `source-build-overlay` runs it first and stops at any difference; only the arm64 VM product is exempt, because its
+  own layer starts from unpatched projects.
 - `build-installer-usb` checks that every on-device installer file (`INSTALLER_PAYLOAD`: `start.sh`, `gui.py`,
   `core.py`, ...) is in the shipped tree and records its SHA-256; the unit runs them from the medium.
 - Refused: any parameter that names key material (`op://`, `.pk8`, keystores) or a block device, an Updater feed

@@ -89,6 +89,23 @@ test asserts every entry is present with matching name/path.
   projects (and `vendor/lineage`, `packages/apps/SetupWizard`, etc.) and
   are not applied by this snapshot.
 
+## Changes on top of the pins (AWAI-4863)
+
+`pc-source-record.json` says what the shared PC source tree holds beyond `pinned-manifest.xml`: per project the
+patches in the order they apply, each with its SHA-256 and origin, then files copied in as a whole. `directories`
+lists the ones that belong to no project (`vendor/awai/pc-firmware`).
+
+The `build-ops` Function `compare-pc-source` rebuilds the changed files from the pins and the patches and compares
+them byte for byte with the tree. It also reports a project at another commit, changes hidden by an index flag, and
+files that belong to no project. It writes nothing in the tree. `source-build-overlay` runs it first for every PC
+product and does not build when something differs.
+
+To change the shared tree: commit the patch, add it to `pc-source-record.json` and `manifest-inputs.sha256`, apply it
+with `apply-source-patches`, then run the Function. An upstream change names its tag or commit in `origin`.
+
+The Function reads the shared tree only. It does not read the `lowerLayers` of an overlay build, or the private
+trees that `source-build` uses.
+
 ## Product-name split (recorded, not fixed)
 
 Current state, unchanged by this snapshot:
@@ -124,6 +141,7 @@ invented. Full commands and outputs are in `resolve.log`.
 | `resolve.log` | Method + per-project URL, ref, resolved SHA, kind, UTC timestamp (1264 lines) |
 | `deps.log` | Dependency-closure traversal: 17 reached, 4 added, 0 absent (per project: path, pinned SHA, deps URL, entries, added/present; 404s recorded) |
 | `manifest-inputs.sha256` | SHA-256 of the manifest, logs, base files and every inventoried patch |
+| `pc-source-record.json` | The patches and files on top of the pins in the shared PC source tree, with order, SHA-256 and origin |
 | `test_complete_manifest.py` | Offline `unittest`: 40-hex everywhere, no inherited branch/tag, attributes + linkfile/copyfile fidelity vs sources, coverage, transitive deps, negative controls (a)-(f) |
 
 ## Not verified
