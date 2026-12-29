@@ -129,6 +129,9 @@ export const screens = [{ id: "app", title: "Tanaoroshi", html: () => buildScree
 const text = (max: number) => ({ type: "string", minLength: 1, maxLength: max });
 const read = { readOnly: true, destructive: false, openWorld: false, screen: "app" };
 const obj = (properties: object, required: string[] = []) => ({ type: "object", additionalProperties: false, required, properties });
+// Exported MCP operations must match the owner-locked network.itonami.tanaoroshi contract in
+// apps/itonami/operations/owner/catalog.mts (synced from cloud-itonami/itonami via owner:sync).
+// provenance remains callable via call("provenance", {}) until added to upstream catalog.mts.
 export const operations = [
   { ...read, name: "volumes", title: "ディスクの棚卸しを見る", input: obj({}) },
   { ...read, name: "supervise", title: "worktree と空き容量の状態を見る", input: obj({}) },
@@ -141,18 +144,14 @@ export const operations = [
   { ...read, name: "create-worktree", title: "新しい worktree を作れるか確かめる（VALIDATE_ONLY）",
     input: obj({ host: text(80), org: text(80), repo: text(100), branch: text(200), agent: text(80), task: text(80) }, ["org", "repo", "branch", "agent", "task"]) },
   { ...read, name: "finish-check", title: "worktree を片付けられるか見る", input: obj({ path: text(4096) }, ["path"]) },
-  { ...read, name: "shipPlan", title: "worktree の push・PR・finish の判定を見る", input: obj({ path: text(4096), action: text(20) }, ["path"]) },
+  { ...read, name: "shipPlan", title: "worktree の push・PR・merge・finish の判定を見る", input: obj({ path: text(4096), action: text(20) }, ["path"]) },
   { ...read, name: "shipState", title: "branch と PR の状態を見る", input: obj({ path: text(4096) }, ["path"]) },
   { ...read, name: "cleanupPlan", title: "finish-worktree に進める worktree を見る", input: obj({}) },
-  { ...read, name: "ship-plan", title: "worktree の push・PR・merge・finish の判定を見る", input: obj({ path: text(4096), action: text(20) }, ["path"]) },
-  { ...read, name: "ship-state", title: "branch と PR の状態を見る", input: obj({ path: text(4096) }, ["path"]) },
-  { ...read, name: "cleanup-plan", title: "finish-worktree に進める worktree を見る", input: obj({}) },
   { ...read, name: "classify-consumer", title: "ディスクを使うものの種類と置き場所を見る", input: obj({ host: text(80), path: text(4096) }, ["path"]) },
   { ...read, name: "decide-consumer", title: "ディスクを使うものの判定を見る", input: obj({ id: text(4200) }, ["id"]) },
   { ...read, name: "list", title: "フォルダーの中を見る", input: obj({ volume: text(200), path: text(4096) }, ["volume"]) },
   { ...read, name: "why", title: "来歴を調べる", input: obj({ volume: text(200), path: text(4096) }, ["volume", "path"]) },
   { ...read, name: "find", title: "名前で探す", input: obj({ volume: text(200), name: text(200) }, ["volume", "name"]) },
-  { ...read, name: "provenance", title: "来歴の判明率を見る", input: obj({}) },
   { ...read, name: "gaps", title: "来歴が不明な場所を見る", input: obj({ volume: text(200) }, ["volume"]) },
   { ...read, name: "history", title: "前回からの変化を見る", input: obj({ volume: text(200) }, ["volume"]) },
   { name: "record", title: "来歴を書き足す", readOnly: false, destructive: false, openWorld: false, screen: "app",

@@ -11,7 +11,15 @@ const root = resolve(import.meta.dirname, "..");
 function start(opts: { elicit?: "accept" | "decline" | "silent" | null } = {}) {
   const state = join(mkdtempSync(join(tmpdir(), "itonami-mcp-")), "yotei.json");
   const p = spawn(process.execPath, [join(root, "server.mts")], { env: { ...process.env, HOME: resolve(state, '..'), YOTEI_STATE: state, ITONAMI_ASK_TIMEOUT_MS: "300" }, stdio: ["pipe", "pipe", "inherit"] });
-  const waiters = new Map<number, (m: any) => void>(); const asked: any[] = [];
+  const waiters = new Map<number, { resolve: (m: any) => void; reject: (e: Error) => void }>(); const asked: any[] = [];
+  let exited: Error | null = null;
+  const failWaiters = (err: Error) => {
+    if (exited) return;
+    exited = err;
+    for (const [k, w] of waiters) { waiters.delete(k); w.reject(err); }
+  };
+  p.once("error", (err) => failWaiters(err instanceof Error ? err : new Error(String(err))));
+  p.once("exit", (code, signal) => failWaiters(new Error(`server.mts exited prematurely (code=${code}, signal=${signal})`)));
   createInterface({ input: p.stdout! }).on("line", (l) => {
     const m = JSON.parse(l);
     if (m.method === "elicitation/create") {
@@ -20,10 +28,14 @@ function start(opts: { elicit?: "accept" | "decline" | "silent" | null } = {}) {
       const result = opts.elicit === "accept" ? { action: "accept", content: { approve: true } } : { action: "decline" };
       p.stdin!.write(JSON.stringify({ jsonrpc: "2.0", id: m.id, result }) + "\n"); return;
     }
-    waiters.get(m.id)?.(m);
+    const w = waiters.get(m.id);
+    if (w) { waiters.delete(m.id); w.resolve(m); }
   });
   let id = 0;
-  const rpc = (method: string, params: any = {}) => new Promise<any>((res) => { const k = ++id; waiters.set(k, res); p.stdin!.write(JSON.stringify({ jsonrpc: "2.0", id: k, method, params }) + "\n"); });
+  const rpc = (method: string, params: any = {}) => new Promise<any>((res, rej) => {
+    if (exited) { rej(exited); return; }
+    const k = ++id; waiters.set(k, { resolve: res, reject: rej }); p.stdin!.write(JSON.stringify({ jsonrpc: "2.0", id: k, method, params }) + "\n");
+  });
   const init = () => rpc("initialize", { protocolVersion: "2025-11-25", capabilities: opts.elicit === null ? {} : { elicitation: {} }, clientInfo: { name: "test", version: "1" } });
   return { rpc, init, asked, state, stop: () => p.kill() };
 }
@@ -73,6 +85,7 @@ test("Yotei's own screen saves through put_state: revision check and consent", a
 
 test("a write asks first; accept writes, the screen data comes back", async () => {
   const s = start({ elicit: "accept" }); await s.init();
+  try {
   const r = await s.rpc("tools/call", { name: "yotei_add_event", arguments: { title: "打ち合わせ", at: "2026-12-11T10:00:00+09:00" } });
   assert.equal(r.result.isError, undefined);
   assert.equal(s.asked.length, 1);
@@ -82,26 +95,28 @@ test("a write asks first; accept writes, the screen data comes back", async () =
   const d = await s.rpc("tools/call", { name: "yotei_delete_event", arguments: { id } });
   assert.equal(d.result.structuredContent.events.length, 0);
   assert.equal(s.asked.length, 2); assert.match(s.asked[1].message, /元に戻せません/);
-  s.stop();
+  } finally { s.stop(); }
 });
 
 test("decline or a host without elicitation changes nothing; reads need no question", async () => {
   for (const elicit of ["decline", null, "silent"] as const) {
     const s = start({ elicit }); await s.init();
+    try {
     const r = await s.rpc("tools/call", { name: "yotei_add_event", arguments: { title: "x", at: "2026-12-11T10:00:00+09:00" } });
     assert.equal(r.result.isError, true);
     assert.equal(existsSync(s.state), false, "no state written");
     const l = await s.rpc("tools/call", { name: "yotei_list_events", arguments: {} });
     assert.deepEqual(l.result.structuredContent.events, []);
-    s.stop();
+    } finally { s.stop(); }
   }
 });
 
 test("bad input is rejected by Yotei's own model", async () => {
   const s = start({ elicit: "accept" }); await s.init();
+  try {
   const r = await s.rpc("tools/call", { name: "yotei_add_event", arguments: { title: "x", at: "2026-12-11 10:00" } });
   assert.equal(r.result.isError, true);
-  s.stop();
+  } finally { s.stop(); }
 });
 
 test("plugin manifests agree and point at the server", () => {
@@ -117,6 +132,11 @@ test("a second app is offered beside Yotei: Tanaoroshi's tools and screen (AWAI-
   const s = start(); await s.init();
   try {
     const { result } = await s.rpc("tools/list");
+    const names = result.tools.map((t: any) => t.name).filter((n: string) => n.startsWith("tanaoroshi_")).sort();
+    assert.equal(names.length, 19);
+    for (const expected of ["tanaoroshi_shipPlan", "tanaoroshi_shipState", "tanaoroshi_cleanupPlan", "tanaoroshi_record"]) {
+      assert.ok(names.includes(expected), expected);
+    }
     const why = result.tools.find((t: any) => t.name === "tanaoroshi_why");
     assert.equal(why.annotations.readOnlyHint, true);
     assert.equal(why._meta.ui.resourceUri, "ui://network.itonami.tanaoroshi/app");
