@@ -73,7 +73,7 @@ try:
             if os.path.isdir(os.path.join(lower, rel)) and not os.path.islink(os.path.join(lower, rel)) and rel not in known and rel not in parents:
                 unmanaged.append(rel)
     disk, merged = os.path.join(root, "disk"), os.path.join(root, "source")
-    image = a["imageDir"] + "/awai-4098-vm-arm64-%dg.btrfs" % size
+    image = a["imageDir"] + "/awai-4098-vm-arm64-%dg.qcow2" % size
     if allow_any:
         shutil.copytree(lower, merged, symlinks=True)
     else:
@@ -81,14 +81,30 @@ try:
             raise ValueError("the external build disk is not mounted")
         for d in (root, disk, merged):
             os.makedirs(d, exist_ok=True)
+        new_image = False
         if not os.path.exists(image):
             if shutil.disk_usage(a["imageDir"]).free < (size + 100) * 2**30:
                 raise ValueError("less than the image and 100 GiB free on the external build disk")
-            with open(image, "xb") as f:
-                f.truncate(size * 2**30)
-            subprocess.run(["mkfs.btrfs", "-q", "-L", "awai4098-arm64", image], check=True, capture_output=True, text=True)
+            subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", "-o", "cluster_size=1M,lazy_refcounts=on", image, "%dG" % size], check=True, capture_output=True, text=True)
+            new_image = True
         if not os.path.ismount(disk):
-            subprocess.run(["mount", "-t", "btrfs", "-o", "loop,compress-force=zstd:1,noatime,nosuid,nodev", image, disk], check=True, capture_output=True, text=True)
+            # exFAT has no sparse files: a raw image would first be filled with zeros. qcow2 grows with its content.
+            free = [n for n in range(16) if os.path.exists("/sys/block/nbd%d" % n) and not os.path.exists("/sys/block/nbd%d/pid" % n)]
+            if not free:
+                raise ValueError("no free nbd device")
+            nbd = "/dev/nbd%d" % free[-1]
+            # Its own unit: this Action's unit ends, and its processes with it.
+            subprocess.run(["systemd-run", "--quiet", "--collect", "--unit=awai-4098-vm-arm64-nbd", "qemu-nbd", "--persistent", "--format=qcow2",
+                            "--cache=writeback", "--discard=unmap", "--connect=" + nbd, image], check=True, capture_output=True, text=True)
+            for _ in range(50):
+                if os.path.exists("/sys/block/%s/pid" % nbd[5:]) and int(open("/sys/block/%s/size" % nbd[5:]).read()):
+                    break
+                time.sleep(0.2)
+            else:
+                raise ValueError(nbd + " did not come up")
+            if new_image:
+                subprocess.run(["mkfs.btrfs", "-q", "-L", "awai4098-arm64", nbd], check=True, capture_output=True, text=True)
+            subprocess.run(["mount", "-t", "btrfs", "-o", "compress-force=zstd:1,noatime,nosuid,nodev", nbd, disk], check=True, capture_output=True, text=True)
         upper, work = os.path.join(disk, "upper"), os.path.join(disk, "work")
         for d in (upper, work):
             os.makedirs(d, exist_ok=True)
@@ -141,6 +157,9 @@ try:
         if os.path.ismount(path):
             subprocess.run(["umount", path], check=True, capture_output=True, text=True)
             done.append(path)
+    if a["disk"] and subprocess.run(["systemctl", "is-active", "--quiet", "awai-4098-vm-arm64-nbd"]).returncode == 0:
+        subprocess.run(["systemctl", "stop", "awai-4098-vm-arm64-nbd"], check=True, capture_output=True, text=True)
+        done.append("nbd")
     finish({"ok": True, "unmounted": done})
 except subprocess.CalledProcessError as exc:
     finish({"ok": False, "error": (str(exc) + " " + str(exc.stderr))[-2000:]})
