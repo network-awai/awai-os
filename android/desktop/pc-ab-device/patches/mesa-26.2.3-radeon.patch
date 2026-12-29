@@ -1,0 +1,225 @@
+diff --git a/android/Android.mk b/android/Android.mk
+index bc82d1a280e4228fa647b1fb2404a09c75a0141e..4025fe5a92c01f01d14167ae93155e721aad3771 100644
+--- a/android/Android.mk
++++ b/android/Android.mk
+@@ -26,7 +26,8 @@ ifneq ($(filter true, $(BOARD_MESA3D_USES_MESON_BUILD)),)
+ LOCAL_PATH := $(call my-dir)
+ MESA3D_TOP := $(dir $(LOCAL_PATH))
+ 
+-LIBDRM_VERSION = $(shell cat external/libdrm/meson.build | grep -o "\<version\>\s*:\s*'\w*\.\w*\.\w*'" | grep -o "\w*\.\w*\.\w*" | head -1)
++LIBDRM_MESON_FILE := external/libdrm/meson.build
++LIBDRM_VERSION = $(shell cat $(LIBDRM_MESON_FILE) | grep -o "\<version\>\s*:\s*'\w*\.\w*\.\w*'" | grep -o "\w*\.\w*\.\w*" | head -1)
+ 
+ USE_LLVM_SWIFTSHADER := $(if $(wildcard external/llvm-project), false, \
+     $(if $(wildcard external/swiftshader/third_party/llvm-[0-9]*), true, false))
+diff --git a/android/mesa3d_cross.mk b/android/mesa3d_cross.mk
+index a5c96a59e9c224965e0c25376a505239a2705d51..869b7b549b499d1d9013580225388f2a839f7d45 100644
+--- a/android/mesa3d_cross.mk
++++ b/android/mesa3d_cross.mk
+@@ -244,6 +244,8 @@ endef
+ 
+ $(MESON_GEN_FILES_TARGET): PREPROCESS_MESON_CONFIGS:=$(PREPROCESS_MESON_CONFIGS)
+ $(MESON_GEN_FILES_TARGET): MESON_GEN_DIR:=$(MESON_GEN_DIR)
++$(MESON_GEN_FILES_TARGET): PRIVATE_MESON_GEN_PKGCONFIGS := $(MESON_GEN_PKGCONFIGS)
++$(MESON_GEN_FILES_TARGET): $(LIBDRM_MESON_FILE)
+ $(MESON_GEN_FILES_TARGET): $(sort $(shell find -L $(MESA3D_TOP) -not -path '*/\.*'))
+ 	mkdir -p $(dir $@)
+ 	echo -e "[properties]\n"                                                                                                  \
+@@ -269,7 +271,7 @@ $(MESON_GEN_FILES_TARGET): $(sort $(shell find -L $(MESA3D_TOP) -not -path '*/\.
+ 		"endian = 'little'" > $(dir $@)/aosp_cross
+ 
+ 	#
+-	$(foreach pkg, $(MESON_GEN_PKGCONFIGS), $(call create-pkgconfig,$(dir $@),$(word 1, $(subst :, ,$(pkg))),$(word 2, $(subst :, ,$(pkg)))))
++	$(foreach pkg, $(PRIVATE_MESON_GEN_PKGCONFIGS), $(call create-pkgconfig,$(dir $@),$(word 1, $(subst :, ,$(pkg))),$(word 2, $(subst :, ,$(pkg)))))
+ 	touch $@
+ 
+ $(MESON_OUT_DIR)/.build.timestamp: MESON_GEN_NINJA:=$(MESON_GEN_NINJA)
+diff --git a/include/awai_minigbm_dri.h b/include/awai_minigbm_dri.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d8ea0eb16dfd1565b26e9f343afa7892cffebb3
+--- /dev/null
++++ b/include/awai_minigbm_dri.h
+@@ -0,0 +1,42 @@
++/* SPDX-License-Identifier: MIT */
++#ifndef AWAI_MINIGBM_DRI_H
++#define AWAI_MINIGBM_DRI_H
++
++/* Private interface between this Mesa revision and Awai's vendor gralloc.
++ * Uses Mesa's image import types.
++ */
++#include "mesa_interface.h"
++
++struct awai_minigbm_dri {
++   struct dri_screen *(*create_screen)(int fd, const struct dri_config ***configs);
++   void (*destroy_screen)(struct dri_screen *);
++   struct dri_context *(*create_context)(struct dri_screen *, const struct dri_config *);
++   void (*destroy_context)(struct dri_context *);
++   void (*flush_context)(struct dri_context *);
++   struct dri_image *(*createImage)(struct dri_screen *, int, int, int fourcc,
++                                    unsigned int use, void *loader_private);
++   struct dri_image *(*createImageWithModifiers)(struct dri_screen *, int, int, int fourcc,
++                                                 const uint64_t *, unsigned int, void *);
++   struct dri_image *(*createImageFromDmaBufs2)(struct dri_screen *, int, int, int fourcc,
++                                               uint64_t, int *, int, int *, int *,
++                                               enum __DRIYUVColorSpace, enum __DRISampleRange,
++                                               enum __DRIChromaSiting, enum __DRIChromaSiting,
++                                               unsigned int *, void *);
++   struct dri_image *(*createImageFromFds)(struct dri_screen *, int, int, int fourcc,
++                                         int *, int, int *, int *, void *);
++   unsigned char (*queryImage)(struct dri_image *, int, int *);
++   struct dri_image *(*fromPlanar)(struct dri_image *, int, void *);
++   void (*destroyImage)(struct dri_image *);
++   void *(*mapImage)(struct dri_context *, struct dri_image *, int, int, int, int,
++                    unsigned int, int *, void **);
++   void (*unmapImage)(struct dri_context *, struct dri_image *, void *);
++   bool (*queryDmaBufModifiers)(struct dri_screen *, int fourcc, int, uint64_t *,
++                                unsigned int *, int *);
++   bool (*queryDmaBufFormatModifierAttribs)(struct dri_screen *, uint32_t fourcc, uint64_t,
++                                          int, uint64_t *);
++};
++
++typedef const struct awai_minigbm_dri *(*awai_minigbm_dri_getter)(void);
++const struct awai_minigbm_dri *awai_minigbm_dri_get_v1(void);
++
++#endif
+diff --git a/src/gallium/frontends/dri/awai_minigbm_dri.c b/src/gallium/frontends/dri/awai_minigbm_dri.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..39c516a745c1a3865a611cbfb1d810d24d43e6c9
+--- /dev/null
++++ b/src/gallium/frontends/dri/awai_minigbm_dri.c
+@@ -0,0 +1,96 @@
++/* SPDX-License-Identifier: MIT */
++#include <drm_fourcc.h>
++
++#include "dri_util.h"
++#include "dri_helpers.h"
++#include "awai_minigbm_dri.h"
++
++static struct dri_screen *
++create_screen(int fd, const struct dri_config ***configs)
++{
++   const __DRIextension *loader_extensions[] = { NULL };
++   return driCreateNewScreen3(0, fd, loader_extensions, DRI_SCREEN_DRI3,
++                              configs, false, true, NULL);
++}
++
++static struct dri_context *
++create_context(struct dri_screen *screen, const struct dri_config *config)
++{
++   return driCreateNewContext(screen, config, NULL, NULL, true);
++}
++
++static void
++flush_context(struct dri_context *context)
++{
++   dri_flush(context, NULL, __DRI2_FLUSH_CONTEXT, 0);
++}
++
++static struct dri_image *
++create_image(struct dri_screen *screen, int width, int height, int fourcc,
++             unsigned int use, void *loader_private)
++{
++   const struct dri2_format_mapping *format = dri2_get_mapping_by_fourcc(fourcc);
++   if (!format)
++      return NULL;
++
++   return dri_create_image(screen, width, height, format->dri_format,
++                           NULL, 0, use, loader_private);
++}
++
++static struct dri_image *
++create_image_with_modifiers(struct dri_screen *screen, int width, int height, int fourcc,
++                            const uint64_t *modifiers, unsigned int count, void *loader_private)
++{
++   const struct dri2_format_mapping *format = dri2_get_mapping_by_fourcc(fourcc);
++   if (!format)
++      return NULL;
++
++   return dri_create_image_with_modifiers(screen, width, height, format->dri_format,
++                                          0, modifiers, count, loader_private);
++}
++
++static struct dri_image *
++create_image_from_dma_bufs(struct dri_screen *screen, int width, int height, int fourcc,
++                           uint64_t modifier, int *fds, int num_fds, int *strides, int *offsets,
++                           enum __DRIYUVColorSpace color_space, enum __DRISampleRange sample_range,
++                           enum __DRIChromaSiting horizontal, enum __DRIChromaSiting vertical,
++                           unsigned int *error, void *loader_private)
++{
++   return dri2_from_dma_bufs(screen, width, height, fourcc, modifier, fds, num_fds,
++                            strides, offsets, color_space, sample_range, horizontal, vertical,
++                            0, error, loader_private);
++}
++
++static struct dri_image *
++create_image_from_fds(struct dri_screen *screen, int width, int height, int fourcc,
++                      int *fds, int num_fds, int *strides, int *offsets, void *loader_private)
++{
++   return dri2_from_dma_bufs(screen, width, height, fourcc, DRM_FORMAT_MOD_INVALID, fds,
++                            num_fds, strides, offsets, __DRI_YUV_COLOR_SPACE_UNDEFINED,
++                            __DRI_YUV_RANGE_UNDEFINED, __DRI_YUV_CHROMA_SITING_UNDEFINED,
++                            __DRI_YUV_CHROMA_SITING_UNDEFINED, 0, NULL, loader_private);
++}
++
++PUBLIC const struct awai_minigbm_dri *
++awai_minigbm_dri_get_v1(void)
++{
++   static const struct awai_minigbm_dri api = {
++      .create_screen = create_screen,
++      .destroy_screen = driDestroyScreen,
++      .create_context = create_context,
++      .destroy_context = driDestroyContext,
++      .flush_context = flush_context,
++      .createImage = create_image,
++      .createImageWithModifiers = create_image_with_modifiers,
++      .createImageFromDmaBufs2 = create_image_from_dma_bufs,
++      .createImageFromFds = create_image_from_fds,
++      .queryImage = dri2_query_image,
++      .fromPlanar = dri2_from_planar,
++      .destroyImage = dri2_destroy_image,
++      .mapImage = dri2_map_image,
++      .unmapImage = dri2_unmap_image,
++      .queryDmaBufModifiers = dri_query_dma_buf_modifiers,
++      .queryDmaBufFormatModifierAttribs = dri2_query_dma_buf_format_modifier_attribs,
++   };
++   return &api;
++}
+diff --git a/src/gallium/frontends/dri/meson.build b/src/gallium/frontends/dri/meson.build
+index 5661182014920137527a0bcba1ab036511ef1e05..2b0e9dbd206a5f69bfd17d78a82b2c064186866a 100644
+--- a/src/gallium/frontends/dri/meson.build
++++ b/src/gallium/frontends/dri/meson.build
+@@ -36,6 +36,10 @@ if with_dri2
+   files_libdri += files('dri2.c')
+ endif
+ 
++if with_platform_android and with_gallium_radeonsi
++  files_libdri += files('awai_minigbm_dri.c')
++endif
++
+ libdri_c_args = []
+ if with_gallium_zink and not with_platform_android
+   if with_glvnd
+diff --git a/src/gallium/meson.build b/src/gallium/meson.build
+index 67011f56b9f69b5b34f984d70140f16fb482d09d..79012e59c53f7bee0f1a99729963229f241b3eb0 100644
+--- a/src/gallium/meson.build
++++ b/src/gallium/meson.build
+@@ -6,6 +6,7 @@ sym_config = configuration_data()
+ 
+ foreach d : [[with_gallium_r300 or with_gallium_radeonsi or with_gallium_r600, 'radeon_drm_winsys_create'],
+              [with_gallium_radeonsi, 'amdgpu_winsys_create'],
++             [with_platform_android and with_gallium_radeonsi, 'awai_minigbm_dri_get_v1'],
+              [with_gallium_nouveau, 'nouveau_drm_screen_create'],
+              [with_gallium_freedreno, 'fd_drm_screen_create_renderonly'],
+              [amd_with_llvm and with_gallium_radeonsi, 'ac_init_shared_llvm_once']]
+diff --git a/src/gallium/targets/dri/dri.sym.in b/src/gallium/targets/dri/dri.sym.in
+index d987668e4f5ca969e140010b170d909afeb16e9e..e141e603a2ed979d28bbfe90221f84b15419de5b 100644
+--- a/src/gallium/targets/dri/dri.sym.in
++++ b/src/gallium/targets/dri/dri.sym.in
+@@ -14,6 +14,7 @@
+ 		util_run_tests;
+ 		trace_screen_create;
+ 		__driDriverGetExtensions*;
++		@awai_minigbm_dri_get_v1@
+ 		driCreate*;
+ 		driCopy*;
+ 		driSwap*;

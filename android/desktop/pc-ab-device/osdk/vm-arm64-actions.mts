@@ -2,6 +2,7 @@
 // build-ops.mts passes its Python prelude and parameter helpers in, so this file has no runtime import of it.
 import { readFileSync } from "node:fs";
 import type { BuildActionSpec } from "./build-ops.mts";
+import { PC_SOURCE_PY } from "./pc-source-compare.mts";
 
 const manifest = (name: string) => readFileSync(new URL(`../../manifest/${name}`, import.meta.url), "utf8");
 
@@ -11,68 +12,20 @@ const manifest = (name: string) => readFileSync(new URL(`../../manifest/${name}`
  * revision; a project with local changes is reset, and an unmanaged directory hidden, in the overlay alone. The two
  * kernel projects that the 7735HS kernel is built from (kernel-manifest.xml) are fetched at their pins. A second run mounts what is there again and repeats the checks.
  */
-export const PREPARE_VM_ARM64_SOURCE_BODY = String.raw`
-import pwd
-import xml.etree.ElementTree as ET
-from concurrent.futures import ThreadPoolExecutor
-gad = None if allow_any else pwd.getpwnam("gad")
-def as_gad(argv, **kw):
-    user = {} if allow_any else {"user": "gad", "group": "gad", "extra_groups": []}
-    env = dict(PATH="/usr/local/bin:/usr/bin:/bin", HOME=gad.pw_dir if gad else w, GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0")
-    return subprocess.run(argv, capture_output=True, text=True, cwd="/", env=env, **user, **kw)
-# gad has no git-lfs: files are read as they are, and changes() compares a downloaded one with its pointer.
-NO_LFS = [x for k in ("process=", "clean=cat", "smudge=cat", "required=false") for x in ("-c", "filter.lfs." + k)]
-def git(repo, *args):
-    p = as_gad(["git", "-C", repo, *NO_LFS, *args])
-    if p.returncode:
-        raise ValueError("git %s in %s: %s" % (args[0], repo, p.stderr.strip()[-300:]))
-    return p.stdout.strip()
-def changes(repo):
-    left = []
-    for line in p.splitlines() if (p := git(repo, "status", "--porcelain", "--ignore-submodules")) else []:
-        rel = line.strip().split(" ", 1)[1].strip('"')
-        if line.strip().startswith("M "):
-            head = as_gad(["git", "-C", repo, *NO_LFS, "show", "HEAD:" + rel], errors="replace").stdout
-            oid = re.match(r"version https://git-lfs[^\n]*\noid sha256:([0-9a-f]{64})\n", head)
-            if oid:
-                with open(os.path.join(repo, rel), "rb") as f:
-                    if hashlib.file_digest(f, "sha256").hexdigest() == oid[1]:
-                        continue
-        left.append(line)
-    return left
-def projects(text):
-    root = ET.fromstring(text)
-    fetch = {r.get("name"): r.get("fetch") for r in root.findall("remote")}
-    return {p.get("path") or p.get("name"): (p.get("revision"), p.get("remote"), p.get("name")) for p in root.findall("project")}, fetch
+export const PREPARE_VM_ARM64_SOURCE_BODY = PC_SOURCE_PY + String.raw`
 try:
     lower, root, size = a["lowerSource"], host_path(a["root"], "root"), int(a["sizeGiB"])
     if not allow_any and not re.fullmatch(re.escape(gad.pw_dir) + r"/awai-desktop-[0-9a-f]{8}/src", lower):
         raise ValueError("lowerSource is not a shared source tree")
-    pins, fetch = projects(a["pinnedManifest"])
+    fetch = projects(a["pinnedManifest"])[1]
     extra, extraFetch = projects(a["extraManifest"])
     fetch.update(extraFetch)
-    # Repo leaves out the projects of another build host unless they are asked for.
-    otherHost = sorted(p.get("path") for p in ET.fromstring(a["pinnedManifest"]).findall("project")
-                       if "platform-darwin" in re.split(r"[,\s]+", p.get("groups") or "") and not os.path.isdir(os.path.join(lower, p.get("path") or "")))
-    for p in otherHost:
-        del pins[p]
-    with ThreadPoolExecutor(16) as pool:
-        heads = dict(zip(pins, pool.map(lambda p: git(os.path.join(lower, p), "rev-parse", "HEAD") if os.path.isdir(os.path.join(lower, p)) else "missing", pins)))
-        wrong = {p: heads[p] for p in pins if heads[p] != pins[p][0]}
-        if wrong:
-            raise ValueError("projects not at their pinned revision: " + json.dumps(wrong)[:1500])
-        states = dict(zip(pins, pool.map(lambda p: changes(os.path.join(lower, p)), pins)))
-    dirty = sorted(p for p in pins if states[p])
-    known = set(pins) | set(extra)
-    parents = {"/".join(p.split("/")[:i]) for p in known for i in range(1, p.count("/") + 1)}
-    unmanaged = []
-    for parent in sorted(parents):
-        if parent in known or not os.path.isdir(os.path.join(lower, parent)):
-            continue
-        for name in sorted(os.listdir(os.path.join(lower, parent))):
-            rel = parent + "/" + name
-            if os.path.isdir(os.path.join(lower, rel)) and not os.path.islink(os.path.join(lower, rel)) and rel not in known and rel not in parents:
-                unmanaged.append(rel)
+    pins, otherHost, wrong, states = compare_pins(lower, a["pinnedManifest"])
+    if wrong:
+        raise ValueError("projects not at their pinned revision: " + json.dumps(wrong)[:1500])
+    dirty = sorted(states)
+    unmanaged = [rel for rel in outside_projects(lower, set(pins) | set(extra))
+                 if "/" in rel and os.path.isdir(os.path.join(lower, rel)) and not os.path.islink(os.path.join(lower, rel))]
     disk, merged = os.path.join(root, "disk"), os.path.join(root, "source")
     image = a["imageDir"] + "/awai-4098-vm-arm64-%dg.qcow2" % size
     if allow_any:

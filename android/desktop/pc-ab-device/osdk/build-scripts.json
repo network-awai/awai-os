@@ -26,6 +26,13 @@
       "reachedBy": "action:apply-source-patches (fleet apply-source-patches)"
     },
     {
+      "path": "android/desktop/pc-ab-device/apply-pc-graphics.py",
+      "disposition": "fleet-operation",
+      "before": "action",
+      "reason": "source patch; fleet-builders SOURCE_PATCH_PROFILES runs it (AWAI-4863)",
+      "reachedBy": "action:apply-source-patches (fleet apply-source-patches)"
+    },
+    {
       "path": "android/desktop/pc-ab-device/apply-shipping-debug-lockdown.py",
       "disposition": "fleet-operation",
       "before": "action",

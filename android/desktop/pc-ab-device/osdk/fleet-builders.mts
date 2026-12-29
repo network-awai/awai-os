@@ -1892,6 +1892,11 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
       "android/desktop/pc-ab-device/patches/virt-common-awai-vbmeta-stock.patch",
     ],
   },
+  "pc-graphics": {
+    script: "android/desktop/pc-ab-device/apply-pc-graphics.py",
+    files: ["android/desktop/pc-ab-device/apply-pc-graphics.py", ...["libdrm-2.4.133-radeon", "mesa-26.2.3-radeon", "minigbm-upstream-radeon", "virtio-x86-64-awai-radeon-minigbm"]
+      .map((name) => `android/desktop/pc-ab-device/patches/${name}.patch`)],
+  },
   "shipping-debug-lockdown": {
     script: "android/desktop/pc-ab-device/apply-shipping-debug-lockdown.py",
     files: [

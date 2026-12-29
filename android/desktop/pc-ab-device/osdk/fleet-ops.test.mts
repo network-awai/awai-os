@@ -1433,7 +1433,7 @@ test("AWAI-4378 apply-source-patches: plan, validation, all 17 profiles, and dir
   };
 
   // All 17 source patch profiles exist and pack real files with valid SHA-256 digests
-  assert.equal(Object.keys(SOURCE_PATCH_PROFILES).length, 17);
+  assert.equal(Object.keys(SOURCE_PATCH_PROFILES).length, 18);
   for (const profile of Object.keys(SOURCE_PATCH_PROFILES)) {
     const r = await exec(
       ["--kind", "apply-source-patches", "--param", `profile=${profile}`, "--param", `srcRoot=${WS}/src`, "--param", "checkOnly=yes"],
