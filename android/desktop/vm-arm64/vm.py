@@ -10,6 +10,8 @@ Secure Boot is on: the firmware is a Secure Boot build of AAVMF, and its variabl
                      the first start makes the VM; later starts reuse it
   do DIR STEPS       JSON list: ["wait", s] ["shot", name] ["tap", x, y] ["swipe", x1, y1, x2, y2] ["key", "ret"]
                      ["text", "abc"] ["serial", regex, s] (wait for a new line of the serial log) ["forward", host, guest]
+                     ["pair", pairing port, connect port, "code"] as shown on this VM's Agent access screen, then
+                     ["adb", "shell", "getprop"] on this VM only (output in DIR/adb.log)
   status DIR         process, CPU time and resident memory
   stop DIR           ACPI power button, then waits; refuses to kill a VM that does not stop
   cut DIR            ends QEMU at once, as a power cut (the interrupted-update test)
@@ -27,6 +29,7 @@ import sys
 import time
 
 WIDTH, HEIGHT = 1920, 1080
+PAIR_PORT, SERIAL = 24098, "127.0.0.1:24099"  # on this Mac, for the one VM that runs
 KEYS = {" ": "spc", "\n": "ret", "-": "minus", ".": "dot", "/": "slash", ",": "comma", "=": "equal", ";": "semicolon"}
 
 
@@ -134,6 +137,34 @@ def wait_serial(directory, pattern, seconds, offset):
     raise RuntimeError(f"not on the serial console within {seconds} s: {pattern}")
 
 
+def forward(qmp, host, guest):
+    # Loopback only: nothing outside this Mac reaches the VM.
+    qmp("human-monitor-command", **{"command-line": f"hostfwd_remove net0 tcp:127.0.0.1:{int(host)}"})
+    refused = qmp("human-monitor-command", **{"command-line": f"hostfwd_add net0 tcp:127.0.0.1:{int(host)}-:{int(guest)}"})
+    if refused.strip():
+        raise RuntimeError(refused.strip())
+
+
+def adb(*argv):
+    ran = subprocess.run(["adb", *map(str, argv)], capture_output=True, text=True, timeout=1800, stdin=subprocess.DEVNULL)
+    return (ran.stdout + ran.stderr).strip()
+
+
+def pair(qmp, pairing, connect, code):
+    if not re.fullmatch(r"\d{6}", code):
+        raise ValueError("the pairing code has six digits")
+    forward(qmp, PAIR_PORT, pairing)
+    forward(qmp, int(SERIAL.rpartition(":")[2]), connect)
+    adb("disconnect", SERIAL)
+    answers = [adb("pair", f"127.0.0.1:{PAIR_PORT}", code)]
+    for _ in range(10):  # adbd needs a moment to take the new key
+        answers.append(adb("connect", SERIAL))
+        if adb("-s", SERIAL, "get-state") == "device":
+            return "paired"
+        time.sleep(1)
+    raise RuntimeError(f"adb did not connect: {answers}")
+
+
 def do(directory, steps):
     qmp, done = Qmp(directory), []
     offset = (directory / "serial.log").stat().st_size
@@ -164,8 +195,14 @@ def do(directory, steps):
         elif name == "serial":
             done.append(wait_serial(directory, args[0], float(args[1]), offset))
         elif name == "forward":
-            # Loopback only: nothing outside this Mac reaches the VM.
-            done.append(qmp("human-monitor-command", **{"command-line": f"hostfwd_add net0 tcp:127.0.0.1:{int(args[0])}-:{int(args[1])}"}))
+            forward(qmp, *args)
+        elif name == "pair":
+            done.append(pair(qmp, *args))
+        elif name == "adb":
+            output = adb("-s", SERIAL, *args)
+            with (directory / "adb.log").open("a") as log:
+                log.write(f"$ {' '.join(map(str, args))}\n{output}\n")
+            done.append(output[-300:])
         else:
             raise ValueError(f"unknown step {name}")
     return {"done": done}
