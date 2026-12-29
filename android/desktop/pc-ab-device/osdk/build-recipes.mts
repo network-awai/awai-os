@@ -155,15 +155,15 @@ export const RECIPES: Record<string, Recipe> = {
     ],
     replaces: ["git apply + stage-standard-apps.py + git apply (mainline-standard-apps README)"],
   },
-  // The arm64 VM (AWAI-4098): the same app lock format and checks, with APKs for arm64-v8a. Then fleet-ops apply-source-patches, profile vm-arm64.
-  "stage-standard-apps-vm-arm64": {
-    kind: "action", stage: "source", params: { source: abs("Lineage checkout with apply.py --target vm-arm64 applied"), buildTools: abs("Android build-tools"), lock: abs("APK lock") },
+  // A layer made by prepare-source-layer, which has the Launcher3 patch from apply.py already. One Action per target.
+  ...Object.fromEntries([["7735hs", "x86_64"], ["vm-arm64", "arm64-v8a"]].map(([target, abi]): [string, Recipe] => [`stage-standard-apps-${target}`, {
+    kind: "action", stage: "source", params: { source: abs(`source layer with apply.py --target ${target} applied`), buildTools: abs("Android build-tools"), lock: abs("APK lock") },
     steps: [
-      { argv: ["node", apkInspector, "stage", "{buildTools}", "arm64-v8a", "{lock}"], inputs: inspectorSources },
-      { argv: ["python3", "android/desktop/mainline-standard-apps/stage-standard-apps.py", "--source-root", "{source}", "--build-tools", "{buildTools}", "--lock", "{lock}", "--target", "vm-arm64"], guarded: true },
+      { argv: ["node", apkInspector, "stage", "{buildTools}", abi, "{lock}"], inputs: inspectorSources },
+      { argv: ["python3", "android/desktop/mainline-standard-apps/stage-standard-apps.py", "--source-root", "{source}", "--build-tools", "{buildTools}", "--lock", "{lock}", "--target", target], guarded: true },
     ],
-    replaces: ["stage-standard-apps.py --target vm-arm64 (run by hand)"],
-  },
+    replaces: [`stage-standard-apps.py --target ${target} (run by hand)`],
+  }])),
   "avd-build": {
     kind: "action", stage: "image", params: { source: abs("LineageOS checkout"), out: abs("new build output") },
     steps: [{ argv: ["bash", "android/avd/build.sh", "{source}", "{out}"] }],

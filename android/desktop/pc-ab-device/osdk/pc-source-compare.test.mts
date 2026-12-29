@@ -7,7 +7,7 @@ import path from "node:path";
 import test from "node:test";
 import { BuildJournal, execute, REPO_ROOT, runFunction, validate, type BuildOpsContext } from "./build-ops.mts";
 import { SOURCE_PATCH_PROFILES } from "./fleet-builders.mts";
-import { pcSourceInput, pcSourceRecord, requireRecordedSource } from "./pc-source-compare.mts";
+import { EVALUATION_KEYS, pcSourceInput, pcSourceRecord, proposeRecord, requireRecordedSource } from "./pc-source-compare.mts";
 
 const sha = (b: string | Buffer) => createHash("sha256").update(b).digest("hex");
 /** The step exactly as the Function sends it. */
@@ -94,6 +94,83 @@ test("compare-pc-source passes on pins plus recorded patches and names every oth
   assert.match(run(() => {}, { patches: { ...patches, "1.patch": "x" } }).r.error, /not the recorded SHA-256/);
 });
 
+test("a build's layers and binds are compared as the build sees them", (t) => {
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), "pc-layers-")));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const lower = path.join(base, "lower"), layer = path.join(base, "layer"), inputs = path.join(base, "inputs"), app = path.join(base, "app");
+  const write = (dir: string, rel: string, text: string) => { mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); writeFileSync(path.join(dir, rel), text); };
+  const a = repo(path.join(lower, "device/a"), { f: "one\n", ".gitignore": "*.pyc\n" }), b = repo(path.join(lower, "device/b"), { h: "b\n" });
+  const phone = repo(path.join(lower, "vendor/phone"), { "Android.bp": "x\n" }), kernel = repo(path.join(base, "kernel"), { Makefile: "k\n" });
+  // The shared checkout has another task's patch in device/b; the layer sets it back.
+  write(lower, "device/b/h", "shared patch\n"); write(layer, "device/b/h", "b\n");
+  write(layer, "device/a/f", "two\n"); write(layer, "device/a/generated.mk", "X := 1\n"); write(layer, "packages/App/App.java", "class App {}\n");
+  write(layer, "out/soong/x", "object"); write(app, "App.java", "class App {}\n");
+  cpSync(path.join(base, "kernel"), path.join(layer, "kernel/k"), { recursive: true });
+  mkdirSync(inputs); const key = execFileSync("openssl", ["genrsa", "2048"], { stdio: ["ignore", "pipe", "ignore"] }).toString(); writeFileSync(path.join(inputs, "qa-avb.pem"), key);
+  const patch = diff("f", "one", "two");
+  const record = {
+    emptied: ["vendor/phone"], directories: { "packages/App": { origin: "test", files: [{ path: "App.java", sha256: sha("class App {}\n") }] } },
+    projects: { "device/a": { patches: [{ patch: "1.patch", sha256: sha(patch), origin: "test" }], files: [{ path: "generated.mk", sha256: sha("X := 1\n") }] } },
+  };
+  const project = (p: string, revision: string) => `<project name="${p}" path="${p}" revision="${revision}"/>`;
+  const manifests = { pinnedManifest: `<manifest>${project("device/a", a)}${project("device/b", b)}${project("vendor/phone", phone)}</manifest>`, extraManifest: `<manifest>${project("kernel/k", kernel)}</manifest>` };
+  const phoneGit = path.join(base, "phone-git"); cpSync(path.join(lower, "vendor/phone/.git"), path.join(phoneGit, ".git"), { recursive: true });
+  const phoneBind = { target: "vendor/phone", source: phoneGit }, keyBind = { target: ".awai-qa-inputs", source: inputs };
+  let n = 0;
+  const run = (change: (dir: string) => void, over: Record<string, unknown> = {}) => {
+    const work = path.join(base, `w${++n}`), own = path.join(work, "layer"); mkdirSync(work); cpSync(layer, own, { recursive: true }); change(own);
+    writeFileSync(path.join(work, "in.json"), JSON.stringify({ testMode: true, workdir: work, source: lower, record, patches: { "1.patch": patch }, ...manifests,
+      layers: [own], binds: [phoneBind, keyBind], hide: [], whole: true, keys: EVALUATION_KEYS, ...over }));
+    const p = spawnSync("python3", ["-I", "-", path.join(work, "in.json"), path.join(work, "out.json")], { input: sent.program, encoding: "utf8" });
+    assert.equal(p.status, 0, p.stderr);
+    const r = JSON.parse(readFileSync(path.join(work, "out.json"), "utf8"));
+    return { r, own, found: (r.differences ?? []).map((d: Record<string, string>) => [[d.project, d.path].filter(Boolean).join("/"), d.why]) };
+  };
+  const ok = run(() => {});
+  assert.equal(ok.r.ok, true, ok.r.error);
+  assert.deepEqual([ok.r.changedByLayers, ok.r.reusedOutput, ok.r.recordedDirectories], [["device/a", "device/b", "kernel/k", "vendor/phone"], [path.join(ok.own, "out")], ["packages/App"]]);
+  const publicKey = execFileSync("openssl", ["pkey", "-pubout", "-outform", "DER"], { input: key });
+  assert.deepEqual(ok.r.evaluationKeys, { ".awai-qa-inputs/qa-avb.pem": sha(publicKey) });
+  assert.doesNotMatch(JSON.stringify(ok.r), /PRIVATE KEY/);
+
+  const cases: [string, (dir: string) => void, string[][]][] = [
+    ["a further change of a patched file", (d) => write(d, "device/a/f", "three\n"), [["device/a/f", "differs from the recorded change"]]],
+    ["an old generated file", (d) => write(d, "device/a/generated.mk", "X := 0\n"), [["device/a/generated.mk", "differs from the recorded change"]]],
+    // The same size and time as the pinned file: the layer's own index would call it unchanged.
+    ["an unrecorded project", (d) => write(d, "device/b/h", "c\n"), [["device/b/h", "changed, not recorded"]]],
+    ["the shared checkout's own patch showing through", (d) => rmSync(path.join(d, "device/b"), { recursive: true }), [["device/b/h", "changed, not recorded"]]],
+    ["a directory in no project", (d) => write(d, "vendor/x/Android.bp", ""), [["vendor/x", "in no project, not recorded"]]],
+    ["a file at the top", (d) => write(d, "Android.bp", ""), [["Android.bp", "in no project, not recorded"]]],
+    ["another app source", (d) => write(d, "packages/App/App.java", "class B {}\n"), [["packages/App/App.java", "differs from the record"]]],
+    ["a kernel at another commit", (d) => { git(path.join(d, "kernel/k"), "commit", "-q", "--allow-empty", "-m", "y"); }, []],
+    ["no kernel source", (d) => rmSync(path.join(d, "kernel"), { recursive: true }), []],
+  ];
+  for (const [name, change, want] of cases) {
+    const { r, found } = run(change);
+    assert.equal(r.ok, false, name);
+    if (want.length) assert.deepEqual(found, want, name); else assert.match(found[0][1], new RegExp(`pinned ${kernel}`), name);
+  }
+  assert.deepEqual(run(() => {}, { binds: [keyBind] }).found, [["vendor/phone/Android.bp", "this project is recorded as empty"]]);
+  // A prebuilt kernel among the build inputs is not a key.
+  writeFileSync(path.join(inputs, "kernel"), "bzImage");
+  assert.deepEqual(run(() => {}).found, [[".awai-qa-inputs/kernel", "not an evaluation key file"]]);
+
+  // A component build: only what its layers and binds change, and that completely. A bound app has no Git directory.
+  const own = path.join(base, "a-src"); write(own, "f", "two\n"); write(own, "generated.mk", "X := 1\n"); write(own, ".gitignore", "*.pyc\n");
+  const component = (over: object) => run(() => {}, { layers: [], whole: false, binds: [{ target: "device/a", source: own }, { target: "packages/App", source: app }], ...over });
+  const part = component({});
+  assert.equal(part.r.ok, true, part.r.error);
+  assert.deepEqual([part.r.projects, part.r.changedByLayers], [1, ["device/a"]]);
+  write(app, "Extra.java", "class Extra {}\n"); rmSync(path.join(own, "generated.mk"));
+  assert.deepEqual(component({}).found, [["device/a/generated.mk", "missing"], ["packages/App/Extra.java", "in no project, not recorded"]]);
+
+  // The proposed record names the files that differ; a file of this repository by its path.
+  const license = readFileSync(path.join(REPO_ROOT, "android/desktop/products.json"), "utf8");
+  const next = proposeRecord({ schema: "awai.pc-source-record.v1", pinnedManifestSha256: "", projects: {}, directories: {} },
+    { differences: [{ project: "device/a", path: "p.json", sha256: sha(license) }, { project: "device/a", path: "g.mk", sha256: "ab" }, { project: "device/a", path: "gone" }] });
+  assert.deepEqual(next.projects["device/a"].files, [{ path: "g.mk", sha256: "ab", stagedBy: "" }, { path: "p.json", source: "android/desktop/products.json" }]);
+});
+
 test("the record: patches are pinned twice, copied files equal their source, and pc-graphics applies the recorded files", () => {
   const record = pcSourceRecord(), inputs = readFileSync(path.join(REPO_ROOT, "android/desktop/manifest/manifest-inputs.sha256"), "utf8");
   const all = Object.values(record.projects).flatMap((p) => p.patches);
@@ -148,15 +225,31 @@ test("apply-pc-graphics applies in order, repeats without a change, and changes 
   assert.deepEqual(conflict.read(), ["old", "old", "other", "-DDRV_AMDGPU"]);
 });
 
-test("a PC build does not start on a source tree with an unrecorded change", () => {
+test("a build does not start on source with an unrecorded change", () => {
   const answer = (r: object) => () => r as Record<string, unknown>;
-  const params = { product: "lineage_Generic_x86_64_awai_ab", lowerSource: SOURCE };
+  // A component build on the shared checkout alone.
+  const params = { product: "lineage_Generic_x86_64_awai_ab", lowerSource: SOURCE, targets: "Updater sysconfig_awai_updater" };
   requireRecordedSource(answer({ ok: true }), "", params, "2026-12-30T00:00:00.000Z");
   for (const r of [{ ok: false, error: "1 differences from the recorded source: external/mesa/x: changed, not recorded" }, {}]) {
     assert.throws(() => requireRecordedSource(answer(r), "", params, "2026-12-30T00:00:00.000Z"), /awai-desktop-e0b6e768\/src: /);
   }
-  // The arm64 VM resets every changed project in its own layer.
-  requireRecordedSource(() => { throw new Error("not asked"); }, "", { ...params, product: "lineage_Generic_arm64_awai_ab" }, "2026-12-30T00:00:00.000Z");
+  /** What a build with these parameters asks the build host to compare. */
+  const asked = (over: object) => {
+    const seen: string[] = [];
+    const r = requireRecordedSource((_p, i) => { const x = i as Record<string, any>; seen.push([x.user, x.input.layers ? (x.input.whole ? "whole build" : "layers") : "shared checkout"].join(": ")); return { ok: true }; }, "", { ...params, ...over }, "2026-12-30T00:00:00.000Z");
+    assert.match(String((r.awaiOs as Record<string, unknown>).commit), /^[0-9a-f]{40}$/);
+    return seen;
+  };
+  const layer = SOURCE.replace(/awai-desktop.*/, "github/workspaces/x/upper");
+  assert.deepEqual(asked({}), ["gad: shared checkout"]);
+  assert.deepEqual(asked({ lowerLayers: layer }), ["gad: shared checkout", "root: layers"]);
+  assert.deepEqual(asked({ binds: `packages/apps/Updater=${layer}` }), ["gad: shared checkout", "root: layers"]);
+  assert.deepEqual(asked({ targets: "target-files-package otatools", lowerLayers: layer }), ["root: whole build"]);
+  // The older products are the shared checkout as it is; the launcher QA tries changes that are not merged yet.
+  assert.deepEqual(asked({ targets: undefined, product: "lineage_virtio_x86_64" }), ["gad: shared checkout"]);
+  assert.deepEqual(asked({ targets: "droid hosttar", product: "lineage_cf_phone_x86_64", lowerLayers: layer }), ["gad: shared checkout"]);
+  // No record yet, so no build: the VM product has never been staged from one commit (AWAI-4861).
+  assert.throws(() => asked({ targets: undefined, product: "lineage_Generic_arm64_awai_ab", lowerLayers: layer }), /there is no source-record-vm-arm64.json/);
 });
 
 test("source-build-overlay runs the check first and sends no build step when it fails", async (t) => {

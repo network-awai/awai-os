@@ -36,7 +36,7 @@ import {
 } from "./fleet-ops.mts";
 import { RECIPES, SAFE_ARG, TEST_SUITES, expandStep, guardedStep, recipeFiles, type Step } from "./build-recipes.mts";
 import { guardBinding, guardEnv } from "./run-guard.mts";
-import { BUILD_RECORD_BODY } from "./build-record-step.mts"; import { vmArm64Actions } from "./vm-arm64-actions.mts"; import { SHARED_SOURCE_RE, comparePcSource, requireRecordedSource } from "./pc-source-compare.mts";
+import { BUILD_RECORD_BODY } from "./build-record-step.mts"; import { vmArm64Actions } from "./vm-arm64-actions.mts"; import { COMPARE_PC_SOURCE_PARAMS, compareFunction, requireRecordedSource } from "./pc-source-compare.mts";
 import { makeCuttlefishRc149QaStep, makeCuttlefishStoreYoteiQaStep } from "./cuttlefish-rc149-qa.mts";
 import { pilot143 } from "../../../agent-home/design/session-versions.mts";
 
@@ -4612,7 +4612,7 @@ export const BUILD_FUNCTIONS: Record<string, { params: Record<string, ParamSpec>
   "pilot-store-base": { params: { targetFiles: host("pilot 143 target-files from the boot record") },
     replaces: ["Manual extraction of the signed pilot Store base on the build host"] },
   coverage: { params: {}, replaces: [] }, "build-run-state": { params: { run: { re: RE.id, required: true } }, replaces: [] },
-  "compare-pc-source": { params: { source: { re: SHARED_SOURCE_RE, default: SHARED_SOURCE } }, replaces: ["git status and git diff over the shared source tree, typed in a shell on gad (AWAI-4863)"] },
+  "compare-pc-source": { params: COMPARE_PC_SOURCE_PARAMS(SHARED_SOURCE), replaces: ["git status and git diff over the shared source tree, typed in a shell on gad (AWAI-4863)"] },
   "check-ota-source": {
     params: {
       disk: local(""), targetFiles: local(""), scratch: local(""), lpunpack: local(""), diskSha256: digest(""), targetSha256: digest(""),
@@ -4959,9 +4959,9 @@ export function runRecipe(ctx: BuildOpsContext, steps: Step[], params: Params, g
 
 async function perform(ctx: BuildOpsContext, action: string, params: Params, runId: string, approvalRef: string, guard?: Record<string, string>) {
   const { impl } = BUILD_ACTIONS[action];
-  if (action === "source-build-overlay") requireRecordedSource(ctx.runner, PRELUDE_PY, params, nowOf(ctx));
+  const source = action !== "source-build-overlay" ? undefined : requireRecordedSource(ctx.runner, PRELUDE_PY, params, nowOf(ctx));
   if (impl.kind === "hosted") {
-    const input: Record<string, unknown> = Object.fromEntries(Object.entries(impl.input(params)).filter(([, v]) => v !== undefined));
+    const input: Record<string, unknown> = Object.fromEntries(Object.entries({ ...impl.input(params), sourceCheck: source }).filter(([, v]) => v !== undefined));
     if (impl.tree) {
       const tree = (ctx.loadTree ?? gitTree)(params.repoRev, impl.tree);
       input.tree = tree.toString("base64");
@@ -4973,7 +4973,7 @@ async function perform(ctx: BuildOpsContext, action: string, params: Params, run
     const res = ctx.runner(HOSTED_PROGRAM, hostedInput(operationId, impl.step, impl.user, input), impl.timeoutMs);
     if (res.ok && impl.after) Object.assign(res, impl.after(params, res as Record<string, unknown>));
     const { tree: _t, vbmetaImage: _v, ...shown } = res as Record<string, unknown>;
-    return { ok: Boolean(res.ok), summary: res.ok ? `${action} ok` + digestNote(res) : `${action} failed: ${String(res.error ?? res.logTail ?? "").slice(0, 400)}`, evidence: shown };
+    return { ok: Boolean(res.ok), summary: res.ok ? `${action} ok` + digestNote(res) : `${action} failed: ${String(res.error ?? res.logTail ?? "").slice(0, 400)}`, evidence: source ? { ...shown, source } : shown };
   }
   if (impl.kind === "fleet") {
     const fleet = ctx.fleet ?? ((argv: string[]) => fleetMain(argv, { runner: ctx.runner, gate: ctx.gate }));
@@ -5041,7 +5041,7 @@ export async function runFunction(ctx: BuildOpsContext, name: string, given: Par
   const { params, reasons } = checkParams(fn.params, given);
   if (reasons.length) throw new FleetError("INVALID_ARGUMENT", reasons.join(", "));
   if (name === "script-catalog") return loadCatalog(); if (name === "pilot-store-base") return readPilotStore(ctx.runner, params.targetFiles);
-  if (name === "compare-pc-source") return comparePcSource(ctx.runner, PRELUDE_PY, params.source, nowOf(ctx));
+  if (name === "compare-pc-source") return compareFunction(ctx.runner, PRELUDE_PY, params, nowOf(ctx));
   if (name === "coverage") return coverage(loadCatalog());
   if (name === "build-run-state") return ctx.writer.journal.runs().get(params.run) ?? null;
   const steps = name === "run-tests" ? TEST_SUITES[params.suite].steps : fn.steps;

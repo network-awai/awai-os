@@ -1,18 +1,21 @@
-// AWAI-4098: the build-ops Action that prepares the arm64 VM source on gad (android/desktop/vm-arm64/README.md).
+// The build-ops Actions that prepare the source layer of one product on gad (android/desktop/manifest/README.md), for the PC
+// (AWAI-4866) and the arm64 VM (AWAI-4098), and the one that runs that VM on the Mac (android/desktop/vm-arm64/README.md).
 // build-ops.mts passes its Python prelude and parameter helpers in, so this file has no runtime import of it.
 import { readFileSync } from "node:fs";
 import type { BuildActionSpec } from "./build-ops.mts";
-import { PC_SOURCE_PY } from "./pc-source-compare.mts";
+import { PC_SOURCE_PY, SHARED_SOURCE_RE } from "./pc-source-compare.mts";
 
 const manifest = (name: string) => readFileSync(new URL(`../../manifest/${name}`, import.meta.url), "utf8");
 
 /**
- * prepare-vm-arm64-source (as root): one btrfs image of this task on the external build disk, and an overlay whose
+ * prepare-source-layer (as root): one btrfs image of this task on the external build disk, and an overlay whose
  * lower layer is the shared pinned checkout. The shared checkout is only read. Every project must be at its pinned
  * revision; a project with local changes is reset, and an unmanaged directory hidden, in the overlay alone. The two
- * kernel projects that the 7735HS kernel is built from (kernel-manifest.xml) are fetched at their pins. A second run mounts what is there again and repeats the checks.
+ * kernel projects that the 7735HS kernel is built from (kernel-manifest.xml) are fetched at their pins, and the projects
+ * no Awai product can parse are emptied. The task's directory also gets the board inputs and a throwaway root key.
+ * A second run mounts what is there again and repeats the checks.
  */
-export const PREPARE_VM_ARM64_SOURCE_BODY = PC_SOURCE_PY + String.raw`
+export const PREPARE_SOURCE_LAYER_BODY = PC_SOURCE_PY + String.raw`
 try:
     lower, root, size = a["lowerSource"], host_path(a["root"], "root"), int(a["sizeGiB"])
     if not allow_any and not re.fullmatch(re.escape(gad.pw_dir) + r"/awai-desktop-[0-9a-f]{8}/src", lower):
@@ -27,7 +30,7 @@ try:
     unmanaged = [rel for rel in outside_projects(lower, set(pins) | set(extra))
                  if "/" in rel and os.path.isdir(os.path.join(lower, rel)) and not os.path.islink(os.path.join(lower, rel))]
     disk, merged = os.path.join(root, "disk"), os.path.join(root, "source")
-    image = a["imageDir"] + "/awai-4098-vm-arm64-%dg.qcow2" % size
+    image = a["imageDir"] + "/%s-%dg.qcow2" % (a["disk"], size)
     if allow_any:
         shutil.copytree(lower, merged, symlinks=True)
     else:
@@ -49,7 +52,7 @@ try:
             nbd = "/dev/nbd%d" % free[-1]
             # Its own unit: this Action's unit ends, and its processes with it. Direct I/O and a write limit keep this
             # image from filling the page cache, which slows every other writer on the shared host.
-            subprocess.run(["systemd-run", "--quiet", "--collect", "--unit=awai-4098-vm-arm64-nbd", "--property=Type=forking", "--property=IOWriteBandwidthMax=%s 250M" % a["imageDir"], "qemu-nbd", "--persistent", "--format=qcow2",
+            subprocess.run(["systemd-run", "--quiet", "--collect", "--unit=%s-nbd" % a["disk"], "--property=Type=forking", "--property=IOWriteBandwidthMax=%s 250M" % a["imageDir"], "qemu-nbd", "--persistent", "--format=qcow2",
                             "--cache=none", "--aio=threads", "--discard=unmap", "--connect=" + nbd, image], check=True, capture_output=True, text=True)
             for _ in range(50):
                 if os.path.exists("/sys/block/%s/pid" % nbd[5:]) and int(open("/sys/block/%s/size" % nbd[5:]).read()):
@@ -58,7 +61,7 @@ try:
             else:
                 raise ValueError(nbd + " did not come up")
             if new_image:
-                subprocess.run(["mkfs.btrfs", "-q", "-L", "awai4098-arm64", nbd], check=True, capture_output=True, text=True)
+                subprocess.run(["mkfs.btrfs", "-q", "-L", a["disk"], nbd], check=True, capture_output=True, text=True)
             subprocess.run(["mount", "-t", "btrfs", "-o", "compress-force=zstd:1,noatime,nosuid,nodev", nbd, disk], check=True, capture_output=True, text=True)
         upper, work = os.path.join(disk, "upper"), os.path.join(disk, "work")
         for d in (upper, work):
@@ -67,17 +70,23 @@ try:
             subprocess.run(["mount", "-t", "overlay", "overlay", "-o", "lowerdir=%s,upperdir=%s,workdir=%s,redirect_dir=on" % (lower, upper, work), merged], check=True, capture_output=True, text=True)
         for d in (root, disk, upper, merged):
             os.chown(d, gad.pw_uid, gad.pw_gid)
-    marker = os.path.join(merged, ".awai-vm-arm64.json")
-    first = not os.path.exists(marker)
+    # Beside the layer, not in it: the layer holds source only. The first layers had the marker inside.
+    marker = os.path.join(root, "source-layer.json" if allow_any else "disk/source-layer.json")
+    first = not os.path.exists(marker) and not os.path.exists(os.path.join(merged, ".awai-vm-arm64.json"))
     if first:
         # A patched project belongs to an earlier task; this tree starts from the pins. Only the overlay is written.
         for p in dirty:
             repo = os.path.join(merged, p)
             if not os.path.realpath(git(repo, "rev-parse", "--absolute-git-dir")).startswith(os.path.realpath(merged) + "/"):
                 raise ValueError(p + ": its Git directory is outside the overlay")
-            git(repo, "reset", "-q", "--hard", "HEAD"); git(repo, "clean", "-qfd")
+            git(repo, "reset", "-q", "--hard", "HEAD"); git(repo, "clean", "-qfdx")
         for rel in unmanaged:
             shutil.rmtree(os.path.join(merged, rel))
+        # build-manifest.xml asks Git for the revision of every project, so the Git directory stays.
+        for p in set(a["emptied"]) & set(pins):
+            for e in os.scandir(os.path.join(merged, p)):
+                if e.name != ".git":
+                    shutil.rmtree(e.path) if e.is_dir(follow_symlinks=False) else os.unlink(e.path)
     for p, (revision, remote, name) in extra.items():
         repo = os.path.join(merged, p)
         if not os.path.isdir(os.path.join(repo, ".git")):
@@ -90,11 +99,22 @@ try:
             raise ValueError(p + ": not at its pinned revision")
     info = {"projects": len(pins), "notOnThisHost": otherHost, "reset": dirty, "hidden": unmanaged, "added": sorted(extra)}
     if first:
-        left = [p for p in dirty if changes(os.path.join(merged, p))]
+        left = [p for p in dirty if p not in a["emptied"] and changes(os.path.join(merged, p))]
         if left:
             raise ValueError("still changed after the reset: " + ", ".join(left))
         with open(marker, "w") as f:
             json.dump(info, f)
+    key = os.path.join(root, "build-inputs/qa-avb.pem")
+    for d in ("inputs", "build-inputs"):
+        os.makedirs(os.path.join(root, d), exist_ok=True)
+    with open(os.path.join(root, "inputs/board.mk"), "w") as f:
+        f.write(a["boardInputs"])
+    if not os.path.exists(key):
+        with open(os.open(key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+            f.write(subprocess.run(["openssl", "genrsa", "4096"], check=True, capture_output=True).stdout)
+    if gad:
+        for d in ("inputs", "inputs/board.mk", "build-inputs", "build-inputs/qa-avb.pem"):
+            os.chown(os.path.join(root, d), gad.pw_uid, gad.pw_gid)
     finish({"ok": True, "source": merged, "image": image, "firstRun": first, **info,
             "freeGiB": shutil.disk_usage(merged).free >> 30, "externalFreeGiB": shutil.disk_usage(a["imageDir"]).free >> 30})
 except subprocess.CalledProcessError as exc:
@@ -103,8 +123,8 @@ except (OSError, ValueError, KeyError, ET.ParseError) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
 
-/** unmount-vm-arm64-source (as root): the staged layer must not be mounted while source-build-overlay builds on it. */
-export const UNMOUNT_VM_ARM64_SOURCE_BODY = String.raw`
+/** unmount-source-layer (as root): the staged layer must not be mounted while source-build-overlay builds on it. */
+export const UNMOUNT_SOURCE_LAYER_BODY = String.raw`
 try:
     root, done = host_path(a["root"], "root"), []
     for d in ("source", *(["disk"] if a["disk"] else [])):
@@ -112,8 +132,9 @@ try:
         if os.path.ismount(path):
             subprocess.run(["umount", path], check=True, capture_output=True, text=True)
             done.append(path)
-    if a["disk"] and subprocess.run(["systemctl", "is-active", "--quiet", "awai-4098-vm-arm64-nbd"]).returncode == 0:
-        subprocess.run(["systemctl", "stop", "awai-4098-vm-arm64-nbd"], check=True, capture_output=True, text=True)
+    unit = a["disk"] and a["disk"] + "-nbd"
+    if unit and subprocess.run(["systemctl", "is-active", "--quiet", unit]).returncode == 0:
+        subprocess.run(["systemctl", "stop", unit], check=True, capture_output=True, text=True)
         done.append("nbd")
     finish({"ok": True, "unmounted": done})
 except subprocess.CalledProcessError as exc:
@@ -126,33 +147,38 @@ except (OSError, ValueError, KeyError) as exc:
 const MAC_FILE = /^\/[A-Za-z0-9 ._/-]+\.(img|fd)$/;
 
 type Params = BuildActionSpec["params"];
+const DISK = { re: /^awai-\d{4}-[a-z0-9-]{1,30}$/, doc: "name of this task's image and its nbd unit" };
+/** Projects of the pinned manifest that keep only their Git directory: they need sources this tree does not have. */
+export const EMPTIED_PROJECTS = ["vendor/motorola/lamu", "vendor/motorola/mt6768-common"];
 export function vmArm64Actions(prelude: string, host: (doc: string) => Params[string]): Record<string, BuildActionSpec> {
   return {
-    "prepare-vm-arm64-source": {
+    "prepare-source-layer": {
       effect: "state-changing", stage: "source",
       params: {
-        lowerSource: { re: /^\/home\/gad\/awai-desktop-[0-9a-f]{8}\/src$/, required: true, doc: "shared pinned checkout: only read, the overlay's lower layer" },
-        root: host("this task's directory: disk/ (its image) and source/ (the tree to stage and build)"),
-        sizeGiB: { re: /^(1[5-9]\d|2[0-4]\d|250)$/, default: "250", doc: "size of the task's image on the external build disk" },
+        lowerSource: { re: SHARED_SOURCE_RE, required: true, doc: "shared pinned checkout: only read, the overlay's lower layer" },
+        root: host("this task's directory: disk/ (its image), source/ (the tree to stage), inputs/ and build-inputs/"),
+        disk: { ...DISK, required: true },
+        sizeGiB: { re: /^(1[5-9]\d|2\d\d|300)$/, default: "250", doc: "size of the task's image on the external build disk" },
       },
       impl: {
-        kind: "hosted", step: prelude + PREPARE_VM_ARM64_SOURCE_BODY, user: "root", timeoutMs: 3600_000,
+        kind: "hosted", step: prelude + PREPARE_SOURCE_LAYER_BODY, user: "root", timeoutMs: 3600_000,
         input: (p) => ({
-          lowerSource: p.lowerSource, root: p.root, sizeGiB: Number(p.sizeGiB), imageDir: "/mnt/gad-extreme-ro",
+          lowerSource: p.lowerSource, root: p.root, disk: p.disk, sizeGiB: Number(p.sizeGiB), imageDir: "/mnt/gad-extreme-ro", emptied: EMPTIED_PROJECTS,
+          boardInputs: readFileSync(new URL("../../mainline-generic/ab/board-inputs.mk", import.meta.url), "utf8"),
           pinnedManifest: manifest("pinned-manifest.xml"), extraManifest: readFileSync(new URL("../../mainline-generic/ab/kernel-manifest.xml", import.meta.url), "utf8"),
         }),
       },
       replaces: ["mount of a build image and an overlay, git reset in it (typed in a shell on gad)"],
     },
-    "unmount-vm-arm64-source": {
+    "unmount-source-layer": {
       effect: "state-changing", stage: "source",
       params: {
         root: host("this task's directory"),
-        disk: { re: /^(yes|no)$/, default: "no", doc: "yes: also the image, when the work is finished; no file is deleted" },
+        disk: { ...DISK, doc: "also unmount this image, when the work is finished; no file is deleted" },
       },
       impl: {
-        kind: "hosted", step: prelude + UNMOUNT_VM_ARM64_SOURCE_BODY, user: "root", timeoutMs: 300_000,
-        input: (p) => ({ root: p.root, disk: p.disk === "yes" }),
+        kind: "hosted", step: prelude + UNMOUNT_SOURCE_LAYER_BODY, user: "root", timeoutMs: 300_000,
+        input: (p) => ({ root: p.root, disk: p.disk ?? "" }),
       },
       replaces: ["umount of the overlay and the build image (typed in a shell on gad)"],
     },

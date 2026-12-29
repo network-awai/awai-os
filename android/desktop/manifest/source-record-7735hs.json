@@ -1,0 +1,170 @@
+{
+  "schema": "awai.pc-source-record.v1",
+  "pinnedManifestSha256": "61c11f507fa14329229c16a635890b2c6d5f2f4e5a648a77045a09f7f4194d7d",
+  "kernelManifestSha256": "44e728ae5d6e37e7f3e4f5689aa04eb2fdbfeb2eec2b60897b52bc46257e3a61",
+  "emptied": [
+    "vendor/motorola/lamu",
+    "vendor/motorola/mt6768-common"
+  ],
+  "projects": {
+    "build/make": {
+      "patches": [
+        {
+          "patch": "android/desktop/pc-ab-device/patches/build-no-trade-in-mode-trigger.patch",
+          "sha256": "bd6b765d9ddbae857525c1778dfe286fd01f52f824e031f565babc40a52575b1",
+          "origin": "written for Awai"
+        }
+      ]
+    },
+    "device/mainline/common": {
+      "patches": [
+        {
+          "patch": "android/desktop/mainline-generic/patches/mainline-common-graphics-mapper-labels.patch",
+          "sha256": "54964b832650663d1e42c7a5a7d1f281d010fe11006a5a7a3874b5d121e1bce3",
+          "origin": ""
+        },
+        {
+          "patch": "android/desktop/mainline-generic/patches/mainline-common-swcodec-seccomp.patch",
+          "sha256": "cb8a7379ff9a640ecdbd525d5bba92e770bfc5af6a58cda9fe1c9bb3397f2852",
+          "origin": ""
+        },
+        {
+          "patch": "android/desktop/mainline-generic/patches/mainline-common-wifi-sta-p2p-disabled.patch",
+          "sha256": "7766d8af79fb01477d4ef93bc097dd01d8fe89b6ae1c99e30c8b4f6af00e44ed",
+          "origin": ""
+        },
+        {
+          "patch": "android/desktop/pc-ab-device/patches/mainline-common-user-no-insecure-debugging.patch",
+          "sha256": "1fe48fe0027594796b8a99d4e367e3b8c6d53c0265e8a6483b37c7bbaa74436e",
+          "origin": "written for Awai"
+        }
+      ]
+    },
+    "device/mainline/generic": {
+      "patches": [
+        {
+          "patch": "android/desktop/mainline-bootanimation/mainline-awai-bootanimation.patch",
+          "sha256": "3aa2ef2dbb62513290ac85a66af1e9ee3da4e33f011e27c9bcdfe20f8a25c27a",
+          "origin": ""
+        }
+      ]
+    },
+    "external/libdrm": {
+      "patches": [
+        {
+          "patch": "android/desktop/pc-ab-device/patches/libdrm-2.4.133-radeon.patch",
+          "sha256": "92088ff77f34679ca3e5bf6e568b4ee355921e92708447de60131a81e531997b",
+          "origin": "upstream https://gitlab.freedesktop.org/mesa/drm.git tag libdrm-2.4.133, commit cb4669afe87470752643f46c81bddb45b0db48e4: 19 files equal that tag, and generated_static_table_fourcc.h is the output of its gen_table_fourcc.py. meson.build keeps the pinned build options. Written for Awai: amdgpu/Android.bp, amdgpu/Android.sources.bp, and amdgpu/NOTICE, which holds the licence text of the new amdgpu_userq.c"
+        }
+      ]
+    },
+    "external/mesa": {
+      "patches": [
+        {
+          "patch": "android/desktop/pc-ab-device/patches/mesa-26.2.3-radeon.patch",
+          "sha256": "6a14be4dbae76263fcad95e40255fee34322b2fbf2b65f487252f87e9e267c14",
+          "origin": "written for Awai (2026-11-27) on Mesa 26.2.3: a private C interface for the vendor gralloc, and a dependency of the Meson step on the libdrm version. No upstream commit"
+        }
+      ]
+    },
+    "external/minigbm-upstream": {
+      "patches": [
+        {
+          "patch": "android/desktop/pc-ab-device/patches/minigbm-upstream-radeon.patch",
+          "sha256": "393320b4e6495dbc14929dd39dd4e15e283070b8f7d2bae4c292abeeb1c84388",
+          "origin": "written for Awai (2026-11-27): the AMD backend on Android uses the interface that mesa-26.2.3-radeon.patch adds. No upstream commit"
+        }
+      ]
+    },
+    "frameworks/base": {
+      "patches": [
+        {
+          "patch": "android/desktop/pc-ab-device/patches/frameworks-base-adb-ethernet.patch",
+          "sha256": "813f944384ecaacc8b1cc3302b4b04e7513741b6ab6fbb947f993e11e85836cf",
+          "origin": ""
+        },
+        {
+          "patch": "android/desktop/pc-ab-device/patches/frameworks-base-agent-access-overlay.patch",
+          "sha256": "1b9087e9fd598db31cc6319fdbd825723ca30e6fc7049340a025050f6d5926b8",
+          "origin": ""
+        }
+      ]
+    },
+    "hardware/mainline/common": {
+      "patches": [
+        {
+          "patch": "android/desktop/mainline-generic/patches/mainline-hardware-gralloc-keep-stdio.patch",
+          "sha256": "4eb2143b1fd2c75169e7455722232d2fb711cfac3e230e04ee28d18aa76f08d0",
+          "origin": ""
+        }
+      ]
+    },
+    "lineage-sdk": {
+      "patches": [
+        {
+          "patch": "android/desktop/pc-ab-device/patches/lineage-sdk-no-trust-welcome.patch",
+          "sha256": "d60dff3788403f67ab6e313cefa9c1a251b81905502c42394b374cc934c5e88a",
+          "origin": ""
+        }
+      ]
+    },
+    "packages/apps/DocumentsUI": {
+      "patches": [
+        {
+          "patch": "android/desktop/pc-ab-device/patches/documentsui-overlayable-launcher-icons.patch",
+          "sha256": "95e4e8507ab9c0c41deef3938e9965e7a142254cabb041b368c788a6b71f3fa5",
+          "origin": ""
+        }
+      ]
+    },
+    "packages/apps/Settings": {
+      "patches": [
+        {
+          "patch": "android/desktop/pc-ab-device/patches/settings-internet-skip-keyboard.patch",
+          "sha256": "0f86501c5cd8ea06da5024d1f0f18fa67eba243322bb5f4dd7705f6dbae3b1ac",
+          "origin": ""
+        },
+        {
+          "patch": "android/desktop/pc-ab-device/patches/settings-screen-reader-in-setup.patch",
+          "sha256": "b26edfc7b65994e1b10b1a1f19a4bfbdec90fd281ebc741f3c5ada2d45c62ccf",
+          "origin": ""
+        }
+      ]
+    },
+    "vendor/lineage": {
+      "patches": [
+        {
+          "patch": "android/desktop/pc-ab-device/patches/vendor-lineage-no-ota-downgrade.patch",
+          "sha256": "dc018af33da42827f1b9d21f16e44e99d5b4923009173eb7585658bea03d926d",
+          "origin": "written for Awai"
+        },
+        {
+          "patch": "android/desktop/pc-ab-device/patches/vendor-lineage-kernel-output-prefix.patch",
+          "sha256": "7e3073b68f625c1d5b596ba85e7fa9f2cdc07b92b01fee34586362aaef04a033",
+          "origin": "written for Awai"
+        },
+        {
+          "patch": "android/desktop/pc-ab-device/patches/vendor-lineage-stats-default-off.patch",
+          "sha256": "78aac7e852a459b558f3c25f700ed544aaef8e7867c457dd670c5ea8554ed2d5",
+          "origin": "written for Awai"
+        },
+        {
+          "patch": "android/desktop/pc-ab-device/patches/vendor-lineage-exclude-audiofx.patch",
+          "sha256": "91f5d1934e43fb99edc2ce71b6081a530f1e9ee076cdbad0039131bbb812d4c7",
+          "origin": ""
+        },
+        {
+          "patch": "android/desktop/pc-ab-device/patches/vendor-lineage-no-upstream-legal-link.patch",
+          "sha256": "64c8586ea82c9905dd39e7f0d252ec10433c422090f833856bcc19e5d0143b98",
+          "origin": ""
+        }
+      ]
+    }
+  },
+  "directories": {
+    "packages/apps/AwaiAgentAccess": {
+      "origin": "the agent-access profile copies it",
+      "files": []
+    }
+  }
+}

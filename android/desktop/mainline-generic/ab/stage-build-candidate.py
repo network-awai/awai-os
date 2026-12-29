@@ -144,7 +144,7 @@ def changes(source, config, action, ota_layout, standard_apps=False, update_inst
             raise ValueError(f"expected a private real directory: {repo}")
     if not re.fullmatch(r"/[A-Za-z0-9._/+\-]+", str(config)):
         raise ValueError("candidate build config must be a Make-safe absolute path")
-    if action != "unstage" and not config.is_file():
+    if not config.is_file():
         raise ValueError("candidate build config must be an existing file")
     if config.is_relative_to(source):
         raise ValueError("store candidate build inputs outside the source checkout")
@@ -152,7 +152,8 @@ def changes(source, config, action, ota_layout, standard_apps=False, update_inst
         apps_product = source / STANDARD_APPS_PRODUCT
         if not apps_product.is_file() or apps_product.resolve() != apps_product:
             raise ValueError("stage verified standard apps in the private checkout first")
-    if arch == "arm64" and action != "unstage":
+    # The shipping image has both.
+    if (standard_apps or arch == "arm64") and action != "unstage":
         for path in (BOOT_ANIMATION_PRODUCT, "packages/apps/AwaiAgentAccess/Android.bp"):
             if not (source / path).is_file():
                 raise ValueError(f"apply the source patch profile that adds {path} first")
@@ -184,8 +185,10 @@ def changes(source, config, action, ota_layout, standard_apps=False, update_inst
     if arch == "arm64":
         for drivers in ("BOARD_MESA3D_GALLIUM_DRIVERS", "BOARD_MESA3D_VULKAN_DRIVERS"):
             board_extra += f"{drivers} := $(filter-out {ABSENT_GPU_DRIVERS},$({drivers}))\n"
-        # The PC gets the boot animation from a patch of its own product file, and the agent app from its build recipe.
+        # The PC gets the boot animation from a patch of its own product file.
         product_extra += f"PRODUCT_PACKAGES += AwaiAgentAccess\n$(call inherit-product, {BOOT_ANIMATION_PRODUCT})\n"
+    elif standard_apps:
+        product_extra += "PRODUCT_PACKAGES += AwaiAgentAccess\n"
     if standard_apps:
         product_extra += f"$(call inherit-product, {STANDARD_APPS_PRODUCT})\n"
     if update_installer:
@@ -208,7 +211,7 @@ def changes(source, config, action, ota_layout, standard_apps=False, update_inst
     yield device / boards, board, board + f"""
 ifeq ($(TARGET_PRODUCT),{product})
 AWAI_GENERIC_AB_BOOT_PACKAGING := true
-include {config}
+include {fragments}/board-inputs.mk
 include {fragments}/boot-image-board.mk
 {board_extra}endif
 """.encode()
@@ -235,6 +238,8 @@ include {fragments}/boot-image-product.mk
 PRODUCT_DEVICE := {name_of_device}
 """.encode()
 
+    # A copy in the tree: the build reads nothing by an absolute path, and the source check sees these values.
+    yield device / "awai-ab/board-inputs.mk", None, config.read_bytes()
     for name in ["boot-image-board.mk", "boot-image-product.mk", "fstab.generic_awai_ab",
                  "init.awai_ab_persist.rc", "sepolicy/awai_ab_persist.te", "sepolicy/file_contexts",
                  "sepolicy/service_contexts"]:
