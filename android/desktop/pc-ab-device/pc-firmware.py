@@ -141,6 +141,22 @@ def verify(target_files, firmware, *, generic=False):
         print(f"{hashlib.sha256(files[path]).hexdigest()}  VENDOR/{path}")
 
 
+# Firmware for PC hardware, on any partition of target-files: Radeon, Realtek NICs and Realtek Wi-Fi.
+PC_FIRMWARE_MEMBER = re.compile(r"(?:.*/)?(?:firmware/(?:amdgpu|radeon|rtl_nic|rtw88|rtw89|rtlwifi)/.+|etc/awai-pc-firmware/.+)")
+
+
+def verify_absent(target_files):
+    """AWAI-4808: a target without PC hardware (arm64) must carry none of the PC firmware."""
+    with ZipFile(target_files) as package:
+        names = package.namelist()
+    if "META/misc_info.txt" not in names:
+        raise ValueError("not a target-files package: no META/misc_info.txt")
+    found = sorted(name for name in names if not name.endswith("/") and PC_FIRMWARE_MEMBER.fullmatch(name))
+    if found:
+        raise ValueError(f"PC firmware in a target without PC hardware: {', '.join(found[:5])} ({len(found)} files)")
+    print("no PC firmware")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True, dest="command")
@@ -151,10 +167,14 @@ def main():
     inspect.add_argument("target_files", type=Path)
     inspect.add_argument("firmware", type=Path)
     inspect.add_argument("--generic", action="store_true", help="also verify the Generic Mainline firmware names")
+    absent = commands.add_parser("verify-absent", help="fail when a target without PC hardware carries PC firmware")
+    absent.add_argument("target_files", type=Path)
     options = parser.parse_args()
     try:
         if options.command == "prepare":
             prepare(options.source, options.firmware)
+        elif options.command == "verify-absent":
+            verify_absent(options.target_files)
         else:
             verify(options.target_files, options.firmware, generic=options.generic)
     except (BadZipFile, OSError, ValueError, subprocess.CalledProcessError) as error:

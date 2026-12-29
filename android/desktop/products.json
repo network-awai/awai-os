@@ -1,0 +1,34 @@
+{
+  "schema": "awai.os-products.v1",
+  "issueKey": "AWAI-4808",
+  "note": "What Awai OS targets share and where they differ. apps: the preinstalled apps of every target, read by mainline-standard-apps/stage-standard-apps.py and osdk/maturity.mts (shipCriterion marks the ones that ship-common.json standard-apps requires). targets: architecture, ABI, product and ship profile. pc-ab-device/apply.py holds the ordered source patches and marks the ones for PC hardware (PC_ONLY_PATCHES); a target applies those only with pcHardware=true.",
+  "home": { "id": "home", "package": "network.awai.home", "module": "AwaiHome" },
+  "apps": [
+    { "id": "murakumo", "package": "network.awai.murakumo", "module": "AwaiStandardMurakumo", "shipCriterion": true, "unitProbe": true },
+    { "id": "itonami", "package": "network.itonami.app", "module": "AwaiStandardItonami", "shipCriterion": true, "unitProbe": true },
+    { "id": "gaka", "package": "network.awai.gaka", "module": "AwaiStandardGaka", "shipCriterion": true, "unitProbe": true },
+    { "id": "dougaka", "package": "network.itonami.dougaka", "module": "AwaiStandardDougaka", "shipCriterion": true, "unitProbe": true },
+    { "id": "hozon", "package": "network.awai.hozon", "module": "AwaiStandardHozon", "unitProbe": true },
+    { "id": "drive", "package": "network.awai.drive", "module": "AwaiStandardDrive", "shipCriterion": true, "unitProbe": true, "note": "Only the final handover build (app-hozon AWAI_PACKAGE_ROLE=legacy) while an updated image still has data under the retired ID; drop it once no image ships network.awai.drive (codex:awai-app-android-pkg-wamei)." },
+    { "id": "itonami-store", "package": "network.awai.store", "module": "AwaiStandardItonamiStore", "shipCriterion": true, "unitProbe": true },
+    { "id": "murakumo-net", "package": "network.awai.murakumo.net", "module": "AwaiStandardMurakumoNet" },
+    { "id": "kagitaba", "package": "network.awai.kagitaba", "module": "AwaiStandardKagitaba", "note": "CredentialProviderService (AWAI-4593, AWAI-4683)." },
+    { "id": "burauza", "package": "network.awai.burauza", "module": "AwaiStandardBurauza", "note": "WebAuthn browser without GMS (AWAI-4593, AWAI-4683)." },
+    { "id": "nyuryoku", "package": "network.awai.nyuryoku", "module": "AwaiStandardNyuryoku", "note": "Japanese keyboard (AWAI-168). Android turns it on by itself only when it is preinstalled and the system language is Japanese." },
+    { "id": "yomiage", "package": "network.awai.yomiage", "module": "AwaiStandardYomiage", "serviceOnly": "android.intent.action.TTS_SERVICE", "note": "Offline speech engine (AWAI-168), apart from TalkBack so that one can be replaced without the other." },
+    { "id": "talkback", "package": "com.android.talkback", "module": "AwaiStandardTalkback", "serviceOnly": "android.accessibilityservice.AccessibilityService", "note": "Screen reader (AWAI-168). It finds the speech engine by itself." }
+  ],
+  "defaultTarget": "7735hs",
+  "targets": [
+    {
+      "id": "7735hs",
+      "arch": "x86_64",
+      "abi": "x86_64",
+      "pcHardware": true,
+      "product": "lineage_Generic_x86_64_awai_ab",
+      "deviceTree": "device/mainline/generic",
+      "productMakefile": "Generic_x86_64/lineage_Generic_x86_64.mk",
+      "shipProfile": "ship-os-7735hs.json"
+    }
+  ]
+}

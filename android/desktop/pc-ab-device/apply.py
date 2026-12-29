@@ -2,10 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """AWAI-3586: apply the Awai PC A/B patches to a LineageOS source tree.
 
-Usage: apply.py [--check] <source tree root>
+Usage: apply.py [--check] [--target ID] <source tree root>
+
+--target names an entry of ../products.json (default: its defaultTarget). A target without pcHardware gets the shared
+patches only, and a tree that already carries a PC patch is refused for it (AWAI-4808).
 """
 
 import fnmatch
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -13,8 +17,11 @@ import sys
 
 MARKER_GLOBS = ("*.cfg", "*contexts", "*.mk")
 
+PRODUCTS = Path(__file__).resolve().parent.parent / "products.json"
+
 VIRTIO_COMMON_PATCHES = (
-    ("device/virt/virtio-common", "virtio-common-awai-pc.patch", "AWAI-3586: label partitions by GPT name"),
+    ("device/virt/virtio-common", "virtio-common-awai-partition-labels.patch", "AWAI-3586: label partitions by GPT name"),
+    ("device/virt/virtio-common", "virtio-common-awai-pc.patch", "AWAI-3586: Intel NIC drivers are modules"),
     ("device/virt/virtio-common", "virtio-common-rtw89-8851be.patch", "AWAI-4092: RTL8851BE load order"),
     ("device/virt/virtio-common", "virtio-common-aw-mesa-sphal.patch", "AWAI-3686: label the Mesa Gallium and RADV DRM dependencies"),
     ("device/virt/virtio-common", "virtio-common-aw-mesa-drm-labels.patch", "AWAI-3600: label current Mesa DRM dependencies"),
@@ -23,6 +30,16 @@ VIRTIO_COMMON_PATCHES = (
     ("device/virt/virtio-common", "virtio-common-awai-userdata-grow.patch", "AWAI-4332: grow /data"),
     ("device/virt/virtio-common", "virtio-common-awai-wagara-icon-overlays.patch", "AWAI-3595: Awai OS RC 148+ wagara mon launcher icon RRO overlays"),
 )
+
+# Drivers, firmware loading and SELinux labels for PC hardware (Radeon, Realtek and Intel NICs). Only for a target with
+# pcHardware=true. Every other patch in this file is shared by all targets.
+PC_ONLY_PATCHES = frozenset({
+    "virtio-common-awai-pc.patch",
+    "virtio-common-rtw89-8851be.patch",
+    "virtio-common-aw-mesa-sphal.patch",
+    "virtio-common-aw-mesa-drm-labels.patch",
+    "virtio-common-awai-pc-gpu-sysfs.patch",
+})
 
 LAUNCHER3_PATCHES = (
     "launcher3-home-priority-fallback.patch",
@@ -47,16 +64,44 @@ VENDOR_LINEAGE_PATCHES = (
 LINEAGE_SDK_PATCH = "lineage-sdk-no-trust-welcome.patch"
 
 
-def parse_args(argv: list[str]) -> tuple[bool, Path]:
+def parse_args(argv: list[str]) -> tuple[bool, str | None, Path]:
     check_only = False
+    target_id = None
     args = list(argv)
     if args and args[0] == "--check":
         check_only = True
         args = args[1:]
-    if len(args) != 1 or not args[0]:
-        print("usage: apply.py [--check] <source tree root>", file=sys.stderr)
+    if len(args) >= 2 and args[0] == "--target":
+        target_id = args[1]
+        args = args[2:]
+    if len(args) != 1 or not args[0] or args[0].startswith("--"):
+        print("usage: apply.py [--check] [--target ID] <source tree root>", file=sys.stderr)
         sys.exit(2)
-    return check_only, Path(args[0])
+    return check_only, target_id, Path(args[0])
+
+
+def load_target(target_id: str | None, products: Path = PRODUCTS) -> dict:
+    data = json.loads(products.read_text(encoding="utf-8"))
+    wanted = target_id or data["defaultTarget"]
+    found = [target for target in data["targets"] if target["id"] == wanted]
+    if len(found) != 1:
+        print(f"unknown target {wanted}; {products.name} has: {', '.join(t['id'] for t in data['targets'])}", file=sys.stderr)
+        raise SystemExit(2)
+    if type(found[0].get("pcHardware")) is not bool:
+        print(f"target {wanted}: pcHardware must be true or false", file=sys.stderr)
+        raise SystemExit(2)
+    return found[0]
+
+
+def virtio_common_patches(src: Path, target: dict) -> tuple[tuple[str, str, str], ...]:
+    """The ordered virtio-common patches of a target. Without PC hardware, no PC patch may be in the tree either."""
+    if target["pcHardware"]:
+        return VIRTIO_COMMON_PATCHES
+    for project_rel, patch_name, marker in VIRTIO_COMMON_PATCHES:
+        if patch_name in PC_ONLY_PATCHES and has_marker(src / project_rel, marker):
+            print(f"{project_rel}: has {patch_name}, which target {target['id']} must not carry; use a clean tree", file=sys.stderr)
+            raise SystemExit(1)
+    return tuple(entry for entry in VIRTIO_COMMON_PATCHES if entry[1] not in PC_ONLY_PATCHES)
 
 
 def git_apply_check(repo: Path, patch: Path, *, reverse: bool = False) -> bool:
@@ -122,7 +167,8 @@ def apply_marked(src: Path, patches_dir: Path, project_rel: str, patch_name: str
 
 
 def main(argv: list[str]) -> int:
-    check_only, src = parse_args(argv)
+    check_only, target_id, src = parse_args(argv)
+    target = load_target(target_id)
     here = Path(__file__).resolve().parent
     patches_dir = here / "patches"
     virtio = src / "device/virt/virtio-common"
@@ -142,7 +188,7 @@ def main(argv: list[str]) -> int:
 
     awai_pc_pending = False
     sphal_pending = False
-    for project_rel, patch_name, marker in VIRTIO_COMMON_PATCHES:
+    for project_rel, patch_name, marker in virtio_common_patches(src, target):
         if check_only and awai_pc_pending and patch_name in (
             "virtio-common-rtw89-8851be.patch",
             "virtio-common-aw-mesa-sphal.patch",
