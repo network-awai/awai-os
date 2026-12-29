@@ -358,7 +358,7 @@ export async function run(config: OperatorArchiveConfig): Promise<ArchiveProgres
   const coldHashes = new Map<number, ColdHashState>();
   const stagedFiles = new Map<number, string>();
   const sshArgs = ["-l", "node", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "jacob"];
-  const remoteJS = (code: string): string => exec("ssh", [...sshArgs, "/opt/homebrew/bin/node --input-type=module"], { input: code, timeout: 60000 });
+  const remoteJS = (code: string): string => exec("ssh", [...sshArgs, "/opt/homebrew/bin/node --input-type=module"], { input: code, timeout: 180000 });
   let remoteTools = "";
   if (coldHost) {
     const files = ["actions-to-awaifs.mts", "artifact-range-download.mts", "remote-cold-proof.mts"].map((name) => ({ name, bytes: fs.readFileSync(new URL(name, import.meta.url)) }));
@@ -372,7 +372,7 @@ export async function run(config: OperatorArchiveConfig): Promise<ArchiveProgres
 
   async function start(): Promise<void> {
     check(hash(fs.readFileSync(installed)) === state.pin.sha256 && installedFingerprint(app) === runtimeFingerprint, "installed AwaiFS changed; qualification held");
-    exec(process.execPath, ["/opt/homebrew/bin/nbb", "-cp", path.join(app, "src"), installed, "init", volume], { cwd: app, timeout: 60000 });
+    exec(process.execPath, ["/opt/homebrew/bin/nbb", "-cp", path.join(app, "src"), installed, "init", volume], { cwd: app, timeout: 300000 });
     const probe = net.createServer();
     probe.listen(0, "127.0.0.1");
     await once(probe, "listening");
@@ -384,10 +384,10 @@ export async function run(config: OperatorArchiveConfig): Promise<ArchiveProgres
     child = cp.spawn(process.execPath, ["/opt/homebrew/bin/nbb", "-cp", path.join(app, "src"), installed, "serve", volume, String(port)], { cwd: app, stdio: ["ignore", fd, fd] });
     fs.closeSync(fd);
     origin = `http://127.0.0.1:${port}`;
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 480; i++) {
       check(child.exitCode === null, "archive volume exited");
-      try { const r = await fetch(`${origin}/`, { method: "OPTIONS", signal: AbortSignal.timeout(1000) }); if (r.ok) return; } catch {}
-      await pause(250);
+      try { const r = await fetch(`${origin}/`, { method: "OPTIONS", signal: AbortSignal.timeout(5000) }); if (r.ok) return; } catch {}
+      await pause(500);
     }
     throw Error("archive volume startup timeout");
   }
@@ -395,26 +395,26 @@ export async function run(config: OperatorArchiveConfig): Promise<ArchiveProgres
   async function stop(): Promise<void> {
     if (!child) return;
     const c = child; child = undefined; c.kill("SIGTERM");
-    await Promise.race([once(c, "close"), pause(10000).then(() => { if (c.exitCode === null) throw Error("archive volume did not stop"); })]);
+    await Promise.race([once(c, "close"), pause(120000).then(() => { if (c.exitCode === null) throw Error("archive volume did not stop"); })]);
   }
 
   async function put(name: string, bytes: Buffer): Promise<void> {
     check(bytes.length <= PART && name.startsWith("github-actions/"), "owned logical path bound");
     const dirs = name.split("/");
     for (let i = 1; i < dirs.length; i++) {
-      const r = await fetch(`${origin}/${dirs.slice(0, i).join("/")}`, { method: "MKCOL", signal: AbortSignal.timeout(30000) });
+      const r = await fetch(`${origin}/${dirs.slice(0, i).join("/")}`, { method: "MKCOL", signal: AbortSignal.timeout(120000) });
       check([201, 405].includes(r.status), "archive directory refused");
     }
-    const head = await fetch(`${origin}/${name}`, { method: "HEAD", signal: AbortSignal.timeout(30000) });
+    const head = await fetch(`${origin}/${name}`, { method: "HEAD", signal: AbortSignal.timeout(120000) });
     if (head.ok) {
-      const r = await fetch(`${origin}/${name}`, { signal: AbortSignal.timeout(120000) });
+      const r = await fetch(`${origin}/${name}`, { signal: AbortSignal.timeout(300000) });
       check(Number(r.headers.get("content-length")) === bytes.length, "existing part length");
       const b = Buffer.from(await r.arrayBuffer());
       check(b.length <= PART && hash(b) === hash(bytes), "existing part differs");
       return;
     }
     check(head.status === 404, "archive destination unknown");
-    const r = await fetch(`${origin}/${name}`, { method: "PUT", body: new Uint8Array(bytes), signal: AbortSignal.timeout(120000) });
+    const r = await fetch(`${origin}/${name}`, { method: "PUT", body: new Uint8Array(bytes), signal: AbortSignal.timeout(300000) });
     check(r.status === 201, "archive PUT refused");
   }
 
@@ -424,13 +424,13 @@ export async function run(config: OperatorArchiveConfig): Promise<ArchiveProgres
     await put(barrier, Buffer.alloc(0));
     let catalog: CatalogManifest | undefined;
     let raw = Buffer.alloc(0);
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 480; i++) {
       raw = fs.readFileSync(path.join(volume, "manifest.json"));
       const parsed = JSON.parse(raw.toString("utf8")) as CatalogManifest;
       if (parsed.files[barrier] && pending.every((p) => parsed.files[p.name]?.["file-size"] === p.bytes) && fs.statSync(path.join(volume, "journal.jsonl")).size === 0) {
         catalog = parsed; break;
       }
-      await pause(250);
+      await pause(500);
     }
     check(catalog, "archive checkpoint did not commit");
     await stop();
