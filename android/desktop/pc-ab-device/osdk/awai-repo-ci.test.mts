@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { sharedConnection } from "./awai-pr-ci.mts";
-import { buildRepoCiDockerArgs, buildRepoCiReceipt, DEBUG_KEYSTORE, debugKeyCommand, folderPeakCommand, gadHelperCommand, groupCommand, jobImage, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, memoryPeakOf, mergeJobOutcomes, parseFolderPeak, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicStageFetch, publicTarballUrl, readSpec, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, repoCiStoreDir, runImages, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, folderPeakCommand, gadHelperCommand, groupCommand, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, memoryPeakOf, mergeJobOutcomes, parseFolderPeak, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicStageFetch, publicTarballUrl, readSpec, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, repoCiStoreDir, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
+import { DEBUG_KEYSTORE, debugKeyCommand, jobImage, runImages } from "./awai-repo-ci-images.mts";
 
 const good = {
   schema: "awai-repo-ci.v1",

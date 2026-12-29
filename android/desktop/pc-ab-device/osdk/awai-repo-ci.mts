@@ -52,31 +52,15 @@ import {
 } from "./awai-pr-ci.mts";
 import { JOB_MEMORY_MIB, MIN_JOB_MEMORY_MIB, QUEUE_DIR, type CiRequest, type QueueGate, type Reserve } from "./awai-repo-ci-gad.mts";
 import { compareArgs, notNeededText, parseChanged, pathsErrors, splitByPaths } from "./awai-repo-ci-paths.mts";
+import { ALLOWED_IMAGE_RE, DEBUG_KEYSTORE, IMAGE_BUILD_CONTEXTS, isAndroidImage, jobImage, runImages } from "./awai-repo-ci-images.mts";
 import { newerHead, parseUse, settledReceipt, useCommand, useTrap, type StepUse } from "./awai-repo-ci-settled.mts";
 import { fetchOnGad, gadSource, placesOf, sendCommit, unpackCommand } from "./awai-repo-ci-source.mts";
 import { evaluateCiExecutionPlane } from "./pipeline-functions.mts";
 
 export const AWAI_REPO_CI_SCHEMA = "awai-repo-ci.v1" as const;
 export const AWAI_REPO_CI_RECEIPT_SCHEMA = "awai-repo-ci-receipt.v1" as const;
-/** Reviewed CI images; definitions live in ./ci-images/<name>.Containerfile and are built on gad by `image-build`. */
-export const ALLOWED_IMAGE_RE = /^awai-ci-(?:node24|clj24|native|android|rust):\d{8}$/;
-/** Extra build contexts on gad, by image: read-only host directories an image copies from. */
-const IMAGE_BUILD_CONTEXTS: Readonly<Record<string, string>> = { "awai-ci-android": "--build-context android-sdk=/home/gad/android-sdk" };
 /** Kept job artifacts on gad, one directory per SHA-256. */
 export const REPO_CI_ARTIFACT_ROOT = "/home/gad/awai-ci-artifacts" as const;
-/**
- * One debug key for all Android jobs. Gradle makes a new one in every fresh home, and then two builds of one commit differ in
- * their signature only. It is Android's public debug key by name and password, made on gad once; it signs no release.
- */
-export const DEBUG_KEYSTORE = "/home/gad/awai-ci-debug-key/debug.keystore";
-const isAndroidImage = (image: string) => image.startsWith("awai-ci-android:");
-
-/** The gad command that makes DEBUG_KEYSTORE when it is missing; of two at once, the first file stays. */
-export function debugKeyCommand(image: string): string {
-  const dir = DEBUG_KEYSTORE.slice(0, DEBUG_KEYSTORE.lastIndexOf("/"));
-  const make = "keytool -genkeypair -keystore /k/$0 -storetype PKCS12 -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10950 -dname 'CN=Android Debug,O=Android,C=US'";
-  return `test -s ${q(DEBUG_KEYSTORE)} || { mkdir -p ${q(dir)} && docker run --rm --network none --user ${GAD_HOST.user} --cap-drop ALL --volume ${q(`${dir}:/k:rw`)} ${q(image)} bash -c ${q(make)} new.$$ && mv -n ${q(dir)}/new.$$ ${q(DEBUG_KEYSTORE)}; }`;
-}
 
 const MAX_ARTIFACTS = 5, MAX_ARTIFACT_BYTES = 200 * 1024 * 1024;
 export const REPO_CI_LEDGER = "/home/gad/.local/state/itonami-vm/awai-repo-ci-ledger.jsonl" as const;
@@ -239,16 +223,6 @@ export function publicStageFetch(slug: string, sha: string, workDir: string, tim
 
 export function repoCiStoreDir(workDir: string): string {
   return `${workDir}.store`;
-}
-
-/** Image one job runs: its own when it names a reviewed one (AWAI-4839), else the spec image. */
-export function jobImage(spec: Pick<RepoCiSpec, "image">, job: Pick<RepoCiJob, "image">): string {
-  return job.image ?? spec.image;
-}
-
-/** Every image the jobs will run, each once, in job order: checked before the first job starts. */
-export function runImages(spec: Pick<RepoCiSpec, "image">, jobs: Array<Pick<RepoCiJob, "image">>): string[] {
-  return [...new Set(jobs.map((job) => jobImage(spec, job)))];
 }
 
 /** docker run argv for one phase; install phases get reviewed egress, steps get --network none. */
