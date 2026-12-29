@@ -35,9 +35,9 @@
       "arch": "arm64",
       "abi": "arm64-v8a",
       "pcHardware": false,
-      "product": "lineage_virtio_arm64only",
-      "deviceTree": "device/virt/virtio_arm64only",
-      "productMakefile": "lineage_virtio_arm64only.mk",
+      "product": "lineage_Generic_arm64_awai_ab",
+      "deviceTree": "device/mainline/generic",
+      "productMakefile": "Generic_arm64/lineage_Generic_arm64.mk",
       "shipProfile": "ship-os-vm-arm64.json"
     }
   ]

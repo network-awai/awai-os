@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-# Include after the Generic x86_64 BoardConfig and candidate partition sizes.
-ifneq ($(TARGET_DEVICE),Generic_x86_64)
-  $(error This boot packaging is specific to Generic_x86_64)
+# Include after the Generic x86_64 or arm64 BoardConfig and candidate partition sizes.
+ifeq ($(filter Generic_x86_64 Generic_arm64,$(TARGET_DEVICE)),)
+  $(error This boot packaging is specific to Generic_x86_64 and Generic_arm64)
 endif
 ifneq ($(AWAI_GENERIC_AB_BOOT_PACKAGING),true)
   $(error Set AWAI_GENERIC_AB_BOOT_PACKAGING=true in the isolated A/B candidate)

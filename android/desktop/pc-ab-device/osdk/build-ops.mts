@@ -299,7 +299,7 @@ HOST_DIRS = ("/usr/bin", "/usr/lib/x86_64-linux-gnu", "/usr/lib/python3/dist-pac
 LUNCH_BUILD = 'set -e; jobs="$4"; source build/envsetup.sh >/dev/null; lunch "$1" $2 "$3"; shift 4; exec build/soong/soong_ui.bash --make-mode "$jobs" "$@"'
 CF_PRODUCT, CF_TARGETS = "lineage_cf_phone_x86_64", "droid hosttar"
 ALLOWED_TARGETS = (
-    "target-files-package otatools", "target-files-package otatools diskimage-vda",
+    "target-files-package otatools",
     CF_TARGETS,
     "Updater sysconfig_awai_updater",
     "AwaiAgentAccess privapp_allowlist_network.awai.agentaccess.xml hiddenapi_allowlist_network.awai.agentaccess.xml default-permissions_network.awai.agentaccess.xml",
@@ -343,7 +343,7 @@ try:
     bind_src = [host_path(b["source"], "bind source") for b in binds]
     tools = host_path(a["hostTools"], "hostTools") if a.get("hostTools") else None
     product, variant, jobs = a["product"], a["variant"], int(a["jobs"])
-    if product not in ("lineage_Generic_x86_64_awai_ab", "lineage_Generic_x86_64", "lineage_virtio_x86_64", "lineage_virtio_arm64only", CF_PRODUCT):
+    if product not in ("lineage_Generic_x86_64_awai_ab", "lineage_Generic_x86_64", "lineage_virtio_x86_64", "lineage_Generic_arm64_awai_ab", CF_PRODUCT):
         raise ValueError("product not allowlisted")
     if variant not in ("user", "userdebug") or not 1 <= jobs <= 64 or not re.fullmatch(r"out[a-z0-9_]{0,30}", a["outDirName"]):
         raise ValueError("variant, jobs or outDirName out of range")
@@ -352,8 +352,8 @@ try:
         raise ValueError("targets not allowlisted: " + str(targets_str))
     # The Cuttlefish development product (AWAI-4244 launcher QA) builds only its images and host package, and those
     # targets only for it: it is never a release product.
-    if (product == CF_PRODUCT) != (targets_str == CF_TARGETS) or (product != "lineage_virtio_arm64only" and "diskimage-vda" in targets_str):
-        raise ValueError("the Cuttlefish development product builds only " + CF_TARGETS + "; diskimage-vda is for lineage_virtio_arm64only")
+    if (product == CF_PRODUCT) != (targets_str == CF_TARGETS):
+        raise ValueError("the Cuttlefish development product builds only " + CF_TARGETS)
     targets = targets_str.split()
     if targets_str == "${SERVICES_TARGETS}" and not allow_any:
         fw = os.path.join(a["outDirName"], "target/product/Generic_x86_64/system/framework")
@@ -698,8 +698,7 @@ try:
         if rc == 0 and found:
             tf = found[-1]
             out.update({"targetFiles": os.path.relpath(tf, merged), "targetFilesSha256": sha256_file(tf), "targetFilesBytes": os.path.getsize(tf),
-                        "targetFilesWritten": os.path.exists(os.path.join(upper, os.path.relpath(tf, merged))),
-                        "diskImages": {os.path.relpath(f, merged): {"sha256": sha256_file(f), "bytes": os.path.getsize(f)} for f in sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/disk*vda*.img"))) if "diskimage-vda" in targets}})
+                        "targetFilesWritten": os.path.exists(os.path.join(upper, os.path.relpath(tf, merged)))})
         elif rc == 0:
             out.update({"ok": False, "error": "no target-files zip"})
     out["upperBytes"] = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(upper) for f in fs if os.path.isfile(os.path.join(r, f)))
@@ -3876,9 +3875,10 @@ try:
     if a["mode"] == "stage" and a.get("otaLayout") and not a.get("updaterFeed"):
         raise ValueError("otaLayout stage requires updaterFeed")
     if a.get("updaterFeed"):
-        if not a["updaterFeed"].startswith("https://ota.awai.network/v1/pc/pilot/"):
-            raise ValueError("only the pilot feed")
+        if not a["updaterFeed"].startswith("https://ota.awai.network/v1/" + ("vm-arm64/" if a.get("arch") == "arm64" else "pc/pilot/")):
+            raise ValueError("only the pilot feed, or for arm64 the vm-arm64 feed")
         argv += ["--updater-feed", a["updaterFeed"]]
+    argv += ["--arch", a.get("arch") or "x86_64"]
     if a.get("pcFirmware"):
         argv += ["--pc-firmware", host_path(a["pcFirmware"], "pcFirmware")]
     if a.get("gpuPciPath"):
@@ -3996,15 +3996,15 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       source: host("private pinned Repo checkout on the build host"), config: host("candidate board inputs file"),
       mode: { re: /^(stage|check|unstage)$/, required: true },
       otaLayout: flag("A/B OTA layout"), standardApps: flag("standard apps"), updateInstaller: flag("update installer"),
-      protectedBoot: flag("protected boot"),
-      updaterFeed: { re: /^https:\/\/ota\.awai\.network\/v1\/pc\/pilot\/(?:[A-Za-z0-9._/-]|\{(?:device|type|incr)\})+$/, doc: "pilot feed only ({device}, {type}, {incr} placeholders allowed)" },
+      protectedBoot: flag("protected boot"), arch: { re: /^(x86_64|arm64)$/, default: "x86_64", doc: "arm64: the VM of AWAI-4098, without PC firmware and labels" },
+      updaterFeed: { re: /^https:\/\/ota\.awai\.network\/v1\/(?:pc\/pilot|vm-arm64)\/(?:[A-Za-z0-9._/-]|\{(?:device|type|incr)\})+$/, doc: "pilot feed, or with arch=arm64 the vm-arm64 feed ({device}, {type}, {incr} placeholders allowed)" },
       pcFirmware: host("Linux firmware source", false), gpuPciPath: { re: /^\/devices\/pci[0-9a-f:./]+$/ },
     },
     impl: {
       kind: "hosted", step: STAGE_BUILD_CANDIDATE_STEP, user: "gad", timeoutMs: 3600_000, tree: MAINLINE_TREE,
       input: (p) => ({
         source: p.source, config: p.config, mode: p.mode, otaLayout: truthy(p.otaLayout), standardApps: truthy(p.standardApps),
-        updateInstaller: truthy(p.updateInstaller), protectedBoot: truthy(p.protectedBoot), updaterFeed: p.updaterFeed, pcFirmware: p.pcFirmware, gpuPciPath: p.gpuPciPath,
+        updateInstaller: truthy(p.updateInstaller), protectedBoot: truthy(p.protectedBoot), arch: p.arch, updaterFeed: p.updaterFeed, pcFirmware: p.pcFirmware, gpuPciPath: p.gpuPciPath,
       }),
     },
     replaces: ["android/desktop/mainline-generic/ab/stage-build-candidate.py (run by hand)"],
@@ -4034,10 +4034,10 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       hostTools: host("unpacked host-tool root layered read-only over /usr/bin and two library directories", false),
       soongNinja: flag("SOONG_NINJA=ninja, as the earlier build whose out/ is reused"), ccache: flag("USE_CCACHE with /usr/bin/ccache"),
       mergedAt: host("existing empty directory to mount the tree at, in the namespace only (the path an earlier build's out/ names)", false),
-      product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64|lineage_virtio_arm64only|lineage_cf_phone_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab", doc: "lineage_cf_phone_x86_64: development Cuttlefish for the launcher QA only, with targets=\"droid hosttar\"" },
+      product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64|lineage_Generic_arm64_awai_ab|lineage_cf_phone_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab", doc: "lineage_cf_phone_x86_64: development Cuttlefish for the launcher QA only, with targets=\"droid hosttar\"" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
       targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, buildNumber: { re: /^\d{10}$/, doc: "ro.build.version.incremental" }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
-      targets: { re: new RegExp(`^(target-files-package otatools( diskimage-vda)?|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${FRAMEWORK_DEFAULTS_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS}|${LINEAGE_SETUPWIZARD_TARGETS}|${LAUNCHER3_QUICKSTEP_TARGETS}|${LINEAGE_SETTINGS_PROVIDER_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
+      targets: { re: new RegExp(`^(target-files-package otatools|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${FRAMEWORK_DEFAULTS_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS}|${LINEAGE_SETUPWIZARD_TARGETS}|${LAUNCHER3_QUICKSTEP_TARGETS}|${LINEAGE_SETTINGS_PROVIDER_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
       minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
     },
     impl: {

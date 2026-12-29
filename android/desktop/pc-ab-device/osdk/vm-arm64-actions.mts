@@ -9,7 +9,7 @@ const manifest = (name: string) => readFileSync(new URL(`../../manifest/${name}`
  * prepare-vm-arm64-source (as root): one btrfs image of this task on the external build disk, and an overlay whose
  * lower layer is the shared pinned checkout. The shared checkout is only read. Every project must be at its pinned
  * revision; a project with local changes is reset, and an unmanaged directory hidden, in the overlay alone. The two
- * arm64 projects are fetched at their pins. A second run mounts what is there again and repeats the checks.
+ * kernel projects that the 7735HS kernel is built from (kernel-manifest.xml) are fetched at their pins. A second run mounts what is there again and repeats the checks.
  */
 export const PREPARE_VM_ARM64_SOURCE_BODY = String.raw`
 import pwd
@@ -49,7 +49,8 @@ try:
     if not allow_any and not re.fullmatch(re.escape(gad.pw_dir) + r"/awai-desktop-[0-9a-f]{8}/src", lower):
         raise ValueError("lowerSource is not a shared source tree")
     pins, fetch = projects(a["pinnedManifest"])
-    extra, _ = projects(a["extraManifest"])
+    extra, extraFetch = projects(a["extraManifest"])
+    fetch.update(extraFetch)
     # Repo leaves out the projects of another build host unless they are asked for.
     otherHost = sorted(p.get("path") for p in ET.fromstring(a["pinnedManifest"]).findall("project")
                        if "platform-darwin" in re.split(r"[,\s]+", p.get("groups") or "") and not os.path.isdir(os.path.join(lower, p.get("path") or "")))
@@ -182,7 +183,7 @@ export function vmArm64Actions(prelude: string, host: (doc: string) => Params[st
         kind: "hosted", step: prelude + PREPARE_VM_ARM64_SOURCE_BODY, user: "root", timeoutMs: 3600_000,
         input: (p) => ({
           lowerSource: p.lowerSource, root: p.root, sizeGiB: Number(p.sizeGiB), imageDir: "/mnt/gad-extreme-ro",
-          pinnedManifest: manifest("pinned-manifest.xml"), extraManifest: manifest("vm-arm64.xml"),
+          pinnedManifest: manifest("pinned-manifest.xml"), extraManifest: readFileSync(new URL("../../mainline-generic/ab/kernel-manifest.xml", import.meta.url), "utf8"),
         }),
       },
       replaces: ["mount of a build image and an overlay, git reset in it (typed in a shell on gad)"],
@@ -198,21 +199,6 @@ export function vmArm64Actions(prelude: string, host: (doc: string) => Params[st
         input: (p) => ({ root: p.root, disk: p.disk === "yes" }),
       },
       replaces: ["umount of the overlay and the build image (typed in a shell on gad)"],
-    },
-    "vm-arm64-run": {
-      effect: "state-changing", stage: "vm",
-      params: {
-        command: { re: /^(start|do|status|stop|cut)$/, required: true, doc: "cut ends QEMU at once, as a power cut" },
-        dir: { re: /^\/(Volumes\/[A-Za-z0-9 ._-]+|Users\/[a-z]+\/github)\/[A-Za-z0-9._/-]*awai-4098[A-Za-z0-9._/-]*$/, required: true, doc: "the VM's directory on this Mac" },
-        system: { re: /^\/[A-Za-z0-9 ._/-]+\.img$/, doc: "built system disk image; only read" },
-        memory: { re: /^[2-8]\d{3}$/, default: "4096" }, dataGiB: { re: /^\d{1,3}$/, default: "32" },
-        steps: { re: /^\[[^\n\r]{0,4000}\]$/, default: "[]", doc: "JSON steps of `do` (android/desktop/vm-arm64/vm.py)" },
-      },
-      impl: {
-        kind: "local", script: "android/desktop/vm-arm64/vm.py",
-        argv: (p) => [p.command, p.dir, p.steps, "--memory", p.memory, "--data-gib", p.dataGiB, ...(p.system ? ["--system", p.system] : [])],
-      },
-      replaces: ["qemu-system-aarch64 and QMP commands typed in a terminal"],
     },
   };
 }

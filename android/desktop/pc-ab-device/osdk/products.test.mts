@@ -59,9 +59,5 @@ test("a target without PC hardware has a patch profile of its own, and the arm64
   for (const target of loadProducts().targets.filter((t) => !t.pcHardware)) {
     assert.equal(SOURCE_PATCH_PROFILES[`pc-ab-device-${target.id}`].target, target.id);
   }
-  const { files } = SOURCE_PATCH_PROFILES["vm-arm64"];
-  for (const f of files) assert.ok(existsSync(new URL(f, root)), f);
-  for (const f of ["vm-arm64/product.mk", "updater-direct-boot-storage.patch", "rro/AwaiFrameworkDefaultsOverlay/res/values/config.xml"]) {
-    assert.ok(files.some((x) => x.endsWith(f)), f);
-  }
+  assert.deepEqual(SOURCE_PATCH_PROFILES["vm-arm64"].files, [SOURCE_PATCH_PROFILES["vm-arm64"].script]);
 });

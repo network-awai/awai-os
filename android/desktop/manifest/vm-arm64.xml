@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- AWAI-4098: the two projects lineage_virtio_arm64only needs besides pinned-manifest.xml, which stays unchanged.
-     Copy to .repo/local_manifests/ of a checkout synced from pinned-manifest.xml. -->
-<manifest>
-  <project name="LineageOS/android_device_virt_virtio_arm64" path="device/virt/virtio_arm64"
-           remote="github" revision="e333e1459d5430dcf5d364adce60edfaa00f6823" />
-  <project name="LineageOS/android_device_virt_virtio_arm64only" path="device/virt/virtio_arm64only"
-           remote="github" revision="344b4b79d91f9a22aeb3bd03bfdcd6eb1c96f86f" />
-</manifest>

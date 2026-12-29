@@ -5,7 +5,9 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { BUILD_ACTIONS, SOURCE_BUILD_OVERLAY_STEP } from "./build-ops.mts";
+import { BUILD_ACTIONS, STAGE_BUILD_CANDIDATE_STEP } from "./build-ops.mts";
+import { computeInputsDigest, computeTotals } from "./shipping-agent-ops-decisions.mts";
+import { AWAI_4098_PRODUCT_DECISION } from "./vm-arm64-product-decision.mts";
 
 const spec = BUILD_ACTIONS["prepare-vm-arm64-source"];
 const git = (dir: string, ...args: string[]) =>
@@ -16,7 +18,7 @@ function repo(dir: string, text: string): string {
   return git(dir, "rev-parse", "HEAD");
 }
 
-test("prepare-vm-arm64-source resets changed projects in its own tree, hides unmanaged ones and adds the arm64 pins", (t) => {
+test("prepare-vm-arm64-source resets changed projects in its own tree, hides unmanaged ones and adds the kernel pins", (t) => {
   assert.ok(spec.impl.kind === "hosted");
   const base = realpathSync(mkdtempSync(path.join(tmpdir(), "vm-arm64-")));
   t.after(() => rmSync(base, { recursive: true, force: true }));
@@ -60,29 +62,29 @@ test("prepare-vm-arm64-source resets changed projects in its own tree, hides unm
   assert.match(wrong.error, /not at their pinned revision/);
 });
 
-test("source-build-overlay makes the arm64 system disk with the build number, and only for the arm64 product", (t) => {
-  const base = realpathSync(mkdtempSync(path.join(tmpdir(), "vm-arm64-build-")));
-  t.after(() => rmSync(base, { recursive: true, force: true }));
-  const src = path.join(base, "src");
-  mkdirSync(path.join(src, "build/soong"), { recursive: true });
-  writeFileSync(path.join(src, "build/soong/soong_ui.bash"), `#!/usr/bin/env python3
-import os, sys
-assert sys.argv[-1] == "diskimage-vda" and os.environ["BUILD_NUMBER"] == "1796450001", sys.argv
-p = os.path.join(os.environ["OUT_DIR"], "target/product/virtio_arm64only"); d = os.path.join(p, "obj/PACKAGING/target_files_intermediates"); os.makedirs(d)
-open(os.path.join(d, os.environ["TARGET_PRODUCT"] + "-target_files.zip"), "w").write("tf")
-open(os.path.join(p, "disk-vda.img"), "w").write("disk")
-`, { mode: 0o755 });
-  const input = { testMode: true, lowerSource: src, lowerLayers: [], hide: [], binds: [], product: "lineage_virtio_arm64only", variant: "user", jobs: 4, outDirName: "out",
-    targets: "target-files-package otatools diskimage-vda", buildNumber: "1796450001", minFreeGiB: 0, stopBelowGiB: 0 };
-  const run = (name: string, over: object) => {
-    const work = path.join(base, name); mkdirSync(work);
-    writeFileSync(path.join(work, "in.json"), JSON.stringify({ ...input, workdir: work, layerRoot: path.join(work, "layer"), ...over }));
-    const p = spawnSync("python3", ["-I", "-", path.join(work, "in.json"), path.join(work, "out.json")], { input: SOURCE_BUILD_OVERLAY_STEP, encoding: "utf8" });
-    assert.equal(p.status, 0, p.stderr);
-    return JSON.parse(readFileSync(path.join(work, "out.json"), "utf8"));
+test("the arm64 A/B product is allowlisted, takes only its own feed, and carries no PC option", () => {
+  const build = BUILD_ACTIONS["source-build-overlay"].params;
+  assert.match("lineage_Generic_arm64_awai_ab", build.product.re);
+  assert.doesNotMatch("lineage_virtio_arm64only", build.product.re);
+  const stage = (over: object) => {
+    const base = realpathSync(mkdtempSync(path.join(tmpdir(), "vm-arm64-stage-")));
+    writeFileSync(path.join(base, "in.json"), JSON.stringify({ testMode: true, workdir: base, source: base, config: `${base}/c.mk`, mode: "stage", treeB64: "", ...over }));
+    spawnSync("python3", ["-I", "-", path.join(base, "in.json"), path.join(base, "out.json")], { input: STAGE_BUILD_CANDIDATE_STEP.replace("unpack_tree(repo)", "None"), encoding: "utf8" });
+    const out = JSON.parse(readFileSync(path.join(base, "out.json"), "utf8"));
+    rmSync(base, { recursive: true, force: true });
+    return out;
   };
-  const out = run("ok", {});
-  assert.equal(out.ok, true, JSON.stringify(out));
-  assert.deepEqual(out.diskImages, { "out/target/product/virtio_arm64only/disk-vda.img": { sha256: createHash("sha256").update("disk").digest("hex"), bytes: 4 } });
-  assert.match(run("pc", { product: "lineage_Generic_x86_64_awai_ab" }).error, /diskimage-vda is for lineage_virtio_arm64only/);
+  const pilot = "https://ota.awai.network/v1/pc/pilot/{device}/builds.json", vm = "https://ota.awai.network/v1/vm-arm64/{device}/builds.json";
+  assert.match(stage({ arch: "arm64", updaterFeed: pilot }).error, /vm-arm64 feed/);
+  assert.match(stage({ updaterFeed: vm }).error, /only the pilot feed/);
+  assert.equal(stage({ arch: "arm64", updaterFeed: vm }).error, undefined);
+});
+
+test("the arm64 product decision recomputes to its recorded totals, digest and single winner", () => {
+  const d = AWAI_4098_PRODUCT_DECISION, totals = computeTotals(d.input);
+  assert.equal(computeInputsDigest(d.input), d.expectedInputsDigest);
+  assert.deepEqual(totals, d.expectedTotals);
+  const [first, second] = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+  assert.equal(first[0], d.expectedWinner);
+  assert.ok(first[1] > second[1]);
 });
