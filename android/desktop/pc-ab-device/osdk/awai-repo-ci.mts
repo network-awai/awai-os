@@ -111,6 +111,8 @@ export const REPO_CI_TIERS: readonly RepoCiTier[] = ["pr", "main"];
 export interface RepoCiJob {
   id: string;
   tier?: RepoCiTier;
+  /** Image for this job (AWAI-4839: a spec mixes node and Rust jobs). Missing: the spec image. */
+  image?: string;
   workdir?: string;
   install?: string[];
   steps: RepoCiStep[];
@@ -152,6 +154,7 @@ export function validateRepoCiSpec(raw: unknown): { ok: true; spec: RepoCiSpec }
     jobIds.add(j?.id);
     if (!safePath(j?.workdir)) errors.push(`job ${j?.id}: unsafe workdir`);
     if (j?.tier !== undefined && !REPO_CI_TIERS.includes(j.tier)) errors.push(`job ${j?.id}: tier must be one of ${REPO_CI_TIERS.join(", ")}`);
+    if (j?.image !== undefined && !ALLOWED_IMAGE_RE.test(j.image)) errors.push(`job ${j?.id}: image must be an allowlisted awai-ci-{node24,clj24,native,android,rust}:YYYYMMDD image`);
     if (j?.install !== undefined && (!Array.isArray(j.install) || j.install.some((c) => typeof c !== "string" || !c.trim()))) {
       errors.push(`job ${j?.id}: install must be non-empty strings`);
     }
@@ -236,6 +239,11 @@ export function publicStageFetch(slug: string, sha: string, workDir: string, tim
 
 export function repoCiStoreDir(workDir: string): string {
   return `${workDir}.store`;
+}
+
+/** Image one job runs: its own when it names a reviewed one (AWAI-4839), else the spec image. */
+export function jobImage(spec: Pick<RepoCiSpec, "image">, job: Pick<RepoCiJob, "image">): string {
+  return job.image ?? spec.image;
 }
 
 /** docker run argv for one phase; install phases get reviewed egress, steps get --network none. */
@@ -750,12 +758,12 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
   // what no turn can change is refused at once, without a ticket
   if (base.gates.some((g) => !g.passed && !/^g[345]-/.test(g.id))) return refusal([]);
 
-  const imageOk = gad(`docker image inspect ${q(spec.image)} >/dev/null 2>&1`, undefined, 30_000).status === 0;
-  if (!imageOk) return { ok: false, phase: "VALIDATE_AND_EXECUTE", code: "IMAGE_NOT_PROVISIONED", image: spec.image };
-
   const isPublic = (sh("gh", ["api", `repos/${target.ref.slug}`, "-q", ".private"], { timeoutMs: 30_000 }).stdout.toString("utf8").trim()) === "false";
   const results: Array<Record<string, unknown>> = [];
   for (const job of jobs) {
+    const image = jobImage(spec, job);
+    const imageOk = gad(`docker image inspect ${q(image)} >/dev/null 2>&1`, undefined, 30_000).status === 0;
+    if (!imageOk) return { ok: false, phase: "VALIDATE_AND_EXECUTE", code: "IMAGE_NOT_PROVISIONED", image };
     // room for the longest name of a phase, so a container's name always starts with its run's
     const runId = `rci-${target.sha.slice(0, 12)}-${job.id.slice(0, 24)}-${Date.now().toString(36)}`;
     // The commit is brought to gad while the run waits, so its slot is not spent on that.
@@ -827,8 +835,8 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
         }
         if (up.status !== 0) throw new Error(`stage to gad failed: ${String(up.stderr ?? "").trim().slice(-400)}`);
       }
-      if (isAndroidImage(spec.image)) {
-        const key = gad(debugKeyCommand(spec.image), undefined, 120_000);
+      if (isAndroidImage(image)) {
+        const key = gad(debugKeyCommand(image), undefined, 120_000);
         if (key.status !== 0) throw new Error(`no debug key on gad: ${key.stderr.trim().slice(-200)}`);
       }
       const phases: Array<{ id: string; phase: "install" | "step"; run: string; workdir: string; network: "none" | "bridge"; env?: Record<string, string>; timeoutSec: number; parallel?: boolean }> = [
@@ -838,7 +846,7 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
       const commandOf = (p: (typeof phases)[number], memoryMiB: number | undefined) => {
         // the number keeps names apart that are the same after the cut
         const name = `${runId}-${phases.indexOf(p)}-${p.id}`.slice(0, 63);
-        const argv = buildRepoCiDockerArgs({ name, workDir, image: spec.image, workdir: p.workdir, network: p.network, env: p.env, command: useTrap(p.id) + p.run, slot: lease.slot, oldLabel: lease.oldLabel, memoryMiB });
+        const argv = buildRepoCiDockerArgs({ name, workDir, image, workdir: p.workdir, network: p.network, env: p.env, command: useTrap(p.id) + p.run, slot: lease.slot, oldLabel: lease.oldLabel, memoryMiB });
         return phaseCommand(argv, name, `${workDir}/.awai-ci/${p.id}.log`, p.timeoutSec);
       };
       for (const group of phaseGroups(phases)) {
