@@ -1776,7 +1776,7 @@ json.dump({"ok": ok, "error": error, **info}, open(result, "w"))
 
 // ----------------------------------------------------------------------------- 12. apply-source-patches (AWAI-4378)
 
-export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: readonly string[] }> = {
+export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: readonly string[]; target?: string }> = {
   "cf-dev-product": {
     script: "android/desktop/mainline-generic/apply-cf-dev-product.py",
     files: [
@@ -1901,14 +1901,16 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
       "android/desktop/pc-ab-device/patches/build-no-trade-in-mode-trigger.patch",
     ],
   },
+  // A target of products.json without PC hardware gets a profile of its own: the same files and target: "<id>".
   "pc-ab-device": {
     script: "android/desktop/pc-ab-device/apply.py",
     files: [
-      "android/desktop/pc-ab-device/apply.py",
+      "android/desktop/pc-ab-device/apply.py", "android/desktop/products.json",
       "android/desktop/pc-ab-device/patches/virtio-userdata.patch",
       "android/desktop/pc-ab-device/patches/virtio-userdata-block-checkpoint.patch",
       "android/desktop/pc-ab-device/patches/virtio-userdata-ext4-checkpoint.patch",
       "android/desktop/pc-ab-device/patches/virtio-userdata-ext4-checkpoint-wait.patch",
+      "android/desktop/pc-ab-device/patches/virtio-common-awai-partition-labels.patch",
       "android/desktop/pc-ab-device/patches/virtio-common-awai-pc.patch",
       "android/desktop/pc-ab-device/patches/virtio-common-rtw89-8851be.patch",
       "android/desktop/pc-ab-device/patches/virtio-common-aw-mesa-sphal.patch",
@@ -1974,7 +1976,7 @@ try:
     cmd = [sys.executable, "-I", script_path]
     if check_only:
         cmd.append("--check")
-    cmd.append(src_root)
+    cmd += [*(["--target", data["target"]] if data.get("target") else []), src_root]
     proc = subprocess.run(cmd, capture_output=True, text=True)
     info = {
         "profile": profile,
@@ -2450,12 +2452,7 @@ export function executeBuilder(
       const checkOnly = h.need(params.checkOnly ?? "no", /^(yes|no)$/, "param checkOnly (yes or no)") === "yes";
       const { files, filesSha256 } = load(spec.files, rev);
       const res = h.runHosted(operationId, APPLY_SOURCE_PATCHES_STEP, "gad", {
-        profile,
-        scriptRel: spec.script,
-        srcRoot,
-        checkOnly,
-        files,
-        filesSha256,
+        profile, scriptRel: spec.script, srcRoot, checkOnly, ...(spec.target ? { target: spec.target } : {}), files, filesSha256,
       }, 600_000);
       return {
         ok: Boolean(res.ok),
