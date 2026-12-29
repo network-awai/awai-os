@@ -1620,7 +1620,7 @@ export type Gate = { admit: (target: string, verify: string, onFailure: string, 
   receipt: (admissionId: string, outcome: "verified" | "failed", readback: string, leaseId?: string) => string | undefined };
 
 export function gateCli(gatePath: string): Gate {
-  const node = (args: string[]) => execFileSync(process.execPath, [gatePath, ...args], { encoding: "utf8", cwd: path.dirname(gatePath), timeout: 120_000 });
+  const node = (args: string[]) => execFileSync(process.execPath, [gatePath, ...args], { encoding: "utf8", cwd: path.dirname(gatePath), timeout: 600_000 });
   return {
     admit(target, verify, onFailure, authority) {
       let out: string;

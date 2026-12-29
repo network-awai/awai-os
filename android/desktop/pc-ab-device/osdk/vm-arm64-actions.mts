@@ -199,5 +199,20 @@ export function vmArm64Actions(prelude: string, host: (doc: string) => Params[st
       },
       replaces: ["umount of the overlay and the build image (typed in a shell on gad)"],
     },
+    "vm-arm64-run": {
+      effect: "state-changing", stage: "vm",
+      params: {
+        command: { re: /^(start|do|status|stop|cut)$/, required: true, doc: "cut ends QEMU at once, as a power cut" },
+        dir: { re: /^\/(Volumes\/[A-Za-z0-9 ._-]+|Users\/[a-z]+\/github)\/[A-Za-z0-9._/-]*awai-4098[A-Za-z0-9._/-]*$/, required: true, doc: "the VM's directory on this Mac" },
+        system: { re: /^\/[A-Za-z0-9 ._/-]+\.img$/, doc: "built system disk image; only read" },
+        memory: { re: /^[2-8]\d{3}$/, default: "4096" }, dataGiB: { re: /^\d{1,3}$/, default: "32" },
+        steps: { re: /^\[[^\n\r]{0,4000}\]$/, default: "[]", doc: "JSON steps of `do` (android/desktop/vm-arm64/vm.py)" },
+      },
+      impl: {
+        kind: "local", script: "android/desktop/vm-arm64/vm.py",
+        argv: (p) => [p.command, p.dir, p.steps, "--memory", p.memory, "--data-gib", p.dataGiB, ...(p.system ? ["--system", p.system] : [])],
+      },
+      replaces: ["qemu-system-aarch64 and QMP commands typed in a terminal"],
+    },
   };
 }

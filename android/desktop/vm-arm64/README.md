@@ -17,7 +17,7 @@ Each step is an OSDK Action: validate, then execute.
 
 1. `build-ops` `prepare-vm-arm64-source`: a private overlay on gad over the shared pinned checkout. It checks every
    project against `pinned-manifest.xml`, starts from unpatched projects and adds the two in `vm-arm64.xml`.
-2. `fleet-ops` `apply-source-patches` with the profiles `graphics-mapper-labels`, `swcodec-seccomp`, `wifi-sta-overlay`,
+2. `fleet-ops` `apply-source-patches` with one ordered `profile` list: `graphics-mapper-labels`, `swcodec-seccomp`, `wifi-sta-overlay`,
    `pc-ab-device-vm-arm64`, `taskbar-default`, `itonami-launcher`, `setupwizard-welcome`, `agent-access`,
    `shipping-debug-lockdown`, `bootanimation` and `target-files`.
 3. `build-ops` `stage-standard-apps-vm-arm64` with a lock of arm64 APKs.
@@ -33,5 +33,12 @@ Each step is an OSDK Action: validate, then execute.
 - AVB metadata and `vbmeta` slots, signed with the public AOSP test key until target-files are signed again.
 - The device checks of the taskbar, the setup navigation page and the automatic Updater name this device.
 - The Updater accepts a release manifest for the target `vm-arm64` only, so it refuses a PC update.
+
+## Run it on a Mac
+
+`build-ops` `vm-arm64-run` runs [`vm.py`](vm.py): `start`, `do` (taps, keys, screenshots), `status`, `stop` and `cut`. QEMU
+runs headless with HVF and UEFI, and only the Mac itself can reach the VM.
+
+## Limits
 
 GRUB does not verify AVB, and the VM reports `orange`. The metadata is not a verified boot.
