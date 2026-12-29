@@ -52,7 +52,7 @@ import {
 } from "./awai-pr-ci.mts";
 import { JOB_MEMORY_MIB, MIN_JOB_MEMORY_MIB, QUEUE_DIR, type CiRequest, type QueueGate, type Reserve } from "./awai-repo-ci-gad.mts";
 import { compareArgs, notNeededText, parseChanged, pathsErrors, splitByPaths } from "./awai-repo-ci-paths.mts";
-import { ALLOWED_IMAGE_RE, DEBUG_KEYSTORE, IMAGE_BUILD_CONTEXTS, isAndroidImage, jobImage, runImages } from "./awai-repo-ci-images.mts";
+import { ALLOWED_IMAGE_RE, DEBUG_KEYSTORE, IMAGE_BUILD_CONTEXTS, debugKeyCommand, isAndroidImage, jobImage, runImages } from "./awai-repo-ci-images.mts";
 import { newerHead, parseUse, settledReceipt, useCommand, useTrap, type StepUse } from "./awai-repo-ci-settled.mts";
 import { fetchOnGad, gadSource, placesOf, sendCommit, unpackCommand } from "./awai-repo-ci-source.mts";
 import { evaluateCiExecutionPlane } from "./pipeline-functions.mts";
