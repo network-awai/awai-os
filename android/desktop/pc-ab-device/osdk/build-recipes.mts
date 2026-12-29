@@ -13,7 +13,8 @@
 
 import {fileURLToPath} from "node:url";
 const apkInspector="android/agent-home/design/session-apk.mts";
-const modelInputs=["apps/murakumo/scripts/verify-native-pins.py","apps/murakumo/native-pins.json"];
+const modelInputs=["apps/murakumo/scripts/verify-native-pins.py","apps/murakumo/native-pins.json",
+  "apps/murakumo/released-pins/69cde32b417f2867387094dd8c7392f92519b12754de493e1236a724c31018b5.json"];
 const inspectorSources=["android/agent-home/design/session-publishers.mts","android/agent-home/design/session-versions.mts",...modelInputs];
 const abi={re:/^(x86_64|arm64-v8a)$/,required:true};
 
@@ -150,6 +151,15 @@ export const RECIPES: Record<string, Recipe> = {
       { argv: ["git", "-C", "{source}/device/mainline/generic", "apply", "android/desktop/mainline-standard-apps/mainline-userdebug-standard-apps.patch"] },
     ],
     replaces: ["git apply + stage-standard-apps.py + git apply (mainline-standard-apps README)"],
+  },
+  // The arm64 VM (AWAI-4098): the same app lock format and checks, with APKs for arm64-v8a. Then fleet-ops apply-source-patches, profile vm-arm64.
+  "stage-standard-apps-vm-arm64": {
+    kind: "action", stage: "source", params: { source: abs("Lineage checkout with apply.py --target vm-arm64 applied"), buildTools: abs("Android build-tools"), lock: abs("APK lock") },
+    steps: [
+      { argv: ["node", apkInspector, "stage", "{buildTools}", "arm64-v8a", "{lock}"], inputs: inspectorSources },
+      { argv: ["python3", "android/desktop/mainline-standard-apps/stage-standard-apps.py", "--source-root", "{source}", "--build-tools", "{buildTools}", "--lock", "{lock}", "--target", "vm-arm64"], guarded: true },
+    ],
+    replaces: ["stage-standard-apps.py --target vm-arm64 (run by hand)"],
   },
   "avd-build": {
     kind: "action", stage: "image", params: { source: abs("LineageOS checkout"), out: abs("new build output") },

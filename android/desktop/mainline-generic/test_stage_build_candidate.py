@@ -18,7 +18,7 @@ def load():
     return module
 
 
-def staged(protected_boot):
+def staged(protected_boot, arch="x86_64", **options):
     """Return (pinned projects, {staged path: content}, applied patches) without an Android checkout."""
     tool = load()
     projects, patches = set(), []
@@ -26,6 +26,9 @@ def staged(protected_boot):
         source = Path(directory).resolve() / "source"
         config = Path(directory).resolve() / "candidate.mk"
         config.write_text("")
+        for path in ("device/mainline/generic/awai-bootanimation/product.mk", "packages/apps/AwaiAgentAccess/Android.bp"):
+            (source / path).parent.mkdir(parents=True)
+            (source / path).write_text("")
         pins = {"device/mainline/generic": tool.GENERIC, "vendor/mainline": tool.VENDOR,
                 "external/zstd": tool.ZSTD, "system/sepolicy": tool.SEPOLICY, "system/core": tool.SYSTEM_CORE}
 
@@ -43,7 +46,7 @@ def staged(protected_boot):
 
         tool.git, tool.patched_sources = git, patched_sources
         files = {str(path.relative_to(source)): content for path, _, content
-                 in tool.changes(source, config, "stage", False, protected_boot=protected_boot)}
+                 in tool.changes(source, config, "stage", False, protected_boot=protected_boot, arch=arch, **options)}
     return projects, files, patches
 
 
@@ -80,6 +83,29 @@ class StageBuildCandidateTest(unittest.TestCase):
             self.assertIn(f"device/mainline/generic/awai-ab/{name}", files)
 
 
+
+    def test_arm64_is_the_same_layer_without_pc_parts(self):
+        # AWAI-4098: the VM on a Mac is the 7735HS product for another architecture.
+        generic = "device/mainline/generic/"
+        _, pc, pc_patches = staged(True)
+        projects, vm, patches = staged(True, arch="arm64")
+        self.assertEqual(patches, pc_patches)
+        own = {f"{generic}Generic_{{}}/BoardConfig.mk", f"{generic}Generic_{{}}/lineage_Generic_{{}}_awai_ab.mk", f"{generic}AndroidProducts.mk"}
+        for arch, files in (("x86_64", pc), ("arm64", vm)):
+            shared = {path: body for path, body in files.items() if path not in {name.replace("{}", arch) for name in own}}
+            self.assertEqual(shared, {path: body for path, body in pc.items() if path in shared})
+        self.assertEqual(len(pc), len(vm))
+        product = vm[f"{generic}Generic_arm64/lineage_Generic_arm64_awai_ab.mk"].decode()
+        added = f"PRODUCT_PACKAGES += AwaiAgentAccess\n$(call inherit-product, {generic}awai-bootanimation/product.mk)\n"
+        self.assertEqual(product.replace(added, "").replace("arm64", "x86_64"),
+                         pc[f"{generic}Generic_x86_64/lineage_Generic_x86_64_awai_ab.mk"].decode())
+        own_text = b"".join(vm[name.replace("{}", "arm64")] for name in own).decode()
+        self.assertNotRegex(own_text, r"(?i)amdgpu|radeon|rtw89|rtl_nic|firmware\.mk|x86")
+
+    def test_arm64_refuses_pc_firmware_and_gpu_labels(self):
+        for options in ({"pc_firmware": Path("/x")}, {"gpu_labels": b""}):
+            with self.assertRaisesRegex(ValueError, "x86_64 PC only"):
+                staged(True, arch="arm64", **options)
 
     def test_both_candidates_ship_the_userdata_grow_step(self):
         # AWAI-4332: the 7735HS releases are this product, not virtio_x86_64.

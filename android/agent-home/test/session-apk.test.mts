@@ -100,7 +100,7 @@ test("the launcher's MAIN, HOME and DEFAULT must be on the same activity filter"
   assert.deepEqual(componentIssues("home",doc,dex.replace("SessionBridge","Other")),["dex:network.awai.home.SessionBridge"]);
 });
 
-import {mkdtempSync,writeFileSync,rmSync} from "node:fs";
+import {mkdtempSync,readdirSync,writeFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {execFileSync} from "node:child_process";
@@ -120,6 +120,9 @@ test("a declared ABI with only a wrapper cannot provide local inference",()=>{
       execFileSync("python3",["-m","zipfile","-c",abi+".apk",wrapper],{cwd:dir});
       assert.deepEqual(modelEngineIssues(join(dir,abi+".apk")),["model-engine-mismatch"]);
     }
+    // Pins of a released APK are chosen by its SHA-256 alone, so no other APK can pass with them.
+    const released=new URL("../../../apps/murakumo/released-pins/",import.meta.url);
+    for(const name of readdirSync(released).filter(n=>n.endsWith(".json"))) assert.match(name,/^[a-f0-9]{64}\.json$/);
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
 test("a launcher-only lock is scoped, never proof of inference. Old or incomplete Itonami cannot opt out",async()=>{

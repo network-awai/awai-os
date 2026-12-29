@@ -64,7 +64,7 @@ import { fileURLToPath } from "node:url";
 import { applyActionChecked, describeRoute, osdkRoute, summarizeOutcome } from "./osdk-client.mts";
 import { attachOsdkBundle, withOsdk } from "./polyglot/host-bundle.mts";
 import { renderFleetAutorun } from "./fleet-factory-rc.mts";
-import { VM_NETWORK } from "./vm-network-step.mts";
+import { gateFailure } from "./gate-error.mts"; import { VM_NETWORK } from "./vm-network-step.mts";
 import {
   AB_PACKAGING_CHECK_STEP, APPLY_SOURCE_PATCHES_STEP, BUILD_DERIVED_IMAGES_STEP, BUILD_MISC_RECOVERY_STEP,
   BUILD_UEFI_KEYS_UKI_STEP, BUILDER_HOST_PROGRAMS, BUILDER_OPERATION_KINDS, COLLECT_OTA_READBACK_STEP,
@@ -1620,7 +1620,7 @@ export type Gate = { admit: (target: string, verify: string, onFailure: string, 
   receipt: (admissionId: string, outcome: "verified" | "failed", readback: string, leaseId?: string) => string | undefined };
 
 export function gateCli(gatePath: string): Gate {
-  const node = (args: string[]) => execFileSync(process.execPath, [gatePath, ...args], { encoding: "utf8", cwd: path.dirname(gatePath), timeout: 120_000 });
+  const node = (args: string[]) => execFileSync(process.execPath, [gatePath, ...args], { encoding: "utf8", cwd: path.dirname(gatePath), timeout: 600_000 });
   return {
     admit(target, verify, onFailure, authority) {
       let out: string;
@@ -1629,7 +1629,7 @@ export function gateCli(gatePath: string): Gate {
         out = node(["admit", "--actor", "fleet-ops", "--actor-type", "worker", "--authority", authority, "--op", "process-spawn", "--target", target,
           "--verify", verify, "--on-failure", onFailure, "--record", "--lease"]);
       } catch (error) {
-        throw new FleetError("GATE_REFUSED", String((error as { stdout?: string }).stdout ?? (error as Error).message).split("\n")[0]);
+        throw new FleetError(...gateFailure(error));
       }
       const admissionId = /admissionId=(\S+)/.exec(out)?.[1];
       if (!admissionId || !/^\[ALLOW\]/m.test(out)) throw new FleetError("GATE_REFUSED", out.split("\n")[0]);

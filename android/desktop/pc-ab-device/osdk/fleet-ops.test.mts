@@ -1416,7 +1416,7 @@ esac`,
   assert.equal(rbBadSha.ok, false);
 });
 
-test("AWAI-4378 apply-source-patches: plan, validation, all 15 profiles, and direct Python execution", async () => {
+test("AWAI-4378 apply-source-patches: plan, validation, all 17 profiles, and direct Python execution", async () => {
   const w = writer();
   const WS = "/home/gad/github/workspaces/claude/awai-4378";
   const seen: Array<{ step: string; user: string; input: Record<string, unknown> }> = [];
@@ -1432,8 +1432,8 @@ test("AWAI-4378 apply-source-patches: plan, validation, all 15 profiles, and dir
     return answer;
   };
 
-  // All 15 source patch profiles exist and pack real files with valid SHA-256 digests
-  assert.equal(Object.keys(SOURCE_PATCH_PROFILES).length, 15);
+  // All 17 source patch profiles exist and pack real files with valid SHA-256 digests
+  assert.equal(Object.keys(SOURCE_PATCH_PROFILES).length, 17);
   for (const profile of Object.keys(SOURCE_PATCH_PROFILES)) {
     const r = await exec(
       ["--kind", "apply-source-patches", "--param", `profile=${profile}`, "--param", `srcRoot=${WS}/src`, "--param", "checkOnly=yes"],
@@ -1460,15 +1460,13 @@ test("AWAI-4378 apply-source-patches: plan, validation, all 15 profiles, and dir
   const appRootRel = "android/desktop/pc-ab-device/agent-access/";
   assert.deepEqual(packaged.filter((file) => file.startsWith(appRootRel)), appFiles);
 
-  // Invalid profile and path traversal refused before touching host
-  assert.equal(
-    (await exec(["--kind", "apply-source-patches", "--param", "profile=nope", "--param", `srcRoot=${WS}/src`], () => assert.fail("must not run"))).state,
-    "failed",
-  );
-  assert.equal(
-    (await exec(["--kind", "apply-source-patches", "--param", "profile=target-files", "--param", "srcRoot=/etc/passwd"], () => assert.fail("must not run"))).state,
-    "failed",
-  );
+  // An ordered list is one operation: the first failure stops the rest. An unknown name or a bad path never reaches the host.
+  const list = (profile: string, runner: HostRunner, src = `${WS}/src`) => exec(["--kind", "apply-source-patches", "--param", `profile=${profile}`, "--param", `srcRoot=${src}`], runner);
+  const before = seen.length, never = () => assert.fail("must not run");
+  assert.equal((await list("swcodec-seccomp,target-files", hosted({ ok: true }))).state, "done");
+  assert.match((await list("swcodec-seccomp,target-files", hosted({ ok: false, error: "x" }))).summary, /swcodec-seccomp failed: x/);
+  assert.deepEqual(seen.slice(before).map((entry) => entry.input.profile), ["swcodec-seccomp", "target-files", "swcodec-seccomp"]);
+  for (const bad of [await list("nope", never), await list("swcodec-seccomp,nope", never), await list("target-files", never, "/etc/passwd")]) assert.equal(bad.state, "failed");
 
   // Direct execution of APPLY_SOURCE_PATCHES_STEP against a real temporary git repo (target-files profile)
   const root = mkdtempSync(path.join(tmpdir(), "apply-step-test-"));

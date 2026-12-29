@@ -36,7 +36,7 @@ import {
 } from "./fleet-ops.mts";
 import { RECIPES, SAFE_ARG, TEST_SUITES, expandStep, guardedStep, recipeFiles, type Step } from "./build-recipes.mts";
 import { guardBinding, guardEnv } from "./run-guard.mts";
-import { BUILD_RECORD_BODY } from "./build-record-step.mts";
+import { BUILD_RECORD_BODY } from "./build-record-step.mts"; import { vmArm64Actions } from "./vm-arm64-actions.mts";
 import { makeCuttlefishRc149QaStep, makeCuttlefishStoreYoteiQaStep } from "./cuttlefish-rc149-qa.mts";
 import { pilot143 } from "../../../agent-home/design/session-versions.mts";
 
@@ -343,7 +343,7 @@ try:
     bind_src = [host_path(b["source"], "bind source") for b in binds]
     tools = host_path(a["hostTools"], "hostTools") if a.get("hostTools") else None
     product, variant, jobs = a["product"], a["variant"], int(a["jobs"])
-    if product not in ("lineage_Generic_x86_64_awai_ab", "lineage_Generic_x86_64", "lineage_virtio_x86_64", CF_PRODUCT):
+    if product not in ("lineage_Generic_x86_64_awai_ab", "lineage_Generic_x86_64", "lineage_virtio_x86_64", "lineage_Generic_arm64_awai_ab", CF_PRODUCT):
         raise ValueError("product not allowlisted")
     if variant not in ("user", "userdebug") or not 1 <= jobs <= 64 or not re.fullmatch(r"out[a-z0-9_]{0,30}", a["outDirName"]):
         raise ValueError("variant, jobs or outDirName out of range")
@@ -408,8 +408,7 @@ try:
     env = dict(PATH="/usr/bin:/bin", HOME=home, TMPDIR=tmp, USER="gad", TARGET_PRODUCT=product, TARGET_BUILD_VARIANT=variant, OUT_DIR=a["outDirName"],
                GOMAXPROCS="8", GOMEMLIMIT="24GiB", PYTHONDONTWRITEBYTECODE="1",
                GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0="*")
-    if a.get("targetRelease"):
-        env["TARGET_RELEASE"] = a["targetRelease"]
+    env.update({name: a[key] for key, name in (("targetRelease", "TARGET_RELEASE"), ("buildNumber", "BUILD_NUMBER")) if a.get(key)})
     # Reusing an earlier out/ needs the same executor and compiler wrapper it was built with, or every action reruns.
     if a.get("soongNinja"):
         env["SOONG_NINJA"] = "ninja"
@@ -3876,9 +3875,10 @@ try:
     if a["mode"] == "stage" and a.get("otaLayout") and not a.get("updaterFeed"):
         raise ValueError("otaLayout stage requires updaterFeed")
     if a.get("updaterFeed"):
-        if not a["updaterFeed"].startswith("https://ota.awai.network/v1/pc/pilot/"):
-            raise ValueError("only the pilot feed")
+        if not a["updaterFeed"].startswith("https://ota.awai.network/v1/" + ("vm-arm64/" if a.get("arch") == "arm64" else "pc/pilot/")):
+            raise ValueError("only the pilot feed, or for arm64 the vm-arm64 feed")
         argv += ["--updater-feed", a["updaterFeed"]]
+    argv += ["--arch", a.get("arch") or "x86_64"]
     if a.get("pcFirmware"):
         argv += ["--pc-firmware", host_path(a["pcFirmware"], "pcFirmware")]
     if a.get("gpuPciPath"):
@@ -3988,7 +3988,7 @@ export const FLEET_BUILD_ACTIONS: Record<string, BuildActionSpec> = {
 };
 
 export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
-  ...FLEET_BUILD_ACTIONS,
+  ...FLEET_BUILD_ACTIONS, ...vmArm64Actions(PRELUDE_PY, host),
   "stage-build-candidate": {
     effect: "state-changing", stage: "source",
     params: {
@@ -3996,15 +3996,15 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       source: host("private pinned Repo checkout on the build host"), config: host("candidate board inputs file"),
       mode: { re: /^(stage|check|unstage)$/, required: true },
       otaLayout: flag("A/B OTA layout"), standardApps: flag("standard apps"), updateInstaller: flag("update installer"),
-      protectedBoot: flag("protected boot"),
-      updaterFeed: { re: /^https:\/\/ota\.awai\.network\/v1\/pc\/pilot\/(?:[A-Za-z0-9._/-]|\{(?:device|type|incr)\})+$/, doc: "pilot feed only ({device}, {type}, {incr} placeholders allowed)" },
+      protectedBoot: flag("protected boot"), arch: { re: /^(x86_64|arm64)$/, default: "x86_64", doc: "arm64: the VM of AWAI-4098, without PC firmware and labels" },
+      updaterFeed: { re: /^https:\/\/ota\.awai\.network\/v1\/(?:pc\/pilot|vm-arm64)\/(?:[A-Za-z0-9._/-]|\{(?:device|type|incr)\})+$/, doc: "pilot feed, or with arch=arm64 the vm-arm64 feed ({device}, {type}, {incr} placeholders allowed)" },
       pcFirmware: host("Linux firmware source", false), gpuPciPath: { re: /^\/devices\/pci[0-9a-f:./]+$/ },
     },
     impl: {
       kind: "hosted", step: STAGE_BUILD_CANDIDATE_STEP, user: "gad", timeoutMs: 3600_000, tree: MAINLINE_TREE,
       input: (p) => ({
         source: p.source, config: p.config, mode: p.mode, otaLayout: truthy(p.otaLayout), standardApps: truthy(p.standardApps),
-        updateInstaller: truthy(p.updateInstaller), protectedBoot: truthy(p.protectedBoot), updaterFeed: p.updaterFeed, pcFirmware: p.pcFirmware, gpuPciPath: p.gpuPciPath,
+        updateInstaller: truthy(p.updateInstaller), protectedBoot: truthy(p.protectedBoot), arch: p.arch, updaterFeed: p.updaterFeed, pcFirmware: p.pcFirmware, gpuPciPath: p.gpuPciPath,
       }),
     },
     replaces: ["android/desktop/mainline-generic/ab/stage-build-candidate.py (run by hand)"],
@@ -4034,9 +4034,9 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       hostTools: host("unpacked host-tool root layered read-only over /usr/bin and two library directories", false),
       soongNinja: flag("SOONG_NINJA=ninja, as the earlier build whose out/ is reused"), ccache: flag("USE_CCACHE with /usr/bin/ccache"),
       mergedAt: host("existing empty directory to mount the tree at, in the namespace only (the path an earlier build's out/ names)", false),
-      product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64|lineage_cf_phone_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab", doc: "lineage_cf_phone_x86_64: development Cuttlefish for the launcher QA only, with targets=\"droid hosttar\"" },
+      product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64|lineage_Generic_arm64_awai_ab|lineage_cf_phone_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab", doc: "lineage_cf_phone_x86_64: development Cuttlefish for the launcher QA only, with targets=\"droid hosttar\"" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
-      targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
+      targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, buildNumber: { re: /^\d{10}$/, doc: "ro.build.version.incremental" }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
       targets: { re: new RegExp(`^(target-files-package otatools|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${FRAMEWORK_DEFAULTS_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS}|${LINEAGE_SETUPWIZARD_TARGETS}|${LAUNCHER3_QUICKSTEP_TARGETS}|${LINEAGE_SETTINGS_PROVIDER_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
       minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
     },
@@ -4045,7 +4045,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       input: (p) => ({
         lowerSource: p.lowerSource, lowerLayers: split(p.lowerLayers), layerRoot: p.layerRoot, hide: split(p.hide),
         binds: split(p.binds).map((b) => ({ target: b.slice(0, b.indexOf("=")), source: b.slice(b.indexOf("=") + 1) })),
-        hostTools: p.hostTools, mergedAt: p.mergedAt, soongNinja: truthy(p.soongNinja), ccache: truthy(p.ccache), product: p.product, variant: p.variant, jobs: Number(p.jobs), targetRelease: p.targetRelease,
+        hostTools: p.hostTools, mergedAt: p.mergedAt, soongNinja: truthy(p.soongNinja), ccache: truthy(p.ccache), product: p.product, variant: p.variant, jobs: Number(p.jobs), targetRelease: p.targetRelease, buildNumber: p.buildNumber,
         outDirName: p.outDirName, targets: p.targets, minFreeGiB: Number(p.minFreeGiB), stopBelowGiB: Number(p.stopBelowGiB),
       }),
     },

@@ -1,0 +1,26 @@
+{
+  "profileId": "awai-vm-arm64-ship-os",
+  "issueKey": "AWAI-4098",
+  "targetId": "vm-arm64",
+  "device": "arm64 virtual machine on an Apple silicon Mac (QEMU, HVF, UEFI)",
+  "commonCriteria": "ship-common.json",
+  "restated": {
+    "boots-on-target": {
+      "label": "boots in the VM under its verified boot policy",
+      "probe": "readback from the VM on an Apple silicon Mac: sys.boot_completed=1, ro.boot.verifiedbootstate=green, ro.boot.vbmeta.device_state=locked, and the build incremental"
+    },
+    "ota-from-installed": {
+      "label": "OTA from the installed build applied in the VM with user data kept",
+      "probe": "VM readback after the OTA: build incremental, app list, /data kept"
+    }
+  },
+  "criteria": [],
+  "candidates": [],
+  "platformConstraints": [
+    {
+      "id": "arm64-loader-not-merged",
+      "statement": "The product and its A/B layer are those of the 7735HS (lineage_Generic_arm64_awai_ab). Its loader, the Awai GBL, is built and released for x86_64 only; until the arm64 port is merged and measured, boots-on-target and ota-from-installed cannot pass.",
+      "evidence": "android/desktop/mainline-generic/efi/stage_pinned_gbl.py; Linear AWAI-4098"
+    }
+  ]
+}

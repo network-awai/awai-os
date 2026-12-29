@@ -1,0 +1,35 @@
+# Awai OS for an arm64 virtual machine (`vm-arm64`, AWAI-4098)
+
+`lineage_Generic_arm64_awai_ab`: the 7735HS product, `lineage_Generic_x86_64_awai_ab`, for another architecture, to run in
+QEMU on an Apple silicon Mac. The target entry is in [`products.json`](../products.json), its ship criteria in
+[`ship-os-vm-arm64.json`](../pc-ab-device/osdk/ship-os-vm-arm64.json), and the choice of product with its scores in
+[`vm-arm64-product-decision.mts`](../pc-ab-device/osdk/vm-arm64-product-decision.mts). Nothing is published for this target.
+
+| Part | Where it comes from |
+| --- | --- |
+| Source | [`manifest/pinned-manifest.xml`](../manifest/README.md), and the kernel in [`kernel-manifest.xml`](../mainline-generic/ab/kernel-manifest.xml) |
+| Shared patches | the 7735HS source patch profiles; `pc-ab-device-vm-arm64` leaves out PC drivers, firmware loading and labels |
+| Apps | `stage-standard-apps.py --target vm-arm64`, the same app list with `arm64-v8a` APKs |
+| Product and A/B layer | [`stage-build-candidate.py`](../mainline-generic/ab/stage-build-candidate.py) `--arch arm64`; it refuses PC firmware and GPU labels |
+| Device name | `stage-vm-arm64.py`: the shared patches check for the 7735HS device, and the Updater for its release manifests |
+
+## Order
+
+Each step is an OSDK Action: validate, then execute.
+
+1. `build-ops` `prepare-vm-arm64-source`: a private overlay on gad over the shared pinned checkout. It checks every
+   project against `pinned-manifest.xml`, starts from unpatched projects and adds the two kernel projects.
+2. `fleet-ops` `apply-source-patches` with one ordered `profile` list: `graphics-mapper-labels`, `swcodec-seccomp`, `wifi-sta-overlay`,
+   `pc-ab-device-vm-arm64`, `taskbar-default`, `itonami-launcher`, `setupwizard-welcome`, `agent-access`,
+   `shipping-debug-lockdown` and `bootanimation`.
+3. `build-ops` `stage-standard-apps-vm-arm64` with a lock of arm64 APKs.
+4. `fleet-ops` `ab-packaging-check` with `profile=protected-v3` and `check=stage-boot-state-hal`.
+5. `build-ops` `stage-build-candidate` with `arch=arm64`, `otaLayout`, `standardApps`, `protectedBoot` and the `vm-arm64` feed.
+6. `apply-source-patches` with the profile `vm-arm64`. After this, `stage-build-candidate` in `check` mode reports the
+   Updater patches as changed.
+7. `build-ops` `unmount-vm-arm64-source`, then `source-build-overlay` with `lowerLayers=<root>/disk/upper`,
+   `product=lineage_Generic_arm64_awai_ab`, `variant=user` and a 10-digit `buildNumber`.
+
+## Limits
+
+The arm64 port of the loader (Awai GBL) is not in the repository yet, so target-files of this product do not boot.

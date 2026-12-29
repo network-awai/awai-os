@@ -18,10 +18,14 @@ ZSTD = "1bfdf8aef6bdec0e817c1f75aeaf382db22de668"
 # Only --protected-boot changes these projects.
 SEPOLICY = "d61fd80832f558d52de026097d30d695634e8b0f"
 SYSTEM_CORE = "65d661b1a536701e8b118be4e9728d7b5ca727c9"
-PRODUCT = "lineage_Generic_x86_64_awai_ab"
+# One A/B layer for both architectures; x86_64 is the shipping PC, arm64 the virtual machine of AWAI-4098.
+ARCHES = ("x86_64", "arm64")
 DEVICE = "device/mainline/generic"
 STANDARD_APPS_PRODUCT = f"{DEVICE}/awai-standard-apps/product.mk"
 UPDATE_INSTALLER_PRODUCT = f"{DEVICE}/awai-update-installer/product.mk"
+# A virtual machine has none of these phone and board GPUs, and Mesa's Android.mk has no module name for two of the drivers.
+SOC_GPU_DRIVERS = "asahi broadcom etnaviv freedreno imagination lima panfrost tegra v3d vc4"
+BOOT_ANIMATION_PRODUCT = f"{DEVICE}/awai-bootanimation/product.mk"
 INIT = "services/generic_init/first_stage_init.cpp"
 # AWAI-4297: an A/B OTA build ships the release Updater and refuses OTA downgrades in every build type.
 PC_AB = HERE.parents[1] / "pc-ab-device"
@@ -99,7 +103,14 @@ def gpu_genfs_contexts(pci_path, nodes):
     return "".join(f"genfscon sysfs {path} u:object_r:{label}:s0\n" for path, label in entries).encode()
 
 
-def changes(source, config, action, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None, protected_boot=False):
+def changes(source, config, action, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None, protected_boot=False,
+            arch="x86_64"):
+    if arch not in ARCHES:
+        raise ValueError(f"unknown architecture {arch}")
+    if arch != "x86_64" and (pc_firmware is not None or gpu_labels is not None):
+        raise ValueError("PC firmware and GPU labels are for the x86_64 PC only")
+    name_of_device = f"Generic_{arch}"
+    product = f"lineage_{name_of_device}_awai_ab"
     device = source / DEVICE
     vendor = source / "vendor/mainline"
     zstd = source / "external/zstd"
@@ -124,6 +135,10 @@ def changes(source, config, action, ota_layout, standard_apps=False, update_inst
         apps_product = source / STANDARD_APPS_PRODUCT
         if not apps_product.is_file() or apps_product.resolve() != apps_product:
             raise ValueError("stage verified standard apps in the private checkout first")
+    if arch == "arm64" and action != "unstage":
+        for path in (BOOT_ANIMATION_PRODUCT, "packages/apps/AwaiAgentAccess/Android.bp"):
+            if not (source / path).is_file():
+                raise ValueError(f"apply the source patch profile that adds {path} first")
     if update_installer:
         installer_product = source / UPDATE_INSTALLER_PRODUCT
         if not standard_apps or not ota_layout:
@@ -131,12 +146,12 @@ def changes(source, config, action, ota_layout, standard_apps=False, update_inst
         if action != "unstage" and (not installer_product.is_file() or installer_product.resolve() != installer_product):
             raise ValueError("stage the update installer in the private checkout first")
 
-    boards = "Generic_x86_64/BoardConfig.mk"
+    boards = f"{name_of_device}/BoardConfig.mk"
     products = "AndroidProducts.mk"
     fragments = f"{DEVICE}/awai-ab"
     board = original(device, GENERIC, boards)
     product_list = original(device, GENERIC, products)
-    product_file = device / f"Generic_x86_64/{PRODUCT}.mk"
+    product_file = device / f"{name_of_device}/{product}.mk"
     grow = f"{DEVICE}/awai-userdata-grow"
     wagara = f"{DEVICE}/awai-wagara-icon-overlays"
     fw_defaults = f"{DEVICE}/awai-framework-defaults-overlay"
@@ -149,6 +164,11 @@ def changes(source, config, action, ota_layout, standard_apps=False, update_inst
     if ota_layout:
         board_extra += f"include {fragments}/dynamic-super-board.mk\n"
         product_extra += f"include {fragments}/dynamic-super-product.mk\n"
+    if arch == "arm64":
+        for drivers in ("BOARD_MESA3D_GALLIUM_DRIVERS", "BOARD_MESA3D_VULKAN_DRIVERS"):
+            board_extra += f"{drivers} := $(filter-out {SOC_GPU_DRIVERS},$({drivers}))\n"
+        # The PC gets the boot animation from a patch of its own product file, and the agent app from its build recipe.
+        product_extra += f"PRODUCT_PACKAGES += AwaiAgentAccess\n$(call inherit-product, {BOOT_ANIMATION_PRODUCT})\n"
     if standard_apps:
         product_extra += f"$(call inherit-product, {STANDARD_APPS_PRODUCT})\n"
     if update_installer:
@@ -169,7 +189,7 @@ def changes(source, config, action, ota_layout, standard_apps=False, update_inst
         product_extra += f"include {staged_firmware}/firmware.mk\n"
 
     yield device / boards, board, board + f"""
-ifeq ($(TARGET_PRODUCT),{PRODUCT})
+ifeq ($(TARGET_PRODUCT),{product})
 AWAI_GENERIC_AB_BOOT_PACKAGING := true
 include {config}
 include {fragments}/boot-image-board.mk
@@ -184,18 +204,18 @@ include {fragments}/boot-image-board.mk
     yield device / properties, vendor_properties, vendor_properties.replace(restriction, b"")
 
     yield device / products, product_list, product_list + f"""
-PRODUCT_MAKEFILES += $(LOCAL_DIR)/Generic_x86_64/{PRODUCT}.mk
-COMMON_LUNCH_CHOICES += {PRODUCT}-userdebug
+PRODUCT_MAKEFILES += $(LOCAL_DIR)/{name_of_device}/{product}.mk
+COMMON_LUNCH_CHOICES += {product}-userdebug
 """.encode()
     yield product_file, None, f"""# SPDX-License-Identifier: Apache-2.0
 # AWAI-3595: must be set before inheriting vendor/lineage/config/common_mobile_full.mk.
 TARGET_EXCLUDES_AUDIOFX := true
-$(call inherit-product, {DEVICE}/Generic_x86_64/lineage_Generic_x86_64.mk)
+$(call inherit-product, {DEVICE}/{name_of_device}/lineage_{name_of_device}.mk)
 
 AWAI_GENERIC_AB_BOOT_PACKAGING := true
 include {fragments}/boot-image-product.mk
-{product_extra}PRODUCT_NAME := {PRODUCT}
-PRODUCT_DEVICE := Generic_x86_64
+{product_extra}PRODUCT_NAME := {product}
+PRODUCT_DEVICE := {name_of_device}
 """.encode()
 
     for name in ["boot-image-board.mk", "boot-image-product.mk", "fstab.generic_awai_ab",
@@ -283,10 +303,11 @@ def ota_release(source, action, feed):
         raise ValueError("OTA release inputs missing: " + ", ".join(missing))
 
 
-def select_changes(source, config, action, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None, protected_boot=False):
+def select_changes(source, config, action, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None, protected_boot=False,
+                   arch="x86_64"):
     selected = []
     for path, original_bytes, staged_bytes in changes(source, config, action, ota_layout, standard_apps,
-                                                     update_installer, gpu_labels, pc_firmware, protected_boot):
+                                                     update_installer, gpu_labels, pc_firmware, protected_boot, arch):
         # Refuse symlinks, directories and local content even if unrelated paths are dirty.
         if path.resolve() != path or (path.exists() and not path.is_file()):
             raise ValueError(f"refusing unexpected filesystem entry: {path}")
@@ -300,9 +321,9 @@ def select_changes(source, config, action, ota_layout, standard_apps=False, upda
 
 
 def apply(action, source, config, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None, protected_boot=False,
-          updater_feed=None):
+          updater_feed=None, arch="x86_64"):
     selected = select_changes(source, config, action, ota_layout, standard_apps, update_installer, gpu_labels, pc_firmware,
-                              protected_boot)
+                              protected_boot, arch)
     if action == "check":
         if selected:
             raise ValueError("candidate staging is incomplete")
@@ -346,13 +367,15 @@ def main():
                         help="stage the v3 EFI handoff; the product EFI and awai_boot_state are then required")
     parser.add_argument("--updater-feed",
                         help="release feed URL; required with --ota-layout on stage (updater-feed.py configure-release)")
+    parser.add_argument("--arch", choices=ARCHES, default="x86_64",
+                        help="arm64 stages the same A/B layer on Generic_arm64 for the virtual machine")
     args = parser.parse_args()
     if args.gpu_drm_node and not args.gpu_pci_path:
         parser.error("--gpu-drm-node requires --gpu-pci-path")
     try:
         gpu_labels = gpu_genfs_contexts(args.gpu_pci_path, args.gpu_drm_node) if args.gpu_pci_path else None
         apply(args.action, args.source.resolve(), args.config.resolve(), args.ota_layout, args.standard_apps,
-              args.update_installer, gpu_labels, args.pc_firmware, args.protected_boot, args.updater_feed)
+              args.update_installer, gpu_labels, args.pc_firmware, args.protected_boot, args.updater_feed, args.arch)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
 

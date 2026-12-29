@@ -1936,12 +1936,11 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
   },
   "target-files": {
     script: "android/desktop/target-files/apply.py",
-    files: [
-      "android/desktop/target-files/apply.py",
-      "android/desktop/target-files/mkbootimg-header-version.patch",
-    ],
+    files: ["android/desktop/target-files/apply.py", "android/desktop/target-files/mkbootimg-header-version.patch"],
   },
+  "vm-arm64": { script: "android/desktop/vm-arm64/stage-vm-arm64.py", files: ["android/desktop/vm-arm64/stage-vm-arm64.py"] },
 };
+SOURCE_PATCH_PROFILES["pc-ab-device-vm-arm64"] = { ...SOURCE_PATCH_PROFILES["pc-ab-device"], target: "vm-arm64" };
 
 /**
  * apply-source-patches step (as gad): replaces the 14 host-side source patch applier .sh scripts
@@ -2443,24 +2442,22 @@ export function executeBuilder(
     }
 
     case "apply-source-patches": {
-      const profile = h.need(params.profile, /^[a-z0-9-]{1,40}$/, "param profile");
-      const spec = SOURCE_PATCH_PROFILES[profile];
-      if (!spec) {
-        h.fail("INVALID_ARGUMENT", `unknown param profile ${profile} (expected one of: ${Object.keys(SOURCE_PATCH_PROFILES).join(", ")})`);
-      }
+      // One profile, or an ordered comma-separated list: the first failure stops the rest.
+      const profiles = h.need(params.profile, /^[a-z0-9-]{1,40}(,[a-z0-9-]{1,40}){0,15}$/, "param profile").split(",");
+      const unknown = profiles.find((name) => !SOURCE_PATCH_PROFILES[name]);
+      if (unknown) h.fail("INVALID_ARGUMENT", `unknown param profile ${unknown} (expected one of: ${Object.keys(SOURCE_PATCH_PROFILES).join(", ")})`);
       const srcRoot = needSafeHostPath(h, params.srcRoot, "param srcRoot");
       const checkOnly = h.need(params.checkOnly ?? "no", /^(yes|no)$/, "param checkOnly (yes or no)") === "yes";
-      const { files, filesSha256 } = load(spec.files, rev);
-      const res = h.runHosted(operationId, APPLY_SOURCE_PATCHES_STEP, "gad", {
-        profile, scriptRel: spec.script, srcRoot, checkOnly, ...(spec.target ? { target: spec.target } : {}), files, filesSha256,
-      }, 600_000);
-      return {
-        ok: Boolean(res.ok),
-        summary: res.ok
-          ? `apply-source-patches ${profile}${checkOnly ? " (check)" : ""} ok`
-          : `apply-source-patches ${profile} failed: ${res.error}`,
-        evidence: JSON.stringify(res),
-      };
+      const results: Array<Record<string, unknown>> = [];
+      for (const profile of profiles) {
+        const spec = SOURCE_PATCH_PROFILES[profile], { files, filesSha256 } = load(spec.files, rev);
+        const res = h.runHosted(operationId, APPLY_SOURCE_PATCHES_STEP, "gad", {
+          profile, scriptRel: spec.script, srcRoot, checkOnly, ...(spec.target ? { target: spec.target } : {}), files, filesSha256,
+        }, 600_000);
+        results.push(res);
+        if (!res.ok) return { ok: false, summary: `apply-source-patches ${profile} failed: ${res.error}`, evidence: JSON.stringify(results) };
+      }
+      return { ok: true, summary: `apply-source-patches ${params.profile}${checkOnly ? " (check)" : ""} ok`, evidence: JSON.stringify(profiles.length === 1 ? results[0] : results) };
     }
 
     case "relocate-userdata": {

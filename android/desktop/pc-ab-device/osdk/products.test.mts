@@ -54,3 +54,10 @@ test("the gad patch Action ships every patch apply.py names, and the shared prod
   assert.ok(files.includes("android/desktop/products.json"));
   for (const f of files) assert.ok(existsSync(new URL(f, root)), f);
 });
+
+test("a target without PC hardware has a patch profile of its own, and the arm64 one ships its stager's inputs", () => {
+  for (const target of loadProducts().targets.filter((t) => !t.pcHardware)) {
+    assert.equal(SOURCE_PATCH_PROFILES[`pc-ab-device-${target.id}`].target, target.id);
+  }
+  assert.deepEqual(SOURCE_PATCH_PROFILES["vm-arm64"].files, [SOURCE_PATCH_PROFILES["vm-arm64"].script]);
+});

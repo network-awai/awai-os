@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { publishers } from "./session-publishers.mts";
 
@@ -246,7 +246,9 @@ export async function inspectDex(tools:string,apk:string,check:(lines:AsyncItera
 // text-engine pins and ELF import policy as Murakumo's release check.
 export function modelEngineIssues(apk:string){
   const verifier=fileURLToPath(new URL("../../../apps/murakumo/scripts/verify-native-pins.py",import.meta.url));
-  const result=spawnSync("python3",["-I",verifier,"--apk",apk],{
+  // An APK that is already released keeps the pins of the commit it was built from, found by its exact SHA-256.
+  const released=existsSync(apk) ? fileURLToPath(new URL("../../../apps/murakumo/released-pins/"+sha(apk)+".json",import.meta.url)) : "";
+  const result=spawnSync("python3",["-I",verifier,"--apk",apk,...(released && existsSync(released) ? ["--pins",released] : [])],{
     encoding:"utf8",timeout:120000,maxBuffer:1024*1024,stdio:["ignore","pipe","ignore"]
   });
   if(result.error || result.signal) return ["model-engine-unverified"];

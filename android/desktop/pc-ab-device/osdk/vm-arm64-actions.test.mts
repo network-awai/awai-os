@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { BUILD_ACTIONS, STAGE_BUILD_CANDIDATE_STEP } from "./build-ops.mts";
+import { computeInputsDigest, computeTotals } from "./shipping-agent-ops-decisions.mts";
+import { AWAI_4098_PRODUCT_DECISION } from "./vm-arm64-product-decision.mts";
+
+const spec = BUILD_ACTIONS["prepare-vm-arm64-source"];
+const git = (dir: string, ...args: string[]) =>
+  execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
+function repo(dir: string, text: string): string {
+  mkdirSync(dir, { recursive: true });
+  git(dir, "init", "-q"); writeFileSync(path.join(dir, "f"), text); git(dir, "add", "-A"); git(dir, "commit", "-qm", "x");
+  return git(dir, "rev-parse", "HEAD");
+}
+
+test("prepare-vm-arm64-source resets changed projects in its own tree, hides unmanaged ones and adds the kernel pins", (t) => {
+  assert.ok(spec.impl.kind === "hosted");
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), "vm-arm64-")));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const lower = path.join(base, "lower");
+  const a = repo(path.join(lower, "device/a"), "pinned\n");
+  // A project with a downloaded Git LFS file, on a host without git-lfs.
+  const lfs = path.join(lower, "device/lfs");
+  const apk = "webview\n";
+  const b = repo(lfs, `version https://git-lfs.github.com/spec/v1\noid sha256:${createHash("sha256").update(apk).digest("hex")}\nsize ${apk.length}\n`);
+  writeFileSync(path.join(lfs, "f"), apk);
+  const extra = repo(path.join(base, "remote/arm"), "arm\n");
+  git(path.join(base, "remote/arm"), "config", "uploadpack.allowAnySHA1InWant", "true");
+  writeFileSync(path.join(lower, "device/a/f"), "PC patch\n");
+  mkdirSync(path.join(lower, "device/other")); writeFileSync(path.join(lower, "device/other/x"), "x");
+  const run = (name: string, revision: string) => {
+    const work = path.join(base, name);
+    mkdirSync(work);
+    const xml = (p: string) => `<manifest><remote name="r" fetch="${base}/remote"/>${p}</manifest>`;
+    writeFileSync(path.join(work, "in.json"), JSON.stringify({
+      testMode: true, workdir: work, lowerSource: lower, root: path.join(work, "root"), sizeGiB: 250, imageDir: base,
+      pinnedManifest: xml(`<project name="a" path="device/a" remote="r" revision="${revision}"/><project name="lfs" path="device/lfs" remote="r" revision="${b}"/><project name="mac" path="prebuilts/mac" remote="r" revision="${"1".repeat(40)}" groups="pdk,notdefault,platform-darwin"/>`),
+      extraManifest: xml(`<project name="arm" path="device/arm" remote="r" revision="${extra}"/>`),
+    }));
+    const p = spawnSync("python3", ["-I", "-", path.join(work, "in.json"), path.join(work, "out.json")], { input: (spec.impl as { step: string }).step, encoding: "utf8" });
+    assert.equal(p.status, 0, p.stderr);
+    return { work, out: JSON.parse(readFileSync(path.join(work, "out.json"), "utf8")) };
+  };
+
+  const { work, out } = run("ok", a);
+  assert.equal(out.ok, true, out.error);
+  assert.deepEqual([out.reset, out.hidden, out.added, out.notOnThisHost], [["device/a"], ["device/other"], ["device/arm"], ["prebuilts/mac"]]);
+  assert.equal(readFileSync(path.join(work, "root/source/device/a/f"), "utf8"), "pinned\n");
+  assert.equal(readFileSync(path.join(work, "root/source/device/arm/f"), "utf8"), "arm\n");
+  assert.equal(readFileSync(path.join(work, "root/source/device/lfs/f"), "utf8"), apk);
+  // The shared checkout is as it was.
+  assert.equal(readFileSync(path.join(lower, "device/a/f"), "utf8"), "PC patch\n");
+  assert.equal(readFileSync(path.join(lower, "device/other/x"), "utf8"), "x");
+
+  const wrong = run("wrong", "0".repeat(40)).out;
+  assert.equal(wrong.ok, false);
+  assert.match(wrong.error, /not at their pinned revision/);
+});
+
+test("the arm64 A/B product is allowlisted, takes only its own feed, and carries no PC option", () => {
+  const build = BUILD_ACTIONS["source-build-overlay"].params;
+  assert.match("lineage_Generic_arm64_awai_ab", build.product.re);
+  assert.doesNotMatch("lineage_virtio_arm64only", build.product.re);
+  const stage = (over: object) => {
+    const base = realpathSync(mkdtempSync(path.join(tmpdir(), "vm-arm64-stage-")));
+    writeFileSync(path.join(base, "in.json"), JSON.stringify({ testMode: true, workdir: base, source: base, config: `${base}/c.mk`, mode: "stage", treeB64: "", ...over }));
+    spawnSync("python3", ["-I", "-", path.join(base, "in.json"), path.join(base, "out.json")], { input: STAGE_BUILD_CANDIDATE_STEP.replace("unpack_tree(repo)", "None"), encoding: "utf8" });
+    const out = JSON.parse(readFileSync(path.join(base, "out.json"), "utf8"));
+    rmSync(base, { recursive: true, force: true });
+    return out;
+  };
+  const pilot = "https://ota.awai.network/v1/pc/pilot/{device}/builds.json", vm = "https://ota.awai.network/v1/vm-arm64/{device}/builds.json";
+  assert.match(stage({ arch: "arm64", updaterFeed: pilot }).error, /vm-arm64 feed/);
+  assert.match(stage({ updaterFeed: vm }).error, /only the pilot feed/);
+  assert.equal(stage({ arch: "arm64", updaterFeed: vm }).error, undefined);
+});
+
+test("the arm64 product decision recomputes to its recorded totals, digest and single winner", () => {
+  const d = AWAI_4098_PRODUCT_DECISION, totals = computeTotals(d.input);
+  assert.equal(computeInputsDigest(d.input), d.expectedInputsDigest);
+  assert.deepEqual(totals, d.expectedTotals);
+  const [first, second] = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+  assert.equal(first[0], d.expectedWinner);
+  assert.ok(first[1] > second[1]);
+});
