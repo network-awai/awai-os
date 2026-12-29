@@ -95,7 +95,9 @@ KEYS["platform-apk"] = {
     # AWAI-3595 / AWAI-4605: owner decision 2026-12-21 (orca:item:1473#e25388): the platform key may also sign
     # DocumentsUI (com.android.documentsui) for RC 1796450148+ wagara icon overlay support.
     # Before shipping RC 1796450148, verify signer-change upgrade safety over existing /data in QEMU.
-    "packages": ("org.lineageos.setupwizard", "org.lineageos.updater", "com.android.documentsui"),
+    # AWAI-4683 / AWAI-4694 / AWAI-3563: owner decision 2026-12-29 (orca:item:1550#e31437): the platform key may also
+    # sign LineageSettingsProvider (org.lineageos.lineagesettings) for RC 1796450149+ Trust welcome removal (#1475).
+    "packages": ("org.lineageos.setupwizard", "org.lineageos.updater", "com.android.documentsui", "org.lineageos.lineagesettings"),
 }
 KEYS["releasekey-apk"] = {
     "kinds": ("apk",),
