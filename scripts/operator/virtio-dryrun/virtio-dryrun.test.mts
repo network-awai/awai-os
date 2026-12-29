@@ -568,7 +568,7 @@ test("Job command from empty dir runs the extracted kit to restore (real kit)", 
   for (const want of [
     "scripts/operator/virtio-dryrun/build-inside.sh",
     "android/desktop/manifest/pinned-manifest.xml",
-    "pc-ab-device/apply.py",
+    "pc-ab-device/apply.py", "./products.json",
     "pc-ab-device/apply-shipping-debug-lockdown.py",
     "pc-ab-device/pc-firmware.py",
     "pc-ab-device/updater-feed.py",
