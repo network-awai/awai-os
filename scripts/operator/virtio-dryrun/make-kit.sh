@@ -10,6 +10,7 @@
 #   android/desktop/manifest/pinned-manifest.xml     (pinned manifest)
 #   pc-ab-device/patches/                            (ALL repo patches)
 #   pc-ab-device/apply.py                            (Job apply tools)
+#   products.json                                    (targets, read by apply.py)
 #   pc-ab-device/apply-shipping-debug-lockdown.py
 #   pc-ab-device/pc-firmware.py
 #   pc-ab-device/updater-feed.py
@@ -40,6 +41,7 @@ trap 'rm -rf "$stage"' EXIT
 git -C "$repo" archive "$commit" -- \
   scripts/operator/virtio-dryrun \
   android/desktop/manifest/pinned-manifest.xml \
+  android/desktop/products.json \
   android/desktop/pc-ab-device/patches \
   android/desktop/pc-ab-device/apply.py \
   android/desktop/pc-ab-device/apply-shipping-debug-lockdown.py \
@@ -50,6 +52,7 @@ git -C "$repo" archive "$commit" -- \
   scripts/operator/same-build/inputs/res \
   scripts/operator/same-build/inputs/setup-logo.png | tar -x -C "$stage"
 mv "$stage/android/desktop/pc-ab-device" "$stage/pc-ab-device"
+mv "$stage/android/desktop/products.json" "$stage/products.json"
 rmdir "$stage/android/desktop" 2>/dev/null || true
 # Plain `tar -x` under umask 077 drops the executable bits git archive
 # carries; the Job runs these tools from $KIT/pc-ab-device, so restore.
