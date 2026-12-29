@@ -1,0 +1,2367 @@
+diff --git a/amdgpu/Android.bp b/amdgpu/Android.bp
+index 94f5668d8c9d452b7895fca10849026eaadd7966..f6a3b4c229b08b928bfbf8101e35f5b742cfb285 100644
+--- a/amdgpu/Android.bp
++++ b/amdgpu/Android.bp
+@@ -6,3 +6,13 @@ package {
+     //   SPDX-license-identifier-MIT
+-    default_applicable_licenses: ["external_libdrm_license"],
++    default_applicable_licenses: [
++        "external_libdrm_license",
++        "external_libdrm_amdgpu_notice",
++    ],
++}
++
++license {
++    name: "external_libdrm_amdgpu_notice",
++    visibility: [":__pkg__"],
++    license_kinds: ["SPDX-license-identifier-MIT"],
++    license_text: ["NOTICE"],
+ }
+@@ -11,2 +21,9 @@ build = ["Android.sources.bp"]
+ 
++cc_library_headers {
++    name: "libdrm_amdgpu_headers",
++    vendor: true,
++    export_include_dirs: ["."],
++    visibility: ["//external/minigbm-upstream:__pkg__"],
++}
++
+ cc_library_shared {
+@@ -15,3 +32,4 @@ cc_library_shared {
+     cflags: [
+-	"-DAMDGPU_ASIC_ID_TABLE=\"/vendor/etc/hwdata/amdgpu.ids\""
++        "-DAMDGPU_ASIC_ID_TABLE=\"/vendor/etc/hwdata/amdgpu.ids\"",
++        "-DHAVE_SECURE_GETENV=0",
+     ],
+@@ -24,2 +42,4 @@ cc_library_shared {
+     shared_libs: ["libdrm"],
++    export_include_dirs: ["."],
++    required: ["amdgpu.ids"],
+ }
+diff --git a/amdgpu/Android.sources.bp b/amdgpu/Android.sources.bp
+index e2a2888be00c6bf0371ee31e38d5c2d8b24a5e12..bea14b7fc5c839358efc1094c65a1a9bc203d51d 100644
+--- a/amdgpu/Android.sources.bp
++++ b/amdgpu/Android.sources.bp
+@@ -13,2 +13,3 @@ cc_defaults {
+         "handle_table.c",
++        "amdgpu_userq.c",
+     ],
+diff --git a/amdgpu/NOTICE b/amdgpu/NOTICE
+new file mode 100644
+index 0000000000000000000000000000000000000000..6bc188a7d8f3eb5d7cae8c8f102f42d22c650055
+--- /dev/null
++++ b/amdgpu/NOTICE
+@@ -0,0 +1,19 @@
++Copyright 2024 Advanced Micro Devices, Inc.
++
++Permission is hereby granted, free of charge, to any person obtaining a
++copy of this software and associated documentation files (the "Software"),
++to deal in the Software without restriction, including without limitation
++the rights to use, copy, modify, merge, publish, distribute, sublicense,
++and/or sell copies of the Software, and to permit persons to whom the
++Software is furnished to do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in
++all copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
++THE COPYRIGHT HOLDER(S) OR AUTHOR(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
++OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
++ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
++OTHER DEALINGS IN THE SOFTWARE.
+diff --git a/amdgpu/amdgpu-symbols.txt b/amdgpu/amdgpu-symbols.txt
+index 594480e395a93b8e7b5a1ece391e0b725552a761..60c7d0650e3d6e0554365646fbd1a67619791d63 100644
+--- a/amdgpu/amdgpu-symbols.txt
++++ b/amdgpu/amdgpu-symbols.txt
+@@ -16,2 +16,3 @@ amdgpu_bo_va_op
+ amdgpu_bo_va_op_raw
++amdgpu_bo_va_op_raw2
+ amdgpu_bo_wait_for_idle
+@@ -72,2 +73,3 @@ amdgpu_query_info
+ amdgpu_query_sensor_info
++amdgpu_query_uq_fw_area_info
+ amdgpu_query_video_caps_info
+@@ -76,3 +78,5 @@ amdgpu_va_manager_alloc
+ amdgpu_va_manager_init
++amdgpu_va_manager_init2
+ amdgpu_va_manager_deinit
++amdgpu_va_manager_query_sw_info
+ amdgpu_va_range_alloc
+@@ -84 +88,5 @@ amdgpu_vm_reserve_vmid
+ amdgpu_vm_unreserve_vmid
++amdgpu_create_userqueue
++amdgpu_free_userqueue
++amdgpu_userq_signal
++amdgpu_userq_wait
+diff --git a/amdgpu/amdgpu.h b/amdgpu/amdgpu.h
+index c9c1f12e0b8597e4c8bf1ebe50619ad147e0303e..6efb7a7decb9d4a05eeb696e4609e3c06433fc9c 100644
+--- a/amdgpu/amdgpu.h
++++ b/amdgpu/amdgpu.h
+@@ -44,3 +44,6 @@ extern "C" {
+ struct drm_amdgpu_info_hw_ip;
++struct drm_amdgpu_info_uq_fw_areas;
+ struct drm_amdgpu_bo_list_entry;
++struct drm_amdgpu_userq_signal;
++struct drm_amdgpu_userq_wait;
+ 
+@@ -104,2 +107,15 @@ enum amdgpu_sw_info {
+ 	amdgpu_sw_info_address32_hi = 0,
++	/** Query the PRT control bit when the half VA range is reserved for
++	 * PRT when the device is initialized. This depends on the GFX version.
++	 * A return value of ~0 should be ignored.
++	 */
++	amdgpu_sw_info_address_prt_wa_control_bit = 1,
++};
++
++enum amdgpu_va_manager_sw_info {
++	/** Query the PRT control bit when the half VA range is reserved for
++	 * PRT with AMDGPU_VA_MGR_RESERVE_HALF_VA_FOR_PRT. The default value of
++	 * ~0 shouldn't be considered a valid value.
++	 */
++	amdgpu_va_manager_sw_info_address_prt_wa_control_bit = 0,
+ };
+@@ -1174,2 +1190,22 @@ int amdgpu_query_hw_ip_info(amdgpu_device_handle dev, unsigned type,
+ 
++/**
++ * Query FW area related information.
++ *
++ * The return size is query-specific and depends on the "type" parameter.
++ * No more than "size" bytes is returned.
++ *
++ * \param	dev		- \c [in] Device handle. See #amdgpu_device_initialize()
++ * \param	type		- \c [in] AMDGPU_HW_IP_*
++ * \param	ip_instance	- \c [in] HW IP index.
++ * \param	info		- \c [out] The pointer to return value
++ *
++ * \return   0 on success\n
++ *          <0 - Negative POSIX error code
++ *
++*/
++int amdgpu_query_uq_fw_area_info(amdgpu_device_handle dev,
++				  unsigned type,
++				  unsigned ip_instance,
++				  struct drm_amdgpu_info_uq_fw_areas *info);
++
+ /**
+@@ -1446,2 +1482,10 @@ void amdgpu_va_manager_init(amdgpu_va_manager_handle va_mgr,
+ 
++#define AMDGPU_VA_MGR_RESERVE_HALF_VA_FOR_PRT 0x1
++
++void amdgpu_va_manager_init2(struct amdgpu_va_manager *va_mgr,
++			     uint64_t low_va_offset, uint64_t low_va_max,
++			     uint64_t high_va_offset, uint64_t high_va_max,
++			     uint32_t virtual_address_alignment,
++			     uint32_t flags);
++
+ void amdgpu_va_manager_deinit(amdgpu_va_manager_handle va_mgr);
+@@ -1463,2 +1507,17 @@ int amdgpu_va_range_alloc2(amdgpu_va_manager_handle va_mgr,
+ 
++/**
++ * Query VA manager information.
++ *
++ * \param   va_mgr  - \c [in] VA manager
++ * \param   info    - \c [in] amdgpu_va_manager_sw_info_*
++ * \param   value   - \c [out] Pointer to the return value.
++ *
++ * \return   0 on success\n
++ *          <0 - Negative POSIX error code
++ *
++*/
++int amdgpu_va_manager_query_sw_info(struct amdgpu_va_manager *va_mgr,
++				    enum amdgpu_va_manager_sw_info info,
++				    void *value);
++
+ /**
+@@ -1513,2 +1572,38 @@ int amdgpu_bo_va_op_raw(amdgpu_device_handle dev,
+ 
++/**
++ *  VA mapping/unmapping of buffer object for usermode queue.
++ *
++ * This is not a simple drop-in extension for amdgpu_bo_va_op; instead, all
++ * parameters are treated "raw2", i.e. size is not automatically aligned, and
++ * all flags must be specified explicitly.
++ *
++ * \param  dev				- \c [in] device handle
++ * \param  bo				- \c [in] BO handle (may be NULL)
++ * \param  offset			- \c [in] Start offset to map
++ * \param  size				- \c [in] Size to map
++ * \param  addr				- \c [in] Start virtual address.
++ * \param  flags			- \c [in] Supported flags for mapping/unmapping
++ * \param  ops				- \c [in] AMDGPU_VA_OP_MAP or AMDGPU_VA_OP_UNMAP
++ * \param  vm_timeline_syncobj_out	- \c [out] syncobj handle for PT update fence
++ * \param  vm_timeline_point		- \c [in] input timeline point
++ * \param  input_fence_syncobj_handles	- \c [in] Array of syncobj handles for bo unmap,
++ * 						  clear and replace
++ * \param  num_syncobj_handles		- \c [in] Number of syncobj handles
++ *
++ * \return   0 on success\n
++ *          <0 - Negative POSIX Error code
++ *
++*/
++int amdgpu_bo_va_op_raw2(amdgpu_device_handle dev,
++			 amdgpu_bo_handle bo,
++			 uint64_t offset,
++			 uint64_t size,
++			 uint64_t addr,
++			 uint64_t flags,
++			 uint32_t ops,
++			 uint32_t vm_timeline_syncobj_out,
++			 uint64_t vm_timeline_point,
++			 uint64_t input_fence_syncobj_array_in,
++			 uint32_t num_syncobj_handles_in);
++
+ /**
+@@ -1944,2 +2039,61 @@ int amdgpu_vm_unreserve_vmid(amdgpu_device_handle dev, uint32_t flags);
+ 
++/**
++ * Create USERQUEUE
++ * \param   dev			- \c [in] device handle
++ * \param   ip_type		- \c [in] ip type
++ * \param   doorbell_handle	- \c [in] doorbell handle
++ * \param   doorbell_offset	- \c [in] doorbell index
++ * \param   mqd_in		- \c [in] MQD data
++ * \param   queue_va		- \c [in] Virtual address of queue
++ * \param   queue_size		- \c [in] userqueue size
++ * \param   wptr_va		- \c [in] Virtual address of wptr
++ * \param   rptr_va		- \c [in] Virtual address of rptr
++ * \param   queue_id		- \c [out] queue id
++ *
++ * \return  0 on success otherwise POSIX Error code
++ */
++
++int amdgpu_create_userqueue(amdgpu_device_handle dev,
++			    uint32_t ip_type,
++			    uint32_t doorbell_handle,
++			    uint32_t doorbell_offset,
++			    uint64_t queue_va,
++			    uint64_t queue_size,
++			    uint64_t wptr_va,
++			    uint64_t rptr_va,
++			    void *mqd_in,
++			    uint32_t flags,
++			    uint32_t *queue_id);
++
++/**
++ * Free USERQUEUE
++ * \param   dev		- \c [in] device handle
++ * \param   queue_id	- \c [in]  queue id
++ *
++ * \return  0 on success otherwise POSIX Error code
++ */
++int amdgpu_free_userqueue(amdgpu_device_handle dev, uint32_t queue_id);
++
++/**
++ * Signal USERQUEUE
++ * \param   dev               - \c [in] device handle
++ * \param   signal_data       - \c [in] pointer to struct drm_amdgpu_userq_signal
++ *                                      to be filled by the caller
++ *
++ * \return  0 on success otherwise POSIX Error code
++ */
++int amdgpu_userq_signal(amdgpu_device_handle dev,
++		        struct drm_amdgpu_userq_signal *signal_data);
++
++/**
++ * Wait USERQUEUE
++ * \param   dev               - \c [in]     device handle
++ * \param   wait_data         - \c [in/out] pointer to struct drm_amdgpu_userq_wait
++ *                                          to be filled by the caller
++ *
++ * \return  0 on success otherwise POSIX Error code
++ */
++int amdgpu_userq_wait(amdgpu_device_handle dev,
++		      struct drm_amdgpu_userq_wait *wait_data);
++
+ #ifdef __cplusplus
+diff --git a/amdgpu/amdgpu_asic_id.c b/amdgpu/amdgpu_asic_id.c
+index a5007ffc80a74e517b6a85b49a7c0ffd6fb5ccb8..fed3a5312221e733f36e973d118ec9e2eecbcf15 100644
+--- a/amdgpu/amdgpu_asic_id.c
++++ b/amdgpu/amdgpu_asic_id.c
+@@ -24,2 +24,7 @@
+ 
++// secure_getenv requires _GNU_SOURCE
++#ifndef _GNU_SOURCE
++#define _GNU_SOURCE
++#endif
++
+ #include <ctype.h>
+@@ -106,2 +111,164 @@ out:
+ 
++static void amdgpu_parse_proc_cpuinfo(struct amdgpu_device *dev)
++{
++	const char *search_key = "model name";
++	const char *radeon_key = "Radeon";
++	char *line = NULL;
++	size_t len = 0;
++	FILE *fp;
++
++	fp = fopen("/proc/cpuinfo", "r");
++	if (fp == NULL) {
++		fprintf(stderr, "%s\n", strerror(errno));
++		return;
++	}
++
++	while (getline(&line, &len, fp) != -1) {
++		char *saveptr;
++		char *value;
++
++		if (strncmp(line, search_key, strlen(search_key)))
++			continue;
++
++		/* check for parts that have both CPU and GPU information */
++		value = strstr(line, radeon_key);
++
++		/* get content after the first colon */
++		if (value == NULL) {
++			value = strstr(line, ":");
++			if (value == NULL)
++				continue;
++			value++;
++		}
++
++		/* strip whitespace */
++		while (*value == ' ' || *value == '\t')
++			value++;
++		saveptr = strchr(value, '\n');
++		if (saveptr)
++			*saveptr = '\0';
++
++		/* Add AMD to the new string if it's missing from slicing/dicing */
++		if (strncmp(value, "AMD", 3) != 0) {
++			char *tmp = malloc(strlen(value) + 5);
++
++			if (!tmp)
++				break;
++			sprintf(tmp, "AMD %s", value);
++			dev->marketing_name = tmp;
++		} else
++			dev->marketing_name = strdup(value);
++		break;
++	}
++
++	free(line);
++	fclose(fp);
++}
++
++#if HAVE_SECURE_GETENV
++static char *join_path(const char *dir, const char *file) {
++	size_t dir_len = strlen(dir);
++	size_t file_len = strlen(file);
++	char *full_path = NULL;
++
++	int need_slash = ((dir_len > 0) && (dir[dir_len - 1] != '/'));
++	size_t total_len = dir_len + (need_slash ? 1 : 0) + file_len + 1; // +1 for null terminator
++
++	if (dir_len == 0) {
++		return strdup(file);
++	}
++
++	full_path = malloc(total_len);
++	if (!full_path) {
++		return NULL; // Memory allocation failed
++	}
++
++	strcpy(full_path, dir);
++	if (need_slash) {
++		full_path[dir_len] = '/';
++		dir_len++;
++	}
++	strcpy(full_path + dir_len, file);
++
++	return full_path;
++}
++
++static char **split_env_var(const char *env_var_content)
++{
++	char **ret = NULL;
++	char *dup_env_val;
++	int elements = 1;
++	int index = 1;
++
++	if (!env_var_content || env_var_content[0] == '\0')
++		return NULL;
++
++	for(char *p = (char *)env_var_content; *p; p++) {
++		if (*p == ':')
++			elements++;
++	}
++
++	dup_env_val = strdup(env_var_content);
++	if (!dup_env_val) {
++		return NULL;
++	}
++	ret = malloc(sizeof(char *) * (elements + 1));
++	ret[0] = dup_env_val;
++	for(char *p = (char *)dup_env_val; *p; p++) {
++		if (*p == ':') {
++			*p = 0;
++			ret[index++] = p + 1;
++		}
++	}
++	ret[index] = NULL; // ensure that the last element in the array is NULL
++	return ret;
++}
++
++static void split_env_var_free(char **split_var)
++{
++	if (split_var) {
++		// remember that the first element also points to the whole duplicated string,
++		// which was modified in place by replacing ':' with '\0' characters
++		free(split_var[0]);
++		free(split_var);
++	}
++}
++
++static char *find_asic_id_table(void)
++{
++	// first check the paths in AMDGPU_ASIC_ID_TABLE_PATHS environment variable
++	const char *amdgpu_asic_id_table_paths = secure_getenv("AMDGPU_ASIC_ID_TABLE_PATHS");
++	const char *file_name = NULL;
++	char *found_path = NULL;
++	char **paths = NULL;
++
++	if (!amdgpu_asic_id_table_paths)
++		return NULL;
++
++	// extract the file name from AMDGPU_ASIC_ID_TABLE
++	file_name = strrchr(AMDGPU_ASIC_ID_TABLE, '/');
++	if (!file_name)
++		return NULL;
++	file_name++; // skip the '/'
++
++	paths = split_env_var(amdgpu_asic_id_table_paths);
++	if (!paths)
++		return NULL;
++
++	// for each path, join with file_name and check if it exists
++	for (int i = 0; paths[i] != NULL; i++) {
++		char *full_path = join_path(paths[i], file_name);
++		if (!full_path) {
++			continue;
++		}
++		if (access(full_path, R_OK) == 0) {
++			found_path = full_path;
++			break;
++		}
++	}
++	split_env_var_free(paths);
++	return found_path;
++}
++#endif
++
+ void amdgpu_parse_asic_ids(struct amdgpu_device *dev)
+@@ -115,7 +282,17 @@ void amdgpu_parse_asic_ids(struct amdgpu_device *dev)
+ 
+-	fp = fopen(AMDGPU_ASIC_ID_TABLE, "r");
++	char *amdgpu_asic_id_table_path = NULL;
++#if HAVE_SECURE_GETENV
++	// if this system lacks secure_getenv(), don't allow extra paths
++	// for security reasons.
++	amdgpu_asic_id_table_path = find_asic_id_table();
++#endif
++	// if not found, use the default AMDGPU_ASIC_ID_TABLE path
++	if (!amdgpu_asic_id_table_path)
++		amdgpu_asic_id_table_path = strdup(AMDGPU_ASIC_ID_TABLE);
++
++	fp = fopen(amdgpu_asic_id_table_path, "r");
+ 	if (!fp) {
+-		fprintf(stderr, "%s: %s\n", AMDGPU_ASIC_ID_TABLE,
++		fprintf(stderr, "%s: %s\n", amdgpu_asic_id_table_path,
+ 			strerror(errno));
+-		return;
++		goto get_cpu;
+ 	}
+@@ -134,3 +311,3 @@ void amdgpu_parse_asic_ids(struct amdgpu_device *dev)
+ 
+-		drmMsg("%s version: %s\n", AMDGPU_ASIC_ID_TABLE, line);
++		drmMsg("%s version: %s\n", amdgpu_asic_id_table_path, line);
+ 		break;
+@@ -152,3 +329,3 @@ void amdgpu_parse_asic_ids(struct amdgpu_device *dev)
+ 		fprintf(stderr, "Invalid format: %s: line %d: %s\n",
+-			AMDGPU_ASIC_ID_TABLE, line_num, line);
++			amdgpu_asic_id_table_path, line_num, line);
+ 	} else if (r && r != -EAGAIN) {
+@@ -160,2 +337,9 @@ void amdgpu_parse_asic_ids(struct amdgpu_device *dev)
+ 	fclose(fp);
++
++get_cpu:
++	free(amdgpu_asic_id_table_path);
++	if (dev->info.ids_flags & AMDGPU_IDS_FLAGS_FUSION &&
++	    dev->marketing_name == NULL) {
++		amdgpu_parse_proc_cpuinfo(dev);
++	}
+ }
+diff --git a/amdgpu/amdgpu_bo.c b/amdgpu/amdgpu_bo.c
+index 672f000d648010126603da9898c6250a48076e21..74e6398495580ed49c07594a47cc1afda388251e 100644
+--- a/amdgpu/amdgpu_bo.c
++++ b/amdgpu/amdgpu_bo.c
+@@ -76,2 +76,5 @@ drm_public int amdgpu_bo_alloc(amdgpu_device_handle dev,
+ 
++	if (!alloc_buffer || !buf_handle)
++		return -EINVAL;
++
+ 	memset(&args, 0, sizeof(args));
+@@ -107,2 +110,5 @@ drm_public int amdgpu_bo_set_metadata(amdgpu_bo_handle bo,
+ 
++	if (!info)
++		return -EINVAL;
++
+ 	args.handle = bo->handle;
+@@ -134,3 +140,3 @@ drm_public int amdgpu_bo_query_info(amdgpu_bo_handle bo,
+ 	/* Validate the BO passed in */
+-	if (!bo->handle)
++	if (!bo->handle || !info)
+ 		return -EINVAL;
+@@ -644,3 +650,3 @@ drm_public int amdgpu_bo_list_create(amdgpu_device_handle dev,
+ 
+-	if (!number_of_resources)
++	if (!number_of_resources || !resources)
+ 		return -EINVAL;
+@@ -791 +797,37 @@ drm_public int amdgpu_bo_va_op_raw(amdgpu_device_handle dev,
+ }
++
++drm_public int amdgpu_bo_va_op_raw2(amdgpu_device_handle dev,
++				    amdgpu_bo_handle bo,
++				    uint64_t offset,
++				    uint64_t size,
++				    uint64_t addr,
++				    uint64_t flags,
++				    uint32_t ops,
++				    uint32_t vm_timeline_syncobj_out,
++				    uint64_t vm_timeline_point,
++				    uint64_t input_fence_syncobj_handles,
++				    uint32_t num_syncobj_handles)
++{
++	struct drm_amdgpu_gem_va va;
++	int r;
++
++	if (ops != AMDGPU_VA_OP_MAP && ops != AMDGPU_VA_OP_UNMAP &&
++	    ops != AMDGPU_VA_OP_REPLACE && ops != AMDGPU_VA_OP_CLEAR)
++		return -EINVAL;
++
++	memset(&va, 0, sizeof(va));
++	va.handle = bo ? bo->handle : 0;
++	va.operation = ops;
++	va.flags = flags;
++	va.va_address = addr;
++	va.offset_in_bo = offset;
++	va.map_size = size;
++	va.vm_timeline_syncobj_out = vm_timeline_syncobj_out;
++	va.vm_timeline_point = vm_timeline_point;
++	va.input_fence_syncobj_handles = input_fence_syncobj_handles;
++	va.num_syncobj_handles = num_syncobj_handles;
++
++	r = drmCommandWriteRead(dev->fd, DRM_AMDGPU_GEM_VA, &va, sizeof(va));
++
++	return r;
++}
+diff --git a/amdgpu/amdgpu_device.c b/amdgpu/amdgpu_device.c
+index 34463b533d527a4265793d01105bdb64b07f39a7..b7d5589a981a1685eb867eabca32d1b5d229d561 100644
+--- a/amdgpu/amdgpu_device.c
++++ b/amdgpu/amdgpu_device.c
+@@ -146,2 +146,35 @@ static void amdgpu_device_reference(struct amdgpu_device **dst,
+ 
++static int amdgpu_query_gfx_level_major(amdgpu_device_handle dev,
++					uint8_t *gfx_ip_version_major)
++{
++	struct drm_amdgpu_info_hw_ip ip_info;
++	uint32_t gfx_ip_count = 0;
++	int r;
++
++	*gfx_ip_version_major = 0;
++
++	r = amdgpu_query_hw_ip_count(dev, AMDGPU_HW_IP_GFX, &gfx_ip_count);
++	if (r)
++		return r;
++
++	/* No graphics support. */
++	if (gfx_ip_count == 0)
++		return 0;
++
++	memset(&ip_info, 0, sizeof(ip_info));
++
++	r = amdgpu_query_hw_ip_info(dev, AMDGPU_HW_IP_GFX, 0, &ip_info);
++	if (r)
++		return r;
++
++	/* GFX6-8 don't set ip_discovery_version. */
++	if (dev->minor_version >= 48 && ip_info.ip_discovery_version) {
++		*gfx_ip_version_major = (ip_info.ip_discovery_version >> 16) & 0xff;
++	} else {
++		*gfx_ip_version_major = ip_info.hw_ip_version_major;
++	}
++
++	return r;
++}
++
+ static int _amdgpu_device_initialize(int fd,
+@@ -153,2 +186,3 @@ static int _amdgpu_device_initialize(int fd,
+ 	struct amdgpu_device *dev = NULL;
++	uint8_t gfx_ip_version_major = 0;
+ 	drmVersionPtr version;
+@@ -158,2 +192,3 @@ static int _amdgpu_device_initialize(int fd,
+ 	uint32_t accel_working = 0;
++	uint32_t va_mgr_flags = 0;
+ 
+@@ -246,8 +281,21 @@ static int _amdgpu_device_initialize(int fd,
+ 
+-	amdgpu_va_manager_init(&dev->va_mgr,
+-			       dev->dev_info.virtual_address_offset,
+-			       dev->dev_info.virtual_address_max,
+-			       dev->dev_info.high_va_offset,
+-			       dev->dev_info.high_va_max,
+-			       dev->dev_info.virtual_address_alignment);
++	r = amdgpu_query_gfx_level_major(dev, &gfx_ip_version_major);
++	if (!r) {
++		/* Split the HIGH addr space for GFX6-GFX12, except GFX9 to
++		 * implement a workaround for SMEM loads with NULL PRT pages.
++		 * This is silently ignored if querying the GFX level failed.
++		 */
++		if (gfx_ip_version_major >= 6 && gfx_ip_version_major <= 12 &&
++		    gfx_ip_version_major != 9) {
++			va_mgr_flags |= AMDGPU_VA_MGR_RESERVE_HALF_VA_FOR_PRT;
++		}
++	}
++
++	amdgpu_va_manager_init2(&dev->va_mgr,
++				dev->dev_info.virtual_address_offset,
++				dev->dev_info.virtual_address_max,
++				dev->dev_info.high_va_offset,
++				dev->dev_info.high_va_max,
++				dev->dev_info.virtual_address_alignment,
++				va_mgr_flags);
+ 
+@@ -324,2 +372,5 @@ drm_public int amdgpu_query_sw_info(amdgpu_device_handle dev,
+ 		return 0;
++	case amdgpu_sw_info_address_prt_wa_control_bit:
++		*val32 = dev->va_mgr.address_prt_wa_control_bit;
++		return 0;
+ 	}
+diff --git a/amdgpu/amdgpu_gpu_info.c b/amdgpu/amdgpu_gpu_info.c
+index 1a5143a6050b39017de461f9e2865c46c67465b7..62552a9757ecf054fcfc755f2c60f6a3b4dda965 100644
+--- a/amdgpu/amdgpu_gpu_info.c
++++ b/amdgpu/amdgpu_gpu_info.c
+@@ -139,2 +139,20 @@ drm_public int amdgpu_query_firmware_version(amdgpu_device_handle dev,
+ 
++drm_public int amdgpu_query_uq_fw_area_info(amdgpu_device_handle dev,
++					     unsigned type,
++					     unsigned ip_instance,
++					     struct drm_amdgpu_info_uq_fw_areas *info)
++{
++	struct drm_amdgpu_info request;
++
++	memset(&request, 0, sizeof(request));
++	request.return_pointer = (uintptr_t)info;
++	request.return_size = sizeof(*info);
++	request.query = AMDGPU_INFO_UQ_FW_AREAS;
++	request.query_hw_ip.type = type;
++	request.query_hw_ip.ip_instance = ip_instance;
++
++	return drmCommandWrite(dev->fd, DRM_AMDGPU_INFO, &request,
++			       sizeof(struct drm_amdgpu_info));
++}
++
+ drm_private int amdgpu_query_gpu_info_init(amdgpu_device_handle dev)
+diff --git a/amdgpu/amdgpu_internal.h b/amdgpu/amdgpu_internal.h
+index af85b8491650b95ae3c7a7d57513d72757d01b65..593b9f8101ecd61a662d2e0ab8b2eab465f0b3cf 100644
+--- a/amdgpu/amdgpu_internal.h
++++ b/amdgpu/amdgpu_internal.h
+@@ -74,2 +74,7 @@ struct amdgpu_va_manager {
+ 	struct amdgpu_bo_va_mgr vamgr_high_32;
++
++	/** The bit to control whether it's the "LOW" or "HIGH" halves, when
++	 *  half of the address space is reserved for PRT to implement a SW
++	 *  workaround. */
++	unsigned address_prt_wa_control_bit;
+ };
+diff --git a/amdgpu/amdgpu_userq.c b/amdgpu/amdgpu_userq.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..123c979e016302ff75f7d8dec2f198a137aeb825
+--- /dev/null
++++ b/amdgpu/amdgpu_userq.c
+@@ -0,0 +1,123 @@
++/*
++ * Copyright 2024 Advanced Micro Devices, Inc.
++ *
++ * Permission is hereby granted, free of charge, to any person obtaining a
++ * copy of this software and associated documentation files (the "Software"),
++ * to deal in the Software without restriction, including without limitation
++ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
++ * and/or sell copies of the Software, and to permit persons to whom the
++ * Software is furnished to do so, subject to the following conditions:
++ *
++ * The above copyright notice and this permission notice shall be included in
++ * all copies or substantial portions of the Software.
++ *
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
++ * THE COPYRIGHT HOLDER(S) OR AUTHOR(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
++ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
++ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
++ * OTHER DEALINGS IN THE SOFTWARE.
++ *
++ */
++
++#include <string.h>
++#include <errno.h>
++#include "xf86drm.h"
++#include "amdgpu_drm.h"
++#include "amdgpu_internal.h"
++
++drm_public int
++amdgpu_create_userqueue(amdgpu_device_handle dev,
++			uint32_t ip_type,
++			uint32_t doorbell_handle,
++			uint32_t doorbell_offset,
++			uint64_t queue_va,
++			uint64_t queue_size,
++			uint64_t wptr_va,
++			uint64_t rptr_va,
++			void *mqd_in,
++			uint32_t flags,
++			uint32_t *queue_id)
++{
++	int ret;
++	union drm_amdgpu_userq userq;
++	uint64_t mqd_size;
++
++	if (!dev)
++		return -EINVAL;
++
++	switch (ip_type) {
++	case AMDGPU_HW_IP_GFX:
++		mqd_size = sizeof(struct drm_amdgpu_userq_mqd_gfx11);
++		break;
++	case AMDGPU_HW_IP_DMA:
++		mqd_size = sizeof(struct drm_amdgpu_userq_mqd_sdma_gfx11);
++		break;
++	case AMDGPU_HW_IP_COMPUTE:
++		mqd_size = sizeof(struct drm_amdgpu_userq_mqd_compute_gfx11);
++		break;
++	default:
++		return -EINVAL;
++	}
++
++	memset(&userq, 0, sizeof(userq));
++
++	userq.in.op = AMDGPU_USERQ_OP_CREATE;
++	userq.in.ip_type = ip_type;
++
++	userq.in.doorbell_handle = doorbell_handle;
++	userq.in.doorbell_offset = doorbell_offset;
++
++	userq.in.queue_va = queue_va;
++	userq.in.queue_size = queue_size;
++	userq.in.wptr_va = wptr_va;
++	userq.in.rptr_va = rptr_va;
++
++	userq.in.mqd = (uint64_t)mqd_in;
++	userq.in.mqd_size = mqd_size;
++	userq.in.flags = flags;
++
++	ret = drmCommandWriteRead(dev->fd, DRM_AMDGPU_USERQ,
++				  &userq, sizeof(userq));
++	*queue_id = userq.out.queue_id;
++
++	return ret;
++}
++
++drm_public int
++amdgpu_free_userqueue(amdgpu_device_handle dev, uint32_t queue_id)
++{
++	union drm_amdgpu_userq userq;
++
++	memset(&userq, 0, sizeof(userq));
++	userq.in.op = AMDGPU_USERQ_OP_FREE;
++	userq.in.queue_id = queue_id;
++
++	return drmCommandWriteRead(dev->fd, DRM_AMDGPU_USERQ,
++				   &userq, sizeof(userq));
++}
++
++drm_public int
++amdgpu_userq_signal(amdgpu_device_handle dev,
++		    struct drm_amdgpu_userq_signal *signal_data)
++{
++	int r;
++
++	r = drmCommandWriteRead(dev->fd, DRM_AMDGPU_USERQ_SIGNAL,
++				signal_data, sizeof(struct drm_amdgpu_userq_signal));
++
++	return r;
++}
++
++drm_public int
++amdgpu_userq_wait(amdgpu_device_handle dev,
++		  struct drm_amdgpu_userq_wait *wait_data)
++{
++	int r;
++
++	r = drmCommandWriteRead(dev->fd, DRM_AMDGPU_USERQ_WAIT,
++				wait_data, sizeof(struct drm_amdgpu_userq_wait));
++
++	return r;
++}
+diff --git a/amdgpu/amdgpu_vamgr.c b/amdgpu/amdgpu_vamgr.c
+index 29944ec837c81a49ed0d09966e72ccf716ef1aa2..6e9cb654b8d9531e96416031fdbc796ed4fad78b 100644
+--- a/amdgpu/amdgpu_vamgr.c
++++ b/amdgpu/amdgpu_vamgr.c
+@@ -325,5 +325,16 @@ drm_public amdgpu_va_manager_handle amdgpu_va_manager_alloc(void)
+ drm_public void amdgpu_va_manager_init(struct amdgpu_va_manager *va_mgr,
++				       uint64_t low_va_offset, uint64_t low_va_max,
++				       uint64_t high_va_offset, uint64_t high_va_max,
++				       uint32_t virtual_address_alignment)
++{
++	amdgpu_va_manager_init2(va_mgr, low_va_offset, low_va_max,
++				high_va_offset, high_va_max,
++				virtual_address_alignment, 0);
++}
++
++drm_public void amdgpu_va_manager_init2(struct amdgpu_va_manager *va_mgr,
+ 					uint64_t low_va_offset, uint64_t low_va_max,
+ 					uint64_t high_va_offset, uint64_t high_va_max,
+-					uint32_t virtual_address_alignment)
++					uint32_t virtual_address_alignment,
++					uint32_t flags)
+ {
+@@ -331,2 +342,4 @@ drm_public void amdgpu_va_manager_init(struct amdgpu_va_manager *va_mgr,
+ 
++	va_mgr->address_prt_wa_control_bit = ~0;
++
+ 	start = low_va_offset;
+@@ -337,3 +350,13 @@ drm_public void amdgpu_va_manager_init(struct amdgpu_va_manager *va_mgr,
+ 	start = max;
+-	max = MAX2(low_va_max, 0x100000000ULL);
++	if ((flags & AMDGPU_VA_MGR_RESERVE_HALF_VA_FOR_PRT) && !high_va_max) {
++		/* Reserve the half VA range for PRT by splitting it in two
++		 * equal halves where one bit controls whether it's the LOW or
++		 * HIGH half.
++		 */
++		va_mgr->address_prt_wa_control_bit = util_last_bit64(low_va_offset ^ low_va_max) - 1;
++		max = low_va_max ^ (1ull << va_mgr->address_prt_wa_control_bit);
++	} else {
++		max = MAX2(low_va_max, 0x100000000ULL);
++	}
++
+ 	amdgpu_vamgr_init(&va_mgr->vamgr_low, start, max,
+@@ -347,3 +370,13 @@ drm_public void amdgpu_va_manager_init(struct amdgpu_va_manager *va_mgr,
+ 	start = max;
+-	max = MAX2(high_va_max, (start & ~0xffffffffULL) + 0x100000000ULL);
++	if ((flags & AMDGPU_VA_MGR_RESERVE_HALF_VA_FOR_PRT) && high_va_max) {
++		/* Reserve the half VA range for PRT by splitting it in two
++		 * equal halves where one bit controls whether it's the LOW or
++		 * HIGH half.
++		 */
++		va_mgr->address_prt_wa_control_bit = util_last_bit64(high_va_offset ^ high_va_max) - 1;
++		max = high_va_max ^ (1ull << va_mgr->address_prt_wa_control_bit);
++	} else {
++		max = MAX2(high_va_max, (start & ~0xffffffffULL) + 0x100000000ULL);
++	}
++
+ 	amdgpu_vamgr_init(&va_mgr->vamgr_high, start, max,
+@@ -359 +392,15 @@ drm_public void amdgpu_va_manager_deinit(struct amdgpu_va_manager *va_mgr)
+ }
++
++drm_public int amdgpu_va_manager_query_sw_info(struct amdgpu_va_manager *va_mgr,
++					       enum amdgpu_va_manager_sw_info info,
++					       void *value)
++{
++	uint32_t *val32 = (uint32_t*)value;
++
++	switch (info) {
++	case amdgpu_va_manager_sw_info_address_prt_wa_control_bit:
++		*val32 = va_mgr->address_prt_wa_control_bit;
++		return 0;
++	}
++	return -EINVAL;
++}
+diff --git a/amdgpu/meson.build b/amdgpu/meson.build
+index dd65fbb3627fac7c853e2a8939c7dad9b54c5fbc..3962d32c2ef02e479c636cf58e0e41efa651ca52 100644
+--- a/amdgpu/meson.build
++++ b/amdgpu/meson.build
+@@ -29,2 +29,3 @@ libdrm_amdgpu = library(
+       'amdgpu_gpu_info.c', 'amdgpu_vamgr.c', 'amdgpu_vm.c', 'handle_table.c',
++      'amdgpu_userq.c',
+     ),
+@@ -57,5 +58,3 @@ ext_libdrm_amdgpu = declare_dependency(
+ 
+-if meson.version().version_compare('>= 0.54.0')
+-  meson.override_dependency('libdrm_amdgpu', ext_libdrm_amdgpu)
+-endif
++meson.override_dependency('libdrm_amdgpu', ext_libdrm_amdgpu)
+ 
+diff --git a/data/amdgpu.ids b/data/amdgpu.ids
+index 914d0e5621e07932088812b07250d73368ef90ca..978e5f746b660ed57763d226dcf7e05df139ce7d 100644
+--- a/data/amdgpu.ids
++++ b/data/amdgpu.ids
+@@ -6,2 +6,19 @@
+ 1.0.0
++1114,	C2,	AMD Radeon 860M Graphics
++1114,	C3,	AMD Radeon 840M Graphics
++1114,	D2,	AMD Radeon 860M Graphics
++1114,	D3,	AMD Radeon 840M Graphics
++1114,	E2,	AMD Radeon 860M Graphics
++1114,	E4,	AMD Radeon 860M Graphics
++1114,	E5,	AMD Radeon 840M Graphics
++1114,	E9,	AMD Radeon 860M Graphics
++1114,	EA,	AMD Radeon 840M Graphics
++1114,	ED,	AMD Radeon 860M Graphics
++1114,	EE,	AMD Radeon 840M Graphics
++1114,	F2,	AMD Radeon 860M Graphics
++1114,	F3,	AMD Radeon 840M Graphics
++1114,	F9,	AMD Radeon 860M Graphics
++1114,	FA,	AMD Radeon 840M Graphics
++1114,	FC,	AMD Radeon 860M Graphics
++1114,	FD,	AMD Radeon 840M Graphics
+ 1309,	00,	AMD Radeon R7 Graphics
+@@ -36,44 +53,80 @@
+ 1506,	C4,	AMD Radeon 610M
+-15BF,	00,	AMD Radeon 780M
+-15BF,	01,	AMD Radeon 760M
+-15BF,	02,	AMD Radeon 780M
+-15BF,	03,	AMD Radeon 760M
+-15BF,	C1,	AMD Radeon 780M
+-15BF,	C2,	AMD Radeon 780M
+-15BF,	C3,	AMD Radeon 760M
+-15BF,	C4,	AMD Radeon 780M
+-15BF,	C5,	AMD Radeon 740M
+-15BF,	C6,	AMD Radeon 780M
+-15BF,	C7,	AMD Radeon 780M
+-15BF,	C8,	AMD Radeon 760M
+-15BF,	C9,	AMD Radeon 780M
+-15BF,	CA,	AMD Radeon 740M
+-15BF,	CB,	AMD Radeon 760M
+-15BF,	CD,	AMD Radeon 760M
+-15BF,	CF,	AMD Radeon 780M
+-15BF,	D0,	AMD Radeon 780M
+-15BF,	D1,	AMD Radeon 780M
+-15BF,	D2,	AMD Radeon 760M
+-15BF,	D3,	AMD Radeon 780M
+-15BF,	D4,	AMD Radeon 780M
+-15BF,	D5,	AMD Radeon 760M
+-15BF,	D6,	AMD Radeon 760M
+-15BF,	D7,	AMD Radeon 780M
+-15BF,	D8,	AMD Radeon 740M
+-15BF,	D9,	AMD Radeon 780M
+-15BF,	DA,	AMD Radeon 780M
+-15BF,	DB,	AMD Radeon 760M
+-15BF,	DC,	AMD Radeon 780M
+-15BF,	DD,	AMD Radeon 780M
+-15BF,	DE,	AMD Radeon 740M
+-15BF,	DF,	AMD Radeon 760M
+-15BF,	F0,	AMD Radeon 760M
+-15C8,	C1,	AMD Radeon 740M
+-15C8,	C2,	AMD Radeon 740M
+-15C8,	C3,	AMD Radeon 740M
+-15C8,	C4,	AMD Radeon 740M
+-15C8,	D1,	AMD Radeon 740M
+-15C8,	D2,	AMD Radeon 740M
+-15C8,	D3,	AMD Radeon 740M
+-15C8,	D4,	AMD Radeon 740M
++150E,	C1,	AMD Radeon 890M Graphics
++150E,	C4,	AMD Radeon 880M Graphics
++150E,	C5,	AMD Radeon 890M Graphics
++150E,	C6,	AMD Radeon 890M Graphics
++150E,	C7,	AMD Radeon 890M Graphics
++150E,	D1,	AMD Radeon 890M Graphics
++150E,	D2,	AMD Radeon 880M Graphics
++150E,	D3,	AMD Radeon 890M Graphics
++150E,	E1,	AMD Radeon 890M Graphics
++150E,	E3,	AMD Radeon 890M Graphics
++150E,	E4,	AMD Radeon 890M Graphics
++150E,	F1,	AMD Radeon 890M Graphics
++150E,	F3,	AMD Radeon 890M Graphics
++1586,	C1,	AMD Radeon 8060S Graphics
++1586,	C2,	AMD Radeon 8050S Graphics
++1586,	C3,	AMD Radeon 8060S Graphics
++1586,	C4,	AMD Radeon 8050S Graphics
++1586,	C6,	AMD Radeon 8060S Graphics
++1586,	D1,	AMD Radeon 8060S Graphics
++1586,	D2,	AMD Radeon 8050S Graphics
++1586,	D4,	AMD Radeon 8050S Graphics
++1586,	D5,	AMD Radeon 8040S Graphics
++15BF,	00,	AMD Radeon 780M Graphics
++15BF,	01,	AMD Radeon 760M Graphics
++15BF,	02,	AMD Radeon 780M Graphics
++15BF,	03,	AMD Radeon 760M Graphics
++15BF,	05,	AMD Radeon 760M Graphics
++15BF,	06,	AMD Radeon 780M Graphics
++15BF,	07,	AMD Radeon 740M Graphics
++15BF,	08,	AMD Radeon 740M Graphics
++15BF,	C1,	AMD Radeon 780M Graphics
++15BF,	C2,	AMD Radeon 780M Graphics
++15BF,	C3,	AMD Radeon 760M Graphics
++15BF,	C4,	AMD Radeon 780M Graphics
++15BF,	C5,	AMD Radeon 740M Graphics
++15BF,	C6,	AMD Radeon 780M Graphics
++15BF,	C7,	AMD Radeon 780M Graphics
++15BF,	C8,	AMD Radeon 760M Graphics
++15BF,	C9,	AMD Radeon 780M Graphics
++15BF,	CA,	AMD Radeon 740M Graphics
++15BF,	CB,	AMD Radeon 760M Graphics
++15BF,	CC,	AMD Radeon 740M Graphics
++15BF,	CD,	AMD Radeon 760M Graphics
++15BF,	CE,	AMD Radeon 740M Graphics
++15BF,	CF,	AMD Radeon 780M Graphics
++15BF,	D0,	AMD Radeon 780M Graphics
++15BF,	D1,	AMD Radeon 780M Graphics
++15BF,	D2,	AMD Radeon 780M Graphics
++15BF,	D3,	AMD Radeon 780M Graphics
++15BF,	D4,	AMD Radeon 780M Graphics
++15BF,	D5,	AMD Radeon 760M Graphics
++15BF,	D6,	AMD Radeon 760M Graphics
++15BF,	D7,	AMD Radeon 780M Graphics
++15BF,	D8,	AMD Radeon 740M Graphics
++15BF,	D9,	AMD Radeon 780M Graphics
++15BF,	DA,	AMD Radeon 780M Graphics
++15BF,	DB,	AMD Radeon 760M Graphics
++15BF,	DC,	AMD Radeon 760M Graphics
++15BF,	DD,	AMD Radeon 780M Graphics
++15BF,	DE,	AMD Radeon 740M Graphics
++15BF,	DF,	AMD Radeon 760M Graphics
++15BF,	F0,	AMD Radeon 760M Graphics
++15C8,	C1,	AMD Radeon 740M Graphics
++15C8,	C2,	AMD Radeon 740M Graphics
++15C8,	C3,	AMD Radeon 740M Graphics
++15C8,	C4,	AMD Radeon 740M Graphics
++15C8,	C5,	AMD Radeon 740M Graphics
++15C8,	C6,	AMD Radeon 740M Graphics
++15C8,	C7,	AMD Radeon 740M Graphics
++15C8,	C8,	AMD Radeon 740M Graphics
++15C8,	D1,	AMD Radeon 740M Graphics
++15C8,	D2,	AMD Radeon 740M Graphics
++15C8,	D3,	AMD Radeon 740M Graphics
++15C8,	D4,	AMD Radeon 740M Graphics
++15C8,	D5,	AMD Radeon 740M Graphics
++15C8,	D6,	AMD Radeon 740M Graphics
++15C8,	D7,	AMD Radeon 740M Graphics
++15C8,	D8,	AMD Radeon 740M Graphics
+ 15D8,	00,	AMD Radeon RX Vega 8 Graphics WS
+@@ -163,2 +216,85 @@
+ 1681,	C9,	AMD Radeon 660M
++1900,	01,	AMD Radeon 780M Graphics
++1900,	02,	AMD Radeon 760M Graphics
++1900,	03,	AMD Radeon 780M Graphics
++1900,	04,	AMD Radeon 760M Graphics
++1900,	05,	AMD Radeon 780M Graphics
++1900,	06,	AMD Radeon 780M Graphics
++1900,	07,	AMD Radeon 760M Graphics
++1900,	B0,	AMD Radeon 780M Graphics
++1900,	B1,	AMD Radeon 780M Graphics
++1900,	B2,	AMD Radeon 780M Graphics
++1900,	B3,	AMD Radeon 780M Graphics
++1900,	B4,	AMD Radeon 780M Graphics
++1900,	B5,	AMD Radeon 780M Graphics
++1900,	B6,	AMD Radeon 780M Graphics
++1900,	B7,	AMD Radeon 760M Graphics
++1900,	B8,	AMD Radeon 760M Graphics
++1900,	B9,	AMD Radeon 780M Graphics
++1900,	BA,	AMD Radeon 780M Graphics
++1900,	BB,	AMD Radeon 780M Graphics
++1900,	C0,	AMD Radeon 780M Graphics
++1900,	C1,	AMD Radeon 760M Graphics
++1900,	C2,	AMD Radeon 780M Graphics
++1900,	C3,	AMD Radeon 760M Graphics
++1900,	C4,	AMD Radeon 780M Graphics
++1900,	C5,	AMD Radeon 780M Graphics
++1900,	C6,	AMD Radeon 760M Graphics
++1900,	C7,	AMD Radeon 780M Graphics
++1900,	C8,	AMD Radeon 760M Graphics
++1900,	C9,	AMD Radeon 780M Graphics
++1900,	CA,	AMD Radeon 760M Graphics
++1900,	CB,	AMD Radeon 780M Graphics
++1900,	CC,	AMD Radeon 780M Graphics
++1900,	CD,	AMD Radeon 760M Graphics
++1900,	CE,	AMD Radeon 780M Graphics
++1900,	CF,	AMD Radeon 760M Graphics
++1900,	D0,	AMD Radeon 780M Graphics
++1900,	D1,	AMD Radeon 760M Graphics
++1900,	D2,	AMD Radeon 780M Graphics
++1900,	D3,	AMD Radeon 760M Graphics
++1900,	D4,	AMD Radeon 780M Graphics
++1900,	D5,	AMD Radeon 780M Graphics
++1900,	D6,	AMD Radeon 760M Graphics
++1900,	D7,	AMD Radeon 780M Graphics
++1900,	D8,	AMD Radeon 760M Graphics
++1900,	D9,	AMD Radeon 780M Graphics
++1900,	DA,	AMD Radeon 760M Graphics
++1900,	DB,	AMD Radeon 780M Graphics
++1900,	DC,	AMD Radeon 780M Graphics
++1900,	DD,	AMD Radeon 760M Graphics
++1900,	DE,	AMD Radeon 780M Graphics
++1900,	DF,	AMD Radeon 760M Graphics
++1900,	F0,	AMD Radeon 780M Graphics
++1900,	F1,	AMD Radeon 780M Graphics
++1900,	F2,	AMD Radeon 780M Graphics
++1901,	C1,	AMD Radeon 740M Graphics
++1901,	C2,	AMD Radeon 740M Graphics
++1901,	C3,	AMD Radeon 740M Graphics
++1901,	C6,	AMD Radeon 740M Graphics
++1901,	C7,	AMD Radeon 740M Graphics
++1901,	C8,	AMD Radeon 740M Graphics
++1901,	C9,	AMD Radeon 740M Graphics
++1901,	CA,	AMD Radeon 740M Graphics
++1901,	D1,	AMD Radeon 740M Graphics
++1901,	D2,	AMD Radeon 740M Graphics
++1901,	D3,	AMD Radeon 740M Graphics
++1901,	D4,	AMD Radeon 740M Graphics
++1901,	D5,	AMD Radeon 740M Graphics
++1901,	D6,	AMD Radeon 740M Graphics
++1901,	D7,	AMD Radeon 740M Graphics
++1901,	D8,	AMD Radeon 740M Graphics
++1902,	C0,	AMD Radeon 840M Graphics
++1902,	C1,	AMD Radeon 840M Graphics
++1902,	C2,	AMD Radeon 820M Graphics
++1902,	C3,	AMD Radeon 840M Graphics
++1902,	C6,	AMD Radeon 820M Graphics
++1902,	C7,	AMD Radeon 840M Graphics
++1902,	C8,	AMD Radeon 840M Graphics
++1902,	C9,	AMD Radeon 820M Graphics
++1902,	CA,	AMD Radeon 840M Graphics
++1902,	D1,	AMD Radeon 840M Graphics
++1902,	D3,	AMD Radeon 840M Graphics
++1902,	D7,	AMD Radeon 840M Graphics
++1902,	D8,	AMD Radeon 840M Graphics
+ 6600,	00,	AMD Radeon HD 8600 / 8700M
+@@ -419,3 +555,3 @@
+ 73A5,	C0,	AMD Radeon RX 6950 XT
+-73AE,	00,	AMD Radeon Pro V620
++73AE,	00,	AMD Radeon Pro V620 MxGPU
+ 73AF,	C0,	AMD Radeon RX 6900 XT
+@@ -468,3 +604,5 @@
+ 7448,	00,	AMD Radeon Pro W7900
++7449,	00,	AMD Radeon Pro W7800 48GB
+ 744A,	00,	AMD Radeon Pro W7900 Dual Slot
++744B,	00,	AMD Radeon Pro W7900D
+ 744C,	C8,	AMD Radeon RX 7900 XTX
+@@ -475,5 +613,7 @@
+ 7460,	00,	AMD Radeon Pro V710
+-7461,	00,	AMD Radeon Pro V710
++7461,	00,	AMD Radeon Pro V710 MxGPU
+ 7470,	00,	AMD Radeon Pro W7700
+ 747E,	C8,	AMD Radeon RX 7800 XT
++747E,	D8,	AMD Radeon RX 7800M
++747E,	DB,	AMD Radeon RX 7700
+ 747E,	FF,	AMD Radeon RX 7700 XT
+@@ -482,2 +622,3 @@
+ 7480,	C1,	AMD Radeon RX 7700S
++7480,	C2,	AMD Radeon RX 7650 GRE
+ 7480,	C3,	AMD Radeon RX 7600S
+@@ -485,7 +626,29 @@
+ 7480,	CF,	AMD Radeon RX 7600
++7481,   C7,     AMD Steam Machine
+ 7483,	CF,	AMD Radeon RX 7600M
+ 7489,	00,	AMD Radeon Pro W7500
++7499,	00,	AMD Radeon Pro W7400
++7499,	C0,	AMD Radeon RX 7400
++7499,	C1,	AMD Radeon RX 7300
+ 74A0,	00,	AMD Instinct MI300A
+ 74A1,	00,	AMD Instinct MI300X
++74A2,	00,	AMD Instinct MI308X
++74A5,	00,	AMD Instinct MI325X
++74A8,	00,	AMD Instinct MI308X HF
++74A9,	00,	AMD Instinct MI300X HF
+ 74B5,	00,	AMD Instinct MI300X VF
++74B6,	00,	AMD Instinct MI308X
++74BD,	00,	AMD Instinct MI300X HF
++7550,	C0,	AMD Radeon RX 9070 XT
++7550,	C2,	AMD Radeon RX 9070 GRE
++7550,	C3,	AMD Radeon RX 9070
++7551,	C0,	AMD Radeon AI PRO R9700
++7551,	C8,	AMD Radeon AI PRO R9600D
++7590,	C0,	AMD Radeon RX 9060 XT
++7590,	C1,	AMD Radeon RX 9060 XT LP
++7590,	C7,	AMD Radeon RX 9060
++75A0,	00,	AMD Instinct MI350X
++75A3,	00,	AMD Instinct MI355X
++75B0,	00,	AMD Instinct MI350X VF
++75B3,	00,	AMD Instinct MI355X VF
+ 9830,	00,	AMD Radeon HD 8400 / R3 Series
+diff --git a/gen_table_fourcc.py b/gen_table_fourcc.py
+index 1473d437a85f909056a113e827abaa36bb46a8f8..cb8f1626c1d8979a8bdc481523fb385b9a6bff83 100644
+--- a/gen_table_fourcc.py
++++ b/gen_table_fourcc.py
+@@ -36,3 +36,3 @@ fm_re = {
+     'intel': r'^#define I915_FORMAT_MOD_(\w+)',
+-    'others': r'^#define DRM_FORMAT_MOD_((?:ARM|SAMSUNG|QCOM|VIVANTE|NVIDIA|BROADCOM|ALLWINNER)\w+)\s',
++    'others': r'^#define DRM_FORMAT_MOD_((?:ARM|APPLE|SAMSUNG|QCOM|VIVANTE|NVIDIA|BROADCOM|ALLWINNER)\w+)\s',
+     'vendors': r'^#define DRM_FORMAT_MOD_VENDOR_(\w+)'
+diff --git a/generated_static_table_fourcc.h b/generated_static_table_fourcc.h
+index a8d014d0600923f565bc826a2cd3ffa2a7edbf6c..acf2ba71d22aaa31b1ba8a391a92dc8439c12a71 100644
+--- a/generated_static_table_fourcc.h
++++ b/generated_static_table_fourcc.h
+@@ -3,3 +3,3 @@
+ static const struct drmFormatModifierInfo drm_format_modifier_table[] = {
+-    { DRM_MODIFIER_INVALID(NONE, INVALID_MODIFIER) },
++    { DRM_MODIFIER_INVALID(NONE, INVALID) },
+     { DRM_MODIFIER_LINEAR(NONE, LINEAR) },
+@@ -13,2 +13,11 @@ static const struct drmFormatModifierInfo drm_format_modifier_table[] = {
+     { DRM_MODIFIER_INTEL(Y_TILED_GEN12_RC_CCS_CC, Y_TILED_GEN12_RC_CCS_CC) },
++    { DRM_MODIFIER_INTEL(4_TILED, 4_TILED) },
++    { DRM_MODIFIER_INTEL(4_TILED_DG2_RC_CCS, 4_TILED_DG2_RC_CCS) },
++    { DRM_MODIFIER_INTEL(4_TILED_DG2_MC_CCS, 4_TILED_DG2_MC_CCS) },
++    { DRM_MODIFIER_INTEL(4_TILED_DG2_RC_CCS_CC, 4_TILED_DG2_RC_CCS_CC) },
++    { DRM_MODIFIER_INTEL(4_TILED_MTL_RC_CCS, 4_TILED_MTL_RC_CCS) },
++    { DRM_MODIFIER_INTEL(4_TILED_MTL_MC_CCS, 4_TILED_MTL_MC_CCS) },
++    { DRM_MODIFIER_INTEL(4_TILED_MTL_RC_CCS_CC, 4_TILED_MTL_RC_CCS_CC) },
++    { DRM_MODIFIER_INTEL(4_TILED_LNL_CCS, 4_TILED_LNL_CCS) },
++    { DRM_MODIFIER_INTEL(4_TILED_BMG_CCS, 4_TILED_BMG_CCS) },
+     { DRM_MODIFIER(SAMSUNG, 64_32_TILE, 64_32_TILE) },
+@@ -16,2 +25,4 @@ static const struct drmFormatModifierInfo drm_format_modifier_table[] = {
+     { DRM_MODIFIER(QCOM, COMPRESSED, COMPRESSED) },
++    { DRM_MODIFIER(QCOM, TILED3, TILED3) },
++    { DRM_MODIFIER(QCOM, TILED2, TILED2) },
+     { DRM_MODIFIER(VIVANTE, TILED, TILED) },
+@@ -35,2 +46,4 @@ static const struct drmFormatModifierInfo drm_format_modifier_table[] = {
+     { DRM_MODIFIER(ALLWINNER, TILED, TILED) },
++    { DRM_MODIFIER(APPLE, GPU_TILED, GPU_TILED) },
++    { DRM_MODIFIER(APPLE, GPU_TILED_COMPRESSED, GPU_TILED_COMPRESSED) },
+ };
+@@ -48,2 +61,4 @@ static const struct drmFormatModifierVendorInfo drm_format_modifier_vendor_table
+     { DRM_FORMAT_MOD_VENDOR_AMLOGIC, "AMLOGIC" },
++    { DRM_FORMAT_MOD_VENDOR_MTK, "MTK" },
++    { DRM_FORMAT_MOD_VENDOR_APPLE, "APPLE" },
+ };
+diff --git a/include/drm/amdgpu_drm.h b/include/drm/amdgpu_drm.h
+index ae3f4e275f20e1a2d27d9c746d3de3e9bceaa395..8db4df395bf934ee36a3becc8a75115669041383 100644
+--- a/include/drm/amdgpu_drm.h
++++ b/include/drm/amdgpu_drm.h
+@@ -56,2 +56,5 @@ extern "C" {
+ #define DRM_AMDGPU_SCHED		0x15
++#define DRM_AMDGPU_USERQ		0x16
++#define DRM_AMDGPU_USERQ_SIGNAL		0x17
++#define DRM_AMDGPU_USERQ_WAIT		0x18
+ 
+@@ -73,2 +76,5 @@ extern "C" {
+ #define DRM_IOCTL_AMDGPU_SCHED		DRM_IOW(DRM_COMMAND_BASE + DRM_AMDGPU_SCHED, union drm_amdgpu_sched)
++#define DRM_IOCTL_AMDGPU_USERQ		DRM_IOWR(DRM_COMMAND_BASE + DRM_AMDGPU_USERQ, union drm_amdgpu_userq)
++#define DRM_IOCTL_AMDGPU_USERQ_SIGNAL	DRM_IOWR(DRM_COMMAND_BASE + DRM_AMDGPU_USERQ_SIGNAL, struct drm_amdgpu_userq_signal)
++#define DRM_IOCTL_AMDGPU_USERQ_WAIT	DRM_IOWR(DRM_COMMAND_BASE + DRM_AMDGPU_USERQ_WAIT, struct drm_amdgpu_userq_wait)
+ 
+@@ -319,2 +325,257 @@ union drm_amdgpu_ctx {
+ 
++/* user queue IOCTL operations */
++#define AMDGPU_USERQ_OP_CREATE	1
++#define AMDGPU_USERQ_OP_FREE	2
++
++/* queue priority levels */
++#define AMDGPU_USERQ_CREATE_FLAGS_QUEUE_PRIORITY_MASK  0x3
++#define AMDGPU_USERQ_CREATE_FLAGS_QUEUE_PRIORITY_SHIFT 0
++#define AMDGPU_USERQ_CREATE_FLAGS_QUEUE_PRIORITY_NORMAL_LOW 0
++#define AMDGPU_USERQ_CREATE_FLAGS_QUEUE_PRIORITY_LOW 1
++#define AMDGPU_USERQ_CREATE_FLAGS_QUEUE_PRIORITY_NORMAL_HIGH 2
++#define AMDGPU_USERQ_CREATE_FLAGS_QUEUE_PRIORITY_HIGH 3 /* admin only */
++/* for queues that need access to protected content */
++#define AMDGPU_USERQ_CREATE_FLAGS_QUEUE_SECURE  (1 << 2)
++
++/*
++ * This structure is a container to pass input configuration
++ * info for all supported userqueue related operations.
++ * For operation AMDGPU_USERQ_OP_CREATE: user is expected
++ *  to set all fields, excep the parameter 'queue_id'.
++ * For operation AMDGPU_USERQ_OP_FREE: the only input parameter expected
++ *  to be set is 'queue_id', eveything else is ignored.
++ */
++struct drm_amdgpu_userq_in {
++	/** AMDGPU_USERQ_OP_* */
++	__u32	op;
++	/** Queue id passed for operation USERQ_OP_FREE */
++	__u32	queue_id;
++	/** the target GPU engine to execute workload (AMDGPU_HW_IP_*) */
++	__u32   ip_type;
++	/**
++	 * @doorbell_handle: the handle of doorbell GEM object
++	 * associated to this userqueue client.
++	 */
++	__u32   doorbell_handle;
++	/**
++	 * @doorbell_offset: 32-bit offset of the doorbell in the doorbell bo.
++	 * Kernel will generate absolute doorbell offset using doorbell_handle
++	 * and doorbell_offset in the doorbell bo.
++	 */
++	__u32   doorbell_offset;
++	/**
++	 * @flags: flags used for queue parameters
++	 */
++	__u32 flags;
++
++	/**
++	 * @queue_va: Virtual address of the GPU memory which holds the queue
++	 * object. The queue holds the workload packets.
++	 */
++	__u64   queue_va;
++	/**
++	 * @queue_size: Size of the queue in bytes, this needs to be 256-byte
++	 * aligned.
++	 */
++	__u64   queue_size;
++	/**
++	 * @rptr_va : Virtual address of the GPU memory which holds the ring RPTR.
++	 * This object must be at least 8 byte in size and aligned to 8-byte offset.
++	 */
++	__u64   rptr_va;
++	/**
++	 * @wptr_va : Virtual address of the GPU memory which holds the ring WPTR.
++	 * This object must be at least 8 byte in size and aligned to 8-byte offset.
++	 *
++	 * Queue, RPTR and WPTR can come from the same object, as long as the size
++	 * and alignment related requirements are met.
++	 */
++	__u64   wptr_va;
++	/**
++	 * @mqd: MQD (memory queue descriptor) is a set of parameters which allow
++	 * the GPU to uniquely define and identify a usermode queue.
++	 *
++	 * MQD data can be of different size for different GPU IP/engine and
++	 * their respective versions/revisions, so this points to a __u64 *
++	 * which holds IP specific MQD of this usermode queue.
++	 */
++	__u64 mqd;
++	/**
++	 * @size: size of MQD data in bytes, it must match the MQD structure
++	 * size of the respective engine/revision defined in UAPI for ex, for
++	 * gfx11 workloads, size = sizeof(drm_amdgpu_userq_mqd_gfx11).
++	 */
++	__u64 mqd_size;
++};
++
++/* The structure to carry output of userqueue ops */
++struct drm_amdgpu_userq_out {
++	/**
++	 * For operation AMDGPU_USERQ_OP_CREATE: This field contains a unique
++	 * queue ID to represent the newly created userqueue in the system, otherwise
++	 * it should be ignored.
++	 */
++	__u32	queue_id;
++	__u32	_pad;
++};
++
++union drm_amdgpu_userq {
++	struct drm_amdgpu_userq_in in;
++	struct drm_amdgpu_userq_out out;
++};
++
++/* GFX V11 IP specific MQD parameters */
++struct drm_amdgpu_userq_mqd_gfx11 {
++	/**
++	 * @shadow_va: Virtual address of the GPU memory to hold the shadow buffer.
++	 * Use AMDGPU_INFO_IOCTL to find the exact size of the object.
++	 */
++	__u64   shadow_va;
++	/**
++	 * @csa_va: Virtual address of the GPU memory to hold the CSA buffer.
++	 * Use AMDGPU_INFO_IOCTL to find the exact size of the object.
++	 */
++	__u64   csa_va;
++};
++
++/* GFX V11 SDMA IP specific MQD parameters */
++struct drm_amdgpu_userq_mqd_sdma_gfx11 {
++	/**
++	 * @csa_va: Virtual address of the GPU memory to hold the CSA buffer.
++	 * This must be a from a separate GPU object, and use AMDGPU_INFO IOCTL
++	 * to get the size.
++	 */
++	__u64   csa_va;
++};
++
++/* GFX V11 Compute IP specific MQD parameters */
++struct drm_amdgpu_userq_mqd_compute_gfx11 {
++	/**
++	 * @eop_va: Virtual address of the GPU memory to hold the EOP buffer.
++	 * This must be a from a separate GPU object, and use AMDGPU_INFO IOCTL
++	 * to get the size.
++	 */
++	__u64   eop_va;
++};
++
++/* userq signal/wait ioctl */
++struct drm_amdgpu_userq_signal {
++	/**
++	 * @queue_id: Queue handle used by the userq fence creation function
++	 * to retrieve the WPTR.
++	 */
++	__u32	queue_id;
++	__u32	pad;
++	/**
++	 * @syncobj_handles: The list of syncobj handles submitted by the user queue
++	 * job to be signaled.
++	 */
++	__u64	syncobj_handles;
++	/**
++	 * @num_syncobj_handles: A count that represents the number of syncobj handles in
++	 * @syncobj_handles.
++	 */
++	__u64	num_syncobj_handles;
++	/**
++	 * @bo_read_handles: The list of BO handles that the submitted user queue job
++	 * is using for read only. This will update BO fences in the kernel.
++	 */
++	__u64	bo_read_handles;
++	/**
++	 * @bo_write_handles: The list of BO handles that the submitted user queue job
++	 * is using for write only. This will update BO fences in the kernel.
++	 */
++	__u64	bo_write_handles;
++	/**
++	 * @num_bo_read_handles: A count that represents the number of read BO handles in
++	 * @bo_read_handles.
++	 */
++	__u32	num_bo_read_handles;
++	/**
++	 * @num_bo_write_handles: A count that represents the number of write BO handles in
++	 * @bo_write_handles.
++	 */
++	__u32	num_bo_write_handles;
++
++};
++
++struct drm_amdgpu_userq_fence_info {
++	/**
++	 * @va: A gpu address allocated for each queue which stores the
++	 * read pointer (RPTR) value.
++	 */
++	__u64	va;
++	/**
++	 * @value: A 64 bit value represents the write pointer (WPTR) of the
++	 * queue commands which compared with the RPTR value to signal the
++	 * fences.
++	 */
++	__u64	value;
++};
++
++struct drm_amdgpu_userq_wait {
++	/**
++	 * @waitq_id: Queue handle used by the userq wait IOCTL to retrieve the
++	 * wait queue and maintain the fence driver references in it.
++	 */
++	__u32	waitq_id;
++	__u32	pad;
++	/**
++	 * @syncobj_handles: The list of syncobj handles submitted by the user queue
++	 * job to get the va/value pairs.
++	 */
++	__u64	syncobj_handles;
++	/**
++	 * @syncobj_timeline_handles: The list of timeline syncobj handles submitted by
++	 * the user queue job to get the va/value pairs at given @syncobj_timeline_points.
++	 */
++	__u64	syncobj_timeline_handles;
++	/**
++	 * @syncobj_timeline_points: The list of timeline syncobj points submitted by the
++	 * user queue job for the corresponding @syncobj_timeline_handles.
++	 */
++	__u64	syncobj_timeline_points;
++	/**
++	 * @bo_read_handles: The list of read BO handles submitted by the user queue
++	 * job to get the va/value pairs.
++	 */
++	__u64	bo_read_handles;
++	/**
++	 * @bo_write_handles: The list of write BO handles submitted by the user queue
++	 * job to get the va/value pairs.
++	 */
++	__u64	bo_write_handles;
++	/**
++	 * @num_syncobj_timeline_handles: A count that represents the number of timeline
++	 * syncobj handles in @syncobj_timeline_handles.
++	 */
++	__u16	num_syncobj_timeline_handles;
++	/**
++	 * @num_fences: This field can be used both as input and output. As input it defines
++	 * the maximum number of fences that can be returned and as output it will specify
++	 * how many fences were actually returned from the ioctl.
++	 */
++	__u16	num_fences;
++	/**
++	 * @num_syncobj_handles: A count that represents the number of syncobj handles in
++	 * @syncobj_handles.
++	 */
++	__u32	num_syncobj_handles;
++	/**
++	 * @num_bo_read_handles: A count that represents the number of read BO handles in
++	 * @bo_read_handles.
++	 */
++	__u32	num_bo_read_handles;
++	/**
++	 * @num_bo_write_handles: A count that represents the number of write BO handles in
++	 * @bo_write_handles.
++	 */
++	__u32	num_bo_write_handles;
++	/**
++	 * @out_fences: The field is a return value from the ioctl containing the list of
++	 * address/value pairs to wait for.
++	 */
++	__u64	out_fences;
++};
++
+ /* vm ioctl */
+@@ -592,2 +853,15 @@ struct drm_amdgpu_gem_va {
+ 	__u64 map_size;
++	/**
++	 * vm_timeline_point is a sequence number used to add new timeline point.
++	 */
++	__u64 vm_timeline_point;
++	/**
++	 * The vm page table update fence is installed in given vm_timeline_syncobj_out
++	 * at vm_timeline_point.
++	 */
++	__u32 vm_timeline_syncobj_out;
++	/** the number of syncobj handles in @input_fence_syncobj_handles */
++	__u32 num_syncobj_handles;
++	/** Array of sync object handle to wait for given input fences */
++	__u64 input_fence_syncobj_handles;
+ };
+@@ -933,2 +1207,4 @@ struct drm_amdgpu_cs_chunk_cp_gfx_shadow {
+ #define AMDGPU_INFO_GPUVM_FAULT			0x23
++/* query FW object size and alignment */
++#define AMDGPU_INFO_UQ_FW_AREAS			0x24
+ 
+@@ -1191,2 +1467,5 @@ struct drm_amdgpu_info_device {
+ 	__u32 csa_alignment;
++	/* Userq IP mask (1 << AMDGPU_HW_IP_*) */
++	__u32 userq_ip_mask;
++	__u32 pad;
+ };
+@@ -1209,2 +1488,23 @@ struct drm_amdgpu_info_hw_ip {
+ 
++/* GFX metadata BO sizes and alignment info (in bytes) */
++struct drm_amdgpu_info_uq_fw_areas_gfx {
++	/* shadow area size */
++	__u32 shadow_size;
++	/* shadow area base virtual mem alignment */
++	__u32 shadow_alignment;
++	/* context save area size */
++	__u32 csa_size;
++	/* context save area base virtual mem alignment */
++	__u32 csa_alignment;
++};
++
++/* IP specific metadata related information used in the
++ * subquery AMDGPU_INFO_UQ_FW_AREAS
++ */
++struct drm_amdgpu_info_uq_fw_areas {
++	union {
++		struct drm_amdgpu_info_uq_fw_areas_gfx gfx;
++	};
++};
++
+ struct drm_amdgpu_info_num_handles {
+diff --git a/include/drm/drm.h b/include/drm/drm.h
+index 4e4f7c2c39e4fac04080a070e14f72d382328bf2..1666e91b19123bf04cd9da6ddd0cadbcdc523303 100644
+--- a/include/drm/drm.h
++++ b/include/drm/drm.h
+@@ -593,5 +593,10 @@ struct drm_set_version {
+ 
+-/* DRM_IOCTL_GEM_CLOSE ioctl argument type */
++/**
++ * struct drm_gem_close - Argument for &DRM_IOCTL_GEM_CLOSE ioctl.
++ * @handle: Handle of the object to be closed.
++ * @pad: Padding.
++ *
++ * Releases the handle to an mm object.
++ */
+ struct drm_gem_close {
+-	/** Handle of the object to be closed. */
+ 	__u32 handle;
+@@ -600,8 +605,14 @@ struct drm_gem_close {
+ 
+-/* DRM_IOCTL_GEM_FLINK ioctl argument type */
++/**
++ * struct drm_gem_flink - Argument for &DRM_IOCTL_GEM_FLINK ioctl.
++ * @handle: Handle for the object being named.
++ * @name: Returned global name.
++ *
++ * Create a global name for an object, returning the name.
++ *
++ * Note that the name does not hold a reference; when the object
++ * is freed, the name goes away.
++ */
+ struct drm_gem_flink {
+-	/** Handle for the object being named */
+ 	__u32 handle;
+-
+-	/** Returned global name */
+ 	__u32 name;
+@@ -609,11 +620,16 @@ struct drm_gem_flink {
+ 
+-/* DRM_IOCTL_GEM_OPEN ioctl argument type */
++/**
++ * struct drm_gem_open - Argument for &DRM_IOCTL_GEM_OPEN ioctl.
++ * @name: Name of object being opened.
++ * @handle: Returned handle for the object.
++ * @size: Returned size of the object
++ *
++ * Open an object using the global name, returning a handle and the size.
++ *
++ * This handle (of course) holds a reference to the object, so the object
++ * will not go away until the handle is deleted.
++ */
+ struct drm_gem_open {
+-	/** Name of object being opened */
+ 	__u32 name;
+-
+-	/** Returned handle for the object */
+ 	__u32 handle;
+-
+-	/** Returned size of the object */
+ 	__u64 size;
+@@ -621,2 +637,17 @@ struct drm_gem_open {
+ 
++/**
++ * struct drm_gem_change_handle - Argument for &DRM_IOCTL_GEM_CHANGE_HANDLE ioctl.
++ * @handle: The handle of a gem object.
++ * @new_handle: An available gem handle.
++ *
++ * This ioctl changes the handle of a GEM object to the specified one.
++ * The new handle must be unused. On success the old handle is closed
++ * and all further IOCTL should refer to the new handle only.
++ * Calls to DRM_IOCTL_PRIME_FD_TO_HANDLE will return the new handle.
++ */
++struct drm_gem_change_handle {
++	__u32 handle;
++	__u32 new_handle;
++};
++
+ /**
+@@ -871,2 +902,17 @@ struct drm_get_cap {
+ 
++/**
++ * DRM_CLIENT_CAP_PLANE_COLOR_PIPELINE
++ *
++ * If set to 1 the DRM core will allow setting the COLOR_PIPELINE
++ * property on a &drm_plane, as well as drm_colorop properties.
++ *
++ * Setting of these plane properties will be rejected when this client
++ * cap is set:
++ * - COLOR_ENCODING
++ * - COLOR_RANGE
++ *
++ * The client must enable &DRM_CLIENT_CAP_ATOMIC first.
++ */
++#define DRM_CLIENT_CAP_PLANE_COLOR_PIPELINE	7
++
+ /* DRM_IOCTL_SET_CLIENT_CAP ioctl argument type */
+@@ -901,3 +947,5 @@ struct drm_syncobj_destroy {
+ #define DRM_SYNCOBJ_FD_TO_HANDLE_FLAGS_IMPORT_SYNC_FILE (1 << 0)
++#define DRM_SYNCOBJ_FD_TO_HANDLE_FLAGS_TIMELINE         (1 << 1)
+ #define DRM_SYNCOBJ_HANDLE_TO_FD_FLAGS_EXPORT_SYNC_FILE (1 << 0)
++#define DRM_SYNCOBJ_HANDLE_TO_FD_FLAGS_TIMELINE         (1 << 1)
+ struct drm_syncobj_handle {
+@@ -908,2 +956,4 @@ struct drm_syncobj_handle {
+ 	__u32 pad;
++
++	__u64 point;
+ };
+@@ -1020,2 +1070,9 @@ struct drm_crtc_queue_sequence {
+ 
++#define DRM_CLIENT_NAME_MAX_LEN		64
++struct drm_set_client_name {
++	__u64 name_len;
++	__u64 name;
++};
++
++
+ #if defined(__cplusplus)
+@@ -1284,2 +1341,20 @@ extern "C" {
+ 
++/**
++ * DRM_IOCTL_SET_CLIENT_NAME - Attach a name to a drm_file
++ *
++ * Having a name allows for easier tracking and debugging.
++ * The length of the name (without null ending char) must be
++ * <= DRM_CLIENT_NAME_MAX_LEN.
++ * The call will fail if the name contains whitespaces or non-printable chars.
++ */
++#define DRM_IOCTL_SET_CLIENT_NAME	DRM_IOWR(0xD1, struct drm_set_client_name)
++
++/**
++ * DRM_IOCTL_GEM_CHANGE_HANDLE - Move an object to a different handle
++ *
++ * Some applications (notably CRIU) need objects to have specific gem handles.
++ * This ioctl changes the object at one gem handle to use a new gem handle.
++ */
++#define DRM_IOCTL_GEM_CHANGE_HANDLE    DRM_IOWR(0xD2, struct drm_gem_change_handle)
++
+ /*
+diff --git a/include/drm/drm_fourcc.h b/include/drm/drm_fourcc.h
+index 8a9c54b56b0624eb4eb5582fe6889e3d08873e66..4a138b5f2c47c60b1611d747661692855b292688 100644
+--- a/include/drm/drm_fourcc.h
++++ b/include/drm/drm_fourcc.h
+@@ -212,2 +212,6 @@ extern "C" {
+ 
++/* 48 bpp RGB */
++#define DRM_FORMAT_RGB161616 fourcc_code('R', 'G', '4', '8') /* [47:0] R:G:B 16:16:16 little endian */
++#define DRM_FORMAT_BGR161616 fourcc_code('B', 'G', '4', '8') /* [47:0] B:G:R 16:16:16 little endian */
++
+ /* 64 bpp RGB */
+@@ -220,3 +224,3 @@ extern "C" {
+ /*
+- * Floating point 64bpp RGB
++ * Half-Floating point - 16b/component
+  * IEEE 754-2008 binary16 half-precision float
+@@ -230,2 +234,16 @@ extern "C" {
+ 
++#define DRM_FORMAT_R16F          fourcc_code('R', ' ', ' ', 'H') /* [15:0] R 16 little endian */
++#define DRM_FORMAT_GR1616F       fourcc_code('G', 'R', ' ', 'H') /* [31:0] G:R 16:16 little endian */
++#define DRM_FORMAT_BGR161616F    fourcc_code('B', 'G', 'R', 'H') /* [47:0] B:G:R 16:16:16 little endian */
++
++/*
++ * Floating point - 32b/component
++ * IEEE 754-2008 binary32 float
++ * [31:0] sign:exponent:mantissa 1:8:23
++ */
++#define DRM_FORMAT_R32F          fourcc_code('R', ' ', ' ', 'F') /* [31:0] R 32 little endian */
++#define DRM_FORMAT_GR3232F       fourcc_code('G', 'R', ' ', 'F') /* [63:0] R:G 32:32 little endian */
++#define DRM_FORMAT_BGR323232F    fourcc_code('B', 'G', 'R', 'F') /* [95:0] R:G:B 32:32:32 little endian */
++#define DRM_FORMAT_ABGR32323232F fourcc_code('A', 'B', '8', 'F') /* [127:0] R:G:B:A 32:32:32:32 little endian */
++
+ /*
+@@ -379,2 +397,38 @@ extern "C" {
+ 
++/*
++ * 3 plane YCbCr LSB aligned
++ * In order to use these formats in a similar fashion to MSB aligned ones
++ * implementation can multiply the values by 2^6=64. For that reason the padding
++ * must only contain zeros.
++ * index 0 = Y plane, [15:0] z:Y [6:10] little endian
++ * index 1 = Cr plane, [15:0] z:Cr [6:10] little endian
++ * index 2 = Cb plane, [15:0] z:Cb [6:10] little endian
++ */
++#define DRM_FORMAT_S010	fourcc_code('S', '0', '1', '0') /* 2x2 subsampled Cb (1) and Cr (2) planes 10 bits per channel */
++#define DRM_FORMAT_S210	fourcc_code('S', '2', '1', '0') /* 2x1 subsampled Cb (1) and Cr (2) planes 10 bits per channel */
++#define DRM_FORMAT_S410	fourcc_code('S', '4', '1', '0') /* non-subsampled Cb (1) and Cr (2) planes 10 bits per channel */
++
++/*
++ * 3 plane YCbCr LSB aligned
++ * In order to use these formats in a similar fashion to MSB aligned ones
++ * implementation can multiply the values by 2^4=16. For that reason the padding
++ * must only contain zeros.
++ * index 0 = Y plane, [15:0] z:Y [4:12] little endian
++ * index 1 = Cr plane, [15:0] z:Cr [4:12] little endian
++ * index 2 = Cb plane, [15:0] z:Cb [4:12] little endian
++ */
++#define DRM_FORMAT_S012	fourcc_code('S', '0', '1', '2') /* 2x2 subsampled Cb (1) and Cr (2) planes 12 bits per channel */
++#define DRM_FORMAT_S212	fourcc_code('S', '2', '1', '2') /* 2x1 subsampled Cb (1) and Cr (2) planes 12 bits per channel */
++#define DRM_FORMAT_S412	fourcc_code('S', '4', '1', '2') /* non-subsampled Cb (1) and Cr (2) planes 12 bits per channel */
++
++/*
++ * 3 plane YCbCr
++ * index 0 = Y plane, [15:0] Y little endian
++ * index 1 = Cr plane, [15:0] Cr little endian
++ * index 2 = Cb plane, [15:0] Cb little endian
++ */
++#define DRM_FORMAT_S016	fourcc_code('S', '0', '1', '6') /* 2x2 subsampled Cb (1) and Cr (2) planes 16 bits per channel */
++#define DRM_FORMAT_S216	fourcc_code('S', '2', '1', '6') /* 2x1 subsampled Cb (1) and Cr (2) planes 16 bits per channel */
++#define DRM_FORMAT_S416	fourcc_code('S', '4', '1', '6') /* non-subsampled Cb (1) and Cr (2) planes 16 bits per channel */
++
+ /*
+@@ -423,2 +477,4 @@ extern "C" {
+ #define DRM_FORMAT_MOD_VENDOR_AMLOGIC 0x0a
++#define DRM_FORMAT_MOD_VENDOR_MTK     0x0b
++#define DRM_FORMAT_MOD_VENDOR_APPLE   0x0c
+ 
+@@ -704,2 +760,27 @@ extern "C" {
+ 
++/*
++ * Intel Color Control Surfaces (CCS) for graphics ver. 20 unified compression
++ * on integrated graphics
++ *
++ * The main surface is Tile 4 and at plane index 0. For semi-planar formats
++ * like NV12, the Y and UV planes are Tile 4 and are located at plane indices
++ * 0 and 1, respectively. The CCS for all planes are stored outside of the
++ * GEM object in a reserved memory area dedicated for the storage of the
++ * CCS data for all compressible GEM objects.
++ */
++#define I915_FORMAT_MOD_4_TILED_LNL_CCS fourcc_mod_code(INTEL, 16)
++
++/*
++ * Intel Color Control Surfaces (CCS) for graphics ver. 20 unified compression
++ * on discrete graphics
++ *
++ * The main surface is Tile 4 and at plane index 0. For semi-planar formats
++ * like NV12, the Y and UV planes are Tile 4 and are located at plane indices
++ * 0 and 1, respectively. The CCS for all planes are stored outside of the
++ * GEM object in a reserved memory area dedicated for the storage of the
++ * CCS data for all compressible GEM objects. The GEM object must be stored in
++ * contiguous memory with a size aligned to 64KB
++ */
++#define I915_FORMAT_MOD_4_TILED_BMG_CCS fourcc_mod_code(INTEL, 17)
++
+ /*
+@@ -900,10 +981,16 @@ extern "C" {
+  *
+- * 22:22 s     Sector layout.  On Tegra GPUs prior to Xavier, there is a further
+- *             bit remapping step that occurs at an even lower level than the
+- *             page kind and block linear swizzles.  This causes the layout of
+- *             surfaces mapped in those SOC's GPUs to be incompatible with the
+- *             equivalent mapping on other GPUs in the same system.
+- *
+- *               0 = Tegra K1 - Tegra Parker/TX2 Layout.
+- *               1 = Desktop GPU and Tegra Xavier+ Layout
++ * 22:22 s     Sector layout.  There is a further bit remapping step that occurs
++ * 26:27       at an even lower level than the page kind and block linear
++ *             swizzles.  This causes the bit arrangement of surfaces in memory
++ *             to differ subtly, and prevents direct sharing of surfaces between
++ *             GPUs with different layouts.
++ *
++ *               0 = Tegra K1 - Tegra Parker/TX2 Layout
++ *               1 = Pre-GB20x, GB20x 32+ bpp, GB10, Tegra Xavier-Orin Layout
++ *               2 = GB20x(Blackwell 2)+ 8 bpp surface layout
++ *               3 = GB20x(Blackwell 2)+ 16 bpp surface layout
++ *               4 = Reserved for future use.
++ *               5 = Reserved for future use.
++ *               6 = Reserved for future use.
++ *               7 = Reserved for future use.
+  *
+@@ -922,3 +1009,3 @@ extern "C" {
+  *
+- * 55:25 -     Reserved for future use.  Must be zero.
++ * 55:28 -     Reserved for future use.  Must be zero.
+  */
+@@ -930,2 +1017,3 @@ extern "C" {
+ 				 (((s) & 0x1) << 22) | \
++				 (((s) & 0x6) << 25) | \
+ 				 (((c) & 0x7) << 23)))
+@@ -1430,2 +1518,86 @@ drm_fourcc_canonicalize_nvidia_format_mod(__u64 modifier)
+ 
++/* MediaTek modifiers
++ * Bits  Parameter                Notes
++ * ----- ------------------------ ---------------------------------------------
++ *   7: 0 TILE LAYOUT              Values are MTK_FMT_MOD_TILE_*
++ *  15: 8 COMPRESSION              Values are MTK_FMT_MOD_COMPRESS_*
++ *  23:16 10 BIT LAYOUT            Values are MTK_FMT_MOD_10BIT_LAYOUT_*
++ *
++ */
++
++#define DRM_FORMAT_MOD_MTK(__flags)		fourcc_mod_code(MTK, __flags)
++
++/*
++ * MediaTek Tiled Modifier
++ * The lowest 8 bits of the modifier is used to specify the tiling
++ * layout. Only the 16L_32S tiling is used for now, but we define an
++ * "untiled" version and leave room for future expansion.
++ */
++#define MTK_FMT_MOD_TILE_MASK     0xf
++#define MTK_FMT_MOD_TILE_NONE     0x0
++#define MTK_FMT_MOD_TILE_16L32S   0x1
++
++/*
++ * Bits 8-15 specify compression options
++ */
++#define MTK_FMT_MOD_COMPRESS_MASK (0xf << 8)
++#define MTK_FMT_MOD_COMPRESS_NONE (0x0 << 8)
++#define MTK_FMT_MOD_COMPRESS_V1   (0x1 << 8)
++
++/*
++ * Bits 16-23 specify how the bits of 10 bit formats are
++ * stored out in memory
++ */
++#define MTK_FMT_MOD_10BIT_LAYOUT_MASK      (0xf << 16)
++#define MTK_FMT_MOD_10BIT_LAYOUT_PACKED    (0x0 << 16)
++#define MTK_FMT_MOD_10BIT_LAYOUT_LSBTILED  (0x1 << 16)
++#define MTK_FMT_MOD_10BIT_LAYOUT_LSBRASTER (0x2 << 16)
++
++/* alias for the most common tiling format */
++#define DRM_FORMAT_MOD_MTK_16L_32S_TILE  DRM_FORMAT_MOD_MTK(MTK_FMT_MOD_TILE_16L32S)
++
++/*
++ * Apple GPU-tiled layouts.
++ *
++ * Apple GPUs support nonlinear tilings with optional lossless compression.
++ *
++ * GPU-tiled images are divided into 16KiB tiles:
++ *
++ *     Bytes per pixel  Tile size
++ *     ---------------  ---------
++ *                   1  128x128
++ *                   2  128x64
++ *                   4  64x64
++ *                   8  64x32
++ *                  16  32x32
++ *
++ * Tiles are raster-order. Pixels within a tile are interleaved (Morton order).
++ *
++ * Compressed images pad the body to 128-bytes and are immediately followed by a
++ * metadata section. The metadata section rounds the image dimensions to
++ * powers-of-two and contains 8 bytes for each 16x16 compression subtile.
++ * Subtiles are interleaved (Morton order).
++ *
++ * All images are 128-byte aligned.
++ *
++ * These layouts fundamentally do not have meaningful strides. No matter how we
++ * specify strides for these layouts, userspace unaware of Apple image layouts
++ * will be unable to use correctly the specified stride for any purpose.
++ * Userspace aware of the image layouts do not use strides. The most "correct"
++ * convention would be setting the image stride to 0. Unfortunately, some
++ * software assumes the stride is at least (width * bytes per pixel). We
++ * therefore require that stride equals (width * bytes per pixel). Since the
++ * stride is arbitrary here, we pick the simplest convention.
++ *
++ * Although containing two sections, compressed image layouts are treated in
++ * software as a single plane. This is modelled after AFBC, a similar
++ * scheme. Attempting to separate the sections to be "explicit" in DRM would
++ * only generate more confusion, as software does not treat the image this way.
++ *
++ * For detailed information on the hardware image layouts, see
++ * https://docs.mesa3d.org/drivers/asahi.html#image-layouts
++ */
++#define DRM_FORMAT_MOD_APPLE_GPU_TILED fourcc_mod_code(APPLE, 1)
++#define DRM_FORMAT_MOD_APPLE_GPU_TILED_COMPRESSED fourcc_mod_code(APPLE, 2)
++
+ /*
+@@ -1493,2 +1665,3 @@ drm_fourcc_canonicalize_nvidia_format_mod(__u64 modifier)
+ #define AMD_FMT_MOD_TILE_GFX9_64K_D 10
++#define AMD_FMT_MOD_TILE_GFX9_4K_D_X 22
+ #define AMD_FMT_MOD_TILE_GFX9_64K_S_X 25
+@@ -1508,2 +1681,4 @@ drm_fourcc_canonicalize_nvidia_format_mod(__u64 modifier)
+  */
++#define AMD_FMT_MOD_TILE_GFX12_256B_2D 1
++#define AMD_FMT_MOD_TILE_GFX12_4K_2D 2
+ #define AMD_FMT_MOD_TILE_GFX12_64K_2D 3
+@@ -1542,5 +1717,2 @@ drm_fourcc_canonicalize_nvidia_format_mod(__u64 modifier)
+ 
+-#define AMD_FMT_MOD_GFX12_DCC_MAX_COMPRESSED_BLOCK_SHIFT     3
+-#define AMD_FMT_MOD_GFX12_DCC_MAX_COMPRESSED_BLOCK_MASK      0x3 /* 0:64B, 1:128B, 2:256B */
+-
+ /*
+diff --git a/include/drm/drm_mode.h b/include/drm/drm_mode.h
+index d390011b89b49546bd4ebf47b71567cb1bc958ce..cbbbfc1dfe2b806c641c720b0215e825e350bd03 100644
+--- a/include/drm/drm_mode.h
++++ b/include/drm/drm_mode.h
+@@ -631,2 +631,3 @@ struct drm_mode_connector_set_property {
+ #define DRM_MODE_OBJECT_PLANE 0xeeeeeeee
++#define DRM_MODE_OBJECT_COLOROP 0xfafafafa
+ #define DRM_MODE_OBJECT_ANY 0
+@@ -848,2 +849,16 @@ struct drm_color_ctm {
+ 
++struct drm_color_ctm_3x4 {
++	/*
++	 * Conversion matrix with 3x4 dimensions in S31.32 sign-magnitude
++	 * (not two's complement!) format.
++	 *
++	 * out   matrix          in
++	 * |R|   |0  1  2  3 |   | R |
++	 * |G| = |4  5  6  7 | x | G |
++	 * |B|   |8  9  10 11|   | B |
++	 *                       |1.0|
++	 */
++	__u64 matrix[12];
++};
++
+ struct drm_color_lut {
+@@ -859,4 +874,125 @@ struct drm_color_lut {
+ 
++/*
++ * struct drm_color_lut32
++ *
++ * 32-bit per channel color LUT entry, similar to drm_color_lut.
++ */
++struct drm_color_lut32 {
++	__u32 red;
++	__u32 green;
++	__u32 blue;
++	__u32 reserved;
++};
++
++/**
++ * enum drm_colorop_type - Type of color operation
++ *
++ * drm_colorops can be of many different types. Each type behaves differently
++ * and defines a different set of properties. This enum defines all types and
++ * gives a high-level description.
++ */
++enum drm_colorop_type {
++	/**
++	 * @DRM_COLOROP_1D_CURVE:
++	 *
++	 * enum string "1D Curve"
++	 *
++	 * A 1D curve that is being applied to all color channels. The
++	 * curve is specified via the CURVE_1D_TYPE colorop property.
++	 */
++	DRM_COLOROP_1D_CURVE,
++
++	/**
++	 * @DRM_COLOROP_1D_LUT:
++	 *
++	 * enum string "1D LUT"
++	 *
++	 * A simple 1D LUT of uniformly spaced &drm_color_lut32 entries,
++	 * packed into a blob via the DATA property. The driver's
++	 * expected LUT size is advertised via the SIZE property.
++	 *
++	 * The DATA blob is an array of struct drm_color_lut32 with size
++	 * of "size".
++	 */
++	DRM_COLOROP_1D_LUT,
++
++	/**
++	 * @DRM_COLOROP_CTM_3X4:
++	 *
++	 * enum string "3x4 Matrix"
++	 *
++	 * A 3x4 matrix. Its values are specified via the
++	 * &drm_color_ctm_3x4 struct provided via the DATA property.
++	 *
++	 * The DATA blob is a float[12]:
++	 * out   matrix          in
++	 * | R |   | 0  1  2  3  |   | R |
++	 * | G | = | 4  5  6  7  | x | G |
++	 * | B |   | 8  9  10 12 |   | B |
++	 */
++	DRM_COLOROP_CTM_3X4,
++
++	/**
++	 * @DRM_COLOROP_MULTIPLIER:
++	 *
++	 * enum string "Multiplier"
++	 *
++	 * A simple multiplier, applied to all color values. The
++	 * multiplier is specified as a S31.32 via the MULTIPLIER
++	 * property.
++	 */
++	DRM_COLOROP_MULTIPLIER,
++
++	/**
++	 * @DRM_COLOROP_3D_LUT:
++	 *
++	 * enum string "3D LUT"
++	 *
++	 * A 3D LUT of &drm_color_lut32 entries,
++	 * packed into a blob via the DATA property. The driver's expected
++	 * LUT size is advertised via the SIZE property, i.e., a 3D LUT with
++	 * 17x17x17 entries will have SIZE set to 17.
++	 *
++	 * The DATA blob is a 3D array of struct drm_color_lut32 with dimension
++	 * length of "size".
++	 * The LUT elements are traversed like so:
++	 *
++	 *   for B in range 0..n
++	 *     for G in range 0..n
++	 *       for R in range 0..n
++	 *        index = R + n * (G + n * B)
++	 *         color = lut3d[index]
++	 */
++	DRM_COLOROP_3D_LUT,
++};
++
++/**
++ * enum drm_colorop_lut3d_interpolation_type - type of 3DLUT interpolation
++ */
++enum drm_colorop_lut3d_interpolation_type {
++	/**
++	 * @DRM_COLOROP_LUT3D_INTERPOLATION_TETRAHEDRAL:
++	 *
++	 * Tetrahedral 3DLUT interpolation
++	 */
++	DRM_COLOROP_LUT3D_INTERPOLATION_TETRAHEDRAL,
++};
++
++/**
++ * enum drm_colorop_lut1d_interpolation_type - type of interpolation for 1D LUTs
++ */
++enum drm_colorop_lut1d_interpolation_type {
++	/**
++	 * @DRM_COLOROP_LUT1D_INTERPOLATION_LINEAR:
++	 *
++	 * Linear interpolation. Values between points of the LUT will be
++	 * linearly interpolated.
++	 */
++	DRM_COLOROP_LUT1D_INTERPOLATION_LINEAR,
++};
++
+ /**
+  * struct drm_plane_size_hint - Plane size hints
++ * @width: The width of the plane in pixel
++ * @height: The height of the plane in pixel
+  *
+@@ -962,2 +1098,10 @@ struct hdr_output_metadata {
+  * page-flip is done.
++ *
++ * When used with atomic uAPI, one event will be delivered per CRTC included in
++ * the atomic commit. A CRTC is included in an atomic commit if one of its
++ * properties is set, or if a property is set on a connector or plane linked
++ * via the CRTC_ID property to the CRTC. At least one CRTC must be included,
++ * and all pulled in CRTCs must be either previously or newly powered on (in
++ * other words, a powered off CRTC which stays off cannot be included in the
++ * atomic commit).
+  */
+@@ -1058,3 +1202,3 @@ struct drm_mode_crtc_page_flip_target {
+  * @width: buffer width in pixels
+- * @bpp: bits per pixel
++ * @bpp: color mode
+  * @flags: must be zero
+@@ -1066,2 +1210,50 @@ struct drm_mode_crtc_page_flip_target {
+  * the kernel fills @handle, @pitch and @size.
++ *
++ * The value of @bpp is a color-mode number describing a specific format
++ * or a variant thereof. The value often corresponds to the number of bits
++ * per pixel for most modes, although there are exceptions. Each color mode
++ * maps to a DRM format plus a number of modes with similar pixel layout.
++ * Framebuffer layout is always linear.
++ *
++ * Support for all modes and formats is optional. Even if dumb-buffer
++ * creation with a certain color mode succeeds, it is not guaranteed that
++ * the DRM driver supports any of the related formats. Most drivers support
++ * a color mode of 32 with a format of DRM_FORMAT_XRGB8888 on their primary
++ * plane.
++ *
++ * +------------+------------------------+------------------------+
++ * | Color mode | Framebuffer format     | Compatible formats     |
++ * +============+========================+========================+
++ * |     32     |  * DRM_FORMAT_XRGB8888 |  * DRM_FORMAT_BGRX8888 |
++ * |            |                        |  * DRM_FORMAT_RGBX8888 |
++ * |            |                        |  * DRM_FORMAT_XBGR8888 |
++ * +------------+------------------------+------------------------+
++ * |     24     |  * DRM_FORMAT_RGB888   |  * DRM_FORMAT_BGR888   |
++ * +------------+------------------------+------------------------+
++ * |     16     |  * DRM_FORMAT_RGB565   |  * DRM_FORMAT_BGR565   |
++ * +------------+------------------------+------------------------+
++ * |     15     |  * DRM_FORMAT_XRGB1555 |  * DRM_FORMAT_BGRX1555 |
++ * |            |                        |  * DRM_FORMAT_RGBX1555 |
++ * |            |                        |  * DRM_FORMAT_XBGR1555 |
++ * +------------+------------------------+------------------------+
++ * |      8     |  * DRM_FORMAT_C8       |  * DRM_FORMAT_D8       |
++ * |            |                        |  * DRM_FORMAT_R8       |
++ * +------------+------------------------+------------------------+
++ * |      4     |  * DRM_FORMAT_C4       |  * DRM_FORMAT_D4       |
++ * |            |                        |  * DRM_FORMAT_R4       |
++ * +------------+------------------------+------------------------+
++ * |      2     |  * DRM_FORMAT_C2       |  * DRM_FORMAT_D2       |
++ * |            |                        |  * DRM_FORMAT_R2       |
++ * +------------+------------------------+------------------------+
++ * |      1     |  * DRM_FORMAT_C1       |  * DRM_FORMAT_D1       |
++ * |            |                        |  * DRM_FORMAT_R1       |
++ * +------------+------------------------+------------------------+
++ *
++ * Color modes of 10, 12, 15, 30 and 64 are only supported for use by
++ * legacy user space. Please don't use them in new code. Other modes
++ * are not support.
++ *
++ * Do not attempt to allocate anything but linear framebuffer memory
++ * with single-plane RGB data. Allocation of other framebuffer
++ * layouts requires dedicated ioctls in the respective DRM driver.
+  */
+diff --git a/meson.build b/meson.build
+index 2991c8fff2bfd243c389585b86bc1fdf1ad0197c..8c4ab9de319c295d4464ad9d2b564a7f319ceafa 100644
+--- a/meson.build
++++ b/meson.build
+@@ -28,3 +28,3 @@ project(
+   ['c'],
+-  version : '2.4.124',
++  version : '2.4.133',
+   license : 'MIT',
+@@ -53,2 +53,4 @@ cc = meson.get_compiler('c')
+ 
++config.set10('HAVE_SECURE_GETENV', cc.has_function('secure_getenv'))
++
+ android = cc.compiles('''int func() { return __ANDROID__; }''')
+diff --git a/util_math.h b/util_math.h
+index 35bf451294fd8943593e02deb625a77151d0063c..04a0966c00819d2c387fe89df068bb8bc75bdb3c 100644
+--- a/util_math.h
++++ b/util_math.h
+@@ -26,2 +26,4 @@
+ 
++#include <stdint.h>
++
+ #define MIN2( A, B )   ( (A)<(B) ? (A) : (B) )
+@@ -33,2 +35,23 @@
+ 
++static inline unsigned
++util_last_bit64(uint64_t u)
++{
++#if defined(HAVE___BUILTIN_CLZLL)
++	return u == 0 ? 0 : 64 - __builtin_clzll(u);
++#elif defined(_MSC_VER) && (_M_AMD64 || _M_ARM64 || _M_IA64)
++	unsigned long index;
++	if (_BitScanReverse64(&index, u))
++		return index + 1;
++	else
++		return 0;
++#else
++	unsigned r = 0;
++	while (u) {
++		r++;
++		u >>= 1;
++	}
++	return r;
++#endif
++}
++
+ #endif /*_UTIL_MATH_H_*/
+diff --git a/xf86drm.c b/xf86drm.c
+index 6ca5626363f10e7247638fb2dadea650d429d43f..53d135469c4253fc1a12ad2131170f857e989fe9 100644
+--- a/xf86drm.c
++++ b/xf86drm.c
+@@ -44,2 +44,3 @@
+ #include <errno.h>
++#include <libgen.h>
+ #include <limits.h>
+@@ -349,5 +350,6 @@ drmGetFormatModifierNameFromNvidia(uint64_t modifier)
+         char *mod_nvidia;
+-        asprintf(&mod_nvidia, "BLOCK_LINEAR_2D,HEIGHT=%"PRIu64",KIND=%"PRIu64","
++        if (asprintf(&mod_nvidia, "BLOCK_LINEAR_2D,HEIGHT=%"PRIu64",KIND=%"PRIu64","
+                  "GEN=%"PRIu64",SECTOR=%"PRIu64",COMPRESSION=%"PRIu64"", height,
+-                 kind, gen, sector, compression);
++                 kind, gen, sector, compression) < 0)
++            mod_nvidia = NULL;
+         return mod_nvidia;
+@@ -543,3 +545,4 @@ drmGetFormatModifierNameFromAmlogic(uint64_t modifier)
+ 
+-    asprintf(&mod_amlogic, "FBC,LAYOUT=%s,OPTIONS=%s", layout_str, opts_str);
++    if (asprintf(&mod_amlogic, "FBC,LAYOUT=%s,OPTIONS=%s", layout_str, opts_str) < 0)
++        mod_amlogic = NULL;
+     return mod_amlogic;
+@@ -607,3 +610,4 @@ drmGetFormatModifierNameFromVivante(uint64_t modifier)
+ 
+-    asprintf(&mod_vivante, "%s%s%s", color_tiling, tile_status, compression);
++    if (asprintf(&mod_vivante, "%s%s%s", color_tiling, tile_status, compression) < 0)
++        mod_vivante = NULL;
+     return mod_vivante;
+@@ -980,2 +984,7 @@ static int drmOpenMinor(int minor, int create, int type)
+  *
++ * \deprecated
++ * This function doesn't work when a device goes away (as is often the case
++ * with simpledrm). drmGetDevices2 should be used instead to enumerate DRM
++ * devices.
++ *
+  * \internal
+@@ -1345,7 +1354,7 @@ static void drmCopyVersion(drmVersionPtr d, const drm_version_t *s)
+     d->name_len           = s->name_len;
+-    d->name               = strdup(s->name);
++    d->name               = s->name ? strdup(s->name) : NULL;
+     d->date_len           = s->date_len;
+-    d->date               = strdup(s->date);
++    d->date               = s->date ? strdup(s->date) : NULL;
+     d->desc_len           = s->desc_len;
+-    d->desc               = strdup(s->desc);
++    d->desc               = s->desc ? strdup(s->desc) : NULL;
+ }
+@@ -3589,2 +3598,3 @@ static int get_subsystem_type(const char *device_path)
+         { "/virtio", DRM_BUS_VIRTIO },
++        { "/faux", DRM_BUS_FAUX },
+     };
+@@ -3792,2 +3802,5 @@ drm_public int drmDevicesEqual(drmDevicePtr a, drmDevicePtr b)
+ 
++    case DRM_BUS_FAUX:
++        return memcmp(a->businfo.faux, b->businfo.faux, sizeof(drmFauxBusInfo)) == 0;
++
+     default:
+@@ -4454,2 +4467,58 @@ free_device:
+ 
++static int drmParseFauxBusInfo(int maj, int min, char *fullname)
++{
++#ifdef __linux__
++    char path[PATH_MAX + 1] = "";
++    char real_path[PATH_MAX + 1] = "";
++    char *name;
++
++    snprintf(path, sizeof(path), "/sys/dev/char/%d:%d/device", maj, min);
++
++    if (!realpath(path, real_path))
++        return -errno;
++
++    name = basename(real_path);
++    if (!name)
++        return -ENOENT;
++
++    strncpy(fullname, name, DRM_FAUX_DEVICE_NAME_LEN - 1);
++    fullname[DRM_FAUX_DEVICE_NAME_LEN - 1] = '\0';
++
++    return 0;
++#else
++#warning "Missing implementation of drmParseFauxBusInfo"
++    return -EINVAL;
++#endif
++}
++
++static int drmProcessFauxDevice(drmDevicePtr *device,
++                                const char *node, int node_type,
++                                int maj, int min, bool fetch_deviceinfo,
++                                uint32_t flags)
++{
++    drmDevicePtr dev;
++    char *ptr;
++    int ret;
++
++    dev = drmDeviceAlloc(node_type, node, sizeof(drmFauxBusInfo), 0, &ptr);
++    if (!dev)
++        return -ENOMEM;
++
++    dev->bustype = DRM_BUS_FAUX;
++
++    dev->businfo.faux = (drmFauxBusInfoPtr)ptr;
++
++    ret = drmParseFauxBusInfo(maj, min, dev->businfo.faux->name);
++    if (ret < 0)
++        goto free_device;
++
++    *device = dev;
++
++    return 0;
++
++free_device:
++    free(dev);
++    return ret;
++}
++
+ static int
+@@ -4506,2 +4575,5 @@ process_device(drmDevicePtr *device, const char *d_name,
+                                       fetch_deviceinfo, flags);
++    case DRM_BUS_FAUX:
++        return drmProcessFauxDevice(device, node, node_type, maj, min,
++                                    fetch_deviceinfo, flags);
+     default:
+diff --git a/xf86drm.h b/xf86drm.h
+index 6d91dfbd92ba040273e6e5d5fa5dec6776db0867..b45337a486b82538162f8fd5a03b883d6695ffa4 100644
+--- a/xf86drm.h
++++ b/xf86drm.h
+@@ -1,3 +1,3 @@
+ /**
+- * \file xf86drm.h 
++ * \file xf86drm.h
+  * OS-independent header for DRM user-level library interface.
+@@ -6,3 +6,3 @@
+  */
+- 
++
+ /*
+@@ -199,5 +199,5 @@ typedef enum {
+     /*@{*/
+-    DRM_DMA_BLOCK        = 0x01, /**< 
++    DRM_DMA_BLOCK        = 0x01, /**<
+ 				  * Block until buffer dispatched.
+-				  * 
++				  *
+ 				  * \note the buffer may not yet have been
+@@ -695,3 +695,3 @@ extern int           drmUnlock(int fd, drm_context_t context);
+ extern int           drmFinish(int fd, int context, drmLockFlags flags);
+-extern int	     drmGetContextPrivateMapping(int fd, drm_context_t ctx_id, 
++extern int	     drmGetContextPrivateMapping(int fd, drm_context_t ctx_id,
+ 						 drm_handle_t * handle);
+@@ -781,3 +781,3 @@ typedef struct _drmEventContext {
+ 	void (*vblank_handler)(int fd,
+-			       unsigned int sequence, 
++			       unsigned int sequence,
+ 			       unsigned int tv_sec,
+@@ -845,2 +845,3 @@ extern char *drmGetRenderDeviceNameFromFd(int fd);
+ #define DRM_BUS_HOST1X    3
++#define DRM_BUS_FAUX      4
+ 
+@@ -891,2 +892,8 @@ typedef struct _drmHost1xDeviceInfo {
+ 
++#define DRM_FAUX_DEVICE_NAME_LEN 512
++
++typedef struct _drmFauxBusInfo {
++    char name[DRM_FAUX_DEVICE_NAME_LEN];
++} drmFauxBusInfo, *drmFauxBusInfoPtr;
++
+ typedef struct _drmDevice {
+@@ -900,2 +907,3 @@ typedef struct _drmDevice {
+         drmHost1xBusInfoPtr host1x;
++        drmFauxBusInfoPtr faux;
+     } businfo;

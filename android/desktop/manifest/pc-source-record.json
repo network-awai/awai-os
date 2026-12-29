@@ -1,0 +1,386 @@
+{
+ "schema": "awai.pc-source-record.v1",
+ "issue": "AWAI-4863",
+ "source": "awai-desktop-e0b6e768/src on the build host gad",
+ "pinnedManifestSha256": "61c11f507fa14329229c16a635890b2c6d5f2f4e5a648a77045a09f7f4194d7d",
+ "projects": {
+  "build/make": {
+   "patches": [
+    {
+     "patch": "android/desktop/pc-ab-device/patches/build-no-trade-in-mode-trigger.patch",
+     "sha256": "bd6b765d9ddbae857525c1778dfe286fd01f52f824e031f565babc40a52575b1",
+     "origin": "written for Awai"
+    }
+   ]
+  },
+  "device/mainline/common": {
+   "patches": [
+    {
+     "patch": "android/desktop/pc-ab-device/patches/mainline-common-user-no-insecure-debugging.patch",
+     "sha256": "1fe48fe0027594796b8a99d4e367e3b8c6d53c0265e8a6483b37c7bbaa74436e",
+     "origin": "written for Awai"
+    }
+   ]
+  },
+  "device/virt/virt-common": {
+   "patches": [
+    {
+     "patch": "android/desktop/pc-ab-device/patches/virt-common-awai-pc.patch",
+     "sha256": "4a2b4adae8aa18b131a304c33c782c8829264a2968d6a63b0609b15c58867e83",
+     "origin": "written for Awai"
+    },
+    {
+     "patch": "android/desktop/pc-ab-device/patches/virt-common-awai-boot-name.patch",
+     "sha256": "ed9eacea16b97901f32aec688cf10a404490803b551e1b06b414a27036f98d60",
+     "origin": "written for Awai"
+    },
+    {
+     "patch": "android/desktop/pc-ab-device/patches/virt-common-user-no-adb-tcp.patch",
+     "sha256": "7bcc960ab4565d4335d5ad51957d6fb5c63173fb732d17fb04f5ad511f174c39",
+     "origin": "written for Awai"
+    }
+   ]
+  },
+  "device/virt/virtio-common": {
+   "patches": [
+    {
+     "patch": "android/desktop/pc-ab-device/patches/virtio-common-awai-partition-labels.patch",
+     "sha256": "5e837b1feea2ac9d915244c3bfa8589deba97ec2e42d22b53beed95d220e1f3f",
+     "origin": "written for Awai"
+    },
+    {
+     "patch": "android/desktop/pc-ab-device/patches/virtio-common-awai-pc.patch",
+     "sha256": "dc6521118842e2d4368857377a569e6d1d3f8da06927d995b7b4359d298c62a1",
+     "origin": "written for Awai"
+    },
+    {
+     "patch": "android/desktop/pc-ab-device/patches/virtio-common-rtw89-8851be.patch",
+     "sha256": "5f82849ec87015a65386fa8cd11174befccab057760e6bf717ebc662af080098",
+     "origin": "written for Awai"
+    },
+    {
+     "patch": "android/desktop/pc-ab-device/patches/virtio-common-aw-mesa-sphal.patch",
+     "sha256": "5e825c710eb39e94eaea9da326fb00723746296d3cbe03b613dc4b367ad232d9",
+     "origin": "written for Awai"
+    },
+    {
+     "patch": "android/desktop/pc-ab-device/patches/virtio-common-awai-pc-gpu-sysfs.patch",
+     "sha256": "4816a2857f75ef8baa38c43fb33026d6a6e25734fec76cfa36eba756d5087220",
+     "origin": "written for Awai"
+    },
+    {
+     "patch": "android/desktop/pc-ab-device/patches/virtio-userdata-block-checkpoint.patch",
+     "sha256": "36900715c29cb8e7a7b4d8c168d9900fc2ed3c7835bb0ff6b25634a49a7dde1d",
+     "origin": "written for Awai"
+    },
+    {
+     "patch": "android/desktop/pc-ab-device/patches/virtio-userdata-ext4-checkpoint-wait.patch",
+     "sha256": "bbe964dd61d84e514ec0d0133b101092b4cc4b5382b2fe26b9dfed1b72b10d48",
+     "origin": "written for Awai"
+    }
+   ]
+  },
+  "device/virt/virtio_x86_64": {
+   "patches": [
+    {
+     "patch": "android/desktop/pc-ab-device/patches/virtio-x86-64-awai-radeon.patch",
+     "sha256": "eb7b32c4fbb194387d5c1ce36c4d07a71eaf5e637a8ba105de80749d0ce1bf55",
+     "origin": "written for Awai"
+    },
+    {
+     "patch": "android/desktop/pc-ab-device/patches/virtio-x86-64-awai-radeon-default.patch",
+     "sha256": "30d235e7c1438702af1ed0291bd421d7acb571f44edc6577bd38ef42ebf2d244",
+     "origin": "written for Awai"
+    },
+    {
+     "patch": "android/desktop/pc-ab-device/patches/virtio-x86-64-awai-radeon-minigbm.patch",
+     "sha256": "44052a969dd67436bc81b575db4b7e058002ebfa2716e18a1470aaba4089756f",
+     "origin": "written for Awai (2026-11-27): selects the AMD backend through the enable_amdgpu variable that minigbm-upstream-radeon.patch adds, instead of a compiler flag"
+    },
+    {
+     "patch": "android/desktop/pc-ab-device/patches/virtio-x86-64-evaluation-product.patch",
+     "sha256": "30ca559669cf2c068df62b9d0bd7cdf45515eb186a76bb84c56a48a9549bb13f",
+     "origin": "written for Awai (2026-11-26): the pc-firmware include that pc-firmware.py prepare adds, and two phone-only vendor directories left out of the desktop evaluation build"
+    }
+   ]
+  },
+  "external/libdrm": {
+   "patches": [
+    {
+     "patch": "android/desktop/pc-ab-device/patches/libdrm-2.4.133-radeon.patch",
+     "sha256": "92088ff77f34679ca3e5bf6e568b4ee355921e92708447de60131a81e531997b",
+     "origin": "upstream https://gitlab.freedesktop.org/mesa/drm.git tag libdrm-2.4.133, commit cb4669afe87470752643f46c81bddb45b0db48e4: 19 files equal that tag, and generated_static_table_fourcc.h is the output of its gen_table_fourcc.py. meson.build keeps the pinned build options. Written for Awai: amdgpu/Android.bp, amdgpu/Android.sources.bp, and amdgpu/NOTICE, which holds the licence text of the new amdgpu_userq.c"
+    }
+   ]
+  },
+  "external/mesa": {
+   "patches": [
+    {
+     "patch": "android/desktop/pc-ab-device/patches/mesa-26.2.3-radeon.patch",
+     "sha256": "6a14be4dbae76263fcad95e40255fee34322b2fbf2b65f487252f87e9e267c14",
+     "origin": "written for Awai (2026-11-27) on Mesa 26.2.3: a private C interface for the vendor gralloc, and a dependency of the Meson step on the libdrm version. No upstream commit"
+    }
+   ]
+  },
+  "external/minigbm-upstream": {
+   "patches": [
+    {
+     "patch": "android/desktop/pc-ab-device/patches/minigbm-upstream-radeon.patch",
+     "sha256": "393320b4e6495dbc14929dd39dd4e15e283070b8f7d2bae4c292abeeb1c84388",
+     "origin": "written for Awai (2026-11-27): the AMD backend on Android uses the interface that mesa-26.2.3-radeon.patch adds. No upstream commit"
+    }
+   ]
+  },
+  "packages/apps/SetupWizard": {
+   "patches": [
+    {
+     "patch": "scripts/operator/same-build/inputs/setupwizard-awai.patch",
+     "sha256": "231d1ce2beb32785cbae4e53646f7ed234c6c8afd58131a1b38d7a695a159c90",
+     "origin": "written for Awai"
+    }
+   ],
+   "files": [
+    {
+     "path": "app/src/main/res/._drawable",
+     "sha256": "229c02d40f558063279223af6b069d7e70f6d6d9fd0b17d21e7159be565ed26e",
+     "origin": "AppleDouble file that macOS tar added when the files were copied to gad; no content of ours"
+    },
+    {
+     "path": "app/src/main/res/._layout",
+     "sha256": "229c02d40f558063279223af6b069d7e70f6d6d9fd0b17d21e7159be565ed26e",
+     "origin": "AppleDouble file that macOS tar added when the files were copied to gad; no content of ours"
+    },
+    {
+     "path": "app/src/main/res/._values",
+     "sha256": "229c02d40f558063279223af6b069d7e70f6d6d9fd0b17d21e7159be565ed26e",
+     "origin": "AppleDouble file that macOS tar added when the files were copied to gad; no content of ours"
+    },
+    {
+     "path": "app/src/main/res/._values-ja",
+     "sha256": "229c02d40f558063279223af6b069d7e70f6d6d9fd0b17d21e7159be565ed26e",
+     "origin": "AppleDouble file that macOS tar added when the files were copied to gad; no content of ours"
+    },
+    {
+     "path": "app/src/main/res/._values-w1200dp",
+     "sha256": "229c02d40f558063279223af6b069d7e70f6d6d9fd0b17d21e7159be565ed26e",
+     "origin": "AppleDouble file that macOS tar added when the files were copied to gad; no content of ours"
+    },
+    {
+     "path": "app/src/main/res/drawable-nodpi/awai_welcome_logo.png",
+     "sha256": "e64357d85ec32fbbb8ab9c087b60637e97779db64c9d4e2a18146bba80481347",
+     "source": "scripts/operator/same-build/inputs/setup-logo.png"
+    },
+    {
+     "path": "app/src/main/res/drawable/._awai_welcome_mark.xml",
+     "sha256": "229c02d40f558063279223af6b069d7e70f6d6d9fd0b17d21e7159be565ed26e",
+     "origin": "AppleDouble file that macOS tar added when the files were copied to gad; no content of ours"
+    },
+    {
+     "path": "app/src/main/res/drawable/._awai_welcome_option.xml",
+     "sha256": "229c02d40f558063279223af6b069d7e70f6d6d9fd0b17d21e7159be565ed26e",
+     "origin": "AppleDouble file that macOS tar added when the files were copied to gad; no content of ours"
+    },
+    {
+     "path": "app/src/main/res/drawable/._awai_welcome_panel.xml",
+     "sha256": "229c02d40f558063279223af6b069d7e70f6d6d9fd0b17d21e7159be565ed26e",
+     "origin": "AppleDouble file that macOS tar added when the files were copied to gad; no content of ours"
+    },
+    {
+     "path": "app/src/main/res/drawable/._awai_welcome_start.xml",
+     "sha256": "229c02d40f558063279223af6b069d7e70f6d6d9fd0b17d21e7159be565ed26e",
+     "origin": "AppleDouble file that macOS tar added when the files were copied to gad; no content of ours"
+    },
+    {
+     "path": "app/src/main/res/drawable/awai_welcome_mark.xml",
+     "sha256": "f8e324f09b67df2d4326c8bd77345a4905a4e4ea4704df26529ea7dc976dcae8",
+     "source": "scripts/operator/same-build/inputs/res/drawable/awai_welcome_mark.xml"
+    },
+    {
+     "path": "app/src/main/res/drawable/awai_welcome_option.xml",
+     "sha256": "eb1aa9ecc27883f40a79468efca01b14fd868c2515b3f973607a30288ebe9167",
+     "source": "scripts/operator/same-build/inputs/res/drawable/awai_welcome_option.xml"
+    },
+    {
+     "path": "app/src/main/res/drawable/awai_welcome_panel.xml",
+     "sha256": "f32d37d6db9dc7be9fa4746afad2d3850bfe5099c73e89b1ba079ee09879e5c7",
+     "source": "scripts/operator/same-build/inputs/res/drawable/awai_welcome_panel.xml"
+    },
+    {
+     "path": "app/src/main/res/drawable/awai_welcome_start.xml",
+     "sha256": "27ab9436c437ff58b8c7adc6bdb312d16470913d1161fdfd33e81ea2691dd7f6",
+     "source": "scripts/operator/same-build/inputs/res/drawable/awai_welcome_start.xml"
+    },
+    {
+     "path": "app/src/main/res/layout/._awai_welcome_activity.xml",
+     "sha256": "229c02d40f558063279223af6b069d7e70f6d6d9fd0b17d21e7159be565ed26e",
+     "origin": "AppleDouble file that macOS tar added when the files were copied to gad; no content of ours"
+    },
+    {
+     "path": "app/src/main/res/layout/awai_welcome_activity.xml",
+     "sha256": "dfa46c9e5d06db95ca4193d34fe456477d36a9419707aa320a9ebd66de21be26",
+     "source": "scripts/operator/same-build/inputs/res/layout/awai_welcome_activity.xml"
+    },
+    {
+     "path": "app/src/main/res/values-ja/._awai_welcome.xml",
+     "sha256": "229c02d40f558063279223af6b069d7e70f6d6d9fd0b17d21e7159be565ed26e",
+     "origin": "AppleDouble file that macOS tar added when the files were copied to gad; no content of ours"
+    },
+    {
+     "path": "app/src/main/res/values-ja/awai_welcome.xml",
+     "sha256": "d42ac69f075ebae196195feb8ead42b285c9738453d6d65d702063557eaabf85",
+     "source": "scripts/operator/same-build/inputs/res/values-ja/awai_welcome.xml"
+    },
+    {
+     "path": "app/src/main/res/values-w1200dp/._awai_welcome.xml",
+     "sha256": "229c02d40f558063279223af6b069d7e70f6d6d9fd0b17d21e7159be565ed26e",
+     "origin": "AppleDouble file that macOS tar added when the files were copied to gad; no content of ours"
+    },
+    {
+     "path": "app/src/main/res/values-w1200dp/awai_welcome.xml",
+     "sha256": "7b7ab1f944b2b6ca32aa2372ef666f51e8993567efd1e4ee041d35a9f45af46d",
+     "source": "scripts/operator/same-build/inputs/res/values-w1200dp/awai_welcome.xml"
+    },
+    {
+     "path": "app/src/main/res/values/._awai_welcome.xml",
+     "sha256": "229c02d40f558063279223af6b069d7e70f6d6d9fd0b17d21e7159be565ed26e",
+     "origin": "AppleDouble file that macOS tar added when the files were copied to gad; no content of ours"
+    },
+    {
+     "path": "app/src/main/res/values/awai_welcome.xml",
+     "sha256": "51c68c6155c6b82c51454900ccb824de07d0361b9e0f368dd9345cc026873c2f",
+     "source": "scripts/operator/same-build/inputs/res/values/awai_welcome.xml"
+    }
+   ]
+  },
+  "packages/apps/Updater": {
+   "patches": [
+    {
+     "patch": "android/desktop/pc-ab-device/patches/updater-empty-feed-withdrawal.patch",
+     "sha256": "1cdb1b49fc0bcfd553a886d58f98f7fd2952be034d2527575fcb11077b01ff35",
+     "origin": "written for Awai"
+    },
+    {
+     "patch": "android/desktop/pc-ab-device/patches/updater-serialize-ab-preparation.patch",
+     "sha256": "825a5e82ad4e09c9fd3410f2fe51f316f45c8cc13c55d5f02dfba28e3dd114e9",
+     "origin": "written for Awai"
+    },
+    {
+     "patch": "android/desktop/pc-ab-device/patches/updater-pc-maintenance.patch",
+     "sha256": "600b2685208ab2cf0305cf763eeb772e2c44cb2d71ed3bb9f7778785cba0a9b2",
+     "origin": "written for Awai"
+    },
+    {
+     "patch": "android/desktop/pc-ab-device/patches/updater-evaluation-feed-url.patch",
+     "sha256": "982ed3727c44086fc2ce2e5650bed8c1b1f04f1b0df13e760262ef135556cc57",
+     "origin": "written for Awai (2026-11-27): updater-feed.py configure with an address that cannot resolve. A release build replaces it with configure-release"
+    }
+   ]
+  },
+  "vendor/lineage": {
+   "patches": [
+    {
+     "patch": "android/desktop/pc-ab-device/patches/vendor-lineage-no-ota-downgrade.patch",
+     "sha256": "dc018af33da42827f1b9d21f16e44e99d5b4923009173eb7585658bea03d926d",
+     "origin": "written for Awai"
+    },
+    {
+     "patch": "android/desktop/pc-ab-device/patches/vendor-lineage-kernel-output-prefix.patch",
+     "sha256": "7e3073b68f625c1d5b596ba85e7fa9f2cdc07b92b01fee34586362aaef04a033",
+     "origin": "written for Awai"
+    },
+    {
+     "patch": "android/desktop/pc-ab-device/patches/vendor-lineage-stats-default-off.patch",
+     "sha256": "78aac7e852a459b558f3c25f700ed544aaef8e7867c457dd670c5ea8554ed2d5",
+     "origin": "written for Awai"
+    }
+   ]
+  }
+ },
+ "directories": {
+  "vendor/awai": {
+   "origin": "pc-firmware.py prepare, from the linux-firmware commit named in pc-firmware/etc/awai-pc-firmware/revision.txt",
+   "files": [
+    {
+     "path": "pc-firmware/etc/awai-pc-firmware/LICENCE.rtlwifi_firmware.txt",
+     "sha256": "a61351665b4f264f6c631364f85b907d8f8f41f8b369533ef4021765f9f3b62e"
+    },
+    {
+     "path": "pc-firmware/etc/awai-pc-firmware/LICENSE.amdgpu",
+     "sha256": "572872598565dc3513470de971a32bf9db301f47afeef3636345eadae33b2eee"
+    },
+    {
+     "path": "pc-firmware/etc/awai-pc-firmware/LICENSE.r8169",
+     "sha256": "f9689ba2640d61e7b4527ad84cbfa6a9f0ec11484e2c9f6b5500197e22c27ecd"
+    },
+    {
+     "path": "pc-firmware/etc/awai-pc-firmware/WHENCE",
+     "sha256": "0dd59e46f1e5d33d112236b17cb6de9d8f46fbf8fd09685cb474eb70a55f4da1"
+    },
+    {
+     "path": "pc-firmware/etc/awai-pc-firmware/revision.txt",
+     "sha256": "df142cae25d8d6c697978c1fc11f901006d843fffcba8a8dc39cd5ba4d9c64ae"
+    },
+    {
+     "path": "pc-firmware/firmware.mk",
+     "sha256": "81f472acb02f5a991499b35bc3075552250e8831f6f6cf6bbdb4493cf2a62a6b"
+    },
+    {
+     "path": "pc-firmware/firmware/amdgpu/vcn_3_1_2.bin",
+     "sha256": "31176d1a359aad08d462895eb02184b5d36c8d7570afc380ec889a9c7ffe8cb4"
+    },
+    {
+     "path": "pc-firmware/firmware/amdgpu/yellow_carp_asd.bin",
+     "sha256": "59567c89df0bbb03e1f8f3b02c8259b7e5967f72d8fe7acadff6d28560647f92"
+    },
+    {
+     "path": "pc-firmware/firmware/amdgpu/yellow_carp_ce.bin",
+     "sha256": "bd1fd7a357d7c9aa489469166435aa2d3e2ee1b324d4be35e9a648c794281674"
+    },
+    {
+     "path": "pc-firmware/firmware/amdgpu/yellow_carp_dmcub.bin",
+     "sha256": "8d546bbbdcec355625dfb4bb4baef78841793c9c0209be42df5305855094f4eb"
+    },
+    {
+     "path": "pc-firmware/firmware/amdgpu/yellow_carp_me.bin",
+     "sha256": "e2eeb8958a08231813943dabffd0e18ab65e7c0338a36155b9e6584ce55df31f"
+    },
+    {
+     "path": "pc-firmware/firmware/amdgpu/yellow_carp_mec.bin",
+     "sha256": "9020014a34a9357b28058f4ecdf1f0d3ffbcac7265df04c544722ed5f7447e9b"
+    },
+    {
+     "path": "pc-firmware/firmware/amdgpu/yellow_carp_mec2.bin",
+     "sha256": "9020014a34a9357b28058f4ecdf1f0d3ffbcac7265df04c544722ed5f7447e9b"
+    },
+    {
+     "path": "pc-firmware/firmware/amdgpu/yellow_carp_pfp.bin",
+     "sha256": "b817f15a37ae080d5037a159732d60be24dda0bed74b6a3ba609d7c38f4d29a7"
+    },
+    {
+     "path": "pc-firmware/firmware/amdgpu/yellow_carp_rlc.bin",
+     "sha256": "bf41c78ecf4f3444ee14c917358485e55bfc5c496779821f1cad643b25a3da7f"
+    },
+    {
+     "path": "pc-firmware/firmware/amdgpu/yellow_carp_sdma.bin",
+     "sha256": "be8cdc90616c6aa1e92cf1307e18515958a5c6b80552e20fa4452e2e61c18fd4"
+    },
+    {
+     "path": "pc-firmware/firmware/amdgpu/yellow_carp_ta.bin",
+     "sha256": "0b7fc5a0bea6e3559df9791a57ae5a648ec6246679f8f8a6bc27defb2aa7a75e"
+    },
+    {
+     "path": "pc-firmware/firmware/amdgpu/yellow_carp_toc.bin",
+     "sha256": "9fc8da2f6106bf657222ca4bcca687e66e657e5710278c694d9d0e862221758d"
+    },
+    {
+     "path": "pc-firmware/firmware/amdgpu/yellow_carp_vcn.bin",
+     "sha256": "31176d1a359aad08d462895eb02184b5d36c8d7570afc380ec889a9c7ffe8cb4"
+    },
+    {
+     "path": "pc-firmware/firmware/rtw89/rtw8851b_fw.bin",
+     "sha256": "945c854d7cf69dd97bf1da0181b011787d9b3c5d59c47e8b9dbea4eb4eee170b"
+    }
+   ]
+  }
+ }
+}

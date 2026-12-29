@@ -1,0 +1,262 @@
+diff --git a/Android.bp b/Android.bp
+index bcedf8de3bf39a1dd1671689642b07fa960496ae..1e533073c71998c48cd52f8e0be2f5668f107f8a 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -280,7 +280,33 @@ rust_bindgen {
+ cc_library_shared {
+     name: "libminigbm_gralloc_upstream",
+     defaults: ["minigbm_cros_gralloc_library_defaults_upstream"],
+-    cflags: generic_cflags,
++    cflags: generic_cflags + select(soong_config_variable("minigbm_upstream", "enable_amdgpu"), {
++        true: ["-DDRV_AMDGPU"],
++        default: [],
++    }),
++    srcs: select(soong_config_variable("minigbm_upstream", "enable_amdgpu"), {
++        true: ["dri.c"],
++        default: [],
++    }),
++    header_libs: select(soong_config_variable("minigbm_upstream", "enable_amdgpu"), {
++        true: ["libdrm_amdgpu_headers"],
++        default: [],
++    }),
++    include_dirs: select(soong_config_variable("minigbm_upstream", "enable_amdgpu"), {
++        true: [
++            "external/mesa/include",
++            "external/mesa/src/gallium/include",
++        ],
++        default: [],
++    }),
++    shared_libs: select(soong_config_variable("minigbm_upstream", "enable_amdgpu"), {
++        true: ["libdl"],
++        default: [],
++    }),
++    required: select(soong_config_variable("minigbm_upstream", "enable_amdgpu"), {
++        true: ["libgallium_dri"],
++        default: [],
++    }),
+ }
+ 
+ cc_library_shared {
+diff --git a/amdgpu.c b/amdgpu.c
+index be84519520ea69b1b4a94f74a1e9457e7de2091c..3271cdc74f51d46b32f09eb62c3a2c3b87514730 100644
+--- a/amdgpu.c
++++ b/amdgpu.c
+@@ -24,9 +24,17 @@
+ #include "drv_priv.h"
+ #include "util.h"
+ 
++#ifdef __ANDROID__
++#ifdef __LP64__
++#define DRI_PATH "/vendor/lib64/libgallium_dri.so"
++#else
++#define DRI_PATH "/vendor/lib/libgallium_dri.so"
++#endif
++#else
+ // clang-format off
+ #define DRI_PATH STRINGIZE(DRI_DRIVER_DIR/radeonsi_dri.so)
+ // clang-format on
++#endif
+ 
+ #define TILE_TYPE_LINEAR 0
+ /* We decide a modifier and then use DRI to manage allocation */
+diff --git a/dri.c b/dri.c
+index 28e4b85030d98eb397f503d369ff572596c29e4b..690052990ddb1fc9196356266c9e26195cdcee12 100644
+--- a/dri.c
++++ b/dri.c
+@@ -22,14 +22,25 @@
+ #include "drv_priv.h"
+ #include "util.h"
+ 
++#ifdef __ANDROID__
++#include "awai_minigbm_dri.h"
++typedef struct dri_image minigbm_dri_image;
++#else
+ // Avoid transitively including a bunch of unnecessary headers.
+ #define GL_GLEXT_LEGACY
+ #include "GL/internal/dri_interface.h"
+ #undef GL_GLEXT_LEGACY
++typedef __DRIimage minigbm_dri_image;
++#endif
+ 
+ struct dri_driver {
+ 	int fd;
+ 	void *driver_handle;
++#ifdef __ANDROID__
++	struct dri_screen *device;
++	struct dri_context *context;
++	const struct awai_minigbm_dri *image_extension;
++#else
+ 	__DRIscreen *device;
+ 	__DRIcontext *context; /* Needed for map/unmap operations. */
+ 	const __DRIextension **extensions;
+@@ -38,8 +49,15 @@ struct dri_driver {
+ 	const __DRIimageExtension *image_extension;
+ 	const __DRI2flushExtension *flush_extension;
+ 	const __DRIconfig **configs;
++#endif
+ };
+ 
++#ifdef __ANDROID__
++static int drm_format_to_dri_format(uint32_t format)
++{
++	return drv_get_standard_fourcc(format);
++}
++#else
+ static const struct {
+ 	uint32_t drm_format;
+ 	int dri_image_format;
+@@ -84,6 +102,7 @@ static bool lookup_extension(const __DRIextension *const *extensions, const char
+ 
+ 	return false;
+ }
++#endif
+ 
+ /*
+  * The DRI GEM namespace may be different from the minigbm's driver GEM namespace. We have
+@@ -94,7 +113,7 @@ static int import_into_minigbm(struct dri_driver *dri, struct bo *bo)
+ 	uint32_t handle = 0;
+ 	int ret, modifier_upper, modifier_lower, num_planes, prime_fd;
+ 	off_t dmabuf_size;
+-	__DRIimage *plane_image = NULL;
++	minigbm_dri_image *plane_image = NULL;
+ 
+ 	if (dri->image_extension->queryImage(bo->priv, __DRI_IMAGE_ATTRIB_MODIFIER_UPPER,
+ 					     &modifier_upper) &&
+@@ -134,7 +153,7 @@ static int import_into_minigbm(struct dri_driver *dri, struct bo *bo)
+ 	for (int i = 0; i < num_planes; ++i) {
+ 		int stride, offset;
+ 		plane_image = dri->image_extension->fromPlanar(bo->priv, i, NULL);
+-		__DRIimage *image = plane_image ? plane_image : bo->priv;
++		minigbm_dri_image *image = plane_image ? plane_image : bo->priv;
+ 
+ 		if (!dri->image_extension->queryImage(image, __DRI_IMAGE_ATTRIB_STRIDE, &stride) ||
+ 		    !dri->image_extension->queryImage(image, __DRI_IMAGE_ATTRIB_OFFSET, &offset)) {
+@@ -167,13 +186,19 @@ cleanup:
+ 	return ret;
+ }
+ 
++#ifndef __ANDROID__
+ const __DRIuseInvalidateExtension use_invalidate = {
+ 	.base = { __DRI_USE_INVALIDATE, 1 },
+ };
++#endif
+ 
+ void *dri_dlopen(const char *dri_so_path)
+ {
++#ifdef __ANDROID__
++	return dlopen(dri_so_path, RTLD_NOW | RTLD_LOCAL);
++#else
+ 	return dlopen(dri_so_path, RTLD_NOW | RTLD_GLOBAL);
++#endif
+ }
+ 
+ void dri_dlclose(void *dri_so_handle)
+@@ -183,9 +208,13 @@ void dri_dlclose(void *dri_so_handle)
+ 
+ struct dri_driver *dri_init(struct driver *drv, const char *dri_so_path, const char *driver_suffix)
+ {
++#ifdef __ANDROID__
++	const struct dri_config **configs = NULL;
++#else
+ 	char fname[128];
+-	const __DRIextension **(*get_extensions)();
++	const __DRIextension **(*get_extensions)(void);
+ 	const __DRIextension *loader_extensions[] = { &use_invalidate.base, NULL };
++#endif
+ 
+ 	struct dri_driver *dri = calloc(1, sizeof(*dri));
+ 	if (!dri)
+@@ -204,6 +233,33 @@ struct dri_driver *dri_init(struct driver *drv, const char *dri_so_path, const c
+ 	if (!dri->driver_handle)
+ 		goto close_dri_fd;
+ 
++#ifdef __ANDROID__
++	awai_minigbm_dri_getter get_driver = dlsym(dri->driver_handle, "awai_minigbm_dri_get_v1");
++	if (!get_driver) {
++		drv_loge("Mesa gralloc DRI API unavailable: %s\n", dlerror());
++		goto free_handle;
++	}
++
++	dri->image_extension = get_driver();
++	if (!dri->image_extension)
++		goto free_handle;
++
++	dri->device = dri->image_extension->create_screen(dri->fd, &configs);
++	if (!dri->device)
++		goto free_handle;
++
++	if (!configs || !configs[0])
++		goto free_screen;
++
++	dri->context = dri->image_extension->create_context(dri->device, configs[0]);
++	if (!dri->context)
++		goto free_screen;
++
++	return dri;
++
++free_screen:
++	dri->image_extension->destroy_screen(dri->device);
++#else
+ 	snprintf(fname, sizeof(fname), __DRI_DRIVER_GET_EXTENSIONS "_%s", driver_suffix);
+ 	get_extensions = dlsym(dri->driver_handle, fname);
+ 	if (!get_extensions)
+@@ -247,6 +303,7 @@ free_context:
+ 	dri->core_extension->destroyContext(dri->context);
+ free_screen:
+ 	dri->core_extension->destroyScreen(dri->device);
++#endif
+ free_handle:
+ 	dri_dlclose(dri->driver_handle);
+ 	dri->driver_handle = NULL;
+@@ -259,8 +316,13 @@ free_dri:
+ 
+ void dri_close(struct dri_driver *dri)
+ {
++#ifdef __ANDROID__
++	dri->image_extension->destroy_context(dri->context);
++	dri->image_extension->destroy_screen(dri->device);
++#else
+ 	dri->core_extension->destroyContext(dri->context);
+ 	dri->core_extension->destroyScreen(dri->device);
++#endif
+ 	dri_dlclose(dri->driver_handle);
+ 	dri->driver_handle = NULL;
+ 	close(dri->fd);
+@@ -286,10 +348,8 @@ int dri_bo_create(struct dri_driver *dri, struct bo *bo, uint32_t width, uint32_
+ 
+ 	bo->priv = dri->image_extension->createImage(dri->device, width, height, dri_format,
+ 						     dri_use, NULL);
+-	if (!bo->priv) {
+-		ret = -errno;
+-		return ret;
+-	}
++	if (!bo->priv)
++		return errno ? -errno : -EIO;
+ 
+ 	ret = import_into_minigbm(dri, bo);
+ 	if (ret)
+@@ -315,10 +375,8 @@ int dri_bo_create_with_modifiers(struct dri_driver *dri, struct bo *bo, uint32_t
+ 
+ 	bo->priv = dri->image_extension->createImageWithModifiers(
+ 	    dri->device, width, height, dri_format, modifiers, modifier_count, NULL);
+-	if (!bo->priv) {
+-		ret = -errno;
+-		return ret;
+-	}
++	if (!bo->priv)
++		return errno ? -errno : -EIO;
+ 
+ 	ret = import_into_minigbm(dri, bo);
+ 	if (ret)
+@@ -443,7 +501,11 @@ int dri_bo_unmap(struct dri_driver *dri, struct bo *bo, struct vma *vma)
+ 	 *  we need to flush here."
+ 	 */
+ 
++#ifdef __ANDROID__
++	dri->image_extension->flush_context(dri->context);
++#else
+ 	dri->flush_extension->flush_with_flags(dri->context, NULL, __DRI2_FLUSH_CONTEXT, 0);
++#endif
+ 	return 0;
+ }
+ 

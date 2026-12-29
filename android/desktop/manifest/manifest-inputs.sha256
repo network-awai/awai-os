@@ -43,3 +43,12 @@ bbe964dd61d84e514ec0d0133b101092b4cc4b5382b2fe26b9dfed1b72b10d48  android/deskto
 30d235e7c1438702af1ed0291bd421d7acb571f44edc6577bd38ef42ebf2d244  android/desktop/pc-ab-device/patches/virtio-x86-64-awai-radeon-default.patch
 eb7b32c4fbb194387d5c1ce36c4d07a71eaf5e637a8ba105de80749d0ce1bf55  android/desktop/pc-ab-device/patches/virtio-x86-64-awai-radeon.patch
 231d1ce2beb32785cbae4e53646f7ed234c6c8afd58131a1b38d7a695a159c90  scripts/operator/same-build/inputs/setupwizard-awai.patch
+5f82849ec87015a65386fa8cd11174befccab057760e6bf717ebc662af080098  android/desktop/pc-ab-device/patches/virtio-common-rtw89-8851be.patch
+4816a2857f75ef8baa38c43fb33026d6a6e25734fec76cfa36eba756d5087220  android/desktop/pc-ab-device/patches/virtio-common-awai-pc-gpu-sysfs.patch
+44052a969dd67436bc81b575db4b7e058002ebfa2716e18a1470aaba4089756f  android/desktop/pc-ab-device/patches/virtio-x86-64-awai-radeon-minigbm.patch
+30ca559669cf2c068df62b9d0bd7cdf45515eb186a76bb84c56a48a9549bb13f  android/desktop/pc-ab-device/patches/virtio-x86-64-evaluation-product.patch
+92088ff77f34679ca3e5bf6e568b4ee355921e92708447de60131a81e531997b  android/desktop/pc-ab-device/patches/libdrm-2.4.133-radeon.patch
+6a14be4dbae76263fcad95e40255fee34322b2fbf2b65f487252f87e9e267c14  android/desktop/pc-ab-device/patches/mesa-26.2.3-radeon.patch
+393320b4e6495dbc14929dd39dd4e15e283070b8f7d2bae4c292abeeb1c84388  android/desktop/pc-ab-device/patches/minigbm-upstream-radeon.patch
+982ed3727c44086fc2ce2e5650bed8c1b1f04f1b0df13e760262ef135556cc57  android/desktop/pc-ab-device/patches/updater-evaluation-feed-url.patch
+78aac7e852a459b558f3c25f700ed544aaef8e7867c457dd670c5ea8554ed2d5  android/desktop/pc-ab-device/patches/vendor-lineage-stats-default-off.patch

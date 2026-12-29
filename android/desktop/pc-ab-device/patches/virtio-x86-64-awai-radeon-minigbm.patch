@@ -1,0 +1,14 @@
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index 543d157b32253adbd6282b3ba2e645b16e9ac421..baebae53f64187f18f6412a01b40903ace0d9e48 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -24,7 +24,8 @@ TARGET_ARCH_VARIANT := sandybridge
+ TARGET_GRUB_BOOT_CONFIGS += $(DEVICE_PATH)/bootmgr/grub/grub-boot.cfg
+ 
+ # Graphics (Allocator)
+-$(call soong_config_set_string_list,minigbm_upstream,cflags,-DDRV_I915 -DDRV_XE -DDRV_AMDGPU)
++$(call soong_config_set_string_list,minigbm_upstream,cflags,-DDRV_I915 -DDRV_XE)
++$(call soong_config_set_bool,minigbm_upstream,enable_amdgpu,true)
+ 
+ # Graphics (Mesa)
+ BOARD_MESA3D_GALLIUM_DRIVERS += crocus iris radeonsi
