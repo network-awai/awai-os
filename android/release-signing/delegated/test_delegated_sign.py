@@ -61,12 +61,13 @@ class RulesTest(unittest.TestCase):
         self.refused("older than build 1796450119", request(build=1796450118), [entry()], NOW, False)
 
     def test_apk_keys_sign_only_their_packages(self):
-        # AWAI-4357, AWAI-4296, AWAI-3595 (orca:item:1473#e25388): the platform key may sign the setup wizard,
-        # the Updater, and DocumentsUI (com.android.documentsui), and nothing else.
+        # AWAI-4357, AWAI-4296, AWAI-3595 (orca:item:1473#e25388), AWAI-4683 (orca:item:1550#e31437):
+        # the platform key may sign the setup wizard, the Updater, DocumentsUI, and LineageSettingsProvider, and nothing else.
         apk = dict(kind="apk", build=7)
         signer.decide(request(key="platform-apk", package="org.lineageos.setupwizard", **apk), [], NOW, False)
         signer.decide(request(key="platform-apk", package="org.lineageos.updater", **apk), [], NOW, False)
         signer.decide(request(key="platform-apk", package="com.android.documentsui", **apk), [], NOW, False)
+        signer.decide(request(key="platform-apk", package="org.lineageos.lineagesettings", **apk), [], NOW, False)
         self.refused("may sign only", request(key="platform-apk", package="com.android.settings", **apk), [], NOW, False)
         self.refused("may sign only", request(key="platform-apk", **apk), [], NOW, False)
         self.refused("may sign only", request(key="releasekey-apk", package="network.awai.home", **apk), [], NOW, False)
@@ -93,6 +94,15 @@ class RulesTest(unittest.TestCase):
         ]
         signer.decide(request(key="platform-apk", kind="apk", package="com.android.documentsui", build=17, digest="44" * 32), signed, NOW, False)
         self.refused("older than build 17", request(key="platform-apk", kind="apk", package="com.android.documentsui", build=16, digest="55" * 32), signed, NOW, False)
+
+    def test_platform_key_tracks_lineagesettings_version_code_independently(self):
+        # AWAI-4683 / AWAI-4694 / AWAI-3563 (orca:item:1550#e31437): org.lineageos.lineagesettings keeps its own versionCode counter.
+        signed = [
+            entry(key="platform-apk", kind="apk", package="org.lineageos.updater", build=30),
+            entry(key="platform-apk", kind="apk", package="org.lineageos.lineagesettings", build=37, digest="66" * 32),
+        ]
+        signer.decide(request(key="platform-apk", kind="apk", package="org.lineageos.lineagesettings", build=37, digest="77" * 32), signed, NOW, False)
+        self.refused("older than build 37", request(key="platform-apk", kind="apk", package="org.lineageos.lineagesettings", build=36, digest="88" * 32), signed, NOW, False)
 
     def test_build_numbers_are_tracked_per_package_for_a_shared_key(self):
         limited = signer.KEYS["home-apk"]["packages"]

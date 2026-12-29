@@ -207,7 +207,7 @@ versionCode. A key that signs several packages keeps one versionCode counter per
 
 | Key | Certificate (SHA-256, file) | Packages | Items in the delegated vault (copied from `Private`, same titles) |
 | --- | --- | --- | --- |
-| `platform-apk` | `f4387023…ac819`, `platform-apk.x509.pem` (CN=platform, O=Awai OS; LineageSetupWizard and Settings in RC 125) | `org.lineageos.setupwizard`, `org.lineageos.updater` (AWAI-4296, owner decision 2026-12-19), `com.android.documentsui` (AWAI-3595 / AWAI-4605, owner decision 2026-12-21, `orca:item:1473#e25388`) | `Awai OS Production Signing Keystore — platform (2026-11-28)` (`awai-os-platform-release.p12`) and `Awai OS Production Signing Password — platform (2026-11-28)` |
+| `platform-apk` | `f4387023…ac819`, `platform-apk.x509.pem` (CN=platform, O=Awai OS; LineageSetupWizard and Settings in RC 125) | `org.lineageos.setupwizard`, `org.lineageos.updater` (AWAI-4296, owner decision 2026-12-19), `com.android.documentsui` (AWAI-3595 / AWAI-4605, owner decision 2026-12-21, `orca:item:1473#e25388`), `org.lineageos.lineagesettings` (AWAI-4683 / AWAI-4694 / AWAI-3563, owner decision 2026-12-29, `orca:item:1550#e31437`) | `Awai OS Production Signing Keystore — platform (2026-11-28)` (`awai-os-platform-release.p12`) and `Awai OS Production Signing Password — platform (2026-11-28)` |
 | `releasekey-apk` | `614bd915…8a467`, `releasekey-apk.x509.pem` (CN=releasekey, O=Awai OS; Launcher3QuickStep in RC 125) | `com.android.launcher3` | `Awai OS Production Signing Keystore — releasekey (2026-11-28)` (`awai-os-releasekey-release.p12`) and its Password item |
 | `home-apk` | `c1bb6041…ecfb`, `home-apk.x509.pem` (CN=Awai OS Production Home Release) | `network.awai.home` | `Awai OS Production Signing Keystore — Home APK Release (2026-11-27)` (`awai-home-apk-release.p12`) and its Password item |
 
@@ -222,7 +222,9 @@ so its package list stays as narrow as above; widening it is an owner decision. 
 platform signature of the image it updates. The owner added `com.android.documentsui` on 2026-12-21
 (AWAI-3595 / AWAI-4605, `orca:item:1473#e25388`) so RC `1796450148`+ can ship a platform-signed DocumentsUI
 for wagara icon overlay support. Before shipping RC `1796450148`, verify `com.android.documentsui`
-signer-change upgrade safety over existing `/data` in QEMU.
+signer-change upgrade safety over existing `/data` in QEMU. The owner added `org.lineageos.lineagesettings`
+on 2026-12-29 (AWAI-4683 / AWAI-4694 / AWAI-3563, `orca:item:1550#e31437`) so RC `1796450149`+ can ship a
+platform-signed `LineageSettingsProvider` carrying the `#1475` Trust welcome removal patch.
 
 ## RC 148 independent Keychain APK keys (AWAI-4683 / AWAI-4593)
 
