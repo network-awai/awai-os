@@ -96,6 +96,7 @@ export function textAllowed(procedure: string, text: string): boolean {
   return Boolean(COMET_PROCEDURES[procedure]?.texts.includes(text));
 }
 
+export type CometConnectOptions = { host?: "127.0.0.1"; port?: number };
 export type CometInfo = { reachable: boolean; hidOnline: boolean; keyboardOnline: boolean; atxEnabled: boolean | "unknown"; detail: string };
 export type CometBackend = {
   info(): CometInfo;
@@ -108,14 +109,35 @@ export type CometBackend = {
 
 const CREDENTIAL_SHAPED = /passw(or)?d\s*[:=]|KVM_PILOT_PASSWD|X-KVMD-Passwd|Authorization:/i;
 
+function validateConnectOptions(opts: CometConnectOptions): { host: "127.0.0.1"; port: number } | undefined {
+  if (opts.host === undefined && opts.port === undefined) return undefined;
+  if (opts.host === undefined || opts.port === undefined) throw new Error("comet tunnel requires both host and port");
+  if (opts.host !== "127.0.0.1") throw new Error("comet tunnel host must be 127.0.0.1");
+  if (!Number.isInteger(opts.port) || opts.port < 1 || opts.port > 65535) throw new Error("comet tunnel port out of range");
+  return { host: "127.0.0.1", port: opts.port };
+}
+
 /** Runs the launcher with fixed argument lists; refuses output that looks like it carries a credential. */
-function launch(args: string[], timeoutMs = 60_000, mode: "cli" | "warm-snapshot" | "h264-snapshot" = "cli"): string {
+function launch(
+  args: string[],
+  timeoutMs = 60_000,
+  mode: "cli" | "warm-snapshot" | "h264-snapshot" = "cli",
+  conn?: { host: "127.0.0.1"; port: number },
+): string {
   if (!existsSync(COMET_Q.launcher)) throw new Error("comet launcher missing");
   let out: string;
-  const argv = mode === "cli" ? [COMET_Q.launcher, "--no-hints", "--timeout", "20", ...args] : [COMET_Q.launcher, mode, ...args];
+  const connArgs = mode === "cli" && conn ? ["--host", conn.host, "--port", String(conn.port)] : [];
+  const argv = mode === "cli"
+    ? [COMET_Q.launcher, "--no-hints", "--timeout", "20", ...args, ...connArgs]
+    : [COMET_Q.launcher, mode, ...args];
+  const env = {
+    ...process.env,
+    KVM_PILOT_NO_HINTS: "1",
+    ...(conn ? { KVM_PILOT_HOST: conn.host, KVM_PILOT_PORT: String(conn.port) } : {}),
+  };
   try {
     out = execFileSync("/usr/bin/python3", argv, {
-      encoding: "utf8", timeout: timeoutMs, env: { ...process.env, KVM_PILOT_NO_HINTS: "1" }, stdio: ["ignore", "pipe", "pipe"],
+      encoding: "utf8", timeout: timeoutMs, env, stdio: ["ignore", "pipe", "pipe"],
     });
   } catch (error) {
     const e = error as { stdout?: string; stderr?: string; status?: number };
@@ -151,8 +173,8 @@ export function parseEvents(raw: string): CometInfo {
   };
 }
 
-function launchWarm(file: string): string {
-  return launch([file, "1"], 90_000, "warm-snapshot");
+function launchWarm(file: string, conn?: { host: "127.0.0.1"; port: number }): string {
+  return launch([file, "1"], 90_000, "warm-snapshot", conn);
 }
 
 /**
@@ -168,8 +190,8 @@ export const H264_SNAPSHOT_ERROR = /SnapshotFormatError|non-JPEG|UnavailableErro
  * its SPS while a stream client keeps the encoder up, decoded to one JPEG by ffmpeg on this Mac. Same report shape
  * as warm-snapshot. No HID input and no Comet setting is changed.
  */
-function launchH264(file: string): string {
-  return launch([file, "10"], 90_000, "h264-snapshot");
+function launchH264(file: string, conn?: { host: "127.0.0.1"; port: number }): string {
+  return launch([file, "10"], 90_000, "h264-snapshot", conn);
 }
 
 /** The JSON report of `kvm-pilot-keychain.py warm-snapshot`: the first frame's SHA-256, or why there was none. */
@@ -185,35 +207,41 @@ export function parseWarmSnapshot(raw: string): { warm: boolean; sha256?: string
   }
 }
 
+/** Builds a Comet Q backend, optionally targeting a loopback SSH tunnel (`127.0.0.1:<port>`). */
+export function createCometBackend(opts: CometConnectOptions = {}): CometBackend {
+  const conn = validateConnectOptions(opts);
+  return {
+    info() {
+      try { return parseEvents(launch(["events", "--count", "12"], 60_000, "cli", conn)); } catch (error) {
+        return { reachable: false, hidOnline: false, keyboardOnline: false, atxEnabled: "unknown", detail: (error as Error).message };
+      }
+    },
+    /**
+     * The launcher's read-only `warm-snapshot` mode: it holds a kvmd stream client open (the MJPEG / H.264 keep-alive
+     * kvm-pilot calls streamer_warm) for the whole capture, so GL's on-demand encoder is running when the frame is read
+     * and the agent is never blind because no video client was attached. No HID input, no jiggler.
+     */
+    snapshot(file) {
+      mkdirSync(path.dirname(file), { recursive: true });
+      let report = parseWarmSnapshot(launchWarm(file, conn));
+      if (!report.sha256 && H264_SNAPSHOT_ERROR.test(report.error ?? "")) {
+        const h264 = parseWarmSnapshot(launchH264(file, conn));
+        report = h264.sha256 ? h264 : { ...h264, error: `${report.error}; h264: ${h264.error ?? "no frame"}` };
+      }
+      if (!report.sha256) throw new Error(`no frame: ${report.error ?? "unknown"}`);
+      return createHash("sha256").update(readFileSync(file)).digest("hex");
+    },
+    key(key) {
+      launch(["key", key, "--yes", "--skip-healthcheck"], 60_000, "cli", conn);
+    },
+    type(text) {
+      launch(["type", text, "--yes", "--skip-healthcheck"], 60_000, "cli", conn);
+    },
+    click(x, y) {
+      launch(["click", "left", "--at", String(x), String(y), "--space", "percent", "--yes", "--skip-healthcheck"], 60_000, "cli", conn);
+    },
+  };
+}
+
 /** The real backend through kvm-pilot-keychain.py. */
-export const launcherBackend: CometBackend = {
-  info() {
-    try { return parseEvents(launch(["events", "--count", "12"])); } catch (error) {
-      return { reachable: false, hidOnline: false, keyboardOnline: false, atxEnabled: "unknown", detail: (error as Error).message };
-    }
-  },
-  /**
-   * The launcher's read-only `warm-snapshot` mode: it holds a kvmd stream client open (the MJPEG / H.264 keep-alive
-   * kvm-pilot calls streamer_warm) for the whole capture, so GL's on-demand encoder is running when the frame is read
-   * and the agent is never blind because no video client was attached. No HID input, no jiggler.
-   */
-  snapshot(file) {
-    mkdirSync(path.dirname(file), { recursive: true });
-    let report = parseWarmSnapshot(launchWarm(file));
-    if (!report.sha256 && H264_SNAPSHOT_ERROR.test(report.error ?? "")) {
-      const h264 = parseWarmSnapshot(launchH264(file));
-      report = h264.sha256 ? h264 : { ...h264, error: `${report.error}; h264: ${h264.error ?? "no frame"}` };
-    }
-    if (!report.sha256) throw new Error(`no frame: ${report.error ?? "unknown"}`);
-    return createHash("sha256").update(readFileSync(file)).digest("hex");
-  },
-  key(key) {
-    launch(["key", key, "--yes", "--skip-healthcheck"]);
-  },
-  type(text) {
-    launch(["type", text, "--yes", "--skip-healthcheck"]);
-  },
-  click(x, y) {
-    launch(["click", "left", "--at", String(x), String(y), "--space", "percent", "--yes", "--skip-healthcheck"]);
-  },
-};
+export const launcherBackend: CometBackend = createCometBackend();

@@ -1,29 +1,9 @@
-// device-ops.mts: the Actions and Functions of the awai-device-ops ontology (device-ops-ontology.mts).
-//
-// Owner directive 2026-12-19 (codex:device-ops-ontology, Orca item 1335, AWAI-4332 / AWAI-4296 follow-up):
-//   "全ての操作を ontology sdk の action, function のみで、debug, command などを進めるようにして."
-// The canonical rule is com-junkawasaki/west-manifest docs/process-cycle/ontology/device-operations-policy.mts
-// (DEVICE_OPS_POLICY below names its version). What it means here:
-//   - every device operation is one of DEVICE_ACTIONS, run VALIDATE_ONLY first and VALIDATE_AND_EXECUTE only with
-//     the receipt digest the validate run returned; every read is one of the Functions; nothing here runs an ad-hoc
-//     adb / ssh / KVM command line, and fleet-ops.mts refuses PXE operations without an admitted DeviceActionRun;
-//   - an Action that removes the agent's last control path is refused unless another path is confirmed within
-//     30 minutes or its plan holds the HumanStep that restores control;
-//   - a human step is a HumanStep object with the exact instruction, a precondition, the completion signal the
-//     agent watches for and its do-not-until ordering; `human-next` tells the owner one step at a time, and only
-//     once the previous step's signal has arrived.
-//
-// Observed 2026-12-19 (facts, not blame): Ethernet on the 7735HS user build stopped Wireless debugging and left no
-// control path; Comet Q had atx.enabled=false and its HID needs an interactive grant; the PXE /data move cable
-// was pulled after the TFTP load but before the fleet server reported done, so the move had to be redone.
-//
-//   node device-ops.mts validate --action NAME --device ID [--issue KEY]          VALIDATE_ONLY, prints the receipt
-//   node device-ops.mts execute  --action NAME --device ID --receipt DIGEST --approval REF [--gate PATH] [--issue KEY]
-//   node device-ops.mts human-next --run RUN_ID                                    the next HumanStep, or what it waits for
-//   node device-ops.mts function NAME --device ID                                  device-state | control-paths-available
-//                                                                                  | fleet-server-events | ship-os-assess --in P
-//   node device-ops.mts seed                                                       registers the device facts of device-ops.json
-// History: --history DIR or AWAI_FLEET_HISTORY (the fleet-ops journal; device objects mirror to awai-device-ops).
+// device-ops.mts: Actions & Functions of awai-device-ops (device-ops-ontology.mts; codex:device-ops-ontology).
+// Canonical rule: west-manifest docs/process-cycle/ontology/device-operations-policy.mts.
+//   - Every device op runs VALIDATE_ONLY -> VALIDATE_AND_EXECUTE with the receipt digest; reads use Functions.
+//   - Actions dropping the last control path fail closed unless another path is fresh (<=30m) or HumanStep restores it.
+//   - `human-next` reveals one HumanStep at a time, only after the prior completionSignal arrives.
+// CLI: validate | execute | human-next | function | seed (--history DIR or AWAI_FLEET_HISTORY).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -36,7 +16,8 @@ import {
 } from "./fleet-ops.mts";
 import { platformState, type PlatformState } from "./platform-state.mts";
 import { rank, type ShipProfile } from "./ship-os.mts";
-import { COMET_CLICK_TARGETS, COMET_PROCEDURES, COMET_Q, clickTargetAllowed, keyAllowed, launcherBackend, textAllowed, type CometBackend } from "./comet.mts";
+import { COMET_CLICK_TARGETS, COMET_PROCEDURES, COMET_Q, clickTargetAllowed, createCometBackend, keyAllowed, launcherBackend, textAllowed, type CometBackend } from "./comet.mts";
+import { captureSnapshotToPath, gadMdnsProbe, gadReachabilityProbe, resolveCometIp, withGadTunnel } from "./device-ops-jump.mts";
 
 export { DEVICE_OPS_ONTOLOGY };
 
@@ -63,7 +44,7 @@ export type DeviceActionName = (typeof DEVICE_ACTION_NAMES)[number];
 export const DEVICE_FUNCTION_NAMES = [
   "device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns",
   "updater-jobs", "updater-ui", "boot-reports", "agent-access-state", "agent-access-diagnostics", "screen-nav-state", "enrolled-controllers",
-  "platform-state",
+  "platform-state", "gad-reachability-probe",
 ] as const;
 
 /** Canonical dango wire used for enrolled fleet controller delegation metadata (AWAI-4581). */
@@ -3568,7 +3549,11 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
   const [command, ...rest] = argv;
   const flags: Record<string, string> = {};
   const positional: string[] = [];
-  for (let i = 0; i < rest.length; i += 1) rest[i].startsWith("--") ? (flags[rest[i].slice(2)] = rest[++i] ?? "") : positional.push(rest[i]);
+  for (let i = 0; i < rest.length; i += 1) {
+    if (rest[i] === "--via-gad" && (!rest[i + 1] || rest[i + 1].startsWith("--"))) flags["via-gad"] = "true";
+    else if (rest[i].startsWith("--")) flags[rest[i].slice(2)] = rest[++i] ?? "";
+    else positional.push(rest[i]);
+  }
   const historyDir = flags.history ?? process.env.AWAI_FLEET_HISTORY;
   const writer = deps.writer ?? { journal: new Journal(String(historyDir ?? "")), mirror: osdkMirror };
   if (!deps.writer && !/^\/.+/.test(String(historyDir ?? ""))) throw new FleetError("INVALID_ARGUMENT", "--history or AWAI_FLEET_HISTORY (absolute path)");
@@ -3617,42 +3602,41 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
       if (name === "device-state") return deviceState(writer, deviceId);
       if (name === "control-paths-available") return controlPathsAvailable(factsOf(writer, deviceId).controlPaths, nowOf(ctx));
       if (name === "fleet-server-events") return fleetServerEvents(ctx.runner, factsOf(writer, deviceId).unitId);
-      if (name === "comet-info") return cometInfo(ctx, deviceId, true, flags["comet-target"]);
-      if (name === "comet-snapshot") return cometSnapshot(ctx, deviceId);
+      if (name === "comet-info") {
+        const noRec = flags["no-record"] === "true";
+        if (flags["via-gad"] !== "true") return cometInfo(ctx, deviceId, !noRec, flags["comet-target"]);
+        return withGadTunnel(resolveCometIp(), 443, (p) => cometInfo({ ...ctx, comet: createCometBackend({ host: "127.0.0.1", port: p }) }, deviceId, !noRec, flags["comet-target"]), { jumpHost: flags["jump-host"] });
+      }
+      if (name === "comet-snapshot") {
+        const out = flags.out ?? flags["snapshot-out"];
+        if (flags["via-gad"] !== "true") return out ? captureSnapshotToPath(cometOf(ctx), out) : cometSnapshot(ctx, deviceId);
+        return withGadTunnel(resolveCometIp(), 443, (p) => { const c = createCometBackend({ host: "127.0.0.1", port: p }); return out ? captureSnapshotToPath(c, out) : cometSnapshot({ ...ctx, comet: c }, deviceId); }, { jumpHost: flags["jump-host"] });
+      }
       if (name === "user-state") return userState(ctx, factsOf(writer, deviceId));
       if (name === "window-state") return windowState(ctx, factsOf(writer, deviceId));
       if (name === "updater-jobs") {
         const j = ctx.port.updaterJobs(endpointOf(factsOf(writer, deviceId), ["wired-adb", "wifi-adb"]));
-        // work-spec ids are shortened: the report needs the worker, the job id, the state and the unique name only
         return { ...j, rows: j.rows.map((r) => ({ ...r, id: r.id.slice(0, 8) })) };
       }
-      if (name === "updater-ui") {
-        const ep = endpointOf(factsOf(writer, deviceId), ["wired-adb", "wifi-adb"]);
-        return summarizeUpdaterUi(ctx.port.uiNodes(ep), ctx.port.windowState(ep));
-      }
+      if (name === "updater-ui") { const ep = endpointOf(factsOf(writer, deviceId), ["wired-adb", "wifi-adb"]); return summarizeUpdaterUi(ctx.port.uiNodes(ep), ctx.port.windowState(ep)); }
       if (name === "boot-reports") return bootReports(ctx.kv ?? wranglerKv(), deviceId, flags.limit && /^\d{1,2}$/.test(flags.limit) ? Number(flags.limit) : 5);
       if (name === "adb-mdns") {
         const f = factsOf(writer, deviceId);
-        const recorded = f.controlPaths.find((c) => c.kind === "wifi-adb")?.endpoint;
+        if (flags["via-gad"] === "true") return gadMdnsProbe(ctx.runner, f);
         const mdns = ctx.port.mdnsServices();
-        return { seen: mdnsSeesDevice(mdns, f.serialSha256), endpoint: mdnsEndpoint(mdns, f.serialSha256, recorded) };
+        return { seen: mdnsSeesDevice(mdns, f.serialSha256), endpoint: mdnsEndpoint(mdns, f.serialSha256, f.controlPaths.find((c) => c.kind === "wifi-adb")?.endpoint) };
       }
-      if (name === "agent-access-state") {
-        const f = factsOf(writer, deviceId);
-        return ctx.port.agentAccessState(endpointOf(f, ["wired-adb", "wifi-adb"]), f.serialSha256);
+      if (name === "gad-reachability-probe") {
+        const units = flags.units ? flags.units.split(",").map((s) => s.trim()).filter(Boolean) : undefined;
+        const factsByDevice = new Map<string, DeviceFacts>();
+        for (const u of new Set([deviceId, ...(units ?? [])])) { try { factsByDevice.set(u, factsOf(writer, u)); } catch { /* unregistered */ } }
+        return gadReachabilityProbe({ runner: ctx.runner, port: ctx.port, deviceId, factsByDevice, units, jumpHost: flags["jump-host"], snapshotOut: flags["snapshot-out"] });
       }
-      if (name === "agent-access-diagnostics") {
-        const f = factsOf(writer, deviceId);
-        return ctx.port.agentAccessDiagnostics(endpointOf(f, ["wired-adb", "wifi-adb"]));
-      }
-      if (name === "screen-nav-state") {
-        const f = factsOf(writer, deviceId);
-        return ctx.port.screenNavState(endpointOf(f, ["wired-adb", "wifi-adb"]));
-      }
+      if (name === "agent-access-state") { const f = factsOf(writer, deviceId); return ctx.port.agentAccessState(endpointOf(f, ["wired-adb", "wifi-adb"]), f.serialSha256); }
+      if (name === "agent-access-diagnostics") return ctx.port.agentAccessDiagnostics(endpointOf(factsOf(writer, deviceId), ["wired-adb", "wifi-adb"]));
+      if (name === "screen-nav-state") return ctx.port.screenNavState(endpointOf(factsOf(writer, deviceId), ["wired-adb", "wifi-adb"]));
       if (name === "platform-state") return ctx.port.platformState(endpointOf(factsOf(writer, deviceId), ["wired-adb", "wifi-adb"]), nowOf(ctx));
-      if (name === "enrolled-controllers") {
-        return enrolledControllers(writer, deviceId);
-      }
+      if (name === "enrolled-controllers") return enrolledControllers(writer, deviceId);
       throw new FleetError("UNKNOWN_FUNCTION", String(name));
     }
     default:
