@@ -6,29 +6,19 @@ target architecture and the remaining release gates.
 
 ## Current status
 
-There is **no Awai OS release image yet**: no signed ROM with release keys,
-no `Awai OS` entry in Settings, and the **persistent install is not yet
-shown to boot**. (AWAI-3060, 2026-11-19, records the source build reaching
-Android and adbd on the Desktop over netboot; that was a netboot / RAM Live
-run, not a persistent install.) What exists today is narrower:
+As of 2026-12-29 (AWAI-4808):
 
-**Exists (evidence, KVM/VM only):**
-- The USB/PXE installer for the PC (installer UI and PXE install profile in
-  `desktop/pxe-install/` and the USB PC installer, including the screen
-  front end from PR #501).
-- A/B OTA behaviour evidence in KVM for the Awai PC A/B device
-  (`desktop/pc-ab-device/`, AWAI-3586/3638: PR #312, #330), built with test keys.
-  The upstream A/B reference check is in `desktop/ota-reference-check/`.
+- **7735HS desktop PC:** a source-built `user` image signed with Awai release keys
+  is installed on a test unit, starts under verified boot and takes signed A/B OTA
+  updates with user data kept. The measurements and their sources are in
+  [`ship-os-7735hs.json`](desktop/pc-ab-device/osdk/ship-os-7735hs.json); build
+  1796450147 passes all of them. The releases on GitHub
+  (`awai-meiji-7735hs-<build>-os-ota`) are marked pre-release.
+- **Every other device:** there is no Awai OS release image: no signed ROM with
+  release keys and no signed OTA. The older evidence below comes from KVM and
+  test keys (`desktop/pc-ab-device/`, AWAI-3586/3638; `desktop/ota-reference-check/`).
 
-**Does not exist:**
-- A release image.
-- A signed OTA with release keys (all OTA/target-files evidence so far is
-  test-key signed).
-- A persistent install shown to boot (the AWAI-3060 netboot run does not
-  count as one).
-- `Awai OS` in Settings.
-
-Today, Awai OS runs as the Awai apps (Home, Store, Yotei, Itonami, Murakumo)
+On the other devices Awai OS runs as the Awai apps (Home, Store, Yotei, Itonami, Murakumo)
 and system overlays on top of a base system:
 - a pinned Google SDK emulator image
 - a pinned, unofficial PC Live image
@@ -42,9 +32,9 @@ and the shared phone/PC evaluation in [AWAI-3850](https://linear.app/kotobalabs/
 [AWAI-2992](https://linear.app/kotobalabs/issue/AWAI-2992) records the earlier
 6600H coexistence check.
 
-The only GitHub release, now titled "[Deprecated] Awai OS 0.6.0 — NixOS x86_64
-preview (archived)", is the old NixOS USB image ([archive](../archive/nixos/README.md)).
-It is not an Android image.
+The GitHub release "[Deprecated] Awai OS 0.6.0 — NixOS x86_64 preview (archived)"
+is the old NixOS USB image ([archive](../archive/nixos/README.md)). It is not an
+Android image.
 
 A [derived development image](desktop/derived-image/README.md) adds the Awai apps and
 the DP-1 setting to the pinned PC Live image and is signed with the Awai release key.
@@ -136,6 +126,8 @@ signed ROM, not relabelling the existing one. The earlier unlock and ROM
 bring-up journals are in [archive/android-bringup](../archive/android-bringup).
 
 ## What is still missing for an Awai OS image
+
+This list is for devices other than the 7735HS. See "Current status" for that PC.
 
 1. A source-pinned AOSP and device tree build with Awai branding, a signing key
    and a reproducible manifest.

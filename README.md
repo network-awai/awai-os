@@ -34,10 +34,23 @@ lists the current position and the open gates for each point.
 
 ## Status
 
-Awai OS runs today as Android apps and system overlays on qualified test
-devices, and as Android VM and live images for desktop PCs. A signed Awai OS
-ROM, OTA updates and persistent PC installation are not released yet; the
-platform decision lists the remaining gates.
+As of 2026-12-29:
+
+- **7735HS desktop PC.** Awai OS is built from source as a `user` build and signed
+  with Awai release keys. Build 1796450147 is the newest one that passes every
+  [ship criterion](android/desktop/pc-ab-device/osdk/ship-os-7735hs.json): it is
+  installed on a test unit, starts under verified boot and keeps user data over
+  an OTA. Signed A/B OTA updates are served to installed units, up to that build.
+  The GitHub releases are still marked pre-release, and there is no general
+  public release.
+- **Phones, other PCs and arm64.** No signed Awai OS image is released. There,
+  Awai OS runs as Android apps and system overlays on test devices, and as VM and
+  live images.
+
+Every target has to pass the same [common criteria](android/desktop/pc-ab-device/osdk/ship-common.json).
+A release that covers several targets has one tag and one [release record](releases/README.md),
+and can be published only when each of its targets passes. The
+[platform decision](docs/otehon/aosp-platform-decision-20261117.md) lists the other gates.
 
 ## Repository layout
 
@@ -51,6 +64,7 @@ platform decision lists the remaining gates.
 | [`store/`](store), [`distribution/`](distribution) | Signed app catalog and its distribution Worker |
 | [`deploy/awai-link`](deploy/awai-link) | awai.link account-link relay |
 | [`ci/`](ci), [`scripts/`](scripts), [`tests/`](tests) | Checks and operator tools |
+| [`releases/`](releases) | Release records: targets, artifacts and criteria results of each common release |
 | [`docs/`](docs) | Decisions, design and dated evidence |
 | [`archive/`](archive) | Deprecated material kept for history |
 
