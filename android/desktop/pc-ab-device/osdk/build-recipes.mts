@@ -51,6 +51,9 @@ lines = [l for l in data.decode("utf-8", "replace").splitlines() if prefix and l
 print(json.dumps({"entry": entry, "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data), "lines": lines}))
 `;
 
+/** Owner GUID of the test certificate in the UEFI variables of the arm64 VM; it names nobody. */
+const VM_OWNER = "a4098a64-0000-4000-8000-000000000001";
+
 export const RECIPES: Record<string, Recipe> = {
   // ------------------------------------------------------------------ app builds (android/build.py is sign-publish store.build)
   "store-client-cljs": {
@@ -196,6 +199,26 @@ export const RECIPES: Record<string, Recipe> = {
       { argv: ["{out}/seed-boot-state", "{factoryGrubenv}", "{out}/awai_boot_state.img"] },
     ],
     replaces: ["cc seed-boot-state + run (efi README)"],
+  },
+  // The disk of the arm64 VM (AWAI-4098), on gad. Between the two: fleet-ops gbl-build with arch=arm64 and the profile, then vm-sign.
+  "vm-arm64-disk-profile": {
+    kind: "action", stage: "image", params: { targetFiles: abs("arm64 target-files"), hostTools: abs("unpacked otatools of the same build"), seed: abs("boot-state seed"), out: abs("new directory") },
+    steps: [{ argv: ["python3", "-I", "android/desktop/vm-arm64/vm-disk.py", "profile", "--target-files", "{targetFiles}", "--host-tools", "{hostTools}", "--seed", "{seed}", "--out", "{out}"], inputs: [`${EFI}/render-product-profile.py`, "android/desktop/pc-ab-device/awai-pc-install.py"] }],
+    replaces: ["qualification, NV plan and profile of the VM disk (written by hand)"],
+  },
+  "vm-arm64-disk-compose": {
+    kind: "action", stage: "image",
+    params: { targetFiles: abs("arm64 target-files"), hostTools: abs("unpacked otatools of the same build"), seed: abs("boot-state seed"), mtools: abs("directory with mcopy and mmd"),
+      loader: abs("signed arm64 loader"), loaderSha256: sha(), out: abs("new disk image") },
+    steps: [{ argv: ["python3", "-I", "android/desktop/vm-arm64/vm-disk.py", "compose", "--target-files", "{targetFiles}", "--host-tools", "{hostTools}", "--seed", "{seed}", "--mtools", "{mtools}",
+      "--loader", "{loader}", "--loader-sha256", "{loaderSha256}", "--out", "{out}"], inputs: ["android/desktop/pc-ab-device/awai-pc-install.py"] }],
+    replaces: ["sgdisk, mke2fs, mcopy and dd of the VM disk (typed in a shell)"],
+  },
+  "vm-arm64-firmware-variables": {
+    kind: "action", stage: "vm", params: { tool: abs("unpacked python3-virt-firmware package"), template: abs("empty AAVMF variables"), certificate: abs("VM-only certificate (PEM)"), out: abs("new variables file") },
+    steps: [{ argv: ["{tool}/usr/bin/virt-fw-vars", "--input", "{template}", "--output", "{out}", "--set-pk", VM_OWNER, "{certificate}", "--add-kek", VM_OWNER, "{certificate}", "--add-db", VM_OWNER, "{certificate}", "--secure-boot"],
+      env: { PYTHONPATH: "{tool}/usr/lib/python3/dist-packages" } }],
+    replaces: ["virt-fw-vars for the VM's Secure Boot keys (typed in a shell)"],
   },
   "awai-pc-install-apply": {
     kind: "action", stage: "installer",

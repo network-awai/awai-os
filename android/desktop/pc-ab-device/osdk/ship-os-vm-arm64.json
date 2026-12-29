@@ -15,12 +15,115 @@
     }
   },
   "criteria": [],
-  "candidates": [],
+  "candidates": [
+    {
+      "build": "1796450905",
+      "label": "arm64 VM test build 1796450905 (test keys, not published)",
+      "measurements": {
+        "user-release-keys": {
+          "value": "fail",
+          "at": "2026-12-29T18:40:00Z",
+          "source": "gad target-files of 1796450905 (sha256 53398797c82e..., AWAI-4098): ro.build.type=user but ro.build.tags=test-keys; the release keys do not cover this product"
+        },
+        "avb-ab": {
+          "value": "pass",
+          "at": "2026-12-29T18:40:00Z",
+          "source": "gad target-files of 1796450905 (sha256 53398797c82e..., AWAI-4098): avb_enable=true, ab_update=true"
+        },
+        "standard-apps": {
+          "value": "fail",
+          "at": "2026-12-29T18:40:00Z",
+          "source": "gad target-files of 1796450905 (sha256 53398797c82e..., AWAI-4098): no AwaiStandardDrive; Drive has no arm64 release APK (only a debuggable one). Murakumo, Itonami, Gaka, Dougaka and Store are in"
+        },
+        "agent-access": {
+          "value": "pass",
+          "at": "2026-12-29T18:40:00Z",
+          "source": "gad target-files of 1796450905 (sha256 53398797c82e..., AWAI-4098): SYSTEM/system_ext/priv-app/AwaiAgentAccess; used to pair with the VM"
+        },
+        "product-signed-ota": {
+          "value": "fail",
+          "at": "2026-12-29T21:45:00Z",
+          "source": "nothing is published for arm64 and no product key covers it; the test OTAs carry the AOSP test key"
+        },
+        "boots-on-target": {
+          "value": "pass",
+          "at": "2026-12-29T21:45:00Z",
+          "source": "VM on 21mbp (QEMU 11.1.3, HVF, UEFI Secure Boot, TPM 2.0), 2026-12-29: sys.boot_completed=1, green, locked, incremental 1796450905, slot _a"
+        },
+        "ota-from-installed": {
+          "value": "unknown",
+          "at": "2026-12-29T21:45:00Z",
+          "source": "the first arm64 build; no OTA to it was made"
+        },
+        "data-full-disk": {
+          "value": "pass",
+          "at": "2026-12-29T21:45:00Z",
+          "source": "VM on 21mbp (QEMU 11.1.3, HVF, UEFI Secure Boot, TPM 2.0), 2026-12-29: userdata is LBA 26880000 to 134215679, the last 1 MiB boundary before the backup GPT of the 64 GiB disk; df /data 50G"
+        }
+      }
+    },
+    {
+      "build": "1796450906",
+      "label": "arm64 VM test build 1796450906 (test keys, not published)",
+      "measurements": {
+        "user-release-keys": {
+          "value": "fail",
+          "at": "2026-12-29T18:40:00Z",
+          "source": "gad target-files of 1796450906 (sha256 218ddd0a629a..., AWAI-4098): ro.build.type=user but ro.build.tags=test-keys; the release keys do not cover this product"
+        },
+        "avb-ab": {
+          "value": "pass",
+          "at": "2026-12-29T18:40:00Z",
+          "source": "gad target-files of 1796450906 (sha256 218ddd0a629a..., AWAI-4098): avb_enable=true, ab_update=true"
+        },
+        "standard-apps": {
+          "value": "fail",
+          "at": "2026-12-29T18:40:00Z",
+          "source": "gad target-files of 1796450906 (sha256 218ddd0a629a..., AWAI-4098): no AwaiStandardDrive; Drive has no arm64 release APK (only a debuggable one). Murakumo, Itonami, Gaka, Dougaka and Store are in"
+        },
+        "agent-access": {
+          "value": "pass",
+          "at": "2026-12-29T18:40:00Z",
+          "source": "gad target-files of 1796450906 (sha256 218ddd0a629a..., AWAI-4098): SYSTEM/system_ext/priv-app/AwaiAgentAccess; used to pair with the VM"
+        },
+        "product-signed-ota": {
+          "value": "fail",
+          "at": "2026-12-29T21:45:00Z",
+          "source": "nothing is published for arm64 and no product key covers it; the test OTAs carry the AOSP test key"
+        },
+        "boots-on-target": {
+          "value": "pass",
+          "at": "2026-12-29T21:45:00Z",
+          "source": "VM on 21mbp (QEMU 11.1.3, HVF, UEFI Secure Boot, TPM 2.0), 2026-12-29: sys.boot_completed=1, green, locked, incremental 1796450906, slot _b"
+        },
+        "ota-from-installed": {
+          "value": "pass",
+          "at": "2026-12-29T21:45:00Z",
+          "source": "VM on 21mbp (QEMU 11.1.3, HVF, UEFI Secure Boot, TPM 2.0), 2026-12-29: 1796450905 to 1796450906 by a local file in the Updater; the same 208 packages; files, device name and setup state unchanged. Wrong key and downgrade refused, power cut resumed, damaged slot fell back to 1796450905"
+        },
+        "data-full-disk": {
+          "value": "pass",
+          "at": "2026-12-29T21:45:00Z",
+          "source": "VM on 21mbp (QEMU 11.1.3, HVF, UEFI Secure Boot, TPM 2.0), 2026-12-29: same disk after the OTA, userdata unchanged at LBA 26880000 to 134215679"
+        }
+      }
+    }
+  ],
   "platformConstraints": [
     {
-      "id": "arm64-loader-not-merged",
-      "statement": "The product and its A/B layer are those of the 7735HS (lineage_Generic_arm64_awai_ab). Its loader, the Awai GBL, is built and released for x86_64 only; until the arm64 port is merged and measured, boots-on-target and ota-from-installed cannot pass.",
-      "evidence": "android/desktop/mainline-generic/efi/stage_pinned_gbl.py; Linear AWAI-4098"
+      "id": "arm64-test-keys-only",
+      "statement": "The arm64 product is signed with test keys. No release, OTA or publisher key role covers lineage_Generic_arm64_awai_ab, so user-release-keys and product-signed-ota cannot pass until the owner decides which keys do.",
+      "evidence": "AGENTS.md signing sections; Linear AWAI-4098"
+    },
+    {
+      "id": "arm64-app-releases-missing",
+      "statement": "Drive has no arm64 APK that a user build can take (the only one is debuggable), so standard-apps cannot pass until network-awai Drive releases one.",
+      "evidence": "android/desktop/vm-arm64/README.md; Linear AWAI-4098"
+    },
+    {
+      "id": "slot-fallback-needs-restarts",
+      "statement": "When the new slot fails verification the loader returns to the firmware. The VM then waits at the firmware prompt; the old slot starts at the third power cycle, when the tries of the new slot are used up. The PC uses the same loader design.",
+      "evidence": "VM on 21mbp, 2026-12-29; android/desktop/mainline-generic/efi/README.md"
     }
   ]
 }

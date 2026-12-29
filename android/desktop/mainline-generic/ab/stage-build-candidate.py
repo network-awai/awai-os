@@ -23,8 +23,10 @@ ARCHES = ("x86_64", "arm64")
 DEVICE = "device/mainline/generic"
 STANDARD_APPS_PRODUCT = f"{DEVICE}/awai-standard-apps/product.mk"
 UPDATE_INSTALLER_PRODUCT = f"{DEVICE}/awai-update-installer/product.mk"
-# A virtual machine has none of these phone and board GPUs, and Mesa's Android.mk has no module name for two of the drivers.
-SOC_GPU_DRIVERS = "asahi broadcom etnaviv freedreno imagination lima panfrost tegra v3d vc4"
+# A virtual machine has none of these phone, board and PC card GPUs. Mesa's Android.mk has no module name for two of the
+# drivers, and the AMD ones need a newer libdrm than the pinned source has.
+ABSENT_GPU_DRIVERS = ("asahi broadcom etnaviv freedreno imagination lima panfrost tegra v3d vc4 "
+                      "amd nouveau r300 r600 radeonsi")
 BOOT_ANIMATION_PRODUCT = f"{DEVICE}/awai-bootanimation/product.mk"
 INIT = "services/generic_init/first_stage_init.cpp"
 # AWAI-4297: an A/B OTA build ships the release Updater and refuses OTA downgrades in every build type.
@@ -103,12 +105,27 @@ def gpu_genfs_contexts(pci_path, nodes):
     return "".join(f"genfscon sysfs {path} u:object_r:{label}:s0\n" for path, label in entries).encode()
 
 
+# The display of the arm64 VM; test_stage_build_candidate.py holds the runner to it.
+# QEMU's `virt` machine started from a device tree has its PCI root here.
+VM_GPU = "/devices/platform/4010000000.pcie/pci0000:00/0000:00:02.0"
+
+
+def vm_gpu_genfs_contexts():
+    """The labels of the PC's GPU, for the VM's display. Its DRM nodes belong to the virtio device below the PCI function."""
+    entries_for = runpy.run_path(str(HERE.parents[1] / "pc-ab-device/gpu-sysfs-trial.py"))["entries_for"]
+    entries = [entry for entry in entries_for(VM_GPU) if not entry[0].startswith(f"{VM_GPU}/drm")]
+    entries += [entry for entry in entries_for(f"{VM_GPU}/virtio0") if entry[0].startswith(f"{VM_GPU}/virtio0/drm")]
+    return "".join(f"genfscon sysfs {path} u:object_r:{label}:s0\n" for path, label in entries).encode()
+
+
 def changes(source, config, action, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None, protected_boot=False,
             arch="x86_64"):
     if arch not in ARCHES:
         raise ValueError(f"unknown architecture {arch}")
     if arch != "x86_64" and (pc_firmware is not None or gpu_labels is not None):
         raise ValueError("PC firmware and GPU labels are for the x86_64 PC only")
+    if arch == "arm64":
+        gpu_labels = vm_gpu_genfs_contexts()
     name_of_device = f"Generic_{arch}"
     product = f"lineage_{name_of_device}_awai_ab"
     device = source / DEVICE
@@ -166,7 +183,7 @@ def changes(source, config, action, ota_layout, standard_apps=False, update_inst
         product_extra += f"include {fragments}/dynamic-super-product.mk\n"
     if arch == "arm64":
         for drivers in ("BOARD_MESA3D_GALLIUM_DRIVERS", "BOARD_MESA3D_VULKAN_DRIVERS"):
-            board_extra += f"{drivers} := $(filter-out {SOC_GPU_DRIVERS},$({drivers}))\n"
+            board_extra += f"{drivers} := $(filter-out {ABSENT_GPU_DRIVERS},$({drivers}))\n"
         # The PC gets the boot animation from a patch of its own product file, and the agent app from its build recipe.
         product_extra += f"PRODUCT_PACKAGES += AwaiAgentAccess\n$(call inherit-product, {BOOT_ANIMATION_PRODUCT})\n"
     if standard_apps:
@@ -236,6 +253,8 @@ PRODUCT_DEVICE := {name_of_device}
     gpu_identity = (HERE / "sepolicy/awai_gpu_identity.te").read_bytes() if gpu_labels is not None else None
     yield policy / "genfs_contexts", None, gpu_labels
     yield policy / "awai_gpu_identity.te", None, gpu_identity
+    software = (HERE / "sepolicy/awai_software_graphics.te").read_bytes() if arch == "arm64" else None
+    yield policy / "awai_software_graphics.te", None, software
 
     if ota_layout:
         for name in ["dynamic-super-board.mk", "dynamic-super-product.mk"]:

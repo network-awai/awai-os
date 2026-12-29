@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# Only for the arm64 virtual machine (AWAI-4098). Its display has no 3D, so SwiftShader draws the screen, and SwiftShader
+# runs code it generates. The same two rules as in Cuttlefish; zygote, apps and system_server have this already.
+allow { surfaceflinger bootanim } self:process execmem;

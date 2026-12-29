@@ -169,6 +169,9 @@ except (OSError, ValueError, KeyError) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
 
+/** A disk or firmware image on this Mac. */
+const MAC_FILE = /^\/[A-Za-z0-9 ._/-]+\.(img|fd)$/;
+
 type Params = BuildActionSpec["params"];
 export function vmArm64Actions(prelude: string, host: (doc: string) => Params[string]): Record<string, BuildActionSpec> {
   return {
@@ -199,6 +202,22 @@ export function vmArm64Actions(prelude: string, host: (doc: string) => Params[st
         input: (p) => ({ root: p.root, disk: p.disk === "yes" }),
       },
       replaces: ["umount of the overlay and the build image (typed in a shell on gad)"],
+    },
+    "vm-arm64-run": {
+      effect: "state-changing", stage: "vm",
+      params: {
+        command: { re: /^(start|do|status|stop|cut)$/, required: true, doc: "cut ends QEMU at once, as a power cut" },
+        dir: { re: /^\/(Volumes\/[A-Za-z0-9 ._-]+|Users\/[a-z]+\/github)\/[A-Za-z0-9._/-]*awai-4098[A-Za-z0-9._/-]*$/, required: true, doc: "the VM's directory on this Mac" },
+        system: { re: MAC_FILE, doc: "built disk image; only read" },
+        firmware: { re: MAC_FILE, doc: "Secure Boot build of AAVMF" }, variables: { re: MAC_FILE, doc: "UEFI variables with the test certificate enrolled" },
+        memory: { re: /^[2-8]\d{3}$/, default: "4096" },
+        steps: { re: /^\[[^\n\r]{0,4000}\]$/, default: "[]", doc: "JSON steps of `do` (android/desktop/vm-arm64/vm.py)" },
+      },
+      impl: {
+        kind: "local", script: "android/desktop/vm-arm64/vm.py",
+        argv: (p) => [p.command, p.dir, p.steps, "--memory", p.memory, ...["system", "firmware", "variables"].flatMap((k) => (p[k] ? [`--${k}`, p[k]] : []))],
+      },
+      replaces: ["qemu-system-aarch64 and QMP commands typed in a terminal"],
     },
   };
 }

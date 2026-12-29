@@ -386,21 +386,21 @@ def verify_standard_apks(archive, expected_apks):
     return verified
 
 
-MAINLINE_GENERIC_DEVICE = "Generic_x86_64"
+MAINLINE_GENERIC_DEVICES = ("Generic_x86_64", "Generic_arm64")  # the PC, and the same product for arm64 (AWAI-4098)
 MAINLINE_GENERIC_LOGICAL = {"system", "vendor", "system_dlkm", "vendor_dlkm"}
 MAINLINE_GENERIC_AVB = MAINLINE_GENERIC_LOGICAL | {"boot", "vendor_boot"}
 MAINLINE_GENERIC_PROTECTED = {
     "efi", "bios", "esp", "awai_esp", "awai_generic", "misc", "persist",
-    "metadata", "userdata", "awai_ab_metadata", "awai_ab_userdata", "awai_boot_state",
-    "super", "firmware",
+    "metadata", "userdata", "awai_ab_metadata", "awai_ab_userdata", "awai_boot_state", "super", "firmware",
 }
 
 
-def is_mainline_generic(build):
-    return MAINLINE_GENERIC_DEVICE in (
-        build.get("ro.product.device"), build.get("ro.product.system.device"),
-        build.get("ro.lineage.device"),
-    )
+def mainline_generic_device(build):
+    """The Mainline Generic device this build is for, or None for any other device."""
+    devices = {build.get(key) for key in ("ro.product.device", "ro.product.system.device", "ro.lineage.device")} & set(MAINLINE_GENERIC_DEVICES)
+    if len(devices) > 1:
+        raise ValueError("build names more than one Mainline Generic device")
+    return devices.pop() if devices else None
 
 
 def verify_mainline_generic_ab(archive, metadata):
@@ -510,7 +510,7 @@ def verify_target_files(package, expected_sha256, url, device, aapt2, expected_a
             if values("lineage.updater.uri") - {url}:
                 raise ValueError("built properties override the selected release feed")
 
-            if device == MAINLINE_GENERIC_DEVICE:
+            if device in MAINLINE_GENERIC_DEVICES:
                 verify_mainline_generic_ab(archive, metadata)
                 verify_mainline_generic_avb(archive, partitions, Path(stage), avb_public_key, avbtool)
 
@@ -534,7 +534,7 @@ def verify_target_files(package, expected_sha256, url, device, aapt2, expected_a
               "feed": url, "abPartitions": sorted(partitions), "welcome": True, "privappAllowlistChecked": privapp}
     if standard_apks:
         result["standardApkSha256"] = standard_apks
-    if device == MAINLINE_GENERIC_DEVICE:
+    if device in MAINLINE_GENERIC_DEVICES:
         result["mainlineGenericAbLayoutChecked"] = True
         result["mainlineGenericAvbVerified"] = True
     return result
@@ -603,8 +603,8 @@ def make_index(package, url, expected_sha256, device, release_type, version, sou
                 raise ValueError("OTA payload properties exceed the Updater limit")
     if metadata.get("ota-type") != "AB" or device not in metadata.get("pre-device", "").split("|"):
         raise ValueError("OTA is not an A/B payload for the selected device")
-    if device == MAINLINE_GENERIC_DEVICE and metadata.get("pre-device") != device:
-        raise ValueError("expected OTA device identity Generic_x86_64")
+    if device in MAINLINE_GENERIC_DEVICES and metadata.get("pre-device") != device:
+        raise ValueError(f"expected OTA device identity {device}")
     required_source = metadata.get("pre-build-incremental")
     if required_source != source_build or (source_build is None and metadata.get("pre-build")):
         raise ValueError("OTA source build does not match the selected feed")
@@ -662,7 +662,7 @@ def read_target_build(package, digest, *, ota_certificate_sha256=None, read_roll
             metadata = properties(target.read("META/misc_info.txt").decode())
             if metadata.get("ab_update") != "true":
                 raise ValueError("expected A/B target-files")
-            if is_mainline_generic(build):
+            if mainline_generic_device(build):
                 verify_mainline_generic_ab(target, metadata)
                 if ota_certificate_sha256 is not None:
                     verify_system_ota_certificate(target, ota_certificate_sha256)
@@ -689,7 +689,7 @@ def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_dig
         raise ValueError("installed target-files and their SHA-256 are required for publication")
     build, rollback = read_target_build(target, target_digest, ota_certificate_sha256=cert_digest,
                                         read_rollback=check_rollback)
-    if require_mainline_generic and not is_mainline_generic(build):
+    if require_mainline_generic and not mainline_generic_device(build):
         raise ValueError("expected Mainline Generic target-files")
     with ota.open("rb") as file:
         ota_digest = hashlib.file_digest(file, "sha256").hexdigest()
@@ -699,8 +699,8 @@ def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_dig
             metadata = properties(package.read("META-INF/com/android/metadata").decode())
             if metadata.get("ota-type") != "AB" or "payload.bin" not in package.namelist():
                 raise ValueError("expected an A/B OTA payload")
-            if is_mainline_generic(build) and metadata.get("pre-device") != MAINLINE_GENERIC_DEVICE:
-                raise ValueError("expected OTA device identity Generic_x86_64")
+            if (device := mainline_generic_device(build)) and metadata.get("pre-device") != device:
+                raise ValueError(f"expected OTA device identity {device}")
             if require_streaming:
                 stream_ranges = metadata.get("ota-property-files")
                 if not stream_ranges:
@@ -726,7 +726,7 @@ def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_dig
             raise ValueError("source target-files SHA-256 is required for an incremental OTA")
         before, before_rollback = read_target_build(source, source_digest, ota_certificate_sha256=cert_digest,
                                                     read_rollback=check_rollback)
-        if is_mainline_generic(before) != is_mainline_generic(build):
+        if mainline_generic_device(before) != mainline_generic_device(build):
             raise ValueError("cannot incrementally update between Mainline Generic and another device")
         if not full_ota and (metadata.get("pre-build") != before["ro.build.fingerprint"] or
                              metadata.get("pre-build-incremental") != before["ro.build.version.incremental"]):
@@ -774,7 +774,7 @@ def generate_ota(args):
     if args.source_target_files is not None:
         source = target_build(args.source_target_files, args.source_sha256,
                               ota_certificate_sha256=args.certificate_sha256)
-        if is_mainline_generic(source) != is_mainline_generic(target):
+        if mainline_generic_device(source) != mainline_generic_device(target):
             raise ValueError("cannot incrementally update between Mainline Generic and another device")
         if int(target["ro.build.date.utc"]) <= int(source["ro.build.date.utc"]):
             raise ValueError("the target must be newer than the source")

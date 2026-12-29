@@ -10,7 +10,7 @@ QEMU on an Apple silicon Mac. The target entry is in [`products.json`](../produc
 | Source | [`manifest/pinned-manifest.xml`](../manifest/README.md), and the kernel in [`kernel-manifest.xml`](../mainline-generic/ab/kernel-manifest.xml) |
 | Shared patches | the 7735HS source patch profiles; `pc-ab-device-vm-arm64` leaves out PC drivers, firmware loading and labels |
 | Apps | `stage-standard-apps.py --target vm-arm64`, the same app list with `arm64-v8a` APKs |
-| Product and A/B layer | [`stage-build-candidate.py`](../mainline-generic/ab/stage-build-candidate.py) `--arch arm64`; it refuses PC firmware and GPU labels |
+| Product and A/B layer | [`stage-build-candidate.py`](../mainline-generic/ab/stage-build-candidate.py) `--arch arm64`; it refuses the PC's firmware and GPU address, and labels the VM's display at the address `vm.py` gives it |
 | Device name | `stage-vm-arm64.py`: the shared patches check for the 7735HS device, and the Updater for its release manifests |
 
 ## Order
@@ -29,7 +29,32 @@ Each step is an OSDK Action: validate, then execute.
    Updater patches as changed.
 7. `build-ops` `unmount-vm-arm64-source`, then `source-build-overlay` with `lowerLayers=<root>/disk/upper`,
    `product=lineage_Generic_arm64_awai_ab`, `variant=user` and a 10-digit `buildNumber`.
+   `binds=vendor/motorola=<dir>`, where `<dir>` holds only the `.git` links of its two projects: their `Android.bp` needs
+   sources this tree does not have, but `build-manifest.xml` asks Git for their revisions, so `hide` fails at the end.
+
+## Loader and disk
+
+The VM starts as the PC does: Secure Boot, the Awai GBL, its slot state and TPM rollback counters, then the verified slot.
+
+1. `build-ops` `vm-arm64-disk-profile`: the loader profile of this disk, from the build's root vbmeta.
+2. `fleet-ops` `gbl-build` with `arch=arm64`, that profile and `testAvbKey`; then `vm-sign` with the VM-only certificate.
+3. `build-ops` `vm-arm64-disk-compose`: a 64 GiB disk with the partitions of the factory disk. `/data` takes the rest.
+4. On the Mac, `vm-arm64-run`: `start` with the disk, a Secure Boot build of AAVMF and variables that trust the VM-only
+   certificate, then `do`, `status`, `stop` and `cut`. The VM has no window; screens come from `["shot", name]`.
+
+What the arm64 loader does differently is in [`arm64-handoff.patch`](../mainline-generic/efi/arm64-handoff.patch): the
+kernel gets the firmware's device tree, without its command line, because the images carry none. QEMU therefore runs
+with `acpi=off`. The handoff marker stays `generic_x86_64_v3`; it names the protocol, not the processor.
 
 ## Limits
 
-The arm64 port of the loader (Awai GBL) is not in the repository yet, so target-files of this product do not boot.
+QEMU on the Mac offers no 3D, so SwiftShader draws the screen. That needs one permission the PC does not give:
+SurfaceFlinger and the boot animation may run code they generate (`execmem`).
+
+The disk and the loader are made with test keys. No release key covers this product, so nothing built this way can be shipped.
+
+Drive is not in the image: it has no arm64 APK a `user` build can take. The measured state of each build against the
+common ship criteria is in [`ship-os-vm-arm64.json`](../pc-ab-device/osdk/ship-os-vm-arm64.json).
+
+A new slot that fails verification sends the loader back to the firmware, which stops there. The old slot starts at the
+third power cycle, once the new slot has no tries left.

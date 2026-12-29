@@ -2,11 +2,16 @@
 """Stage the Awai EFI adapter into a clean checkout of the retained GBL overlay.
 
     python3 -I stage_pinned_gbl.py GBL_CHECKOUT [PRODUCT_BACKEND_C PRODUCT_BACKEND_SHA256]
+                                   [--arch arm64 [--test-avb-key AVB_PUBLIC_KEY]]
 
 Replaces stage-pinned-gbl.sh (AWAI-4373) with the same checks: the checkout is at the pinned revision, is its own
 top level and is clean; none of the staged files exist yet; the patches apply; and a product backend is a separate
 C source whose SHA-256 matches the pinned one. Prints AWAI_GBL_BACKEND_MODE and AWAI_GBL_BACKEND_SHA256 last, and
 with --json one JSON object instead.
+
+--arch arm64 (the Awai OS VM, AWAI-4098) also applies arm64-handoff.patch: the same startup path on aarch64, where the
+kernel gets the firmware's device tree. --test-avb-key replaces the release AVB key of that loader by a test key, given
+as `avbtool extract_public_key` writes it; the output then names the key. Neither changes the x86_64 loader of the PC.
 """
 import argparse
 import hashlib
@@ -27,6 +32,8 @@ PROVIDER_FILES = (
     "boot-state-efi.h", "start-guard.c", "start-guard.h", "stop-message.h",
 )
 PATCHES = ("verified-generic-handoff.patch", "product-boot-console.patch", "recovery-request.patch", "start-guard.patch")
+ARM64_PATCH = "arm64-handoff.patch"
+AVB_KEY_BYTES = 8 + 2 * 512  # libavb: bits, n0inv, then modulus and Montgomery factor of an RSA4096 key
 
 
 class StageError(Exception):
@@ -42,7 +49,36 @@ def absent(path: Path) -> None:
         raise StageError(f"{path} already exists")
 
 
-def stage(root: Path, backend: Path | None = None, backend_sha256: str | None = None) -> dict:
+def test_avb_key_header(key: bytes) -> bytes:
+    """release-avb-key.h with a test key: the same names, so that linked-backend.c stays as it is."""
+    if len(key) != AVB_KEY_BYTES or key[:4] != (4096).to_bytes(4, "big"):
+        raise StageError("the test AVB key is not an RSA4096 public key in libavb format")
+    digest = hashlib.sha256(key).hexdigest()
+    if digest in (HERE / "release-avb-key.h").read_text():
+        raise StageError("the test AVB key is the release key")
+    rows = "\n".join("    " + ", ".join(f"0x{byte:02x}" for byte in key[i:i + 12]) + "," for i in range(0, len(key), 12))
+    return f"""/* SPDX-License-Identifier: Apache-2.0 */
+#ifndef AWAI_TEST_EFI_AVB_KEY_H
+#define AWAI_TEST_EFI_AVB_KEY_H
+
+/* TEST KEY, not for a release. AVB public key in libavb RSA4096 format.
+ * SHA-256 {digest}
+ */
+static const unsigned char awai_7735hs_release_avb_key[] = {{
+{rows}
+}};
+
+#endif
+""".encode()
+
+
+def stage(root: Path, backend: Path | None = None, backend_sha256: str | None = None, arch: str = "x86_64",
+          test_avb_key: Path | None = None) -> dict:
+    if arch not in ("x86_64", "arm64"):
+        raise StageError(f"unknown architecture {arch}")
+    if test_avb_key is not None and arch != "arm64":
+        raise StageError("the PC loader is built with the release AVB key only")
+    key_header = test_avb_key_header(test_avb_key.read_bytes()) if test_avb_key else None
     root = root.resolve()
     if git(root, "rev-parse", "HEAD").strip() != PIN:
         raise StageError(f"the GBL checkout is not at {PIN}")
@@ -72,7 +108,7 @@ def stage(root: Path, backend: Path | None = None, backend_sha256: str | None = 
             raise StageError("product staging requires a separate backend C source and its SHA-256")
 
     # One stream, because the later patches change lines the first patch adds.
-    patches = b"".join((HERE / name).read_bytes() for name in PATCHES)
+    patches = b"".join((HERE / name).read_bytes() for name in (*PATCHES, *([ARM64_PATCH] if arch == "arm64" else [])))
     subprocess.run(["git", "-C", str(root), "apply", "--index", "--check"], input=patches, check=True)
     # Hash the staged copy so the compiled source is the one checked.
     fd, scratch = tempfile.mkstemp(prefix=".linked-backend.", dir=provider)
@@ -90,12 +126,15 @@ def stage(root: Path, backend: Path | None = None, backend_sha256: str | None = 
             os.unlink(scratch)
     for name in PROVIDER_FILES:
         target = provider / name
-        target.write_bytes((HERE / name).read_bytes())
+        target.write_bytes(key_header if key_header and name == "release-avb-key.h" else (HERE / name).read_bytes())
         os.chmod(target, 0o644)
     rs = boot / "awai_generic.rs"
     rs.write_bytes((HERE / "awai_generic.rs").read_bytes())
     os.chmod(rs, 0o644)
-    return {"mode": mode, "backendSha256": digest}
+    result = {"mode": mode, "backendSha256": digest}
+    if arch == "arm64":
+        result.update(arch=arch, avbKey=f"test {hashlib.sha256(test_avb_key.read_bytes()).hexdigest()}" if test_avb_key else "release")
+    return result
 
 
 def main(argv: list[str]) -> int:
@@ -103,12 +142,14 @@ def main(argv: list[str]) -> int:
     parser.add_argument("checkout", type=Path)
     parser.add_argument("backend", type=Path, nargs="?")
     parser.add_argument("backend_sha256", nargs="?")
+    parser.add_argument("--arch", choices=("x86_64", "arm64"), default="x86_64")
+    parser.add_argument("--test-avb-key", type=Path)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     if (args.backend is None) != (args.backend_sha256 is None):
         parser.error("give both the product backend C source and its SHA-256, or neither")
     try:
-        result = stage(args.checkout, args.backend, args.backend_sha256)
+        result = stage(args.checkout, args.backend, args.backend_sha256, args.arch, args.test_avb_key)
     except (StageError, subprocess.CalledProcessError) as error:
         print(f"staging refused: {error}", file=sys.stderr)
         return 1
@@ -116,6 +157,9 @@ def main(argv: list[str]) -> int:
         print(json.dumps(result))
     else:
         print(f"AWAI_GBL_BACKEND_MODE={result['mode']}\nAWAI_GBL_BACKEND_SHA256={result['backendSha256']}")
+        for name, key in (("ARCH", "arch"), ("AVB_KEY", "avbKey")):
+            if key in result:
+                print(f"AWAI_GBL_{name}={result[key]}")
     return 0
 
 

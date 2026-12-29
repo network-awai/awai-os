@@ -76,6 +76,39 @@ class UpdaterFeedTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "duplicate"):
                     updater.verify_standard_apks(archive, [(entry, digest), (entry, digest)])
 
+    def test_the_arm64_product_gets_the_same_checks_as_the_pc(self):
+        arm64 = {"ro.product.system.device": "Generic_arm64"}
+        self.assertEqual(updater.mainline_generic_device(arm64), "Generic_arm64")
+        self.assertIsNone(updater.mainline_generic_device({"ro.product.device": "virtio_arm64"}))
+        with self.assertRaisesRegex(ValueError, "more than one Mainline Generic device"):
+            updater.mainline_generic_device(arm64 | {"ro.lineage.device": "Generic_x86_64"})
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = root / "target-files.zip"
+            with ZipFile(package, "w") as archive:
+                archive.writestr("SYSTEM/build.prop", "ro.product.system.device=Generic_arm64\n")
+                archive.writestr("META/misc_info.txt", "ab_update=true\navb_enable=false\n")
+            with self.assertRaisesRegex(ValueError, "requires AVB"):
+                updater.target_build(package, sha256(package.read_bytes()).hexdigest())
+
+            ota = root / "ota.zip"
+            with ZipFile(ota, "w") as archive:
+                archive.writestr("META-INF/com/android/metadata", "ota-type=AB\npre-device=Generic_x86_64\n")
+                archive.writestr("payload.bin", b"fixture")
+            pc = {"ro.product.system.device": "Generic_x86_64"}
+            with patch.object(updater, "verify_certificate"):
+                with patch.object(updater, "read_target_build", return_value=(arm64, None)), \
+                        self.assertRaisesRegex(ValueError, "expected OTA device identity Generic_arm64"):
+                    updater.verify_ota(ota, None, "", package, "", None, None, "checker")
+                build = {"ro.build.fingerprint": "new", "ro.build.version.incremental": "2", "ro.build.date.utc": "20"}
+                with ZipFile(ota, "w") as archive:
+                    archive.writestr("META-INF/com/android/metadata", "ota-type=AB\npre-device=Generic_arm64\n"
+                                     "post-build=new\npost-build-incremental=2\npost-timestamp=20\n")
+                    archive.writestr("payload.bin", b"fixture")
+                with patch.object(updater, "read_target_build", side_effect=[(arm64 | build, None), (pc, None)]), \
+                        self.assertRaisesRegex(ValueError, "between Mainline Generic and another device"):
+                    updater.verify_ota(ota, None, "", package, "", package, "", "checker")
+
     def test_mainline_generic_target_build_requires_complete_ab_inputs(self):
         dynamic = ("use_dynamic_partitions=true\nsuper_metadata_device=super\n"
                    "dynamic_partition_list=system vendor system_dlkm vendor_dlkm product\n")
@@ -140,7 +173,7 @@ class UpdaterFeedTest(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, error):
                             updater.target_build(package, digest)
                     else:
-                        self.assertTrue(updater.is_mainline_generic(updater.target_build(package, digest)))
+                        self.assertTrue(updater.mainline_generic_device(updater.target_build(package, digest)))
 
             publisher = b"-----BEGIN CERTIFICATE-----\nYQ==\n-----END CERTIFICATE-----\n"
             alternate = b"-----BEGIN CERTIFICATE-----\nYg==\n-----END CERTIFICATE-----\n"
@@ -166,7 +199,7 @@ class UpdaterFeedTest(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, error):
                             updater.target_build(package, digest, ota_certificate_sha256=pin)
                     else:
-                        self.assertTrue(updater.is_mainline_generic(
+                        self.assertTrue(updater.mainline_generic_device(
                             updater.target_build(package, digest, ota_certificate_sha256=pin)))
 
     def test_mainline_generic_avb_requires_a_verified_digest_for_each_boot_partition(self):
@@ -502,8 +535,8 @@ class UpdaterFeedTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "expected a full OTA"):
                     updater.verify_ota(*args, None, None, "checker")
                 # The installed build is Mainline Generic, the release is for another device profile.
-                with patch.object(updater, "is_mainline_generic",
-                                  side_effect=lambda build: build["ro.build.version.incremental"] == "old"), \
+                with patch.object(updater, "mainline_generic_device", side_effect=lambda build:
+                                  "Generic_x86_64" if build["ro.build.version.incremental"] == "old" else None), \
                         patch.object(updater, "verify_mainline_generic_ab"), \
                         patch.object(updater, "verify_system_ota_certificate"), \
                         self.assertRaisesRegex(ValueError, "between Mainline Generic and another device"):
