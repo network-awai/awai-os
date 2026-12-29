@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
 import crypto from "node:crypto";
+import { once } from "node:events";
+import { downloadArtifactRangeResumable } from "./artifact-range-download.mts";
 import {
   admitArtifact,
   admitRedirect,
@@ -260,4 +263,201 @@ test("admitWorkBinding allows explicit work relocation only when repo, sourceSha
       manifestSha256: digest,
     }),
   );
+});
+
+async function withRangeServer(
+  data: Buffer,
+  handler: (req: http.IncomingMessage, res: http.ServerResponse, data: Buffer) => boolean,
+  fn: (baseUrl: string) => Promise<void>,
+): Promise<void> {
+  const srv = http.createServer((req, res) => {
+    if (handler(req, res, data)) return;
+    if (req.method === "HEAD") {
+      res.writeHead(200, { "content-length": String(data.length), "accept-ranges": "bytes" });
+      res.end();
+      return;
+    }
+    const m = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? "");
+    if (!m) {
+      res.writeHead(416);
+      res.end();
+      return;
+    }
+    const start = Number(m[1]);
+    const end = Number(m[2]);
+    const slice = data.subarray(start, end + 1);
+    res.writeHead(206, {
+      "content-range": `bytes ${start}-${end}/${data.length}`,
+      "content-length": String(slice.length),
+    });
+    res.end(slice);
+  });
+  srv.listen(0, "127.0.0.1");
+  await once(srv, "listening");
+  const addr = srv.address();
+  assert.ok(addr && typeof addr !== "string");
+  try {
+    await fn(`http://127.0.0.1:${addr.port}`);
+  } finally {
+    await new Promise<void>((resolve) => srv.close(() => resolve()));
+  }
+}
+
+test("parallel Range download reassembles exact bytes, checks SHA-256, and cleans sidecar ledger", async () => {
+  const base = path.resolve(".agent-output/operator-tests");
+  fs.mkdirSync(base, { recursive: true });
+  const dir = fs.mkdtempSync(path.join(base, "range-ok-"));
+  const payload = crypto.randomBytes(3 * 1024 * 1024 + 137);
+  const digest = sha(payload);
+  try {
+    await withRangeServer(payload, () => false, async (url) => {
+      const res = await downloadArtifactRangeResumable({
+        artifactId: 42,
+        expectedBytes: payload.length,
+        expectedSha256: digest,
+        stagingDir: dir,
+        chunkBytes: 1024 * 1024,
+        concurrency: 3,
+        resolveCdnUrl: async () => ({ url: new URL(`${url}/artifact`) }),
+      });
+      assert.equal(res.reused, false);
+      assert.equal(res.bytes, payload.length);
+      assert.equal(res.sha256, digest);
+      assert.deepEqual(fs.readFileSync(res.path), payload);
+      assert.equal(fs.existsSync(path.join(dir, "artifact-42.zip.ranges.json")), false);
+      assert.equal(fs.existsSync(path.join(dir, "artifact-42.zip.pending")), false);
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Range download resumes after mid-run failure without re-requesting completed chunks", async () => {
+  const base = path.resolve(".agent-output/operator-tests");
+  fs.mkdirSync(base, { recursive: true });
+  const dir = fs.mkdtempSync(path.join(base, "range-resume-"));
+  const payload = crypto.randomBytes(3 * 1024 * 1024 + 55);
+  const digest = sha(payload);
+  const seenRanges: string[] = [];
+  let failChunk2 = true;
+  try {
+    await withRangeServer(
+      payload,
+      (req, res) => {
+        if (req.method === "GET" && req.headers.range) {
+          seenRanges.push(req.headers.range);
+          if (failChunk2 && req.headers.range.startsWith("bytes=2097152-")) {
+            res.writeHead(500);
+            res.end("boom");
+            return true;
+          }
+        }
+        return false;
+      },
+      async (url) => {
+        await assert.rejects(() =>
+          downloadArtifactRangeResumable({
+            artifactId: 43,
+            expectedBytes: payload.length,
+            expectedSha256: digest,
+            stagingDir: dir,
+            chunkBytes: 1024 * 1024,
+            concurrency: 1,
+            maxRetries: 0,
+            retryDelaysMs: [1],
+            resolveCdnUrl: async () => ({ url: new URL(`${url}/artifact`) }),
+          }),
+        );
+        assert.equal(fs.existsSync(path.join(dir, "artifact-43.zip.pending")), true);
+        assert.equal(fs.existsSync(path.join(dir, "artifact-43.zip.ranges.json")), true);
+        const beforeCount = seenRanges.length;
+        failChunk2 = false;
+        const res = await downloadArtifactRangeResumable({
+          artifactId: 43,
+          expectedBytes: payload.length,
+          expectedSha256: digest,
+          stagingDir: dir,
+          chunkBytes: 1024 * 1024,
+          concurrency: 2,
+          resolveCdnUrl: async () => ({ url: new URL(`${url}/artifact`) }),
+        });
+        const retryRanges = seenRanges.slice(beforeCount);
+        assert.ok(!retryRanges.some((r) => r.startsWith("bytes=0-")));
+        assert.ok(!retryRanges.some((r) => r.startsWith("bytes=1048576-")));
+        assert.deepEqual(fs.readFileSync(res.path), payload);
+      },
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Range download refreshes signed URL on 403 expiry and succeeds", async () => {
+  const base = path.resolve(".agent-output/operator-tests");
+  fs.mkdirSync(base, { recursive: true });
+  const dir = fs.mkdtempSync(path.join(base, "range-sas-"));
+  const payload = crypto.randomBytes(2 * 1024 * 1024 + 17);
+  const digest = sha(payload);
+  let resolveCalls = 0;
+  let expiredOnce = false;
+  try {
+    await withRangeServer(
+      payload,
+      (req, res) => {
+        if (req.method === "GET" && req.url?.includes("gen=1") && !expiredOnce) {
+          expiredOnce = true;
+          res.writeHead(403);
+          res.end("expired");
+          return true;
+        }
+        return false;
+      },
+      async (url) => {
+        const res = await downloadArtifactRangeResumable({
+          artifactId: 44,
+          expectedBytes: payload.length,
+          expectedSha256: digest,
+          stagingDir: dir,
+          chunkBytes: 1024 * 1024,
+          concurrency: 2,
+          maxRetries: 2,
+          retryDelaysMs: [1],
+          resolveCdnUrl: async () => ({ url: new URL(`${url}/artifact?gen=${++resolveCalls}`) }),
+        });
+        assert.ok(resolveCalls >= 2);
+        assert.deepEqual(fs.readFileSync(res.path), payload);
+      },
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Range download rejects corrupted final SHA-256 and deletes pending state", async () => {
+  const base = path.resolve(".agent-output/operator-tests");
+  fs.mkdirSync(base, { recursive: true });
+  const dir = fs.mkdtempSync(path.join(base, "range-bad-"));
+  const payload = crypto.randomBytes(2 * 1024 * 1024 + 9);
+  try {
+    await withRangeServer(payload, () => false, async (url) => {
+      await assert.rejects(
+        () =>
+          downloadArtifactRangeResumable({
+            artifactId: 45,
+            expectedBytes: payload.length,
+            expectedSha256: "0".repeat(64),
+            stagingDir: dir,
+            chunkBytes: 1024 * 1024,
+            concurrency: 2,
+            resolveCdnUrl: async () => ({ url: new URL(`${url}/artifact`) }),
+          }),
+        /bytes\/SHA256 differ/,
+      );
+      assert.equal(fs.existsSync(path.join(dir, "artifact-45.zip")), false);
+      assert.equal(fs.existsSync(path.join(dir, "artifact-45.zip.pending")), false);
+      assert.equal(fs.existsSync(path.join(dir, "artifact-45.zip.ranges.json")), false);
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -45,6 +45,8 @@ Run only from an operator worktree, with a private explicit JSON configuration:
   "batchBytes": 1073741824,
   "sortBy": "expires_at",
   "stageDownload": true,
+  "downloadConcurrency": 4,
+  "downloadChunkBytes": 33554432,
   "rcloneTransfers": 8,
   "applyDelete": false
 }
@@ -54,9 +56,11 @@ Optional selection and relocation fields (AWAI-2999):
 - `artifactIds`: explicit array of positive artifact IDs to migrate in order (already-deleted IDs are skipped; missing live IDs fail closed).
 - `sortBy`: `"size"` (default) or `"expires_at"` (earliest expiry first, then smallest size).
 - `relocateWorkFrom`: fail-closed ledger relocation from a retired work directory; succeeds only when `repo`, `sourceSha256`, `progress.json`, and `recoveryRoot.catalog === sha256(manifest.json)` all match.
-- `stageDownload`: default `true`; downloads each ZIP completely into `<work>/staging` and verifies exact byte length and SHA256 before opening AwaiFS flushes, removing the staged ZIP only after cold readback (and deletion when `applyDelete:true`).
+- `stageDownload`: default `true`; downloads each ZIP into `<work>/staging` via `artifact-range-download.mts` (parallel HTTP Range requests with `.ranges.json` crash-resume ledger and automatic SAS URL refresh before `se` expiry, falling back to single-stream if `Accept-Ranges: bytes` is absent) and verifies exact byte length and full sequential SHA256 before opening AwaiFS flushes, removing the staged ZIP only after cold readback (and deletion when `applyDelete:true`).
+- `downloadConcurrency`: integer `1..8` (default `4`).
+- `downloadChunkBytes`: integer `1 MiB..64 MiB` (default `33554432` = `32 MiB`).
 - `rcloneTransfers`: integer `1..16` (default `8`).
-- `downloadTimeoutMs`: per-artifact CDN download timeout in milliseconds (default `3600000`).
+- `downloadTimeoutMs`: per-artifact fallback CDN download timeout in milliseconds (default `3600000`).
 
 ```sh
 node --test scripts/operator/actions-to-awaifs.test.mts scripts/operator/recover-actions.test.mts

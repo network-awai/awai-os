@@ -6,6 +6,7 @@ import cp from "node:child_process";
 import net from "node:net";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
+import { downloadArtifactRangeResumable, type ResolvedCdnUrl } from "./artifact-range-download.mts";
 
 export const REPO = "network-awai/awai-os";
 export const PART = 8 * 1024 * 1024;
@@ -40,6 +41,7 @@ export interface OperatorArchiveConfig {
   maxArtifacts?: number; maxArtifactBytes?: number; batchBytes?: number; applyDelete?: boolean;
   coldHost?: "jacob"; artifactIds?: number[]; sortBy?: "size" | "expires_at"; relocateWorkFrom?: string;
   stageDownload?: boolean; rcloneTransfers?: number; downloadTimeoutMs?: number;
+  downloadConcurrency?: number; downloadChunkBytes?: number;
 }
 export interface ArtifactSelectionOptions {
   artifactIds?: number[]; maxArtifactBytes?: number; sortBy?: "size" | "expires_at"; maxArtifacts?: number;
@@ -251,16 +253,18 @@ function atomic(file: string, value: unknown): void {
   try { fs.fsyncSync(d); } finally { fs.closeSync(d); }
 }
 
-async function verifyFileDigest(filePath: string, expectedBytes: number, expectedSha256: string): Promise<boolean> {
-  const st = fs.lstatSync(filePath);
-  if (!st.isFile() || st.isSymbolicLink() || st.size !== expectedBytes) return false;
-  const h = crypto.createHash("sha256");
-  let bytes = 0;
-  for await (const chunk of fs.createReadStream(filePath)) {
-    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    bytes += buf.length; h.update(buf);
-  }
-  return bytes === expectedBytes && h.digest("hex") === expectedSha256;
+async function resolveArtifactCdnUrl(id: number): Promise<ResolvedCdnUrl> {
+  const token = exec("gh", ["auth", "token"]).trim();
+  const first = await fetch(`https://api.github.com/repos/${REPO}/actions/artifacts/${id}/zip`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" }, redirect: "manual", signal: AbortSignal.timeout(30000),
+  });
+  check(first.status === 302, "artifact download admission");
+  const location = first.headers.get("location");
+  check(location, "artifact redirect missing");
+  const url = admitRedirect(location);
+  const se = url.searchParams.get("se");
+  const parsedExpiry = se ? Date.parse(se) : Number.NaN;
+  return Number.isFinite(parsedExpiry) ? { url, expiresAtMs: parsedExpiry } : { url };
 }
 
 export async function run(config: OperatorArchiveConfig): Promise<ArchiveProgress> {
@@ -268,10 +272,13 @@ export async function run(config: OperatorArchiveConfig): Promise<ArchiveProgres
     work, volume, app, credentialsPlist, maxArtifacts = 441, maxArtifactBytes = MAX_ARTIFACT,
     batchBytes = 128 * 1024 ** 2, applyDelete = false, coldHost, artifactIds,
     sortBy = "size", relocateWorkFrom, stageDownload = true, rcloneTransfers = 8, downloadTimeoutMs = 3600000,
+    downloadConcurrency = 4, downloadChunkBytes = 32 * 1024 * 1024,
   } = config;
   check(!coldHost || coldHost === "jacob", "only the reviewed Tailscale peer is admitted");
   check(Number.isInteger(rcloneTransfers) && rcloneTransfers >= 1 && rcloneTransfers <= 16, "rcloneTransfers bound");
   check(Number.isSafeInteger(downloadTimeoutMs) && downloadTimeoutMs >= 1000, "downloadTimeoutMs bound");
+  check(Number.isInteger(downloadConcurrency) && downloadConcurrency >= 1 && downloadConcurrency <= 8, "downloadConcurrency bound");
+  check(Number.isInteger(downloadChunkBytes) && downloadChunkBytes >= 1024 * 1024 && downloadChunkBytes <= 64 * 1024 * 1024, "downloadChunkBytes bound");
   for (const p of [work, volume, app, credentialsPlist]) check(path.isAbsolute(p), "explicit absolute paths required");
   check(volume === path.join(process.env.HOME ?? "", ".awaivol", "archives", "awai-os-actions-20261116"), "fixed dedicated archive namespace only");
   check(batchBytes >= PART && batchBytes <= 1024 ** 3, "batch staging bound");
@@ -303,7 +310,7 @@ export async function run(config: OperatorArchiveConfig): Promise<ArchiveProgres
   log({
     event: "run-start", operatorSha256: hash(fs.readFileSync(fileURLToPath(import.meta.url))),
     runtimeFingerprint, applyDelete, maxArtifacts, maxArtifactBytes, batchBytes, sortBy,
-    stageDownload, rcloneTransfers, artifactIds: artifactIds ?? null,
+    stageDownload, rcloneTransfers, downloadConcurrency, downloadChunkBytes, artifactIds: artifactIds ?? null,
   });
 
   const ownerFile = path.join(volume, "operator-binding.json");
@@ -354,7 +361,7 @@ export async function run(config: OperatorArchiveConfig): Promise<ArchiveProgres
   const remoteJS = (code: string): string => exec("ssh", [...sshArgs, "/opt/homebrew/bin/node --input-type=module"], { input: code, timeout: 60000 });
   let remoteTools = "";
   if (coldHost) {
-    const files = ["actions-to-awaifs.mts", "remote-cold-proof.mts"].map((name) => ({ name, bytes: fs.readFileSync(new URL(name, import.meta.url)) }));
+    const files = ["actions-to-awaifs.mts", "artifact-range-download.mts", "remote-cold-proof.mts"].map((name) => ({ name, bytes: fs.readFileSync(new URL(name, import.meta.url)) }));
     const id = hash(Buffer.concat(files.map((x) => x.bytes)));
     remoteTools = `${PEER_OUTPUT_ROOT}/archive-tools/${id}`;
     remoteJS(`import fs from'node:fs';fs.mkdirSync(${JSON.stringify(remoteTools)},{recursive:true,mode:0o700});`);
@@ -556,50 +563,14 @@ export async function run(config: OperatorArchiveConfig): Promise<ArchiveProgres
   }
 
   async function downloadToStaging(a: GitHubArtifact): Promise<string> {
-    const stagingDir = path.join(work, "staging");
-    fs.mkdirSync(stagingDir, { recursive: true, mode: 0o700 });
-    check(!fs.lstatSync(stagingDir).isSymbolicLink(), "no symlink staging dir");
-    const stagedPath = path.join(stagingDir, `artifact-${a.id}.zip`);
-    const expectedSha = a.digest.slice(7);
-    if (fs.existsSync(stagedPath)) {
-      if (await verifyFileDigest(stagedPath, a.size_in_bytes, expectedSha)) {
-        log({ event: "staging-download-reused", id: a.id, bytes: a.size_in_bytes, sha256: expectedSha });
-        return stagedPath;
-      }
-      fs.unlinkSync(stagedPath);
-    }
-    const space = fs.statfsSync(stagingDir);
-    check(space.bavail * space.bsize > a.size_in_bytes + MAX_COLD + 4 * 1024 ** 3, "staging disk reserve");
-    const pendingPath = `${stagedPath}.pending`;
-    if (fs.existsSync(pendingPath)) fs.unlinkSync(pendingPath);
-    const token = exec("gh", ["auth", "token"]).trim();
-    const first = await fetch(`https://api.github.com/repos/${REPO}/actions/artifacts/${a.id}/zip`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" }, redirect: "manual", signal: AbortSignal.timeout(30000),
+    const result = await downloadArtifactRangeResumable({
+      artifactId: a.id, expectedBytes: a.size_in_bytes, expectedSha256: a.digest.slice(7),
+      stagingDir: path.join(work, "staging"), resolveCdnUrl: () => resolveArtifactCdnUrl(a.id),
+      concurrency: downloadConcurrency, chunkBytes: downloadChunkBytes, downloadTimeoutMs,
+      onProgress: (info) => log({ event: "staging-download-progress", ...info }),
     });
-    check(first.status === 302, "artifact download admission");
-    const location = first.headers.get("location");
-    check(location, "artifact redirect missing");
-    const response = await fetch(admitRedirect(location), { redirect: "error", signal: AbortSignal.timeout(downloadTimeoutMs) });
-    check(response.ok && response.body, "artifact CDN response");
-    const fd = fs.openSync(pendingPath, "wx", 0o600);
-    const whole = crypto.createHash("sha256");
-    let bytes = 0;
-    try {
-      for await (const rawChunk of response.body) {
-        const chunk = Buffer.isBuffer(rawChunk) ? rawChunk : Buffer.from(rawChunk);
-        bytes += chunk.length; check(bytes <= MAX_ARTIFACT, "artifact streaming bound"); whole.update(chunk);
-        for (let off = 0; off < chunk.length; ) off += fs.writeSync(fd, chunk, off, chunk.length - off);
-      }
-      check(bytes === a.size_in_bytes && whole.digest("hex") === expectedSha, "staged archive bytes/SHA256 differ");
-      fs.fsyncSync(fd);
-    } catch (err) {
-      fs.closeSync(fd); if (fs.existsSync(pendingPath)) fs.unlinkSync(pendingPath); throw err;
-    }
-    fs.closeSync(fd); fs.renameSync(pendingPath, stagedPath);
-    const dirFd = fs.openSync(stagingDir, "r");
-    try { fs.fsyncSync(dirFd); } finally { fs.closeSync(dirFd); }
-    log({ event: "staging-download-complete", id: a.id, bytes, sha256: expectedSha });
-    return stagedPath;
+    log({ event: result.reused ? "staging-download-reused" : "staging-download-complete", id: a.id, bytes: result.bytes, sha256: result.sha256 });
+    return result.path;
   }
 
   try {
@@ -632,14 +603,8 @@ export async function run(config: OperatorArchiveConfig): Promise<ArchiveProgres
         stagedFiles.set(a.id, stagedPath);
         byteSource = fs.createReadStream(stagedPath);
       } else {
-        const token = exec("gh", ["auth", "token"]).trim();
-        const first = await fetch(`https://api.github.com/repos/${REPO}/actions/artifacts/${a.id}/zip`, {
-          headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" }, redirect: "manual", signal: AbortSignal.timeout(30000),
-        });
-        check(first.status === 302, "artifact download admission");
-        const location = first.headers.get("location");
-        check(location, "artifact redirect missing");
-        const response = await fetch(admitRedirect(location), { redirect: "error", signal: AbortSignal.timeout(downloadTimeoutMs) });
+        const target = await resolveArtifactCdnUrl(a.id);
+        const response = await fetch(target.url, { redirect: "error", signal: AbortSignal.timeout(downloadTimeoutMs) });
         check(response.ok && response.body, "artifact CDN response");
         byteSource = response.body;
       }
