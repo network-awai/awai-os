@@ -104,6 +104,16 @@ try:
             raise ValueError("still changed after the reset: " + ", ".join(left))
         with open(marker, "w") as f:
             json.dump(info, f)
+    if a.get("firmware"):
+        # stage-build-candidate reads the few files it needs from this commit, and Git fetches only those.
+        repo = os.path.join(root, "linux-firmware")
+        if not os.path.isdir(repo):
+            for command in (["git", "init", "-q", repo], ["git", "-C", repo, "remote", "add", "origin", a["firmware"]["url"]]):
+                if (made := as_gad(command)).returncode:
+                    raise ValueError(made.stderr[-300:])
+            git(repo, "config", "remote.origin.promisor", "true"); git(repo, "config", "remote.origin.partialclonefilter", "blob:none")
+        git(repo, "fetch", "-q", "--depth=1", "--filter=blob:none", "origin", a["firmware"]["revision"])
+        info["firmware"] = {"path": repo, **a["firmware"]}
     key = os.path.join(root, "build-inputs/qa-avb.pem")
     for d in ("inputs", "build-inputs"):
         os.makedirs(os.path.join(root, d), exist_ok=True)
@@ -148,6 +158,7 @@ const MAC_FILE = /^\/[A-Za-z0-9 ._/-]+\.(img|fd)$/;
 
 type Params = BuildActionSpec["params"];
 const DISK = { re: /^awai-\d{4}-[a-z0-9-]{1,30}$/, doc: "name of this task's image and its nbd unit" };
+const LINUX_FIRMWARE = "https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git";
 /** Projects of the pinned manifest that keep only their Git directory: they need sources this tree does not have. */
 export const EMPTIED_PROJECTS = ["vendor/motorola/lamu", "vendor/motorola/mt6768-common"];
 export function vmArm64Actions(prelude: string, host: (doc: string) => Params[string]): Record<string, BuildActionSpec> {
@@ -158,12 +169,14 @@ export function vmArm64Actions(prelude: string, host: (doc: string) => Params[st
         lowerSource: { re: SHARED_SOURCE_RE, required: true, doc: "shared pinned checkout: only read, the overlay's lower layer" },
         root: host("this task's directory: disk/ (its image), source/ (the tree to stage), inputs/ and build-inputs/"),
         disk: { ...DISK, required: true },
+        pcFirmware: { re: /^(true|false)$/, default: "false", doc: "also fetch the pinned Linux firmware commit (pc-firmware.py) that stage-build-candidate takes the PC's files from" },
         sizeGiB: { re: /^(1[5-9]\d|2\d\d|300)$/, default: "250", doc: "size of the task's image on the external build disk" },
       },
       impl: {
         kind: "hosted", step: prelude + PREPARE_SOURCE_LAYER_BODY, user: "root", timeoutMs: 3600_000,
         input: (p) => ({
           lowerSource: p.lowerSource, root: p.root, disk: p.disk, sizeGiB: Number(p.sizeGiB), imageDir: "/mnt/gad-extreme-ro", emptied: EMPTIED_PROJECTS,
+          firmware: p.pcFirmware === "true" ? { url: LINUX_FIRMWARE, revision: readFileSync(new URL("../pc-firmware.py", import.meta.url), "utf8").match(/^REVISION = "([0-9a-f]{40})"$/m)![1] } : undefined,
           boardInputs: readFileSync(new URL("../../mainline-generic/ab/board-inputs.mk", import.meta.url), "utf8"),
           pinnedManifest: manifest("pinned-manifest.xml"), extraManifest: readFileSync(new URL("../../mainline-generic/ab/kernel-manifest.xml", import.meta.url), "utf8"),
         }),
