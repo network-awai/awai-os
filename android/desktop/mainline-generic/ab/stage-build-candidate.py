@@ -23,6 +23,8 @@ ARCHES = ("x86_64", "arm64")
 DEVICE = "device/mainline/generic"
 STANDARD_APPS_PRODUCT = f"{DEVICE}/awai-standard-apps/product.mk"
 UPDATE_INSTALLER_PRODUCT = f"{DEVICE}/awai-update-installer/product.mk"
+# A virtual machine has none of these phone and board GPUs, and Mesa's Android.mk has no module name for two of the drivers.
+SOC_GPU_DRIVERS = "asahi broadcom etnaviv freedreno imagination lima panfrost tegra v3d vc4"
 BOOT_ANIMATION_PRODUCT = f"{DEVICE}/awai-bootanimation/product.mk"
 INIT = "services/generic_init/first_stage_init.cpp"
 # AWAI-4297: an A/B OTA build ships the release Updater and refuses OTA downgrades in every build type.
@@ -163,6 +165,8 @@ def changes(source, config, action, ota_layout, standard_apps=False, update_inst
         board_extra += f"include {fragments}/dynamic-super-board.mk\n"
         product_extra += f"include {fragments}/dynamic-super-product.mk\n"
     if arch == "arm64":
+        for drivers in ("BOARD_MESA3D_GALLIUM_DRIVERS", "BOARD_MESA3D_VULKAN_DRIVERS"):
+            board_extra += f"{drivers} := $(filter-out {SOC_GPU_DRIVERS},$({drivers}))\n"
         # The PC gets the boot animation from a patch of its own product file, and the agent app from its build recipe.
         product_extra += f"PRODUCT_PACKAGES += AwaiAgentAccess\n$(call inherit-product, {BOOT_ANIMATION_PRODUCT})\n"
     if standard_apps:
