@@ -95,7 +95,7 @@ try:
             nbd = "/dev/nbd%d" % free[-1]
             # Its own unit: this Action's unit ends, and its processes with it. Direct I/O and a write limit keep this
             # image from filling the page cache, which slows every other writer on the shared host.
-            subprocess.run(["systemd-run", "--quiet", "--collect", "--unit=awai-4098-vm-arm64-nbd", "--property=IOWriteBandwidthMax=%s 250M" % a["imageDir"], "qemu-nbd", "--persistent", "--format=qcow2",
+            subprocess.run(["systemd-run", "--quiet", "--collect", "--unit=awai-4098-vm-arm64-nbd", "--property=Type=forking", "--property=IOWriteBandwidthMax=%s 250M" % a["imageDir"], "qemu-nbd", "--persistent", "--format=qcow2",
                             "--cache=none", "--aio=threads", "--discard=unmap", "--connect=" + nbd, image], check=True, capture_output=True, text=True)
             for _ in range(50):
                 if os.path.exists("/sys/block/%s/pid" % nbd[5:]) and int(open("/sys/block/%s/size" % nbd[5:]).read()):
