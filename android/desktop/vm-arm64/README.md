@@ -21,7 +21,7 @@ Each step is an OSDK Action: validate, then execute.
    project against `pinned-manifest.xml`, starts from unpatched projects and adds the two kernel projects.
 2. `fleet-ops` `apply-source-patches` with one ordered `profile` list: `graphics-mapper-labels`, `swcodec-seccomp`, `wifi-sta-overlay`,
    `pc-ab-device-vm-arm64`, `taskbar-default`, `itonami-launcher`, `setupwizard-welcome`, `agent-access`,
-   `shipping-debug-lockdown`, `bootanimation` and `target-files`.
+   `shipping-debug-lockdown` and `bootanimation`.
 3. `build-ops` `stage-standard-apps-vm-arm64` with a lock of arm64 APKs.
 4. `fleet-ops` `ab-packaging-check` with `profile=protected-v3` and `check=stage-boot-state-hal`.
 5. `build-ops` `stage-build-candidate` with `arch=arm64`, `otaLayout`, `standardApps`, `protectedBoot` and the `vm-arm64` feed.
