@@ -477,6 +477,8 @@ node flow.mts admit --in flow-snapshot-awai.json --issue AWAI-1234 [--feeds-drum
 node ship-os.mts assess --in ship-os-7735hs.json   # add --json for machine-readable output
 ```
 
+`release-record.mts` applies this to a release with several targets: it is publishable only when every required criterion of every target passes. See [`releases/README.md`](../../../../releases/README.md).
+
 ## TOC thinking process and KVM playbooks (AWAI-4381)
 
 - `toc-unit-readback.json`: the post-OTA unit readback as a TOC thinking process (UDE, CRT, Evaporating Cloud, FRT with NBR and trims, PRT, TT). `node toc.mts check` fails on any broken link; `node toc.mts report` prints owner touches per cycle (baseline, now, after the TT) and the one-time owner steps.
