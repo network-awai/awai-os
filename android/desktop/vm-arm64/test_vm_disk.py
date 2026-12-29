@@ -41,6 +41,12 @@ class VmDiskTest(unittest.TestCase):
         self.assertEqual((spans[-1][2], spans[-1][1]), ("userdata", TOOL["DISK_SECTORS"] - 2048))
         self.assertEqual(TOOL["PARTITIONS"][-1][2] % 2048, 0)
 
+    def test_the_boot_slots_have_the_identity_first_stage_init_asks_for(self):
+        init = (HERE.parent / "mainline-generic/ab/protected-v3/first_stage_awai_ab.h").read_text()
+        for slot in ("boot_a", "boot_b"):
+            self.assertIn(f'"{TOOL["guid"](slot)}"', init)
+        self.assertEqual(len({TOOL["guid"](part[1]) for part in TOOL["PARTITIONS"]}), len(TOOL["PARTITIONS"]))
+
     def test_only_a_verified_arm64_user_build_is_taken(self):
         check = TOOL["check_target_files"]
         self.assertEqual(check(target_files())["incremental"], "1796450901")

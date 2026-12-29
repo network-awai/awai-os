@@ -105,12 +105,26 @@ def gpu_genfs_contexts(pci_path, nodes):
     return "".join(f"genfscon sysfs {path} u:object_r:{label}:s0\n" for path, label in entries).encode()
 
 
+# Where vm.py puts the display of the arm64 VM. QEMU's `virt` machine started from a device tree has its PCI root here.
+VM_GPU = "/devices/platform/4010000000.pcie/pci0000:00/0000:00:02.0"
+
+
+def vm_gpu_genfs_contexts():
+    """The labels of the PC's GPU, for the VM's display. Its DRM nodes belong to the virtio device below the PCI function."""
+    entries_for = runpy.run_path(str(HERE.parents[1] / "pc-ab-device/gpu-sysfs-trial.py"))["entries_for"]
+    entries = [entry for entry in entries_for(VM_GPU) if not entry[0].startswith(f"{VM_GPU}/drm")]
+    entries += [entry for entry in entries_for(f"{VM_GPU}/virtio0") if entry[0].startswith(f"{VM_GPU}/virtio0/drm")]
+    return "".join(f"genfscon sysfs {path} u:object_r:{label}:s0\n" for path, label in entries).encode()
+
+
 def changes(source, config, action, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None, protected_boot=False,
             arch="x86_64"):
     if arch not in ARCHES:
         raise ValueError(f"unknown architecture {arch}")
     if arch != "x86_64" and (pc_firmware is not None or gpu_labels is not None):
         raise ValueError("PC firmware and GPU labels are for the x86_64 PC only")
+    if arch == "arm64":
+        gpu_labels = vm_gpu_genfs_contexts()
     name_of_device = f"Generic_{arch}"
     product = f"lineage_{name_of_device}_awai_ab"
     device = source / DEVICE

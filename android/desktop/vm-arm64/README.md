@@ -10,7 +10,7 @@ QEMU on an Apple silicon Mac. The target entry is in [`products.json`](../produc
 | Source | [`manifest/pinned-manifest.xml`](../manifest/README.md), and the kernel in [`kernel-manifest.xml`](../mainline-generic/ab/kernel-manifest.xml) |
 | Shared patches | the 7735HS source patch profiles; `pc-ab-device-vm-arm64` leaves out PC drivers, firmware loading and labels |
 | Apps | `stage-standard-apps.py --target vm-arm64`, the same app list with `arm64-v8a` APKs |
-| Product and A/B layer | [`stage-build-candidate.py`](../mainline-generic/ab/stage-build-candidate.py) `--arch arm64`; it refuses PC firmware and GPU labels |
+| Product and A/B layer | [`stage-build-candidate.py`](../mainline-generic/ab/stage-build-candidate.py) `--arch arm64`; it refuses the PC's firmware and GPU address, and labels the VM's display at the address `vm.py` gives it |
 | Device name | `stage-vm-arm64.py`: the shared patches check for the 7735HS device, and the Updater for its release manifests |
 
 ## Order

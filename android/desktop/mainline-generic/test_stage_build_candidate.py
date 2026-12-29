@@ -90,7 +90,8 @@ class StageBuildCandidateTest(unittest.TestCase):
         _, pc, pc_patches = staged(True)
         projects, vm, patches = staged(True, arch="arm64")
         self.assertEqual(patches, pc_patches)
-        own = {f"{generic}Generic_{{}}/BoardConfig.mk", f"{generic}Generic_{{}}/lineage_Generic_{{}}_awai_ab.mk", f"{generic}AndroidProducts.mk"}
+        own = {f"{generic}Generic_{{}}/BoardConfig.mk", f"{generic}Generic_{{}}/lineage_Generic_{{}}_awai_ab.mk", f"{generic}AndroidProducts.mk",
+               f"{generic}awai-ab/sepolicy/genfs_contexts", f"{generic}awai-ab/sepolicy/awai_gpu_identity.te"}
         for arch, files in (("x86_64", pc), ("arm64", vm)):
             shared = {path: body for path, body in files.items() if path not in {name.replace("{}", arch) for name in own}}
             self.assertEqual(shared, {path: body for path, body in pc.items() if path in shared})
@@ -103,10 +104,22 @@ class StageBuildCandidateTest(unittest.TestCase):
         self.assertNotIn("MESA3D", pc[f"{generic}Generic_x86_64/BoardConfig.mk"].decode())
         self.assertEqual(product.replace(added, "").replace("arm64", "x86_64"),
                          pc[f"{generic}Generic_x86_64/lineage_Generic_x86_64_awai_ab.mk"].decode())
-        own_text = b"".join(vm[name.replace("{}", "arm64")] for name in own).decode()
+        own_text = b"".join(vm[name.replace("{}", "arm64")] for name in sorted(own)).decode()
         # The line that takes the PC's GPU drivers out is the one place that may name them.
         own_text = "\n".join(line for line in own_text.splitlines() if "$(filter-out " not in line)
         self.assertNotRegex(own_text, r"(?i)amdgpu|radeon|rtw89|rtl_nic|firmware\.mk|x86")
+
+    def test_arm64_labels_the_display_where_the_vm_has_it(self):
+        # Without these labels hardware_detect cannot read the card and SurfaceFlinger gets no usable graphics.
+        _, vm, _ = staged(True, arch="arm64")
+        labels = vm["device/mainline/generic/awai-ab/sepolicy/genfs_contexts"].decode().splitlines()
+        runner = (HERE.parent / "vm-arm64/vm.py").read_text()
+        slot = re.search(r'"virtio-gpu-pci,bus=pcie\.0,addr=0x([0-9a-f]+),', runner).group(1)
+        gpu = f"/devices/platform/4010000000.pcie/pci0000:00/0000:00:{int(slot, 16):02x}.0"
+        for name in ("uevent", "vendor", "device", "subsystem_vendor", "subsystem_device", "revision", "virtio0/drm"):
+            self.assertIn(f"genfscon sysfs {gpu}/{name} u:object_r:sysfs_gpu:s0", labels)
+        self.assertTrue(all(line.split()[2].startswith(f"{gpu}/") for line in labels))
+        self.assertIn("sysfs_gpu:file", vm["device/mainline/generic/awai-ab/sepolicy/awai_gpu_identity.te"].decode())
 
     def test_arm64_refuses_pc_firmware_and_gpu_labels(self):
         for options in ({"pc_firmware": Path("/x")}, {"gpu_labels": b""}):

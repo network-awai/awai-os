@@ -18,6 +18,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -25,6 +26,7 @@ import uuid
 from zipfile import ZipFile
 
 EFI = Path(__file__).resolve().parent.parent / "mainline-generic" / "efi"
+INSTALLER_LAYOUT = runpy.run_path(str(EFI.parents[1] / "pc-ab-device" / "awai-pc-install.py"))["LAYOUT"]
 SECTOR, MIB = 512, 2048  # sectors in a MiB
 DISK_SECTORS = 64 * 1024 * MIB
 # The identity of this disk model, in the loader's profile. Not the 7735HS fleet's.
@@ -45,7 +47,10 @@ This describes the arm64 test VM. It is not a measurement of a real drive."""
 
 
 def guid(name: str) -> str:
-    return str(uuid.uuid5(DISK_GUID, name))
+    # On every Awai A/B disk the installer's table fixes the GUID of some partitions; the loader and first-stage init
+    # find the boot slots by it.
+    fixed = {part: value for part, _, value, _ in INSTALLER_LAYOUT if value}
+    return fixed.get(name) or str(uuid.uuid5(DISK_GUID, name))
 
 
 def sha256_file(path: Path) -> str:
