@@ -18,7 +18,7 @@
 // Key material never passes through arguments, files, logs, receipts or the audit: delegated keys are read by
 // delegated-sign.py from 1Password, the UEFI key by sign-efi.py after the owner's 1Password approval, and the
 // release-2026-12 key is read from the Keychain into this process for one signature and never written anywhere.
-// Pilot feed only: every publish Action refuses a device, URL, tag or file outside the pilot feed.
+// Every publish Action refuses anything outside the pilot feed, but publish-common-release (its own file, owner approval).
 //
 //   node sign-publish.mts validate --action NAME [--run-id ID] [--issue KEY] [--PARAM VALUE ...]   VALIDATE_ONLY, prints the receipt
 //   node sign-publish.mts execute --run RUN_ID --receipt DIGEST [--approval REF]                   VALIDATE_AND_EXECUTE
@@ -82,7 +82,7 @@ export const CUSTOMER = {
   files: ["deploy/ota-feed/indexes/customer-indexes.json", "deploy/ota-feed/src/customer-indexes.js"],
   shipProfile: "android/desktop/pc-ab-device/osdk/ship-os-7735hs.json", shipCommon: "android/desktop/pc-ab-device/osdk/ship-common.json",
 } as const;
-const ASSET_MAX_BYTES = 2 * 1024 ** 3 - 1;
+export const ASSET_MAX_BYTES = 2 * 1024 ** 3 - 1;
 
 /** The delegated keys and their uses, as delegated-sign.py KEYS (a test compares this with `delegated-sign.py check`). */
 export const DELEGATED_KEYS: Record<string, readonly string[]> = {
@@ -161,14 +161,15 @@ export const MANIFEST_KEY = { keyId: "release-2026-12", service: "awai-ota-relea
 export const EFI_KEYS = { v2: "7735hs-db-v2.pem" } as const;
 
 import { factoryAction, factoryKeyStatus } from "./factory-evaluation.mts";
+import { commonReleaseAction, commonReleaseAgreement } from "./publish-common-release.mts";
 
 export const SIGN_PUBLISH_ACTIONS = [
-  "sign-factory-evaluation", "publish-factory-evaluation",
+  "sign-factory-evaluation", "publish-factory-evaluation", "publish-common-release",
   "sign-build", "delegated-sign", "make-ota-manifest", "sign-ota-manifest", "sign-efi",
   "upload-release-asset", "publish-index", "feed-pr", "deploy-feed-worker", "script", "sign-manifest-owner",
 ] as const;
 export type ActionName = (typeof SIGN_PUBLISH_ACTIONS)[number];
-export const SIGN_PUBLISH_FUNCTIONS = ["factory-key-status", "ledger-status", "manifest-verify", "release-asset-readback", "feed-readback", "customer-feed-readback", "manifest-key-present", "script"] as const;
+export const SIGN_PUBLISH_FUNCTIONS = ["factory-key-status", "ledger-status", "manifest-verify", "release-asset-readback", "feed-readback", "customer-feed-readback", "manifest-key-present", "common-release-agreement", "script"] as const;
 
 /** A pilot index key: <device>/<incr> or iso:<device>, device in PILOT.devices. */
 export const isPilotKey = (k: string) => PILOT.devices.some((d) => k.startsWith(`${d}/`) || k === `iso:${d}`);
@@ -575,7 +576,7 @@ function delegatedArgs(p: Record<string, string>): string[] {
 
 export const SPECS: Record<ActionName, Spec> = {
   "sign-factory-evaluation": factoryAction(false),
-  "publish-factory-evaluation": factoryAction(true),
+  "publish-factory-evaluation": factoryAction(true), "publish-common-release": commonReleaseAction(),
   // ---- admission of one build's delegated signatures (vbmeta, payload digests, whole file, APKs)
   "sign-build": {
     requiresOwner: false,
@@ -847,13 +848,9 @@ export const SPECS: Record<ActionName, Spec> = {
       };
     },
     execute(ctx, p, g) {
-      const repo = ["--repo", PILOT.repo];
-      let r: RunResult = { status: 0, stdout: "already uploaded", stderr: "" };
-      if (!g.bound.alreadyUploaded) {
-        r = g.bound.releaseExists
-          ? ctx.sys.run("gh", ["release", "upload", p.tag, p.asset, ...repo], { timeoutMs: 3_600_000 })
-          : ctx.sys.run("gh", ["release", "create", p.tag, ...repo, "--prerelease", "--target", p.target, "--title", p.title, "--notes-file", p.notesFile, p.asset], { timeoutMs: 3_600_000 });
-      }
+      const r: RunResult = g.bound.alreadyUploaded ? { status: 0, stdout: "already uploaded", stderr: "" }
+        : g.bound.releaseExists ? ghRelease(ctx.sys, "upload", p.tag, p.asset)
+        : ghRelease(ctx.sys, "create", p.tag, "--prerelease", "--target", p.target, "--title", p.title, "--notes-file", p.notesFile, p.asset);
       const back = releaseAssetReadback(ctx.sys, p.tag, String(g.bound.name));
       const ok = r.status === 0 && back.found && back.size === g.bound.size && back.isPrerelease && (!back.digest || back.digest === `sha256:${g.bound.assetSha256}`);
       const url = `https://github.com/${PILOT.repo}/releases/download/${p.tag}/${g.bound.name}`;
@@ -1310,6 +1307,9 @@ export function manifestVerify(sys: Sys, manifest: string, signature: string): {
   return { ok: r.status === 0 && files.length > 0, detail: r.status === 0 ? `verified: ${files.join(",")}` : r.stderr.trim().slice(0, 200), policy, rehearsal };
 }
 
+/** gh release create, upload or edit; always on PILOT.repo. */
+export const ghRelease = (sys: Sys, verb: "create" | "upload" | "edit", tag: string, ...args: string[]) =>
+  sys.run("gh", ["release", verb, tag, "--repo", PILOT.repo, ...args], { timeoutMs: 3_600_000 });
 type Release = { exists: boolean; isPrerelease: boolean; assets: { name: string; size: number; digest?: string }[] };
 function releaseView(sys: Sys, tag: string): Release {
   const r = sys.run("gh", ["release", "view", tag, "--repo", PILOT.repo, "--json", "isPrerelease,assets"]);
@@ -1504,7 +1504,7 @@ function normalize(action: ActionName, raw: Record<string, string>): Record<stri
   const p: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw)) p[k] = str(v);
   if (action === "script" && p.args) p.args = JSON.stringify(resolveArgPaths(JSON.parse(p.args)));
-  for (const k of ["signer", "publicKey", "state", "cert", "digest", "artifact", "reference", "out", "asset", "policy", "manifest", "manifestSignature", "otaCertificate", "targetFiles", "sourceTargetFiles", "notesFile", "osslsigncode", "input", "toolsDir", "checker", "stdout", "binary"]) {
+  for (const k of ["signer", "publicKey", "state", "cert", "digest", "artifact", "reference", "out", "asset", "policy", "manifest", "manifestSignature", "otaCertificate", "targetFiles", "sourceTargetFiles", "notesFile", "osslsigncode", "input", "toolsDir", "dir", "checker", "stdout", "binary"]) {
     if (p[k] && !(k === "checker" && !p[k].includes("/"))) p[k] = abs(p[k]);
   }
   if (action === "delegated-sign" || action === "sign-build") p.state = p.state || DEFAULT_LEDGER_STATE;
@@ -1635,6 +1635,7 @@ export async function main(argv: string[], sys: Sys = realSys) {
         : name === "feed-readback" ? await feedReadback(ctx, params.device, params.incr)
         : name === "customer-feed-readback" ? await customerFeedReadback(ctx, params.device, params.incr)
         : name === "manifest-key-present" ? { keyId: MANIFEST_KEY.keyId, present: manifestKeyPresent(sys) }
+        : name === "common-release-agreement" ? commonReleaseAgreement(ctx)
         : name === "script" ? scriptFunction(ctx, normalize("script", params))
         : undefined;
       if (r === undefined) throw new SignPublishError("USAGE", `function ${SIGN_PUBLISH_FUNCTIONS.join(" | ")}`);
