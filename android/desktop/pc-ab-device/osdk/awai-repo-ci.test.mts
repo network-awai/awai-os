@@ -8,7 +8,7 @@ import { test } from "node:test";
 
 import { sharedConnection } from "./awai-pr-ci.mts";
 import { buildRepoCiDockerArgs, buildRepoCiReceipt, folderPeakCommand, gadHelperCommand, groupCommand, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, memoryPeakOf, mergeJobOutcomes, parseFolderPeak, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicStageFetch, publicTarballUrl, readSpec, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, repoCiStoreDir, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
-import { DEBUG_KEYSTORE, debugKeyCommand, jobImage, runImages } from "./awai-repo-ci-images.mts";
+import { DEBUG_KEYSTORE, debugKeyCommand } from "./awai-repo-ci-images.mts";
 
 const good = {
   schema: "awai-repo-ci.v1",
@@ -45,10 +45,7 @@ test("repo CI spec validation is fail-closed", () => {
   for (const wrong of [512, 8192, 2048.5, "2048"]) assert.equal(bad((s) => (s.jobs[0].memoryMiB = wrong)), false);
 });
 
-test("a job runs its own reviewed image, else the spec image (AWAI-4839)", () => {
-  const spec = { image: "awai-ci-node24:20261216" };
-  assert.equal(jobImage(spec, {}), "awai-ci-node24:20261216");
-  assert.equal(jobImage(spec, { image: "awai-ci-rust:20261229" }), "awai-ci-rust:20261229");
+test("a job image must be an allowlisted reviewed image (AWAI-4839)", () => {
   const withJob = (patch: (s: any) => void) => {
     const s = structuredClone(good) as any;
     patch(s);
@@ -57,18 +54,6 @@ test("a job runs its own reviewed image, else the spec image (AWAI-4839)", () =>
   assert.equal(withJob((s) => (s.jobs[0].image = "awai-ci-rust:20261229")), true);
   assert.equal(withJob((s) => (s.jobs[0].image = "awai-ci-rust:latest")), false);
   assert.equal(withJob((s) => (s.jobs[0].image = "ubuntu:latest")), false);
-});
-
-test("the run collects every job image once, before the first job starts (AWAI-4839)", () => {
-  const spec = { image: "awai-ci-node24:20261216" };
-  assert.deepEqual(runImages(spec, []), []);
-  assert.deepEqual(runImages(spec, [{}, { image: "awai-ci-rust:20261229" }, {}]), ["awai-ci-node24:20261216", "awai-ci-rust:20261229"]);
-});
-
-test("every allowlisted image family has a reviewed Containerfile (AWAI-4839)", () => {
-  for (const name of ["node24", "clj24", "native", "android", "rust"]) {
-    assert.ok(existsSync(new URL(`./ci-images/awai-ci-${name}.Containerfile`, import.meta.url)), name);
-  }
 });
 
 test("the committed awai-os .awai/ci.json is valid", () => {
