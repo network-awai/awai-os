@@ -104,6 +104,8 @@ class StageBuildCandidateTest(unittest.TestCase):
         self.assertEqual(product.replace(added, "").replace("arm64", "x86_64"),
                          pc[f"{generic}Generic_x86_64/lineage_Generic_x86_64_awai_ab.mk"].decode())
         own_text = b"".join(vm[name.replace("{}", "arm64")] for name in own).decode()
+        # The line that takes the PC's GPU drivers out is the one place that may name them.
+        own_text = "\n".join(line for line in own_text.splitlines() if "$(filter-out " not in line)
         self.assertNotRegex(own_text, r"(?i)amdgpu|radeon|rtw89|rtl_nic|firmware\.mk|x86")
 
     def test_arm64_refuses_pc_firmware_and_gpu_labels(self):
