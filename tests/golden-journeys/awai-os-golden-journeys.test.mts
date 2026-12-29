@@ -6,8 +6,10 @@ import {
   GOLDEN_JOURNEY_SCHEMA,
   LIVE_CUTTLEFISH_TARGET,
   runAllGoldenJourneys,
+  runAwaifsMountPersistJourney,
   runCuttlefishBootWebviewJourney,
   runOtaDeltaRollbackJourney,
+  runSandboxEgressIsolationJourney,
 } from "./awai-os-golden-journeys.mts";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
@@ -42,11 +44,39 @@ test("gj-awai-os-02-ota-delta-rollback passes deterministically and isolates phy
   assert.ok(r.checks.every((c) => c.passed));
 });
 
-test("suite runner CLI emits valid JSON with both canonical journeys", async () => {
+test("gj-awai-os-03-awaifs-mount-persist verifies snapshot round-trip SHA-256 parity with zero host mounts", async () => {
+  const r = await runAwaifsMountPersistJourney();
+  assert.equal(r.journeyId, "gj-awai-os-03-awaifs-mount-persist");
+  assert.equal(r.ok, true, JSON.stringify(r.checks));
+  assert.equal(r.executionMode, "osdk-contract-deterministic");
+  assert.equal(r.liveCuttlefishExecuted, false);
+  assert.equal(r.liveCuttlefishStatus, "unmeasured");
+  assert.equal(r.hostMountsCount, 0);
+  assert.equal(r.macosWorktreesCreated, 0);
+  assert.equal(r.macosGuiTccUsed, false);
+  assert.ok(r.checks.every((c) => c.passed));
+});
+
+test("gj-awai-os-04-sandbox-egress-isolation enforces --network=none, ADR-0093 zero secrets, and zero leftovers", async () => {
+  const r = await runSandboxEgressIsolationJourney();
+  assert.equal(r.journeyId, "gj-awai-os-04-sandbox-egress-isolation");
+  assert.equal(r.ok, true, JSON.stringify(r.checks));
+  assert.equal(r.executionMode, "osdk-contract-deterministic");
+  assert.equal(r.liveCuttlefishExecuted, false);
+  assert.equal(r.liveCuttlefishStatus, "unmeasured");
+  assert.equal(r.networkMode, "none");
+  assert.equal(r.egressDenied, true);
+  assert.equal(r.leftoverProcessCount, 0);
+  assert.equal(r.secretsDetected, 0);
+  assert.equal(r.macosGuiTccUsed, false);
+  assert.ok(r.checks.every((c) => c.passed));
+});
+
+test("suite runner CLI emits valid JSON with all four canonical journeys", async () => {
   const report = await runAllGoldenJourneys();
   assert.equal(report.ok, true);
   assert.equal(report.schema, GOLDEN_JOURNEY_SCHEMA);
-  assert.equal(report.journeys.length, 2);
+  assert.equal(report.journeys.length, 4);
 
   const proc = spawnSync(
     process.execPath,
@@ -59,6 +89,11 @@ test("suite runner CLI emits valid JSON with both canonical journeys", async () 
   assert.equal(parsed.liveCuttlefishStatus, "unmeasured");
   assert.deepEqual(
     parsed.journeys.map((j: { journeyId: string }) => j.journeyId),
-    ["gj-awai-os-01-cuttlefish-boot-webview", "gj-awai-os-02-ota-delta-rollback"],
+    [
+      "gj-awai-os-01-cuttlefish-boot-webview",
+      "gj-awai-os-02-ota-delta-rollback",
+      "gj-awai-os-03-awaifs-mount-persist",
+      "gj-awai-os-04-sandbox-egress-isolation",
+    ],
   );
 });
