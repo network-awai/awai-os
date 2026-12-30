@@ -110,7 +110,9 @@ node build-ops.mts function coverage                         # before/after of e
   It starts only with 60 GiB of memory and 12 GiB of swap free and no other image build running. Its unit may use 40 GiB
   and 4 GiB of swap. Below 16 GiB of memory or 8 GiB of swap on the host it asks siso to save the finished steps and stops;
   after 4 minutes, or 4 minutes after a failed step, it kills the rest. The result has the peak memory and swap, and
-  `highmemJobs` says how many memory-heavy steps may run at once. To go on, name the `upper` of the stopped run first in `lowerLayers`.
+  `highmemJobs` says how many memory-heavy steps may run at once. The heap of Soong's analysis is limited to 30 GiB (AWAI-4902):
+  Soong starts it with an empty environment, so a source without the edit that passes the limit on gets the edited file bound
+  over the original, in the private view of this build only. The result says which. `targets=nothing` runs the analysis alone. To go on, name the `upper` of the stopped run first in `lowerLayers`.
 - `build-installer-usb` checks that every on-device installer file (`INSTALLER_PAYLOAD`: `start.sh`, `gui.py`,
   `core.py`, ...) is in the shipped tree and records its SHA-256; the unit runs them from the medium.
 - Refused: any parameter that names key material (`op://`, `.pk8`, keystores) or a block device, an Updater feed

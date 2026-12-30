@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { BUILD_GUARD, BUILD_UNIT_LIMITS } from "./build-guard.mts";
+import { BUILD_GUARD, BUILD_GUARD_PY, BUILD_UNIT_LIMITS } from "./build-guard.mts";
 import { BUILD_ACTIONS, SOURCE_BUILD_OVERLAY_STEP } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
 
@@ -76,5 +76,40 @@ test("the Action gives the build its limits and the number of memory-heavy jobs"
   assert.match(HOSTED_PROGRAM, /"--property=%s=%s" % kv for kv in sorted\(a\["input"\]\.get\("unitLimits", \{\}\)\.items\(\)\)/);
   const r = build("open('jobs', 'w').write(os.environ['NINJA_HIGHMEM_NUM_JOBS'])", { input: { highmemJobs: "2" } });
   assert.equal(readFileSync(path.join(r.src, "jobs"), "utf8"), "2");
-  assert.deepEqual(Object.keys(r.out.memory), ["peakGiB", "peakProcessesGiB", "peakSwapGiB", "kernelKills", "guard"]);
+  assert.deepEqual(Object.keys(r.out.memory), ["peakGiB", "peakProcessesGiB", "peakSwapGiB", "kernelKills", "guard", "analysisLimit"]);
+});
+
+test("the memory limit reaches the analysis without a change of the source: a source without the edit gets it as a bind", () => {
+  const go = (extra: string) => `package build\nfunc x() {\n\tinvocationEnv := make(map[string]string)\n${extra}\tif pb.debugPort != "" {}\n}\n`;
+  const run = (text: string) => {
+    const dir = mkdtempSync(path.join(tmpdir(), "limit-")), file = path.join(dir, "source/build/soong/ui/build/soong.go");
+    mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, text);
+    const program = `import hashlib, json, os, re, sys, time, glob
+a, allow_any, mounts = {}, True, []
+mnt = lambda *x: mounts.append(x)
+sha256_file = lambda f: hashlib.sha256(open(f, "rb").read()).hexdigest()
+${BUILD_GUARD_PY}
+limit_analysis(sys.argv[1] + "/source", sys.argv[1])
+print(json.dumps([LIMITED["analysisLimit"], mounts]))`;
+    const [how, mounts] = JSON.parse(execFileSync("python3", ["-I", "-c", program, dir], { encoding: "utf8" }));
+    assert.equal(readFileSync(file, "utf8"), text, "the source stays as it is");
+    return { dir, file, how, mounts };
+  };
+  const pc = run(go("")), own = path.join(pc.dir, "soong.go"), edited = readFileSync(own, "utf8");
+  assert.match(pc.how, /^bound over build\/soong\/ui\/build\/soong\.go, sha256 [0-9a-f]{64}$/);
+  assert.deepEqual(pc.mounts, [["--bind", own, pc.file], ["-o", "remount,bind,ro", pc.file]]);
+  // The same edit as the arm64 source has.
+  const arm = readFileSync(new URL("../../vm-arm64/stage-vm-arm64.py", import.meta.url), "utf8");
+  for (const line of ['os.Getenv(\\"GOMEMLIMIT\\"); limit != \\"\\" {', 'invocationEnv[\\"GOMEMLIMIT\\"] = limit']) assert.ok(arm.includes(line) && edited.includes(line.replaceAll("\\", "")), line);
+  const has = run(edited);
+  assert.deepEqual([has.how, has.mounts], ["in the source", []]);
+  assert.throws(() => run("package build\n"), /no single place for the memory limit/);
+});
+
+test("an analysis alone gives the digests of its build files and no image", () => {
+  const r = build("os.makedirs('out/soong'); open('out/build-x.ninja', 'w').write('a'); open('out/soong/build.x.ninja', 'w').write('b')", { input: { targets: "nothing" } }).out;
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(Object.keys(r.analysis), ["build-x.ninja", "soong/build.x.ninja"]);
+  assert.equal(r.targetFiles, undefined);
+  assert.match("nothing", BUILD_ACTIONS["source-build-overlay"].params.targets.re);
 });
