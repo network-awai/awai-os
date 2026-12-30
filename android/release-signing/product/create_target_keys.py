@@ -49,12 +49,11 @@ def public_files(target, name, version, rehearsal):
     return {"certificate": f"{base}.x509.pem", **({"public": f"{base}-public.pem", "avb": f"{base}.avbpubkey"} if name == "avb" else {})}
 
 
-def make(name, subject):
-    _, _, bits, days, extensions = KEYS[name]
+def make(name, subject, bits, days, extensions):
     made = openssl("genpkey", "-algorithm", "RSA", "-pkeyopt", f"rsa_keygen_bits:{bits}", what="Key generation failed.")
     if len(PRIVATE_BLOCK.findall(made)) != 1:
         raise Refused("openssl did not make one private key.")
-    certificate = openssl("req", "-new", "-x509", "-sha256", "-key", "KEY", "-days", str(days), "-subj", f"/CN={subject}/O=Awai OS",
+    certificate = openssl("req", "-new", "-x509", "-sha256", "-key", "KEY", "-days", str(days), "-subj", subject,
                           *[x for e in extensions for x in ("-addext", e)], key=made, what="Making the certificate failed.")
     der = openssl("x509", "-outform", "DER", data=certificate)
     if public_of(made, name) != public_of_certificate(der):
@@ -120,7 +119,7 @@ def main(argv):
             if where in copies[name] and titles[name] in present:
                 raise Refused(f"'{titles[name]}' already exists in '{where}'.")
 
-    keys = {n: make(n, titles[n]) for n in names}
+    keys = {n: make(n, f"/CN={titles[n]}/O=Awai OS", *KEYS[n][2:]) for n in names}
     stored = []
     try:
         for name in names:

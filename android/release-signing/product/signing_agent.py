@@ -4,15 +4,18 @@
   signing_agent.py titles --target T [--rehearsal DIR]
       which 1Password item belongs to which role; reads titles, no key
   signing_agent.py serve --target T --scopes os,ota,avb,db,apps --session NAME --log FILE.jsonl [--minutes 115] [--limit N] [--rehearsal DIR]
-      reads the keys once, then answers requests from the build host until `stop` or the time limit
+      reads the keys once and keeps them until `stop` or the time limit; the build host cannot reach it yet
+  signing_agent.py open --session NAME
+      connects the build host, which can ask for signatures of os, ota and avb from now on
   signing_agent.py efi --session NAME OSSLSIGNCODE IN.efi SHA256 OUT.efi
       asks the running agent for the Secure Boot signature of a loader; this request cannot come from the build host
   signing_agent.py apk --session NAME APKSIGNER IN.apk SHA256 OUT.apk
-      the same for an app that its publisher signs before the build (scope apps); the package name chooses the key
+      the same for an app that its publisher signs before the build (scope apps); the package name chooses the key. The APK
+      is unsigned, or carries only the public AOSP test key, whose signature is replaced
   signing_agent.py stop --session NAME
 
-The build host never sees a key. It sends the role and a SHA-256 or SHA-512 digest and gets an RSA signature back. The agent
-starts a relay there over SSH and starts it again when the connection breaks; a request waits until
+The build host never sees a key. It sends the role and a SHA-256 or SHA-512 digest and gets an RSA signature back. After `open` the
+agent starts a relay there over SSH and starts it again when the connection breaks; a request waits until
 then. Every request goes to the log: time, role, digest; never a signature or a key. Each private key is checked against the
 pinned public one before the first request. Keys are piped to openssl and are gone when the process ends.
 """
@@ -40,6 +43,7 @@ SCOPES = ("os", "ota", "avb", "db", "apps")
 LOCAL = ("db", "apps")  # used on this Mac only; the build host gets no signature of these
 MINUTES = 360  # a session can span a full build, about 2.5 hours
 DIGESTS = {"sha256": 32, "sha512": 64}
+AOSP_TEST_KEY = "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc"  # public; its signature proves nothing
 LOADER_MARK = b"AWAI_EFI_REFUSED"  # every Awai loader holds it
 
 
@@ -87,6 +91,7 @@ def match_titles(roles, vault, where="Private"):
 class Agent:
     def __init__(self, args):
         self.args, self.keys, self.done, self.counts = args, {}, threading.Event(), {}
+        self.opened, self.connected = threading.Event(), threading.Event()
         self.lock, self.started = threading.Lock(), time.time()
         self.log = open(args.log, "x")
         self.pool = concurrent.futures.ThreadPoolExecutor(8)
@@ -122,7 +127,7 @@ class Agent:
             for name, key in readers.map(one, sorted(self.roles)):
                 self.keys[name] = key
         self.write(event="keys-loaded", roles=len(self.keys), scopes=self.args.scopes, seconds=round(time.time() - self.started, 1))
-        print(f"{len(self.keys)} keys loaded in {time.time() - self.started:.0f} s; each matches its pinned public key.", flush=True)
+        print(f"{len(self.keys)} keys loaded in {time.time() - self.started:.0f} s; each matches its pinned public key. The build host is not connected; `open` does that.", flush=True)
 
     def answer(self, request):
         """One request of the build host. The reply never says more about a failure than its kind."""
@@ -153,8 +158,16 @@ class Agent:
         return ["ssh", "-o", "BatchMode=yes", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3", HOST,
                 f"runuser -u gad -- python3 -I -c {quoted} relay /home/gad/.awai-signing/{self.args.session}.sock"]
 
+    def open_host(self):
+        if not self.opened.is_set():
+            self.write(event="open")
+            self.opened.set()
+        return {"ok": True} if self.connected.wait(60) else {"error": "the build host is not connected yet; the session keeps trying"}
+
     def serve_host(self):
         while not self.done.is_set():
+            if not self.opened.wait(1):
+                continue
             relay = subprocess.Popen(self.relay_command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             self.relay = relay
             out = threading.Lock()
@@ -176,9 +189,11 @@ class Agent:
                 if line.strip() == b"ready":
                     print("The build host is connected.", flush=True)
                     self.write(event="connected")
+                    self.connected.set()
                     continue
                 self.pool.submit(reply, line)
             relay.wait()
+            self.connected.clear()
             if not self.done.wait(5):
                 self.write(event="reconnect")
 
@@ -196,8 +211,10 @@ class Agent:
             return {"error": "this session has no publisher key for the package"}
         if "application-debuggable" in badging:
             return {"error": "the APK is debuggable"}
-        if run([tool, "verify", source]).returncode == 0:
-            return {"error": "the APK already carries a signature"}
+        if (present := run([tool, "verify", "--print-certs", source])).returncode == 0:
+            signers = set(re.findall(rb"certificate SHA-256 digest: ([0-9a-f]{64})", present.stdout))
+            if signers != {AOSP_TEST_KEY.encode()}:
+                return {"error": "the APK already carries a signature"}
         key = openssl("pkcs8", "-topk8", "-nocrypt", "-outform", "DER", data=self.keys[name], what="The key could not be converted.")
         with tempfile.TemporaryDirectory(dir=output.parent) as directory:
             certificate, part = Path(directory) / "publisher.pem", Path(directory) / "signed.apk"
@@ -250,7 +267,7 @@ class Agent:
                     peer.settimeout(120)
                     request = json.loads(peer.makefile().readline() or "{}")
                     try:
-                        result = {"ok": True} if request.get("op") == "stop" else self.sign_apk(request) if request.get("op") == "apk" else self.sign_efi(request)
+                        result = {"stop": lambda _: {"ok": True}, "open": lambda _: self.open_host(), "apk": self.sign_apk, "efi": self.sign_efi}[request.get("op")](request)
                     except Exception as error:
                         result = {"error": type(error).__name__}
                     peer.sendall(json.dumps(result).encode() + b"\n")
@@ -315,11 +332,11 @@ def ask(session, request):
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    titles, serve, efi, apk, stop = (commands.add_parser(n) for n in ("titles", "serve", "efi", "apk", "stop"))
+    titles, serve, connect, efi, apk, stop = (commands.add_parser(n) for n in ("titles", "serve", "open", "efi", "apk", "stop"))
     for sub in (titles, serve):
         sub.add_argument("--target", required=True, choices=("7735hs", "vm-arm64"))
         sub.add_argument("--rehearsal", type=Path)
-    for sub in (serve, efi, apk, stop):
+    for sub in (serve, connect, efi, apk, stop):
         sub.add_argument("--session", required=True)
     serve.add_argument("--scopes", required=True, type=lambda v: v.split(","))
     serve.add_argument("--log", required=True, type=Path)
@@ -341,7 +358,7 @@ def main(argv):
     elif args.command in ("efi", "apk"):
         ask(args.session, {"op": args.command, "tool": args.tool, "in": os.path.abspath(args.source), "sha256": args.sha256, "out": os.path.abspath(args.output)})
     else:
-        ask(args.session, {"op": "stop"})
+        ask(args.session, {"op": args.command})
 
 
 if __name__ == "__main__":

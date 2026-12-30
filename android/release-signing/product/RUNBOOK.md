@@ -20,35 +20,33 @@ hours, or when the app locks ([1Password](https://www.1password.dev/cli/app-inte
 uses 1Password runs in the **same terminal tab**, one after the other. An agent's shell call without a terminal may count as a
 new session each time and prompt again.
 
-The owner decides three things before the start:
+One question is open for the owner before the start: **a copy of OTA and AVB in the delegated vault?** The PC has one, so that agents can
+sign a release without a prompt, inside the ledger's rules. Without the copy, every later arm64 release needs a sitting like this
+one. PK, KEK and db are never copied.
 
-1. **A copy of OTA and AVB in the delegated vault?** The PC has one, so that agents can sign a release without a prompt, inside
-   the ledger's rules. Without the copy, every later arm64 release needs a sitting like this one. PK, KEK and db are never copied.
-2. **Three apps only arm64 re-signs.** Nyuryoku, Talkback and Yomiage carry the public AOSP test key today. The table signs them with the
-   PC's `releasekey`. The owner's decision of 30 December covers this only if these apps count as part of the OS.
-3. **Which publisher signs which app of the arm64 image?** An app carries its publisher's signature before the build starts.
-   - *Dougaka* now has the signer `a90ff0c5…` of an old development catalog. The recorded signer is `Awai Android Publisher — Murakumo IPC`
-     (`24cb7408…`), as on the PC. The unsigned arm64 APK of the PC's version is ready.
-   - *Drive* is not in the arm64 image. The unsigned arm64 APK of the PC's version is ready for `Awai Android Publisher — network.awai.drive`,
-     if Drive is to ship there at all.
+A second question is asked separately ([AWAI-168](https://linear.app/kotobalabs/issue/AWAI-168)): do Nyuryoku, Yomiage and Talkback get publisher keys? If yes, the
+steps 2b and the three APKs in step 5 belong to this sitting, with no further prompt. If no, the image must not hold these apps: `sign-target-files`
+stops before the first signature when an app has no signer in the table.
 
-   Both keys exist and were approved for these packages; this uses them for one more APK each. With either app, the image has to be
-   **built again after the signature**, about 2 h 35 min. See "One sitting or two".
+Settled: Dougaka gets the signature of `Awai Android Publisher — Murakumo IPC` (`24cb7408…`) and Drive that of
+`Awai Android Publisher — network.awai.drive`, as on the PC. An app carries its publisher's signature before the build starts, so the
+image is **built after the sitting's first part**, about 2 h 40 min.
 
-## One sitting or two
+## One sitting
 
-| | Prompts | The owner is at the Mac | What it costs |
-| --- | --- | --- | --- |
-| **A. No new app signature.** The image that is built already gets signed | 1 | once, 5 to 10 min | Dougaka keeps its old signer, Drive stays out |
-| **B. Apps first, one session** (recommended when an app is signed) | 1 | once, 5 to 10 min | The session stays open during the build, about 3 h 30 min: 105 keys in the memory of one process on the Mac, which must not sleep. If it ends early, one more prompt |
-| C. Apps first, then a second sitting after the build | 2 | twice: 2 min, then 5 to 10 min | No open session during the build. The owner has to come back at a time that depends on the build |
+All keys are read at the start, with one prompt, and stay in the memory of one process on the Mac. gad cannot ask for a signature until
+`product-signing.open` connects it, after the build is checked. So it can ask during steps 7 to 9 only, about half an hour, and
+not during the build. The log shows when it was connected and every request.
 
-B needs no second prompt because the keys stay loaded: `--scopes os,ota,avb,db,apps --minutes 360`. gad could ask for OS, OTA and AVB
-signatures during the build; the log would show it, and `--limit 2000` bounds it (one archive takes 968). C is the choice if that is not wanted.
+The price: the session is open for about 3 h 30 min to 4 h, and the Mac must stay on power and awake. If the session ends early, one more prompt loads
+the keys again. The alternative is a second sitting after the build: two prompts, and the owner has to come back at a time that depends on the build.
 
 ## Before the sitting (agent, no key)
 
-- The build to sign: `target-files` of one recorded commit, with its SHA-256, and the APKs of the publishers in it.
+- The commit to build, checked against the source record, and its app list: the PC's list, with the arm64 files of Dougaka and Drive.
+- On the Mac: the APKs to sign, with their SHA-256. Dougaka and Drive are unsigned. Nyuryoku, Yomiage and Talkback are the files of the
+  arm64 image, which carry the public AOSP test key; the session replaces that signature and no other. Each of them holds `arm64-v8a` and
+  `x86_64`, so the PC takes the same signed file.
 - On gad: the signing disk is mounted with 60 GB free, no other heavy job runs, and the clock is right.
 - On the Mac: power adapter connected, sleep off for the session (`caffeinate -s`), 1Password unlocked and its lock time longer than the
   first part, `osslsigncode` installed, `ssh gad` works without a prompt.
@@ -70,23 +68,33 @@ node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run RUN_ID --r
 | --- | --- | --- | --- |
 | 1 | Find the PC's items | `product-signing.titles -- --target 7735hs`; a Function: `sign-publish.mts function script`, in one step | **the prompt**; reads titles |
 | 2 | Create the five keys | `product-signing.create-target-keys -- --target vm-arm64 --out android/release-signing/product/public` and, if decided, `--delegated-copy` | writes 5 items (7 with the copy), reads each back |
-| 3 | Open the session | `product-signing.serve -- --target vm-arm64 --scopes os,ota,avb,db --session arm64-DATE --log FILE.jsonl --minutes 180 --limit 2000`; for B `--scopes os,ota,avb,db,apps --minutes 360` | reads 103 keys, for B 105 |
+| 2b | *Only after a yes for the three apps:* create their keys | `product-signing.create-publisher-keys -- --apps nyuryoku,yomiage,talkback --out android/release-signing/product/public` | writes 3 items, reads each back |
+| 3 | Load the keys | `product-signing.serve -- --target vm-arm64 --scopes os,ota,avb,db,apps --session arm64-DATE --log FILE.jsonl --minutes 360 --limit 4000` | reads 105 keys, with 2b 108 |
 | | *The owner can leave when the log shows `keys-loaded`.* | | |
 | 4 | Commit the public files | `roles.json`, `public/`, and `vm-arm64-avb-v1.avbpubkey` as `mainline-generic/efi/release-avb-key-vm-arm64.avbpubkey`; push the branch | – |
-| 4a | B and C only: sign the apps, pin them, build | `product-signing.apk -- --session arm64-DATE APKSIGNER UNSIGNED.apk SHA SIGNED.apk` for each app; new SHA-256 and signer in `lock-vm-arm64.json`; the full build of that commit | – |
-| 5 | Sign the archive | `build-ops sign-target-files` with `target=vm-arm64` | – |
-| 6 | Loader | `build-ops vm-arm64-disk-profile`, `fleet-ops gbl-build` with `arch=arm64` and no `testAvbKey`, then `product-signing.efi` | – |
-| 7 | Update package | `build-ops generate-signed-ota` | – |
-| 8 | Close the session | `product-signing.stop -- --session arm64-DATE` | – |
-| 9 | Check | `build-ops read-image-signers`, `product-signing.compare … --same-certificates` with the PC's reading; firmware variables, disk, boot, update | – |
+| 5 | Sign the apps | `product-signing.apk -- --session arm64-DATE APKSIGNER IN.apk SHA SIGNED.apk` for Dougaka and Drive, with 2b also for the three apps; then the new SHA-256 and signer in `lock-vm-arm64.json` (the three apps also in the PC's lock) | – |
+| 6 | Build, then the older image | `build-ops source-build-overlay` from an empty output directory; check it; then once more on top, see "The older image" | – |
+| 6b | **Connect gad** | `product-signing.open -- --session arm64-DATE` | – |
+| 7 | Sign both archives | `build-ops sign-target-files` with `target=vm-arm64` | – |
+| 8 | Loader | `build-ops vm-arm64-disk-profile`, `fleet-ops gbl-build` with `arch=arm64` and no `testAvbKey`, then `product-signing.efi` | – |
+| 9 | Update packages | `build-ops generate-signed-ota`: a full one, and one from the older image | – |
+| 10 | Close the session | `product-signing.stop -- --session arm64-DATE` | – |
+| 11 | Check | `build-ops read-image-signers`, `product-signing.compare … --same-certificates` with the PC's reading; firmware variables, disk, boot, update from the older image | – |
 
-Step 1 lists `missing`. If it is empty, go on; without app signatures, the two `publisher-…` roles may stay there. If not, the item has a title of another form: put the right title from
+Step 1 lists `missing`. If it is empty, go on. If not, the item has a title of another form: put the right title from
 `otherSigningTitles` into `roles.json` and repeat step 1. No key is read until every role has an item, and a wrong title
 cannot do harm: the session refuses a key that does not belong to the pinned public key.
 
-Step 5 may start before step 4 is pushed. Only the loader needs the pushed commit.
+Only the loader (step 8) needs the pushed commit of step 4.
 
-### The build-ops commands of steps 5 to 9
+### The older image
+
+The update test needs an image that is already signed with the product keys and older than the candidate. It is the same commit, built once
+more on top of the finished output with a lower build number, signed in the same session and never released. A lower number is not
+enough: an update is refused when its **build date** is before the installed one, and this image is built later. So it also gets
+an earlier date: `buildDateTime` = `ro.build.date.utc` of the candidate minus 3600.
+
+### The build-ops commands of steps 6 to 11
 
 Each runs as `node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action NAME --issue AWAI-4885 --param key=value …`, then
 `… execute --run RUN_ID --receipt DIGEST --approval REFERENCE`. Paths are on gad. `HOST` is the host output of a build
@@ -94,14 +102,18 @@ Each runs as `node android/desktop/pc-ab-device/osdk/build-ops.mts validate --ac
 
 | Step | Action | Parameters |
 | --- | --- | --- |
-| 5 | `sign-target-files` | `target=vm-arm64 targetFiles=ZIP targetFilesSha256=SHA rollbackIndex=1 source=SRC hostTools=HOST session=S work=D/work out=D/signed.zip threads=8` |
-| 6 | `vm-arm64-disk-profile` | `targetFiles=D/signed.zip hostTools=HOST seed=AWAI_BOOT_STATE.img out=D/profile`; the seed is the boot-state image that the earlier disks used |
-| 6 | `gbl-build` | `efiRev=COMMIT profile=D/profile/profile.c profileSha256=SHA arch=arm64 artifact=NAME`; no `testAvbKey` |
-| 6 | `product-signing.efi` (sign-publish, on the Mac) | `-- --session S OSSLSIGNCODE LOADER.efi SHA LOADER-signed.efi` |
-| 7 | `generate-signed-ota` | `target=vm-arm64 targetFiles=D/signed.zip targetFilesSha256=SHA source=SRC hostTools=HOST session=S scratch=D/tmp out=D/ota.zip`; incremental: `sourceTargetFiles=D/previous-signed.zip sourceSha256=SHA` |
-| 9 | `read-image-signers` | `targetFiles=D/signed.zip targetFilesSha256=SHA hostTools=HOST scratch=D/tmp out=D/signers.json` |
-| 9 | `vm-arm64-disk-compose` | `targetFiles=D/signed.zip hostTools=HOST seed=AWAI_BOOT_STATE.img mtools=DIR loader=LOADER-signed.efi loaderSha256=SHA out=D/disk.img` |
-| 9 | `product-firmware-variables` (on the Mac) | `tool=VIRT_FIRMWARE template=EMPTY-VARS.fd pk=… kek=… db=…` (the three public certificates) `out=vars.fd` |
+| 6 | `source-build-overlay`, the older image | the parameters of the candidate's build, and `lowerLayers=CANDIDATE/upper,…` before the layers it had, `layerRoot=D/older mergedAt=CANDIDATE/source buildNumber=LOWER buildDateTime=DATE` |
+| 7 | `sign-target-files` | `target=vm-arm64 targetFiles=ZIP targetFilesSha256=SHA source=SRC hostTools=HOST session=S work=D/work out=D/signed.zip threads=8` |
+| 8 | `vm-arm64-disk-profile` | `targetFiles=D/signed.zip hostTools=HOST seed=AWAI_BOOT_STATE.img out=D/profile`; the seed is the boot-state image that the earlier disks used |
+| 8 | `gbl-build` | `efiRev=COMMIT profile=D/profile/profile.c profileSha256=SHA arch=arm64 artifact=NAME`; no `testAvbKey` |
+| 8 | `product-signing.efi` (sign-publish, on the Mac) | `-- --session S OSSLSIGNCODE LOADER.efi SHA LOADER-signed.efi` |
+| 9 | `generate-signed-ota` | `target=vm-arm64 targetFiles=D/signed.zip targetFilesSha256=SHA source=SRC hostTools=HOST session=S scratch=D/tmp out=D/ota.zip`; incremental: `sourceTargetFiles=D/older-signed.zip sourceSha256=SHA` |
+| 11 | `read-image-signers` | `targetFiles=D/signed.zip targetFilesSha256=SHA hostTools=HOST scratch=D/tmp out=D/signers.json` |
+| 11 | `vm-arm64-disk-compose` | `targetFiles=D/signed.zip hostTools=HOST seed=AWAI_BOOT_STATE.img mtools=DIR loader=LOADER-signed.efi loaderSha256=SHA out=D/disk.img` |
+| 11 | `product-firmware-variables` (on the Mac) | `tool=VIRT_FIRMWARE template=EMPTY-VARS.fd pk=… kek=… db=…` (the three public certificates) `out=vars.fd` |
+
+The AVB rollback index comes from the archive (5 in 1796452010, as in the PC's). `rollbackIndex=N` can raise it; a lower one is refused, because
+a device that has seen the higher one would not start the image.
 
 An update that was signed with the test keys cannot follow: a VM made from a test build does not trust the new OTA key. Its user starts with
 a new disk.
@@ -110,16 +122,17 @@ a new disk.
 
 | Part | Time | Basis |
 | --- | --- | --- |
-| Steps 1 to 3, **the owner is present** | 5 to 10 min | Estimate. In December `op` read the keys of 99 roles in 2 min 5 s; here it reads 103 and makes 5. Without `op`, the three steps took under 1 min |
-| Step 4 | a few minutes | Estimate |
-| Step 4a, apps and build | about 2 h 40 min | A signature takes seconds; build 1796452010 took 2 h 34 min |
-| Step 5 | 6 to 10 min | Measured three times: 5 min 49 s, 6 min 16 s, 9 min 38 s, the last on a busy host |
-| Step 6 | 3 min | Measured: profile 1 s, loader build 2 min, signature under 1 s |
-| Step 7 | 2 to 4 min, incremental (1 min 50 s for 169 KB, 3 min 44 s for 54 MB) | Measured |
-| Step 9, signers | 15 s for each image | Measured |
-| Step 9, disk, transfer to the Mac, first boot, update | 45 to 60 min | Disk 6 min, transfer 3 min as a difference to a disk the Mac has, up to 30 min without one; boot and update 15 min |
+| Steps 1 to 3, **the owner is present** | 5 to 10 min | Estimate. In December `op` read the keys of 99 roles in 2 min 5 s; here it reads 105 to 108 and makes 5 to 8. Without `op`, the steps took under 1 min |
+| Steps 4 and 5 | 10 min | Estimate. A signature takes 1 to 3 s, measured with the real APKs |
+| Step 6, the candidate | 2 h 40 min | Build 1796452010 took 2 h 39 min |
+| Step 6, the older image | @@OLDER@@ |
+| Step 7 | 6 to 10 min for each archive | Measured |
+| Step 8 | 3 min | Measured: profile 1 s, loader build 2 min, signature under 1 s |
+| Step 9 | 2 to 4 min for an incremental package | Measured: 1 min 50 s for 169 KB, 3 min 44 s for 54 MB. A full one was not made here |
+| Step 11, signers | 15 s for each image | Measured |
+| Step 11, disk, transfer to the Mac, first boot, update | 45 to 60 min | Disk 6 min, transfer 3 min as a difference to a disk the Mac has, up to 30 min without one; boot and update 15 min |
 
-The session is open for steps 3 to 7: about 30 minutes in A, about 3 h 30 min in B. The limits above leave room to repeat step 5.
+The session is open for steps 3 to 10. `--minutes 360` and `--limit 4000` leave room to repeat step 7: one archive takes 968 signatures.
 
 ## If it fails halfway
 
@@ -127,14 +140,15 @@ The session is open for steps 3 to 7: about 30 minutes in A, about 3 h 30 min in
 | --- | --- |
 | The prompt was declined or timed out | Nothing was read or made. Run the same step again. |
 | Step 2 says a title or a public key exists | A key of that name was made before. Do not make another: find out who made it, and use it if its certificate is known. |
-| Step 2 stops after some keys | It names what is stored. A key it did not store is gone, and nobody has used it. OTA or AVB missing: run step 2 again with `--only ota` or `--only avb`. The Secure Boot keys are one set: if one is missing, the owner archives the ones that are stored and `--only uefi --version v2` makes three new ones. |
+| Step 2 or 2b stops after some keys | It names what is stored. A key it did not store is gone, and nobody has used it. OTA or AVB missing: run step 2 again with `--only ota` or `--only avb`. For step 2b, run it again with the apps that are missing. The Secure Boot keys are one set: if one is missing, the owner archives the ones that are stored and `--only uefi --version v2` makes three new ones. |
 | "does not read back as it was stored" | Do not use that item. The owner archives it; then as above with the next version. |
 | Step 3 refuses a key ("does not match its pinned public key") | The item holds another key than the image of the PC used. Stop. This is a finding, not something to work around. |
 | The connection to gad breaks | Wait. The session connects again and the waiting requests go on. |
 | The Mac sleeps or 1Password locks after `keys-loaded` | The session keeps its keys. After waking it connects again; the time limit counts on. |
 | The session ends early (time limit, crash, restart of the Mac) | The keys are gone from memory. Step 3 again, in a terminal tab: one more prompt. |
-| Step 5 fails | It writes no output. Read `releasetools.log` in the work directory; fix; repeat with a new `work`. The session can stay open. |
-| Step 5 names a module it does not know | Add it to `modules` or `presigned` in `roles.json` in a reviewed commit. Never guess a role. |
+| Step 7 waits | gad is not connected: run step 6b. It gives up after 30 minutes. |
+| Step 7 fails | It writes no output. Read `releasetools.log` in the work directory; fix; repeat with a new `work`. The session can stay open. |
+| Step 7 names a module or an app signer it does not know | Nothing was signed. The image holds an app that is not in the table, or one with another signer. For a new module of the OS, add it to `modules` or `presigned` in `roles.json` in a reviewed commit. Never guess a role. |
 
 No tool here deletes a key or replaces one. Never read a key document by hand to look into a failure: the PC's db v1 was lost that way.
 
@@ -159,6 +173,14 @@ Created on <DATE> with the owner's approval (<REFERENCE>), in one sitting; copy 
 | Secure Boot PK v1, certificate | `<PK certificate>` |
 | Secure Boot KEK v1, certificate | `<KEK certificate>` |
 | Secure Boot db v1, certificate | `<db certificate>` |
+```
+
+After a yes for the three apps, in the table of "7735HS standard APK publisher signing":
+
+```markdown
+| `network.awai.nyuryoku` | `Awai Android Publisher — network.awai.nyuryoku` |
+| `network.awai.yomiage` | `Awai Android Publisher — network.awai.yomiage` |
+| `com.android.talkback` | `Awai Android Publisher — com.android.talkback` |
 ```
 
 **Shipment ontology**, `network-awai/app-itonami-yataverse`, `examples/android-os/signing-custody.mts`, `signingKeys`; with the

@@ -30,6 +30,7 @@ test("sign-target-files and generate-signed-ota send programs and public data to
   const input = hosted("sign-target-files").input(sign) as { files: Record<string, string>; rollbackIndex: number };
   assert.deepEqual(Object.keys(input.files).sort(), ["AwaiRemote.java", "check-seinfo-certs.py", "prepare-target-files.py", "read_signers.py", "remote_signer.py", "roles.json", "sign_target_files.py", "signer_check.py"]);
   assert.equal(input.rollbackIndex, 6);
+  assert.equal(hosted("sign-target-files").input({ ...sign, rollbackIndex: "" }).rollbackIndex, null);
   const ota = hosted("generate-signed-ota").input({ ...sign }) as { certificateSha256: string };
   assert.match(ota.certificateSha256, /^7e0b9ffd/);
   for (const name of ["sign-target-files", "generate-signed-ota"]) {
@@ -64,8 +65,8 @@ test("the Python of the signing steps compiles", () => {
 });
 
 test("everything that can ask 1Password needs the owner, and a rehearsal cannot go through the owner's Action", () => {
-  for (const id of ["create-target-keys", "titles", "serve"]) assert.equal(specById(`product-signing.${id}`)?.requiresOwner, true, id);
-  assert.ok(specById("product-signing.create-target-keys")?.forbid?.includes("--rehearsal"));
+  for (const id of ["create-target-keys", "create-publisher-keys", "titles", "serve"]) assert.equal(specById(`product-signing.${id}`)?.requiresOwner, true, id);
+  for (const id of ["create-target-keys", "create-publisher-keys"]) assert.ok(specById(`product-signing.${id}`)?.forbid?.includes("--rehearsal"));
   for (const id of ["titles", "serve"]) assert.ok(![...(specById(`product-signing.${id}`)?.flags ?? [])].join().includes("rehearsal"));
 });
 

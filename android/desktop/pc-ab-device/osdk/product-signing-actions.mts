@@ -124,10 +124,10 @@ export function productSigningActions(prelude: string, host: (doc: string, requi
   return {
     "sign-target-files": {
       effect: "state-changing", stage: "target-files",
-      params: { target, ...targetFiles, rollbackIndex: { re: /^[1-9]\d{0,5}$/, required: true, doc: "AVB rollback index of vbmeta" }, source, hostTools, session, rehearsalRoles,
+      params: { target, ...targetFiles, rollbackIndex: { re: /^([1-9]\d{0,5})?$/, default: "", doc: "AVB rollback index of vbmeta; without it the one of the archive, and never a lower one" }, source, hostTools, session, rehearsalRoles,
         work: host("new directory on a disk with room for the unpacked archive"), out: host("new signed target-files ZIP, on the same disk"), threads: { re: /^([1-9]|1\d|2[0-4])$/, default: "8" } },
       impl: { kind: "hosted", step: prelude + SIGN_TARGET_FILES_BODY, user: "gad", timeoutMs: 7200_000,
-        input: (p) => ({ target: p.target, targetFiles: p.targetFiles, targetFilesSha256: p.targetFilesSha256, rollbackIndex: Number(p.rollbackIndex), source: p.source, hostTools: p.hostTools, session: p.session, work: p.work, out: p.out, threads: Number(p.threads),
+        input: (p) => ({ target: p.target, targetFiles: p.targetFiles, targetFilesSha256: p.targetFilesSha256, rollbackIndex: p.rollbackIndex ? Number(p.rollbackIndex) : null, source: p.source, hostTools: p.hostTools, session: p.session, work: p.work, out: p.out, threads: Number(p.threads),
           files: files(["product/sign_target_files.py", "product/read_signers.py", "product/signer_check.py", "product/remote_signer.py", "product/AwaiRemote.java", "prepare-target-files.py", "check-seinfo-certs.py"], { "roles.json": roleTable(p.rehearsalRoles) }) }) },
       replaces: ["sign_target_files_apks typed in a Linux VM on the Mac with the keys in its memory disk (December 2026)"],
     },

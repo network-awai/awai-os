@@ -211,10 +211,7 @@
     }
    },
    "modules": {
-    "AwaiAgentAccess.apk": "agent-access",
-    "AwaiStandardNyuryoku.apk": "releasekey",
-    "AwaiStandardTalkback.apk": "releasekey",
-    "AwaiStandardYomiage.apk": "releasekey"
+    "AwaiAgentAccess.apk": "agent-access"
    },
    "presigned": {
     "AwaiHome.apk": "c1bb6041453636e7c872303e9d3bb7d5e35291b8de79582adc17ba37aedfecfb",

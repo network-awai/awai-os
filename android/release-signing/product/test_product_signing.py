@@ -117,6 +117,29 @@ class CreateKeys(Rehearsal):
         self.assertNotIn(b"PRIVATE", done.stderr)
 
 
+class PublisherKeys(Rehearsal):
+    def test_keys_of_apps_and_a_second_run(self):
+        self.fresh()
+        command = ["create_publisher_keys.py", "--out", self.dir / "public", "--rehearsal", self.dir, "--apps"]
+        done = tool(*command, "nyuryoku,talkback", env={"REHEARSAL_OP_FAIL": "create:2,create:3,create:4"})
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("Stored so far: Awai Android Publisher — network.awai.nyuryoku REHEARSAL.".encode(), done.stderr)
+        self.quiet(done)
+        calls = self.index(self.dir)["calls"]
+        self.assertIn(b"nyuryoku already has a publisher key", tool(*command, "nyuryoku,talkback").stderr)
+        self.assertEqual(self.index(self.dir)["calls"], calls)
+        self.assertEqual(tool(*command, "talkback").returncode, 0)
+        table = json.loads((self.dir / "roles.json").read_text())
+        for app, package, module in (("nyuryoku", "network.awai.nyuryoku", "AwaiStandardNyuryoku.apk"), ("talkback", "com.android.talkback", "AwaiStandardTalkback.apk")):
+            role = table["publishers"][f"publisher-{app}"]
+            self.assertEqual(role["packages"], [package])
+            self.assertEqual({t["presigned"][module] for t in table["targets"].values()}, {role["sha256"]})
+        shutil.copy(self.base / "fresh/roles.json", self.dir / "roles.json")
+        (self.dir / "public/publisher-talkback-REHEARSAL.x509.pem").unlink()
+        self.assertIn(b"1Password already has", tool(*command, "talkback").stderr)
+        self.assertIn(b"--apps takes", tool(*command, "drive").stderr)
+
+
 class Session(Rehearsal):
     def serve(self, directory, *more):
         self.dir, name = directory, f"t{os.getpid()}-{int(time.time() * 1000) % 10**8}"
@@ -126,6 +149,11 @@ class Session(Rehearsal):
         self.addCleanup(self.agent.kill)
         self.session, self.log = name, self.base / f"{name}.jsonl"
         return self.agent
+
+    def connect(self):
+        while (done := tool("signing_agent.py", "open", "--session", self.session)).returncode and self.agent.poll() is None:
+            time.sleep(0.2)
+        self.assertEqual(done.returncode, 0, done.stderr)
 
     def end(self):
         stopped = tool("signing_agent.py", "stop", "--session", self.session)
@@ -140,6 +168,7 @@ class Session(Rehearsal):
 
     def test_signatures_verify_and_the_log_has_no_secret(self):
         self.serve(self.base / "full")
+        self.connect()
         table = json.loads((self.dir / "roles.json").read_text())
         digest = bytes(range(32))
         (self.base / "hash").write_bytes(digest)
@@ -188,6 +217,7 @@ else:
             (tools / name).chmod(0o700)
         apk.write_bytes(b"an unsigned app")
         self.serve(self.base / "full", "--scopes", "ota,apps")
+        self.connect()
         (self.base / "hash3").write_bytes(b"x" * 32)
         self.assertIn(b"unknown role", self.ask("payload", "publisher-drive", "-in", self.base / "hash3", "-out", self.base / "none3").stderr)
         sign = lambda out, digest=hashlib.sha256(apk.read_bytes()).hexdigest(), source=apk: tool("signing_agent.py", "apk", "--session", self.session, tools / "apksigner", source, digest, self.base / out)
@@ -205,12 +235,29 @@ else:
             self.assertEqual(json.loads(done.stdout)["signerSha256"], table[role]["sha256"])
         signed = self.base / "publisher-drive.apk"
         self.assertIn(b"already carries a signature", sign("y.apk", hashlib.sha256(signed.read_bytes()).hexdigest(), signed).stderr)
+        # A test build carries the public AOSP test key: its signature is replaced.
+        signed.write_bytes(b"a test build" + b"SIGNED" + signer_check.AOSP_TEST_KEY.encode())
+        (self.base / "badging").write_text(badging.format("network.awai.drive", ""))
+        self.assertEqual(sign("z.apk", hashlib.sha256(signed.read_bytes()).hexdigest(), signed).returncode, 0)
         self.end()
         self.assertNotRegex(self.log.read_bytes(), SECRET)
         self.quiet(done)
 
+    def test_the_build_host_is_connected_only_on_request(self):
+        self.serve(self.base / "full")
+        while not self.log.exists() or "keys-loaded" not in self.log.read_text():
+            time.sleep(0.1)
+        time.sleep(2)  # the serving loops look once a second
+        self.assertFalse(self.socket.exists())
+        self.assertNotIn("connected", self.log.read_text())
+        self.connect()
+        self.assertTrue(self.socket.exists())
+        self.end()
+        self.assertEqual([json.loads(l)["event"] for l in self.log.read_text().splitlines()], ["keys-loaded", "open", "connected", "stopped"])
+
     def test_the_limit_of_signatures(self):
         self.serve(self.base / "full", "--limit", "1")
+        self.connect()
         (self.base / "hash1").write_bytes(b"x" * 32)
         self.assertEqual(self.ask("payload", "ota", "-in", self.base / "hash1", "-out", self.base / "a").returncode, 0)
         self.assertIn(b"limit reached", self.ask("payload", "ota", "-in", self.base / "hash1", "-out", self.base / "b").stderr)
@@ -270,6 +317,38 @@ else:
         items, missing, _ = signing_agent.match_titles({"ipc": role("Murakumo IPC"), "drive": role("network.awai.drive")}, vault)
         self.assertEqual({n: i[0] for n, i in items.items()}, {"ipc": titles[0]})
         self.assertEqual(missing, ["drive"])  # one item only: the title goes into roles.json by hand
+
+
+class SignArchive(unittest.TestCase):
+    def signing(self, **config):
+        import sign_target_files
+        return sign_target_files.Signing({"target": "vm-arm64", "work": "/w", "source": "/s", "tools": "/t", **config})
+
+    def test_the_rollback_index_is_the_one_of_the_archive_and_never_lower(self):
+        built, none = {"avb_vbmeta_args": "--padding_size 4096 --rollback_index 5"}, {}
+        self.assertEqual([self.signing(rollbackIndex=stated).rollback_index(misc) for stated, misc in ((None, built), (5, built), (6, built), (1, none))], [5, 5, 6, 1])
+        for stated, misc, message in ((4, built, "4 is lower"), (None, none, "has no rollback index")):
+            with self.assertRaisesRegex(SystemExit, message):
+                self.signing(rollbackIndex=stated).rollback_index(misc)
+
+    def test_an_app_without_the_signer_of_its_publisher_stops_the_run_first(self):
+        import io
+        import zipfile
+        from unittest import mock
+        import read_signers
+        signing = self.signing()
+        signers = {"AwaiStandardDrive.apk": signing.roles.target["presigned"]["AwaiStandardDrive.apk"], "AwaiStandardYomiage.apk": signer_check.AOSP_TEST_KEY, "Other.apk": signer_check.AOSP_TEST_KEY}
+        def archive(names):
+            made = io.BytesIO()
+            with zipfile.ZipFile(made, "w") as z:
+                z.writestr("META/apkcerts.txt", "".join(f'name="{n}" certificate="{"x.x509.pem" if n == "Other.apk" else "PRESIGNED"}" private_key=""\n' for n in signers))
+                for n in names:
+                    z.writestr(f"SYSTEM/product/app/{n}", signers[n])
+            return zipfile.ZipFile(made)
+        with mock.patch.object(read_signers.Reader, "package", lambda self, data: {"cert": data.decode()}):
+            signing.publishers(archive(["AwaiStandardDrive.apk", "Other.apk"]))
+            with self.assertRaisesRegex(SystemExit, "Nothing was signed. AwaiStandardYomiage.apk has AOSP test key, the table names no signer.$"):
+                signing.publishers(archive(signers))
 
 
 class SignerCheck(unittest.TestCase):

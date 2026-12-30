@@ -3,7 +3,7 @@
 
   sign_target_files.py CONFIG.json
 
-CONFIG names: target, input, inputSha256, output, rollbackIndex, source (the pinned AOSP checkout; its public certificates
+CONFIG names: target, input, inputSha256, output, rollbackIndex (null: the one of the archive; never a lower one), source (the pinned AOSP checkout; its public certificates
 and its JDK are read), tools (host output of a build), work (a new directory), socket, threads. The other files of this
 directory and prepare-target-files.py and check-seinfo-certs.py are next to this program.
 
@@ -117,8 +117,31 @@ class Signing:
                 raise SystemExit(f"roles.json has no role for {base}.")
             args += ["-e", f"{base}={role(container)}", "--extra_apex_payload_key", f"{base}={role(payload)}.pem"]
         helper = f"--signing_helper={self.bin / 'awai-sign-avb'}"
-        return [*args, "--avb_vbmeta_key", f"{role('avb')}.pem", "--avb_vbmeta_algorithm", "SHA256_RSA4096", "--avb_vbmeta_extra_args", f"{helper} --rollback_index {self.c['rollbackIndex']}",
+        return [*args, "--avb_vbmeta_key", f"{role('avb')}.pem", "--avb_vbmeta_algorithm", "SHA256_RSA4096", "--avb_vbmeta_extra_args", f"{helper} --rollback_index {self.rollback}",
                 "--avb_apex_extra_args", helper, "--threads", str(self.c["threads"])]
+
+    def rollback_index(self, misc):
+        """The build sets the index. A device that has seen it refuses an image with a lower one."""
+        built = re.findall(r"--rollback_index[ =](\d+)", misc.get("avb_vbmeta_args", ""))
+        built, stated = int(built[-1]) if built else None, self.c.get("rollbackIndex")
+        if built is None and stated is None:
+            raise SystemExit("The archive has no rollback index; state one.")
+        if None not in (built, stated) and stated < built:
+            raise SystemExit(f"The archive has rollback index {built}; {stated} is lower.")
+        return built if stated is None else stated
+
+    def publishers(self, archive):
+        """An app keeps the signature of its publisher, so a wrong one is found before the first request, not after it."""
+        certificates, reader, wrong = read_signers.rows(archive.read("META/apkcerts.txt").decode()), read_signers.Reader(), []
+        for member in archive.namelist():
+            name = member.rsplit("/", 1)[-1]
+            if not name.endswith(".apk") or name in self.roles.target["modules"] or not any(r["certificate"] == "PRESIGNED" for r in certificates.get(name, [])):
+                continue
+            expected, found = self.roles.target["presigned"].get(name), reader.package(archive.read(member))["cert"]
+            if found != expected:
+                wrong.append(f"{name} has {self.roles.name(found)}, the table names {expected[:8] if expected else 'no signer'}")
+        if wrong:
+            raise SystemExit("Nothing was signed. " + "; ".join(wrong) + ".")
 
     def environment(self):
         java = self.source / JDK
@@ -139,6 +162,8 @@ class Signing:
             product = re.search(r"^ro\.product\.system\.name=(.*)$", archive.read("SYSTEM/build.prop").decode(), re.M)[1]
             if product != self.roles.target["product"]:
                 raise SystemExit(f"The archive is {product}, not {self.roles.target['product']}.")
+            self.rollback = self.rollback_index(misc)
+            self.publishers(archive)
             self.public_files()
             self.source_certificates(misc)
             return prepared, self.arguments(archive)
@@ -160,7 +185,7 @@ class Signing:
         (self.work / "signer-check.json").write_text(json.dumps(result, indent=1, ensure_ascii=False))
         if not result["ok"]:
             raise SystemExit(f"{len(result['problems'])} signers are wrong: " + "; ".join(result["problems"][:8]))
-        if result["avb"]["rollbackIndex"] != self.c["rollbackIndex"]:
+        if result["avb"]["rollbackIndex"] != self.rollback:
             raise SystemExit("vbmeta has another rollback index.")
         with zipfile.ZipFile(signed) as archive, tempfile.TemporaryDirectory(dir=self.work / "tmp") as directory:
             directory = Path(directory)
@@ -195,7 +220,7 @@ class Signing:
         self.step("verify")
         os.link(signed, self.c["output"])
         receipt = {"schema": "awai.product-signing.v1", "target": self.c["target"], "inputSha256": self.c["inputSha256"], "outputSha256": sha256_file(self.c["output"]),
-                   "rolesSha256": sha256_file(HERE / "roles.json"), "releasetoolsSha256": sha256_file(self.tools / "bin/sign_target_files_apks"), "rollbackIndex": self.c["rollbackIndex"],
+                   "rolesSha256": sha256_file(HERE / "roles.json"), "releasetoolsSha256": sha256_file(self.tools / "bin/sign_target_files_apks"), "rollbackIndex": self.rollback,
                    "signedBy": result["signedBy"], "avb": result["avb"], "seinfo": policy["roles"], "avbVerified": verified, "seconds": self.times}
         (self.work / "receipt.json").write_text(json.dumps(receipt, indent=1))
         signed.unlink()
