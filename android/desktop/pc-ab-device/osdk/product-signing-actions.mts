@@ -2,6 +2,7 @@
 // They hold no key. A signature is asked for over a socket that signing_agent.py on the owner's Mac serves; gad only gets signatures back.
 import { readFileSync } from "node:fs";
 import type { BuildActionSpec } from "./build-ops.mts";
+import { SHARED_SOURCE_RE } from "./pc-source-compare.mts";
 import { MOUNT_IMAGE_PY } from "./vm-arm64-actions.mts";
 
 type Param = BuildActionSpec["params"][string];
@@ -66,7 +67,7 @@ try:
     if os.path.lexists(work) or os.path.lexists(out):
         raise ValueError("work and out must not exist")
     config = {"target": a["target"], "input": host_path(a["targetFiles"], "targetFiles"), "inputSha256": a["targetFilesSha256"], "output": out, "rollbackIndex": a["rollbackIndex"],
-              "source": host_path(a["source"], "source"), "tools": host_path(a["hostTools"], "hostTools"), "work": work, "socket": "/home/gad/.awai-signing/%s.sock" % a["session"], "threads": a["threads"]}
+              "source": a["source"], "tools": host_path(a["hostTools"], "hostTools"), "work": work, "socket": "/home/gad/.awai-signing/%s.sock" % a["session"], "threads": a["threads"]}
     with open(os.path.join(here, "config.json"), "w") as f:
         json.dump(config, f)
     log = os.path.join(w, "sign.log")
@@ -82,7 +83,7 @@ except (OSError, ValueError, KeyError) as exc:
 export const SIGNED_OTA_BODY = PROGRAMS_PY + String.raw`
 try:
     here, out, tools = programs(), host_path(a["out"], "out"), host_path(a["hostTools"], "hostTools")
-    java = os.path.join(host_path(a["source"], "source"), "prebuilts/jdk/jdk21/linux-x86/bin")
+    java = os.path.join(a["source"], "prebuilts/jdk/jdk21/linux-x86/bin")
     for d in ("bin", "public", "provider", "tmp"):
         os.mkdir(os.path.join(here, d))
     for name in ("java", "payload", "ota"):
@@ -117,7 +118,7 @@ export function productSigningActions(prelude: string, host: (doc: string, requi
   const targetFiles = { targetFiles: host("target-files ZIP; only read"), targetFilesSha256: { re: SHA256, required: true, doc: "its SHA-256" } };
   const hostTools = host("host output of a build (bin, framework, lib64)");
   const target: Param = { re: /^(7735hs|vm-arm64)$/, required: true, doc: "product" };
-  const source = host("pinned AOSP checkout; its public certificates and JDK are read");
+  const source: Param = { re: SHARED_SOURCE_RE, required: true, doc: "shared pinned checkout; its public certificates and JDK are read" };
   const session: Param = { re: /^[a-z0-9-]{4,40}$/, required: true, doc: "signing session that signing_agent.py serves" };
   const rehearsalRoles: Param = { re: /^(\/[A-Za-z0-9._/-]+\/roles\.json)?$/, default: "", doc: "roles.json of a rehearsal, on this machine; without it the committed table" };
   return {

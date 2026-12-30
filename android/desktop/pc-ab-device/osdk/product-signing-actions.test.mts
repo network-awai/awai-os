@@ -36,6 +36,14 @@ test("sign-target-files and generate-signed-ota send programs and public data to
   }
 });
 
+test("every parameter of a signing step takes the paths the build host really has", () => {
+  const on = (name: string, param: string, value: string) => BUILD_ACTIONS[name].params[param].re.test(value);
+  for (const name of ["sign-target-files", "generate-signed-ota"]) {
+    assert.ok(on(name, "source", "/home/gad/awai-desktop-e0b6e768/src") && !on(name, "source", "/home/gad/github/workspaces/x/src") && !on(name, "source", "/home/gad/awai-desktop-e0b6e768/src/../x"));
+    assert.ok(on(name, "targetFiles", "/home/gad/github/workspaces/claude/x/tf-1.zip"));
+  }
+});
+
 test("only a rehearsal may bring its own role table", (t) => {
   const dir = realpathSync(mkdtempSync(path.join(tmpdir(), "roles-")));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
