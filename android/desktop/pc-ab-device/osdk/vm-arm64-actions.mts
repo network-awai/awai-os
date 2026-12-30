@@ -160,6 +160,35 @@ except (OSError, ValueError, KeyError) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
 
+/**
+ * app-layer (as gad): a source layer that holds other APK files for apps the image already has, and nothing else.
+ * source-build-overlay takes it above the finished build, so only what contains these apps is built again. It compares the
+ * whole source with the source record before it starts: a file that the record does not name stops the build.
+ */
+export const APP_LAYER_BODY = String.raw`
+try:
+    layer, made = host_path(a["layer"], "layer"), {}
+    if os.path.exists(layer):
+        raise ValueError("layer already exists")
+    for app in a["apks"]:
+        source = host_path(app["source"], "source")
+        if app["module"] not in a["modules"] or app["module"] in made:
+            raise ValueError("no app of this image, or named twice: %s" % app["module"])
+        if sha256_file(source) != app["sha256"]:
+            raise ValueError("SHA-256 mismatch: " + source)
+        made[app["module"]] = source
+    if not made:
+        raise ValueError("no app named")
+    stage = os.path.join(layer, a["deviceTree"], "awai-standard-apps")
+    os.makedirs(stage)
+    for module, source in made.items():
+        shutil.copyfile(source, os.path.join(stage, module + ".apk"))
+        os.chmod(os.path.join(stage, module + ".apk"), 0o644)
+    finish({"ok": True, "layer": layer, "files": sorted(os.listdir(stage))})
+except (OSError, ValueError, KeyError) as exc:
+    finish({"ok": False, "error": str(exc)[-2000:]})
+`;
+
 /** A disk or firmware image on this Mac. */
 const MAC_FILE = /^\/[A-Za-z0-9 ._/-]+\.(img|fd)$/;
 
@@ -201,6 +230,22 @@ export function vmArm64Actions(prelude: string, host: (doc: string) => Params[st
         input: (p) => ({ root: p.root, disk: p.disk ?? "" }),
       },
       replaces: ["umount of the overlay and the build image (typed in a shell on gad)"],
+    },
+    "app-layer": {
+      effect: "state-changing", stage: "source",
+      params: {
+        target: { re: /^(7735hs|vm-arm64)$/, required: true },
+        layer: host("new directory of this layer, for lowerLayers of source-build-overlay"),
+        apks: { re: /^\[.{2,4000}\]$/, required: true, doc: 'JSON [{"module":"AwaiStandardDrive","source":"APK on gad","sha256":"..."}]' },
+      },
+      impl: {
+        kind: "hosted", step: prelude + APP_LAYER_BODY, user: "gad", timeoutMs: 300_000,
+        input: (p) => {
+          const products = JSON.parse(readFileSync(new URL("../../products.json", import.meta.url), "utf8"));
+          return { layer: p.layer, apks: JSON.parse(p.apks), modules: products.apps.map((x: { module: string }) => x.module), deviceTree: products.targets.find((t: { id: string }) => t.id === p.target).deviceTree };
+        },
+      },
+      replaces: ["cp of a signed APK into the source layer of a build (typed in a shell on gad)"],
     },
     "vm-arm64-run": {
       effect: "state-changing", stage: "vm",

@@ -102,3 +102,26 @@ test("vm-arm64-run takes only a VM directory of this task and image files, and p
   for (const dir of ["/Volumes/Extreme SSD/other/vm", "/opt/awai-4098", "/tmp/awai-4098", "/Volumes/Extreme SSD/awai-1/vm"]) assert.doesNotMatch(dir, run.params.dir.re);
   for (const file of ["/a/disk.qcow2", "a/disk.img", "/a/disk.img\n"]) assert.doesNotMatch(file, run.params.system.re);
 });
+
+test("app-layer holds the named APKs of the image's own apps and nothing else", () => {
+  const { impl, params } = BUILD_ACTIONS["app-layer"];
+  assert.ok(impl.kind === "hosted");
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), "app-layer-"))), apk = path.join(dir, "drive.apk"), layer = path.join(dir, "layer");
+  writeFileSync(apk, "signed again");
+  const app = { module: "AwaiStandardDrive", source: apk, sha256: createHash("sha256").update("signed again").digest("hex") };
+  const run = (apks: object[]) => {
+    const input = impl.input({ target: "vm-arm64", layer, apks: JSON.stringify(apks) });
+    writeFileSync(path.join(dir, "in.json"), JSON.stringify({ testMode: true, workdir: dir, ...input }));
+    spawnSync("python3", ["-I", "-", path.join(dir, "in.json"), path.join(dir, "out.json")], { input: impl.step, encoding: "utf8" });
+    return JSON.parse(readFileSync(path.join(dir, "out.json"), "utf8"));
+  };
+  assert.match(run([{ ...app, sha256: "0".repeat(64) }]).error, /SHA-256 mismatch/);
+  assert.match(run([{ ...app, module: "Settings" }]).error, /no app of this image/);
+  assert.match(run([app, app]).error, /named twice/);
+  assert.match(run([]).error, /no app named/);
+  assert.deepEqual(run([app]).files, ["AwaiStandardDrive.apk"]);
+  assert.equal(readFileSync(path.join(layer, "device/mainline/generic/awai-standard-apps/AwaiStandardDrive.apk"), "utf8"), "signed again");
+  assert.match(run([app]).error, /already exists/);
+  assert.doesNotMatch("[]", params.apks.re);
+  rmSync(dir, { recursive: true, force: true });
+});
