@@ -96,13 +96,13 @@
     },
     {
      "path": "Generic_arm64/BoardConfig.mk",
-     "sha256": "b93a2f65cea91e240ba50ccffa135d5611903912daefcc345c8bd5d8706d7b48",
-     "stagedBy": "stage-build-candidate"
+     "sha256": "b7822b93953f110aabbb2801dd270b290aabf7a0137eca9c13beba7893273cde",
+     "stagedBy": "stage-build-candidate, then apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): name and Bluetooth"
     },
     {
      "path": "Generic_arm64/lineage_Generic_arm64_awai_ab.mk",
-     "sha256": "d85c6411b6c4642d4966ee1732eeaca3984195a59285f6fdd1c6b573710687ba",
-     "stagedBy": "stage-build-candidate"
+     "sha256": "f360cd449fe4c6d59dbae797d09c1a71cd08b6855532019de120994d5bac180f",
+     "stagedBy": "stage-build-candidate, then apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): name and Bluetooth"
     },
     {
      "path": "awai-ab/board-inputs.mk",
@@ -287,7 +287,7 @@
     },
     {
      "path": "awai-standard-apps/Android.bp",
-     "sha256": "9159182d17d4b29d1827419df416c65c1af94a8de67a37e003e0f897d666390d",
+     "sha256": "0f2ac03bd97f71153ef43c305f59b544cbcbd878b1b894eda0b84a952f4881e9",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
@@ -352,7 +352,7 @@
     },
     {
      "path": "awai-standard-apps/SHA256SUMS",
-     "sha256": "61137d9acf163844a513fbdcda1bde414cb02d4b00446c6eba72f6301887d9e4",
+     "sha256": "3be48c7c4769efeac62a9adaaae96fc3be703763bbf76d0ed42099c3d01db0c2",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
@@ -362,12 +362,12 @@
     },
     {
      "path": "awai-standard-apps/product.mk",
-     "sha256": "ad982c4fa756c6c90945d5713e5e8526ea4983e61d658d8dc633b3e1f8ee597e",
+     "sha256": "16ff3d5a039abcffe565286c7d66380c42c8e5481ec931e73386a53684af62bd",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
      "path": "awai-standard-apps/receipt.json",
-     "sha256": "86d8564e9783bf3afe015a81c0e7382ae5dd85777268c7fde5feada6b5b95b1d",
+     "sha256": "4b50e132bfb60a9e310bab88dfb1cdf27cbae26226caed8f2e0c12cabcc1a5d1",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
@@ -393,6 +393,11 @@
     {
      "path": "awai-userdata-grow/sepolicy/property_contexts",
      "source": "android/desktop/pc-ab-device/userdata-grow/sepolicy/property_contexts"
+    },
+    {
+     "path": "awai-vm-arm64/awai-vm-arm64-features.xml",
+     "sha256": "80be659fbca0fd96ee10f32d946766703a6d8f87ff2d64191dbbc311735bc9c5",
+     "stagedBy": "apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): no Bluetooth"
     },
     {
      "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayAperture/Android.bp",

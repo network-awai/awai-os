@@ -7,7 +7,7 @@ import path from "node:path";
 import test from "node:test";
 import { BUILD_ACTIONS, STAGE_BUILD_CANDIDATE_STEP } from "./build-ops.mts";
 import { computeInputsDigest, computeTotals } from "./shipping-agent-ops-decisions.mts";
-import { AWAI_4098_PRODUCT_DECISION } from "./vm-arm64-product-decision.mts";
+import { AWAI_4098_PRODUCT_DECISION, AWAI_4887_NAME_DECISION } from "./vm-arm64-product-decision.mts";
 
 const spec = BUILD_ACTIONS["prepare-source-layer"];
 const git = (dir: string, ...args: string[]) =>
@@ -84,8 +84,8 @@ test("the arm64 A/B product is allowlisted, takes only its own feed, and carries
   assert.equal(stage({ arch: "arm64", updaterFeed: vm }).error, undefined);
 });
 
-test("the arm64 product decision recomputes to its recorded totals, digest and single winner", () => {
-  const d = AWAI_4098_PRODUCT_DECISION, totals = computeTotals(d.input);
+for (const d of [AWAI_4098_PRODUCT_DECISION, AWAI_4887_NAME_DECISION]) test(`the decision ${d.input.decisionId} recomputes to its recorded totals, digest and single winner`, () => {
+  const totals = computeTotals(d.input);
   assert.equal(computeInputsDigest(d.input), d.expectedInputsDigest);
   assert.deepEqual(totals, d.expectedTotals);
   const [first, second] = Object.entries(totals).sort((a, b) => b[1] - a[1]);

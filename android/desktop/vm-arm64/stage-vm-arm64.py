@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""AWAI-4098: give the shared patches the device name of the arm64 VM (target vm-arm64) in a private source checkout.
+"""AWAI-4098, AWAI-4887: what only the arm64 VM (target vm-arm64) needs, in a private source checkout.
 
 Usage: stage-vm-arm64.py [--check] <source tree root>
 
 Run it last: after the shared source patch profiles and `stage-build-candidate.py --arch arm64`, which stages the
 product itself. The patches name the 7735HS device, Generic_x86_64; this changes that name in the tree, so the PC patches
-stay as they are. Every text it replaces must be present exactly once; otherwise it stops. A second run changes nothing.
+stay as they are. It also gives the product the name people see, and leaves Bluetooth out: a VM has no adapter, and the
+Bluetooth process ends again and again without one. Every text it replaces must be present exactly once; otherwise it stops. A second run changes nothing.
 """
 
 import argparse
@@ -15,6 +16,23 @@ from pathlib import Path
 DEVICE = "Generic_arm64"
 # The value a signed release manifest names for this target. The PC value stays out, so a PC update is never accepted.
 MANIFEST_TARGET = "vm-arm64"
+# Settings, the Updater and other devices show this name. ro.product.device and the update feed keep DEVICE.
+MODEL = "Awai OS VM"
+MANUFACTURER = "Awai"
+GENERIC = "device/mainline/generic"
+PRODUCT_MK = f"{GENERIC}/Generic_arm64/lineage_Generic_arm64_awai_ab.mk"
+BOARD_MK = f"{GENERIC}/Generic_arm64/BoardConfig.mk"
+FEATURES = f"{GENERIC}/awai-vm-arm64/awai-vm-arm64-features.xml"
+# New files: (file, content). pc_core_hardware.xml, which the PC shares, declares Bluetooth; this takes it back.
+FILES = (
+    (FEATURES, """<?xml version="1.0" encoding="utf-8"?>
+<!-- AWAI-4887: a virtual machine has no Bluetooth adapter. Without the feature, Android does not start Bluetooth. -->
+<permissions>
+    <unavailable-feature name="android.hardware.bluetooth" />
+    <unavailable-feature name="android.hardware.bluetooth_le" />
+</permissions>
+"""),
+)
 SETUP = "packages/apps/SetupWizard/app/src/main/java/org/lineageos/setupwizard"
 UPDATER_JAVA = "packages/apps/Updater/app/src/main/java/org/lineageos/updater"
 # (file, text, replacement)
@@ -28,6 +46,16 @@ EDITS = (
     (f"{UPDATER_JAVA}/controller/PcPackagePolicy.java", '"Generic_x86_64".equals(device)', f'"{DEVICE}".equals(device)'),
     (f"{UPDATER_JAVA}/misc/ReleaseManifestVerifier.java",
      '!"pc-x86_64".equals(root.get("target"))', f'!"{MANIFEST_TARGET}".equals(root.get("target"))'),
+    # Before the inherited files, which only set a Bluetooth HAL if there is no choice yet.
+    (PRODUCT_MK, f"TARGET_EXCLUDES_AUDIOFX := true\n$(call inherit-product, {GENERIC}/Generic_arm64/",
+     f"TARGET_EXCLUDES_AUDIOFX := true\nTARGET_BLUETOOTH_HAL := none\n$(call inherit-product, {GENERIC}/Generic_arm64/"),
+    (PRODUCT_MK, "PRODUCT_NAME := lineage_Generic_arm64_awai_ab\nPRODUCT_DEVICE :=",
+     f"PRODUCT_COPY_FILES += {FEATURES}:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/awai-vm-arm64-features.xml\n"
+     f"PRODUCT_NAME := lineage_Generic_arm64_awai_ab\nPRODUCT_MODEL := {MODEL}\nPRODUCT_MANUFACTURER := {MANUFACTURER}\nPRODUCT_DEVICE :="),
+    # init otherwise replaces the product's name with that of QEMU's device tree, "linux,dummy-virt".
+    (BOARD_MK, f"AWAI_GENERIC_AB_BOOT_PACKAGING := true\ninclude {GENERIC}/awai-ab/board-inputs.mk",
+     "AWAI_GENERIC_AB_BOOT_PACKAGING := true\n$(call soong_config_set,mainline_common_libinit,set_properties_from,none)\n"
+     f"include {GENERIC}/awai-ab/board-inputs.mk"),
 )
 
 
@@ -46,15 +74,22 @@ def run(src, check):
         file = src / path
         if file.resolve() != file:
             raise ValueError(f"{path}: expected a private file")
-        before = file.read_text(encoding="utf-8")
+        before = changes.get(file) or file.read_text(encoding="utf-8")
         after = edited(before, old, new, path)
         if after != before:
             changes[file] = after
+    for path, content in FILES:
+        file = src / path
+        if file.resolve() != file:
+            raise ValueError(f"{path}: expected a private file")
+        if not file.exists() or file.read_text(encoding="utf-8") != content:
+            changes[file] = content
     if check:
         if changes:
-            raise ValueError("the arm64 device name is not fully staged")
+            raise ValueError("the arm64 VM is not fully staged")
         return "staged"
     for file, text in changes.items():
+        file.parent.mkdir(exist_ok=True)
         file.write_text(text, encoding="utf-8")
     return f"changed {len(changes)} files"
 

@@ -72,30 +72,6 @@
       "sha256": "b48451c2ed8a645007763a8a273bd7fab209ff45d2aeddd7cd975f46ae584a5f",
       "signerSha256": "3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2",
       "path": "burauza.apk"
-    },
-    {
-      "id": "nyuryoku",
-      "package": "network.awai.nyuryoku",
-      "versionCode": 1,
-      "sha256": "d6ab0e664e42d4cd9ddac74b169c2af340832e0ea180c4068c510893ec8c2bac",
-      "signerSha256": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
-      "path": "nyuryoku.apk"
-    },
-    {
-      "id": "yomiage",
-      "package": "network.awai.yomiage",
-      "versionCode": 1,
-      "sha256": "4f0c92f537d80cdcd4f0be555ffdae27919256e7bb29285deefc5ed511c9bbb3",
-      "signerSha256": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
-      "path": "yomiage.apk"
-    },
-    {
-      "id": "talkback",
-      "package": "com.android.talkback",
-      "versionCode": 23,
-      "sha256": "e0c629613dc2048c5ec4191d2067b3fc3ed6b252a96678234d832b9613977561",
-      "signerSha256": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
-      "path": "talkback.apk"
     }
   ]
 }
