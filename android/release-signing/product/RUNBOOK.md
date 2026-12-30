@@ -34,19 +34,19 @@ The owner decides two things before the start:
 
 ## The steps
 
-`SP` stands for `node android/desktop/pc-ab-device/osdk/sign-publish.mts`. An Action is run twice: `validate` prints a run ID and a receipt,
+An Action is run twice: `validate` prints a run ID and a receipt,
 `execute` takes them.
 
 ```
-SP validate --action script --issue AWAI-4885 --spec NAME -- ARGUMENTS
-SP execute --run RUN_ID --receipt DIGEST --approval REFERENCE
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --issue AWAI-4885 --spec NAME -- ARGUMENTS
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run RUN_ID --receipt DIGEST --approval REFERENCE
 ```
 
 `REFERENCE` is where the owner said yes, such as an Orca item. Steps 1 to 3 run in the one terminal tab.
 
 | # | Step | `--spec` and arguments | 1Password |
 | --- | --- | --- | --- |
-| 1 | Find the PC's items | `SP function script --spec product-signing.titles -- --target 7735hs` | **the prompt**; reads titles |
+| 1 | Find the PC's items | `product-signing.titles -- --target 7735hs`; a Function: `sign-publish.mts function script`, in one step | **the prompt**; reads titles |
 | 2 | Create the five keys | `product-signing.create-target-keys -- --target vm-arm64 --out android/release-signing/product/public` and, if decided, `--delegated-copy` | writes 5 items (7 with the copy), reads each back |
 | 3 | Open the session | `product-signing.serve -- --target vm-arm64 --scopes os,ota,avb,db --session arm64-DATE --log FILE.jsonl --minutes 180` | reads 103 keys |
 | | *The owner can leave when the log shows `keys-loaded`.* | | |
@@ -95,7 +95,7 @@ The fingerprints come from the output of step 2 and from `roles.json`; replace e
 
 **awai-os `AGENTS.md`**, section "Keys of the arm64 VM product", after the table:
 
-```
+```markdown
 Created on <DATE> with the owner's approval (<REFERENCE>), in one sitting; copy in the delegated vault: <yes|no>.
 
 | Key | Public fingerprint (SHA-256) |
