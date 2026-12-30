@@ -1,6 +1,7 @@
 // The Function-like Action compare-target-files (AWAI-4866): two target-files ZIPs of one product, file by file. For every file
 // that differs it says what differs inside it (signature, build number, build ID, code, content), looking into APK, JAR and
-// APEX files. It reads only; why two files differ is for a reader of the record to say.
+// APEX files, and which cause that shows (AWAI-4878). A cause is read from the two versions, never from the path alone: a property file
+// counts as "build number or date" only when each changed line is one. What no rule shows stays "not classified". It reads only.
 import type { BuildActionSpec } from "./build-ops.mts";
 
 /** Appended to PRELUDE_PY. */
@@ -103,15 +104,308 @@ def swaps(p):
     for k in ("ro.build.version.incremental", "ro.build.date.utc", "ro.build.date"):
         if len(p.get(k, "")) > 5: s.append((re.escape(p[k]), "<" + k + ">"))
     return s
+SIGN, NUM, KERN, MADE, LIST, WORD, RAND, ENV, OTA, SRC, NONE = ("signing key", "build number or date", "kernel build path and date", "made from other files compared here", "list of files or projects",
+    "order or comments only", "not reproducible", "build environment", "OTA tool", "source difference", "not classified")
+WEIGHT = [NONE, SRC, KERN, ENV, RAND, OTA, LIST, WORD, MADE, SIGN, NUM]    # a file with several causes counts under the first of these
+NUMBER_KEY = re.compile(r"ro\.(?:[a-z_]+\.)?build\.(?:date|date\.utc|uuid|tags|fingerprint|description|display\.id|version\.incremental)|ro\.lineage\.(?:display\.)?version|ro\.modversion")
+def plain(v):
+    """A value without build number, date and kind of key: what is left has to be equal."""
+    v = re.sub(r"\beng\.\w+(\.\d+)*|\b\d{10}\b", "<number>", v); v = re.sub(r"(?<![0-9])20\d{6}(?![0-9])", "<day>", v)
+    return re.sub(r"\s*\b(release|test|dev)-keys\b", "", v)
+def proto(b):
+    """Fields of a protobuf message that has only strings and messages."""
+    i = 0; out = []
+    def number():
+        nonlocal i; v = k = 0
+        while True:
+            c = b[i]; i += 1; v |= (c & 127) << k; k += 7
+            if c < 128: return v
+    while i < len(b):
+        tag = number(); n = number()
+        if tag & 7 != 2: raise ValueError("protobuf field of another type")
+        out.append((tag >> 3, b[i:i + n])); i += n
+    return out
+def lines_of(b): return [l for l in b.decode("utf-8", "replace").split("\n") if l.strip()]
+def gone_new(p, q):
+    from collections import Counter
+    c, d = Counter(p), Counter(q); return sorted((c - d).elements()), sorted((d - c).elements())
+def listed(gone, new): return ["- " + l[:200] for l in gone[:60]] + ["+ " + l[:200] for l in new[:60]] + (["%d lines gone, %d new" % (len(gone), len(new))] if max(len(gone), len(new)) > 60 else [])
+def pairs(ls):
+    out = {}
+    for l in ls: out.setdefault(l.split("=", 1)[0].strip(), []).append(l.split("=", 1)[1] if "=" in l else None)
+    return out
+def property_causes(gone, new, key_names=None):
+    """Every changed line of a KEY=VALUE file: number, date, key, or a source difference."""
+    p, q, out, other = pairs(gone), pairs(new), [], []
+    for k in sorted(set(p) | set(q)):
+        x, y = p.get(k), q.get(k)
+        if k.startswith("#"): out.append((WORD, "comment")); continue
+        if x and y and None not in x + y:
+            if key_names and key_names.search(k): out.append((SIGN, k)); continue
+            free = re.search(r"\.build\.(date|date\.utc|uuid)$", k)
+            if (NUMBER_KEY.fullmatch(k) or key_names) and (free or sorted(map(plain, x)) == sorted(map(plain, y))): out.append((NUM, k)); continue
+        other.append(k)
+    if other: out.append((SRC, listed([l for l in gone if l.split("=", 1)[0].strip() in other], [l for l in new if l.split("=", 1)[0].strip() in other])))
+    return out
+def policy(b):
+    """CIL statements as a set, without comments, order and the numbers of generated attributes."""
+    s = set()
+    for l in b.decode("utf-8", "replace").split("\n"):
+        l = re.sub(r"base_typeattr_\d+", "<generated>", l.split(";")[0].strip())
+        m = re.fullmatch(r"\(typeattributeset (\S+) \(([^()]*)\)\)", l) or re.fullmatch(r"\((?:allow|auditallow|dontaudit|neverallow) (\S+ \S+ \(\S+) \(([^()]*)\)\)\)", l)
+        if m: s |= {(l.split(" ")[0], m[1], x) for x in m[2].split()}
+        elif l: s.add(l)
+    return s
+def contexts(b): return {re.sub(r"\s+", " ", l.split("#")[0].strip()) for l in b.decode("utf-8", "replace").split("\n")} - {""}
+def texts(b, n=6): return sorted(plain(m.decode()) for m in re.findall(rb"[\x20-\x7e]{%d,}" % n, b))
+def elf(d):
+    """Sections of a 64-bit ELF file: (name, type, flags, link, bytes)."""
+    if d[:5] != b"\x7fELF\x02": return []
+    off, = struct.unpack_from("<Q", d, 40); size, n, strings = struct.unpack_from("<HHH", d, 58)
+    s = [struct.unpack_from("<IIQQQQIIQQ", d, off + i * size) for i in range(n)]
+    def name(h): at = s[strings][4] + h[0]; return d[at:d.index(b"\0", at)].decode("latin1")
+    return [(name(h), h[1], h[2], h[6], b"" if h[1] == 8 else d[h[4]:h[4] + h[5]]) for h in s]
+def code_differs(x, y):
+    ex, ey = [[(s[0], s[4]) for s in elf(d) if s[2] & 4] for d in (x, y)]; return ex != ey
+def symbols(s, table):
+    raw, names = s[table][4], s[s[table][3]][4]; out = []
+    for i in range(0, len(raw), 24):
+        at, info, _, section = struct.unpack_from("<IBBH", raw, i); label = names[at:names.index(b"\0", at)]
+        out.append((label or (s[section][0].encode() if 0 < section < len(s) else b""), info, section))
+    return out
+def archive(b):
+    """The kernel headers in kheaders.ko: a tar.xz; everything but the times of its files."""
+    import lzma, tarfile
+    i = b.index(b"\xfd7zXZ\0"); d = lzma.LZMADecompressor(); t = tarfile.open(fileobj=io.BytesIO(d.decompress(b[i:])))
+    return b[:i], [(m.name, m.type, m.mode, m.uid, m.gid, m.linkname, t.extractfile(m).read() if m.isfile() else b"") for m in t], [k for k in d.unused_data.split(b"\0") if k]
+def without_uuid(b):
+    """An EROFS image up to its hash tree, without checksum and UUID in the superblock."""
+    n = struct.unpack_from("<I", b, 1024 + 36)[0] << b[1024 + 12]; return b[:1028] + bytes(4) + b[1032:1072] + bytes(16) + b[1088:n]
+def module_differs(x, y):
+    """What differs between two builds of a kernel module besides path, date, build ID and type data."""
+    sx, sy = elf(unsigned_module(x)), elf(unsigned_module(y))
+    if [s[:4] for s in sx] != [s[:4] for s in sy]: return ["other sections"]
+    bad = []
+    strip = lambda b: re.sub(rb"/[ -~]*?/(?=(kernel/mainline|prebuilts)/)", b"<source>/", b)
+    def place(s, h, r, add):
+        """Section and offset a relocation points to, when it goes through the symbol of a section without code; else None."""
+        t = s[h[3]][4]; info, section = t[(r >> 32) * 24 + 4], struct.unpack_from("<H", t, (r >> 32) * 24 + 6)[0]; code = any(k[0] == h[0][5:] and k[2] & 4 for k in s)
+        if info & 15 != 3 or not 0 < section < len(s) or s[section][2] & 4 or s[section][0].startswith(".BTF"): return None
+        return section, add + (4 if code and r & 0xffffffff == 2 else 0)
+    def cuts(s):
+        """Per section the places that relocations point to: data next to a string has no NUL between."""
+        out = [{0} for _ in s]
+        for h in s:
+            if h[1] == 4:
+                for _, r, add in struct.iter_unpack("<QQq", h[4]):
+                    at = place(s, h, r, add)
+                    if at and 0 <= at[1] <= len(s[at[0]][4]): out[at[0]].add(at[1])
+        return [sorted(c) for c in out]
+    def empties(s):
+        """(section, offset) -> name of an object without size: what follows it by chance is not what a pointer to it means."""
+        out = {}
+        for h in s:
+            if h[1] == 2:
+                for at, info, _, section, value, size in struct.iter_unpack("<IBBHQQ", h[4]):
+                    if info & 15 == 1 and not size: names = s[h[3]][4]; out[section, value] = names[at:names.index(b"\0", at)]
+        return out
+    def without_lengths(s):
+        """Rust keeps the length next to the pointer to a source path: zero where it is the length of that path."""
+        for h in s:
+            home = [k for k, q in enumerate(s) if h[1] == 4 and q[0] == h[0][5:] and not q[2] & 4 and q[1] == 1]
+            for o, r, add in struct.iter_unpack("<QQq", h[4]) if home else []:
+                at = place(s, h, r, add); d = s[home[0]][4]
+                if not at or o + 16 > len(d): continue
+                n, = struct.unpack_from("<Q", d, o + 8)
+                if 0 < n < 1024 and strip(s[at[0]][4][at[1]:at[1] + n]).startswith(b"<source>/") and s[at[0]][4][at[1]:at[1] + n].endswith(b".rs"): s[home[0]] = s[home[0]][:4] + (d[:o + 8] + bytes(8) + d[o + 16:],)
+    without_lengths(sx); without_lengths(sy); at_x, at_y, none_x, none_y = cuts(sx), cuts(sy), empties(sx), empties(sy)
+    def path(b, c): return sorted(p for i, k in enumerate(c) for p in strip(b[k:c[i + 1] if i + 1 < len(c) else len(b)]).split(b"\0") if p)     # the linker orders merged strings by their hash, the path moves them
+    def targets(s, i, moved, c, none):
+        """Relocations with what they point to; a place only counts in a section whose layout is the same."""
+        import bisect
+        table = symbols(s, s[i][3]); out = []
+        for o, r, add in struct.iter_unpack("<QQq", s[i][4]):
+            t = place(s, s[i], r, add); at = add
+            if t:
+                b, k, n = s[t[0]][4], t[1], c[t[0]]; j = bisect.bisect_right(n, k); at = strip(b[k:n[j] if j < len(n) else len(b)].split(b"\0")[0]) if 0 <= k < len(b) else None
+                if t in none: at = (at, none[t])
+            out.append((None if moved else o, r & 0xffffffff, table[r >> 32], at))
+        return out
+    for i, (p, q) in enumerate(zip(sx, sy)):
+        name, kind, flags, link, a1 = p; b1 = q[4]
+        if name == ".rodata" and b"\xfd7zXZ\0" in a1 and b"\xfd7zXZ\0" in b1 and archive(a1) == archive(b1): continue
+        if a1 == b1 or name.startswith((".BTF", ".note.gnu.build-id")) or name in (".strtab", ".shstrtab"): continue
+        if flags & 4: bad.append(name); continue
+        if kind == 4:                                                       # relocations: same places, kinds and symbols
+            home = [k for k, h in enumerate(sx) if h[0] == name[5:]]; moved = any(sx[k][4] != sy[k][4] for k in home)
+            rx, ry = targets(sx, i, moved, at_x, none_x), targets(sy, i, moved, at_y, none_y)
+            if moved: rx.sort(key=repr); ry.sort(key=repr)
+            if len(rx) == len(ry):                                          # an empty object: the name counts, or what stands there
+                for k, (u, v) in enumerate(zip(rx, ry)):
+                    if u[3] != v[3] and (isinstance(u[3], tuple) or isinstance(v[3], tuple)):
+                        m, n = [w if isinstance(w, tuple) else (w,) for w in (u[3], v[3])]
+                        if m[0] == n[0] or m[1:] == n[1:] != (): ry[k] = v[:3] + (u[3],)
+            if rx != ry: bad.append(name + str([k for k in zip(rx, ry) if k[0] != k[1]][:2])[:300])
+        elif kind == 2:
+            if sorted(symbols(sx, i)) != sorted(symbols(sy, i)): bad.append(name)
+        elif path(a1, at_x[i]) != path(b1, at_y[i]): bad.append(name)
+    return bad
+def kernel(b):
+    """Release, compiler and configuration of a kernel image."""
+    import lzma, zlib
+    tries = [lambda: b]
+    for m in list(re.finditer(rb"\x5d\x00\x00", b))[:40]: tries.append(lambda at=m.start(): lzma.LZMADecompressor(format=lzma.FORMAT_ALONE).decompress(b[at:]))
+    for m in list(re.finditer(rb"\x1f\x8b\x08", b))[:40]: tries.append(lambda at=m.start(): zlib.decompressobj(31).decompress(b[at:]))
+    for t in tries:
+        try: d = t()
+        except (lzma.LZMAError, zlib.error): continue
+        v, at = re.search(rb"Linux version (\S+) \([^)]*\) \((.{10,600}?)\) #\d+ ", d), d.find(b"IKCFG_ST")
+        if v and at > 0: return v[1].decode(), v[2].decode(), hashlib.sha256(zlib.decompressobj(31).decompress(d[at + 8:])).hexdigest()
+    return None
+def png(d):
+    i, out = 8, []
+    while i + 8 <= len(d):
+        n, = struct.unpack_from(">I", d, i); kind = d[i + 4:i + 8]; body = d[i + 8:i + 8 + n]; i += 12 + n
+        if kind != b"tIME" and not (kind in (b"tEXt", b"iTXt") and body.startswith(b"date:")): out.append((kind, body))
+    return out
+def avb_properties(d):
+    """Descriptors of a vbmeta image: properties without build number, of the others the kind and the partition."""
+    auth, = struct.unpack_from(">Q", d, 12); at, size = struct.unpack_from(">QQ", d, 96); i = 256 + auth + at; end, out = i + size, []
+    while i < end:
+        tag, n = struct.unpack_from(">QQ", d, i); body = d[i + 16:i + 16 + n]; i += 16 + n
+        if tag == 0: k, v = struct.unpack_from(">QQ", body, 0); out.append((body[16:16 + k].decode(), plain(body[17 + k:17 + k + v].decode())))
+        else: out.append((tag, n))
+    return out
+def tree(d, tmp):
+    """Files, links and modes in an EROFS image."""
+    with tempfile.TemporaryDirectory(dir=tmp) as t:
+        img, o = os.path.join(t, "p.img"), os.path.join(t, "o")
+        with open(img, "wb") as f: f.write(d)
+        subprocess.run([a["fsckErofs"], "--extract=" + o, "--overwrite", img], check=True, capture_output=True); files, modes = {}, {}
+        for r, ds, fs in os.walk(o):
+            for k in fs + [k for k in ds if os.path.islink(os.path.join(r, k))]:
+                p = os.path.join(r, k); files[os.path.relpath(p, o)] = os.readlink(p).encode() if os.path.islink(p) else open(p, "rb").read()
+            for k in ["."] + fs + ds: p = os.path.normpath(os.path.join(r, k)); modes[os.path.relpath(p, o)] = os.lstat(p).st_mode & 0o7777
+        return files, modes
+def without_footer(d):
+    """The part of an image that its AVB footer describes."""
+    return d[:struct.unpack_from(">Q", d, len(d) - 64 + 12)[0]] if d[-64:-60] == b"AVBf" else d
+def root_mode(d):
+    """An EROFS image without superblock checksum and mode of the root folder, and that mode."""
+    nid, = struct.unpack_from("<H", d, 1038); block, = struct.unpack_from("<I", d, 1064); at = (block << d[1036]) + nid * 32 + 4
+    return (d[:1028] + d[1032:at] + d[at + 2:], struct.unpack_from("<H", d, at)[0] & 0o7777) if at + 2 <= len(d) else (d, None)
+def oat_causes(name, x, y, near):
+    stem = name.rsplit(".", 1)[0]; v = near(stem + ".vdex"); app = near(re.sub(r"/oat/[^/]+/([^/]+)$", r"/\1", stem) + ".apk")
+    if app and app[0] != app[1] and any(re.fullmatch(r"classes\d*\.dex", k) for k in entries(*app)): return [(MADE, "compiled from an app whose dex files differ")]
+    if not v or v[0] != v[1]: return [(NONE, "the dex files are not shown to be equal")]
+    if name.endswith((".odex", ".oat")): return [(SRC, "other code from the same dex files")] if code_differs(x, y) else [(RAND, "dex2oat: same dex files and same code")]
+    return [(RAND, "dex2oat: heap image of the same dex files")]
+def entries(x, y):
+    zx, zy = zipfile.ZipFile(io.BytesIO(x)), zipfile.ZipFile(io.BytesIO(y)); return [k for k in differing(members(zx), members(zy)) if not SIGNED.match(k)]
+def causes(name, x, y, swap, tmp, near=lambda n: None):
+    """[(cause, what shows it)]: read from the two versions of a file. Nothing is concluded from the path alone; what no rule shows is NONE."""
+    kind, detail = what(name, x, y, swap, tmp); base = name.rsplit("/", 1)[-1]; inner = lambda n, p, q: [(c, n + ": " + ("; ".join(w) if isinstance(w, list) else w)) for c, w in causes(n, p, q, swap, tmp)]
+    if kind == "same": return []
+    if kind == "build-id": return [(RAND, "only the build ID differs")]
+    if kind == "build-number": return [(NUM, "equal without build number, date and output directory")]
+    if name.endswith(".ko"):
+        if kind == "signature": return [(RAND, "module signature; the key is made in each build")]
+        bad = module_differs(x, y); return [(SRC, "module: " + ", ".join(bad))] if bad else [(KERN, "code, symbols, relocations and data are equal without source path and times")]
+    if kind == "signature": return [(RAND, detail[0])] if "same certificate" in detail[0] else [(SIGN, "equal without signature")]
+    if name.endswith((".fsv_meta", ".idsig")):
+        b = near(re.sub(r"\.(fsv_meta|idsig)$", "", name)); return [(MADE, "describes a file that differs")] if b and b[0] != b[1] else [(NONE, "the file it describes is equal")]
+    if re.search(r"/oat/.*\.(odex|oat|art|vdex)$", name): return oat_causes(name, x, y, near)
+    if x[:4] == y[:4] == b"\x7fELF":
+        if set(detail) <= {".BTF", ".BTF.ext", ".note.gnu.build-id"}: return [(RAND, "only type data for debugging differs")]
+        return [(SRC, "sections: " + ",".join(detail)[:200])]
+    if x[:4] == y[:4] == b"\x89PNG": return [(NUM, "PNG: only the dates differ")] if png(x) == png(y) else [(SRC, "PNG picture data")]
+    if x[-64:-60] == y[-64:-60] == b"AVBf" and without_footer(x) == without_footer(y): return [(SIGN, "equal without AVB footer")]
+    if x[:4] == y[:4] == b"AVB0": return [(SIGN, "AVB metadata: same properties without key, digests and build number")] if avb_properties(x) == avb_properties(y) else [(SRC, "AVB properties: " + str([avb_properties(x), avb_properties(y)])[:400])]
+    if x[-12:] == y[-12:] == b"#BOOTCONFIG\n":
+        cut = [re.sub(rb'androidboot\.vbmeta\.digest = "[0-9a-f]+"', b"", d[:-20]) for d in (x, y)]; return [(MADE, "names the digest of a vbmeta image")] if cut[0] == cut[1] else [(SRC, "boot configuration or ramdisk")]
+    if x[1024:1028] == y[1024:1028] == b"\xe2\xe1\xf5\xe0":
+        (rx, mx), (ry, my) = root_mode(x), root_mode(y)
+        if rx == ry: return [(ENV, "EROFS: only the mode of the root folder differs, %o and %o (umask of the build)" % (mx, my))]
+        if without_uuid(x) == without_uuid(y): return [(RAND, "EROFS: only UUID, checksum and hash tree differ")]
+        (fx, mx), (fy, my) = tree(without_footer(x), tmp), tree(without_footer(y), tmp); modes = [k for k in sorted(set(mx) & set(my)) if mx[k] != my[k]]
+        out = [c for k in differing(fx, fy) for c in (inner(k, fx[k], fy[k]) if k in fx and k in fy else [(SRC, k + ": only in one")])]
+        if modes: out.append((ENV if all(mx[k] | 0o077 == my[k] | 0o077 for k in modes) else SRC, "EROFS: modes differ: " + ", ".join("%s %o and %o" % (k, mx[k], my[k]) for k in modes[:12])))
+        return out or [(NONE, "EROFS: the same files in another image")]
+    if x[:2] == y[:2] == b"PK":
+        zx, zy = zipfile.ZipFile(io.BytesIO(x)), zipfile.ZipFile(io.BytesIO(y)); d = entries(x, y)
+        if d and all(k.endswith(".x509.pem") for k in d): return [(SIGN, "certificates")]
+        out = []
+        for k in d:
+            if k == "apex_pubkey": out.append((SIGN, k))
+            elif k == "apex_payload.img":
+                fx, fy = payload_files(zx, tmp), payload_files(zy, tmp)
+                for f in differing(fx, fy): out += inner(f, fx[f], fy[f]) if f in fx and f in fy else [(SRC, f + ": only in one")]
+            elif k == "assets/build_manifest.pb":
+                p, q = [sorted(set(re.findall(rb"[a-z_]+/[A-Za-z0-9_./@+-]{4,}\.[a-z0-9]{2,8}", z.read(k)))) for z in (zx, zy)]; out.append((MADE, "digests of the same files") if p == q else (LIST, "digests of other files"))
+            elif k in zx.namelist() and k in zy.namelist(): out += [(SRC if c == NONE else c, w) for c, w in inner(k, zx.read(k), zy.read(k))]
+            else: out.append((SRC, k + ": only in one"))
+        return out or [(SIGN, "equal without signature")]
+    if x[:2] == y[:2] == b"\x1f\x8b":
+        import gzip
+        gone, new = gone_new(lines_of(gzip.decompress(x)), lines_of(gzip.decompress(y)))
+        p, q = [{m[1] for l in ls for m in [re.search(r">(/[^<]*)</file-name>", l)] if m} for ls in (gone, new)]
+        if gone + new and all(l.strip().startswith(("<file-name ", "<file-content ")) or m for l in gone + new for m in [re.match(r"[^<]*(\]\]></file-content>)?$", l)]) and not p & q and not (p and len(gone) > len(p)): return [(LIST, "licence list: %d file names gone, %d new, none with another licence" % (len(p), len(q)))]
+        return [(SRC, listed(gone, new))] if gone + new else [(WORD, "line order")]
+    if base == "kernel":
+        kx, ky = kernel(x), kernel(y)
+        if not kx or not ky: return [(NONE, "no version and configuration found in the kernel")]
+        return [(KERN, "same release, compiler and configuration; the code was not compared")] if kx == ky else [(SRC, "kernel " + ", ".join(n for n, p, q in zip(("release", "compiler", "configuration"), kx, ky) if p != q))]
+    if base == "precompiled_sepolicy":
+        pol = near("*.cil"); return [(MADE, "compiled from .cil files with the same rules")] if pol else [(SRC, "the rules of the .cil files differ")]
+    if base == "file_contexts.bin": return [(WORD, "same entries")] if texts(x) == texts(y) else [(SRC, "entries: " + "; ".join(sum(gone_new(texts(x), texts(y)), []))[:400])]
+    if base == "care_map.pb":
+        def parts(b): return [[(f, plain(v.decode())) for f, v in proto(m) if f != 2] for _, m in proto(b)]     # 2: the block ranges
+        return [(MADE, "block ranges of the partition images, fingerprints")] if parts(x) == parts(y) else [(SRC, "care map: other partitions or properties")]
+    try: x.decode(); y.decode()
+    except UnicodeDecodeError: return [(NONE, detail[0] if detail else "binary")]
+    gone, new = gone_new(lines_of(x), lines_of(y))
+    if base.endswith("build.prop") or base in ("default.prop", "prop.default"): return property_causes(gone, new) or [(WORD, "line order")]
+    if base == "misc_info.txt": return property_causes(gone, new, re.compile(r"(key_path|certificate|_keys?)$")) or [(WORD, "line order")]
+    if all(re.fullmatch(rb"[0-9a-f]{64}\s*", d) for d in (x, y)): return [(MADE, "a digest")]
+    if base == "apkcerts.txt":
+        p, q = [{m[1]: l for l in ls for m in [re.match(r'name="([^"]+)"', l)] if m} for ls in (gone, new)]
+        return ([(SIGN, "%d apps with another certificate" % len(set(p) & set(q)))] if set(p) & set(q) else []) + ([(LIST, "%d apps in one list only" % len(set(p) ^ set(q)))] if set(p) ^ set(q) else [])
+    if base == "otakeys.txt" and all(l.endswith(".x509.pem") for l in gone + new): return [(SIGN, "certificates")]
+    if base.endswith("mac_permissions.xml") and re.sub(rb'signature="[0-9a-f]+"', b"", x) == re.sub(rb'signature="[0-9a-f]+"', b"", y): return [(SIGN, "certificates")]
+    if gone + new and all(l.startswith("disable_ublk=") for l in gone + new): return [(OTA, "disable_ublk is written when an OTA is made")]
+    if base.endswith("filesystem_config.txt") and gone + new:
+        p, q = [{l.split(" ")[0]: l for l in ls} for ls in (gone, new)]
+        return [(SRC, listed([p[k] for k in sorted(set(p) & set(q))], [q[k] for k in sorted(set(p) & set(q))]))] if set(p) & set(q) else [(LIST, "%d paths gone, %d new, none with another owner or mode" % (len(p), len(q)))]
+    if base == "build-manifest.xml":
+        p, q = [{m[1]: l for l in ls for m in [re.search(r'(?:path|name)="([^"]+)"', l)] if m} for ls in ([re.sub(r'^(.*?) name="[^"]+"(.* path=)', r"\1\2", l) for l in side] for side in (gone, new))]
+        return [(SRC, listed(gone, new))] if set(p) & set(q) else [(LIST, "in one list only: " + ", ".join(sorted(set(p) | set(q)))[:400])]
+    if name.endswith(".cil"):
+        p, q = policy(x), policy(y); return [(WORD, "the rules are equal")] if p == q else [(SRC, listed(sorted(map(str, p - q)), sorted(map(str, q - p))))]
+    if base.endswith("_contexts"):
+        p, q = contexts(x), contexts(y); return [(WORD, "the entries are equal")] if p == q else [(SRC, listed(sorted(p - q), sorted(q - p)))]
+    if not gone + new: return [(WORD, "line order")]
+    if base.endswith("cmdline") and sorted(x.split()) == sorted(y.split()): return [(WORD, "same arguments")]
+    return [(SRC, listed(gone, new))]
+def by_weight(found):
+    """The cause a file counts under, and everything that was found."""
+    seen = sorted({c for c, _ in found} or {NONE}, key=WEIGHT.index)
+    order = {}
+    for c, w in found: order.setdefault(c, []).extend(w if isinstance(w, list) else [w])
+    return seen[0], [{"cause": c, "shown": order.get(c, [])[:130]} for c in seen]
 Z = {}
 def start(ref, cand, third, swap, tmp):
     Z.update(ref=zipfile.ZipFile(ref), cand=zipfile.ZipFile(cand), third=zipfile.ZipFile(third) if third else None, swap=swap, tmp=tmp)
 def one(name):
     x, y = Z["ref"].read(name), Z["cand"].read(name)
-    if len(x) + len(y) > 1 << 30: return {"path": name, "kind": "image", "detail": []}
+    if len(x) + len(y) > 1 << 30: return {"path": name, "kind": "image", "detail": [], "cause": NONE, "causes": []}
     kind, detail = what(name, x, y, Z["swap"], Z["tmp"]); out = {"path": name, "kind": kind, "detail": detail, "sha256": [hashlib.sha256(x).hexdigest(), hashlib.sha256(y).hexdigest()]}
     if Z["third"] is not None and name in Z["third"].NameToInfo and kind not in ("signature", "build-number", "build-id"):
         t = Z["third"].read(name); out["third"] = {"toReference": what(name, x, t, Z["swap"], Z["tmp"])[0], "toCandidate": what(name, t, y, Z["swap"], Z["tmp"])[0]}
+    def near(n):
+        if n == "*.cil":
+            names = sorted(i for i in Z["ref"].namelist() if i.endswith(".cil")); return names == sorted(i for i in Z["cand"].namelist() if i.endswith(".cil")) and all(policy(Z["ref"].read(i)) == policy(Z["cand"].read(i)) for i in names)
+        return (Z["ref"].read(n), Z["cand"].read(n)) if n in Z["ref"].NameToInfo and n in Z["cand"].NameToInfo else None
+    out["cause"], out["causes"] = by_weight(causes(name, x, y, Z["swap"], Z["tmp"], near))
     return out
 try:
     if os.path.exists(a["out"]): raise ValueError("out exists")
@@ -127,14 +421,14 @@ try:
     with tempfile.TemporaryDirectory(dir=a.get("scratch") or None) as tmp:
         with ProcessPoolExecutor(int(a.get("jobs") or 6), mp_context=multiprocessing.get_context("fork"), initializer=start, initargs=(a["reference"], a["candidate"], a.get("third"), swap, tmp)) as pool:
             files = list(pool.map(one, [n for n in changed if n not in images], chunksize=4))
-    files += [{"path": n, "kind": "image", "detail": ["built from the files compared here"]} for n in images]
+    files += [{"path": n, "kind": "image", "detail": ["built from the files compared here"], "cause": MADE, "causes": [{"cause": MADE, "shown": ["partition image"]}]} for n in images]
     record = {"schema": "awai.target-files-comparison.v1", **{k: {"file": a[k], "sha256": a[k + "Sha256"]} for k in ("reference", "candidate")}, "third": a.get("third"),
               "equal": sum(1 for n in x if y.get(n) == x[n]), "onlyInReference": sorted(set(x) - set(y)), "onlyInCandidate": sorted(set(y) - set(x)), "different": files}
     text = json.dumps(record, indent=1) + "\n"
     with open(a["out"], "x") as f: f.write(text)
-    kinds = {}
-    for f in files: kinds[f["kind"]] = kinds.get(f["kind"], 0) + 1
-    finish({"ok": True, "record": a["out"], "recordSha256": hashlib.sha256(text.encode()).hexdigest(), "equal": record["equal"], "onlyInReference": len(record["onlyInReference"]), "onlyInCandidate": len(record["onlyInCandidate"]), "different": len(files), "kinds": kinds})
+    kinds, reasons = {}, {}
+    for f in files: kinds[f["kind"]] = kinds.get(f["kind"], 0) + 1; reasons[f["cause"]] = reasons.get(f["cause"], 0) + 1
+    finish({"ok": True, "record": a["out"], "recordSha256": hashlib.sha256(text.encode()).hexdigest(), "equal": record["equal"], "onlyInReference": len(record["onlyInReference"]), "onlyInCandidate": len(record["onlyInCandidate"]), "different": len(files), "kinds": kinds, "causes": reasons})
 except (OSError, ValueError, KeyError, zipfile.BadZipFile, struct.error, subprocess.SubprocessError) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
