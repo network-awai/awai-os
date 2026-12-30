@@ -2,10 +2,13 @@
 """Check the signers that read_signers.py found against the role table, and two images against each other (AWAI-4885).
 
   signer_check.py check   READING.json ROLES.json TARGET
+  signer_check.py public  READING.json TARGET_FILES_SHA256
   signer_check.py compare READING_A.json ROLES_A.json TARGET_A READING_B.json ROLES_B.json TARGET_B [--same-certificates]
 
 `check` wants every APK, APEX container, APEX payload, SELinux policy entry, OTA certificate, build tag and the AVB key to be
-the one of its role. `compare` wants every module that both images have to be signed by the same role, and with
+the one of its role. `public` needs no role table: no APK, APEX container or APK inside an APEX may have a certificate that the
+AOSP source publishes with its private key (aosp-public-certificates.json, AWAI-4890). The one exception is the CTS shim APEX, which
+AOSP ships signed like that. Its `signers` go into the measurement of `user-release-keys` in ship-os-<target>.json. `compare` wants every module that both images have to be signed by the same role, and with
 --same-certificates by the same certificate; it lists the modules that only one of them has. A rehearsal has its own table.
 Both print JSON and end with status 1 when something does not fit.
 """
@@ -17,6 +20,7 @@ import re
 import sys
 
 POLICY_ROLES = {"platform": "platform", "sdk_sandbox": "sdk_sandbox", "bluetooth": "bluetooth", "media": "media", "network_stack": "networkstack", "nfc": "nfc"}
+CTS_SHIM = "com.android.apex.cts.shim.apex"
 AOSP_TEST_KEY = "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc"
 
 
@@ -130,6 +134,21 @@ def check(reading, table, target):
     return {"target": target, "ok": not problems, "signedBy": dict(sorted(counts.items())), "avb": vbmeta, "problems": problems}
 
 
+def public(reading, certificates, archive):
+    """Every package with a public AOSP certificate in any of its signature schemes, and every package without a readable signer."""
+    if not re.fullmatch(r"[0-9a-f]{64}", archive):
+        raise SystemExit("TARGET_FILES_SHA256 is not a SHA-256")
+    packages = {n: e for section in ("apk", "apex", "nested") for n, e in reading[section].items()}
+    found = {n: sorted({e["cert"], *e.get("certs", {}).values()} & set(certificates)) for n, e in packages.items() if e["cert"]}
+    exempt = lambda n: n.split("!")[0].rsplit("/", 1)[-1].replace(".capex", ".apex") == CTS_SHIM
+    bad = {n: d for n, d in sorted(found.items()) if d and not exempt(n)}
+    unread = sorted(n for n, e in packages.items() if not e["cert"])
+    if not reading["apk"] or not reading["apex"]:
+        raise SystemExit("The reading has no APK or no APEX; it is not one of a whole image")
+    return {"ok": not bad and not unread, "signers": {"targetFilesSha256": archive, "packages": len(packages), "publicAosp": list(bad), "unread": unread},
+            "exempt": sorted(n for n, d in found.items() if d and exempt(n)), "certificates": {d: certificates[d] for d in sorted({d for ds in bad.values() for d in ds})}}
+
+
 def compare(reading_a, roles_a, reading_b, roles_b, same_certificates):
     def signers(reading, roles):
         """{module: (role, digest)}; the build ID and the product name in a path are left out."""
@@ -152,6 +171,8 @@ def main(argv):
     load = lambda path: json.loads(Path(path).read_text())
     if argv[:1] == ["check"] and len(argv) == 4:
         result = check(load(argv[1]), load(argv[2]), argv[3])
+    elif argv[:1] == ["public"] and len(argv) == 3:
+        result = public(load(argv[1]), load(Path(__file__).parent / "aosp-public-certificates.json")["certificates"], argv[2])
     elif argv[:1] == ["compare"] and len(argv) in (7, 8) and argv[7:] in ([], ["--same-certificates"]):
         result = compare(load(argv[1]), Roles(load(argv[2]), argv[3]), load(argv[4]), Roles(load(argv[5]), argv[6]), len(argv) == 8)
     else:

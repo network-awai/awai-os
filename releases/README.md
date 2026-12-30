@@ -31,7 +31,9 @@ node release-record.mts check                                          # what CI
 ```
 
 These commands never create a tag or a release. `state` is `draft`, `published` or `withdrawn`. A draft
-may wait for results; a published record must keep passing, or be withdrawn.
+may wait for results; a published record must keep passing, or be withdrawn. When a criterion of a draft was measured as passed and a
+later measurement says otherwise, the draft stays as it was written; `check` accepts it, and it cannot be published. `awai-meiji-1796450147`
+is such a draft: its image has parts with the public AOSP test key (AWAI-4890).
 
 ## Publishing
 

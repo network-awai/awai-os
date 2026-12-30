@@ -482,10 +482,17 @@ node flow.mts admit --in flow-snapshot-awai.json --issue AWAI-1234 [--feeds-drum
 
 ## Shipping OS profile (AWAI-4349)
 
-`ship-os.mts` decides which build is fit to ship. `ship-common.json` lists the criteria every Awai OS target must satisfy (AWAI-4808). A target profile such as `ship-os-7735hs.json` names that file and adds only what differs on its hardware: `restated` wording or probes, and criteria of its own. One of those can replace a common criterion with a stricter one (`specializes`); 7735HS does this for the boot under its GBL and TPM policy. A target cannot drop a common criterion or make it optional. The profile holds one measurement per criterion for every candidate build: pass, fail or unknown, each with its source. A candidate ships only when every required criterion is measured pass, and unknown never counts as pass. The profile also records platform constraints every candidate has to live with. One example is the firmware boot order the TPM policy was sealed under.
+`ship-os.mts` decides which build is fit to ship. `ship-common.json` lists the criteria every Awai OS target must satisfy (AWAI-4808). A target profile such as `ship-os-7735hs.json` names that file and adds only what differs on its hardware: `restated` wording or probes, and criteria of its own. One of those can replace a common criterion with a stricter one (`specializes`); 7735HS does this for the boot under its GBL and TPM policy. A target cannot drop a common criterion or make it optional. The profile holds one measurement per criterion for every candidate build: pass, fail or unknown, each with its source. A candidate ships only when every required criterion is measured pass, and unknown never counts as pass. A measurement is not rewritten: a new one of the same build goes into the candidate's `later` list with its own date, and the last one counts. The profile also records platform constraints every candidate has to live with. One example is the firmware boot order the TPM policy was sealed under.
 
 ```bash
 node ship-os.mts assess --in ship-os-7735hs.json   # add --json for machine-readable output
+```
+
+`user-release-keys` also reads the signers (AWAI-4890). No APK, APEX or APK inside an APEX may have a certificate that AOSP publishes with its private key, except the CTS shim APEX. A pass needs the `signers` of such a reading in its measurement; without them it counts as unknown, whatever the build tags say:
+
+```bash
+node build-ops.mts validate --action read-image-signers …   # on gad; then execute. READING.json has public certificates only
+python3 -I ../../../release-signing/product/signer_check.py public READING.json TARGET_FILES_SHA256   # its `signers` go into the measurement
 ```
 
 `release-record.mts` applies this to a release with several targets: it is publishable only when every required criterion of every target passes. See [`releases/README.md`](../../../../releases/README.md).

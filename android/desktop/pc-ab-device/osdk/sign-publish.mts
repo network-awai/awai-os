@@ -37,7 +37,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { guardBinding, guardEnv } from "./run-guard.mts";
 import { SCRIPT_SPECS, SECRET_MARKERS, fixedFlags, flagsFromHelp, parseArgs, programArgv, refValue, specById, type ParsedArgs, type ScriptSpec } from "./script-actions.mts";
-import { loadShipProfile, rank } from "./ship-os.mts";
+import { loadShipProfile, offerable, rank } from "./ship-os.mts";
 
 export const SIGN_PUBLISH_POLICY = {
   scope: "codex:osdk-sign-publish",
@@ -1343,7 +1343,7 @@ function customerKeysBetween(sys: Sys, repo: string, since: string, head: string
 }
 /**
  * Fail-closed validator for the customer OTA index: verifies JSON/JS parity and guarantees every offered build is
- * 8/8 ship in ship-os-7735hs.json, not UNSHIPPABLE, not rehearsal, and signed by release-2026-12.
+ * 8/8 ship in ship-os-7735hs.json (offerable), not UNSHIPPABLE, not rehearsal, and signed by release-2026-12.
  */
 export function validateCustomerIndex(repo: string): { reasons: string[]; keys: string[]; offeredBuilds: string[]; sha256s: string[] } {
   const reasons: string[] = [];
@@ -1404,7 +1404,7 @@ export function validateCustomerIndex(repo: string): { reasons: string[]; keys: 
       reasons.push(...unshippableReasons(build));
       if (isRehearsalBuild(build)) reasons.push(`rehearsal-build-never-published:${build}`);
       const assessment = shipByBuild.get(build);
-      if (!assessment || assessment.verdict !== "ship" || assessment.passed !== assessment.required) {
+      if (!offerable(assessment)) {
         reasons.push(`customer-build-not-ship:${build}:${assessment?.verdict ?? "missing"}`);
       }
       const files = Array.isArray(offer.files) ? offer.files : [];

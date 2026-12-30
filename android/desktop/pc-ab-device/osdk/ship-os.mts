@@ -12,6 +12,10 @@
 // `specializes` to take the place of a common criterion with a stricter one. A target cannot drop a common criterion
 // or make it optional, so a new target starts with every common criterion unknown. Read a profile with
 // loadShipProfile; validate refuses one that was not resolved, so its common criteria cannot be skipped by mistake.
+//
+// A measurement is a record and is not rewritten. A new one of the same build goes to the candidate's `later` list with its
+// own date, and the last one counts (measured). A criterion with `evidence: "signers"` passes only when the measurement
+// says which certificates were found on the APKs and APEXes of the archive (AWAI-4890); without that it is unknown.
 import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -21,9 +25,17 @@ export interface Criterion {
   id: string; label: string; required: boolean; probe: string; basis: string;
   /** Resolved profiles only: the common criterion this one comes from; absent for a criterion of the target alone. */
   common?: string;
+  /** What a pass must carry besides its source: "signers" is the output of `signer_check.py public`. */
+  evidence?: "signers";
 }
-export interface Measurement { value: Value; at: string; source: string }
-export interface Candidate { build: string; label: string; measurements: Record<string, Measurement> }
+/** `signer_check.py public` on one target-files archive: how many packages were read, and those with a public AOSP certificate. */
+export interface SignerEvidence { targetFilesSha256: string; packages: number; publicAosp: string[]; unread: string[] }
+export interface Measurement { value: Value; at: string; source: string; signers?: SignerEvidence }
+export interface Candidate {
+  build: string; label: string; measurements: Record<string, Measurement>;
+  /** Measurements made again later, oldest first. */
+  later?: (Measurement & { criterion: string })[];
+}
 export interface Constraint { id: string; statement: string; evidence: string }
 export interface ShipProfile {
   profileId: string; issueKey: string; device: string; criteria: Criterion[]; candidates: Candidate[];
@@ -68,7 +80,7 @@ export function resolveProfile(t: TargetProfile, common: ShipCommon): ShipProfil
     criteria: [
       ...common.criteria.map(c => {
         const s = special.get(c.id);
-        return s ? { ...plain(s), common: c.id } : { ...c, ...restated[c.id], common: c.id };
+        return s ? { ...plain(s), common: c.id, ...(c.evidence ? { evidence: c.evidence } : {}) } : { ...c, ...restated[c.id], common: c.id };
       }),
       ...criteria.filter(c => c.specializes === undefined).map(plain),
     ],
@@ -95,21 +107,53 @@ export function validate(p: ShipProfile): void {
     ids.add(c.id);
   }
   for (const k of p.candidates) {
-    for (const id of Object.keys(k.measurements)) if (!ids.has(id)) throw new Error(`${k.build}: unknown criterion ${id}`);
-    for (const [id, m] of Object.entries(k.measurements)) {
+    const last = new Map(Object.entries(k.measurements).map(([id, m]) => [id, m.at]));
+    for (const l of k.later ?? []) {
+      if (!(Date.parse(l.at) > Date.parse(last.get(l.criterion) ?? "1970-01-01T00:00:00Z"))) throw new Error(`${k.build}/${l.criterion}: a later measurement needs a later date`);
+      last.set(l.criterion, l.at);
+    }
+    const all: [string, Measurement][] = [...Object.entries(k.measurements), ...(k.later ?? []).map((l): [string, Measurement] => [l.criterion, l])];
+    for (const [id, m] of all) {
+      if (!ids.has(id)) throw new Error(`${k.build}: unknown criterion ${id}`);
       if (!["pass", "fail", "unknown"].includes(m.value)) throw new Error(`${k.build}/${id}: bad value ${m.value}`);
       if (m.value !== "unknown" && !m.source) throw new Error(`${k.build}/${id}: a measured value needs its source`);
+      const s = m.signers;
+      if (!s) continue;
+      if (!/^[0-9a-f]{64}$/.test(s.targetFilesSha256) || !Number.isSafeInteger(s.packages) || s.packages <= 0 || !Array.isArray(s.publicAosp) || !Array.isArray(s.unread)) {
+        throw new Error(`${k.build}/${id}: incomplete signer evidence`);
+      }
+      if (m.value === "pass" && s.publicAosp.length + s.unread.length > 0) throw new Error(`${k.build}/${id}: a pass with ${s.publicAosp.length} public and ${s.unread.length} unread signers`);
     }
   }
 }
 
+/** The measurement that counts: the last one made. A pass without the evidence its criterion asks for is unknown. */
+export function measured(p: ShipProfile, k: Candidate, id: string): Measurement | undefined {
+  const m = (k.later ?? []).findLast(l => l.criterion === id) ?? k.measurements[id];
+  const needs = p.criteria.find(c => c.id === id)?.evidence;
+  return needs && m?.value === "pass" && !m[needs] ? { ...m, value: "unknown" } : m;
+}
+
 export function assess(p: ShipProfile, k: Candidate): Assessment {
   const req = p.criteria.filter(c => c.required);
-  const value = (id: string): Value => k.measurements[id]?.value ?? "unknown";
+  const value = (id: string): Value => measured(p, k, id)?.value ?? "unknown";
   const failed = req.filter(c => value(c.id) === "fail").map(c => c.id);
   const unknown = req.filter(c => value(c.id) === "unknown").map(c => c.id);
   const verdict: Verdict = failed.length ? "not-ship" : unknown.length ? "unknown" : "ship";
   return { build: k.build, verdict, passed: req.length - failed.length - unknown.length, required: req.length, failed, unknown };
+}
+
+/**
+ * The builds the customer index offered when user-release-keys began to read the signers of the packages (AWAI-4890).
+ * They keep their place, or no change of that feed could be deployed, not even one that offers the next build. Every
+ * other criterion holds for them too, and no build is added to this list.
+ */
+const OFFERED_BEFORE_SIGNER_CHECK = ["1796450145", "1796450146", "1796450147"];
+/** Whether the customer index may offer a build. */
+export function offerable(a: Assessment | undefined): boolean {
+  if (!a) return false;
+  const open = [...a.failed, ...a.unknown];
+  return a.verdict === "ship" && a.passed === a.required || OFFERED_BEFORE_SIGNER_CHECK.includes(a.build) && open.length === 1 && open[0] === "user-release-keys";
 }
 
 // The candidate closest to shipping: fewest failed, then fewest unknown required criteria.

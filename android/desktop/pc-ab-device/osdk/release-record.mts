@@ -21,7 +21,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { repoBuildSource, repoHistory, sourceReasons, type BuildSource, type SourceHistory } from "./build-source.mts";
 import { loadProducts, type Products } from "./products.mts";
-import { assess, loadShipProfile, type ShipProfile, type Value } from "./ship-os.mts";
+import { assess, loadShipProfile, measured, type ShipProfile, type Value } from "./ship-os.mts";
 
 export const REQUIRED_ROLES = ["ota-full", "ota-manifest", "ota-manifest-signature"] as const;
 const ROLES = [...REQUIRED_ROLES, "ota-incremental", "disk-image", "installer-image"] as const;
@@ -65,7 +65,7 @@ export const repoContext = (): ReleaseContext => contextFrom((path) => readFileS
 /** The measured result of every criterion of one target's build; a build or criterion nobody measured is unknown. */
 export function criteriaResults(profile: ShipProfile, build: string): Record<string, Value> {
   const candidate = profile.candidates.find((c) => c.build === build);
-  return Object.fromEntries(profile.criteria.map((c) => [c.id, candidate?.measurements[c.id]?.value ?? "unknown"]));
+  return Object.fromEntries(profile.criteria.map((c) => [c.id, (candidate && measured(profile, candidate, c.id)?.value) ?? "unknown"]));
 }
 
 function malformedReasons(r: ReleaseRecord, ctx: ReleaseContext): string[] {
@@ -127,13 +127,23 @@ export function requirePublishable(r: ReleaseRecord, ctx: ReleaseContext = repoC
   return v;
 }
 
+/** A draft that repeats a pass which was measured then and does not count any more. The draft stays as it is and cannot be published. */
+function superseded(r: ReleaseRecord, ctx: ReleaseContext): Set<string> {
+  return new Set(r.targets.flatMap((t) => {
+    const profile = ctx.products.targets.some((p) => p.id === t.id) ? ctx.profile(t.id) : undefined;
+    const first = profile?.candidates.find((c) => c.build === t.build)?.measurements ?? {};
+    return Object.keys(first).filter((id) => first[id].value === "pass").map((id) => `${t.id}: records ${id} as pass,`);
+  }));
+}
+
 /** What the per-PR check refuses: a malformed record, a pass its ship profile does not have, a published one that does not pass. */
 export function checkRecords(records: { file: string; record: ReleaseRecord }[], ctx: ReleaseContext): string[] {
   const problems: string[] = [];
   for (const { file, record } of records) {
     const v = assessRelease(record, ctx);
     if (file !== `${record.tag}.json`) problems.push(`${file}: the file must be named ${record.tag}.json`);
-    const bad = record.state === "published" ? v.reasons : [...v.malformed, ...v.reasons.filter((x) => x.includes(" as pass, the ship profile has") || x.includes(": records the awai-os commit "))];
+    const old = record.state === "published" || v.malformed.length > 0 ? new Set<string>() : superseded(record, ctx);
+    const bad = record.state === "published" ? v.reasons : [...v.malformed, ...v.reasons.filter((x) => (x.includes(" as pass, the ship profile has") && !old.has(x.split(" the ship profile has")[0])) || x.includes(": records the awai-os commit "))];
     problems.push(...bad.map((x) => `${file}: ${x}`));
   }
   return problems;

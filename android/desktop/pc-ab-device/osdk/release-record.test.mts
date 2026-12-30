@@ -20,8 +20,12 @@ const history: SourceHistory = {
 };
 const built = (target: string, build: string, awaiOs: string | null, why?: string): BuildSource =>
   ({ schema: "awai.build-source.v1", target, build, awaiOs, why, inputsSha256: awaiOs ? sourceInputs(target, awaiOs, history) : undefined });
-/** The repository's context with images that show their commit; the recorded 1796450147 does not. */
-const base: ReleaseContext = { ...repoContext(), history, source: (t, b) => built(t, b, C1) };
+/** The repository's context with images that show their commit and with 1796450147 as if no package in it had a public key. */
+const repo = repoContext();
+const clean = structuredClone(repo.profile("7735hs")), k147 = clean.candidates.find((c) => c.build === "1796450147")!;
+delete k147.later;
+k147.measurements["user-release-keys"].signers = { targetFilesSha256: "a".repeat(64), packages: 200, publicAosp: [], unread: [] };
+const base: ReleaseContext = { ...repo, history, source: (t, b) => built(t, b, C1), profile: (id) => (id === "7735hs" ? clean : repo.profile(id)) };
 const real: ReleaseRecord = { ...recorded, targets: recorded.targets.map((t) => ({ ...t, awaiOs: C1 })) };
 const ARM_BUILD = "1796450160";
 
@@ -30,7 +34,7 @@ function withArm(values: (id: string) => Value | undefined): { ctx: ReleaseConte
   const pc = base.profile("7735hs");
   const measurements = Object.fromEntries(pc.criteria.flatMap((c) => {
     const value = values(c.id);
-    return value ? [[c.id, { value, at: "2026-12-29T00:00:00Z", source: "test" }]] : [];
+    return value ? [[c.id, { value, at: "2026-12-29T00:00:00Z", source: "test", ...(c.evidence ? { signers: k147.measurements[c.id].signers } : {}) }]] : [];
   }));
   const arm: ShipProfile = { ...pc, profileId: "arm64-test", candidates: [{ build: ARM_BUILD, label: "test", measurements }] };
   const target = { ...base.products.targets[0], id: "arm64-test", arch: "arm64", abi: "arm64-v8a", pcHardware: false };
@@ -78,6 +82,20 @@ test("a record cannot claim a result its ship profile does not have", () => {
   assert.match(checkRecords([{ file: `${record.tag}.json`, record }], ctx).join(), /records avb-ab as pass/);
 });
 
+test("the record of 1796450147 stays as it was written and cannot be published: its image has public test keys", () => {
+  const ctx = { ...repo, history, source: base.source }, file = `${real.tag}.json`;
+  assert.equal(recorded.targets[0].criteria["user-release-keys"], "pass");
+  assert.ok(assessRelease(real, ctx).reasons.includes("7735hs: user-release-keys failed"));
+  assert.throws(() => requirePublishable(real, ctx), /not publishable/);
+  assert.deepEqual(checkRecords([{ file, record: real }], ctx), []);
+  assert.match(checkRecords([{ file, record: { ...real, state: "published" } }], ctx).join(), /user-release-keys failed/);
+  // A pass that was never measured is still refused in a draft.
+  const other = structuredClone(real);
+  other.targets[0].build = "1796450149";
+  other.tag = releaseTag(other.codename, ["1796450149"]);
+  assert.match(checkRecords([{ file: `${other.tag}.json`, record: other }], ctx).join(), /records data-full-disk as pass, the ship profile has unknown/);
+});
+
 test("missing artifacts, digests, targets and wrong tags are refused", () => {
   const broken = (change: (r: ReleaseRecord) => void): string => {
     const r = structuredClone(real);
@@ -117,11 +135,11 @@ test("dry-run publishes nothing and fails on a build that does not pass", () => 
     out.length = 0;
     return main(["dry-run", "--in", file], (s) => out.push(s));
   };
-  // Its source commit is not shown, so this record is a dry run only.
+  // Its source commit is not shown and its image has public test keys, so this record is a dry run only.
   assert.equal(run(recorded), 1);
   const plan = JSON.parse(out[0]);
   assert.deepEqual([plan.dryRun, plan.tagCreated, plan.wouldPublish], [true, false, null]);
-  assert.deepEqual(plan.reasons.map((r: string) => r.split(":")[1]), [" the awai-os commit of build 1796450147 is not shown"]);
+  assert.deepEqual(plan.reasons.map((r: string) => r.split(":")[1]), [" user-release-keys failed", " records user-release-keys as pass, the ship profile has fail", " the awai-os commit of build 1796450147 is not shown"]);
   const next = structuredClone(recorded);
   next.targets[0].build = "1796450144";
   next.tag = "awai-meiji-1796450144";

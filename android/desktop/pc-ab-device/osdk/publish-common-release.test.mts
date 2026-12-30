@@ -8,7 +8,7 @@ import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { buildSourcePath, gitHistory, sourceInputs } from "./build-source.mts";
 import { EXECUTOR_FILES, commonReleaseAgreement } from "./publish-common-release.mts";
-import { criteriaResults, repoContext, type ReleaseRecord } from "./release-record.mts";
+import { repoContext, type ReleaseRecord } from "./release-record.mts";
 import { Audit, PILOT, REPO_ROOT, execute, realSys, validate, type Sys } from "./sign-publish.mts";
 
 const OSDK = "android/desktop/pc-ab-device/osdk", BUILD = "1796450147", TAG = `awai-meiji-${BUILD}`, SECOND = "second-target";
@@ -31,12 +31,18 @@ function setup() {
 
   // Two targets, so that the gate is proved for a release that covers more than the 7735HS.
   edit("android/desktop/products.json", (p) => p.targets.push({ ...p.targets[0], id: SECOND, arch: "arm64", abi: "arm64-v8a", pcHardware: false, product: "second", shipProfile: "ship-os-second.json" }));
-  put(`${OSDK}/ship-os-second.json`, readFileSync(join(REPO_ROOT, OSDK, "ship-os-7735hs.json"), "utf8"));
+  // 1796450147 as if no package in it had a public AOSP key (AWAI-4890); the real one cannot be published.
+  edit(`${OSDK}/ship-os-7735hs.json`, (p) => {
+    const k = p.candidates.find((c: { build: string }) => c.build === BUILD);
+    delete k.later;
+    k.measurements["user-release-keys"].signers = { targetFilesSha256: "a".repeat(64), packages: 200, publicAosp: [], unread: [] };
+  });
+  put(`${OSDK}/ship-os-second.json`, readFileSync(join(repo, OSDK, "ship-os-7735hs.json"), "utf8"));
   edit(`${OSDK}/ship-os-second.json`, (p) => { p.targetId = SECOND; });
   const target = (id: string) => {
     const zip = Buffer.from(`ota of ${id}`), manifest = JSON.stringify({ files: { [`${sha(zip)}.zip`]: {} } });
     const add = (role: string, name: string, data: Buffer | string) => { writeFileSync(join(dir, `${id}-${name}`), data); return { role, name: `${id}-${name}`, bytes: Buffer.byteLength(data), sha256: sha(data) }; };
-    return { id, build: BUILD, artifacts: [add("ota-full", `${sha(zip)}.zip`, zip), add("ota-manifest", "ota-manifest.json", manifest), add("ota-manifest-signature", "ota-manifest.json.sig", `sig ${id}`)], criteria: criteriaResults(profile, BUILD) };
+    return { id, build: BUILD, artifacts: [add("ota-full", `${sha(zip)}.zip`, zip), add("ota-manifest", "ota-manifest.json", manifest), add("ota-manifest-signature", "ota-manifest.json.sig", `sig ${id}`)], criteria: Object.fromEntries(profile.criteria.map((c) => [c.id, "pass" as const])) };
   };
   const record = { schema: "awai.os.release-record.v1", tag: TAG, codename: "Meiji", issueKey: "AWAI-4808", state: "draft", note: "test", targets: [target("7735hs"), target(SECOND)] } as ReleaseRecord;
   const recordPath = `releases/${TAG}.json`;

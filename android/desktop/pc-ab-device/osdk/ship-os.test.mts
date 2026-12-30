@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { AWAI_4808_DECISION, computeInputsDigest, computeTotals } from "./common-release-decision.mts";
-import { assess, loadShipProfile, rank, resolveProfile, validate, type ShipCommon, type ShipProfile, type TargetProfile, type Value } from "./ship-os.mts";
+import { assess, loadShipProfile, measured, offerable, rank, resolveProfile, validate, type ShipCommon, type ShipProfile, type TargetProfile, type Value } from "./ship-os.mts";
 
 const PROFILE_7735HS = fileURLToPath(new URL("./ship-os-7735hs.json", import.meta.url));
 const readJson = (name: string) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
@@ -55,46 +55,71 @@ test("a measured value needs its source, and criteria must exist", () => {
   assert.throws(() => validate(q), /unknown criterion zz/);
 });
 
-test("the 7735HS profile: RC 147, RC 146 and RC 145 reach 8/8 ship (pilot only for 147), RC 143 is 7/8, RC 144 is not-ship", () => {
+test("a later measurement counts and the first one stays; its date must be later", () => {
+  const p = profile({ k: { a: "pass", b: "pass", c: "pass" } }), k = p.candidates[0];
+  k.later = [{ criterion: "a", value: "fail", at: "2026-12-31T00:00:00Z", source: "s" }];
+  validate(p);
+  assert.deepEqual(assess(p, k).failed, ["a"]);
+  assert.equal(k.measurements.a.value, "pass");
+  k.later.push({ ...k.later[0], value: "pass" });
+  assert.throws(() => validate(p), /needs a later date/);
+  k.later = [{ criterion: "zz", value: "fail", at: "2026-12-31T00:00:00Z", source: "s" }];
+  assert.throws(() => validate(p), /unknown criterion zz/);
+});
+
+test("a criterion that asks for signers passes only with a complete reading without a public or unread one", () => {
+  const p = profile({ k: { a: "pass", b: "pass", c: "pass" } }), k = p.candidates[0], m = k.measurements.a;
+  p.criteria[0].evidence = "signers";
+  assert.deepEqual(assess(p, k).unknown, ["a"]);
+  m.signers = { targetFilesSha256: "a".repeat(64), packages: 200, publicAosp: [], unread: [] };
+  assert.equal(rank(p)[0].verdict, "ship");
+  m.signers.publicAosp = ["SYSTEM/app/X/X.apk"];
+  assert.throws(() => validate(p), /a pass with 1 public/);
+  m.value = "fail";
+  assert.deepEqual(rank(p)[0].failed, ["a"]);
+  m.signers = { ...m.signers, packages: 0 };
+  assert.throws(() => validate(p), /incomplete signer evidence/);
+  const common: ShipCommon = { schema: "awai.ship-common.v1", issueKey: "X-1", note: "", criteria: [p.criteria[0]] };
+  const own = { id: "a2", label: "", required: true, probe: "", basis: "", specializes: "a" };
+  assert.equal(resolveProfile({ ...p, targetId: "t", commonCriteria: "c.json", restated: {}, criteria: [own] }, common).criteria[0].evidence, "signers");
+});
+
+test("the customer index may keep the builds it offered before the signers were read, only for that criterion", () => {
+  const p = loadShipProfile(PROFILE_7735HS);
+  assert.deepEqual(rank(p).filter(offerable).map(a => a.build).sort(), ["1796450145", "1796450146", "1796450147"]);
+  p.candidates.find(k => k.build === "1796450147")!.measurements["avb-ab"].value = "fail";
+  assert.deepEqual(rank(p).filter(offerable).map(a => a.build).sort(), ["1796450145", "1796450146"]);
+  assert.equal(offerable(undefined), false);
+});
+
+test("the 7735HS profile: no build ships since the signers are read; RC 147 and RC 149 have public test keys (AWAI-4890)", () => {
   const p = loadShipProfile(PROFILE_7735HS);
   const r = rank(p);
-  assert.deepEqual(r.filter(a => a.verdict === "ship").map(a => a.build), ["1796450147", "1796450146", "1796450145"]);
-  assert.equal(r[0].build, "1796450147");
-  assert.equal(r[0].passed, 8);
-  assert.deepEqual(r[0].failed, []);
-  assert.deepEqual(r[0].unknown, []);
-  const c146 = r.find(a => a.build === "1796450146")!;
-  assert.equal(c146.verdict, "ship");
-  assert.equal(c146.passed, 8);
-  assert.deepEqual(c146.failed, []);
-  assert.deepEqual(c146.unknown, []);
-  const c145 = r.find(a => a.build === "1796450145")!;
-  assert.equal(c145.verdict, "ship");
-  assert.equal(c145.passed, 8);
-  assert.deepEqual(c145.failed, []);
-  assert.deepEqual(c145.unknown, []);
+  assert.deepEqual(r.filter(a => a.verdict === "ship"), []);
+  for (const [build, count] of [["1796450147", 22], ["1796450149", 23]] as const) {
+    const k = p.candidates.find(x => x.build === build)!, m = measured(p, k, "user-release-keys")!;
+    assert.equal(k.measurements["user-release-keys"].value, "pass", "the first record stays");
+    assert.deepEqual([m.value, m.signers!.publicAosp.length], ["fail", count]);
+    assert.ok(m.source.includes(m.signers!.targetFilesSha256.slice(0, 8)));
+  }
+  const of = (build: string) => { const { passed, failed, unknown } = r.find(a => a.build === build)!; return { passed, failed, unknown }; };
+  assert.deepEqual(of("1796450147"), { passed: 7, failed: ["user-release-keys"], unknown: [] });
+  for (const build of ["1796450145", "1796450146"]) assert.deepEqual(of(build), { passed: 7, failed: [], unknown: ["user-release-keys"] });
   const c143 = r.find(a => a.build === "1796450143")!;
   assert.deepEqual(c143.failed, []);
-  assert.deepEqual(c143.unknown, ["ota-from-installed"]);
-  assert.equal(c143.passed, 7);
+  assert.deepEqual(c143.unknown, ["user-release-keys", "ota-from-installed"]);
+  assert.equal(c143.passed, 6);
   const c132 = r.find(a => a.build === "1796450132")!;
   assert.deepEqual(c132.failed, ["data-full-disk"]);
-  assert.deepEqual(c132.unknown, ["ota-from-installed"]);
+  assert.deepEqual(c132.unknown, ["user-release-keys", "ota-from-installed"]);
   const c144 = r.find(a => a.build === "1796450144")!;
   assert.equal(c144.verdict, "not-ship");
-  assert.equal(c144.passed, 7);
+  assert.equal(c144.passed, 6);
   assert.deepEqual(c144.failed, ["ota-from-installed"]);
-  assert.deepEqual(c144.unknown, []);
-  const c148 = r.find(a => a.build === "1796450148")!;
-  assert.equal(c148.verdict, "unknown");
-  assert.equal(c148.passed, 4);
-  assert.deepEqual(c148.failed, []);
-  assert.deepEqual(c148.unknown, ["product-signed-ota", "boots-on-fleet-unit", "ota-from-installed", "data-full-disk"]);
-  const c149 = r.find(a => a.build === "1796450149")!;
-  assert.equal(c149.verdict, "unknown");
-  assert.equal(c149.passed, 4);
-  assert.deepEqual(c149.failed, []);
-  assert.deepEqual(c149.unknown, ["product-signed-ota", "boots-on-fleet-unit", "ota-from-installed", "data-full-disk"]);
+  assert.deepEqual(c144.unknown, ["user-release-keys"]);
+  const open = ["product-signed-ota", "boots-on-fleet-unit", "ota-from-installed", "data-full-disk"];
+  assert.deepEqual(of("1796450148"), { passed: 3, failed: [], unknown: ["user-release-keys", ...open] });
+  assert.deepEqual(of("1796450149"), { passed: 3, failed: ["user-release-keys"], unknown: open });
 });
 
 test("the split keeps the 7735HS bar: same criteria, and the same assessment for every recorded build", () => {

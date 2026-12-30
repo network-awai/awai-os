@@ -392,6 +392,36 @@ class SignerCheck(unittest.TestCase):
             self.assertEqual(len(found), 1, found)
             self.assertIn(text, found[0])
 
+    def test_a_public_aosp_certificate_is_found_everywhere_but_in_the_cts_shim(self):
+        public = json.loads((HERE / "aosp-public-certificates.json").read_text())["certificates"]
+        test, archive = signer_check.AOSP_TEST_KEY, "a" * 64
+        self.assertIn("build/make/target/product/security/testkey.x509.pem", public[test])
+        ours = {r["sha256"] for r in self.table["os"].values() if r["kind"] == "certificate"} | {d for t in self.table["targets"].values() for d in t["presigned"].values()}
+        self.assertEqual(ours & set(public), set(), "no key of Awai is a public one")
+        clean = self.reading()
+        clean["apex"]["SYSTEM/apex/com.android.apex.cts.shim.apex"] = {"cert": test}
+        clean["nested"]["com.android.apex.cts.shim.apex!priv-app/CtsShimPriv/CtsShimPriv.apk"] = {"cert": test}
+        result = signer_check.public(clean, public, archive)
+        self.assertEqual((result["ok"], result["signers"]), (True, {"targetFilesSha256": archive, "packages": 6, "publicAosp": [], "unread": []}))
+        self.assertEqual(len(result["exempt"]), 2)
+        for section, name, entry in (
+            ("apk", "SYSTEM/app/X/X.apk", {"cert": test}),
+            ("apk", "SYSTEM/app/com.android.apex.cts.shim.apex.apk", {"cert": test}),
+            ("apk", "SYSTEM/app/X/X.apk", {"cert": "0" * 64, "certs": {"v3": "0" * 64, "v2": test}}),
+            ("apex", "VENDOR/apex/com.android.x.capex", {"cert": test}),
+            ("nested", "com.android.x.apex!app/Y/Y.apk", {"cert": test}),
+        ):
+            reading = self.reading()
+            reading[section][name] = entry
+            result = signer_check.public(reading, public, archive)
+            self.assertEqual((result["ok"], result["signers"]["publicAosp"]), (False, [name]))
+        reading = self.reading()
+        reading["apk"]["SYSTEM/app/X/X.apk"]["cert"] = None
+        self.assertEqual(signer_check.public(reading, public, archive)["signers"]["unread"], ["SYSTEM/app/X/X.apk"])
+        self.assertFalse(signer_check.public(reading, public, archive)["ok"])
+        with self.assertRaises(SystemExit):
+            signer_check.public({**self.reading(), "apex": {}}, public, archive)
+
     def test_two_images(self):
         roles, a, b = signer_check.Roles(self.table, "7735hs"), self.reading(), self.reading()
         b["apk"]["SYSTEM/app/New/New.apk"] = b["apk"]["SYSTEM/app/X/X.apk"]
