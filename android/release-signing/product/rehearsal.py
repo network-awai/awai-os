@@ -4,7 +4,7 @@
   rehearsal.py DIR [--signers READING.json --target T]
 
 DIR is new and private. It gets DIR/op, which stands in for the 1Password CLI and knows only the calls that vault.py makes; a
-vault with one throw-away key for each OS role, in the two forms the real items have (a PKCS#12 keystore with a password item,
+vault with one throw-away key for each OS and publisher role, in the two forms the real items have (a PKCS#12 keystore with a password item,
 or one PEM document); and DIR/roles.json, the role table with the public parts of these keys. The keys of the target are not
 made here: create_target_keys.py --rehearsal DIR does that, as in the real run. Every subject, title and file name says
 REHEARSAL. These private keys are files, which is why they must never sign anything that leaves the rehearsal. Delete DIR at
@@ -112,8 +112,9 @@ def main(argv):
         (vault / item["id"]).write_bytes(data)
         items.append(item)
 
+    made = {**table["os"], **table.get("publishers", {})}
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        for (name, role), (key, certificate, public) in zip(table["os"].items(), pool.map(lambda r: throwaway(*r), table["os"].items())):
+        for (name, role), (key, certificate, public) in zip(made.items(), pool.map(lambda r: throwaway(*r), made.items())):
             role.update(sha256=sha(public), public=base64.b64encode(public).decode(), title=f"Awai OS {name} {MARK}", passwordTitle=None)
             if certificate and name != "agent-access":
                 password = secrets.token_urlsafe(24).encode()
@@ -132,7 +133,7 @@ def main(argv):
                 presigned[name.rsplit("/", 1)[1]] = entry["cert"]
     (vault / "index.json").write_text(json.dumps({"calls": {}, "items": items}))
     (args.dir / "roles.json").write_text(json.dumps({**table, "source": f"{MARK}: throw-away keys"}, indent=1, ensure_ascii=False) + "\n")
-    print(json.dumps({"roles": len(table["os"]), "items": len(items)}))
+    print(json.dumps({"roles": len(made), "items": len(items)}))
 
 
 if __name__ == "__main__":

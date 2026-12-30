@@ -24,8 +24,11 @@ Signs a whole target-files archive for the 7735HS PC (`7735hs`) or the arm64 VM 
    signatures is used up. The keys are in no file, argument or environment variable.
 
 The session signs what gad asks for, so gad has to be trusted while it is open. The log shows afterwards what was signed.
-The Secure Boot key does not answer gad: a loader is signed on the Mac, with its SHA-256 stated, and only when it contains
+The keys of the app publishers (scope `apps`) do not answer gad: an APK is signed on the Mac, and its package name chooses the key.
+The Secure Boot key does not answer gad either: a loader is signed on the Mac, with its SHA-256 stated, and only when it contains
 the AVB key of the same target.
+
+Why it runs this way, with the options and scores: [`product-signing-decision.mts`](../../desktop/pc-ab-device/osdk/product-signing-decision.mts).
 
 ## The steps
 
@@ -38,6 +41,7 @@ Each is an Action; validate, then execute.
 | Open the session | Mac, owner | `sign-publish script --spec product-signing.serve` |
 | Sign the archive | gad | `build-ops sign-target-files` |
 | Make the OTA | gad | `build-ops generate-signed-ota` |
+| Sign an app with its publisher's key, before the build | Mac | `sign-publish script --spec product-signing.apk` |
 | Sign the loader | Mac | `sign-publish script --spec product-signing.efi` |
 | Close the session | Mac | `sign-publish script --spec product-signing.stop` |
 | Read the signers of an image | gad | `build-ops read-image-signers` |

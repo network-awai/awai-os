@@ -3,10 +3,12 @@
 
   signing_agent.py titles --target T [--rehearsal DIR]
       which 1Password item belongs to which role; reads titles, no key
-  signing_agent.py serve --target T --scopes os,ota,avb,db --session NAME --log FILE.jsonl [--minutes 115] [--limit N] [--rehearsal DIR]
+  signing_agent.py serve --target T --scopes os,ota,avb,db,apps --session NAME --log FILE.jsonl [--minutes 115] [--limit N] [--rehearsal DIR]
       reads the keys once, then answers requests from the build host until `stop` or the time limit
   signing_agent.py efi --session NAME OSSLSIGNCODE IN.efi SHA256 OUT.efi
       asks the running agent for the Secure Boot signature of a loader; this request cannot come from the build host
+  signing_agent.py apk --session NAME APKSIGNER IN.apk SHA256 OUT.apk
+      the same for an app that its publisher signs before the build (scope apps); the package name chooses the key
   signing_agent.py stop --session NAME
 
 The build host never sees a key. It sends the role and a SHA-256 or SHA-512 digest and gets an RSA signature back. The agent
@@ -34,7 +36,9 @@ from vault import MARK, Refused, Vault, check_mark, openssl, public_of, public_o
 
 HOST = "gad"
 SESSION = re.compile(r"[a-z0-9-]{4,40}")
-SCOPES = ("os", "ota", "avb", "db")
+SCOPES = ("os", "ota", "avb", "db", "apps")
+LOCAL = ("db", "apps")  # used on this Mac only; the build host gets no signature of these
+MINUTES = 360  # a session can span a full build, about 2.5 hours
 DIGESTS = {"sha256": 32, "sha512": 64}
 LOADER_MARK = b"AWAI_EFI_REFUSED"  # every Awai loader holds it
 
@@ -42,7 +46,7 @@ LOADER_MARK = b"AWAI_EFI_REFUSED"  # every Awai loader holds it
 def load_roles(target, rehearsal):
     import base64
     table = json.loads(((Path(rehearsal) if rehearsal else HERE) / "roles.json").read_text())
-    roles = {**table["os"], **table["targets"][target]["roles"]}
+    roles = {**table["os"], **table.get("publishers", {}), **table["targets"][target]["roles"]}
     for role in roles.values():
         role["public"] = base64.b64decode(role["public"]) if role.get("public") else None
     return table, roles
@@ -68,12 +72,16 @@ def match_titles(roles, vault, where="Private"):
         if not title and role["scope"] == "os":
             keystores, passwords = by_name.get(("Keystore", label(name)), []), by_name.get(("Password", label(name)), [])
             title, password = (keystores[0], passwords[0]) if len(keystores) == len(passwords) == 1 else (None, None)
+        if not title and role["scope"] == "apps":  # no record names these items: one keystore and one password that hold the publisher's name
+            named = [t for t in present if t and "publisher" in label(t) and label(t.split("—")[-1]).startswith(label(role["publisher"]))]
+            passwords = [t for t in named if "password" in label(t)]
+            title, password = (*(t for t in named if t not in passwords), passwords[0]) if len(named) == 2 and len(passwords) == 1 else (None, None)
         if not present.get(title) or (password and not present.get(password)):
             missing.append(name)
         else:
             items[name] = (title, present[password] if password else None)
     used = {title for title, _ in items.values()}
-    return items, missing, sorted(t for t in present if t and t not in used and re.search(r"sign|apex|avb|key", t, re.I))
+    return items, missing, sorted(t for t in present if t and t not in used and re.search(r"sign|apex|avb|key|publisher", t, re.I))
 
 
 class Agent:
@@ -121,7 +129,7 @@ class Agent:
         role, algorithm, digest = request.get("role"), request.get("digest"), str(request.get("value", ""))
         if request.get("op") == "roles":
             return {"target": self.args.target, "rehearsal": bool(self.args.rehearsal), "roles": {n: sha(r["public"]) for n, r in self.roles.items()}}
-        if role not in self.keys or self.roles[role]["scope"] == "db":
+        if role not in self.keys or self.roles[role]["scope"] in LOCAL:
             return {"error": "unknown role"}
         if algorithm not in DIGESTS or not re.fullmatch(r"[0-9a-f]{%d}" % (2 * DIGESTS[algorithm]), digest):
             return {"error": "bad digest"}
@@ -174,7 +182,34 @@ class Agent:
             if not self.done.wait(5):
                 self.write(event="reconnect")
 
-    # ---- this Mac: the loader and `stop`
+    # ---- this Mac: the loader, the publishers' apps and `stop`
+    def sign_apk(self, request):
+        tool, source, expected, output = request["tool"], Path(request["in"]), request["sha256"], Path(request["out"])
+        if sha(source.read_bytes()) != expected:
+            return {"error": "the APK does not match the stated SHA-256"}
+        if output.exists():
+            return {"error": "the output exists"}
+        badging = run([Path(tool).with_name("aapt2"), "dump", "badging", source]).stdout.decode("utf-8", "replace")
+        package = re.search(r"^package: name='([^']+)' versionCode='(\d+)'", badging, re.M)
+        name = next((n for n, r in self.roles.items() if r["scope"] == "apps" and package and package[1] in r["packages"]), None)
+        if not name:
+            return {"error": "this session has no publisher key for the package"}
+        if "application-debuggable" in badging:
+            return {"error": "the APK is debuggable"}
+        if run([tool, "verify", source]).returncode == 0:
+            return {"error": "the APK already carries a signature"}
+        key = openssl("pkcs8", "-topk8", "-nocrypt", "-outform", "DER", data=self.keys[name], what="The key could not be converted.")
+        with tempfile.TemporaryDirectory(dir=output.parent) as directory:
+            certificate, part = Path(directory) / "publisher.pem", Path(directory) / "signed.apk"
+            certificate.write_bytes(openssl("x509", "-inform", "DER", data=self.roles[name]["public"]))
+            self.write(event="sign-apk", role=name, package=package[1], versionCode=int(package[2]), digest="sha256-file", value=expected)
+            signed = with_key([tool, "sign", "--key", "KEY", "--cert", certificate, "--v4-signing-enabled", "false", "--out", part, source], key)
+            verified = run([tool, "verify", "--print-certs", part]) if signed.returncode == 0 else signed
+            if verified.returncode or f"certificate SHA-256 digest: {sha(self.roles[name]['public'])}".encode() not in verified.stdout:
+                return {"error": "the APK could not be signed"}
+            os.link(part, output)
+        return {"ok": True, "out": str(output), "sha256": sha(output.read_bytes()), "package": package[1], "signerSha256": sha(self.roles[name]["public"])}
+
     def sign_efi(self, request):
         tool, source, expected, output = request["tool"], Path(request["in"]), request["sha256"], Path(request["out"])
         if "db" not in self.args.scopes:
@@ -215,7 +250,7 @@ class Agent:
                     peer.settimeout(120)
                     request = json.loads(peer.makefile().readline() or "{}")
                     try:
-                        result = {"ok": True} if request.get("op") == "stop" else self.sign_efi(request)
+                        result = {"ok": True} if request.get("op") == "stop" else self.sign_apk(request) if request.get("op") == "apk" else self.sign_efi(request)
                     except Exception as error:
                         result = {"error": type(error).__name__}
                     peer.sendall(json.dumps(result).encode() + b"\n")
@@ -280,30 +315,31 @@ def ask(session, request):
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    titles, serve, efi, stop = (commands.add_parser(n) for n in ("titles", "serve", "efi", "stop"))
+    titles, serve, efi, apk, stop = (commands.add_parser(n) for n in ("titles", "serve", "efi", "apk", "stop"))
     for sub in (titles, serve):
         sub.add_argument("--target", required=True, choices=("7735hs", "vm-arm64"))
         sub.add_argument("--rehearsal", type=Path)
-    for sub in (serve, efi, stop):
+    for sub in (serve, efi, apk, stop):
         sub.add_argument("--session", required=True)
     serve.add_argument("--scopes", required=True, type=lambda v: v.split(","))
     serve.add_argument("--log", required=True, type=Path)
     serve.add_argument("--minutes", type=int, default=115)
     serve.add_argument("--limit", type=int, default=4000)
     serve.add_argument("--local-relay", type=Path, help=argparse.SUPPRESS)
-    for name in ("tool", "source", "sha256", "output"):
-        efi.add_argument(name)
+    for sub in (efi, apk):
+        for name in ("tool", "source", "sha256", "output"):
+            sub.add_argument(name)
     args = parser.parse_args(argv)
     if args.command == "titles":
         _, roles = load_roles(args.target, args.rehearsal)
         items, missing, similar = match_titles(roles, Vault(args.rehearsal))
         print(json.dumps({"matched": {n: i[0] for n, i in items.items()}, "missing": missing, "otherSigningTitles": similar}, indent=1, ensure_ascii=False))
     elif args.command == "serve":
-        if not set(args.scopes) <= set(SCOPES) or not 1 <= args.minutes <= 240:
-            raise Refused(f"--scopes takes {', '.join(SCOPES)}; --minutes is 1 to 240.")
+        if not set(args.scopes) <= set(SCOPES) or not 1 <= args.minutes <= MINUTES:
+            raise Refused(f"--scopes takes {', '.join(SCOPES)}; --minutes is 1 to {MINUTES}.")
         Agent(args).serve()
-    elif args.command == "efi":
-        ask(args.session, {"op": "efi", "tool": args.tool, "in": os.path.abspath(args.source), "sha256": args.sha256, "out": os.path.abspath(args.output)})
+    elif args.command in ("efi", "apk"):
+        ask(args.session, {"op": args.command, "tool": args.tool, "in": os.path.abspath(args.source), "sha256": args.sha256, "out": os.path.abspath(args.output)})
     else:
         ask(args.session, {"op": "stop"})
 

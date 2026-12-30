@@ -3,7 +3,7 @@
 What the owner approves, in which order, and what to do when a step fails. How the tools work is in the [README](README.md);
 the task is [AWAI-4885](https://linear.app/kotobalabs/issue/AWAI-4885). Every step was rehearsed on 2026-12-30 with throw-away keys and a
 program in place of `op` ([results](../../../docs/evidence/awai-4885-arm64-signing-rehearsal-20261230/README.md)). Not rehearsed, because it needs
-1Password: the prompts themselves, how fast `op` answers, and whether the 97 item titles that no record names have the expected form.
+1Password: the prompts themselves, how fast `op` answers, and whether the 97 OS items and the two publisher items, whose titles no record names, have the expected form.
 
 ## What the owner does
 
@@ -19,12 +19,31 @@ hours, or when the app locks ([1Password](https://www.1password.dev/cli/app-inte
 uses 1Password runs in the **same terminal tab**, one after the other. An agent's shell call without a terminal may count as a
 new session each time and prompt again.
 
-The owner decides two things before the start:
+The owner decides three things before the start:
 
 1. **A copy of OTA and AVB in the delegated vault?** The PC has one, so that agents can sign a release without a prompt, inside
    the ledger's rules. Without the copy, every later arm64 release needs a sitting like this one. PK, KEK and db are never copied.
 2. **Three apps only arm64 re-signs.** Nyuryoku, Talkback and Yomiage carry the public AOSP test key today. The table signs them with the
    PC's `releasekey`. The owner's decision of 30 December covers this only if these apps count as part of the OS.
+3. **Which publisher signs which app of the arm64 image?** An app carries its publisher's signature before the build starts.
+   - *Dougaka* now has the signer `a90ff0c5…` of an old development catalog. The recorded signer is `Awai Android Publisher — Murakumo IPC`
+     (`24cb7408…`), as on the PC. The unsigned arm64 APK of the PC's version is ready.
+   - *Drive* is not in the arm64 image. The unsigned arm64 APK of the PC's version is ready for `Awai Android Publisher — network.awai.drive`,
+     if Drive is to ship there at all.
+
+   Both keys exist and were approved for these packages; this uses them for one more APK each. With either app, the image has to be
+   **built again after the signature**, about 2 h 35 min. See "One sitting or two".
+
+## One sitting or two
+
+| | Prompts | The owner is at the Mac | What it costs |
+| --- | --- | --- | --- |
+| **A. No new app signature.** The image that is built already gets signed | 1 | once, 5 to 10 min | Dougaka keeps its old signer, Drive stays out |
+| **B. Apps first, one session** (recommended when an app is signed) | 1 | once, 5 to 10 min | The session stays open during the build, about 3 h 30 min: 105 keys in the memory of one process on the Mac, which must not sleep. If it ends early, one more prompt |
+| C. Apps first, then a second sitting after the build | 2 | twice: 2 min, then 5 to 10 min | No open session during the build. The owner has to come back at a time that depends on the build |
+
+B needs no second prompt because the keys stay loaded: `--scopes os,ota,avb,db,apps --minutes 360`. gad could ask for OS, OTA and AVB
+signatures during the build; the log would show it, and `--limit 2000` bounds it (one archive takes 968). C is the choice if that is not wanted.
 
 ## Before the sitting (agent, no key)
 
@@ -50,16 +69,17 @@ node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run RUN_ID --r
 | --- | --- | --- | --- |
 | 1 | Find the PC's items | `product-signing.titles -- --target 7735hs`; a Function: `sign-publish.mts function script`, in one step | **the prompt**; reads titles |
 | 2 | Create the five keys | `product-signing.create-target-keys -- --target vm-arm64 --out android/release-signing/product/public` and, if decided, `--delegated-copy` | writes 5 items (7 with the copy), reads each back |
-| 3 | Open the session | `product-signing.serve -- --target vm-arm64 --scopes os,ota,avb,db --session arm64-DATE --log FILE.jsonl --minutes 180` | reads 103 keys |
+| 3 | Open the session | `product-signing.serve -- --target vm-arm64 --scopes os,ota,avb,db --session arm64-DATE --log FILE.jsonl --minutes 180 --limit 2000`; for B `--scopes os,ota,avb,db,apps --minutes 360` | reads 103 keys, for B 105 |
 | | *The owner can leave when the log shows `keys-loaded`.* | | |
 | 4 | Commit the public files | `roles.json`, `public/`, and `vm-arm64-avb-v1.avbpubkey` as `mainline-generic/efi/release-avb-key-vm-arm64.avbpubkey`; push the branch | – |
+| 4a | B and C only: sign the apps, pin them, build | `product-signing.apk -- --session arm64-DATE APKSIGNER UNSIGNED.apk SHA SIGNED.apk` for each app; new SHA-256 and signer in `lock-vm-arm64.json`; the full build of that commit | – |
 | 5 | Sign the archive | `build-ops sign-target-files` with `target=vm-arm64` | – |
 | 6 | Loader | `build-ops vm-arm64-disk-profile`, `fleet-ops gbl-build` with `arch=arm64` and no `testAvbKey`, then `product-signing.efi` | – |
 | 7 | Update package | `build-ops generate-signed-ota` | – |
 | 8 | Close the session | `product-signing.stop -- --session arm64-DATE` | – |
 | 9 | Check | `build-ops read-image-signers`, `product-signing.compare … --same-certificates` with the PC's reading; firmware variables, disk, boot, update | – |
 
-Step 1 lists `missing`. If it is empty, go on. If not, the item has a title of another form: put the right title from
+Step 1 lists `missing`. If it is empty, go on; without app signatures, the two `publisher-…` roles may stay there. If not, the item has a title of another form: put the right title from
 `otherSigningTitles` into `roles.json` and repeat step 1. No key is read until every role has an item, and a wrong title
 cannot do harm: the session refuses a key that does not belong to the pinned public key.
 
@@ -91,13 +111,14 @@ a new disk.
 | --- | --- | --- |
 | Steps 1 to 3, **the owner is present** | 5 to 10 min | Estimate. In December `op` read the keys of 99 roles in 2 min 5 s; here it reads 103 and makes 5. Without `op`, the three steps took under 1 min |
 | Step 4 | a few minutes | Estimate |
+| Step 4a, apps and build | about 2 h 40 min | A signature takes seconds; build 1796452010 took 2 h 34 min |
 | Step 5 | 6 to 10 min | Measured three times: 5 min 49 s, 6 min 16 s, 9 min 38 s, the last on a busy host |
 | Step 6 | 3 min | Measured: profile 1 s, loader build 2 min, signature under 1 s |
 | Step 7 | 2 to 4 min, incremental (1 min 50 s for 169 KB, 3 min 44 s for 54 MB) | Measured |
 | Step 9, signers | 15 s for each image | Measured |
 | Step 9, disk, transfer to the Mac, first boot, update | 45 to 60 min | Disk 6 min, transfer 3 min as a difference to a disk the Mac has, up to 30 min without one; boot and update 15 min |
 
-The session is open for steps 3 to 7: about 30 minutes. `--minutes 180` leaves room to repeat step 5.
+The session is open for steps 3 to 7: about 30 minutes in A, about 3 h 30 min in B. The limits above leave room to repeat step 5.
 
 ## If it fails halfway
 

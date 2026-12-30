@@ -1,5 +1,6 @@
 """Tests of the product signing tools with throw-away keys and the stand-in for op (AWAI-4885). The real op is never started."""
 import base64
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -165,6 +166,49 @@ class Session(Rehearsal):
         self.assertNotRegex(log.encode(), SECRET)
         self.assertFalse(self.socket.exists())
 
+    def test_an_app_gets_the_signature_of_its_publisher_on_this_mac_only(self):
+        tools, apk = self.base / "sdk", self.base / "app.apk"
+        tools.mkdir()
+        badging = "package: name='{}' versionCode='1000' versionName='1'\n{}"
+        # Stand-ins: apksigner copies the APK and names the certificate, if the key on the pipe belongs to it.
+        (tools / "apksigner").write_text("""#!/usr/bin/env python3
+import hashlib, pathlib, subprocess, sys
+a, o = sys.argv[1:], lambda n: sys.argv[sys.argv.index(n) + 1]
+ssl = lambda *c, d=None: subprocess.run(["openssl", *c], input=d, capture_output=True, check=True).stdout
+if a[0] == "sign":
+    key, cert = open(o("--key"), "rb").read(), open(o("--cert"), "rb").read()
+    assert ssl("pkey", "-inform", "DER", "-pubout", d=key) == ssl("x509", "-noout", "-pubkey", d=cert)
+    pathlib.Path(o("--out")).write_bytes(open(a[-1], "rb").read() + b"SIGNED" + hashlib.sha256(ssl("x509", "-outform", "DER", d=cert)).hexdigest().encode())
+else:
+    data = open(a[-1], "rb").read()
+    print("Signer #1 certificate SHA-256 digest:", data[-64:].decode()) if b"SIGNED" in data else sys.exit(1)
+""")
+        (tools / "aapt2").write_text(f"#!{sys.executable}\nprint(open({str(self.base / 'badging')!r}).read())\n")
+        for name in ("apksigner", "aapt2"):
+            (tools / name).chmod(0o700)
+        apk.write_bytes(b"an unsigned app")
+        self.serve(self.base / "full", "--scopes", "ota,apps")
+        (self.base / "hash3").write_bytes(b"x" * 32)
+        self.assertIn(b"unknown role", self.ask("payload", "publisher-drive", "-in", self.base / "hash3", "-out", self.base / "none3").stderr)
+        sign = lambda out, digest=hashlib.sha256(apk.read_bytes()).hexdigest(), source=apk: tool("signing_agent.py", "apk", "--session", self.session, tools / "apksigner", source, digest, self.base / out)
+        for package, more, digest, message in (("network.awai.home", "", None, b"no publisher key"), ("network.awai.drive", "application-debuggable", None, b"is debuggable"),
+                                               ("network.awai.drive", "", "0" * 64, b"does not match")):
+            (self.base / "badging").write_text(badging.format(package, more))
+            refused = sign("x.apk", digest) if digest else sign("x.apk")
+            self.assertIn(message, refused.stderr)
+        self.assertFalse((self.base / "x.apk").exists())
+        table = json.loads((self.dir / "roles.json").read_text())["publishers"]
+        for package, role in (("network.awai.drive", "publisher-drive"), ("network.itonami.dougaka", "publisher-murakumo-ipc")):
+            (self.base / "badging").write_text(badging.format(package, ""))
+            done = sign(f"{role}.apk")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(json.loads(done.stdout)["signerSha256"], table[role]["sha256"])
+        signed = self.base / "publisher-drive.apk"
+        self.assertIn(b"already carries a signature", sign("y.apk", hashlib.sha256(signed.read_bytes()).hexdigest(), signed).stderr)
+        self.end()
+        self.assertNotRegex(self.log.read_bytes(), SECRET)
+        self.quiet(done)
+
     def test_the_limit_of_signatures(self):
         self.serve(self.base / "full", "--limit", "1")
         (self.base / "hash1").write_bytes(b"x" * 32)
@@ -217,6 +261,15 @@ class Session(Rehearsal):
         items, missing, _ = signing_agent.match_titles({n: os_role for n in ("com.android.adbd", "com.android.adbd.payload", "nfc", "shared")} | {"ota": {"scope": "ota", "title": None}}, vault)
         self.assertEqual({n: i[0] for n, i in items.items()}, {"com.android.adbd": titles[0], "com.android.adbd.payload": titles[2]})
         self.assertEqual(missing, ["nfc", "ota", "shared"])  # no password, never by pattern, no item
+
+    def test_the_items_of_a_publisher_are_found_by_its_name(self):
+        import signing_agent
+        titles = [f"Awai Android Publisher — {n}" for n in ("Murakumo IPC", "Murakumo IPC password", "network.awai.drive")]
+        vault = type("V", (), {"titles": lambda self, where: {t: ("item", "vault") for t in titles}})()
+        role = lambda name: {"scope": "apps", "title": None, "passwordTitle": None, "publisher": name}
+        items, missing, _ = signing_agent.match_titles({"ipc": role("Murakumo IPC"), "drive": role("network.awai.drive")}, vault)
+        self.assertEqual({n: i[0] for n, i in items.items()}, {"ipc": titles[0]})
+        self.assertEqual(missing, ["drive"])  # one item only: the title goes into roles.json by hand
 
 
 class SignerCheck(unittest.TestCase):
