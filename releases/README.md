@@ -12,9 +12,20 @@ every ship criterion. The results come from the target's ship profile
 **A release is publishable only when every required criterion of every target in it is `pass`.**
 `unknown` counts as not passed. So does a build or a criterion that nobody measured.
 
+**Each target names the awai-os commit its image was built from (`awaiOs`).** The commit comes from
+`android/desktop/manifest/builds/<target>-<build>.json`, which has one only when the whole image was built
+from an empty output directory and from source staged from that commit. With `null` the target cannot be
+published, and the file says what is missing. No build before 1796452001 shows a commit.
+
+Two targets of one release may name different commits. Then nothing that a target is built from may have
+changed between its commit and the newest one in the release; the target's
+[source record](../android/desktop/manifest/README.md#the-source-of-one-product-awai-4866) lists what that
+is. The options and scores are in
+[`release-source-decision.mts`](../android/desktop/pc-ab-device/osdk/release-source-decision.mts).
+
 ```bash
 cd android/desktop/pc-ab-device/osdk
-node release-record.mts refresh --in ../../../../releases/<tag>.json   # copy the results from the ship profiles
+node release-record.mts refresh --in ../../../../releases/<tag>.json   # copy the results and the source commits
 node release-record.mts dry-run --in ../../../../releases/<tag>.json   # may it be published, and as what
 node release-record.mts check                                          # what CI runs on every pull request
 ```
@@ -48,4 +59,5 @@ node sign-publish.mts function common-release-agreement                      # d
 The per-model tags (`awai-meiji-7735hs-<build>-os-ota`) stay. Installed units update from those assets,
 and a record names the one each artifact comes from (`from`).
 
-`awai-meiji-1796450147.json` is a dry-run record. No tag or release with that name exists.
+`awai-meiji-1796450147.json` is a dry-run record. Its source commit is not shown, so it cannot be published, and no
+tag or release with that name exists.

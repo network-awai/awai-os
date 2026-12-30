@@ -6,6 +6,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } fro
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
+import { buildSourcePath, gitHistory, sourceInputs } from "./build-source.mts";
 import { EXECUTOR_FILES, commonReleaseAgreement } from "./publish-common-release.mts";
 import { criteriaResults, repoContext, type ReleaseRecord } from "./release-record.mts";
 import { Audit, PILOT, REPO_ROOT, execute, realSys, validate, type Sys } from "./sign-publish.mts";
@@ -39,8 +40,15 @@ function setup() {
   };
   const record = { schema: "awai.os.release-record.v1", tag: TAG, codename: "Meiji", issueKey: "AWAI-4808", state: "draft", note: "test", targets: [target("7735hs"), target(SECOND)] } as ReleaseRecord;
   const recordPath = `releases/${TAG}.json`;
-  put("releases/.keep", "");
+  put("releases/.keep", ""); put("android/desktop/manifest/pinned-manifest.xml", "<manifest/>\n"); put("android/desktop/mainline-generic/ab/kernel-manifest.xml", "<manifest/>\n");
+  for (const t of record.targets) put(`android/desktop/manifest/source-record-${t.id}.json`, `${JSON.stringify({ projects: {} })}\n`);
   land("base");
+  // Both images were built from that commit, and main says so.
+  for (const t of record.targets) {
+    t.awaiOs = git("rev-parse", "HEAD~0");
+    put(buildSourcePath(t.id, t.build), `${JSON.stringify({ schema: "awai.build-source.v1", target: t.id, build: t.build, awaiOs: t.awaiOs, inputsSha256: sourceInputs(t.id, t.awaiOs, gitHistory((a) => git(...a))) })}\n`);
+  }
+  land("builds");
 
   // ---- the GitHub stand-in
   const releases: Release[] = [], tags = new Map<string, string>(), prs: { head: string; url: string }[] = [], calls: string[][] = [], fail = new Set<string>();
@@ -331,4 +339,12 @@ test("the agreement Function reports a published record without a release and a 
   w.landRecord(r);
   w.releases.push({ id: 9, tag: "awai-meiji-1796450199", draft: false, prerelease: false, target: "", assets: [] });
   assert.deepEqual(commonReleaseAgreement(w.ctx).releases.map((x) => [x.tag, x.reasons]), [[TAG, ["published-record-without-release"]], ["awai-meiji-1796450199", ["release-without-record"]]]);
+});
+
+test("a target whose source commit is not shown, is not published", async () => {
+  const w = setup(), id = w.record.targets[1].id, file = buildSourcePath(id, BUILD);
+  w.landRecord();
+  assert.equal((await w.check()).decision, "allow-validate-only");
+  w.edit(file, (b) => { b.awaiOs = null; b.why = "incremental build"; }); w.land("not shown");
+  await refused(w, /second-target: the awai-os commit of build 1796450147 is not shown: incremental build/);
 });

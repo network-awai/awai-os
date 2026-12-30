@@ -19,6 +19,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gitHistory, readBuildSource } from "./build-source.mts";
 import { contextFrom, releaseTitle, requirePublishable, type ReleaseArtifact, type ReleaseRecord } from "./release-record.mts";
 import {
   ASSET_MAX_BYTES, PILOT, fileSha256, ghRelease, manifestVerify, publishRehearsalReasons, sha256, unshippableReasons,
@@ -28,7 +29,7 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OSDK = "android/desktop/pc-ab-device/osdk";
 /** The programs that decide and publish; each must be the merged one. */
-export const EXECUTOR_FILES = ["publish-common-release.mts", "release-record.mts", "sign-publish.mts", "ship-os.mts", "products.mts"] as const;
+export const EXECUTOR_FILES = ["publish-common-release.mts", "release-record.mts", "build-source.mts", "sign-publish.mts", "ship-os.mts", "products.mts"] as const;
 export const COMMON_TAG = /^awai-[a-z][a-z0-9]*-\d{10}$/;
 /** A function, not a constant: sign-publish.mts imports this file, so PILOT is not set yet while it loads. */
 const api = (path: string) => `repos/${PILOT.repo}/${path}`;
@@ -59,7 +60,8 @@ function gate(ctx: Ctx, tag: string) {
   const text = read(path), record = JSON.parse(text) as ReleaseRecord;
   if (record.tag !== tag) throw new Error(`${path} records the tag ${record.tag}`);
   if (record.state !== "draft") throw new Error(`the record is ${record.state}, not draft`);
-  const verdict = requirePublishable(record, contextFrom(read));
+  const verdict = requirePublishable(record, contextFrom(read,
+    readBuildSource(read, (p) => run(ctx, "git", ["ls-tree", "--name-only", main, "--", p]).trim() !== ""), gitHistory((args) => run(ctx, "git", args))));
   // The tag names the commit that brought the record to main, so later merges do not move it.
   const target = run(ctx, "git", ["log", "-1", "--format=%H", main, "--", path]).trim();
   return { main, path, text, record, verdict, target };
