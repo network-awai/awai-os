@@ -1,0 +1,978 @@
+{
+ "schema": "awai.target-files-causes.v1",
+ "run": "compare-target-files, 2026-12-30, full record on gad: awai-4878-arm64/cmp/pc-rc149-4.json",
+ "recordSha256": "eda6262f27fa9dc4d3e8b9650a4465f661a5aaa4678787ecf950a7c9a9de1cad",
+ "reference": {
+  "file": "/home/gad/github/workspaces/claude/awai-4297-source-build/scratch/awai-149/tf-1796450149.zip",
+  "sha256": "d036a7e3c716f42f24037d4316c3d33327b1ec4d34ddf08d073783b0271527e4"
+ },
+ "candidate": {
+  "file": "/home/gad/github/workspaces/claude/awai-4866-7735hs/disk/final-1/upper/out_awai_release/target/product/Generic_x86_64/obj/PACKAGING/target_files_intermediates/lineage_Generic_x86_64_awai_ab-target_files.zip",
+  "sha256": "bd346de21d4c6ec19e33ff3838d9f9f9bae83836c673614f39eee1dbf2e38daa"
+ },
+ "equal": 8099,
+ "causes": {
+  "kernel build path and date": 4342,
+  "signing key": 194,
+  "made from other files compared here": 45,
+  "not reproducible": 39,
+  "source difference": 9,
+  "order or comments only": 7,
+  "build number or date": 7,
+  "list of files or projects": 4,
+  "OTA tool": 1,
+  "build environment": 1
+ },
+ "files": {
+  "kernel build path and date": [
+   {
+    "path": "BOOT/kernel",
+    "shown": [
+     "same release, compiler and configuration; the code was not compared"
+    ]
+   }
+  ],
+  "list of files or projects": [
+   {
+    "path": "META/apkcerts.txt",
+    "shown": [
+     "30 apps in one list only"
+    ]
+   },
+   {
+    "path": "META/filesystem_config.txt",
+    "shown": [
+     "0 paths gone, 23 new, none with another owner or mode"
+    ]
+   },
+   {
+    "path": "SYSTEM/product/etc/build-manifest.xml",
+    "shown": [
+     "in one list only: awai-generic-ack, awai-generic-debian, external/debian-linux, kernel/mainline/android-mainline"
+    ]
+   },
+   {
+    "path": "VENDOR/etc/NOTICE.xml.gz",
+    "shown": [
+     "licence list: 0 file names gone, 15 new, none with another licence"
+    ]
+   }
+  ],
+  "made from other files compared here": [
+   {
+    "path": "META/care_map.pb",
+    "shown": [
+     "block ranges of the partition images, fingerprints"
+    ]
+   },
+   {
+    "path": "META/vbmeta_digest.txt",
+    "shown": [
+     "a digest"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/security/fsverity/BuildManifest.apk",
+    "shown": [
+     "digests of the same files"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/security/fsverity/BuildManifest.apk.idsig",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.adservices@javalib@service-adservices.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.adservices@javalib@service-sdksandbox.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.appsearch@javalib@service-appsearch.jar@classes.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.appsearch@javalib@service-appsearch.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.art@javalib@service-art.jar@classes.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.art@javalib@service-art.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.bt@javalib@service-bluetooth.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.configinfrastructure@javalib@service-configinfrastructure.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.crashrecovery@javalib@service-crashrecovery.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.devicelock@javalib@service-devicelock.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.healthfitness@javalib@service-healthfitness.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.media@javalib@service-media-s.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.npumanager@javalib@service-npumanager.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.ondevicepersonalization@javalib@service-ondevicepersonalization.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.os.statsd@javalib@service-statsd.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.permission@javalib@service-permission.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.profiling@javalib@service-anomaly-detector.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.profiling@javalib@service-profiling.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.rkpd@javalib@service-rkp.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.scheduling@javalib@service-scheduling.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.telephonycore@javalib@service-telecom.jar@classes.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.telephonycore@javalib@service-telecom.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.tethering@javalib@service-connectivity.jar@classes.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.tethering@javalib@service-connectivity.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.uprobestats@javalib@service-uprobestats-bridge.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.uwb@javalib@service-ranging.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.uwb@javalib@service-uwb.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.virt@javalib@service-virtualization.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.wifi@javalib@service-wifi.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/org.lineageos.platform.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/services.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/Settings/oat/x86_64/Settings.odex",
+    "shown": [
+     "compiled from an app whose dex files differ"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/Settings/oat/x86_64/Settings.vdex",
+    "shown": [
+     "compiled from an app whose dex files differ"
+    ]
+   },
+   {
+    "path": "VENDOR/etc/selinux/precompiled_sepolicy",
+    "shown": [
+     "compiled from .cil files with the same rules"
+    ]
+   },
+   {
+    "path": "IMAGES/boot.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/system.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/system_dlkm.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/vbmeta.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/vendor.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/vendor_boot.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/vendor_dlkm.img",
+    "shown": [
+     "partition image"
+    ]
+   }
+  ],
+  "OTA tool": [
+   {
+    "path": "META/dynamic_partitions_info.txt",
+    "shown": [
+     "disable_ublk is written when an OTA is made"
+    ]
+   }
+  ],
+  "order or comments only": [
+   {
+    "path": "META/file_contexts.bin",
+    "shown": [
+     "same entries"
+    ]
+   },
+   {
+    "path": "META/vendor_filesystem_config.txt",
+    "shown": [
+     "line order"
+    ]
+   },
+   {
+    "path": "VENDOR/etc/selinux/vendor_file_contexts",
+    "shown": [
+     "the entries are equal"
+    ]
+   },
+   {
+    "path": "VENDOR/etc/selinux/vendor_property_contexts",
+    "shown": [
+     "the entries are equal"
+    ]
+   },
+   {
+    "path": "VENDOR/etc/selinux/vendor_sepolicy.cil",
+    "shown": [
+     "the rules are equal"
+    ]
+   },
+   {
+    "path": "VENDOR/etc/selinux/vendor_service_contexts",
+    "shown": [
+     "the entries are equal"
+    ]
+   },
+   {
+    "path": "VENDOR_BOOT/vendor_cmdline",
+    "shown": [
+     "same arguments"
+    ]
+   }
+  ],
+  "signing key": [
+   "META/misc_info.txt",
+   "META/otakeys.txt",
+   "SYSTEM/apex/com.android.adbd.apex",
+   "SYSTEM/apex/com.android.adservices.apex",
+   "SYSTEM/apex/com.android.appsearch.apex",
+   "SYSTEM/apex/com.android.art.apex",
+   "SYSTEM/apex/com.android.bt.apex",
+   "SYSTEM/apex/com.android.configinfrastructure.apex",
+   "SYSTEM/apex/com.android.conscrypt.apex",
+   "SYSTEM/apex/com.android.crashrecovery.apex",
+   "SYSTEM/apex/com.android.devicelock.apex",
+   "SYSTEM/apex/com.android.extservices.apex",
+   "SYSTEM/apex/com.android.healthfitness.apex",
+   "SYSTEM/apex/com.android.i18n.apex",
+   "SYSTEM/apex/com.android.ipsec.apex",
+   "SYSTEM/apex/com.android.media.apex",
+   "SYSTEM/apex/com.android.media.swcodec.apex",
+   "SYSTEM/apex/com.android.mediaprovider.apex",
+   "SYSTEM/apex/com.android.neuralnetworks.apex",
+   "SYSTEM/apex/com.android.nfcservices.apex",
+   "SYSTEM/apex/com.android.npumanager.apex",
+   "SYSTEM/apex/com.android.ondevicepersonalization.apex",
+   "SYSTEM/apex/com.android.os.statsd.apex",
+   "SYSTEM/apex/com.android.permission.apex",
+   "SYSTEM/apex/com.android.profiling.apex",
+   "SYSTEM/apex/com.android.resolv.apex",
+   "SYSTEM/apex/com.android.rkpd.apex",
+   "SYSTEM/apex/com.android.runtime.apex",
+   "SYSTEM/apex/com.android.scheduling.apex",
+   "SYSTEM/apex/com.android.sdkext.apex",
+   "SYSTEM/apex/com.android.telephonycore.apex",
+   "SYSTEM/apex/com.android.tethering.apex",
+   "SYSTEM/apex/com.android.tzdata.apex",
+   "SYSTEM/apex/com.android.uprobestats.apex",
+   "SYSTEM/apex/com.android.uwb.apex",
+   "SYSTEM/apex/com.android.webapp.apex",
+   "SYSTEM/apex/com.android.wifi.apex",
+   "SYSTEM/app/AppSearchAiSealConfig/AppSearchAiSealConfig.apk",
+   "SYSTEM/app/BasicDreams/BasicDreams.apk",
+   "SYSTEM/app/BluetoothMidiService/BluetoothMidiService.apk",
+   "SYSTEM/app/BookmarkProvider/BookmarkProvider.apk",
+   "SYSTEM/app/CameraExtensionsProxy/CameraExtensionsProxy.apk",
+   "SYSTEM/app/CaptivePortalLogin/CaptivePortalLogin.apk",
+   "SYSTEM/app/CertInstaller/CertInstaller.apk",
+   "SYSTEM/app/CompanionDeviceManager/CompanionDeviceManager.apk",
+   "SYSTEM/app/EasterEgg/EasterEgg.apk",
+   "SYSTEM/app/ExtShared/ExtShared.apk",
+   "SYSTEM/app/HTMLViewer/HTMLViewer.apk",
+   "SYSTEM/app/KeyChain/KeyChain.apk",
+   "SYSTEM/app/PacProcessor/PacProcessor.apk",
+   "SYSTEM/app/PrintRecommendationService/PrintRecommendationService.apk",
+   "SYSTEM/app/PrintSpooler/PrintSpooler.apk",
+   "SYSTEM/app/SecureElement/SecureElement.apk",
+   "SYSTEM/app/SimAppDialog/SimAppDialog.apk",
+   "SYSTEM/app/WallpaperBackup/WallpaperBackup.apk",
+   "SYSTEM/etc/security/otacerts.zip",
+   "SYSTEM/etc/selinux/plat_mac_permissions.xml",
+   "SYSTEM/framework/framework-res.apk",
+   "SYSTEM/framework/org.lineageos.platform-res.apk",
+   "SYSTEM/priv-app/BackupRestoreConfirmation/BackupRestoreConfirmation.apk",
+   "SYSTEM/priv-app/BlockedNumberProvider/BlockedNumberProvider.apk",
+   "SYSTEM/priv-app/BuiltInPrintService/BuiltInPrintService.apk",
+   "SYSTEM/priv-app/CalendarProvider/CalendarProvider.apk",
+   "SYSTEM/priv-app/ContactsPicker/ContactsPicker.apk",
+   "SYSTEM/priv-app/ContactsProvider/ContactsProvider.apk",
+   "SYSTEM/priv-app/CredentialManager/CredentialManager.apk",
+   "SYSTEM/priv-app/DeviceAsWebcam/DeviceAsWebcam.apk",
+   "SYSTEM/priv-app/DocumentsUI/DocumentsUI.apk",
+   "SYSTEM/priv-app/DownloadProvider/DownloadProvider.apk",
+   "SYSTEM/priv-app/DownloadProviderUi/DownloadProviderUi.apk",
+   "SYSTEM/priv-app/DynamicSystemInstallationService/DynamicSystemInstallationService.apk",
+   "SYSTEM/priv-app/E2eeContactKeysProvider/E2eeContactKeysProvider.apk",
+   "SYSTEM/priv-app/ExternalStorageProvider/ExternalStorageProvider.apk",
+   "SYSTEM/priv-app/EyeDropper/EyeDropper.apk",
+   "SYSTEM/priv-app/FusedLocation/FusedLocation.apk",
+   "SYSTEM/priv-app/InputDevices/InputDevices.apk",
+   "SYSTEM/priv-app/IntentResolver/IntentResolver.apk",
+   "SYSTEM/priv-app/LiveWallpapersPicker/LiveWallpapersPicker.apk",
+   "SYSTEM/priv-app/LocalTransport/LocalTransport.apk",
+   "SYSTEM/priv-app/ManagedProvisioning/ManagedProvisioning.apk",
+   "SYSTEM/priv-app/MmsService/MmsService.apk",
+   "SYSTEM/priv-app/MtpService/MtpService.apk",
+   "SYSTEM/priv-app/NetworkStack/NetworkStack.apk",
+   "SYSTEM/priv-app/PackageInstaller/PackageInstaller.apk",
+   "SYSTEM/priv-app/PrivateSpace/PrivateSpace.apk",
+   "SYSTEM/priv-app/ProxyHandler/ProxyHandler.apk",
+   "SYSTEM/priv-app/SettingsProvider/SettingsProvider.apk",
+   "SYSTEM/priv-app/SharedStorageBackup/SharedStorageBackup.apk",
+   "SYSTEM/priv-app/Shell/Shell.apk",
+   "SYSTEM/priv-app/SoundPicker/SoundPicker.apk",
+   "SYSTEM/priv-app/TeleService/TeleService.apk",
+   "SYSTEM/priv-app/TelecomShim/TelecomShim.apk",
+   "SYSTEM/priv-app/TelephonyProvider/TelephonyProvider.apk",
+   "SYSTEM/priv-app/UserDictionaryProvider/UserDictionaryProvider.apk",
+   "SYSTEM/priv-app/VpnDialogs/VpnDialogs.apk",
+   "SYSTEM/product/app/Aperture/Aperture.apk",
+   "SYSTEM/product/app/ApertureLensLauncher/ApertureLensLauncher.apk",
+   "SYSTEM/product/app/Backgrounds/Backgrounds.apk",
+   "SYSTEM/product/app/Camelot/Camelot.apk",
+   "SYSTEM/product/app/Canvas/Canvas.apk",
+   "SYSTEM/product/app/DeskClock/DeskClock.apk",
+   "SYSTEM/product/app/Etar/Etar.apk",
+   "SYSTEM/product/app/ExactCalculator/ExactCalculator.apk",
+   "SYSTEM/product/app/Glimpse/Glimpse.apk",
+   "SYSTEM/product/app/Jelly/Jelly.apk",
+   "SYSTEM/product/app/LatinIME/LatinIME.apk",
+   "SYSTEM/product/app/ModuleMetadata/ModuleMetadata.apk",
+   "SYSTEM/product/app/PhotoTable/PhotoTable.apk",
+   "SYSTEM/product/app/Recorder/Recorder.apk",
+   "SYSTEM/product/app/ThemesStub/ThemesStub.apk",
+   "SYSTEM/product/app/Twelve/Twelve.apk",
+   "SYSTEM/product/app/webview/webview.apk",
+   "SYSTEM/product/overlay/ApertureFrameworksBaseOverlay.apk",
+   "SYSTEM/product/overlay/AvatarPicker__lineage_Generic_x86_64_awai_ab__auto_generated_rro_product.apk",
+   "SYSTEM/product/overlay/DisplayCutoutEmulationCorner/DisplayCutoutEmulationCornerOverlay.apk",
+   "SYSTEM/product/overlay/DisplayCutoutEmulationDouble/DisplayCutoutEmulationDoubleOverlay.apk",
+   "SYSTEM/product/overlay/DisplayCutoutEmulationHole/DisplayCutoutEmulationHoleOverlay.apk",
+   "SYSTEM/product/overlay/DisplayCutoutEmulationTall/DisplayCutoutEmulationTallOverlay.apk",
+   "SYSTEM/product/overlay/DisplayCutoutEmulationWaterfall/DisplayCutoutEmulationWaterfallOverlay.apk",
+   "SYSTEM/product/overlay/DocumentsUIOverlay.apk",
+   "SYSTEM/product/overlay/EmergencyInfo__lineage_Generic_x86_64_awai_ab__auto_generated_rro_product.apk",
+   "SYSTEM/product/overlay/FontGoogleSansFlex/FontGoogleSansFlexOverlay.apk",
+   "SYSTEM/product/overlay/FontNotoSerifSource/FontNotoSerifSourceOverlay.apk",
+   "SYSTEM/product/overlay/GlimpseFrameworksBaseOverlay.apk",
+   "SYSTEM/product/overlay/IntentResolver__lineage_Generic_x86_64_awai_ab__auto_generated_rro_product.apk",
+   "SYSTEM/product/overlay/LatinIME__lineage_Generic_x86_64_awai_ab__auto_generated_rro_product.apk",
+   "SYSTEM/product/overlay/Launcher3Overlay.apk",
+   "SYSTEM/product/overlay/Launcher3QuickStep__lineage_Generic_x86_64_awai_ab__auto_generated_rro_product.apk",
+   "SYSTEM/product/overlay/LineageBlackTheme/LineageBlackTheme.apk",
+   "SYSTEM/product/overlay/LineageParts__lineage_Generic_x86_64_awai_ab__auto_generated_rro_product.apk",
+   "SYSTEM/product/overlay/LineageSettingsProvider__lineage_Generic_x86_64_awai_ab__auto_generated_rro_product.apk",
+   "SYSTEM/product/overlay/LineageSetupWizard__lineage_Generic_x86_64_awai_ab__auto_generated_rro_product.apk",
+   "SYSTEM/product/overlay/ManagedProvisioning__lineage_Generic_x86_64_awai_ab__auto_generated_rro_product.apk",
+   "SYSTEM/product/overlay/NavigationBarMode3Button/NavigationBarMode3ButtonOverlay.apk",
+   "SYSTEM/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk",
+   "SYSTEM/product/overlay/NetworkStackOverlay.apk",
+   "SYSTEM/product/overlay/NotesRoleEnabled/NotesRoleEnabledOverlay.apk",
+   "SYSTEM/product/overlay/PermissionControllerOverlay.apk",
+   "SYSTEM/product/overlay/SettingsProvider__lineage_Generic_x86_64_awai_ab__auto_generated_rro_product.apk",
+   "SYSTEM/product/overlay/Settings__lineage_Generic_x86_64_awai_ab__auto_generated_rro_product.apk",
+   "SYSTEM/product/overlay/SimpleDeviceConfig__lineage_Generic_x86_64_awai_ab__auto_generated_rro_product.apk",
+   "SYSTEM/product/overlay/StorageManager__lineage_Generic_x86_64_awai_ab__auto_generated_rro_product.apk",
+   "SYSTEM/product/overlay/SystemUI__lineage_Generic_x86_64_awai_ab__auto_generated_rro_product.apk",
+   "SYSTEM/product/overlay/TeleService__lineage_Generic_x86_64_awai_ab__auto_generated_rro_product.apk",
+   "SYSTEM/product/overlay/TransparentNavigationBar/TransparentNavigationBarOverlay.apk",
+   "SYSTEM/product/overlay/Updater__lineage_Generic_x86_64_awai_ab__auto_generated_rro_product.apk",
+   "SYSTEM/product/overlay/framework-res__lineage_Generic_x86_64_awai_ab__auto_generated_rro_product.apk",
+   "SYSTEM/product/priv-app/SettingsIntelligence/SettingsIntelligence.apk",
+   "SYSTEM/system_ext/apex/com.android.compos.apex",
+   "SYSTEM/system_ext/apex/com.android.hardware.biometrics.fingerprint.virtual.apex",
+   "SYSTEM/system_ext/app/AccessibilityMenu/AccessibilityMenu.apk",
+   "SYSTEM/system_ext/app/LocalContactsBackup/LocalContactsBackup.apk",
+   "SYSTEM/system_ext/app/Profiles/Profiles.apk",
+   "SYSTEM/system_ext/app/SimpleSettingsConfig/SimpleSettingsConfig.apk",
+   "SYSTEM/system_ext/app/WAPPushManager/WAPPushManager.apk",
+   "SYSTEM/system_ext/overlay/LineageFrameworksOverlay.apk",
+   "SYSTEM/system_ext/priv-app/AvatarPicker/AvatarPicker.apk",
+   "SYSTEM/system_ext/priv-app/EmergencyInfo/EmergencyInfo.apk",
+   "SYSTEM/system_ext/priv-app/Launcher3QuickStep/Launcher3QuickStep.apk",
+   "SYSTEM/system_ext/priv-app/LineageParts/LineageParts.apk",
+   "SYSTEM/system_ext/priv-app/LineageSettingsProvider/LineageSettingsProvider.apk",
+   "SYSTEM/system_ext/priv-app/QuickAccessWallet/QuickAccessWallet.apk",
+   "SYSTEM/system_ext/priv-app/Seedvault/Seedvault.apk",
+   "SYSTEM/system_ext/priv-app/SimpleDeviceConfig/SimpleDeviceConfig.apk",
+   "SYSTEM/system_ext/priv-app/StatementService/StatementService.apk",
+   "SYSTEM/system_ext/priv-app/StorageManager/StorageManager.apk",
+   "SYSTEM/system_ext/priv-app/SystemUI/SystemUI.apk",
+   "SYSTEM/system_ext/priv-app/ThemePicker/ThemePicker.apk",
+   "SYSTEM/system_ext/priv-app/Updater/Updater.apk",
+   "VENDOR/apex/com.android.hardware.audio.mainline.apex",
+   "VENDOR/apex/com.android.hardware.boot.grub.apex",
+   "VENDOR/apex/com.android.hardware.cas.apex",
+   "VENDOR/apex/com.android.hardware.drm.clearkey.apex",
+   "VENDOR/apex/com.android.hardware.gatekeeper.nonsecure.apex",
+   "VENDOR/apex/com.android.hardware.graphics.allocator.fb.apex",
+   "VENDOR/apex/com.android.hardware.graphics.allocator.minigbm_upstream.apex",
+   "VENDOR/apex/com.android.hardware.graphics.composer.drm_hwcomposer_upstream.apex",
+   "VENDOR/apex/com.android.hardware.graphics.composer.drmfb.apex",
+   "VENDOR/apex/com.android.hardware.graphics.composer.empty.apex",
+   "VENDOR/apex/com.android.hardware.keymint.rust_nonsecure.apex",
+   "VENDOR/apex/com.android.hardware.memtrack.apex",
+   "VENDOR/apex/com.android.hardware.power.apex",
+   "VENDOR/apex/com.android.hardware.sensors.mainline.apex",
+   "VENDOR/apex/com.android.hardware.usb.gadget.mainline.apex",
+   "VENDOR/apex/com.android.hardware.usb.gadget.none.apex",
+   "VENDOR/apex/com.android.hardware.vibrator.mainline.apex",
+   "VENDOR/apex/org.lineageos.device.graphics.vulkan.no_apex.apex",
+   "VENDOR/apex/org.lineageos.device.graphics.vulkan.swiftshader.apex",
+   "VENDOR/etc/selinux/vendor_mac_permissions.xml",
+   "VENDOR/overlay/AodDefaultOnOverlay.apk",
+   "VENDOR/overlay/MainlineGenericWifiOverlay.apk",
+   "VENDOR/overlay/SettingsProvider__lineage_Generic_x86_64_awai_ab__auto_generated_rro_vendor.apk",
+   "VENDOR/overlay/framework-res__lineage_Generic_x86_64_awai_ab__auto_generated_rro_vendor.apk",
+   "VENDOR/overlay/org.lineageos.platform-res__lineage_Generic_x86_64_awai_ab__auto_generated_rro_vendor.apk"
+  ],
+  "not reproducible": [
+   {
+    "path": "SYSTEM/apex/com.android.virt.apex",
+    "shown": [
+     "etc/fs/microdroid.img: EROFS: only UUID, checksum and hash tree differ"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/bpf/dmabuf/dmabufIter.bpf",
+    "shown": [
+     "only type data for debugging differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.adservices@javalib@service-adservices.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.adservices@javalib@service-sdksandbox.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.appsearch@javalib@service-appsearch.jar@classes.art",
+    "shown": [
+     "dex2oat: heap image of the same dex files"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.appsearch@javalib@service-appsearch.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.art@javalib@service-art.jar@classes.art",
+    "shown": [
+     "dex2oat: heap image of the same dex files"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.art@javalib@service-art.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.bt@javalib@service-bluetooth.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.configinfrastructure@javalib@service-configinfrastructure.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.crashrecovery@javalib@service-crashrecovery.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.devicelock@javalib@service-devicelock.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.healthfitness@javalib@service-healthfitness.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.media@javalib@service-media-s.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.npumanager@javalib@service-npumanager.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.ondevicepersonalization@javalib@service-ondevicepersonalization.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.os.statsd@javalib@service-statsd.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.permission@javalib@service-permission.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.profiling@javalib@service-anomaly-detector.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.profiling@javalib@service-profiling.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.rkpd@javalib@service-rkp.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.scheduling@javalib@service-scheduling.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.telephonycore@javalib@service-telecom.jar@classes.art",
+    "shown": [
+     "dex2oat: heap image of the same dex files"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.telephonycore@javalib@service-telecom.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.tethering@javalib@service-connectivity.jar@classes.art",
+    "shown": [
+     "dex2oat: heap image of the same dex files"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.tethering@javalib@service-connectivity.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.uprobestats@javalib@service-uprobestats-bridge.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.uwb@javalib@service-ranging.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.uwb@javalib@service-uwb.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.virt@javalib@service-virtualization.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/apex@com.android.wifi@javalib@service-wifi.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/org.lineageos.platform.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/x86_64/services.art",
+    "shown": [
+     "dex2oat: heap image of the same dex files"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/framework/oat/x86_64/apex@com.android.compos@javalib@service-compos.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/hw/mapper.gm.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/hw/vulkan.intel.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/hw/vulkan.intel_hasvk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/hw/vulkan.radeon.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libgallium_dri.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   }
+  ],
+  "build number or date": [
+   {
+    "path": "SYSTEM/build.prop",
+    "shown": [
+     "ro.build.date",
+     "ro.build.date.utc",
+     "ro.build.description",
+     "ro.build.display.id",
+     "ro.build.fingerprint",
+     "ro.build.tags",
+     "ro.build.uuid",
+     "ro.build.version.incremental"
+    ]
+   },
+   {
+    "path": "SYSTEM/product/media/bootanimation.zip",
+    "shown": [
+     "part0/000.png: PNG: only the dates differ",
+     "part0/001.png: PNG: only the dates differ",
+     "part0/002.png: PNG: only the dates differ",
+     "part0/003.png: PNG: only the dates differ",
+     "part0/004.png: PNG: only the dates differ",
+     "part0/005.png: PNG: only the dates differ",
+     "part0/006.png: PNG: only the dates differ",
+     "part0/007.png: PNG: only the dates differ"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/etc/build.prop",
+    "shown": [
+     "ro.system_ext.build.date",
+     "ro.system_ext.build.date.utc",
+     "ro.system_ext.build.fingerprint",
+     "ro.system_ext.build.tags",
+     "ro.system_ext.build.uuid",
+     "ro.system_ext.build.version.incremental"
+    ]
+   },
+   {
+    "path": "SYSTEM_DLKM/etc/build.prop",
+    "shown": [
+     "ro.system_dlkm.build.date",
+     "ro.system_dlkm.build.date.utc",
+     "ro.system_dlkm.build.fingerprint",
+     "ro.system_dlkm.build.tags",
+     "ro.system_dlkm.build.uuid",
+     "ro.system_dlkm.build.version.incremental"
+    ]
+   },
+   {
+    "path": "VENDOR/odm/etc/build.prop",
+    "shown": [
+     "ro.odm.build.date",
+     "ro.odm.build.date.utc",
+     "ro.odm.build.fingerprint",
+     "ro.odm.build.tags",
+     "ro.odm.build.uuid",
+     "ro.odm.build.version.incremental"
+    ]
+   },
+   {
+    "path": "VENDOR/odm_dlkm/etc/build.prop",
+    "shown": [
+     "ro.odm_dlkm.build.date",
+     "ro.odm_dlkm.build.date.utc",
+     "ro.odm_dlkm.build.fingerprint",
+     "ro.odm_dlkm.build.tags",
+     "ro.odm_dlkm.build.uuid",
+     "ro.odm_dlkm.build.version.incremental"
+    ]
+   },
+   {
+    "path": "VENDOR_DLKM/etc/build.prop",
+    "shown": [
+     "ro.vendor_dlkm.build.date",
+     "ro.vendor_dlkm.build.date.utc",
+     "ro.vendor_dlkm.build.fingerprint",
+     "ro.vendor_dlkm.build.tags",
+     "ro.vendor_dlkm.build.uuid",
+     "ro.vendor_dlkm.build.version.incremental"
+    ]
+   }
+  ],
+  "build environment": [
+   {
+    "path": "SYSTEM/etc/apexd/empty_erofs.img",
+    "shown": [
+     "EROFS: only the mode of the root folder differs, 700 and 755 (umask of the build)"
+    ]
+   }
+  ],
+  "source difference": [
+   {
+    "path": "SYSTEM/product/etc/build.prop",
+    "shown": [
+     "- ro.lineagelegal.url=https://lineageos.org/legal",
+     "+ remote_provisioning.hostname=",
+     "+ remote_provisioning.strongbox.rkp_only=0",
+     "+ remote_provisioning.tee.rkp_only=0",
+     "+ ro.product.bootanim.file=awai-bootanimation.zip"
+    ]
+   },
+   {
+    "path": "SYSTEM/product/overlay/AwaiFrameworkDefaultsOverlay.apk",
+    "shown": [
+     "resources.arsc: binary, 916 and 1220 bytes"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/etc/default-permissions/default-permissions_network.awai.agentaccess.xml",
+    "shown": [
+     "-      Pre-grant the notification runtime permission so the indicator is visible from the first lease. -->",
+     "+      OP_SYSTEM_ALERT_WINDOW from MODE_DEFAULT to MODE_ALLOWED only for privileged system_ext",
+     "+      On shipping images, patches/frameworks-base-agent-access-overlay.patch narrowly promotes",
+     "+      Pre-grant the notification runtime permission so the indicator is visible from the first lease.",
+     "+      SYSTEM_ALERT_WINDOW is a special app-op (not grantable via default-permissions/*.xml).",
+     "+      explicitly via OSDK grant-agent-access-overlay (VALIDATE_ONLY -> VALIDATE_AND_EXECUTE) or Settings. -->",
+     "+      network.awai.agentaccess (respecting explicit user revocation); without that patch, grant"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/AwaiAgentAccess/AwaiAgentAccess.apk",
+    "shown": [
+     "AndroidManifest.xml: binary, 6280 and 6280 bytes",
+     "classes.dex: binary, 40696 and 41428 bytes"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/LineageSetupWizard/LineageSetupWizard.apk",
+    "shown": [
+     "classes.dex: binary, 4354644 and 4356300 bytes"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/Settings/Settings.apk",
+    "shown": [
+     "classes.dex: binary, 8903568 and 8903568 bytes",
+     "classes2.dex: binary, 7273436 and 7273892 bytes",
+     "classes3.dex: binary, 8212116 and 8212208 bytes"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/com.android.hardware.graphics.allocator.gm.apex",
+    "shown": [
+     "lib64/libgralloc_gm.so: sections: .dynamic,.dynstr,.dynsym,.eh_frame,.eh_frame_hdr,.gnu.hash,.gnu.version,.gnu.version_r,.gnu_debugdata,.got.plt,.init_array,.note.gnu.build-id,.plt,.rela.dyn,.rela.plt,.rodata,.text"
+    ]
+   },
+   {
+    "path": "VENDOR/build.prop",
+    "shown": [
+     "- ro.surface_flinger.enable_frame_rate_override=false"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libgralloc_gm.so",
+    "shown": [
+     "sections: .dynamic,.dynstr,.dynsym,.eh_frame,.eh_frame_hdr,.gnu.hash,.gnu.version,.gnu.version_r,.gnu_debugdata,.got.plt,.init_array,.note.gnu.build-id,.plt,.rela.dyn,.rela.plt,.rodata,.text"
+    ]
+   }
+  ]
+ }
+}
