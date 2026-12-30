@@ -15,7 +15,7 @@ every ship criterion. The results come from the target's ship profile
 **Each target names the awai-os commit its image was built from (`awaiOs`).** The commit comes from
 `android/desktop/manifest/builds/<target>-<build>.json`, which has one only when the whole image was built
 from an empty output directory and from source staged from that commit. With `null` the target cannot be
-published, and the file says what is missing. No build before 1796452001 shows a commit.
+published, and the file says what is missing. No build before 1796452002 shows a commit.
 
 Two targets of one release may name different commits. Then nothing that a target is built from may have
 changed between its commit and the newest one in the release; the target's
