@@ -108,9 +108,7 @@ class Definition(unittest.TestCase):
 
     def test_the_apps_are_those_of_the_pc(self):
         apps = lambda name: {app["package"] for app in json.loads((DESKTOP / f"mainline-standard-apps/lock-{name}.json").read_text(encoding="utf-8"))["apps"]}
-        # Drive follows with its publisher-signed arm64 APK (AWAI-4887).
-        self.assertEqual(apps("7735hs") - apps("vm-arm64"), {"network.awai.drive"})
-        self.assertEqual(apps("vm-arm64") - apps("7735hs"), set())
+        self.assertEqual(apps("vm-arm64"), apps("7735hs"))
 
 
 if __name__ == "__main__":

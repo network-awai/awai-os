@@ -287,7 +287,7 @@
     },
     {
      "path": "awai-standard-apps/Android.bp",
-     "sha256": "0f2ac03bd97f71153ef43c305f59b544cbcbd878b1b894eda0b84a952f4881e9",
+     "sha256": "1df2e5b4e6d4bd4cdc568d4d86de6cdf8ff6afd0ccdccde99d270fc2a0aa7488",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
@@ -302,7 +302,12 @@
     },
     {
      "path": "awai-standard-apps/AwaiStandardDougaka.apk",
-     "sha256": "0d5a08ac015140085b88e7e76145a08d5e0fc94cc42c16fd2c0ae22006379f73",
+     "sha256": "e796a30280a76d87efbd9b782389752451a3eabf59a53894dcf0b965161df67f",
+     "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
+    },
+    {
+     "path": "awai-standard-apps/AwaiStandardDrive.apk",
+     "sha256": "b790fd1ac3d5689310e726588437c6c02837f746ed017e8a767c2a7d1ab4e806",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
@@ -337,7 +342,7 @@
     },
     {
      "path": "awai-standard-apps/SHA256SUMS",
-     "sha256": "3be48c7c4769efeac62a9adaaae96fc3be703763bbf76d0ed42099c3d01db0c2",
+     "sha256": "bf35d30210e892eceba1816b9a9b77dd8becad76bf7ecd0e7eeec4baed8047be",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
@@ -347,12 +352,12 @@
     },
     {
      "path": "awai-standard-apps/product.mk",
-     "sha256": "16ff3d5a039abcffe565286c7d66380c42c8e5481ec931e73386a53684af62bd",
+     "sha256": "099665e650e27a60bf37fdb43b56e718490bc205c9c6491c554d98b042a6fae1",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
      "path": "awai-standard-apps/receipt.json",
-     "sha256": "4b50e132bfb60a9e310bab88dfb1cdf27cbae26226caed8f2e0c12cabcc1a5d1",
+     "sha256": "033b097fd7723977c7a429f40e0201651911777adfc51d52fac6f57b9098b936",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {

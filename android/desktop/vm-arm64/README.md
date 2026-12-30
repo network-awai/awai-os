@@ -9,9 +9,10 @@ QEMU on an Apple silicon Mac. The target entry is in [`products.json`](../produc
 | --- | --- |
 | Source | [`manifest/pinned-manifest.xml`](../manifest/README.md), and the kernel in [`kernel-manifest.xml`](../mainline-generic/ab/kernel-manifest.xml) |
 | Shared patches | the 7735HS source patch profiles; `pc-ab-device-vm-arm64` leaves out PC drivers, firmware loading and labels |
-| Apps | `stage-standard-apps.py --target vm-arm64`, the same app list with `arm64-v8a` APKs |
+| Apps | `stage-standard-apps.py --target vm-arm64`, the PC's app list with `arm64-v8a` APKs. Nyuryoku, Yomiage and TalkBack are left out as on the PC, because they have no publisher key |
 | Product and A/B layer | [`stage-build-candidate.py`](../mainline-generic/ab/stage-build-candidate.py) `--arch arm64`; it refuses the PC's firmware and GPU address, and labels the VM's display at the address `vm.py` gives it |
 | Device name | `stage-vm-arm64.py`: the shared patches check for the 7735HS device, and the Updater for its release manifests |
+| Model name, Bluetooth | `stage-vm-arm64.py`: the model is `Awai OS VM`, not the name in the device tree, and the image has no Bluetooth, because the VM has no adapter |
 
 ## Order
 
@@ -29,11 +30,20 @@ Each step is an OSDK Action: validate, then execute.
    Updater patches as changed.
 7. `build-ops` `unmount-source-layer`, then `source-build-overlay` with `lowerLayers=<root>/disk/upper`,
    `binds=.awai-qa-inputs=<root>/build-inputs`, `product=lineage_Generic_arm64_awai_ab`, `variant=user`, a new `layerRoot`
-   and a 10-digit `buildNumber` that no record uses.
+   and a 10-digit `buildNumber` that no record uses. `jobs` and `highmemJobs` set how much memory it needs;
+   [the PC build's README](../pc-ab-device/README.md) has the limits.
    `prepare-source-layer` has emptied the two `vendor/motorola` projects: their `Android.bp` needs sources this tree
    does not have, but `build-manifest.xml` asks Git for their revisions, so `hide` would fail at the end.
 
 The build starts only when the layer equals `manifest/source-record-vm-arm64.json`; see [the manifest README](../manifest/README.md#the-source-of-one-product-awai-4866).
+
+### Changing or adding an app
+
+1. Put the APK's entry in `lock-vm-arm64.json`. An app that the PC ships too gets the same entry, with its `arm64-v8a` APK.
+2. Repeat steps 1 to 6 in a new layer.
+3. Let `compare-pc-source` propose the new `source-record-vm-arm64.json`, and check that only the files of that app differ.
+
+No other file changes for an app that is already in the list.
 
 ## Loader and disk
 
@@ -59,7 +69,8 @@ The disk and the loader above are made with test keys, so nothing built this way
 signing of a whole build are prepared and rehearsed, but no real key exists yet
 ([AWAI-4885](../../release-signing/product/RUNBOOK.md)).
 
-Drive is not in the image: it has no arm64 APK a `user` build can take. The measured state of each build against the
+Dougaka and Drive carry the public AOSP test key in `lock-vm-arm64.json`; their publishers' signatures replace it after the
+build. Until then Dougaka cannot use Murakumo, which accepts only apps with its own signer. The measured state of each build against the
 common ship criteria is in [`ship-os-vm-arm64.json`](../pc-ab-device/osdk/ship-os-vm-arm64.json).
 
 A new slot that fails verification sends the loader back to the firmware, which stops there. The old slot starts at the
