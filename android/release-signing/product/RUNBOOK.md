@@ -47,7 +47,7 @@ the keys again. The alternative is a second sitting after the build: two prompts
 - On the Mac: the APKs to sign, with their SHA-256. Dougaka and Drive are unsigned. Nyuryoku, Yomiage and Talkback are the files of the
   arm64 image, which carry the public AOSP test key; the session replaces that signature and no other. Each of them holds `arm64-v8a` and
   `x86_64`, so the PC takes the same signed file.
-- On gad: the signing disk is mounted with 60 GB free, no other heavy job runs, and the clock is right.
+- On gad: the signing disk is mounted with 100 GB free, no other heavy job runs, and the clock is right.
 - On the Mac: power adapter connected, sleep off for the session (`caffeinate -s`), 1Password unlocked and its lock time longer than the
   first part, `osslsigncode` installed, `ssh gad` works without a prompt.
 - `android/release-signing/product/public/` exists and is empty, and `product-signing.tests` passes on the commit that is used.
@@ -125,7 +125,7 @@ a new disk.
 | Steps 1 to 3, **the owner is present** | 5 to 10 min | Estimate. In December `op` read the keys of 99 roles in 2 min 5 s; here it reads 105 to 108 and makes 5 to 8. Without `op`, the steps took under 1 min |
 | Steps 4 and 5 | 10 min | Estimate. A signature takes 1 to 3 s, measured with the real APKs |
 | Step 6, the candidate | 2 h 40 min | Build 1796452010 took 2 h 39 min |
-| Step 6, the older image | @@OLDER@@ |
+| Step 6, the older image | 15 min | Measured: 13 min 22 s, on a busy host |
 | Step 7 | 6 to 10 min for each archive | Measured |
 | Step 8 | 3 min | Measured: profile 1 s, loader build 2 min, signature under 1 s |
 | Step 9 | 2 to 4 min for an incremental package | Measured: 1 min 50 s for 169 KB, 3 min 44 s for 54 MB. A full one was not made here |

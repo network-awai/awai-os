@@ -19,6 +19,9 @@ and AVB with rollback index 1.
 The archives stay on gad in the signing image of this task until it is removed; they can be made again, but not byte for byte, because
 the keys are gone.
 
+These three runs used the role table before the review: it signed Nyuryoku, Yomiage and Talkback with `releasekey` and set rollback index 1. The
+table no longer has these apps, and the index is the one of the archive. See "After the review".
+
 ## Steps and times
 
 | Step | Result | Time |
@@ -35,7 +38,7 @@ the keys are gone.
 | Read the signers of a signed image | 178 APK, 59 APEX | 15 s |
 | Publisher signature of an unsigned app | Dougaka, Drive | 2 s each |
 
-Actions with their times: [`runs.json`](runs.json).
+Actions with their times: [`runs.json`](runs.json). The runs from 12:04 UTC on belong to "After the review".
 
 ## On the Mac
 
@@ -63,6 +66,24 @@ written before; it was not lost.
 The unit tests cover the failures of the tools: a declined prompt, an item that reads back differently, a key that does not match, a
 missing item, and that no message or log holds key bytes.
 
+## After the review
+
+The same day, with a new set of throw-away keys. The VM was not started again.
+
+| Check | Result |
+| --- | --- |
+| Keys of the target and publisher keys for Nyuryoku, Yomiage and Talkback | 1.6 s and 1.4 s; the session then loaded 108 keys in 2 s |
+| gad before `open` | no socket, no request possible; `open` connected it in under 2 s |
+| Publisher signature of the three apps of the arm64 image, before `open` | 1 to 3 s each. `apksigner` verifies the new signer as the only one, and every other file in the APK is the same. Each holds `arm64-v8a` and `x86_64`, so the PC can take the same file |
+| 1796452010 with a table that does not have the signers in the image | refused in 18 s, before the first request: Dougaka, Nyuryoku, Talkback and Yomiage are named |
+| 1796452010 with `rollbackIndex=4` | refused in 21 s: `The archive has rollback index 5; 4 is lower` |
+| 1796452010 without `rollbackIndex` | signed in 7 min 7 s with index 5, read back from `vbmeta`; 956 signatures; `d7ec41af0a7c3e55830fdde0d77f87cff12ef71972d51f220c19b0456d6aac50`. The rehearsal table took the four apps with the signers they have |
+| The older image for the update test: 1796452009, on top of the output of 1796452010 | built in 13 min 22 s with `buildDateTime=1798613491`, one hour before the candidate's date; 0 source differences; archive `1d337ba06e6d963c29ff158e68b22a0f3629aeeb230ad56e27d1b0609ff698d2`. Signed in 5 min 33 s, index 5: `3b1dc74241dbc22b06b4f33bf28819e9823fb36804be5b51bfa3785189125a04` |
+| Update 1796452009 → 1796452010 | made in 1 min 49 s without a downgrade error, 164,708 bytes, signature of the payload verified: `6222366d723a352fe90708701faf7f6466d4648c3c9315a0132f30c300f382e0`. Not installed in a VM |
+
+An older image needs an earlier build date, not only a lower number: AOSP's `ota_from_target_files` refuses an incremental package whose
+target has an earlier `ro.build.date.utc` than its source, and `update_engine` refuses such an update on the device.
+
 ## The same signers as on the PC
 
 [`signer-comparison.json`](signer-comparison.json) compares the PC candidate 1796450149 with the signed build 1796452010 by role: 318 common
@@ -73,7 +94,7 @@ modules, 294 with the same role. With real keys the same role means the same cer
 | Dougaka: Murakumo IPC (`24cb7408…`) on the PC, `a90ff0c5…` on arm64 | 1 |
 | Resource overlays: **the PC candidate has them with the public AOSP test key** (`a40da80a…`), arm64 gets `releasekey` | 23 |
 | Only on the PC: Drive (`0edfbeb6…`) | 1 |
-| Only on arm64: six `AwaiBrandOverlay*`, and Nyuryoku, Talkback and Yomiage, which come with the AOSP test key and get `releasekey` | 9 |
+| Only on arm64: six `AwaiBrandOverlay*`, and Nyuryoku, Talkback and Yomiage, which come with the AOSP test key and got `releasekey` in this run | 9 |
 
 `a90ff0c5…` is `CN=AWAI Release, O=AWAI, C=JP`: the release key of seven creator apps in the Store development catalog of 23 November
 (AWAI-3115, #473). AWAI-4696 could not find it on the release Mac. It is not a publisher role of the 7735HS apps.
@@ -96,4 +117,6 @@ that the PC ships is the original app and not a handover build.
 
 - The 1Password prompts, the speed of `op`, and the titles of 97 OS items and two publisher items, which no record names.
 - Real hardware. The VM draws with software and has no Bluetooth.
+- A start of the archives signed after the review, and the update 1796452009 → 1796452010 in a VM. The first set was started and updated.
+- A full update package signed this way; only incremental ones were made.
 - Signing the PC's image: the table and the Action take `7735hs`, but only its signers were read, nothing was signed for it.
