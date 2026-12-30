@@ -145,6 +145,20 @@ def vbmeta(value):
     body = struct.pack(">QQ", 3, len(value)) + b"key\0" + value + b"\0"; body += bytes(-len(body) % 8); d = struct.pack(">QQ", 0, len(body)) + body
     h = bytearray(256); h[:4] = b"AVB0"; struct.pack_into(">QQ", h, 96, 0, len(d)); return bytes(h) + d
 def notice(*names): return gzip.compress(("<licenses>\n" + "".join('<file-name contentId="%s">%s</file-name>\n' % n for n in names) + "</licenses>\n").encode())
+def arm(where, target=b"second", word=0xd2800020, constant=b"\1\2\3\4"):
+    """An arm64 library: a function loads the address of a string (adrp, add); the source path before the string moves it."""
+    ro = where + b"/soong/.intermediates/a/b.cpp\0first\0" + b"second\0"; ro += bytes(-len(ro) % 4) + constant; at = 0x2000 + ro.index(target); four = 0x2000 + len(ro) - 4
+    ref = lambda a, reg, use: struct.pack("<II", 0x90000000 | (1 & 3) << 29 | reg, use(a & 0xfff))
+    text = ref(at, 0, lambda n: 0x91000000 | n << 10) + ref(four, 1, lambda n: 0xb9400000 | (n // 4) << 10 | 1 << 5 | 1) + struct.pack("<II", word, 0xd65f03c0)
+    secs = [(".text", 1, 6, 0x1000, text), (".rodata", 1, 2, 0x2000, ro)]; table = b"\0.text\0.rodata\0.shstrtab\0"; body, heads = b"", [bytes(64)]
+    for n, kind, flags, addr, b in [*secs, (".shstrtab", 3, 0, 0, table)]:
+        heads.append(struct.pack("<IIQQQQIIQQ", table.index(b"\0" + n.encode() + b"\0") + 1, kind, flags, addr, 64 + len(body), len(b), 0, 0, 1, 0)); body += b
+    return b"\x7fELF\x02\x01\x01" + bytes(11) + b"\xb7\0" + bytes(20) + struct.pack("<Q", 64 + len(body)) + bytes(10) + struct.pack("<HHH", 64, len(heads), len(heads) - 1) + body + b"".join(heads)
+def cpio(files):
+    out = b""
+    for n, b in [*files.items(), ("TRAILER!!!", b"")]:
+        head = b"070701" + b"".join(b"%08X" % v for v in (0, 0o100755, 0, 0, 1, 0, len(b), 0, 0, 0, 0, len(n) + 1, 0)) + n.encode() + b"\0"; out += head + bytes(-len(head) % 4) + b + bytes(-len(b) % 4)
+    return out
 P, Q = ("1000000001", "20261203", "release-keys"), ("1000000002", "20261230", "test-keys")
 A, B = "a" * 64, "b" * 64
 app = lambda dex: zipped({"classes.dex": dex, "META-INF/CERT.RSA": b"K"})
@@ -172,6 +186,12 @@ C = {
  "VENDOR_DLKM/lib/modules/table.ko": [linked(b"one", (0, 1, 2)), linked(b"other/two", (2, 0, 1), data=b"DE"), "source difference", ".rodata"],
  "VENDOR_DLKM/lib/modules/kheaders.ko": [headers(1, b"int a;"), headers(2, b"int a;"), "kernel build path and date", ""],
  "VENDOR_DLKM/lib/modules/kheaders2.ko": [headers(1, b"int a;"), headers(2, b"int b;"), "source difference", ".rodata"],
+ "SYSTEM/lib64/moved.so": [arm(b"out"), arm(b"out_awai_release"), "build number or date", "same code"],
+ "SYSTEM/lib64/other-string.so": [arm(b"out"), arm(b"out_awai_release", target=b"first"), "source difference", ".text: 1 instructions"],
+ "SYSTEM/lib64/other-code.so": [arm(b"out"), arm(b"out_awai_release", word=0xd2800040), "source difference", ".text: 1 instructions"],
+ "SYSTEM/lib64/other-constant.so": [arm(b"out"), arm(b"out_awai_release", constant=b"\1\2\3\5"), "source difference", ".rodata: 2 characters"],
+ "SYSTEM/etc/initrd.img": [cpio({"init": odex(b"c", b"1")}), cpio({"init": odex(b"c", b"2")}), "source difference", "init: "],
+ "SYSTEM/etc/initrd-same.img": [cpio({"init": elf([(".text", 6, b"c"), (".note.gnu.build-id", 2, b"1")])}), cpio({"init": elf([(".text", 6, b"c"), (".note.gnu.build-id", 2, b"2")])}), "not reproducible", "init: only the build ID"],
  "META/care_map.pb": [care(b"system", b"2,0,9", b"1000000001"), care(b"system", b"2,0,12", b"1000000002"), "made from other files compared here", "block ranges"],
  "SYSTEM/etc/care_map.pb": [care(b"system", b"2,0,9", b"1000000001"), care(b"vendor", b"2,0,9", b"1000000001"), "source difference", "other partitions"],
  "SYSTEM/etc/fs/uuid.img": [with_uuid(erofs(0o755, b"1234"), b"a"), with_uuid(erofs(0o755, b"5678"), b"b"), "not reproducible", "only UUID"],
