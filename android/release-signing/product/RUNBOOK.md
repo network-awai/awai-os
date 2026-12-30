@@ -4,6 +4,7 @@ What the owner approves, in which order, and what to do when a step fails. How t
 the task is [AWAI-4885](https://linear.app/kotobalabs/issue/AWAI-4885). Every step was rehearsed on 2026-12-30 with throw-away keys and a
 program in place of `op` ([results](../../../docs/evidence/awai-4885-arm64-signing-rehearsal-20261230/README.md)). Not rehearsed, because it needs
 1Password: the prompts themselves, how fast `op` answers, and whether the 97 OS items and the two publisher items, whose titles no record names, have the expected form.
+A folder on the owner's Mac from the creation of the OS keys, `~/.awai-signing` (28 November), may name them. It counts as a secret path, so no agent opened it.
 
 ## What the owner does
 
