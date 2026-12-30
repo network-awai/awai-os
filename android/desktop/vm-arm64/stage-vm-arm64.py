@@ -37,7 +37,7 @@ FILES = (
 )
 BLUETOOTH_UTILS = "frameworks/base/packages/SettingsLib/src/com/android/settingslib/bluetooth/BluetoothUtils.java"
 SETTINGS = "packages/apps/Settings/src/com/android/settings"
-HEARING = f"{SETTINGS}/accessibility/AccessibilityHearingAidPreferenceController.java"
+HEARING = f"{SETTINGS}/accessibility"
 SETUP = "packages/apps/SetupWizard/app/src/main/java/org/lineageos/setupwizard"
 UPDATER_JAVA = "packages/apps/Updater/app/src/main/java/org/lineageos/updater"
 # (file, text, replacement)
@@ -69,13 +69,24 @@ EDITS = (
      "        try {\n            // b/381777424 "),
     (f"{SETTINGS}/bluetooth/SavedBluetoothDeviceUpdater.java", "    public void forceUpdate() {\n        if (mBluetoothAdapter.isEnabled()) {",
      "    public void forceUpdate() {\n        if (mBluetoothAdapter == null) return;\n        if (mBluetoothAdapter.isEnabled()) {"),
-    (HEARING, "        mProfileManager = mLocalBluetoothManager.getProfileManager();\n        mHelper = new HearingAidHelper(context);",
-     "        mProfileManager = mLocalBluetoothManager == null ? null : mLocalBluetoothManager.getProfileManager();\n"
-     "        mHelper = mLocalBluetoothManager == null ? null : new HearingAidHelper(context);"),
-    (HEARING, "        return mHelper.isHearingAidSupported() ?", "        return mHelper != null && mHelper.isHearingAidSupported() ?"),
-    (HEARING, "    public void onStart() {\n        IntentFilter filter",
+    (f"{HEARING}/HearingAidHelper.java", "        mProfileManager = localBluetoothManager.getProfileManager();\n"
+     "        mCachedDeviceManager = localBluetoothManager.getCachedDeviceManager();",
+     "        mProfileManager = localBluetoothManager == null ? null : localBluetoothManager.getProfileManager();\n"
+     "        mCachedDeviceManager = localBluetoothManager == null ? null : localBluetoothManager.getCachedDeviceManager();"),
+    (f"{HEARING}/HearingAidHelper.java", "    public boolean isHearingAidSupported() {\n        return SystemProperties",
+     "    public boolean isHearingAidSupported() {\n        if (mProfileManager == null) return false;\n        return SystemProperties"),
+    (f"{HEARING}/HearingAidHelper.java", "    public boolean isAllHearingAidRelatedProfilesReady() {\n        HearingAidProfile",
+     "    public boolean isAllHearingAidRelatedProfilesReady() {\n        if (mProfileManager == null) return true;\n        HearingAidProfile"),
+    (f"{HEARING}/AvailableHearingDevicePreferenceController.java", "    public void onStart() {\n        mAvailable",
+     "    public void onStart() {\n        if (mLocalBluetoothManager == null) return;\n        mAvailable"),
+    (f"{HEARING}/AvailableHearingDevicePreferenceController.java", "    public void onStop() {\n        mAvailable",
+     "    public void onStop() {\n        if (mLocalBluetoothManager == null) return;\n        mAvailable"),
+    (f"{HEARING}/AccessibilityHearingAidPreferenceController.java",
+     "        mProfileManager = mLocalBluetoothManager.getProfileManager();",
+     "        mProfileManager = mLocalBluetoothManager == null ? null : mLocalBluetoothManager.getProfileManager();"),
+    (f"{HEARING}/AccessibilityHearingAidPreferenceController.java", "    public void onStart() {\n        IntentFilter filter",
      "    public void onStart() {\n        if (mLocalBluetoothManager == null) return;\n        IntentFilter filter"),
-    (HEARING, "    public void onStop() {\n        mContext.unregisterReceiver",
+    (f"{HEARING}/AccessibilityHearingAidPreferenceController.java", "    public void onStop() {\n        mContext.unregisterReceiver",
      "    public void onStop() {\n        if (mLocalBluetoothManager == null) return;\n        mContext.unregisterReceiver"),
     (f"{SETTINGS}/bluetooth/BluetoothPairingDetail.java", "        super.onStart();\n        mAvailableDevicesCategory",
      "        super.onStart();\n        if (mBluetoothAdapter == null) {\n            finish();\n            return;\n        }\n"

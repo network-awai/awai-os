@@ -1001,7 +1001,17 @@
    "files": [
     {
      "path": "src/com/android/settings/accessibility/AccessibilityHearingAidPreferenceController.java",
-     "sha256": "886541288844649e5e388bcba7b3bb8e64179029aa5dbab772088f70805c37cd",
+     "sha256": "beba945fafc7ae5ec018b4c80e4cf1c7538333d56eb95c1d8165d31ef2e3c184",
+     "stagedBy": "apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): Settings without a Bluetooth adapter"
+    },
+    {
+     "path": "src/com/android/settings/accessibility/AvailableHearingDevicePreferenceController.java",
+     "sha256": "39d83bdcad450fef372651fe93bfff6d7b7f0fa91f4a07c53066b30efe25b096",
+     "stagedBy": "apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): Settings without a Bluetooth adapter"
+    },
+    {
+     "path": "src/com/android/settings/accessibility/HearingAidHelper.java",
+     "sha256": "aac94f07ab303b0782318c447083f6e73cdff5f7817cf6525d36890ffa10eb99",
      "stagedBy": "apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): Settings without a Bluetooth adapter"
     },
     {

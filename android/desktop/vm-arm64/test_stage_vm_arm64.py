@@ -45,12 +45,25 @@ PINNED = {
     "SavedBluetoothDeviceUpdater.java": "    @Override\n    public void forceUpdate() {\n        if (mBluetoothAdapter.isEnabled()) {\n",
     "AccessibilityHearingAidPreferenceController.java": """
         mProfileManager = mLocalBluetoothManager.getProfileManager();
-        mHelper = new HearingAidHelper(context);
-        return mHelper.isHearingAidSupported() ? AVAILABLE : UNSUPPORTED_ON_DEVICE;
     public void onStart() {
         IntentFilter filter = new IntentFilter();
     public void onStop() {
         mContext.unregisterReceiver(mHearingAidChangedReceiver);
+""",
+    "AvailableHearingDevicePreferenceController.java": """
+    public void onStart() {
+        mAvailableHearingDeviceUpdater.registerCallback();
+    public void onStop() {
+        mAvailableHearingDeviceUpdater.unregisterCallback();
+        mLocalBluetoothManager.getEventManager().unregisterCallback(this);
+""",
+    "HearingAidHelper.java": """
+        mProfileManager = localBluetoothManager.getProfileManager();
+        mCachedDeviceManager = localBluetoothManager.getCachedDeviceManager();
+    public boolean isHearingAidSupported() {
+        return SystemProperties.getBoolean(ASHA_PROFILE_CENTRAL_PROPERTY, false)
+    public boolean isAllHearingAidRelatedProfilesReady() {
+        HearingAidProfile hearingAidProfile = mProfileManager.getHearingAidProfile();
 """,
     "BluetoothPairingDetail.java": "        super.onStart();\n        mAvailableDevicesCategory.setProgress(mBluetoothAdapter.isDiscovering());\n",
     "DevicePickerFragment.java": """
@@ -78,7 +91,7 @@ class StageVmArm64(unittest.TestCase):
     def test_stages_once_and_checks(self):
         with self.assertRaisesRegex(ValueError, "not fully staged"):
             STAGER.run(self.src, True)
-        self.assertEqual(STAGER.run(self.src, False), "changed 16 files")
+        self.assertEqual(STAGER.run(self.src, False), "changed 18 files")
         self.assertEqual(STAGER.run(self.src, True), "staged")
         self.assertEqual(STAGER.run(self.src, False), "changed 0 files")
         for path, _, _ in STAGER.EDITS:
@@ -109,7 +122,9 @@ class StageVmArm64(unittest.TestCase):
             (f"{STAGER.SETTINGS}/bluetooth/SavedBluetoothDeviceUpdater.java", "if (mBluetoothAdapter == null) return;", "mBluetoothAdapter.isEnabled()"),
             (f"{STAGER.SETTINGS}/bluetooth/BluetoothPairingDetail.java", "if (mBluetoothAdapter == null) {", "mBluetoothAdapter.isDiscovering()"),
             (f"{STAGER.SETTINGS}/bluetooth/DevicePickerFragment.java", "if (mLocalManager == null) {", "mLocalManager.get"),
-            (STAGER.HEARING, "mLocalBluetoothManager == null ? null :", "mLocalBluetoothManager.getProfileManager()"),
+            (f"{STAGER.HEARING}/HearingAidHelper.java", "localBluetoothManager == null ? null :", "localBluetoothManager.get"),
+            (f"{STAGER.HEARING}/AvailableHearingDevicePreferenceController.java", "if (mLocalBluetoothManager == null) return;", "mLocalBluetoothManager.get"),
+            (f"{STAGER.HEARING}/AccessibilityHearingAidPreferenceController.java", "mLocalBluetoothManager == null ? null :", "mLocalBluetoothManager.get"),
         ):
             text = (self.src / path).read_text(encoding="utf-8")
             self.assertLess(text.index(check), text.index(use), path)
