@@ -68,6 +68,19 @@ def installed_files(files):
     } | {"etc/awai-pc-firmware/revision.txt": (REVISION + "\n").encode()}
 
 
+SOONG_FIRMWARE = "PRODUCT_PACKAGES += linux_firmware_r8168"
+
+
+def soong_owns(source, path, data):
+    """Soong's linux_firmware_r8168 installs the RTL8168 files, so a copy rule for one is a second rule for the same file."""
+    if not path.startswith("firmware/rtl_nic/"):
+        return False
+    upstream = source / MAINLINE_REALTEK / Path(path).relative_to("firmware")
+    if upstream.read_bytes() != data:
+        raise ValueError(f"{upstream} does not match the pinned revision")
+    return True
+
+
 def prepare(source, firmware):
     device = source / DEVICE
     if git(device, "rev-parse", "HEAD").decode().strip() != DEVICE_REVISION:
@@ -86,21 +99,13 @@ def prepare(source, firmware):
     if existing.count(PRODUCT_MARKER) != 1 or existing.count(INCLUDE) > 1:
         raise ValueError("unexpected x86_64 product makefile")
     expected_files = installed_files(pinned_files(firmware))
-    files = {}
-    for path, data in expected_files.items():
-        if path.startswith("firmware/rtl_nic/"):
-            # Soong's linux_firmware_r8168 already owns these destinations.
-            upstream = source / MAINLINE_REALTEK / Path(path).relative_to("firmware")
-            if upstream.read_bytes() != data:
-                raise ValueError(f"{upstream} does not match the pinned revision")
-        else:
-            files[path] = data
+    files = {path: data for path, data in expected_files.items() if not soong_owns(source, path, data)}
     overlay = source / OVERLAY
     mapping = [
         f"    {OVERLAY}/{path}:$(TARGET_COPY_OUT_VENDOR)/{path}" for path in sorted(files)
     ]
     files["firmware.mk"] = (
-        "PRODUCT_PACKAGES += linux_firmware_r8168\n\n"
+        SOONG_FIRMWARE + "\n\n"
         "PRODUCT_COPY_FILES += \\\n" + " \\\n".join(mapping) + "\n"
     ).encode()
     if overlay.exists():

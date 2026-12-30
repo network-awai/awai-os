@@ -344,6 +344,8 @@ export type PcSourceRecord = {
   kernelManifestSha256?: string;
   /** Projects of the manifest that keep only their Git directory: the product does not build them, and they do not parse. */
   emptied?: string[];
+  /** Patches of android/desktop that this product does not take, each with the reason. */
+  notUsed?: Record<string, string>;
   projects: Record<string, { patches: { patch: string; sha256: string; origin: string }[]; files?: RecordedFile[] }>;
   directories: Record<string, { origin: string; files: RecordedFile[] }>;
 };

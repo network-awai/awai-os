@@ -200,10 +200,12 @@ def changes(source, config, action, ota_layout, standard_apps=False, update_inst
         staged_firmware = f"{fragments}/pc-firmware"
         mapping = []
         for name, content in sorted(payload.items()):
+            if firmware_tool["soong_owns"](source, name, content):
+                continue
             mapping.append(f"    {staged_firmware}/{name}:$(TARGET_COPY_OUT_VENDOR)/{name}")
             yield source / staged_firmware / name, None, content
         continuation = " \\"
-        firmware_makefile = "\n".join(["PRODUCT_COPY_FILES +=" + continuation,
+        firmware_makefile = "\n".join([firmware_tool["SOONG_FIRMWARE"], "", "PRODUCT_COPY_FILES +=" + continuation,
                                         (continuation + "\n").join(mapping)])
         yield source / staged_firmware / "firmware.mk", None, (firmware_makefile + "\n").encode()
         product_extra += f"include {staged_firmware}/firmware.mk\n"

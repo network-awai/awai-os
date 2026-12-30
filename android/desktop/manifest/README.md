@@ -125,6 +125,9 @@ A layer with a file the record does not know stops the build, and so does a bind
 The one exception is `.awai-qa-inputs`: it may hold the evaluation AVB key, and the check reports its digest.
 `vm-arm64` has no record yet, so its builds stop here until it has been staged from one commit (AWAI-4861).
 
+`notUsed` lists every other patch file under `android/desktop` with the reason why the product does not take it. A test
+fails when a patch file is in neither list.
+
 To renew a record after a change: stage the layer, call `compare-pc-source` with `product`, `lowerLayers`, `binds` and
 `propose=true`, and review `proposed` line by line. A file whose `stagedBy` is empty came from no known step: find
 where it came from, do not fill in a guess.
