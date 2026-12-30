@@ -1,4 +1,5 @@
 // Memory rules of an image build on gad (AWAI-4889): the build gives way before any other service on the shared host does.
+// It also passes the memory limit of the analysis on to soong_build (AWAI-4902).
 // The runner (HOSTED_PROGRAM in fleet-ops.mts) starts the unit with `unitLimits`; the step checks and watches with BUILD_GUARD_PY.
 
 /**
@@ -22,6 +23,31 @@ export const BUILD_GUARD_PY = String.raw`
 import signal
 PROC = a.get("procRoot", "/proc") if allow_any else "/proc"
 GUARD = {"startAvailGiB": 0, "startSwapGiB": 0, "stopAvailGiB": 0, "stopSwapGiB": 0, "everySec": 0.2, "graceSec": 5, **a.get("guard", {})} if allow_any else a["guard"]
+SOONG_GO, SOONG_ENV = "build/soong/ui/build/soong.go", "\tinvocationEnv := make(map[string]string)\n"
+SOONG_LIMIT = '\tif limit := os.Getenv("GOMEMLIMIT"); limit != "" {\n\t\tinvocationEnv["GOMEMLIMIT"] = limit\n\t}\n'
+LIMITED = {"analysisLimit": None}
+def limit_analysis(merged, root):
+    """Let soong_build see GOMEMLIMIT (AWAI-4902).
+    Soong starts it with an empty environment. Without the limit its heap grows to 40 to 45 GiB for the PC product, over the
+    limit of the unit. A source with the edit is taken as it is (arm64). For any other, the edited file is bound read-only
+    over the original in this unit's mount namespace: the source, its layers and its record keep the original."""
+    path = os.path.join(merged, SOONG_GO)
+    text = open(path, encoding="utf-8").read()
+    if 'os.Getenv("GOMEMLIMIT")' in text:
+        LIMITED["analysisLimit"] = "in the source"
+        return
+    if text.count(SOONG_ENV) != 1:
+        raise ValueError(SOONG_GO + " has no single place for the memory limit of the analysis")
+    own = os.path.join(root, "soong.go")
+    with open(own, "w", encoding="utf-8") as f:
+        f.write(text.replace(SOONG_ENV, SOONG_ENV + SOONG_LIMIT))
+    os.chmod(own, 0o644)
+    mnt("--bind", own, path); mnt("-o", "remount,bind,ro", path)
+    LIMITED["analysisLimit"] = "bound over " + SOONG_GO + ", sha256 " + sha256_file(own)
+def analysis_files(out_dir):
+    """SHA-256 of what an analysis writes: the ninja files of Soong and Kati."""
+    files = glob.glob(out_dir + "/*.ninja") + glob.glob(out_dir + "/soong/*.ninja")
+    return {os.path.relpath(f, out_dir): sha256_file(f) for f in sorted(files)}
 def host_free():
     """(available memory, free swap) of the host in GiB."""
     if allow_any and not os.path.exists(PROC + "/meminfo"):
@@ -108,5 +134,5 @@ def watch(proc, log, disk, floor):
     gib = lambda n: None if n is None else round(n / 2**30, 2)
     return {"stoppedForSpace": why == "space", "stoppedFor": why, "killedAfterGrace": killed,
             "memory": {"peakGiB": gib(cgroup_value("memory.peak")), "peakProcessesGiB": gib(peak or None), "peakSwapGiB": gib(cgroup_value("memory.swap.peak")),
-                       "kernelKills": cgroup_field("memory.events", "oom_kill"), "guard": GUARD}}
+                       "kernelKills": cgroup_field("memory.events", "oom_kill"), "guard": GUARD, **LIMITED}}
 `;

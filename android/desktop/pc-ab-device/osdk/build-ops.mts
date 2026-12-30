@@ -300,7 +300,7 @@ HOST_DIRS = ("/usr/bin", "/usr/lib/x86_64-linux-gnu", "/usr/lib/python3/dist-pac
 LUNCH_BUILD = 'set -e; jobs="$4"; source build/envsetup.sh >/dev/null; lunch "$1" $2 "$3"; shift 4; exec build/soong/soong_ui.bash --make-mode "$jobs" "$@"'
 CF_PRODUCT, CF_TARGETS = "lineage_cf_phone_x86_64", "droid hosttar"
 ALLOWED_TARGETS = (
-    "target-files-package otatools",
+    "target-files-package otatools", "nothing",
     CF_TARGETS,
     "Updater sysconfig_awai_updater",
     "AwaiAgentAccess privapp_allowlist_network.awai.agentaccess.xml hiddenapi_allowlist_network.awai.agentaccess.xml default-permissions_network.awai.agentaccess.xml",
@@ -405,7 +405,7 @@ try:
             os.chown(d, gad.pw_uid, gad.pw_gid)
         # Java tools (jarjar, turbine) create temporary files in /tmp whatever TMPDIR says. The host /tmp is not this
         # build's to change, so this run's tmp directory stands in for /tmp, in the namespace only.
-        mnt("--bind", tmp, "/tmp")
+        mnt("--bind", tmp, "/tmp"); limit_analysis(merged, root)
     env = dict(PATH="/usr/bin:/bin", HOME=home, TMPDIR=tmp, USER="gad", TARGET_PRODUCT=product, TARGET_BUILD_VARIANT=variant, OUT_DIR=a["outDirName"],
                GOMAXPROCS="8", GOMEMLIMIT="30GiB", PYTHONDONTWRITEBYTECODE="1",
                GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0="*")
@@ -686,12 +686,12 @@ try:
                     os.lchown(n, gad.pw_uid, gad.pw_gid)
     else:
         found = sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/obj/PACKAGING/target_files_intermediates/" + product + "-target_files*.zip")), key=os.path.getmtime)
-        if rc == 0 and found:
+        if rc == 0 and found and targets_str != "nothing":
             tf = found[-1]
             out.update({"targetFiles": os.path.relpath(tf, merged), "targetFilesSha256": sha256_file(tf), "targetFilesBytes": os.path.getsize(tf),
                         "targetFilesWritten": os.path.exists(os.path.join(upper, os.path.relpath(tf, merged)))})
         elif rc == 0:
-            out.update({"ok": False, "error": "no target-files zip"})
+            out.update({"analysis": analysis_files(os.path.join(merged, a["outDirName"]))} if targets_str == "nothing" else {"ok": False, "error": "no target-files zip"})
     out["upperBytes"] = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(upper) for f in fs if os.path.isfile(os.path.join(r, f)))
     finish(out)
 except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
@@ -4029,7 +4029,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
       highmemJobs: { re: /^([1-9]|1[0-6])$/, default: "2", doc: "how many of the jobs may be metalava, R8 and the like at once (NINJA_HIGHMEM_NUM_JOBS)" },
       targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, buildNumber: { re: /^\d{10}$/, doc: "ro.build.version.incremental" }, buildDateTime: { re: /^\d{10}$/, doc: "ro.build.date.utc in seconds, without it the time of the build. An update is refused when its date is older than the installed one: an older image made after its successor needs an earlier date" }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
-      targets: { re: new RegExp(`^(target-files-package otatools|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${FRAMEWORK_DEFAULTS_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS}|${LINEAGE_SETUPWIZARD_TARGETS}|${LAUNCHER3_QUICKSTEP_TARGETS}|${LINEAGE_SETTINGS_PROVIDER_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
+      targets: { re: new RegExp(`^(target-files-package otatools|nothing|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${FRAMEWORK_DEFAULTS_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS}|${LINEAGE_SETUPWIZARD_TARGETS}|${LAUNCHER3_QUICKSTEP_TARGETS}|${LINEAGE_SETTINGS_PROVIDER_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets; nothing: the analysis only, with the SHA-256 of its build files" },
       minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
     },
     impl: {
