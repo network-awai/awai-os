@@ -208,6 +208,16 @@ class Session(Rehearsal):
         done = tool("signing_agent.py", "titles", "--target", "vm-arm64", "--rehearsal", self.base / "full")
         self.assertEqual(json.loads(done.stdout)["missing"], [])
 
+    def test_a_role_without_a_recorded_title_is_found_by_the_pattern_of_the_pc_items(self):
+        import signing_agent
+        item = lambda kind, name: f"Awai OS Production Signing {kind} — {name} (2026-11-28)"
+        titles = [item(k, n) for n in ("com.android.adbd", "com.android.adbd payload", "media") for k in ("Keystore", "Password")] + [item("Keystore", "nfc")]
+        vault = type("V", (), {"titles": lambda self, where: {t: ("item", "vault") for t in titles}})()
+        os_role = {"scope": "os", "title": None, "passwordTitle": None}
+        items, missing, _ = signing_agent.match_titles({n: os_role for n in ("com.android.adbd", "com.android.adbd.payload", "nfc", "shared")} | {"ota": {"scope": "ota", "title": None}}, vault)
+        self.assertEqual({n: i[0] for n, i in items.items()}, {"com.android.adbd": titles[0], "com.android.adbd.payload": titles[2]})
+        self.assertEqual(missing, ["nfc", "ota", "shared"])  # no password, never by pattern, no item
+
 
 class SignerCheck(unittest.TestCase):
     table = json.loads((HERE / "roles.json").read_text())

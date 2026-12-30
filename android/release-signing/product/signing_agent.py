@@ -48,17 +48,32 @@ def load_roles(target, rehearsal):
     return table, roles
 
 
+PC_ITEM = re.compile(r"Awai OS Production Signing (Keystore|Password) — (.+) \(\d{4}-\d\d-\d\d\)")
+
+
+def label(text):
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
 def match_titles(roles, vault, where="Private"):
-    """Give every role its items. A role without a recorded title is looked up by the pattern of the ones on record."""
-    present, missing, items = vault.titles(where), [], {}
+    """Give every role its items: by the title on record, or by the name in the title pattern the PC's items on record have.
+
+    A wrong match does no harm: `serve` compares each key with the pinned public key of its role."""
+    present, missing, items, by_name = vault.titles(where), [], {}, {}
+    for title in present:
+        if title and (found := PC_ITEM.fullmatch(title)):
+            by_name.setdefault((found[1], label(found[2])), []).append(title)
     for name, role in sorted(roles.items()):
-        found = present.get(role.get("title")) if role.get("title") else None
-        password = present.get(role["passwordTitle"]) if role.get("passwordTitle") else None
-        if not found or (role.get("passwordTitle") and not password):
+        title, password = role.get("title"), role.get("passwordTitle")
+        if not title and role["scope"] == "os":
+            keystores, passwords = by_name.get(("Keystore", label(name)), []), by_name.get(("Password", label(name)), [])
+            title, password = (keystores[0], passwords[0]) if len(keystores) == len(passwords) == 1 else (None, None)
+        if not present.get(title) or (password and not present.get(password)):
             missing.append(name)
         else:
-            items[name] = (role["title"], password)
-    return items, missing, sorted(t for t in present if t and re.search(r"sign|apex|avb|key", t, re.I))
+            items[name] = (title, present[password] if password else None)
+    used = {title for title, _ in items.values()}
+    return items, missing, sorted(t for t in present if t and t not in used and re.search(r"sign|apex|avb|key", t, re.I))
 
 
 class Agent:
@@ -282,7 +297,7 @@ def main(argv):
     if args.command == "titles":
         _, roles = load_roles(args.target, args.rehearsal)
         items, missing, similar = match_titles(roles, Vault(args.rehearsal))
-        print(json.dumps({"matched": {n: i[0] for n, i in items.items()}, "missing": missing, "signingTitles": similar}, indent=1, ensure_ascii=False))
+        print(json.dumps({"matched": {n: i[0] for n, i in items.items()}, "missing": missing, "otherSigningTitles": similar}, indent=1, ensure_ascii=False))
     elif args.command == "serve":
         if not set(args.scopes) <= set(SCOPES) or not 1 <= args.minutes <= 240:
             raise Refused(f"--scopes takes {', '.join(SCOPES)}; --minutes is 1 to 240.")
