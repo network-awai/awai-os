@@ -123,7 +123,7 @@ the pins, in the same form, with these additions:
 
 A layer with a file the record does not know stops the build, and so does a bind of anything but recorded source.
 The one exception is `.awai-qa-inputs`: it may hold the evaluation AVB key, and the check reports its digest.
-`vm-arm64` has no record yet, so its builds stop here until it has been staged from one commit (AWAI-4861).
+Both targets have a record. The one of `vm-arm64` takes every patch of the PC except the eight for PC hardware (AWAI-4878).
 
 `notUsed` lists every other patch file under `android/desktop` with the reason why the product does not take it. A test
 fails when a patch file is in neither list.
@@ -168,7 +168,7 @@ invented. Full commands and outputs are in `resolve.log`.
 | `deps.log` | Dependency-closure traversal: 17 reached, 4 added, 0 absent (per project: path, pinned SHA, deps URL, entries, added/present; 404s recorded) |
 | `manifest-inputs.sha256` | SHA-256 of the manifest, logs, base files and every inventoried patch |
 | `pc-source-record.json` | The patches and files on top of the pins in the shared PC source tree, with order, SHA-256 and origin |
-| `source-record-7735hs.json` | The same for all source of the 7735HS product, with the files its staging Actions write |
+| `source-record-7735hs.json`, `source-record-vm-arm64.json` | The same for all source of one product, with the files its staging Actions write |
 | `test_complete_manifest.py` | Offline `unittest`: 40-hex everywhere, no inherited branch/tag, attributes + linkfile/copyfile fidelity vs sources, coverage, transitive deps, negative controls (a)-(f) |
 
 ## Not verified
