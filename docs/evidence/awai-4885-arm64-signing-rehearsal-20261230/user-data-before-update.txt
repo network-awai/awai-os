@@ -1,0 +1,13 @@
+$ shell locksettings get-disabled; mkdir -p /sdcard/Documents; echo "AWAI-4885 rehearsal: written on 1796450905" > /sdcard/Documents/rehearsal.txt; dd if=/dev/urandom of=/sdcard/Documents/rehearsal.bin bs=1048576 count=20 2>&1 | tail -1; content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:; content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:1 --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:Rehearsal; settings put system font_scale 1.1; sync; sha256sum /sdcard/Documents/rehearsal.*; content query --uri content://com.android.contacts/data --projection data1; settings get system font_scale; settings get secure android_id | sha256sum
+false
+20971520 bytes (20 M) copied, 0.036 s, 556 M/s
+bfb16eb80dc27d594e97b87d7664fd103f8c0312b8da89fd568f8ae679fac17b  /sdcard/Documents/rehearsal.bin
+b1f1db942df744451a174fb84942fccff6a311f098516a8e8501f7604d33c916  /sdcard/Documents/rehearsal.txt
+Row: 0 data1=Rehearsal
+1.1
+d9e62b381c16b9e156690a7b014d26b8702bdd671c563c8e826231b2e06ccc7b  -
+$ push W/ota/ota-906-inc905.zip /sdcard/Download/ota-906-inc905.zip
+W/ota/ota-906-inc905.zip: 1 file pushed, 0 skipped. 71.3 MB/s (168771 bytes in 0.002s)
+$ push W/ota/ota-wrongkey-906.zip /sdcard/Download/ota-wrongkey-906.zip
+W/ota/ota-wrongkey-906.zip: 1 file pushed, 0 skipped. 288.8 MB/s (168794 bytes in 0.001s)
+

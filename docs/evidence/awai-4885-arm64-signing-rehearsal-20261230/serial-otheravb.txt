@@ -1,0 +1,43 @@
+UEFI firmware (version 2024.02-2ubuntu0.10 built at 15:40:28 on Sep 23 2026)
+BdsDxe: loading Boot0001 "UEFI QEMU NVMe Ctrl AWAI-VM-ARM64 1" from PciRoot(0x0)/Pci(0x1,0x0)/NVMe(0x1,00-00-00-00-00-00-00-00)
+BdsDxe: starting Boot0001 "UEFI QEMU NVMe Ctrl AWAI-VM-ARM64 1" from PciRoot(0x0)/Pci(0x1,0x0)/NVMe(0x1,00-00-00-00-00-00-00-00)
+[5.3237] **** Generic Bootloader (GBL) ****
+[5.3266] Fingerprint: prod/mainline-18/eng.gad.2026-12-30
+[5.3302] VCS info: gbl-mainline:f0b55183f5bf-dirty
+[5.3333] Image path: \EFI\BOOT\BOOTAA64.EFI
+[5.3357] Opening Protocol<efi_types::protocol::Client<efi_types::defs::EfiBlockIoProtocol>>: expected minor version 31, got 1
+[5.3435] Block #0 GPT sync result: Found valid GPT.
+AWAI_EFI_TPM2_NV=COMMISSIONED
+AWAI_EFI_BOOT_PROVIDERS=REGISTERED
+[5.3684] Allocated 0x1000000 bytes for "general_load" buffer at 0x13b2bc000.
+[5.3925] Allocated 0x8000000 bytes for "kernel" buffer at 0x133200000.
+[5.4120] Allocated 0x6000000 bytes for "ramdisk" buffer at 0x12d0ba000.
+[5.4175] Allocated 0x400000 bytes for "fdt" buffer at 0x12ccb8018.
+[5.4230] Try booting as Android
+[5.4253] Boot mode from BCB: Normal
+[5.4279] Hardware triggered boot mode override: None
+AWAI_EFI_QUICK_RESTARTS=0
+[5.4356] FW requested 0 extra partitions to be loaded/verified
+external\gbl++gbl_new_local_repository+avb\libavb\avb_slot_verify.c:950: ERROR: vbmeta_a: Public key used to sign data rejected.
+[5.4481] AVB verification failed with Public key rejected or data not signed. Device is unlocked: false. Color: red. Cannot continue boot.
+AWAI_EFI_RETURN_TO_FIRMWARE
+BdsDxe: failed to start Boot0001 "UEFI QEMU NVMe Ctrl AWAI-VM-ARM64 1" from PciRoot(0x0)/Pci(0x1,0x0)/NVMe(0x1,00-00-00-00-00-00-00-00): Security Violation
+BdsDxe: loading Boot0002 "EFI Internal Shell" from Fv(64074AFE-340A-4BE6-94BA-91B5B4D0F71E)/FvFile(7C04A583-9E3E-4F1C-AD65-E05268D0B4D1)
+BdsDxe: starting Boot0002 "EFI Internal Shell" from Fv(64074AFE-340A-4BE6-94BA-91B5B4D0F71E)/FvFile(7C04A583-9E3E-4F1C-AD65-E05268D0B4D1)
+BdsDxe: failed to start Boot0002 "EFI Internal Shell" from Fv(64074AFE-340A-4BE6-94BA-91B5B4D0F71E)/FvFile(7C04A583-9E3E-4F1C-AD65-E05268D0B4D1): Security Violation
+[5.5460] **** Generic Bootloader (GBL) ****
+[5.5489] Fingerprint: prod/mainline-18/eng.gad.2026-12-30
+[5.5526] VCS info: gbl-mainline:f0b55183f5bf-dirty
+[5.5558] Image path: \EFI\BOOT\BOOTAA64.EFI
+[5.5585] Opening Protocol<efi_types::protocol::Client<efi_types::defs::EfiBlockIoProtocol>>: expected minor version 31, got 1
+[5.5666] Block #0 GPT sync result: Found valid GPT.
+AWAI_EFI_SECURE_BOOT=ON
+AWAI_EFI_TPM2_PCR_SOURCE=LINKED_EFI
+AWAI_EFI_TPM2_PCR4_SHA256=c537bf7dd73b8c4d9f1285b4f32f71a9b59869d96ff27064d4c5f0236c6ecc77
+AWAI_EFI_TPM2_PCR7_SHA256=82bc074075f5b731420ea265a31740ef5276b71d9a4a689adbce99cf497635b6
+AWAI_EFI_TPM2_PCR13_SHA256=0000000000000000000000000000000000000000000000000000000000000000
+AWAI_EFI_TPM2_PCR_READ=COMPLETE
+[5.5759] AWAI_EFI_REFUSED=TPM_POLICY_MISMATCH
+AWAI_EFI_RETURN_TO_FIRMWARE
+BdsDxe: No bootable option or device was found.
+BdsDxe: Press any key to enter the Boot Manager Menu.
