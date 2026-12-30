@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { REPO_CI_ARTIFACT_ROOT } from "./awai-repo-ci.mts";
 import { BUILD_ACTIONS } from "./build-ops.mts";
 import { signingFile } from "./product-signing-actions.mts";
 import { AWAI_4885_SIGNING_DECISION } from "./product-signing-decision.mts";
@@ -11,7 +12,8 @@ import { specById } from "./script-actions.mts";
 import { computeInputsDigest, computeTotals } from "./shipping-agent-ops-decisions.mts";
 
 const SHA = "a".repeat(64);
-const sign = { target: "7735hs", targetFiles: "/home/gad/t.zip", targetFilesSha256: SHA, rollbackIndex: "6", source: "/home/gad/src", hostTools: "/home/gad/host", session: "sitting-1", work: "/home/gad/w", out: "/home/gad/o.zip", threads: "8", rehearsalRoles: "" };
+const HOME = path.posix.dirname(REPO_CI_ARTIFACT_ROOT); // of the build user on gad
+const sign = { target: "7735hs", targetFiles: `${HOME}/t.zip`, targetFilesSha256: SHA, rollbackIndex: "6", source: `${HOME}/src`, hostTools: `${HOME}/host`, session: "sitting-1", work: `${HOME}/w`, out: `${HOME}/o.zip`, threads: "8", rehearsalRoles: "" };
 const hosted = (name: string) => BUILD_ACTIONS[name].impl as unknown as { user: string; step: string; input: (p: Record<string, string>) => Record<string, unknown> };
 
 test("the role table names one public key per role, the same OS keys for both targets, and no key of its own", () => {
@@ -42,8 +44,8 @@ test("sign-target-files and generate-signed-ota send programs and public data to
 test("every parameter of a signing step takes the paths the build host really has", () => {
   const on = (name: string, param: string, value: string) => BUILD_ACTIONS[name].params[param].re.test(value);
   for (const name of ["sign-target-files", "generate-signed-ota"]) {
-    assert.ok(on(name, "source", "/home/gad/awai-desktop-e0b6e768/src") && !on(name, "source", "/home/gad/github/workspaces/x/src") && !on(name, "source", "/home/gad/awai-desktop-e0b6e768/src/../x"));
-    assert.ok(on(name, "targetFiles", "/home/gad/github/workspaces/claude/x/tf-1.zip"));
+    assert.ok(on(name, "source", `${HOME}/awai-desktop-e0b6e768/src`) && !on(name, "source", `${HOME}/github/workspaces/x/src`) && !on(name, "source", `${HOME}/awai-desktop-e0b6e768/src/../x`));
+    assert.ok(on(name, "targetFiles", `${HOME}/github/workspaces/claude/x/tf-1.zip`));
   }
 });
 

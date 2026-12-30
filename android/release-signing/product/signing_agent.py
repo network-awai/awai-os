@@ -156,7 +156,7 @@ class Agent:
             return [sys.executable, "-I", "-c", program, "relay", str(self.args.local_relay)]
         quoted = "'" + program.replace("'", "'\\''") + "'"
         return ["ssh", "-o", "BatchMode=yes", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3", HOST,
-                f"runuser -u gad -- python3 -I -c {quoted} relay /home/gad/.awai-signing/{self.args.session}.sock"]
+                f"runuser -u gad -- python3 -I -c {quoted} relay ~gad/.awai-signing/{self.args.session}.sock"]
 
     def open_host(self):
         if not self.opened.is_set():

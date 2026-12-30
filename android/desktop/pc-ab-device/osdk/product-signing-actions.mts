@@ -67,7 +67,7 @@ try:
     if os.path.lexists(work) or os.path.lexists(out):
         raise ValueError("work and out must not exist")
     config = {"target": a["target"], "input": host_path(a["targetFiles"], "targetFiles"), "inputSha256": a["targetFilesSha256"], "output": out, "rollbackIndex": a["rollbackIndex"],
-              "source": a["source"], "tools": host_path(a["hostTools"], "hostTools"), "work": work, "socket": "/home/gad/.awai-signing/%s.sock" % a["session"], "threads": a["threads"]}
+              "source": a["source"], "tools": host_path(a["hostTools"], "hostTools"), "work": work, "socket": os.path.expanduser("~gad/.awai-signing/%s.sock" % a["session"]), "threads": a["threads"]}
     with open(os.path.join(here, "config.json"), "w") as f:
         json.dump(config, f)
     log = os.path.join(w, "sign.log")
@@ -92,7 +92,7 @@ try:
         f.write("-----BEGIN CERTIFICATE-----\n" + a["certificate"] + "\n-----END CERTIFICATE-----\n")
     subprocess.run([os.path.join(java, "javac"), "-d", os.path.join(here, "provider"), os.path.join(here, "AwaiRemote.java")], check=True, capture_output=True, text=True)
     os.environ.update(PATH=":".join((os.path.join(tools, "bin"), java, "/usr/bin:/bin")), LD_LIBRARY_PATH=os.path.join(tools, "lib64"), TMPDIR=os.path.join(here, "tmp") if not a["scratch"] else host_path(a["scratch"], "scratch"),
-                      AWAI_JAVA=os.path.join(java, "java"), AWAI_SIGN_PROVIDER=os.path.join(here, "provider"), AWAI_SIGN_SOCKET="/home/gad/.awai-signing/%s.sock" % a["session"], AWAI_OTA_TOOLS=tools)
+                      AWAI_JAVA=os.path.join(java, "java"), AWAI_SIGN_PROVIDER=os.path.join(here, "provider"), AWAI_SIGN_SOCKET=os.path.expanduser("~gad/.awai-signing/%s.sock" % a["session"]), AWAI_OTA_TOOLS=tools)
     incremental = ["--source-target-files", host_path(a["sourceTargetFiles"], "sourceTargetFiles"), "--source-sha256", a["sourceSha256"]] if a["sourceTargetFiles"] else []
     log = os.path.join(w, "ota.log")
     rc, tail = logged([sys.executable, "-I", os.path.join(here, "updater-feed.py"), "generate-ota", host_path(a["targetFiles"], "targetFiles"), out, "--key", os.path.join(here, "public/ota"),

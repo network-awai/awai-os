@@ -98,7 +98,7 @@ an earlier date: `buildDateTime` = `ro.build.date.utc` of the candidate minus 36
 
 Each runs as `node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action NAME --issue AWAI-4885 --param key=value …`, then
 `… execute --run RUN_ID --receipt DIGEST --approval REFERENCE`. Paths are on gad. `HOST` is the host output of a build
-(`…/out_awai_release/host/linux-x86`), `SRC` is `/home/gad/awai-desktop-e0b6e768/src`, `D` is the signing disk, `S` is the session name.
+(`…/out_awai_release/host/linux-x86`), `SRC` is `awai-desktop-e0b6e768/src` in the home directory of `gad`, as an absolute path, `D` is the signing disk, `S` is the session name.
 
 | Step | Action | Parameters |
 | --- | --- | --- |
