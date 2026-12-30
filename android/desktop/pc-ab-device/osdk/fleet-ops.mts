@@ -1766,7 +1766,7 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
       const efiRev = need(params.efiRev, RE.rev, "param efiRev");
       const profile = opt(params.profile, RE.hostPath, "param profile");
       const profileSha256 = profile ? need(params.profileSha256, RE.sha256, "param profileSha256") : undefined;
-      const arch = opt(params.arch, /^(x86_64|arm64)$/, "param arch"), testAvbKey = opt(params.testAvbKey, RE.hostPath, "param testAvbKey"); // stage_pinned_gbl.py refuses the key for the PC
+      const arch = opt(params.arch, /^(x86_64|arm64)$/, "param arch"), testAvbKey = opt(params.testAvbKey, RE.hostPath, "param testAvbKey"); // sign-efi.py refuses a loader with a test key
       const tree = (ctx.efiTree ?? gitEfiTree)(efiRev);
       const result = ctx.runner(HOSTED_PROGRAM, hostedInput(String(op.operationId), GBL_BUILD_STEP, "gad",
         { tree: tree.toString("base64"), treeSha256: sha256(tree), profile, profileSha256, arch, testAvbKey, artifactId, operationId: String(op.operationId) }), 6 * 3600_000);
@@ -1776,7 +1776,7 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
       await act(ctx.writer, "record-efi-artifact", {
         artifactId, displayName: `GBL ${profile ? "product" : "reference"} build of awai-os ${efiRev.slice(0, 12)}`, kind: "gbl",
         unsignedSha256, unsignedBytes: Number(typed.unsignedBytes), signerKey: "none", buildRunId: String(op.operationId),
-        sourceRef: `network-awai/awai-os@${efiRev}:android/desktop/mainline-generic/efi; gbl f0b55183; backend ${result.backendMode} ${result.backendSha256}${arch === "arm64" ? `; aarch64, AVB key ${result.avbKey}` : ""}`,
+        sourceRef: `network-awai/awai-os@${efiRev}:android/desktop/mainline-generic/efi; gbl f0b55183; backend ${result.backendMode} ${result.backendSha256}${arch === "arm64" ? "; aarch64" : ""}${arch === "arm64" || testAvbKey ? `, AVB key ${result.avbKey}` : ""}`,
         issueKey: op.issueKey,
       });
       return { ok: true, summary: `${artifactId}: unsigned ${unsignedSha256}, backend ${result.backendMode} ${String(result.backendSha256).slice(0, 12)}`, evidence: JSON.stringify(result) };

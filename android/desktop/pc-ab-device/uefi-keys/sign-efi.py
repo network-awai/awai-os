@@ -3,7 +3,8 @@
 
   sign-efi.py [--key v1|v2] OSSLSIGNCODE IN.efi SHA256 OUT.efi      (default key: v2)
 
-The input must match its stated SHA-256 and carry no signature. The key is read once with `op document get`,
+The input must match its stated SHA-256 and carry no signature. An Awai loader must hold the release AVB key: one with a
+test key starts evaluation images and is for a VM only (AWAI-4866). The key is read once with `op document get`,
 which asks the owner to approve in 1Password, kept in this process, passed to osslsigncode on stdin, and never
 written to disk or printed. The result is verified against the pinned db certificate before it is kept.
 Record every signing (subject, SHA-256 before and after, approval) in the issue and the OSDK signing ledger.
@@ -23,6 +24,19 @@ KEYS = {  # db v1 was exposed in an agent session log on 2026-12-07 and is being
 }
 SECRET_BLOCK = re.compile(rb"-----BEGIN (?:RSA |EC )?PRIVATE KEY-----.+?-----END (?:RSA |EC )?PRIVATE KEY-----\n?", re.S)
 
+LOADER_MARK = b"AWAI_EFI_REFUSED"  # every Awai loader prints it, no other EFI program that is signed here
+AVB_KEY_HEADER = HERE.parents[1] / "mainline-generic/efi/release-avb-key.h"
+
+
+def loader_problem(data, header=AVB_KEY_HEADER):
+    """Why this EFI must not get the product signature, or None."""
+    key = bytes(int(value, 16) for value in re.findall(r"0x([0-9a-f]{2})\b", header.read_text()))
+    if len(key) != 1032:
+        return f"{header.name} does not hold the release AVB key."
+    if LOADER_MARK in data and key not in data:
+        return "This loader does not hold the release AVB key: it is a test loader for a VM."
+    return None
+
 
 def main(argv):
     version = "v2"
@@ -37,6 +51,8 @@ def main(argv):
         raise SystemExit(f"{output} exists.")
     if sha256(source.read_bytes()).hexdigest() != expected:
         raise SystemExit(f"{source} does not match the stated SHA-256.")
+    if problem := loader_problem(source.read_bytes()):
+        raise SystemExit(problem)
     listed = subprocess.run([signer, "verify", "-in", source], capture_output=True, text=True)
     if "No signature found" not in listed.stdout + listed.stderr:
         raise SystemExit(f"{source} already carries a signature.")
