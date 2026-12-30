@@ -66,6 +66,8 @@ VENDOR_LINEAGE_PATCHES = (
     "vendor-lineage-no-upstream-legal-link.patch",
 )
 LINEAGE_SDK_PATCH = "lineage-sdk-no-trust-welcome.patch"
+# AudioFX overrides MusicFX, so without AudioFX the image would get MusicFX in its place (AWAI-4866).
+BUILD_MAKE_PATCH = "build-exclude-musicfx.patch"
 
 
 def parse_args(argv: list[str]) -> tuple[bool, str | None, Path]:
@@ -287,7 +289,7 @@ def main(argv: list[str]) -> int:
             print("virtio-common ext4 userdata checkpoint device wait: enabled")
 
     # These patches apply only in the source checkout prepared for Awai PC.
-    for project, name in [("vendor/lineage", n) for n in VENDOR_LINEAGE_PATCHES] + [("lineage-sdk", LINEAGE_SDK_PATCH)]:
+    for project, name in [("vendor/lineage", n) for n in VENDOR_LINEAGE_PATCHES] + [("lineage-sdk", LINEAGE_SDK_PATCH), ("build/make", BUILD_MAKE_PATCH)]:
         tree, patch = src / project, patches_dir / name
         if git_apply_check(tree, patch, reverse=True):
             print(f"{project} {name}: already applied")

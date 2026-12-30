@@ -1177,7 +1177,7 @@ test("stage-build-candidate accepts pilot feed template placeholders and require
     ...base,
     mode: "stage",
     otaLayout: "true",
-    updaterFeed: "https://ota.awai.network/v1/pc/pilot/{device}/{incr}/builds.json",
+    updaterFeed: "https://ota.awai.network/v1/pc/pilot/{device}/{incr}/builds.json", gpuDrmNodes: "card0,card1,renderD128",
   }, { runId: "sbc-ok" });
   assert.equal(ok.decision, "allow-execute", ok.reasons.join());
 
@@ -1185,10 +1185,10 @@ test("stage-build-candidate accepts pilot feed template placeholders and require
     ...base,
     mode: "stage",
     otaLayout: "true",
-    updaterFeed: "https://ota.awai.network/v1/pc/pilot/{unknown}/builds.json",
+    updaterFeed: "https://ota.awai.network/v1/pc/pilot/{unknown}/builds.json", gpuDrmNodes: "card0/../edid",
   }, { runId: "sbc-bad-ph" });
   assert.equal(badPlaceholder.decision, "fail-closed-block");
-  assert.ok(badPlaceholder.reasons.includes("invalid-param:updaterFeed"), badPlaceholder.reasons.join());
+  assert.ok(badPlaceholder.reasons.includes("invalid-param:gpuDrmNodes") && badPlaceholder.reasons.includes("invalid-param:updaterFeed"), badPlaceholder.reasons.join());
 
   const missingFeed = await validate(c, "stage-build-candidate", {
     ...base,

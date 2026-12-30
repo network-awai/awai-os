@@ -3882,7 +3882,7 @@ try:
     if a.get("pcFirmware"):
         argv += ["--pc-firmware", host_path(a["pcFirmware"], "pcFirmware")]
     if a.get("gpuPciPath"):
-        argv += ["--gpu-pci-path", a["gpuPciPath"]]
+        argv += ["--gpu-pci-path", a["gpuPciPath"]] + ["--gpu-drm-node=" + n for n in (a.get("gpuDrmNodes") or "").split(",") if n]
     rc, tail = logged(argv, os.path.join(w, "stage.log"))
     finish({"ok": rc == 0, "mode": a["mode"], "rc": rc, "logTail": tail[-1500:]})
 except (OSError, ValueError, KeyError) as exc:
@@ -3998,13 +3998,13 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       otaLayout: flag("A/B OTA layout"), standardApps: flag("standard apps"), updateInstaller: flag("update installer"),
       protectedBoot: flag("protected boot"), arch: { re: /^(x86_64|arm64)$/, default: "x86_64", doc: "arm64: the VM of AWAI-4098, without PC firmware and labels" },
       updaterFeed: { re: /^https:\/\/ota\.awai\.network\/v1\/(?:pc\/pilot|vm-arm64)\/(?:[A-Za-z0-9._/-]|\{(?:device|type|incr)\})+$/, doc: "pilot feed, or with arch=arm64 the vm-arm64 feed ({device}, {type}, {incr} placeholders allowed)" },
-      pcFirmware: host("Linux firmware source", false), gpuPciPath: { re: /^\/devices\/pci[0-9a-f:./]+$/ },
+      pcFirmware: host("Linux firmware source", false), gpuPciPath: { re: /^\/devices\/pci[0-9a-f:./]+$/ }, gpuDrmNodes: { re: /^(card|renderD)\d{1,3}(,(card|renderD)\d{1,3}){0,7}$/, doc: "DRM nodes seen on the hardware, for example card0,card1,renderD128" },
     },
     impl: {
       kind: "hosted", step: STAGE_BUILD_CANDIDATE_STEP, user: "gad", timeoutMs: 3600_000, tree: MAINLINE_TREE,
       input: (p) => ({
         source: p.source, config: p.config, mode: p.mode, otaLayout: truthy(p.otaLayout), standardApps: truthy(p.standardApps),
-        updateInstaller: truthy(p.updateInstaller), protectedBoot: truthy(p.protectedBoot), arch: p.arch, updaterFeed: p.updaterFeed, pcFirmware: p.pcFirmware, gpuPciPath: p.gpuPciPath,
+        updateInstaller: truthy(p.updateInstaller), protectedBoot: truthy(p.protectedBoot), arch: p.arch, updaterFeed: p.updaterFeed, pcFirmware: p.pcFirmware, gpuPciPath: p.gpuPciPath, gpuDrmNodes: p.gpuDrmNodes,
       }),
     },
     replaces: ["android/desktop/mainline-generic/ab/stage-build-candidate.py (run by hand)"],

@@ -13,6 +13,7 @@ b8ec31c3426e53e864958941a0137d298ccd471147ad1c7ebc985008df1fd26d  android/deskto
 1f6840e49c9837a8aea187deb4c59e8b770dcb9bf5d7637a2e082be991af1c31  android/desktop/manifest/base/SHA256SUMS
 0990115b28a5118e54aa18acc76d8f8c620c1f4070749821119197558e92c374  android/desktop/manifest/base/snippets/lineage.xml
 3b2116867b8841f5c5e7ffee2fee5e6116c2350db1f596f15c436e0ef23525fc  android/desktop/target-files/mkbootimg-header-version.patch
+c0a0eafcbe55d971318e34e3a39a893caea9604d8a0e222f1e04a2f6925f43dd  android/desktop/pc-ab-device/patches/build-exclude-musicfx.patch
 bd6b765d9ddbae857525c1778dfe286fd01f52f824e031f565babc40a52575b1  android/desktop/pc-ab-device/patches/build-no-trade-in-mode-trigger.patch
 1fe48fe0027594796b8a99d4e367e3b8c6d53c0265e8a6483b37c7bbaa74436e  android/desktop/pc-ab-device/patches/mainline-common-user-no-insecure-debugging.patch
 1cdb1b49fc0bcfd553a886d58f98f7fd2952be034d2527575fcb11077b01ff35  android/desktop/pc-ab-device/patches/updater-empty-feed-withdrawal.patch

@@ -31,6 +31,7 @@
  "projects": {
   "build/make": {
    "patches": [
+    { "patch": "android/desktop/pc-ab-device/patches/build-exclude-musicfx.patch", "sha256": "c0a0eafcbe55d971318e34e3a39a893caea9604d8a0e222f1e04a2f6925f43dd", "origin": "applied by pc-ab-device-7735hs" },
     { "patch": "android/desktop/pc-ab-device/patches/build-no-trade-in-mode-trigger.patch", "sha256": "bd6b765d9ddbae857525c1778dfe286fd01f52f824e031f565babc40a52575b1", "origin": "applied by shipping-debug-lockdown; written for Awai" }
    ]
   },
@@ -87,7 +88,7 @@
     { "path": "awai-ab/sepolicy/awai_gpu_identity.te", "source": "android/desktop/mainline-generic/ab/sepolicy/awai_gpu_identity.te" },
     { "path": "awai-ab/sepolicy/awai_hardware_detect.te", "source": "android/desktop/mainline-generic/ab/protected-v3/sepolicy/awai_hardware_detect.te" },
     { "path": "awai-ab/sepolicy/file_contexts", "source": "android/desktop/mainline-generic/ab/protected-v3/sepolicy/file_contexts" },
-    { "path": "awai-ab/sepolicy/genfs_contexts", "sha256": "e2b86bbcabb37db2304906ae2dc257e4c73f169bf79854ab7d8c29e1b51bb3ea", "stagedBy": "stage-build-candidate" },
+    { "path": "awai-ab/sepolicy/genfs_contexts", "sha256": "10d59fb3c6a59f36c6ff47ca883356d444988486ee5cb0e9c14e7f8251b4833e", "stagedBy": "stage-build-candidate" },
     { "path": "awai-ab/sepolicy/property_contexts", "source": "android/desktop/mainline-generic/ab/protected-v3/sepolicy/property_contexts" },
     { "path": "awai-ab/sepolicy/service_contexts", "source": "android/desktop/mainline-generic/ab/sepolicy/service_contexts" },
     { "path": "awai-bootanimation/bootanimation.zip", "source": "android/desktop/mainline-bootanimation/bootanimation.zip" },

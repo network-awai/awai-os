@@ -1,0 +1,11 @@
+diff --git a/target/product/handheld_system.mk b/target/product/handheld_system.mk
+--- a/target/product/handheld_system.mk
++++ b/target/product/handheld_system.mk
+@@ -59,7 +59,6 @@ PRODUCT_PACKAGES += \
+     ManagedProvisioning \
+     MmsService \
+     MtpService \
+-    MusicFX \
+     PacProcessor \
+     preinstalled-packages-platform-handheld-system.xml \
+     PrintRecommendationService \
