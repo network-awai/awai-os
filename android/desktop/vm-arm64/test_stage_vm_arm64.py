@@ -39,7 +39,28 @@ def added(patch):
 
 
 # Text of the pinned source that no patch of this repository touches.
-PINNED = {"soong.go": "\tinvocationEnv := make(map[string]string)\n\tif pb.debugPort != \"\" {\n\t}\n"}
+PINNED = {
+    "soong.go": "\tinvocationEnv := make(map[string]string)\n\tif pb.debugPort != \"\" {\n\t}\n",
+    "BluetoothUtils.java": "        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();\n        try {\n            // b/381777424 The\n",
+    "SavedBluetoothDeviceUpdater.java": "    @Override\n    public void forceUpdate() {\n        if (mBluetoothAdapter.isEnabled()) {\n",
+    "AccessibilityHearingAidPreferenceController.java": """
+        mProfileManager = mLocalBluetoothManager.getProfileManager();
+        mHelper = new HearingAidHelper(context);
+        return mHelper.isHearingAidSupported() ? AVAILABLE : UNSUPPORTED_ON_DEVICE;
+    public void onStart() {
+        IntentFilter filter = new IntentFilter();
+    public void onStop() {
+        mContext.unregisterReceiver(mHearingAidChangedReceiver);
+""",
+    "BluetoothPairingDetail.java": "        super.onStart();\n        mAvailableDevicesCategory.setProgress(mBluetoothAdapter.isDiscovering());\n",
+    "DevicePickerFragment.java": """
+        super.onStart();
+        mLocalManager.getCachedDeviceManager().clearNonBondedDevices();
+        disableScanning();
+        super.onStop();
+""",
+    "AirplaneModeSyncPreference.kt": "            getSystemService(BluetoothManager::class.java).adapter.isEnabled\n",
+}
 VERIFIER = f"{STAGER.UPDATER_JAVA}/misc/ReleaseManifestVerifier.java"
 
 
@@ -57,7 +78,7 @@ class StageVmArm64(unittest.TestCase):
     def test_stages_once_and_checks(self):
         with self.assertRaisesRegex(ValueError, "not fully staged"):
             STAGER.run(self.src, True)
-        self.assertEqual(STAGER.run(self.src, False), "changed 10 files")
+        self.assertEqual(STAGER.run(self.src, False), "changed 16 files")
         self.assertEqual(STAGER.run(self.src, True), "staged")
         self.assertEqual(STAGER.run(self.src, False), "changed 0 files")
         for path, _, _ in STAGER.EDITS:
@@ -79,6 +100,19 @@ class StageVmArm64(unittest.TestCase):
         self.assertEqual([(e.tag, e.get("name")) for e in features],
                          [("unavailable-feature", f"android.hardware.{name}") for name in ("bluetooth", "bluetooth_le")])
         self.assertIn(f"{STAGER.FEATURES}:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/", product)
+
+    def test_settings_does_without_an_adapter(self):
+        STAGER.run(self.src, False)
+        # In each file, the check comes before the first use of what is missing without an adapter.
+        for path, check, use in (
+            (STAGER.BLUETOOTH_UTILS, "if (adapter == null) return false;", "try {"),
+            (f"{STAGER.SETTINGS}/bluetooth/SavedBluetoothDeviceUpdater.java", "if (mBluetoothAdapter == null) return;", "mBluetoothAdapter.isEnabled()"),
+            (f"{STAGER.SETTINGS}/bluetooth/BluetoothPairingDetail.java", "if (mBluetoothAdapter == null) {", "mBluetoothAdapter.isDiscovering()"),
+            (f"{STAGER.SETTINGS}/bluetooth/DevicePickerFragment.java", "if (mLocalManager == null) {", "mLocalManager.get"),
+            (STAGER.HEARING, "mLocalBluetoothManager == null ? null :", "mLocalBluetoothManager.getProfileManager()"),
+        ):
+            text = (self.src / path).read_text(encoding="utf-8")
+            self.assertLess(text.index(check), text.index(use), path)
 
     def test_the_updater_takes_arm64_manifests_and_refuses_pc_ones(self):
         STAGER.run(self.src, False)

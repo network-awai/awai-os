@@ -855,6 +855,13 @@
      "sha256": "1b9087e9fd598db31cc6319fdbd825723ca30e6fc7049340a025050f6d5926b8",
      "origin": "applied by agent-access"
     }
+   ],
+   "files": [
+    {
+     "path": "packages/SettingsLib/src/com/android/settingslib/bluetooth/BluetoothUtils.java",
+     "sha256": "5c40a17030c2cca7984df4160a429bdb4a60bed2d3e868a7e5f4b7e169993a50",
+     "stagedBy": "apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): Settings without a Bluetooth adapter"
+    }
    ]
   },
   "hardware/mainline/common": {
@@ -989,6 +996,33 @@
      "patch": "android/desktop/pc-ab-device/patches/settings-screen-reader-in-setup.patch",
      "sha256": "b26edfc7b65994e1b10b1a1f19a4bfbdec90fd281ebc741f3c5ada2d45c62ccf",
      "origin": "applied by pc-ab-device-vm-arm64"
+    }
+   ],
+   "files": [
+    {
+     "path": "src/com/android/settings/accessibility/AccessibilityHearingAidPreferenceController.java",
+     "sha256": "886541288844649e5e388bcba7b3bb8e64179029aa5dbab772088f70805c37cd",
+     "stagedBy": "apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): Settings without a Bluetooth adapter"
+    },
+    {
+     "path": "src/com/android/settings/bluetooth/BluetoothPairingDetail.java",
+     "sha256": "9220054c6fe153d8782784e38da85469b241d32aaf44674faa299b35a94807a8",
+     "stagedBy": "apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): Settings without a Bluetooth adapter"
+    },
+    {
+     "path": "src/com/android/settings/bluetooth/DevicePickerFragment.java",
+     "sha256": "4c4d8ed0eda6bb0cd1016288bcff41e6e2b36f4df8ff38d6fed0526a87436c60",
+     "stagedBy": "apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): Settings without a Bluetooth adapter"
+    },
+    {
+     "path": "src/com/android/settings/bluetooth/SavedBluetoothDeviceUpdater.java",
+     "sha256": "0b1608043126e6756be2fc5d05a9d591df08ee5248f36be66b7725673f143453",
+     "stagedBy": "apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): Settings without a Bluetooth adapter"
+    },
+    {
+     "path": "src/com/android/settings/network/AirplaneModeSyncPreference.kt",
+     "sha256": "90d7046f600182e28d711365a53da4b90948a57521d60c9f4a9ba86f7123adbe",
+     "stagedBy": "apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): Settings without a Bluetooth adapter"
     }
    ]
   },

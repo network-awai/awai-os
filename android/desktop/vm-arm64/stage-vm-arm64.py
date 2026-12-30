@@ -7,7 +7,9 @@ Usage: stage-vm-arm64.py [--check] <source tree root>
 Run it last: after the shared source patch profiles and `stage-build-candidate.py --arch arm64`, which stages the
 product itself. The patches name the 7735HS device, Generic_x86_64; this changes that name in the tree, so the PC patches
 stay as they are. It also gives the product the name people see, and leaves Bluetooth out: a VM has no adapter, and the
-Bluetooth process ends again and again without one. One edit is for the build itself: its memory limit. Every text it replaces must be present exactly once; otherwise it stops. A second run changes nothing.
+Bluetooth process ends again and again without one; some pages of Settings have to be told. One edit is for the build
+itself: its memory limit. Every text it replaces must be present exactly once; otherwise it stops. A second run changes
+nothing.
 """
 
 import argparse
@@ -33,6 +35,9 @@ FILES = (
 </permissions>
 """),
 )
+BLUETOOTH_UTILS = "frameworks/base/packages/SettingsLib/src/com/android/settingslib/bluetooth/BluetoothUtils.java"
+SETTINGS = "packages/apps/Settings/src/com/android/settings"
+HEARING = f"{SETTINGS}/accessibility/AccessibilityHearingAidPreferenceController.java"
 SETUP = "packages/apps/SetupWizard/app/src/main/java/org/lineageos/setupwizard"
 UPDATER_JAVA = "packages/apps/Updater/app/src/main/java/org/lineageos/updater"
 # (file, text, replacement)
@@ -56,6 +61,31 @@ EDITS = (
     (BOARD_MK, f"AWAI_GENERIC_AB_BOOT_PACKAGING := true\ninclude {GENERIC}/awai-ab/board-inputs.mk",
      "AWAI_GENERIC_AB_BOOT_PACKAGING := true\n$(call soong_config_set,mainline_common_libinit,set_properties_from,none)\n"
      f"include {GENERIC}/awai-ab/board-inputs.mk"),
+    # AOSP's Settings expects an adapter on the pages below and ended without one (NullPointerException). "Connected
+    # devices" now opens without Bluetooth entries, Accessibility without "Hearing devices", and the two pages that only
+    # look for Bluetooth devices close at once.
+    (BLUETOOTH_UTILS, "        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();\n        try {\n            // b/381777424 ",
+     "        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();\n        if (adapter == null) return false;\n"
+     "        try {\n            // b/381777424 "),
+    (f"{SETTINGS}/bluetooth/SavedBluetoothDeviceUpdater.java", "    public void forceUpdate() {\n        if (mBluetoothAdapter.isEnabled()) {",
+     "    public void forceUpdate() {\n        if (mBluetoothAdapter == null) return;\n        if (mBluetoothAdapter.isEnabled()) {"),
+    (HEARING, "        mProfileManager = mLocalBluetoothManager.getProfileManager();\n        mHelper = new HearingAidHelper(context);",
+     "        mProfileManager = mLocalBluetoothManager == null ? null : mLocalBluetoothManager.getProfileManager();\n"
+     "        mHelper = mLocalBluetoothManager == null ? null : new HearingAidHelper(context);"),
+    (HEARING, "        return mHelper.isHearingAidSupported() ?", "        return mHelper != null && mHelper.isHearingAidSupported() ?"),
+    (HEARING, "    public void onStart() {\n        IntentFilter filter",
+     "    public void onStart() {\n        if (mLocalBluetoothManager == null) return;\n        IntentFilter filter"),
+    (HEARING, "    public void onStop() {\n        mContext.unregisterReceiver",
+     "    public void onStop() {\n        if (mLocalBluetoothManager == null) return;\n        mContext.unregisterReceiver"),
+    (f"{SETTINGS}/bluetooth/BluetoothPairingDetail.java", "        super.onStart();\n        mAvailableDevicesCategory",
+     "        super.onStart();\n        if (mBluetoothAdapter == null) {\n            finish();\n            return;\n        }\n"
+     "        mAvailableDevicesCategory"),
+    (f"{SETTINGS}/bluetooth/DevicePickerFragment.java", "        super.onStart();\n        mLocalManager.",
+     "        super.onStart();\n        if (mLocalManager == null) {\n            finish();\n            return;\n        }\n        mLocalManager."),
+    (f"{SETTINGS}/bluetooth/DevicePickerFragment.java", "        disableScanning();\n        super.onStop();",
+     "        if (mLocalManager != null) disableScanning();\n        super.onStop();"),
+    (f"{SETTINGS}/network/AirplaneModeSyncPreference.kt", "getSystemService(BluetoothManager::class.java).adapter.isEnabled\n",
+     "getSystemService(BluetoothManager::class.java).adapter?.isEnabled == true\n"),
     # soong_build starts with an empty environment. Without the limit that source-build-overlay sets, its analysis takes
     # up to 45 GiB, more than an image build may have on gad (AWAI-4889). No built file changes.
     ("build/soong/ui/build/soong.go", "\tinvocationEnv := make(map[string]string)\n\tif pb.debugPort",
