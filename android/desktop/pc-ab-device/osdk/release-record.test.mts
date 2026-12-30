@@ -7,8 +7,22 @@ import { assessRelease, checkRecords, criteriaResults, main, readRecords, releas
 import type { ShipProfile, Value } from "./ship-os.mts";
 import { PILOT } from "./sign-publish.mts";
 
-const base = repoContext();
-const real = readRecords().find((r) => r.record.tag === "awai-meiji-1796450147")!.record;
+import { buildSourcePath, sourceInputs, type BuildSource, type SourceHistory } from "./build-source.mts";
+import { AWAI_4866_DECISION, computeInputsDigest, computeTotals } from "./release-source-decision.mts";
+
+const recorded = readRecords().find((r) => r.record.tag === "awai-meiji-1796450147")!.record;
+/** Three commits on one line; the second changes only the notes, the third a patch of the 7735HS. */
+const [C1, C2, C3] = ["1", "2", "3"].map((c) => c.repeat(40));
+const history: SourceHistory = {
+  text: (_c, p) => JSON.stringify({ projects: { x: { patches: p.includes("7735hs") ? [{ patch: "pc.patch" }] : [], files: [{ source: "common.rc" }] } }, notUsed: { "x.patch": _c } }),
+  blobs: (c, paths) => new Map(paths.map((p) => [p, p === "pc.patch" && c === C3 ? "new" : "old"])),
+  isAncestor: (a, b) => a <= b,
+};
+const built = (target: string, build: string, awaiOs: string | null, why?: string): BuildSource =>
+  ({ schema: "awai.build-source.v1", target, build, awaiOs, why, inputsSha256: awaiOs ? sourceInputs(target, awaiOs, history) : undefined });
+/** The repository's context with images that show their commit; the recorded 1796450147 does not. */
+const base: ReleaseContext = { ...repoContext(), history, source: (t, b) => built(t, b, C1) };
+const real: ReleaseRecord = { ...recorded, targets: recorded.targets.map((t) => ({ ...t, awaiOs: C1 })) };
 const ARM_BUILD = "1796450160";
 
 /** A second target whose profile has the same criteria as the 7735HS, measured as given. */
@@ -22,14 +36,14 @@ function withArm(values: (id: string) => Value | undefined): { ctx: ReleaseConte
   const target = { ...base.products.targets[0], id: "arm64-test", arch: "arm64", abi: "arm64-v8a", pcHardware: false };
   const ctx: ReleaseContext = { ...base, products: { ...base.products, targets: [...base.products.targets, target] }, profile: (id) => (id === "arm64-test" ? arm : base.profile(id)) };
   const record = structuredClone(real);
-  record.targets.push({ id: "arm64-test", build: ARM_BUILD, criteria: criteriaResults(arm, ARM_BUILD),
+  record.targets.push({ id: "arm64-test", build: ARM_BUILD, awaiOs: C1, criteria: criteriaResults(arm, ARM_BUILD),
     artifacts: real.targets[0].artifacts.map(({ from: _f, ...a }) => ({ ...a, name: a.name.replace("7735hs-", "arm64-test-") })) });
   record.tag = releaseTag(record.codename, record.targets.map((t) => t.build));
   return { ctx, record };
 }
 
-test("the recorded 7735HS build is publishable, with its three artifacts and eight results", () => {
-  const v = requirePublishable(real);
+test("the recorded 7735HS build with a shown source commit is publishable, with its three artifacts and eight results", () => {
+  const v = requirePublishable(real, base);
   assert.deepEqual(v.targets.map((t) => [t.id, t.passed, t.required]), [["7735hs", 8, 8]]);
 });
 
@@ -103,13 +117,54 @@ test("dry-run publishes nothing and fails on a build that does not pass", () => 
     out.length = 0;
     return main(["dry-run", "--in", file], (s) => out.push(s));
   };
-  assert.equal(run(real), 0);
+  // Its source commit is not shown, so this record is a dry run only.
+  assert.equal(run(recorded), 1);
   const plan = JSON.parse(out[0]);
-  assert.deepEqual([plan.dryRun, plan.tagCreated, plan.wouldPublish.tag, plan.wouldPublish.assets.length], [true, false, real.tag, 3]);
-  const next = structuredClone(real);
+  assert.deepEqual([plan.dryRun, plan.tagCreated, plan.wouldPublish], [true, false, null]);
+  assert.deepEqual(plan.reasons.map((r: string) => r.split(":")[1]), [" the awai-os commit of build 1796450147 is not shown"]);
+  const next = structuredClone(recorded);
   next.targets[0].build = "1796450144";
   next.tag = "awai-meiji-1796450144";
   next.targets[0].criteria = criteriaResults(base.profile("7735hs"), "1796450144");
   assert.equal(run(next), 1);
   assert.equal(JSON.parse(out[0]).wouldPublish, null);
+});
+
+test("a target without a shown awai-os commit is not publishable, whatever its criteria", () => {
+  const { ctx, record } = withArm(() => "pass"), verdict = (r: ReleaseRecord, source: ReleaseContext["source"]) => assessRelease(r, { ...ctx, source }).reasons;
+  const hidden: ReleaseContext["source"] = (t, b) => (t === "arm64-test" ? built(t, b, null, "an incremental build") : built(t, b, C1));
+  const told = structuredClone(record);
+  told.targets[1].awaiOs = null;
+  assert.deepEqual(verdict(told, hidden), [`arm64-test: the awai-os commit of build ${ARM_BUILD} is not shown: an incremental build`]);
+  // The record cannot claim a commit that no build shows, also not in a draft.
+  assert.match(verdict(record, hidden).join(), new RegExp(`records the awai-os commit ${C1}, ${buildSourcePath("arm64-test", ARM_BUILD)} has none`));
+  assert.match(checkRecords([{ file: `${record.tag}.json`, record }], { ...ctx, source: hidden }).join(), /records the awai-os commit/);
+  assert.match(verdict(record, (t, b) => (t === "arm64-test" ? undefined : built(t, b, C1))).join(), /does not exist/);
+  assert.match(verdict(record, (t, b) => ({ ...built(t, b, C1), inputsSha256: "0" })).join(), /does not hold the source/);
+});
+
+test("two targets may come from different commits only while the source of each is the same at the newest one", () => {
+  const { ctx, record } = withArm(() => "pass");
+  const at = (pc: string, arm: string) => {
+    record.targets[0].awaiOs = pc; record.targets[1].awaiOs = arm;
+    return assessRelease(record, { ...ctx, source: (t, b) => built(t, b, t === "7735hs" ? pc : arm) }).reasons;
+  };
+  assert.deepEqual(at(C1, C2), []);
+  assert.deepEqual(at(C3, C1), [], "the change is in the image of the target it concerns");
+  assert.deepEqual(at(C1, C3), ["7735hs: its source changed between 11111111 and 33333333, which arm64-test is built from"]);
+  assert.deepEqual(assessRelease(record, { ...ctx, source: (t, b) => built(t, b, t === "7735hs" ? C1 : C3), history: { ...history, isAncestor: () => false } }).reasons, ["the awai-os commits of the targets are not on one line of history"]);
+});
+
+test("every recorded build source is for the build in its name and gives a commit or a reason", () => {
+  for (const [target, build] of [["7735hs", "1796450147"], ["vm-arm64", "1796450906"]]) {
+    const s = repoContext().source(target, build)!;
+    assert.deepEqual([s.target, s.build, s.awaiOs], [target, build, null]);
+    assert.ok(s.why!.length > 30);
+  }
+});
+
+test("the AWAI-4866 DesignDecision recomputes to its recorded totals, winner and digest", () => {
+  const d = AWAI_4866_DECISION, totals = computeTotals(d.input);
+  assert.deepEqual([computeInputsDigest(d.input), totals], [d.expectedInputsDigest, d.expectedTotals]);
+  assert.equal(Object.entries(totals).sort((a, b) => b[1] - a[1])[0][0], d.expectedWinner);
 });

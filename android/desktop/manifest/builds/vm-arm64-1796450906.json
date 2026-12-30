@@ -1,0 +1,7 @@
+{
+  "schema": "awai.build-source.v1",
+  "target": "vm-arm64",
+  "build": "1796450906",
+  "awaiOs": null,
+  "why": "an incremental build over the layers of six earlier builds, with source staged from 09a6a311 before #1531 was merged; nothing shows that a commit on main stages the same source (AWAI-4861)"
+}

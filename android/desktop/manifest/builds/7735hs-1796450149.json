@@ -1,0 +1,7 @@
+{
+  "schema": "awai.build-source.v1",
+  "target": "7735hs",
+  "build": "1796450149",
+  "awaiOs": null,
+  "why": "made from the build of 3 December 1796280975 by partial replacements, each from other source (docs/evidence/awai-3061-20261224); no single commit is the source of the image"
+}

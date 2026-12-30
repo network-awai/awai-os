@@ -3,7 +3,7 @@
 //
 //   node release-record.mts check   [--dir releases]     every record is well formed; a published one still passes
 //   node release-record.mts dry-run --in RECORD.json     whether it may be published, and what publishing would do
-//   node release-record.mts refresh --in RECORD.json     rewrite the criteria results from the ship profiles
+//   node release-record.mts refresh --in RECORD.json     rewrite the criteria results and source commits
 //
 // Tag: awai-<codename>-<build>, for example awai-meiji-1796450147, where <build> is the newest build it contains.
 // The per-model tags (awai-meiji-7735hs-<build>-os-ota) stay as they are: installed units update from them, and a
@@ -12,11 +12,14 @@
 // A release is publishable only when every required criterion of every target it declares is measured pass in that
 // target's ship profile. Unknown is not pass, and a target or criterion without a measurement is unknown. The record
 // repeats the results so that it can be read alone; a result that differs from the profile makes it unpublishable.
+// Each target also names the awai-os commit its image was built from. Without one that is shown, it is unpublishable;
+// two targets may name different commits only while the source of each is the same at the newest one (AWAI-4866).
 // Nothing here creates a tag or a release. The publish-common-release Action (sign-publish.mts) does, and calls
 // requirePublishable on the record as merged on main.
 import { readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { repoBuildSource, repoHistory, sourceReasons, type BuildSource, type SourceHistory } from "./build-source.mts";
 import { loadProducts, type Products } from "./products.mts";
 import { assess, loadShipProfile, type ShipProfile, type Value } from "./ship-os.mts";
 
@@ -30,12 +33,13 @@ export type ReleaseArtifact = {
   /** The per-model release asset with the same bytes. */
   from?: { tag: string; name: string };
 };
-export type ReleaseTarget = { id: string; build: string; artifacts: ReleaseArtifact[]; criteria: Record<string, Value> };
+/** `awaiOs`: the commit the image was built from, or null when that is not shown (manifest/builds/<target>-<build>.json). */
+export type ReleaseTarget = { id: string; build: string; awaiOs?: string | null; artifacts: ReleaseArtifact[]; criteria: Record<string, Value> };
 export type ReleaseRecord = {
   schema: "awai.os.release-record.v1"; tag: string; codename: string; issueKey: string;
   state: "draft" | "published" | "withdrawn"; note?: string; targets: ReleaseTarget[];
 };
-export type ReleaseContext = { codename: string; products: Products; profile: (target: string) => ShipProfile };
+export type ReleaseContext = { codename: string; products: Products; profile: (target: string) => ShipProfile; source: (target: string, build: string) => BuildSource | undefined; history: SourceHistory };
 export type TargetVerdict = { id: string; build: string; verdict: "ship" | "not-ship" | "unknown"; passed: number; required: number; failed: string[]; unknown: string[] };
 export type ReleaseVerdict = { tag: string; publishable: boolean; malformed: string[]; reasons: string[]; targets: TargetVerdict[] };
 
@@ -44,11 +48,11 @@ const BUILD = /^\d{10}$/;
 export const releaseTag = (codename: string, builds: string[]): string => `awai-${codename.toLowerCase()}-${[...builds].sort().at(-1)}`;
 
 /** The context from the files `read` returns by repository path; publish-common-release reads them from merged main. */
-export function contextFrom(read: (path: string) => string): ReleaseContext {
+export function contextFrom(read: (path: string) => string, source: ReleaseContext["source"], history: SourceHistory): ReleaseContext {
   const products = loadProducts("android/desktop/products.json", (f) => read(String(f)));
   const { codename } = JSON.parse(read("release.json")) as { codename: string };
   return {
-    codename, products,
+    codename, products, source, history,
     profile: (id) => {
       const target = products.targets.find((t) => t.id === id);
       if (!target) throw new Error(`target ${id} is not in products.json`);
@@ -56,7 +60,7 @@ export function contextFrom(read: (path: string) => string): ReleaseContext {
     },
   };
 }
-export const repoContext = (): ReleaseContext => contextFrom((path) => readFileSync(new URL(path, REPO), "utf8"));
+export const repoContext = (): ReleaseContext => contextFrom((path) => readFileSync(new URL(path, REPO), "utf8"), repoBuildSource, repoHistory());
 
 /** The measured result of every criterion of one target's build; a build or criterion nobody measured is unknown. */
 export function criteriaResults(profile: ShipProfile, build: string): Record<string, Value> {
@@ -110,6 +114,7 @@ export function assessRelease(r: ReleaseRecord, ctx: ReleaseContext): ReleaseVer
       if (!(t.artifacts ?? []).some((x) => x.role === role)) reasons.push(`${t.id}: no ${role} artifact`);
     }
   }
+  if (malformed.length === 0) reasons.push(...sourceReasons(r.targets, ctx.source, ctx.history));
   return { tag: r.tag, publishable: reasons.length === 0, malformed, reasons, targets };
 }
 
@@ -128,7 +133,7 @@ export function checkRecords(records: { file: string; record: ReleaseRecord }[],
   for (const { file, record } of records) {
     const v = assessRelease(record, ctx);
     if (file !== `${record.tag}.json`) problems.push(`${file}: the file must be named ${record.tag}.json`);
-    const bad = record.state === "published" ? v.reasons : [...v.malformed, ...v.reasons.filter((x) => x.includes(" as pass, the ship profile has"))];
+    const bad = record.state === "published" ? v.reasons : [...v.malformed, ...v.reasons.filter((x) => x.includes(" as pass, the ship profile has") || x.includes(": records the awai-os commit "))];
     problems.push(...bad.map((x) => `${file}: ${x}`));
   }
   return problems;
@@ -159,7 +164,7 @@ export function main(argv: string[], print: (s: string) => void = console.log): 
     const record = JSON.parse(readFileSync(file, "utf8")) as ReleaseRecord;
     if (command === "refresh") {
       if (record.state !== "draft") throw new Error("only a draft can be refreshed");
-      for (const t of record.targets) t.criteria = criteriaResults(ctx.profile(t.id), t.build);
+      for (const t of record.targets) Object.assign(t, { awaiOs: ctx.source(t.id, t.build)?.awaiOs ?? null, criteria: criteriaResults(ctx.profile(t.id), t.build) });
       writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
       return 0;
     }

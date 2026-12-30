@@ -4,11 +4,12 @@
   "codename": "Meiji",
   "issueKey": "AWAI-4808",
   "state": "draft",
-  "note": "Dry-run record of the newest 7735HS build that passes every required criterion. No tag or release with this name exists.",
+  "note": "Dry-run record of the newest 7735HS build that passes every required criterion. Its awai-os commit is not shown, so it cannot be published. No tag or release with this name exists.",
   "targets": [
     {
       "id": "7735hs",
       "build": "1796450147",
+      "awaiOs": null,
       "artifacts": [
         {
           "role": "ota-full",
