@@ -1,0 +1,4481 @@
+{
+ "schema": "awai.target-files-causes.v1",
+ "run": "compare-target-files.20261230104116, full record on gad: awai-4878-arm64/cmp/arm-906-2.json",
+ "recordSha256": "2c09f463c6dcee9723e93f77ae585b78269909bea60917d50fe5b2b516afc91d",
+ "reference": {
+  "file": "/home/gad/github/workspaces/claude/awai-4878-arm64/old/build-11/upper/out/target/product/Generic_arm64/obj/PACKAGING/target_files_intermediates/lineage_Generic_arm64_awai_ab-target_files.zip",
+  "sha256": "218ddd0a629a4ad23f85037eaf6c7ca00514c3135e1591674944eb71fffd8863"
+ },
+ "candidate": {
+  "file": "/home/gad/github/workspaces/claude/awai-4878-arm64/disk/final-1/upper/out_awai_release/target/product/Generic_arm64/obj/PACKAGING/target_files_intermediates/lineage_Generic_arm64_awai_ab-target_files.zip",
+  "sha256": "9e27da51aaf3a357a85b4d2f6724e48b6f879fe4452f124fabd86f184ea23fad"
+ },
+ "equal": 7677,
+ "onlyInReference": [
+  "SYSTEM/priv-app/MusicFX/MusicFX.apk",
+  "SYSTEM/priv-app/MusicFX/oat/arm64/MusicFX.odex",
+  "SYSTEM/priv-app/MusicFX/oat/arm64/MusicFX.vdex"
+ ],
+ "onlyInCandidate": [],
+ "causes": {
+  "kernel build path and date": 5148,
+  "not reproducible": 512,
+  "build number or date": 164,
+  "made from other files compared here": 16,
+  "source difference": 16,
+  "list of files or projects": 2,
+  "order or comments only": 1
+ },
+ "files": {
+  "not reproducible": [
+   {
+    "path": "BOOT/RAMDISK/init",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "BOOT/RAMDISK/system/bin/generic_init",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.adbd.apex",
+    "shown": [
+     "lib64/adbd_flags_c_lib.so: only the build ID differs",
+     "lib64/libadb_pairing_connection.so: only the build ID differs",
+     "lib64/libadb_pairing_server.so: only the build ID differs",
+     "lib64/libadbconnection_client.so: only the build ID differs",
+     "bin/adbd: same code, symbols and data; the output directory in the strings moved them",
+     "lib64/libaconfig_storage_read_api_cc.so: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.adservices.apex",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.appsearch.apex",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.extservices.apex",
+    "shown": [
+     "lib64/libtflite_support_classifiers_native.so: only the build ID differs",
+     "priv-app/ExtServices-sminus@CP2A.260605.016/ExtServices-sminus.apk: lib/arm64-v8a/libextservices_jni.so: only the build ID differs",
+     "priv-app/ExtServices-sminus@CP2A.260605.016/ExtServices-sminus.apk: lib/arm64-v8a/libnativehelper_compat_libc++.so: only the build ID differs",
+     "priv-app/ExtServices-sminus@CP2A.260605.016/ExtServices-sminus.apk: lib/arm64-v8a/libhpke_jni.so: same code, symbols and data; the output directory in the strings moved them",
+     "priv-app/ExtServices-sminus@CP2A.260605.016/ExtServices-sminus.apk: lib/arm64-v8a/libtextclassifier.so: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.media.apex",
+    "shown": [
+     "bin/mediatranscoding: only the build ID differs",
+     "lib64/aconfig_libgui_flags_c_lib.so: only the build ID differs",
+     "lib64/libmediatranscoding.so: only the build ID differs",
+     "lib64/libmediatranscodingservice.so: only the build ID differs",
+     "lib64/extractors/libmpeg2extractor.so: same code, symbols and data; the output directory in the strings moved them",
+     "lib64/libaconfig_storage_read_api_cc.so: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.mediaprovider.apex",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.npumanager.apex",
+    "shown": [
+     "lib64/libbinder_rs.dylib.so: only the build ID differs",
+     "lib64/libbinder_rs_ndk_compat.dylib.so: only the build ID differs",
+     "lib64/libbytes.dylib.so: only the build ID differs",
+     "lib64/libcombine.dylib.so: only the build ID differs",
+     "lib64/libdma_heap_config_rust.dylib.so: only the build ID differs",
+     "lib64/libdmabufheap_rust.dylib.so: only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.os.statsd.apex",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.profiling.apex",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.runtime.apex",
+    "shown": [
+     "bin/crash_dump64: only the build ID differs",
+     "bin/linkerconfig: only the build ID differs",
+     "lib64/bionic/hwasan/libc.so: only the build ID differs",
+     "lib64/bionic/libc.so: only the build ID differs",
+     "bin/linker64: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.sdkext.apex",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.tethering.apex",
+    "shown": [
+     "bin/netbpfload: only the build ID differs",
+     "bin/ot-daemon: only the build ID differs",
+     "lib64/android.hardware.threadnetwork-V1-ndk.so: only the build ID differs",
+     "lib64/libcom.android.tethering.connectivity_native.so: only the build ID differs",
+     "lib64/libnetd_resolv.so: only the build ID differs",
+     "lib64/libnetworkstats.so: only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.uprobestats.apex",
+    "shown": [
+     "lib64/libuprobestats_client.so: only the build ID differs",
+     "lib64/uprobestats-service-aidl-ndk.so: only the build ID differs",
+     "lib64/uprobestats_flags_c_lib.so: only the build ID differs",
+     "bin/uprobestats: same code, symbols and data; the output directory in the strings moved them",
+     "lib64/libaconfig_storage_read_api_cc.so: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.webapp.apex",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.wifi.apex",
+    "shown": [
+     "lib64/android.hardware.security.secureclock-V1-ndk.so: only the build ID differs",
+     "lib64/android.hardware.wifi.common-V2-ndk.so: only the build ID differs",
+     "lib64/android.hardware.wifi.supplicant-V5-ndk.so: only the build ID differs",
+     "lib64/android.system.keystore2-V6-ndk.so: only the build ID differs",
+     "lib64/android.system.wifi.mainline_supplicant-ndk.so: only the build ID differs",
+     "lib64/android.hardware.security.keymint-V5-ndk.so: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/aoad",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/atrace",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/awk",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/bc",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/blank_screen",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/bootanimation",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/bootstat",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/casefolding_remover",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/cpu-target-features",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/credstore",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/dumpstate",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/gatekeeperd",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/gpuservice",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/gsi_tool",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/gsid",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/heapprofd",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/hidservice",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/idmap2",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/idmap2d",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/incident",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/incident_helper",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/incidentd",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/init",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/installd",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/iptables",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/kcmdlinemodprobe",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/keystore_cli_v2",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/ld.mc",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/logcat",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/logd",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/lpdumpd",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/lshal",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/mediacodeclist_generator",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/mediaserver",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/mmd",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/mmd_setup",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/ndc",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/netd",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/pbtombstone",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/perfetto",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/pmgd",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/screencap",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/screenrecord",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/secilc",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/servicemanager",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/simpleperf",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/snapuserd",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/ss",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/tc",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/toolbox",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/traced_perf",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/trigger_perfetto",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/update_verifier",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/usbd",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/vdc",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/vold",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/vold_prepare_subdirs",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/bpf/lock_contention/bpfLockContention.bpf",
+    "shown": [
+     "only type data for debugging differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.appsearch@javalib@service-appsearch.jar@classes.art",
+    "shown": [
+     "dex2oat: heap image of the same dex files"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.art@javalib@service-art.jar@classes.art",
+    "shown": [
+     "dex2oat: heap image of the same dex files"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.telephonycore@javalib@service-telecom.jar@classes.art",
+    "shown": [
+     "dex2oat: heap image of the same dex files"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.tethering@javalib@service-connectivity.jar@classes.art",
+    "shown": [
+     "dex2oat: heap image of the same dex files"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/services.art",
+    "shown": [
+     "dex2oat: heap image of the same dex files"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/aaudio-aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/aconfig_libgui_flags_c_lib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/aconfig_mediacodec_flags_c_lib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/aconfig_text_flags_c_lib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/aconfig_view_accessibility_flags_c_lib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/activitymanager_structured_aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/adb_jni_pairing_server_flags_cc_lib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.adpf.sessionmanager_aidl-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.companion.virtual.virtualdevice_aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.companion.virtualdevice.flags-aconfig-cc.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.database.sqlite-aconfig-cc.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.frameworks.sensorservice-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.frameworks.sensorservice@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.atrace@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.audio.common-V5-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.audio.common@2.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.audio.common@6.0-util.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.audio.common@6.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.audio.core.sounddose-V4-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.audio.effect@6.0-util.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.audio.effect@6.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.audio.sounddose-V4-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.audio@6.0-util.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.audio@6.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.boot-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.boot@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.boot@1.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.boot@1.2.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.broadcastradio@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.broadcastradio@1.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.camera.common@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.camera.device@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.camera.device@3.2.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.camera.device@3.3.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.camera.device@3.4.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.camera.device@3.5.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.camera.device@3.6.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.camera.device@3.7.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.camera.metadata@3.2.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.camera.metadata@3.3.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.camera.metadata@3.4.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.camera.metadata@3.5.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.camera.metadata@3.6.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.cas.native@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.cas@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.common-V2-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.common-V2-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.common.fmq-V1-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.common.fmq-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.confirmationui-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.confirmationui@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.contexthub@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.drm.common-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.drm@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.drm@1.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.drm@1.2.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.drm@1.3.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.drm@1.4.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.dumpstate-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.gatekeeper-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.gatekeeper@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.gnss-V7-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.gnss.measurement_corrections@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.gnss.measurement_corrections@1.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.gnss.visibility_control@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.gnss@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.gnss@1.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.gnss@2.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.gnss@2.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.allocator-V2-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.allocator@2.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.allocator@3.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.allocator@4.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.bufferqueue@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.bufferqueue@2.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.common@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.common@1.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.common@1.2.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.composer@2.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.composer@2.2.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.composer@2.3.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.composer@2.4.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.mapper@2.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.mapper@2.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.mapper@3.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.mapper@4.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.health-V2-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.health-V5-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.health@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.health@2.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.input.common-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.input.processor-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.keymaster@3.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.keymaster@4.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.keymaster@4.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.media.bufferpool@2.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.media.c2@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.media.c2@1.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.media.c2@1.2.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.media.omx@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.media@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.memtrack-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.power.stats-V1-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.power.stats-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.power.stats@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.power@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.power@1.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.power@1.2.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.power@1.3.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.renderscript@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.security.rkp-V3-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.security.secureclock-V1-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.security.secureclock-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.security.sharedsecret-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.sensors@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.sensors@2.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.sensors@2.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.thermal-V3-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.thermal@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.tv.input-V3-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.tv.input@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.usb.aoa-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.usb.flags-aconfig-cc-lib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.usb.gadget-V2-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.usb.gadget@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hidl.allocator@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hidl.memory.token@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hidl.memory@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hidl.safe_union@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hidl.token@1.0-utils.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hidl.token@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.media.audio-aconfig-cc.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.media.audio.eraser.types-V2-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.media.audiopolicy-aconfig-cc.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.media.codec-aconfig-cc.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.os.flags-aconfig-cc-host.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.os.flags-aconfig-cc.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.os.vibrator.flags-aconfig-cc.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.security.aaid_aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.security.apc-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.security.authorization-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.security.compat-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.system.keystore2-V1-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.system.keystore2-V6-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.system.net.netd-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.system.net.netd@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.system.net.netd@1.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.system.suspend-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.system.suspend.control-V1-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.system.suspend.control.internal-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android_location_flags_c_lib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/apex_aidl_interface-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/attentionmanager_native_aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/audio-permission-aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/audioflinger-aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/audiopolicy-aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/av-audio-types-aidl-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/av-types-aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/bootstrap/hwasan/libc.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/bootstrap/libc.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/camera_platform_flags_c_lib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/capture_state_listener-aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/chre_flags_c_lib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/com.android.media.aaudio-aconfig-cc.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/com.android.media.audio-aconfig-cc.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/com.android.media.audioclient-aconfig-cc.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/com.android.media.audioserver-aconfig-cc.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/com.android.server.inputflinger-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/com.android.window.flags.window-aconfig_flags_c_lib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/device_policy_aconfig_flags_c_lib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/dnsresolver_aidl_interface-V7-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/dropboxmanager_aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/dynamic_instrumentation_manager_aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/effect-aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/framework-permission-aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/graphicbuffersource-aidl-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/gsi_aidl_interface-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/lib-platform-compat-native-api.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libEGL.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libGLESv2_angle.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libRS.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libRS_internal.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/lib_com_android_kcmdline_cc_flags.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaaudio_internal_builder.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaaudio_internal_core.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaaudio_internal_legacy.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaaudio_internal_mmap.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaaudio_internal_utils.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaconfig_storage_file.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaconfig_storage_read_api.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaconfig_storage_write_api.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaconfigd_protos_rust.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaconfigd_rust.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libactivitymanager_aidl.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libamidi.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libandroid_native_denylist.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libandroidfw.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libapexsupport.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libartpalette-system.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libatrace_rust.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libatrace_tracing_subscriber.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libattention_native.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudio_aidl_conversion_common_ndk_cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudio_aidl_conversion_core_ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudio_aidl_conversion_effect_ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudiobase.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudioclient.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudioeffect_jni.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudioflinger_datapath.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudioflinger_utils.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudiohal.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudiohal@6.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudiohal@7.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudiohal@7.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudiopermission.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudiopolicyenginedefault.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudioutils.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libbcinfo.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libbinder_rs.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libbinder_rs_ndk_compat.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libboot_control_client.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libbootanimation_preapex.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libbpf_bcc.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libbrillo-binder.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libbrillo.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libbytes.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libcap_rust.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libchrome.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libcodec2_client.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libcodec2_hidl_client@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libcodec2_hidl_client@1.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libcodec2_hidl_client@1.2.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libcodec2_vndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libcombine.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libcore_jni_flags_c.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libcxx.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libdebugstore_cxx.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libdm_rust.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libdumpstateaidl.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libdumputils.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libegl_flags.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libexpresslog.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libfilterfw.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libflags_rust.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libfs_mgr_binder.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libgatekeeper_aidl.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libgpuwork.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libgralloctypes.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libgui_aidl_types_rs.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libguiflags.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libhardware_legacy.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libhex.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libhidlmemory.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libidmap2.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libincfs.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libincidentpriv.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libinotify.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libinputservice.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libjni.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libkeymaster4_1support.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libkeymaster4support.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libkeymint_fake_latest.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libkeystore-attestation-application-id.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libkeystore2_apc_compat.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libkll.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libkm_compat_service.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/liblibbpf_rs.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/liblpdump.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/liblpdump_interface-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmedia.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmedia_codeclist.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmedia_jni.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmedia_jni_utils.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmedia_omx.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmedia_omx_client.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmedia_quality_include.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmediadrmmetrics_consumer.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmediadrmmetrics_full.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmediadrmmetrics_lite.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmediaextractorservice.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmediametricsservice.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmediandk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmediaplayerservice.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmediautils.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmemtrack.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmemtrackproxy.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libminijail.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libminikin.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libminikin_system_font_bridge.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmmd.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmmd_android.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libnative_activity_thread.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libnativedisplay.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libnativewindow.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libneuralnetworks_packageinfo.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libopenssl.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libpcap.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libperfetto_android_internal.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libperfetto_c.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libpermission.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libpmgd_statslog.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libpower.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libpowermanager.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libprocessgroup_flags_c.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libprocessgroup_platform.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libprocessgroup_rust.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libprotobuf-cpp-lite-6.33.5.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libprotolog.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libresourcemanagerservice.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/librs_jni.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/librtp_jni.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/librustutils.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libseccomp_policy.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libsensor.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libsensorprivacy.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libsensorservicehidl.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libserde_json.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libservices.core-gnss.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libservices.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libsfplugin_ccodec.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libshmemcompat.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libsnapshot.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libsoundpool.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstagefright.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstagefright_bufferpool@2.0.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstagefright_bufferqueue_helper.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstagefright_codecbase.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstagefright_framecapture_utils.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstagefright_graphicbuffersource_aidl.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstagefright_httplive.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstagefright_omx.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstagefright_surface_utils.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstagefright_wfd.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstats_media_metrics.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstatshidl.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstatslog.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstatslog_gpustats.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstatslog_inputflinger.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstatslog_surfaceflinger.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstatslog_surfaceflinger_bootstrap.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstatspull_rust.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libsubmerge_java.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libtimestats_atoms_proto.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libtokio.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libtracingproxy.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libuevent-framework.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libuinputcommand_jni.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libupdate_engine_stable-V3-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libusb4_policies.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libuuid.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libvibrationflinger.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libvibrator.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libvibratorservice.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libwebviewchromium_plat_support.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libzygote.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libzygote_core.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libzygote_sys.dylib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/lights_flags_cc_lib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/logd_flags_c_lib.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/mdns_aidl_interface-V1-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/media_quality_aidl_interface-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/monkey_aidl-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/netd_aidl_interface-V18-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/netd_event_listener_interface-V1-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/oemnetd_aidl_interface-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/packagemanager_aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/process_info_service_aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/service.incremental.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/shared-file-region-aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/spatializer-aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/volumegroupcallback-aidl-cpp.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/priv-app/CredentialManager/oat/arm64/CredentialManager.art",
+    "shown": [
+     "dex2oat: heap image of the same dex files"
+    ]
+   },
+   {
+    "path": "SYSTEM/priv-app/NetworkStack/NetworkStack.apk",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/apex/com.android.compos.apex",
+    "shown": [
+     "lib64/libminijail.so: only the build ID differs",
+     "bin/compos_verify: same code, symbols and data; the output directory in the strings moved them, 5 addresses were not followed",
+     "bin/composd: same code, symbols and data; the output directory in the strings moved them",
+     "bin/composd_cmd: same code, symbols and data; the output directory in the strings moved them",
+     "bin/compsvc: same code, symbols and data; the output directory in the strings moved them",
+     "lib64/libcom_android_compos_ffi_c.so: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/bin/adb_root",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/com.android.hardware.drm.clearkey.apex",
+    "shown": [
+     "bin/hw/android.hardware.drm-service.clearkey: only the build ID differs",
+     "lib64/android.hardware.common-V2-ndk.so: only the build ID differs",
+     "lib64/android.hardware.drm.common-V1-ndk.so: only the build ID differs",
+     "etc/vintf/android.hardware.drm-service.clearkey.xml: equal without build number, date and output directory",
+     "lib64/android.hardware.drm-V2-ndk.so: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/com.android.hardware.gatekeeper.nonsecure.apex",
+    "shown": [
+     "bin/hw/android.hardware.gatekeeper-service.nonsecure: only the build ID differs",
+     "lib64/android.hardware.gatekeeper-V1-ndk.so: only the build ID differs",
+     "lib64/android.hardware.security.secureclock-V1-ndk.so: only the build ID differs",
+     "lib64/android.hardware.security.sharedsecret-V1-ndk.so: only the build ID differs",
+     "etc/vintf/android.hardware.gatekeeper-service.nonsecure.xml: equal without build number, date and output directory",
+     "etc/vintf/android.hardware.security.sharedsecret-gatekeeper.xml: equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/com.android.hardware.power.apex",
+    "shown": [
+     "bin/hw/android.hardware.power-service.example: only the build ID differs",
+     "bin/hw/android.hardware.power.stats-service.example: only the build ID differs",
+     "lib64/android.hardware.common-V2-ndk.so: only the build ID differs",
+     "lib64/android.hardware.common.fmq-V1-ndk.so: only the build ID differs",
+     "lib64/android.hardware.power.stats-V2-ndk.so: only the build ID differs",
+     "etc/vintf/android.hardware.power.stats.xml: equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/com.android.hardware.sensors.mainline.apex",
+    "shown": [
+     "bin/hw/android.hardware.sensors-service.mainline: only the build ID differs",
+     "lib64/android.hardware.common-V2-ndk.so: only the build ID differs",
+     "lib64/android.hardware.common.fmq-V1-ndk.so: only the build ID differs",
+     "etc/vintf/sensors-mainline.xml: equal without build number, date and output directory",
+     "lib64/android.hardware.sensors-V3-ndk.so: same code, symbols and data; the output directory in the strings moved them",
+     "lib64/libsensors_iio.so: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/com.android.hardware.usb.gadget.mainline.apex",
+    "shown": [
+     "bin/hw/android.hardware.usb.gadget-service.mainline: only the build ID differs",
+     "lib64/android.hardware.usb.gadget-V1-ndk.so: only the build ID differs",
+     "etc/vintf/android.hardware.usb.gadget-service.mainline.xml: equal without build number, date and output directory",
+     "lib64/android.frameworks.stats-V1-ndk.so: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/com.android.hardware.vibrator.mainline.apex",
+    "shown": [
+     "bin/hw/android.hardware.vibrator-service.mainline: only the build ID differs",
+     "lib64/android.hardware.common-V2-ndk.so: only the build ID differs",
+     "lib64/android.hardware.common.fmq-V1-ndk.so: only the build ID differs",
+     "etc/vintf/android.hardware.vibrator.mainline.xml: equal without build number, date and output directory",
+     "lib64/android.hardware.vibrator-V4-ndk.so: same code, symbols and data; the output directory in the strings moved them",
+     "lib64/android.media.audio.common.types-V5-ndk.so: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/bin/awk",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/bin/hw/android.hardware.light-service.lineage",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/bin/hw/android.hardware.usb-service.basic",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/bin/hw/hostapd",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/bin/hw/wpa_supplicant",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/bin/toolbox",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/bin/vndservicemanager",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.audio.common-V5-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.bluetooth-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.common-V2-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.common.fmq-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.graphics.allocator-V2-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.graphics.allocator-V3-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.graphics.allocator@2.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.graphics.allocator@3.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.graphics.allocator@4.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.graphics.common@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.graphics.common@1.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.graphics.common@1.2.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.graphics.mapper@2.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.graphics.mapper@2.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.graphics.mapper@3.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.graphics.mapper@4.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.health-V5-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.light-V2-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.radio@1.0.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.radio@1.1.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.security.secureclock-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.wifi.common-V2-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.wifi.hostapd-V3-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.wifi.supplicant-V5-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.media.audio.eraser.types-V2-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.system.keystore2-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.system.suspend-V1-ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/hw/mapper.fb.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/hw/mapper.gm.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/hw/mapper.minigbm_upstream.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libaudio_aidl_conversion_effect_ndk.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libaudioutils.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libeffectconfig.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libgallium_dri.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libgralloctypes.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libhardware_legacy.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libkeystore-engine-wifi-hidl.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libminigbm_gralloc_upstream.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libpower.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libprotobuf-cpp-lite-6.33.5.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libril.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/librilutils.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/mediacas/libclearkeycasplugin.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/soundfx/libaudiopreprocessing.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   }
+  ],
+  "kernel build path and date": [
+   {
+    "path": "BOOT/kernel",
+    "shown": [
+     "same release, compiler and configuration; the code was not compared"
+    ]
+   }
+  ],
+  "made from other files compared here": [
+   {
+    "path": "META/care_map.pb",
+    "shown": [
+     "block ranges of the partition images, fingerprints"
+    ]
+   },
+   {
+    "path": "META/vbmeta_digest.txt",
+    "shown": [
+     "a digest"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/security/fsverity/BuildManifest.apk",
+    "shown": [
+     "digests of the same files"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/security/fsverity/BuildManifest.apk.idsig",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.appsearch@javalib@service-appsearch.jar@classes.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.art@javalib@service-art.jar@classes.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.telephonycore@javalib@service-telecom.jar@classes.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.tethering@javalib@service-connectivity.jar@classes.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/services.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "IMAGES/boot.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/system.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/system_dlkm.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/vbmeta.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/vendor.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/vendor_boot.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/vendor_dlkm.img",
+    "shown": [
+     "partition image"
+    ]
+   }
+  ],
+  "list of files or projects": [
+   {
+    "path": "META/filesystem_config.txt",
+    "shown": [
+     "6 paths gone, 0 new, none with another owner or mode"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/NOTICE.xml.gz",
+    "shown": [
+     "licence list: 3 file names gone, 0 new, none with another licence"
+    ]
+   }
+  ],
+  "source difference": [
+   {
+    "path": "META/misc_info.txt",
+    "shown": [
+     "- avb_vbmeta_args=--padding_size 4096 --rollback_index 1",
+     "- oem_selinux_fc=out/target/product/Generic_arm64/obj/ETC/file_contexts.bin_intermediates/file_contexts.bin",
+     "- root_dir=out/target/product/Generic_arm64/root",
+     "- system_dlkm_selinux_fc=out/target/product/Generic_arm64/obj/ETC/file_contexts.bin_intermediates/file_contexts.bin",
+     "- system_selinux_fc=out/target/product/Generic_arm64/obj/ETC/file_contexts.bin_intermediates/file_contexts.bin",
+     "- vendor_dlkm_selinux_fc=out/target/product/Generic_arm64/obj/ETC/file_contexts.bin_intermediates/file_contexts.bin"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.art.apex",
+    "shown": [
+     "lib64/libart.so: symbols: b'_ZN3com7android3art10ModuleInfo4readEPN8tinyxml210XMLElementE', b'_ZN3com7android3art12KeyValuePair4readEPN8tinyxml210XMLElementE', b'_ZN3com7android3art21SystemServerComponent4readEPN8tinyxml210XMLElementE', b'_ZN3com7android3art9Component4readEPN8tinyxml210XMLElementE', b'_ZN3com7android3artL15getXmlAttributeEPKN8tinyxml210XMLElementEPKc', b'_ZN3com7android4apex8ApexInfo4readEPN8tinyxml210XMLElementE'",
+     "bin/dexopt_chroot_setup: only the build ID differs",
+     "lib64/libdexfile.so: only the build ID differs",
+     "lib64/libperfetto_hprof.so: only the build ID differs",
+     "bin/artd: same code, symbols and data; the output directory in the strings moved them",
+     "bin/odrefresh: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.media.swcodec.apex",
+    "shown": [
+     "lib64/libhidlbase.so: symbols: b'_ZN7android4hidl4base4V1_08BnHwBase20_hidl_interfaceChainEPS3_RKNS_8hardware6P, b'_ZN7android4hidl4base4V1_08BpHwBase20_hidl_interfaceChainEPNS_8hardware10IInte, b'_ZN7android4hidl4base4V1_08BpHwBase25_hidl_interfaceDescriptorEPNS_8hardware10, b'_ZN7android4hidl4base4V1_0L18static_constructorEv', b'_ZN7android4hidl7manager4V1_018BnHwServiceManager18_hidl_getTransportEPNS0_4ba, b'_ZN7android4hidl7manager4V1_018BnHwServiceManager30_hidl_registerForNotificati",
+     "lib64/android.hardware.common-V2-ndk.so: only the build ID differs",
+     "lib64/android.hardware.common.fmq-V1-ndk.so: only the build ID differs",
+     "lib64/android.hardware.graphics.allocator-V2-ndk.so: only the build ID differs",
+     "lib64/android.hardware.graphics.allocator@2.0.so: only the build ID differs",
+     "lib64/android.hardware.graphics.allocator@3.0.so: only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.nfcservices.apex",
+    "shown": [
+     "lib64/libhidlbase.so: symbols: b'_ZN7android4hidl4base4V1_08BnHwBase20_hidl_interfaceChainEPS3_RKNS_8hardware6P, b'_ZN7android4hidl4base4V1_08BpHwBase20_hidl_interfaceChainEPNS_8hardware10IInte, b'_ZN7android4hidl4base4V1_08BpHwBase25_hidl_interfaceDescriptorEPNS_8hardware10, b'_ZN7android4hidl4base4V1_0L18static_constructorEv', b'_ZN7android4hidl7manager4V1_018BnHwServiceManager18_hidl_getTransportEPNS0_4ba, b'_ZN7android4hidl7manager4V1_018BnHwServiceManager30_hidl_registerForNotificati",
+     "lib64/android.system.suspend-V1-ndk.so: only the build ID differs",
+     "lib64/libnfc_nci_jni.so: only the build ID differs",
+     "lib64/libpower.so: only the build ID differs",
+     "lib64/libaconfig_storage_read_api_cc.so: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.virt.apex",
+    "shown": [
+     "etc/fs/microdroid.img: system/lib64/libhidlbase.so: symbols: b'_ZN7android4hidl4base4V1_08BnHwBase20_hidl_interfaceChainEPS3_RKNS_8hardware6P, b'_ZN7android4hidl4base4V1_08BpHwBase20_hidl_interfaceChainEPNS_8hardware10IInte, b'_ZN7android4hidl4base4V1_08BpHwBase25_hidl_interfaceDescriptorEPNS_8hardware10, b'_ZN7android4hidl4base4V1_0L18static_constructorEv', b'_ZN7android4hidl7manager4V1_018BnHwServiceManager18_hidl_getTransportEPNS0_4ba, b'_ZN7android4hidl7manager4V1_018BnHwServiceManager30_hidl_registerForNotificati",
+     "etc/microdroid_initrd_debuggable.img: boot configuration or ramdisk",
+     "etc/microdroid_initrd_normal.img: boot configuration or ramdisk",
+     "etc/fs/microdroid.img: system/apex/com.android.runtime.apex: bin/crash_dump64: only the build ID differs",
+     "etc/fs/microdroid.img: system/apex/com.android.runtime.apex: bin/linkerconfig: only the build ID differs",
+     "etc/fs/microdroid.img: system/apex/com.android.runtime.apex: lib64/bionic/hwasan/libc.so: only the build ID differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/surfaceflinger",
+    "shown": [
+     "symbols: b'_ZN8perfetto6protos10LayerProto5ClearEv'"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libhidlbase.so",
+    "shown": [
+     "symbols: b'_ZN7android4hidl4base4V1_08BnHwBase20_hidl_interfaceChainEPS3_RKNS_8hardware6P, b'_ZN7android4hidl4base4V1_08BpHwBase20_hidl_interfaceChainEPNS_8hardware10IInte, b'_ZN7android4hidl4base4V1_08BpHwBase25_hidl_interfaceDescriptorEPNS_8hardware10, b'_ZN7android4hidl4base4V1_0L18static_constructorEv', b'_ZN7android4hidl7manager4V1_018BnHwServiceManager18_hidl_getTransportEPNS0_4ba, b'_ZN7android4hidl7manager4V1_018BnHwServiceManager30_hidl_registerForNotificati"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libsensorservice.so",
+    "shown": [
+     "symbols: b'_ZN3ndk39AParcel_writeStdVectorParcelableElementIN4aidl7android8hardware7senso, b'_ZN3ndkL22AParcel_readParcelableIN4aidl7android8hardware7sensors10SensorInfoEE, b'_ZN3ndkL23AParcel_writeParcelableIN4aidl7android8hardware7sensors10SensorInfoE, b'_ZN3ndkL23AParcel_writeParcelableIN4aidl7android8hardware7sensors14AdditionalI, b'_ZN3ndkL23AParcel_writeParcelableIN4aidl7android8hardware7sensors5Event12Event, b'_ZN3ndkL23AParcel_writeParcelableIN4aidl7android8hardware7sensors8ISensors13Sh"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/com.android.hardware.audio.mainline.apex",
+    "shown": [
+     "lib64/libhidlbase.so: symbols: b'_ZN7android4hidl4base4V1_08BnHwBase20_hidl_interfaceChainEPS3_RKNS_8hardware6P, b'_ZN7android4hidl4base4V1_08BpHwBase20_hidl_interfaceChainEPNS_8hardware10IInte, b'_ZN7android4hidl4base4V1_08BpHwBase25_hidl_interfaceDescriptorEPNS_8hardware10, b'_ZN7android4hidl4base4V1_0L18static_constructorEv', b'_ZN7android4hidl7manager4V1_018BnHwServiceManager18_hidl_getTransportEPNS0_4ba, b'_ZN7android4hidl7manager4V1_018BnHwServiceManager30_hidl_registerForNotificati",
+     "lib64/android.hardware.audio.common-V5-ndk.so: only the build ID differs",
+     "lib64/android.hardware.audio.common@5.0.so: only the build ID differs",
+     "lib64/android.hardware.audio.core.sounddose-V4-ndk.so: only the build ID differs",
+     "lib64/android.hardware.bluetooth.audio@2.0.so: only the build ID differs",
+     "lib64/android.hardware.bluetooth.audio@2.1.so: only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/com.android.hardware.graphics.allocator.fb.apex",
+    "shown": [
+     "lib64/libhidlbase.so: symbols: b'_ZN7android4hidl4base4V1_08BnHwBase20_hidl_interfaceChainEPS3_RKNS_8hardware6P, b'_ZN7android4hidl4base4V1_08BpHwBase20_hidl_interfaceChainEPNS_8hardware10IInte, b'_ZN7android4hidl4base4V1_08BpHwBase25_hidl_interfaceDescriptorEPNS_8hardware10, b'_ZN7android4hidl4base4V1_0L18static_constructorEv', b'_ZN7android4hidl7manager4V1_018BnHwServiceManager18_hidl_getTransportEPNS0_4ba, b'_ZN7android4hidl7manager4V1_018BnHwServiceManager30_hidl_registerForNotificati",
+     "bin/hw/android.hardware.graphics.composer3-service.fb: only the build ID differs",
+     "lib64/android.hardware.common-V2-ndk.so: only the build ID differs",
+     "lib64/android.hardware.drm.common-V1-ndk.so: only the build ID differs",
+     "lib64/android.hardware.graphics.allocator-V3-ndk.so: only the build ID differs",
+     "lib64/android.hardware.graphics.common@1.0.so: only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/com.android.hardware.graphics.allocator.gm.apex",
+    "shown": [
+     "lib64/libgralloc_gm.so: symbols: b'_Z23gralloc_gbm_device_initv', b'fprintf', b'freopen'",
+     "lib64/libhidlbase.so: symbols: b'_ZN7android4hidl4base4V1_08BnHwBase20_hidl_interfaceChainEPS3_RKNS_8hardware6P, b'_ZN7android4hidl4base4V1_08BpHwBase20_hidl_interfaceChainEPNS_8hardware10IInte, b'_ZN7android4hidl4base4V1_08BpHwBase25_hidl_interfaceDescriptorEPNS_8hardware10, b'_ZN7android4hidl4base4V1_0L18static_constructorEv', b'_ZN7android4hidl7manager4V1_018BnHwServiceManager18_hidl_getTransportEPNS0_4ba, b'_ZN7android4hidl7manager4V1_018BnHwServiceManager30_hidl_registerForNotificati",
+     "lib64/android.hardware.common-V2-ndk.so: only the build ID differs",
+     "lib64/android.hardware.graphics.allocator-V2-ndk.so: only the build ID differs",
+     "lib64/android.hardware.graphics.common@1.0.so: only the build ID differs",
+     "lib64/android.hardware.graphics.common@1.1.so: only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/com.android.hardware.graphics.allocator.minigbm_upstream.apex",
+    "shown": [
+     "lib64/libhidlbase.so: symbols: b'_ZN7android4hidl4base4V1_08BnHwBase20_hidl_interfaceChainEPS3_RKNS_8hardware6P, b'_ZN7android4hidl4base4V1_08BpHwBase20_hidl_interfaceChainEPNS_8hardware10IInte, b'_ZN7android4hidl4base4V1_08BpHwBase25_hidl_interfaceDescriptorEPNS_8hardware10, b'_ZN7android4hidl4base4V1_0L18static_constructorEv', b'_ZN7android4hidl7manager4V1_018BnHwServiceManager18_hidl_getTransportEPNS0_4ba, b'_ZN7android4hidl7manager4V1_018BnHwServiceManager30_hidl_registerForNotificati",
+     "lib64/android.hardware.common-V2-ndk.so: only the build ID differs",
+     "lib64/android.hardware.graphics.allocator-V3-ndk.so: only the build ID differs",
+     "lib64/android.hardware.graphics.common@1.0.so: only the build ID differs",
+     "lib64/android.hardware.graphics.common@1.1.so: only the build ID differs",
+     "lib64/android.hardware.graphics.common@1.2.so: only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/com.android.hardware.graphics.composer.drm_hwcomposer_upstream.apex",
+    "shown": [
+     "lib64/libhidlbase.so: symbols: b'_ZN7android4hidl4base4V1_08BnHwBase20_hidl_interfaceChainEPS3_RKNS_8hardware6P, b'_ZN7android4hidl4base4V1_08BpHwBase20_hidl_interfaceChainEPNS_8hardware10IInte, b'_ZN7android4hidl4base4V1_08BpHwBase25_hidl_interfaceDescriptorEPNS_8hardware10, b'_ZN7android4hidl4base4V1_0L18static_constructorEv', b'_ZN7android4hidl7manager4V1_018BnHwServiceManager18_hidl_getTransportEPNS0_4ba, b'_ZN7android4hidl7manager4V1_018BnHwServiceManager30_hidl_registerForNotificati",
+     "bin/hw/android.hardware.composer.hwc3-service.drm_upstream: only the build ID differs",
+     "lib64/android.hardware.common-V2-ndk.so: only the build ID differs",
+     "lib64/android.hardware.drm.common-V1-ndk.so: only the build ID differs",
+     "lib64/android.hardware.graphics.allocator-V2-ndk.so: only the build ID differs",
+     "lib64/android.hardware.graphics.allocator@2.0.so: only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/com.android.hardware.graphics.composer.drmfb.apex",
+    "shown": [
+     "lib64/libhidlbase.so: symbols: b'_ZN7android4hidl4base4V1_08BnHwBase20_hidl_interfaceChainEPS3_RKNS_8hardware6P, b'_ZN7android4hidl4base4V1_08BpHwBase20_hidl_interfaceChainEPNS_8hardware10IInte, b'_ZN7android4hidl4base4V1_08BpHwBase25_hidl_interfaceDescriptorEPNS_8hardware10, b'_ZN7android4hidl4base4V1_0L18static_constructorEv', b'_ZN7android4hidl7manager4V1_018BnHwServiceManager18_hidl_getTransportEPNS0_4ba, b'_ZN7android4hidl7manager4V1_018BnHwServiceManager30_hidl_registerForNotificati",
+     "bin/hw/android.hardware.graphics.composer3-service.drmfb: only the build ID differs",
+     "lib64/android.hardware.common-V2-ndk.so: only the build ID differs",
+     "lib64/android.hardware.drm.common-V1-ndk.so: only the build ID differs",
+     "lib64/android.hardware.graphics.allocator-V2-ndk.so: only the build ID differs",
+     "lib64/android.hardware.graphics.allocator@2.0.so: only the build ID differs"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libgralloc_gm.so",
+    "shown": [
+     "symbols: b'_Z23gralloc_gbm_device_initv', b'fprintf', b'freopen'"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libhidlbase.so",
+    "shown": [
+     "symbols: b'_ZN7android4hidl4base4V1_08BnHwBase20_hidl_interfaceChainEPS3_RKNS_8hardware6P, b'_ZN7android4hidl4base4V1_08BpHwBase20_hidl_interfaceChainEPNS_8hardware10IInte, b'_ZN7android4hidl4base4V1_08BpHwBase25_hidl_interfaceDescriptorEPNS_8hardware10, b'_ZN7android4hidl4base4V1_0L18static_constructorEv', b'_ZN7android4hidl7manager4V1_018BnHwServiceManager18_hidl_getTransportEPNS0_4ba, b'_ZN7android4hidl7manager4V1_018BnHwServiceManager30_hidl_registerForNotificati"
+    ]
+   }
+  ],
+  "build number or date": [
+   {
+    "path": "SYSTEM/apex/com.android.bt.apex",
+    "shown": [
+     "lib64/libbluetooth_jni.so: same code, symbols and data; the output directory in the strings moved them, 29 addresses were not followed"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.configinfrastructure.apex",
+    "shown": [
+     "bin/aconfigd-mainline: same code, symbols and data; the output directory in the strings moved them",
+     "bin/aflags_updatable: same code, symbols and data; the output directory in the strings moved them, 1 addresses were not followed"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.neuralnetworks.apex",
+    "shown": [
+     "lib64/libneuralnetworks.so: same code, symbols and data; the output directory in the strings moved them, 38 addresses were not followed"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.ondevicepersonalization.apex",
+    "shown": [
+     "lib64/libfcp_cpp_dep_jni.so: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/apex/com.android.uwb.apex",
+    "shown": [
+     "lib64/libuwb_uci_jni_rust.so: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/abb",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/aisealhostservice",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/apexd",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/audioserver",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/bootstrap/linker64",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/bpftool",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/cameraserver",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/hw/android.system.suspend-service",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/keystore2",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them, 1 addresses were not followed"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/odsign",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/storaged",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/update_engine",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/virtual_camera",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/selinux/plat_keystore2_key_contexts",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/selinux/plat_property_contexts",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/selinux/plat_tee_service_contexts",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/vintf/compatibility_matrix.202404.xml",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/vintf/compatibility_matrix.202504.xml",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/vintf/compatibility_matrix.202604.xml",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/vintf/compatibility_matrix.7.xml",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/vintf/compatibility_matrix.8.xml",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.frameworks.stats-V2-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.audio.core-V4-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.audio.effect-V4-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.contexthub-V5-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.drm-V2-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.common-V7-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.graphics.composer3-V5-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.media.bufferpool2-V2-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.media.c2-V2-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.power-V7-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.security.keymint-V1-cpp.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.security.keymint-V5-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.sensors-V3-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.tv.tuner-V3-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.hardware.vibrator-V4-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.media.audio.common.types-V5-cpp.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.media.audio.common.types-V5-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/android.os.statsbootstrap_aidl-cpp.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/audioclient-types-aidl-cpp.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/audiopolicy-types-aidl-cpp.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/contexthub_data_flow.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libLLVM_android.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libSurfaceFlingerProp.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/lib_android_keymaster_keymint_utils_fake_latest.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaconfig_new_storage_flags_rust.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaconfig_storage_protos.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaconfig_storage_read_api_cc.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaconfigd_rust_proto.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libactivitymanager_structured_aidl.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libam_flags_rust.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libandroid.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libandroid_bpfprogs_flags.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libandroid_gui.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libandroid_ids.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libandroid_os_casefoldingremover.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libandroid_preapex.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libandroid_runtime.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libandroid_servers.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudio_aidl_conversion_common_cpp.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudio_aidl_conversion_common_ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudioclient_aidl_conversion.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudiofoundation.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudiohal@aidl.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudiopolicy.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudiopolicycomponents.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libaudiopolicymanagerdefault.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libbackstage_power_flags_rust.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libbinder.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libbinder_ndk_compat_bindgen.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libbinder_ndk_sys.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libbionic_bindgen.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libbpf_android_bindgen.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libbrillo-stream.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libcamera2ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libcamera_client.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libcap_bindgen.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libcodec2_aidl_client.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libconfiginfra_framework_flags_rust.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libcts_flags_tests_rust.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libcutils_bindgen.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libcutils_trace_bindgen.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libgui.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libhwui.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libinput.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libinputflinger.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libkeymint_support.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libkm_compat.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/liblibactivity_manager_procstate_aidl.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/liblibbpf_sys.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmediadrm.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmediametrics.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmmd_aidl_interface.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmmd_flags_rust.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libmmdproperties_rust.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libnative_application_thread_aidl.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libperfetto.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libpmgd_flags_rust.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libprotobuf-cpp-full-6.33.5.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libprotobuf.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libselinux_bindgen.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libsensorserviceaidl.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libserde.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libserde_core.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libsounddose.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstagefright_aidl_bufferpool2.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstatslog_native_zygote_rust.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstatslog_rust.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstatslog_rust_header.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libstatspull_bindgen.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libsystem_properties_bindgen_sys.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libui.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libukey2_jni.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libvintf.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libvulkan.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libwfds.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libwilhelm.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/libzygote_messages.dylib.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/lib64/mediametricsservice-aidl-V1-cpp.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/product/etc/build.prop",
+    "shown": [
+     "ro.build.date",
+     "ro.build.date.utc",
+     "ro.build.description",
+     "ro.build.fingerprint",
+     "ro.build.uuid",
+     "ro.build.version.incremental"
+    ]
+   },
+   {
+    "path": "SYSTEM/product/etc/selinux/product_keystore2_key_contexts",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "SYSTEM/product/etc/selinux/product_property_contexts",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "SYSTEM/product/etc/selinux/product_tee_service_contexts",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "SYSTEM/product/media/bootanimation.zip",
+    "shown": [
+     "part0/000.png: PNG: only the dates differ",
+     "part0/001.png: PNG: only the dates differ",
+     "part0/002.png: PNG: only the dates differ",
+     "part0/003.png: PNG: only the dates differ",
+     "part0/004.png: PNG: only the dates differ",
+     "part0/005.png: PNG: only the dates differ"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/apex/com.android.hardware.biometrics.fingerprint.virtual.apex",
+    "shown": [
+     "bin/hw/android.hardware.biometrics.fingerprint-service.example: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/etc/build.prop",
+    "shown": [
+     "ro.system_ext.build.date",
+     "ro.system_ext.build.date.utc",
+     "ro.system_ext.build.fingerprint",
+     "ro.system_ext.build.uuid",
+     "ro.system_ext.build.version.incremental"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/etc/selinux/system_ext_keystore2_key_contexts",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/etc/selinux/system_ext_property_contexts",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/etc/selinux/system_ext_tee_service_contexts",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "SYSTEM_DLKM/etc/build.prop",
+    "shown": [
+     "ro.system_dlkm.build.date",
+     "ro.system_dlkm.build.date.utc",
+     "ro.system_dlkm.build.fingerprint",
+     "ro.system_dlkm.build.uuid",
+     "ro.system_dlkm.build.version.incremental"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/com.android.hardware.boot.grub.apex",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/com.android.hardware.cas.apex",
+    "shown": [
+     "bin/hw/android.hardware.cas-service.example: same code, symbols and data; the output directory in the strings moved them",
+     "etc/vintf/android.hardware.cas-service.xml: equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/com.android.hardware.keymint.rust_nonsecure.apex",
+    "shown": [
+     "bin/hw/android.hardware.security.keymint-service.nonsecure: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/com.android.hardware.memtrack.apex",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "VENDOR/apex/org.lineageos.device.graphics.vulkan.swiftshader.apex",
+    "shown": [
+     "lib64/hw/vulkan.pastel.so: same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/bin/hw/android.hardware.audio.effect.service-aidl.legacy",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/bin/hw/android.hardware.bluetooth-service.default",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/bin/hw/android.hardware.health-service.generic",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/build.prop",
+    "shown": [
+     "ro.vendor.build.date",
+     "ro.vendor.build.date.utc",
+     "ro.vendor.build.fingerprint",
+     "ro.vendor.build.uuid",
+     "ro.vendor.build.version.incremental"
+    ]
+   },
+   {
+    "path": "VENDOR/etc/selinux/plat_pub_versioned.cil",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "VENDOR/etc/selinux/vendor_keystore2_key_contexts",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "VENDOR/etc/selinux/vendor_property_contexts",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "VENDOR/etc/selinux/vendor_sepolicy.cil",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "VENDOR/etc/selinux/vendor_tee_service_contexts",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "VENDOR/etc/selinux/vndservice_contexts",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.audio.effect-V4-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.graphics.common-V7-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.security.keymint-V1-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.hardware.usb-V4-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/android.media.audio.common.types-V5-ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libaconfig_storage_read_api_cc.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libaudio_aidl_conversion_common_ndk.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libbinder.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libprotobuf-cpp-full-6.33.5.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/lib64/libui.so",
+    "shown": [
+     "same code, symbols and data; the output directory in the strings moved them"
+    ]
+   },
+   {
+    "path": "VENDOR/odm/etc/build.prop",
+    "shown": [
+     "ro.odm.build.date",
+     "ro.odm.build.date.utc",
+     "ro.odm.build.fingerprint",
+     "ro.odm.build.uuid",
+     "ro.odm.build.version.incremental"
+    ]
+   },
+   {
+    "path": "VENDOR/odm/etc/selinux/odm_property_contexts",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "VENDOR/odm_dlkm/etc/build.prop",
+    "shown": [
+     "ro.odm_dlkm.build.date",
+     "ro.odm_dlkm.build.date.utc",
+     "ro.odm_dlkm.build.fingerprint",
+     "ro.odm_dlkm.build.uuid",
+     "ro.odm_dlkm.build.version.incremental"
+    ]
+   },
+   {
+    "path": "VENDOR_DLKM/etc/build.prop",
+    "shown": [
+     "ro.vendor_dlkm.build.date",
+     "ro.vendor_dlkm.build.date.utc",
+     "ro.vendor_dlkm.build.fingerprint",
+     "ro.vendor_dlkm.build.uuid",
+     "ro.vendor_dlkm.build.version.incremental"
+    ]
+   }
+  ],
+  "order or comments only": [
+   {
+    "path": "SYSTEM/build.prop",
+    "shown": [
+     "comment",
+     "comment",
+     "ro.build.date",
+     "ro.build.date.utc",
+     "ro.build.description",
+     "ro.build.fingerprint"
+    ]
+   }
+  ]
+ }
+}
