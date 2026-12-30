@@ -57,7 +57,7 @@ EDITS = (
      "AWAI_GENERIC_AB_BOOT_PACKAGING := true\n$(call soong_config_set,mainline_common_libinit,set_properties_from,none)\n"
      f"include {GENERIC}/awai-ab/board-inputs.mk"),
     # soong_build starts with an empty environment. Without the limit that source-build-overlay sets, its analysis takes
-    # up to 47 GiB, more than an image build may have on gad (AWAI-4889). No built file changes.
+    # up to 45 GiB, more than an image build may have on gad (AWAI-4889). No built file changes.
     ("build/soong/ui/build/soong.go", "\tinvocationEnv := make(map[string]string)\n\tif pb.debugPort",
      "\tinvocationEnv := make(map[string]string)\n\tif limit := os.Getenv(\"GOMEMLIMIT\"); limit != \"\" {\n"
      "\t\tinvocationEnv[\"GOMEMLIMIT\"] = limit\n\t}\n\tif pb.debugPort"),
