@@ -34,11 +34,12 @@ try:
         os.mkdir(os.path.join(work, d))
     for name in [n for n in os.environ if n.startswith("AWAI_")]:
         del os.environ[name]
+    jdk = "/home/gad/awai-desktop-e0b6e768/src/prebuilts/jdk/jdk21/linux-x86"  # the host has a runtime only, without javac
     # Caches stay in the work directory; the SDK is shared, so Gradle may not add to it.
     os.environ.update({"HOME": os.path.join(work, "home"), "TMPDIR": os.path.join(work, "tmp"), "npm_config_cache": os.path.join(work, "npm"), "CARGO_HOME": os.path.join(work, "cargo"),
-        "GRADLE_USER_HOME": os.path.join(work, "gradle"), "RUSTUP_HOME": "/home/gad/.rustup", "RUSTUP_TOOLCHAIN": "stable", "ANDROID_HOME": sdk, "NDK_HOME": sdk + "/ndk/27.0.12077973", "JAVA_HOME": "/usr/lib/jvm/java-21-openjdk-amd64",
+        "GRADLE_USER_HOME": os.path.join(work, "gradle"), "RUSTUP_HOME": "/home/gad/.rustup", "RUSTUP_TOOLCHAIN": "stable", "ANDROID_HOME": sdk, "NDK_HOME": sdk + "/ndk/27.0.12077973", "JAVA_HOME": jdk,
         "CARGO_BUILD_JOBS": str(a["jobs"]), "CI": "true", "ORG_GRADLE_PROJECT_android.builder.sdkDownload": "false",
-        "PATH": "/opt/itonami-node-v22.23.3/bin:/home/gad/.cargo/bin:/usr/lib/jvm/java-21-openjdk-amd64/bin:/usr/local/bin:/usr/bin:/bin", **a["env"]})
+        "PATH": "/opt/itonami-node-v22.23.3/bin:/home/gad/.cargo/bin:" + jdk + "/bin:/usr/local/bin:/usr/bin:/bin", **a["env"]})
     os.chdir(app)
     tauri, times = os.path.join(app, "node_modules/.bin/tauri"), {}
     steps = [("dependencies", ["npm", "ci"]), ("web", ["npm", "run", "build"])]
