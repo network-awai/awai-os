@@ -1,0 +1,9 @@
+{
+  "schema": "awai.build-source.v1",
+  "target": "vm-arm64",
+  "build": "1796452010",
+  "awaiOs": "adac71b18d1748b2f462a540c2d9dfedfb4f675b",
+  "targetFilesSha256": "9e27da51aaf3a357a85b4d2f6724e48b6f879fe4452f124fabd86f184ea23fad",
+  "inputsSha256": "a1ddde1a85a1e9613fe415519c9018e812f6e0814e083c2a7799d4053f7e90a9",
+  "evidence": "docs/evidence/awai-4878-arm64-full-build-20261230"
+}

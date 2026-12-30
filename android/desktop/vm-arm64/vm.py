@@ -29,7 +29,6 @@ import sys
 import time
 
 WIDTH, HEIGHT = 1920, 1080
-PAIR_PORT, SERIAL = 24098, "127.0.0.1:24099"  # on this Mac, for the one VM that runs
 KEYS = {" ": "spc", "\n": "ret", "-": "minus", ".": "dot", "/": "slash", ",": "comma", "=": "equal", ";": "semicolon"}
 
 
@@ -102,6 +101,7 @@ def start(directory, system, firmware, variables, memory, cpus):
         shutil.copyfile(firmware, code)
         shutil.copyfile(variables, own)
     (directory / "qmp").unlink(missing_ok=True)
+    (directory / "adb-port").unlink(missing_ok=True)  # the forward ended with the last QEMU
     offset = (directory / "serial.log").stat().st_size if (directory / "serial.log").exists() else 0
     start_tpm(directory)
     argv = [
@@ -145,21 +145,38 @@ def forward(qmp, host, guest):
         raise RuntimeError(refused.strip())
 
 
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def serial_of(directory):
+    """Every VM has its own port, so that a step never reaches another VM on this Mac."""
+    port = directory / "adb-port"
+    if not port.exists():
+        raise ValueError("this VM is not paired yet")
+    return f"127.0.0.1:{int(port.read_text())}"
+
+
 def adb(*argv):
     ran = subprocess.run(["adb", *map(str, argv)], capture_output=True, text=True, timeout=1800, stdin=subprocess.DEVNULL)
     return (ran.stdout + ran.stderr).strip()
 
 
-def pair(qmp, pairing, connect, code):
+def pair(directory, qmp, pairing, connect, code):
     if not re.fullmatch(r"\d{6}", code):
         raise ValueError("the pairing code has six digits")
-    forward(qmp, PAIR_PORT, pairing)
-    forward(qmp, int(SERIAL.rpartition(":")[2]), connect)
-    adb("disconnect", SERIAL)
-    answers = [adb("pair", f"127.0.0.1:{PAIR_PORT}", code)]
+    pair_port = free_port()
+    forward(qmp, pair_port, pairing)
+    port = free_port()
+    forward(qmp, port, connect)
+    (directory / "adb-port").write_text(str(port))
+    serial = serial_of(directory)
+    answers = [adb("pair", f"127.0.0.1:{pair_port}", code)]
     for _ in range(10):  # adbd needs a moment to take the new key
-        answers.append(adb("connect", SERIAL))
-        if adb("-s", SERIAL, "get-state") == "device":
+        answers.append(adb("connect", serial))
+        if adb("-s", serial, "get-state") == "device":
             return "paired"
         time.sleep(1)
     raise RuntimeError(f"adb did not connect: {answers}")
@@ -197,9 +214,9 @@ def do(directory, steps):
         elif name == "forward":
             forward(qmp, *args)
         elif name == "pair":
-            done.append(pair(qmp, *args))
+            done.append(pair(directory, qmp, *args))
         elif name == "adb":
-            output = adb("-s", SERIAL, *args)
+            output = adb("-s", serial_of(directory), *args)
             with (directory / "adb.log").open("a") as log:
                 log.write(f"$ {' '.join(map(str, args))}\n{output}\n")
             done.append(output[-300:])

@@ -44,6 +44,7 @@ The VM starts as the PC does: Secure Boot, the Awai GBL, its slot state and TPM 
 3. `build-ops` `vm-arm64-disk-compose`: a 64 GiB disk with the partitions of the factory disk. `/data` takes the rest.
 4. On the Mac, `vm-arm64-run`: `start` with the disk, a Secure Boot build of AAVMF and variables that trust the VM-only
    certificate, then `do`, `status`, `stop` and `cut`. The VM has no window; screens come from `["shot", name]`.
+   Each VM gets its own adb port when it pairs, so two of them can run at the same time.
 
 What the arm64 loader does differently is in [`arm64-handoff.patch`](../mainline-generic/efi/arm64-handoff.patch): the
 kernel gets the firmware's device tree, without its command line, because the images carry none. QEMU therefore runs

@@ -83,5 +83,25 @@ class VmDiskTest(unittest.TestCase):
         self.assertEqual(result["build"]["incremental"], "1796450901")
 
 
+class VmPortTest(unittest.TestCase):
+    def test_a_step_reaches_only_the_vm_of_its_folder(self):
+        vm = runpy.run_path(str(HERE / "vm.py"))
+        with TemporaryDirectory() as first, TemporaryDirectory() as second:
+            folders, calls = [Path(first), Path(second)], []
+
+            def adb(*argv):
+                calls.append(argv)
+                return "device"
+            qmp = mock.Mock(return_value="")
+            with mock.patch.dict(vm["pair"].__globals__, adb=adb):
+                with self.assertRaisesRegex(ValueError, "not paired"):
+                    vm["serial_of"](folders[0])
+                for folder in folders:
+                    self.assertEqual(vm["pair"](folder, qmp, 1111, 2222, "123456"), "paired")
+            serials = [vm["serial_of"](folder) for folder in folders]
+            self.assertNotEqual(*serials)
+            self.assertEqual([c[1] for c in calls if c[0] == "-s"], serials)
+
+
 if __name__ == "__main__":
     unittest.main()
