@@ -54,7 +54,9 @@ with `acpi=off`. The handoff marker stays `generic_x86_64_v3`; it names the prot
 QEMU on the Mac offers no 3D, so SwiftShader draws the screen. That needs one permission the PC does not give:
 SurfaceFlinger and the boot animation may run code they generate (`execmem`).
 
-The disk and the loader are made with test keys. No release key covers this product, so nothing built this way can be shipped.
+The disk and the loader above are made with test keys, so nothing built this way can be shipped. The product's own keys and the
+signing of a whole build are prepared and rehearsed, but no real key exists yet
+([AWAI-4885](../../release-signing/product/RUNBOOK.md)).
 
 Drive is not in the image: it has no arm64 APK a `user` build can take. The measured state of each build against the
 common ship criteria is in [`ship-os-vm-arm64.json`](../pc-ab-device/osdk/ship-os-vm-arm64.json).

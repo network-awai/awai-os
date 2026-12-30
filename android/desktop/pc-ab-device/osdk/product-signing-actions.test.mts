@@ -6,7 +6,9 @@ import path from "node:path";
 import test from "node:test";
 import { BUILD_ACTIONS } from "./build-ops.mts";
 import { signingFile } from "./product-signing-actions.mts";
+import { AWAI_4885_SIGNING_DECISION } from "./product-signing-decision.mts";
 import { specById } from "./script-actions.mts";
+import { computeInputsDigest, computeTotals } from "./shipping-agent-ops-decisions.mts";
 
 const SHA = "a".repeat(64);
 const sign = { target: "7735hs", targetFiles: "/home/gad/t.zip", targetFilesSha256: SHA, rollbackIndex: "6", source: "/home/gad/src", hostTools: "/home/gad/host", session: "sitting-1", work: "/home/gad/w", out: "/home/gad/o.zip", threads: "8", rehearsalRoles: "" };
@@ -65,4 +67,13 @@ test("everything that can ask 1Password needs the owner, and a rehearsal cannot 
   for (const id of ["create-target-keys", "titles", "serve"]) assert.equal(specById(`product-signing.${id}`)?.requiresOwner, true, id);
   assert.ok(specById("product-signing.create-target-keys")?.forbid?.includes("--rehearsal"));
   for (const id of ["titles", "serve"]) assert.ok(![...(specById(`product-signing.${id}`)?.flags ?? [])].join().includes("rehearsal"));
+});
+
+test("the decision where the signing runs recomputes to its recorded totals, digest and single winner", () => {
+  const d = AWAI_4885_SIGNING_DECISION, totals = computeTotals(d.input);
+  assert.equal(computeInputsDigest(d.input), d.expectedInputsDigest);
+  assert.deepEqual(totals, d.expectedTotals);
+  const [first, second] = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+  assert.equal(first[0], d.expectedWinner);
+  assert.ok(first[1] > second[1]);
 });

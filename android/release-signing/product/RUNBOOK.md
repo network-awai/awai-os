@@ -1,7 +1,9 @@
 # The owner's sitting: keys and signatures for arm64 Awai OS
 
 What the owner approves, in which order, and what to do when a step fails. How the tools work is in the [README](README.md);
-the task is [AWAI-4885](https://linear.app/kotobalabs/issue/AWAI-4885). Everything below was rehearsed with throw-away keys.
+the task is [AWAI-4885](https://linear.app/kotobalabs/issue/AWAI-4885). Every step was rehearsed on 2026-12-30 with throw-away keys and a
+program in place of `op` ([results](../../../docs/evidence/awai-4885-arm64-signing-rehearsal-20261230/README.md)). Not rehearsed, because it needs
+1Password: the prompts themselves, how fast `op` answers, and whether the 97 item titles that no record names have the expected form.
 
 ## What the owner does
 
@@ -63,9 +65,39 @@ cannot do harm: the session refuses a key that does not belong to the pinned pub
 
 Step 5 may start before step 4 is pushed. Only the loader needs the pushed commit.
 
+### The build-ops commands of steps 5 to 9
+
+Each runs as `node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action NAME --issue AWAI-4885 --param key=value …`, then
+`… execute --run RUN_ID --receipt DIGEST --approval REFERENCE`. Paths are on gad. `HOST` is the host output of a build
+(`…/out_awai_release/host/linux-x86`), `SRC` is `/home/gad/awai-desktop-e0b6e768/src`, `D` is the signing disk, `S` is the session name.
+
+| Step | Action | Parameters |
+| --- | --- | --- |
+| 5 | `sign-target-files` | `target=vm-arm64 targetFiles=ZIP targetFilesSha256=SHA rollbackIndex=1 source=SRC hostTools=HOST session=S work=D/work out=D/signed.zip threads=8` |
+| 6 | `vm-arm64-disk-profile` | `targetFiles=D/signed.zip hostTools=HOST seed=AWAI_BOOT_STATE.img out=D/profile`; the seed is the boot-state image that the earlier disks used |
+| 6 | `gbl-build` | `efiRev=COMMIT profile=D/profile/profile.c profileSha256=SHA arch=arm64 artifact=NAME`; no `testAvbKey` |
+| 6 | `product-signing.efi` (sign-publish, on the Mac) | `-- --session S OSSLSIGNCODE LOADER.efi SHA LOADER-signed.efi` |
+| 7 | `generate-signed-ota` | `target=vm-arm64 targetFiles=D/signed.zip targetFilesSha256=SHA source=SRC hostTools=HOST session=S scratch=D/tmp out=D/ota.zip`; incremental: `sourceTargetFiles=D/previous-signed.zip sourceSha256=SHA` |
+| 9 | `read-image-signers` | `targetFiles=D/signed.zip targetFilesSha256=SHA hostTools=HOST scratch=D/tmp out=D/signers.json` |
+| 9 | `vm-arm64-disk-compose` | `targetFiles=D/signed.zip hostTools=HOST seed=AWAI_BOOT_STATE.img mtools=DIR loader=LOADER-signed.efi loaderSha256=SHA out=D/disk.img` |
+| 9 | `product-firmware-variables` (on the Mac) | `tool=VIRT_FIRMWARE template=EMPTY-VARS.fd pk=… kek=… db=…` (the three public certificates) `out=vars.fd` |
+
+An update that was signed with the test keys cannot follow: a VM made from a test build does not trust the new OTA key. Its user starts with
+a new disk.
+
 ## Duration
 
-TIMES
+| Part | Time | Basis |
+| --- | --- | --- |
+| Steps 1 to 3, **the owner is present** | 5 to 10 min | Estimate. In December `op` read the keys of 99 roles in 2 min 5 s; here it reads 103 and makes 5. Without `op`, the three steps took under 1 min |
+| Step 4 | a few minutes | Estimate |
+| Step 5 | 6 to 10 min | Measured three times: 5 min 49 s, 6 min 16 s, 9 min 38 s, the last on a busy host |
+| Step 6 | 3 min | Measured: profile 1 s, loader build 2 min, signature under 1 s |
+| Step 7 | 2 to 4 min, incremental (1 min 50 s for 169 KB, 3 min 44 s for 54 MB) | Measured |
+| Step 9, signers | 15 s for each image | Measured |
+| Step 9, disk, transfer to the Mac, first boot, update | 45 to 60 min | Disk 6 min, transfer 3 min as a difference to a disk the Mac has, up to 30 min without one; boot and update 15 min |
+
+The session is open for steps 3 to 7: about 30 minutes. `--minutes 180` leaves room to repeat step 5.
 
 ## If it fails halfway
 
