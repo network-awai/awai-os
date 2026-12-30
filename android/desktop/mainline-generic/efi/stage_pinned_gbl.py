@@ -2,7 +2,7 @@
 """Stage the Awai EFI adapter into a clean checkout of the retained GBL overlay.
 
     python3 -I stage_pinned_gbl.py GBL_CHECKOUT [PRODUCT_BACKEND_C PRODUCT_BACKEND_SHA256]
-                                   [--arch arm64 [--test-avb-key AVB_PUBLIC_KEY]]
+                                   [--arch arm64] [--test-avb-key AVB_PUBLIC_KEY]
 
 Replaces stage-pinned-gbl.sh (AWAI-4373) with the same checks: the checkout is at the pinned revision, is its own
 top level and is clean; none of the staged files exist yet; the patches apply; and a product backend is a separate
@@ -10,8 +10,10 @@ C source whose SHA-256 matches the pinned one. Prints AWAI_GBL_BACKEND_MODE and 
 with --json one JSON object instead.
 
 --arch arm64 (the Awai OS VM, AWAI-4098) also applies arm64-handoff.patch: the same startup path on aarch64, where the
-kernel gets the firmware's device tree. --test-avb-key replaces the release AVB key of that loader by a test key, given
-as `avbtool extract_public_key` writes it; the output then names the key. Neither changes the x86_64 loader of the PC.
+kernel gets the firmware's device tree. --test-avb-key replaces the release AVB key of the loader by a test key, given
+as `avbtool extract_public_key` writes it, so that a VM can boot an image with evaluation keys; the output then names
+the key. Such a loader is for a VM only: uefi-keys/sign-efi.py refuses to sign a loader without the release AVB key
+(AWAI-4866). Without the option the loader of the PC is unchanged.
 """
 import argparse
 import hashlib
@@ -76,8 +78,6 @@ def stage(root: Path, backend: Path | None = None, backend_sha256: str | None = 
           test_avb_key: Path | None = None) -> dict:
     if arch not in ("x86_64", "arm64"):
         raise StageError(f"unknown architecture {arch}")
-    if test_avb_key is not None and arch != "arm64":
-        raise StageError("the PC loader is built with the release AVB key only")
     key_header = test_avb_key_header(test_avb_key.read_bytes()) if test_avb_key else None
     root = root.resolve()
     if git(root, "rev-parse", "HEAD").strip() != PIN:
@@ -132,7 +132,7 @@ def stage(root: Path, backend: Path | None = None, backend_sha256: str | None = 
     rs.write_bytes((HERE / "awai_generic.rs").read_bytes())
     os.chmod(rs, 0o644)
     result = {"mode": mode, "backendSha256": digest}
-    if arch == "arm64":
+    if arch == "arm64" or test_avb_key:
         result.update(arch=arch, avbKey=f"test {hashlib.sha256(test_avb_key.read_bytes()).hexdigest()}" if test_avb_key else "release")
     return result
 
