@@ -205,6 +205,10 @@ test("the 7735HS record: every patch is pinned twice and every staged file names
     assert.ok(inputs.includes(`${p.sha256}  ${p.patch}\n`), `${p.patch} is not in manifest-inputs.sha256`);
     assert.ok(p.origin.length > 10, p.patch);
   }
+  // Every patch file is taken or has a reason why not.
+  const files = execFileSync("git", ["-C", REPO_ROOT, "ls-files", "--", "android/desktop/*.patch"], { encoding: "utf8" }).split("\n").filter((f) => f && !f.includes("/evidence/"));
+  assert.deepEqual([...new Set([...patches.map((p) => p.patch), ...Object.keys(record.notUsed ?? {})])].filter((f) => f.startsWith("android/desktop/")).sort(), files.sort());
+  for (const [f, why] of Object.entries(record.notUsed ?? {})) { assert.ok(why.length > 30, f); assert.ok(!patches.some((p) => p.patch === f), f); }
   for (const p of [...Object.values(record.projects), ...Object.values(record.directories)]) for (const f of p.files ?? []) {
     if (f.source) assert.ok(existsSync(path.join(REPO_ROOT, f.source)), f.path);
     else assert.ok(f.stagedBy && /^[0-9a-f]{64}$/.test(f.sha256 ?? ""), `${f.path} has no source and no Action`);

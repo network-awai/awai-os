@@ -6,6 +6,28 @@
   "vendor/motorola/lamu",
   "vendor/motorola/mt6768-common"
  ],
+ "notUsed": {
+  "android/desktop/mainline-generic/ab/generic-init-first-stage.patch": "the first stage without the protected boot; this product takes ab/protected-v3/generic-init-first-stage.patch",
+  "android/desktop/mainline-generic/brave/product.patch": "adds the Brave browser, which this product does not have; its browser is Burauza",
+  "android/desktop/mainline-generic/efi/arm64-handoff.patch": "changes the GBL loader for arm64, which gbl-build compiles outside this tree",
+  "android/desktop/mainline-generic/efi/product-boot-console.patch": "changes the GBL loader, which gbl-build compiles outside this tree",
+  "android/desktop/mainline-generic/efi/recovery-request.patch": "changes the GBL loader, which gbl-build compiles outside this tree",
+  "android/desktop/mainline-generic/efi/start-guard.patch": "changes the GBL loader, which gbl-build compiles outside this tree",
+  "android/desktop/mainline-generic/efi/verified-generic-handoff.patch": "changes the GBL loader, which gbl-build compiles outside this tree",
+  "android/desktop/mainline-generic/patches/lineage-cf-phone-dev-product.patch": "changes lineage_cf_phone_x86_64, the Cuttlefish development product",
+  "android/desktop/mainline-standard-apps/mainline-userdebug-standard-apps.patch": "adds the apps to userdebug builds of lineage_Generic_x86_64; stage-build-candidate adds them to this product",
+  "android/desktop/pc-ab-device/patches/updater-evaluation-feed-url.patch": "the evaluation feed; stage-build-candidate writes the feed URL of this product",
+  "android/desktop/pc-ab-device/patches/virt-common-awai-vbmeta-stock.patch": "changes the disk image of lineage_virtio_x86_64; this product has no disk image",
+  "android/desktop/pc-ab-device/patches/virtio-common-awai-apps.patch": "adds the apps to lineage_virtio_x86_64; this product takes them from awai-standard-apps",
+  "android/desktop/pc-ab-device/patches/virtio-userdata-ext4-checkpoint.patch": "its line is already in the result of virtio-userdata-block-checkpoint.patch, which this product takes",
+  "android/desktop/pc-ab-device/patches/virtio-userdata.patch": "for an fstab without a checkpoint option; the pinned one takes virtio-userdata-block-checkpoint.patch",
+  "android/desktop/pc-ab-device/patches/virtio-x86-64-awai-avb-build.patch": "changes the board file of lineage_virtio_x86_64; this product has its own in ab/",
+  "android/desktop/pc-ab-device/patches/virtio-x86-64-awai-radeon-default.patch": "changes the GRUB menu of lineage_virtio_x86_64; this product starts from GBL",
+  "android/desktop/pc-ab-device/patches/virtio-x86-64-awai-radeon-minigbm.patch": "changes the board file of lineage_virtio_x86_64; stage-build-candidate writes these settings for this product",
+  "android/desktop/pc-ab-device/patches/virtio-x86-64-awai-radeon.patch": "changes the board file and GRUB menu of lineage_virtio_x86_64; stage-build-candidate writes the GPU settings of this product",
+  "android/desktop/pc-ab-device/patches/virtio-x86-64-evaluation-product.patch": "changes lineage_virtio_x86_64, the earlier PC product",
+  "android/desktop/target-files/mkbootimg-header-version.patch": "does not apply to the pinned board file (manifest/README.md); ab/boot-image-board.mk sets the header version"
+ },
  "projects": {
   "build/make": {
    "patches": [

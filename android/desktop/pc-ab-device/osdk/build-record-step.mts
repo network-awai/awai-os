@@ -65,6 +65,13 @@ def places(files):
         if find(next(iter(files))): yield ("source tree: " + (project or "."), find)
     for c in a["componentSources"]:
         yield (c["dir"], lambda name, c=c: here(os.path.join(c["dir"], name[len(c["prefix"]):])) if name.startswith(c["prefix"]) else None)
+def listed(name, digest):
+    """What the source record of the product says of a patch; compare-pc-source proves that the tree equals the record."""
+    r = a["sourceRecord"]
+    for project, v in r["projects"].items():
+        for p in v.get("patches", []):
+            if p["patch"] == name: return {"project": project} if p["sha256"] == digest else {"problem": "recorded with another SHA-256"}
+    return {"notUsed": r["notUsed"][name]} if name in r.get("notUsed", {}) else {"problem": "neither taken nor given a reason"}
 try:
     if os.path.exists(a["out"]): raise ValueError("out exists")
     target = a["targetFiles"]
@@ -98,18 +105,19 @@ try:
     patches = []
     for name, text in sorted(a["patches"].items()):
         state, where = patch_state(text, places)
-        patches.append({"patch": name, "sha256": hashlib.sha256(text.encode()).hexdigest(), "state": state, "where": where})
+        patches.append({"patch": name, "sha256": hashlib.sha256(text.encode()).hexdigest(), "state": state, "where": where, **({"sourceRecord": listed(name, hashlib.sha256(text.encode()).hexdigest())} if a.get("sourceRecord") else {})})
     record = {"schema": "awai.build-record.v1", "build": chain[-1]["build"], "targetFiles": {"file": target, "sha256": a["targetSha256"], "bytes": os.path.getsize(target)},
               "sourceManifest": {"sha256": hashlib.sha256(source).hexdigest(), "projects": len(revisions), "unpinned": sorted(p for p, r in revisions.items() if not re.fullmatch(r"[0-9a-f]{40}", r or "")),
                                  "repositoryPinSha256": hashlib.sha256(a["pinnedManifest"].encode()).hexdigest(), "differFromRepositoryPin": differ, "onlyInRepositoryPin": sorted(set(pinned) - set(revisions))},
-              "kernel": kernel, "derivation": chain, "patches": patches, "apps": apps, "awaiOsRevision": a["rev"]}
+              "kernel": kernel, "derivation": chain, "patches": patches, **({"sourceRecordSha256": a["sourceRecordSha256"]} if a.get("sourceRecord") else {}), "apps": apps, "awaiOsRevision": a["rev"]}
     text = json.dumps(record, indent=1, sort_keys=True) + "\n"
     with open(a["out"], "x") as f: f.write(text)
     problems = (["unpinned projects"] if record["sourceManifest"]["unpinned"] else []) + (["kernel: " + kernel["error"]] if kernel.get("error") else []) + \
-        ["app not read: " + x["path"] for x in apps if not x["package"]]
+        ["app not read: " + x["path"] for x in apps if not x["package"]] + [p["patch"] + ": " + p["sourceRecord"]["problem"] for p in patches if "problem" in p.get("sourceRecord", {})]
     finish({"ok": not problems, "error": "; ".join(problems)[:1500] or None, "record": a["out"], "recordSha256": hashlib.sha256(text.encode()).hexdigest(), "build": record["build"], "targetSha256": a["targetSha256"],
             "projects": len(revisions), "differFromRepositoryPin": len(differ), "kernelRelease": kernel.get("release"), "kernelConfigSha256": kernel.get("configSha256"), "apps": len(apps),
-            "patches": {s: sum(1 for p in patches if p["state"] == s) for s in sorted({p["state"] for p in patches})}})
+            "patches": {s: sum(1 for p in patches if p["state"] == s) for s in sorted({p["state"] for p in patches})},
+            "recordedPatches": sum(1 for p in patches if "project" in p.get("sourceRecord", {})), "patchesNotUsed": sum(1 for p in patches if "notUsed" in p.get("sourceRecord", {}))})
 except (OSError, ValueError, KeyError, zipfile.BadZipFile, zlib.error, lzma.LZMAError, subprocess.SubprocessError) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;

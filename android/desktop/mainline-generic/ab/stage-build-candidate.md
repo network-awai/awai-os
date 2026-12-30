@@ -194,3 +194,12 @@ Every step is an OSDK Action, run from a clean checkout of the commit the image 
 
 The last step compares the layer with [`source-record-7735hs.json`](../../manifest/README.md#the-source-of-one-product-awai-4866)
 first. The images carry evaluation keys.
+
+After the build, while its layer is still there:
+
+- `build-ops` `build-record` with `sourceRecord=source-record-7735hs.json`, `sourceUpper=<root>/disk/upper` and no
+  `derivedFrom`: the manifest, kernel, apps and patches of the image. It fails when a patch is neither taken nor given a
+  reason.
+- `build-ops` `compare-target-files` with the release candidate as `reference`: for each file that differs, whether it is
+  the signature, the build number, the build ID, code or content. `third`, one more build, helps to tell files that no
+  two builds agree on from a difference in the source.

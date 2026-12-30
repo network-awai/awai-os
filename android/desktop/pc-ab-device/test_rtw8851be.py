@@ -105,6 +105,20 @@ class FirmwareSelection(unittest.TestCase):
         self.assertIn('"rtw89"', src)
         self.assertIn("!= 27", src)
 
+    def test_soong_installs_the_rtl8168_files_and_no_copy_rule_does(self):
+        import tempfile
+        mod = self._module()
+        with tempfile.TemporaryDirectory() as tmp:
+            upstream = Path(tmp) / mod.MAINLINE_REALTEK / "rtl_nic/rtl8168h-2.fw"
+            upstream.parent.mkdir(parents=True)
+            upstream.write_bytes(b"pinned")
+            self.assertTrue(mod.soong_owns(Path(tmp), "firmware/rtl_nic/rtl8168h-2.fw", b"pinned"))
+            self.assertFalse(mod.soong_owns(Path(tmp), "firmware/amdgpu/vcn_3_1_2.bin", b"x"))
+            with self.assertRaises(ValueError):
+                mod.soong_owns(Path(tmp), "firmware/rtl_nic/rtl8168h-2.fw", b"other")
+        record = (HERE.parent / "manifest/source-record-7735hs.json").read_text()
+        self.assertNotIn("pc-firmware/firmware/rtl_nic", record)
+
     def test_notices_include_rtlwifi_licence(self):
         mod = self._module()
         self.assertIn("LICENSES/LICENCE.rtlwifi_firmware.txt", [str(n) for n in mod.NOTICES])
