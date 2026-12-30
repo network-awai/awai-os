@@ -1,0 +1,1035 @@
+{
+ "schema": "awai.signing-roles.v1",
+ "issue": "AWAI-4885",
+ "source": "signers of PC release candidate 1796450149 (target-files d036a7e3c716f42f24037d4316c3d33327b1ec4d34ddf08d073783b0271527e4); titles from delegated-sign.py and uefi-keys",
+ "certificates": {
+  "build/make/target/product/security/bluetooth": "bluetooth",
+  "build/make/target/product/security/media": "media",
+  "build/make/target/product/security/networkstack": "networkstack",
+  "build/make/target/product/security/nfc": "nfc",
+  "build/make/target/product/security/platform": "platform",
+  "build/make/target/product/security/sdk_sandbox": "sdk_sandbox",
+  "build/make/target/product/security/shared": "shared",
+  "build/make/target/product/security/testkey": "releasekey",
+  "packages/modules/AdServices/adservices/apk/com.android.adservices.api": "com.android.adservices.api",
+  "packages/modules/AppSearch/apk/com.android.appsearch.apk": "com.android.appsearch.apk",
+  "packages/modules/Connectivity/service/ServiceConnectivityResources/resources-certs/com.android.connectivity.resources": "com.android.connectivity.resources",
+  "packages/modules/HealthFitness/apk/com.android.healthconnect.controller": "com.android.healthconnect.controller",
+  "packages/modules/HealthFitness/backuprestore/com.android.health.connect.backuprestore": "com.android.health.connect.backuprestore",
+  "packages/modules/OnDevicePersonalization/federatedcompute/apk/com.android.federatedcompute": "com.android.federatedcompute",
+  "packages/modules/Permission/SafetyCenter/Resources/com.android.safetycenter.resources": "com.android.safetycenter.resources",
+  "packages/modules/Telephony/apex/com.android.telecom.resources": "com.android.telecom.resources",
+  "packages/modules/Telephony/apex/com.android.telecomui": "com.android.telecomui",
+  "packages/modules/Uwb/service/ServiceUwbResources/resources-certs/com.android.uwb.resources": "com.android.uwb.resources",
+  "packages/modules/WebApp/apex/com.android.webapp": "com.android.webapp-nested",
+  "packages/modules/Wifi/OsuLogin/certs/com.android.hotspot2.osulogin": "com.android.hotspot2.osulogin",
+  "packages/modules/Wifi/WifiDialog/certs/com.android.wifi.dialog": "com.android.wifi.dialog",
+  "packages/modules/Wifi/service/ServiceWifiResources/resources-certs/com.android.wifi.resources": "com.android.wifi.resources"
+ },
+ "apexContainers": {
+  "art/build/apex/com.android.art": "com.android.art",
+  "bionic/apex/com.android.runtime": "com.android.runtime",
+  "build/make/target/product/security/testkey": "testkey-apex",
+  "device/google/cuttlefish/apex/keys/com.google.cf.apex": "com.google.cf.apex",
+  "external/conscrypt/apex/com.android.conscrypt": "com.android.conscrypt",
+  "frameworks/av/apex/com.android.media": "com.android.media",
+  "frameworks/av/apex/com.android.media.swcodec": "com.android.media.swcodec",
+  "hardware/interfaces/apexkey/com.android.hardware": "com.android.hardware",
+  "packages/modules/AdServices/apex/com.android.adservices": "com.android.adservices",
+  "packages/modules/AppSearch/com.android.appsearch": "com.android.appsearch",
+  "packages/modules/Bluetooth/apex/key/com.android.bt": "com.android.bt",
+  "packages/modules/ConfigInfrastructure/apex/com.android.configinfrastructure": "com.android.configinfrastructure",
+  "packages/modules/CrashRecovery/apex/com.android.crashrecovery": "com.android.crashrecovery",
+  "packages/modules/DeviceLock/apex/com.android.devicelock": "com.android.devicelock",
+  "packages/modules/DnsResolver/apex/com.android.resolv": "com.android.resolv",
+  "packages/modules/ExtServices/apex/com.android.extservices": "com.android.extservices",
+  "packages/modules/HealthFitness/apex/com.android.healthfitness": "com.android.healthfitness",
+  "packages/modules/IPsec/apex/com.android.ipsec": "com.android.ipsec",
+  "packages/modules/NeuralNetworks/apex/com.android.neuralnetworks": "com.android.neuralnetworks",
+  "packages/modules/Nfc/apex/com.android.nfcservices": "com.android.nfcservices",
+  "packages/modules/NpuManager/apex/com.android.npumanager": "com.android.npumanager",
+  "packages/modules/Permission/com.android.permission": "com.android.permission",
+  "packages/modules/Profiling/apex/com.android.profiling": "com.android.profiling",
+  "packages/modules/RemoteKeyProvisioning/apex/com.android.rkpd": "com.android.rkpd",
+  "packages/modules/RuntimeI18n/apex/com.android.i18n": "com.android.i18n",
+  "packages/modules/Scheduling/apex/com.android.scheduling": "com.android.scheduling",
+  "packages/modules/SdkExtensions/com.android.sdkext": "com.android.sdkext",
+  "packages/modules/StatsD/apex/com.android.os.statsd": "com.android.os.statsd",
+  "packages/modules/Telephony/apex/com.android.telephonycore": "com.android.telephonycore",
+  "packages/modules/UprobeStats/apex/com.android.uprobestats": "com.android.uprobestats",
+  "packages/modules/Uwb/apex/com.android.uwb": "com.android.uwb",
+  "packages/modules/Virtualization/build/apex/com.android.virt": "com.android.virt",
+  "packages/modules/Virtualization/build/compos/com.android.compos": "com.android.compos",
+  "packages/modules/WebApp/apex/com.android.webapp": "com.android.webapp",
+  "packages/modules/Wifi/apex/com.android.wifi": "com.android.wifi",
+  "packages/modules/adb/apex/com.android.adbd": "com.android.adbd",
+  "packages/providers/MediaProvider/apex/com.android.mediaprovider": "com.android.mediaprovider",
+  "system/timezone/apex/com.android.tzdata": "com.android.tzdata"
+ },
+ "apexPayloads": {
+  "art/build/apex/com.android.art": "com.android.art.payload",
+  "bionic/apex/com.android.runtime": "com.android.runtime.payload",
+  "device/google/cuttlefish/apex/keys/com.google.cf.apex": "com.google.cf.apex.payload",
+  "external/conscrypt/apex/com.android.conscrypt": "com.android.conscrypt.payload",
+  "frameworks/av/apex/com.android.media": "com.android.media.payload",
+  "frameworks/av/apex/com.android.media.swcodec": "com.android.media.swcodec.payload",
+  "hardware/interfaces/apexkey/com.android.hardware": "com.android.hardware.payload",
+  "packages/modules/AdServices/apex/com.android.adservices": "com.android.adservices.payload",
+  "packages/modules/AppSearch/com.android.appsearch": "com.android.appsearch.payload",
+  "packages/modules/Bluetooth/apex/key/com.android.bt": "com.android.bt.payload",
+  "packages/modules/ConfigInfrastructure/apex/com.android.configinfrastructure": "com.android.configinfrastructure.payload",
+  "packages/modules/Connectivity/Tethering/apex/com.android.tethering": "com.android.tethering.payload",
+  "packages/modules/CrashRecovery/apex/com.android.crashrecovery": "com.android.crashrecovery.payload",
+  "packages/modules/DeviceLock/apex/com.android.devicelock": "com.android.devicelock.payload",
+  "packages/modules/DnsResolver/apex/com.android.resolv": "com.android.resolv.payload",
+  "packages/modules/ExtServices/apex/com.android.extservices": "com.android.extservices.payload",
+  "packages/modules/HealthFitness/apex/com.android.healthfitness": "com.android.healthfitness.payload",
+  "packages/modules/IPsec/apex/com.android.ipsec": "com.android.ipsec.payload",
+  "packages/modules/NeuralNetworks/apex/com.android.neuralnetworks": "com.android.neuralnetworks.payload",
+  "packages/modules/Nfc/apex/com.android.nfcservices": "com.android.nfcservices.payload",
+  "packages/modules/NpuManager/apex/com.android.npumanager": "com.android.npumanager.payload",
+  "packages/modules/OnDevicePersonalization/apex/com.android.ondevicepersonalization": "com.android.ondevicepersonalization.payload",
+  "packages/modules/Permission/com.android.permission": "com.android.permission.payload",
+  "packages/modules/Profiling/apex/com.android.profiling": "com.android.profiling.payload",
+  "packages/modules/RemoteKeyProvisioning/apex/com.android.rkpd": "com.android.rkpd.payload",
+  "packages/modules/RuntimeI18n/apex/com.android.i18n": "com.android.i18n.payload",
+  "packages/modules/Scheduling/apex/com.android.scheduling": "com.android.scheduling.payload",
+  "packages/modules/SdkExtensions/com.android.sdkext": "com.android.sdkext.payload",
+  "packages/modules/StatsD/apex/com.android.os.statsd": "com.android.os.statsd.payload",
+  "packages/modules/Telephony/apex/com.android.telephonycore": "com.android.telephonycore.payload",
+  "packages/modules/UprobeStats/apex/com.android.uprobestats": "com.android.uprobestats.payload",
+  "packages/modules/Uwb/apex/com.android.uwb": "com.android.uwb.payload",
+  "packages/modules/Virtualization/build/apex/com.android.virt": "com.android.virt.payload",
+  "packages/modules/Virtualization/build/compos/com.android.compos": "com.android.compos.payload",
+  "packages/modules/WebApp/apex/com.android.webapp": "com.android.webapp.payload",
+  "packages/modules/Wifi/apex/com.android.wifi": "com.android.wifi.payload",
+  "packages/modules/adb/apex/com.android.adbd": "com.android.adbd.payload",
+  "packages/providers/MediaProvider/apex/com.android.mediaprovider": "com.android.mediaprovider.payload",
+  "system/timezone/apex/com.android.tzdata": "com.android.tzdata.payload"
+ },
+ "presignedApexes": {
+  "com.android.apex.cts.shim.apex": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc"
+ },
+ "targets": {
+  "7735hs": {
+   "product": "lineage_Generic_x86_64_awai_ab",
+   "roles": {
+    "ota": {
+     "scope": "ota",
+     "kind": "certificate",
+     "title": "Awai OS OTA v0.1 — ota-release Keystore",
+     "passwordTitle": "Awai OS OTA v0.1 — ota-release Password",
+     "sha256": "7e0b9ffd7f423b8967ceadd810fdcd85c8ff908e25c23d1c7a6663667f946327",
+     "public": "MIIFQTCCAymgAwIBAgIUebuUe9MTA3BggKqcKj1nQDDpjhswDQYJKoZIhvcNAQELBQAwMDEQMA4GA1UECgwHQXdhaSBPUzEcMBoGA1UEAwwTQXdhaSBPUyBPVEEgUmVsZWFzZTAeFw0yNjExMjkwMzIyMjBaFw0zNjExMjYwMzIyMjBaMDAxEDAOBgNVBAoMB0F3YWkgT1MxHDAaBgNVBAMME0F3YWkgT1MgT1RBIFJlbGVhc2UwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQC81Em+Lo8oWSCik17wwGo38ZnDIfjuyDlYsMV37HWCtgZaMGVco8+NydtiFD3Cvz0D/EcdoBZcovotBvxd6Ky2e4m05DQb+yzU+RNDF/eizxWdKBwEb5OupSxzOrweYaBxzAvuxZDhQVg9qwVwIQOXaj8PqSY/7cfdOnmdiQgGXJ4gWjmGAIrjztU/iCpAVdE42/yBE+/2WRjS84wJ3AiQiZQjQ92M/xusH6pQtfL29AcRGeJZ+9e9Ex0J1ZCvGsPNrXHnzTGcaIQrVusaT4QFVitmu2m5A9o8foOR6ahrackCqN3iyxZHF/IDIOfvOO3u4C/wPEk0N0tPYTcF/7rX3/IepIdJtbGybcGwMid4+OnYl1ZuyjyLT2AEt1wumoCp2d8Yaqubrt7Qk/nVLJUxSpU7b4gAmwM9jpsUrW3oz3766/TdvqmRmhDcJrWuOTsthT/P+GF770RcSUypbWMfDFyVXjs3VYkO4Mqr2HdbfZPyUPorqrg3vHaqynfirfuJTkpYJnoTf898n/Q/iTzgRoIQsfTfNTEX9avX/P9Ephh4gbW/nFk/ZzimM09P1Zov0o1JuT5ijkW/yElsMRRRbScF8rrvLsfepaGtsT9nOZ4oPe+EvnWxTF/6No1hcMZadfHkZDEUck032iXkfDSath66O+ZOLw0Smx4sAG3KtwIDAQABo1MwUTAdBgNVHQ4EFgQUutxtiyVKTb2HLWqsD1reYE6MmQEwHwYDVR0jBBgwFoAUutxtiyVKTb2HLWqsD1reYE6MmQEwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAgEAsdHuZoL482h/NNPDid6IfKAvbhNyXIQ/vIsQ8Y7qdK7wRZD6O+jPYo8ZN6y43emZJseyIfIqIv8eRjxDrrRPq1Qj96wiUJhmg5lT1/JZUoCUI/pnbd1Wzzyhw0E152wn0SuoPgSor5tWUPcAlAKEPZYlAUJAs/wxLGEmm478QcQeSRt+UIYO4rzjqpgl6Phkk5xyXy+yv7Y+HZFnQk0JE8u5dNd4R/TNI492JcFiQQ5VBCsOBPV3s/IxZXX0k2M9DZL+qacMx6Dj5Lrm2XMY5rlXfelh1xJtYQS2ycqdhbsq/WuaFDGFzNUDhqf1olFvq77Zuy+n+Xp4lQQJhXNjNtkFvMUrf/rV6xiniJpvgOnUlteSpGRayF7N2xH1TYMNTYnMa3yrAsW+XEHONxVD5JKbV0j67fc6CIuIB6Jx8x+dvQFBsx8arvgNE4Ww6DyqLCGUFkYeFDxG18G9QO3JJtgifRsQWC4Tf5nMZ/3n+NGZICWsV8k+KqKviHhyOyfjQaBXugs6uC6H5U1nAn9cHSGouGYpzyKn8aamba8395ix5LkXlmLZv5rTgt9XU2Bi5kKVTuTOQUVl7u43D5pMom24rOzLpyD/8cRu/ZeGX7HTX2WgAtxWOyMuxpnsuX0x+VwF9O5jGsHNo5YlhuigSy635Sp2s2l3QF5MLIsK7S4="
+    },
+    "avb": {
+     "scope": "avb",
+     "kind": "public-key",
+     "title": "Awai OS 7735HS Production AVB v2",
+     "passwordTitle": null,
+     "sha256": "d8fef036ae1197e2b0489e77760a292bad21f0b8ac670189bab4f968969616e8",
+     "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA8QqlYBKq2QGaLuDjNtsWG9KouW1vv/pRjW/6ZAtre5fgkU/I9+x7aCsq06z5pyTr3ecMYz9WM2nX7thDZhQmhMj3jJahFfr+l/UCdY8y4x1cFUbKrsRByKCSf7jRomd01fIXU2EirvF8jAFAbgw88J+BcEX1iaxuktcP7+tFNWUn0EwjRsVoge7j6mis7pXB2mUzy0460r+Aphz17x72DdqUyCPgnpxBMGFtVY++1Y6d+iOVfW5qVUonOVTNlh78bverHbdGkjXpdOENQDUzYn9X1/AliprSppWb1SXUgJaew4ZWmwiAGEc/EDsQUqkwrHZeM9jYsvCzm6PLdysAMSQLSIRksGtL6rNuQ6jxRBPjq5zdmprLoesRPtBmoeDfjMYC6PkSre0Mg3OP/D2kIqk1Dbb2Q3euJvDzKwn61HrkL+FlaCkdR/FVVjVXpdRMB47Zx9l8NYvu3P07CgUqBWQPAkmt4w57RPaT2JY+k/FVo+PbFPhu8kA1wNVBCFtn8hrW28euZ72lLHq/WIuABxwWNCnx7LQf4VzP+F7kEwJL4wzsysv2LFcl97hnlEcq/fReX+4VVXnyzlUrKKA0izdvvh3W5JVmni/mHdHEmRkJmWYSFrhRUSm74rmqaTxRRh9wCPyyJEcVCoabw+dlhBBMX3Ya1nQ7Cbp1UuJw+ncCAwEAAQ==",
+     "avbKey": "00001000423d00b9f10aa56012aad9019a2ee0e336db161bd2a8b96d6fbffa518d6ffa640b6b7b97e0914fc8f7ec7b682b2ad3acf9a724ebdde70c633f563369d7eed84366142684c8f78c96a115fafe97f502758f32e31d5c1546caaec441c8a0927fb8d1a26774d5f217536122aef17c8c01406e0c3cf09f817045f589ac6e92d70fefeb45356527d04c2346c56881eee3ea68acee95c1da6533cb4e3ad2bf80a61cf5ef1ef60dda94c823e09e9c4130616d558fbed58e9dfa23957d6e6a554a273954cd961efc6ef7ab1db7469235e974e10d403533627f57d7f0258a9ad2a6959bd525d480969ec386569b088018473f103b1052a930ac765e33d8d8b2f0b39ba3cb772b0031240b488464b06b4beab36e43a8f14413e3ab9cdd9a9acba1eb113ed066a1e0df8cc602e8f912aded0c83738ffc3da422a9350db6f64377ae26f0f32b09fad47ae42fe16568291d47f155563557a5d44c078ed9c7d97c358beedcfd3b0a052a05640f0249ade30e7b44f693d8963e93f155a3e3db14f86ef24035c0d541085b67f21ad6dbc7ae67bda52c7abf588b80071c163429f1ecb41fe15ccff85ee413024be30ceccacbf62c5725f7b86794472afdf45e5fee155579f2ce552b28a0348b376fbe1dd6e495669e2fe61dd1c499190999661216b8515129bbe2b9aa693c51461f7008fcb22447150a869bc3e76584104c5f761ad6743b09ba7552e270fa77627aa4f54390a65b55b2a7e8f4434878a247dc05cb5ffeb86bcd6d0c868bcd78374b1295cec0bede4cff47e303dab3b42e570cc71341ddf31c305b910c0ccfb459170dac89f6da0de3dfb599fa938270b4e71d1421487c8e9292cc331430a40d71f454b2645372199fca49e301e8c0979cef35adea6a1a4cb99f714af58aa15ef657fba91f2bf3aa11f7a6bb5e70f7f8b47ea1a27818aa511e21d232545b5d1dfe0c14fff113b27cc1f3bc4d96254f16ee05308a999b411efdc6e7bfc69bfc756f507019e82cdaba13157e3e0d15c46de253e3cfbc607e62ecfa35d40568f205aacd252b370058c4f7b5d3cef6563f9d465b6529c2ad4f9c86bae0d524a75ae92f69492e0ced4d6a0ca88c4f57e093a0fe0d59c20dab0ce3fd2cc914792f6bb1d42062e66774b95cb2723663a3325bae0b35166f3b3c6b8739ff21dc5c2e7b47941882c9e15eed676b864d17a06ac6a7b1b0daa7389ebea67b69a7ec800a62a3de6046804a63f49d984123c06ecc7ebf0cddf876af8ce2e109a5b161ce66dc6496bea0e43d72a4ceab66e71c61b58c4b83d9bd36377f380320f74e5f0ec3682a4e94fb86aecf1728e08c2700c27f67638bad9b8cbf7e64f182e8a0aae6b87ccfee31f204f4a8e457a498ae6e76c96d84c25972a023a78b6d44c32042948c19d14d04459c12e8d945b199ea49516eab1b3647b6ce88115820279a45bbb57640a8"
+    },
+    "uefi-db": {
+     "scope": "db",
+     "kind": "certificate",
+     "title": "Awai OS 7735HS UEFI Secure Boot db v2",
+     "passwordTitle": null,
+     "sha256": "ab8a664b3c8a08b6c4455036a25b968c6553b2c050fa7b6dde4ff659a538fc8a",
+     "public": "MIIDQjCCAiqgAwIBAgIUGnS/QwpHZJpd3Y1qRx/YrvW1cRAwDQYJKoZIhvcNAQELBQAwMDEuMCwGA1UEAwwlQXdhaSBPUyA3NzM1SFMgVUVGSSBTZWN1cmUgQm9vdCBkYiB2MjAeFw0yNjEyMDcwNjU0MzJaFw0zMTEyMDYwNjU0MzJaMDAxLjAsBgNVBAMMJUF3YWkgT1MgNzczNUhTIFVFRkkgU2VjdXJlIEJvb3QgZGIgdjIwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDTSK9sd6wylXA4i9tRh+9egXwTv8D8Z+QbNAHkchwBsbKnzzcrShX0hbpHHzSPjnAPmillZhE3kkigsKcScJZ4UO3YQv2iZW4gC3imLJ+Z8DLA13FJkrnMxlEcID+mW4aqGV22p4/P2Y8KaYEg7DraeZU7x0/qfCqKELocD1fHP7pzRQVf7nQSWsoI6GOgYC0dRmiw5vlQpGQ5UYY8xfAHqtrLxfJO7ytDpgZCF5FfeFhUmpzK8yFMglxH3gKJ+LT2A2xENNyG2W+7gVDmUeBhSg5CBmR/aPzYg3DAlwWr+sLNWJE3rVhji1JRrE9bPJKpQoACC9/kFeUA1g59ejCFAgMBAAGjVDBSMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQH/BAQDAgeAMBMGA1UdJQQMMAoGCCsGAQUFBwMDMB0GA1UdDgQWBBQF6TAyVy5QvTI9x4BzoXke3hlx4DANBgkqhkiG9w0BAQsFAAOCAQEAsW7e7ZIN8m499uQxLWjIReP4HLKui8ObWW9ZWOJq0bbgh4oT1Uatl9M/et77adqc1DyZfJRJEl+oaPD45WNk/KnB7aKWGre/+jB9y5TIs3wTl4JwZCWf+9JlygruFVik3ufH/lA3sVwrE4H6QoD1zHGigKaSqHpTuWE4nrwSTvYLQn4K8vsjoKlROJcW29bzWMWglxirbvoG4mpy7y1R0/SXE24kJhw9mYAEMzwv9asl4nNrCdqQlByS6i98am1b9hyARY2orB09U7tgtAty7o/mb+vkKcdg0yqH2GlA39CE7f8SJBTackRRdhmvISWs4YkfLbk8bzlTeuQwQkHOnw=="
+    }
+   },
+   "modules": {
+    "AwaiAgentAccess.apk": "agent-access",
+    "AwaiFrameworkDefaultsOverlay.apk": "releasekey",
+    "AwaiWagaraIconOverlayAperture.apk": "releasekey",
+    "AwaiWagaraIconOverlayContacts.apk": "releasekey",
+    "AwaiWagaraIconOverlayDeskClock.apk": "releasekey",
+    "AwaiWagaraIconOverlayDialer.apk": "releasekey",
+    "AwaiWagaraIconOverlayDocumentsUI.apk": "releasekey",
+    "AwaiWagaraIconOverlayDougaka.apk": "releasekey",
+    "AwaiWagaraIconOverlayDougakaPreview.apk": "releasekey",
+    "AwaiWagaraIconOverlayEtar.apk": "releasekey",
+    "AwaiWagaraIconOverlayExactCalculator.apk": "releasekey",
+    "AwaiWagaraIconOverlayGaka.apk": "releasekey",
+    "AwaiWagaraIconOverlayGlimpse.apk": "releasekey",
+    "AwaiWagaraIconOverlayJelly.apk": "releasekey",
+    "AwaiWagaraIconOverlayKaisha.apk": "releasekey",
+    "AwaiWagaraIconOverlayMessaging.apk": "releasekey",
+    "AwaiWagaraIconOverlayMurakumo.apk": "releasekey",
+    "AwaiWagaraIconOverlayMurakumoNet.apk": "releasekey",
+    "AwaiWagaraIconOverlayRecorder.apk": "releasekey",
+    "AwaiWagaraIconOverlayReuse.apk": "releasekey",
+    "AwaiWagaraIconOverlaySettings.apk": "releasekey",
+    "AwaiWagaraIconOverlayThemePicker.apk": "releasekey",
+    "AwaiWagaraIconOverlayTwelve.apk": "releasekey",
+    "AwaiWagaraIconOverlayUpdater.apk": "releasekey",
+    "Launcher3QuickStep.apk": "releasekey",
+    "LineageSetupWizard.apk": "platform"
+   },
+   "presigned": {
+    "AwaiHome.apk": "c1bb6041453636e7c872303e9d3bb7d5e35291b8de79582adc17ba37aedfecfb",
+    "AwaiStandardBurauza.apk": "3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2",
+    "AwaiStandardDougaka.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+    "AwaiStandardDrive.apk": "0edfbeb60127d4b69e98fd584206f8e9323b623d768b02e33280d66c90c95a85",
+    "AwaiStandardGaka.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+    "AwaiStandardItonami.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+    "AwaiStandardItonamiStore.apk": "424f814de7f56a3302f38dcb5a72ed14c2eb7692816a435145dfbc4493f849d5",
+    "AwaiStandardKagitaba.apk": "829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c",
+    "AwaiStandardMurakumo.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+    "AwaiStandardMurakumoNet.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4"
+   }
+  },
+  "vm-arm64": {
+   "product": "lineage_Generic_arm64_awai_ab",
+   "roles": {
+    "ota": {
+     "scope": "ota",
+     "kind": "certificate",
+     "title": "Awai OS VM arm64 OTA v1",
+     "passwordTitle": null,
+     "sha256": null,
+     "public": null
+    },
+    "avb": {
+     "scope": "avb",
+     "kind": "public-key",
+     "title": "Awai OS VM arm64 Production AVB v1",
+     "passwordTitle": null,
+     "sha256": null,
+     "public": null,
+     "avbKey": null
+    },
+    "uefi-db": {
+     "scope": "db",
+     "kind": "certificate",
+     "title": "Awai OS VM arm64 UEFI Secure Boot db v1",
+     "passwordTitle": null,
+     "sha256": null,
+     "public": null
+    }
+   },
+   "modules": {
+    "AwaiAgentAccess.apk": "agent-access",
+    "AwaiStandardNyuryoku.apk": "releasekey",
+    "AwaiStandardTalkback.apk": "releasekey",
+    "AwaiStandardYomiage.apk": "releasekey"
+   },
+   "presigned": {
+    "AwaiHome.apk": "c1bb6041453636e7c872303e9d3bb7d5e35291b8de79582adc17ba37aedfecfb",
+    "AwaiStandardBurauza.apk": "3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2",
+    "AwaiStandardDougaka.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+    "AwaiStandardDrive.apk": "0edfbeb60127d4b69e98fd584206f8e9323b623d768b02e33280d66c90c95a85",
+    "AwaiStandardGaka.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+    "AwaiStandardItonami.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+    "AwaiStandardItonamiStore.apk": "424f814de7f56a3302f38dcb5a72ed14c2eb7692816a435145dfbc4493f849d5",
+    "AwaiStandardKagitaba.apk": "829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c",
+    "AwaiStandardMurakumo.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+    "AwaiStandardMurakumoNet.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4"
+   }
+  }
+ },
+ "os": {
+  "agent-access": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": "Awai OS AwaiAgentAccess APK signing key",
+   "passwordTitle": null,
+   "sha256": "a27a93b01dc8538dfd9a902a5eda65f323b274bd9dc6ac1fcab9fda6ed819547",
+   "public": "MIIFGjCCAwKgAwIBAgIULWUili8CH0n/dzVD2IlT38D9jTQwDQYJKoZIhvcNAQELBQAwLDEYMBYGA1UEAwwPQXdhaUFnZW50QWNjZXNzMRAwDgYDVQQKDAdBd2FpIE9TMCAXDTI2MTIwNzE2MjE1MloYDzIwNTYxMTI5MTYyMTUyWjAsMRgwFgYDVQQDDA9Bd2FpQWdlbnRBY2Nlc3MxEDAOBgNVBAoMB0F3YWkgT1MwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQCaA+bs4uomsBUGQfI0eVnpO0XWvFydKPFqV6e00lBqP4y+4orpEsgEXxCbo2DdyuezufNhaOPztbB0AZhLxuRm/RSX/T4lhDLwpycxKaEqhh3L32uhZfoaNNQIUe2eZKIoC9NOelWqefFViBD+0eznxkSteMBDyf3YJUvV/I9x3/yyFwn1m/G+Ve7HTc4Vuby4GVBcTMj7P4dP2daIQa5nCvs7FGIgfsgmoA7vzG1aAy6MeNgnhWif5qznr7VlF9HuDTIUG50668i58+I5HsIEXUhUqVWsHeIoPCFwxKL3FoMfKv840JTYosad0203prM+150RUcyYlzzR2Hl29RSMhxkKq84WEqcBE1mDaxw4bk0wSVnqp3zhvIJ3Gv0uqFXwF/6IcRdpcK+G2TXHQTtd+dcZc7S2DxrKkPLrlSUHEqsdnxZD7mTS4VIA3GDSLqgrolO8smZI4Sip1MJl7niB/NhQkPUniOgA0ppmOcPC9HUPFBCypeEvrXoV3KU8ZUt6JCuv1Hv8k/p9iwXvn0Prly0IhsnZPe3bgsHCbE0dX8VYeUxaPqFXTg+ckrQbkvIxU903gwLHTQmmrXJRcVkPGZilwEOfDICI9v/wI3k/jSAFI7fCLsxVq+4VX5JBfELJ4h+Sqm4gJpDAwy6mLlYlaW7+RdtUeRx8/wf5JNjeBwIDAQABozIwMDAdBgNVHQ4EFgQUUD6nDnxiXBO2oAzSnckbKBRvhbowDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAgEAUY03U2QrE8QR/xxxkW2tPmCh6yrK+BzpG0AoASqm9oz3v+L8/LFdva7jAzmVyXxlfXIMRk5ZWURVTgCdwfhtllTJtIMDn2z/hGBOMkjQcgSqUcUTuCgWMjq1FhYjmQCZNszmM9ytDnFjzfsykz5feqvKv6+HR2PYpAudhjD/RIwGcH02pgyrEwTUYb0Cw9IRnl3OJBjIhcj+14OZO2Fg7SbNGp7T7NYWkXOZiAmPFZ4DDgKtrgkcrUVzspJl75a9yqvu/Gfp96nZ3cZMTktDakXgjgYgtpOZXPSq2fNgjdXkvOvPOmYzp0Er+ROT136RLrqEg3oXIMuhhRrAtWyglJuOsvu68ha5zKT7QUkHiHOF3Q9tNewk4p+RbqNvo+ELJt8KMDWaP4N2tz60cKIpVOvNj6dZUExiIKzyZ2I2gjNft1MP2WV9CZO8q2pAkGFcaAzhFMAYWO90CvIXH8LKB9KmGHmw6jnpSVMgcTZCvmBsgZz0Q+DQYrsl73cYEUXS2+flKNm9zWn+rjxqDR5esmumwOXReEDmcjsCgFDwIsCup8ubO0R5ZM79dTLe1dHwKRXkAyKcxS4X4gXruJA8DtqvTklaheXaYBr0AvZQl3H0IYegGobj6dck5gmO3Lznly4NMp0CM9yrSsOw5iIpiPLBPkwjospA34dD8Ixc4dE="
+  },
+  "bluetooth": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "d353042d5fc48ebcb0c2fc9047bfeaf70d66435c9069110e736b23d5b819d941",
+   "public": "MIIELTCCApWgAwIBAgIUX+PuWHKpUiN4PXj4WV/vTwr5yF4wDQYJKoZIhvcNAQELBQAwJjEQMA4GA1UECgwHQXdhaSBPUzESMBAGA1UEAwwJYmx1ZXRvb3RoMB4XDTI2MTEyODAyNTIwN1oXDTM2MTEyNTAyNTIwN1owJjEQMA4GA1UECgwHQXdhaSBPUzESMBAGA1UEAwwJYmx1ZXRvb3RoMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAsMvOHK0hIgsZEZkoHyn0LsHmft1wLJrpiBtrPUfdGzPdizGr+IXi1LFeSCMZZNBpT/0OR6mZqsIwdXiC7roYu6eiNW2TJhYW7ClZ7m9a8AnpWI02wiiwqAgtj3dWwzVah5AP4qUhImNFLj/OxTjbqj/bee1qGPjebNx7KUOlN4gnIXHh9G34KBjQFv4NUVHLIXJA3LcPfgKn6Y+aQTHmSKK6CerqRZVE5tJGPM5uN965104vkBdNsKDb8l7lhY1SE9NStcv8SBPN6liMZuxYvvmXu7VbqzXI0NpW6tMm2XP84ebowyO1Ke74b2jqPR9Y2pr3AjvUTVrV+IBKfhIWqjdJpgm4Wb+sxUd6svHO/CLEjiIe6hqX2VKQ5TQZDthXdCDWp/YDn+R+t+SBThN3Sd/Xyc5FOM7e0Y5n4woloYKA4BB3/inZOtGD8KUYI5XCziwc1BsOsCz7u+wU24s/wzptsE09dLwLZy0FPmHnx5ZG341L7OPw9u6WtdvBtTCFAgMBAAGjUzBRMB0GA1UdDgQWBBSKmNZtldYcknoFBQM2xuHTZwbP5TAfBgNVHSMEGDAWgBSKmNZtldYcknoFBQM2xuHTZwbP5TAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQCwsAy6q1kUnO1lwdLls8HK/RY8CHs0nAyXFPlYmueRW/KqflYR+U0HuAK9QmSoVNiLPX5SLP1KUHIBlLAVY/lfLfM+2/WfGWMjhThZtHpMKyMA+/ZkJB9iax/AE+LuSiTsucVO4KcKm+K58wKx/6gxporup4U1dGv/LGWGl/zt2pSxi8AUxMlZubh7P5pfh2PHdMEkVe+cz2C1WHZmq70avR2Y1SkOz5OsdEgfiCOX5kHHQQI27kJkF94UiqqqpRwe/kX/xo6/HSLGInh9HREgDyjmZl/9AqTXJOsEvzPQmST+EoOmJDSiOhUrjYLxyqlGLUYR7KQTYaB2Y1A9fZtzX7D7DyA6zUqZmj+VjiKapbRXTqeSUs8sZBfSAKSTYvDE4Ui5cnjh0ViH0NVbiFhftjrvs6aeFBwdjV5LJZiFq/roh+LIGvwWK1nmWG8apdfuJcPpQhOmkEetqPNGiGdHwBMXuUS4nQPQ2mSZd0z3+k61UQadnowHlakQHYbN33o="
+  },
+  "com.android.adbd": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "7d0b60c5c4b13a89a8ced221f7d87aeb3ded592545ab6f7f83aab1f5b025df63",
+   "public": "MIIEWTCCAsGgAwIBAgIUUe3HbuVknTd3ReaD3XG/ETbcQu4wDQYJKoZIhvcNAQELBQAwPDEQMA4GA1UECgwHQXdhaSBPUzEoMCYGA1UEAwwfYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtYWRiZDAeFw0yNjExMjgwMjE4MzFaFw0zNjExMjUwMjE4MzFaMDwxEDAOBgNVBAoMB0F3YWkgT1MxKDAmBgNVBAMMH2FwZXgtY29udGFpbmVyLWNvbS1hbmRyb2lkLWFkYmQwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQCY/C1JzmUWQtdTNbJOl8AbjMRxX8PjxsDDeK+3aRGNVzb6blI09uMaG/YBljn6DEfnI1KUS53VtpF8s7kV9wKezQwsm/K0bcOde2xImSqNGIakYBr/8jKRD8u32MQhlGVa+TuV+6a7nDwMFck1oNDqbuEsbVkLcRvJijLVwBAhqMw8C8PK2e8EteYfkk5nUYgURgmDJ7yFGEZ22HiEFOEHpX9KZ7nY2YJtCOfwZnhVp1i1O+n+DkownWe3DDnS7kQ7QwbV9pc0Cp/GWzK1swTZEYYfZhUaZAI3w1wBL0q8dR+CijaYQJ2TwGj8AqvPIb71Tob63/+tnvDP1whbfe29DKmsZBvJ7QcgqImGfWpq7BnsRe+UXe0Dltic4AEJIQY0eVL6tDu77KfL4xWlKCp7EhB0vRylCe1DeRQ9U97JfPv14f6mjvA/VFfY1//JGB5qd0sAOhtkVrNypEprT9Z29gleL7UdIvu0iR9Q2dy1KZK2aIkIB8vE3clE0L4NyvcCAwEAAaNTMFEwHQYDVR0OBBYEFL7+Au88eEnmxDg+Hw7w6jz8VPWqMB8GA1UdIwQYMBaAFL7+Au88eEnmxDg+Hw7w6jz8VPWqMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBADNYzALsUT04/zdTfQddkN2IxaxzEfWVkAaw7/F00SoqNKgN0ZeDXIGCfK1dPyz/ov89wG06pawbGXOegJVuJakIAF+6wf3Cv9PXYW+XeoT0y3tP6oJk9dcuEBuRi5jCKUxORriGniTjtGZRgpXWBr/zT7+H9uhkw3Y5BD9ezmU9gt3z72hDn4BEjZzGXN84fuPtylAqC5aAsb+7gdryVh2EvyL6qMPStiACEh1VjsR8H3Fz4OwfMN3NsMmbMq8ASBSeByotWF8sVABnPuS+hg6Uo0hBlUqHLzrpGrNE51Hi3EUPlLZ7jZaCzAfqxvoGEe4swD6IACT5dRC9P8cQ4gt6pvvnrBd+cJSDfiEeFZBkQq/vtu7hT4r+heUxowIrR93Yk4GOi42dpGHfL1khskFw+aihGgljLV6Qj3zVSk0bXRErxi8Q2Egs4EEkmsHhm2olctlWL9YSh9dA0k6Z/z7uNLTtgVRhAHTfxLDBN2nfNoZplwdZtgpBo+4h+IifuQ=="
+  },
+  "com.android.adbd.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "29bf947d6a0af5c6ffdc06ecd66323b4c4c752e4ea960b2aabffb76667a1233d",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA6Iz5IFjcbJ7rcVV31lMiLGJPqoqA9i+E9E/u4N8ieQiYBtaPx/eZ5wxk+k0NTFPtzcJYHclOw7m8HTVQFKmo4Kevrx1KdKa1CH/ca04EdNT79ER5FCjtxbP9a2MvBLLY6BGZGTqiDWybWAs3Ff91aNsv60ZcPStY7OwENoo4irtsRf2DgkwSUg7nSsptUo59NEbygYBL8ERUePKG8RHNiXo0H7IXCTqJVtlTCGcACLGXF9FG7roM1XA9dftSt+Hzi9vLqKkQT/J11CcIJJ/o/aLr7U6ar+SOVyZiUqT2rEzHMqbmc5Rdkq0Qsft9ZcpZbZQvASIDstDl7dBtgGtxMOmUrOZzMxPGO4NhpcYgD8csbX2AICuoYxouGXyUw6LJ8SP2Q9s+MHyQgIttTeoj51gPbWS7B9URqAM0M2TpEBC8SAzCq1LIz583DuN5IGD3GwoTk+Q+UpnzbwbXSQM3axrCHbTSsk71eSNnlxVNFP7b7YWHcP8noPNREVxYRWAJjl/PhpfXwOUNyLy9zwj4o1YW2pc0mfyI0MPYx8VvFoDAk1Y5mrgBwbvnadqhmiN+KJCiwd/DjuxOvSh4OHGTvUNQVREt+i2qwYqTBB2QkXFyk/elEpduxhnn37t7qWoxfWHR2Y/rRF2DIBkM16+QP5V5zfTvRApT5G6yB8+pL7UCAwEAAQ=="
+  },
+  "com.android.adservices": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "f87953340b2355e9eb4abbcda98494b6848080a6bd1ed01f3838308ad4294cf1",
+   "public": "MIIEZTCCAs2gAwIBAgIUeDpIJMi+XbeKohmCzv79TzfE1Z8wDQYJKoZIhvcNAQELBQAwQjEQMA4GA1UECgwHQXdhaSBPUzEuMCwGA1UEAwwlYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtYWRzZXJ2aWNlczAeFw0yNjExMjgwMjI5MzlaFw0zNjExMjUwMjI5MzlaMEIxEDAOBgNVBAoMB0F3YWkgT1MxLjAsBgNVBAMMJWFwZXgtY29udGFpbmVyLWNvbS1hbmRyb2lkLWFkc2VydmljZXMwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQCib7Aky4yyUUb56jYo0jhpHQ8FL5b+AjUU1z6J54jlw2ki0M9wDz5ey1qcF82ktQujYLQkNJHWUACnTrfOP3TerqdlJDtmfS0zTNY5n6kSpuB/Nxwxgg06MRsOjEsbr0QOH89BcRuG/0XVRhhWpzMwJ1D0XqsDREhUK7DImTezPrNKpMzuPpKIlPKdoAiUgTS0DzMV6Lu9pM25qpct+/mZfui2NM0s9w4kpasp42a/q8LccJxVkkscgN5t1QANYzD5fOq5kTH2F8457Tk5Y0i++KjLqGZifH9kYa3TutfFhqFra+47YYBH2JhXAUS5mxkb5C6xzPi0CnnIWtx/ptulZwBuvWusXk9GAh/5HsKirBtEyoAKNx8h3C2nYJWTlCyVXuQbmiK3yJLPs6OmOSBy8jITGTy2lblE83EDOJ7Ob4PEj3Zyqvx52Ce8lzM82QJeHzpnsLNSRmjETOVlvCPhEgzUa56yrHz/LTuY44QZPpCVfuycwA0mlwNWvLomTzECAwEAAaNTMFEwHQYDVR0OBBYEFEPOFOyOhi7YAVannYFrcyz7thKjMB8GA1UdIwQYMBaAFEPOFOyOhi7YAVannYFrcyz7thKjMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBADvtKdk/n/yLqi2qRwSIBGOYMB4XwaV5/bVWIqmRngfqmdmSu4YSipWOdEwdYmmT47LsQG3q1ZlQYaUKVDJ3Axh62S35m0zDuyKJZR1YqbEb3AeJsam12ahD6VmPbCHUrNvkiM0frCtPodnvL62wy+RxMwcWe65c4lGEyAs3U3GrAIyh1bj8BaZ3g9v8CkHG+NknyzIpN3mX1sDo1BLI7FVX1TtQ2jcw1yH+1QDECaThKoulkvqbdZSXFzuSIWkVKMW12P070q0IGqgYA58R3stN8bjoiLbcdEVc7b5qlPzPmXuub1wBLVIJ7LHNHdS0dw3ndQqsXJTfz7GXxZF+6HT4Dt2UQPz3ks6om11JBfWdwaZI3DBf5qseflfHBTzmXcyURhxFti4MW2zVQvAhOQ6KhbwZfJ9aclXIMC/qqjWL3e7j8da9aDVmdsqdwUz2sZJkl4Bwg1dUjub9y//umf+7Czyzb3V2xIVsz/DQcWCacsElgY78aTMOLN1Ukv+cWA=="
+  },
+  "com.android.adservices.api": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "9873f98e6b334aaaca042424f458d5670cf4f01d6736bab59e0dd28bb18700cb",
+   "public": "MIIEPTCCAqWgAwIBAgIUFxxbEGgW0w5l4yBN9okGuJ2+xGUwDQYJKoZIhvcNAQELBQAwLjEQMA4GA1UECgwHQXdhaSBPUzEaMBgGA1UEAwwRYXBrLWFkc2VydmljZXNhcGswHhcNMjYxMTI4MDI0NjAwWhcNMzYxMTI1MDI0NjAwWjAuMRAwDgYDVQQKDAdBd2FpIE9TMRowGAYDVQQDDBFhcGstYWRzZXJ2aWNlc2FwazCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAKywMBG2O2aQ94z8D0J9OBe3Vk6uSq3rVfi4x807mxN6eQ11rXOSok5WvyN15eIB4tmwKa+GeUBMpi+nMwlpZmDQV8hkzmB/X3EGlWHwBjo9PuH+KUiJEvxFUaj4kpvH7SAX/OfFh5HQglUbX3karjtpf3nTQZqusJ5a3dpxQPqn9RcBk2RPvZhm6rtDtUldN5mIHwxee9r7S0Hxm3x+zM5yW4wm2BAiNI3sQyfqSWFn52C7Pf0sF+nprVICnsGElN+8iM15lHMP96uYjOinDo2q+qCKjTbbCwqk5Z5GaVrZjMZczp872u+1VBqgICRLV+p1dK/E3tvUy0rA/fPVj4HZ3e5jYGtEA5LChoaV2G0yoLuafguKnjm+0k+Yvt+U4RHXVGE+98XuniIdsY5YwSZUeQCk1CHqFS6mkO9XRJCxKfK4HMCx5BqFcNkqvtQ/885/W9IVsoJApnW87FoU+0AIgPRu3/n7J1zzFofPD3VPdJaK0pGygPijlqd+r1QbAwIDAQABo1MwUTAdBgNVHQ4EFgQUjMSJXvtjrWfz+C1In1nowIirJqIwHwYDVR0jBBgwFoAUjMSJXvtjrWfz+C1In1nowIirJqIwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAQ6Wsj9V5byCtCNB2GjddFGC/8JwGg9T3GKHi6r+YT+z5LukGyZBwVodziQ+CSJrstjUHFShzt4eWJwikJdtK23qTlOZajnMj3ycYj+pYNAt/+BOJbN7+3OdSf3bzjSskiqwCJlYqKH3Xh+6ic9aKXknSzlmDr3B1j3urubduW/b7nuleUl76FOihaCMtPvGB7zQatgXg8TdzFvWWjjvP6fnIXlErWjz6fZTdk3+n/FIXm9xHpZ9EMuWCZHZaeK13CM+G3PTXrPtfEv+ASbKJJV8bfPH38mg+bzRTkbhTYv7ScULCx8q84xwf6SzT3yZE96yjRZLT6pYBmj8egk6KTt3rUAyWnZ/AUKT+U7Oo6FEK96VRV9RzhSo0N7Prm99EhhlSjmLed8W01Dfg94y3TcHxJ/7SXQvy0OWcVc8Rot//MhuQWWUbyjtDRzW/Z5GY5GRk2b4ooqsmghH0W3b5NpFDlrRIumcd4r23g6jztLPdVH8Js8v/SiLtKVpETqZB"
+  },
+  "com.android.adservices.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "7d8de92d7aeda1e86aad1e9f12bb9a4dd5061b7cc9f418f9b6dc174420fbef72",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAkYg+wablfHXysXDRj675MLnD9UaeG5gajYYSli7Jekss/LC0AoocyiDCQi6yHhoA3f3FWwAPnZ+zAIWRaf/kN61CDyV2SiSBzADRjJQa/5a+NYhHnmYorGawnPcjOWAlZ6UR6VXwsO/vF6CIKzkUR8q44eOAvDZhr5yw/ZGJUMcWBv1G1OPo8+aIae47yiBa6M34FyCLxHdMKNkz1A+ozaBnkcfg5inJer63xL9xg95ARbqK/ZpFINoICBf0dqsr/o8cp9dZVoX8rdvztcRMim/c9F6CB5Q27D/CRRBQNMh0wcLfxX4WUiAsk8GTGRKDS/3zNj/Y+ocnXrhHdqj2oQ3YY6vi3htpqduo0IFuhPV4LGL9IHp/6X3fMwanDXfsRZbBUqy7UN9gSZwhXuxgNb6O9x0H5/s/Hhp0bJq44A7+v5SlpGn6VAy5k+i7AM09Y8KBJPZ+cxr1ILCrEh9AZqAdFFxii/kTKM24PIVJ/KgrMgnA7HWIwtaxMxtXQdtPYYAUEpD+I+9yNXsq5pRg770mEY322KEx+Y751P2Q/Q8AafcPi6lq9RoREbYOJ3v7P5wDJSEGSyCv5Y4MOWlaUwOPr7L7RAJUYwdqOzv9Vw1R03MyFFkvZ1m4fPEft6I14Hb+rMI8iUJHtOMJ609wShvZ00wfw73NiV3UyynRMKcCAwEAAQ=="
+  },
+  "com.android.appsearch": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "a3fd674c62e99ccb1618dd1d9087e415bbc57ea05b4ed5bc6d62fbfb55a5cf47",
+   "public": "MIIEYzCCAsugAwIBAgIUIRmgnqg+ENFpuojIlTXYwaix4wcwDQYJKoZIhvcNAQELBQAwQTEQMA4GA1UECgwHQXdhaSBPUzEtMCsGA1UEAwwkYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtYXBwc2VhcmNoMB4XDTI2MTEyODAyMzAxNloXDTM2MTEyNTAyMzAxNlowQTEQMA4GA1UECgwHQXdhaSBPUzEtMCsGA1UEAwwkYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtYXBwc2VhcmNoMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEArb8mfwrJVAimhcphponmRi8kBQMGuuBEP1XmegsjwaAiQPhjisHgfPK+ra8HXCF3Tv4QvyQ1WHG6Xzwyj8NHuGz8Pqqa7vUbKHbbM8s1lUc2WxglLeP8ZX1JLbk8pgPTuPinDXro6lBzPZ38i4AjeM6FAbJVg3sOSVPPep2jxHYUdiqM8XcnSm8jl+dJ9SPj6G3hzukNTOUuSuWwlw7w0a7M5xABQPeoywkhbGkKqTurOvWI1ajWn+cSn5GFoUcmx9GmaB8SvHy3BxfvfM9/Xl82u6/Rfw4Epdct38SK8NDMy2IIH/qqHtIlfqZ7MYvb16cRQuLIUN3fwh+Dkz+7r9b07pxnvKg2W48GF7Kd9QfFPoWjuqCCDtePfv/OwDTp7kAAklaPwi1eC8MtjtXTQrfwAUa6HHvEp6W6Mpk8arZN9KkUXCaPUEoJ5T3Rx9SAHSa+YVDLoD+CBPtyeQMAMwZqVvoC79LDKGJ/mic9obplXpoqdWyLwh3mYUbLhfBTAgMBAAGjUzBRMB0GA1UdDgQWBBRg9hIKj8NGyL5IZJ9cXI+XJyX8VDAfBgNVHSMEGDAWgBRg9hIKj8NGyL5IZJ9cXI+XJyX8VDAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQBpTDqeUR6tfpmodRI8yaA5fzIafnVQqHVyzQq+gCXDFA7Usqu4F/H8/NEaWgmS/U7dKFknmUekqTp4wqJq9mwzN5FuIIThK7JCa+54uj4ksMivS2blfZzLkhvzs6H0YjtYCYVBZHtHFac2sS1Z1YbGN9ezf4vfdLfsTyfseR+AOpIdWpangoy46eQjOP6etv/v9WIVL65hI4QT2ZZeBbMCPPEsqJVeFRa4dEovdns9wTvys61dSkDIqUYiKJS3++xKNHfOGic5pQCq65p+nzXJPIeakd572qGPPAZZ7ZhgpmmSfMt8fjWjK5jzsKPmVfsLWD7JJahvr+jf+42ReRbnE+aV/zCZEimmn6weUcoVl5wDQ8v7fvhnK8DdQl4kdTfkJ4waPsZGp+6jcWlIUKrSZbXktZk9ebshLPagV9lz2poC6AQx0iOqWQwtOdNz6piKxhFy2U8jDXC4E4+VxAdK/5KquCXnD+ZIq7wQg/pkq3RSEbl9G9zswh1Ktkn9obA="
+  },
+  "com.android.appsearch.apk": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "99b9c665ba609dfb28db2636b5e5bd7cdefb9508b5bdc042a315dba9f9b4d2ad",
+   "public": "MIIEVTCCAr2gAwIBAgIUL7tsa0jDSEHXUaLnz2lfisb9Z0owDQYJKoZIhvcNAQELBQAwOjEQMA4GA1UECgwHQXdhaSBPUzEmMCQGA1UEAwwdYXBrLWNvbS1hbmRyb2lkLWFwcHNlYXJjaC1hcGswHhcNMjYxMTI4MDI0NjI2WhcNMzYxMTI1MDI0NjI2WjA6MRAwDgYDVQQKDAdBd2FpIE9TMSYwJAYDVQQDDB1hcGstY29tLWFuZHJvaWQtYXBwc2VhcmNoLWFwazCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAK7YONcVeXd2FZqMRweXdIOq/bs69VYun0uIAs7Y8OOo5QhBpYNur+LrnSPFd4ZuXZMvXpoSdxfqqG39Hk50xQCckkEmMk7V9OjE1TUcdld1qbCRaJNkDIxoi075aiGf5822c5yySAdCHxl3IxE371vBmdzAC+0q4O5wMA5myazZkp8wUGowjnXfnL65MCzoQfvtjc+itaYKuH91foll8RfO5wIGQ7pMBAzG6LfA2AlxQvefqKPbwDpdRN2/Squpqm6xwbKuSORyDEFTVAwlI0ugB0pMKDEnYGmNE3UZ1q7ilaWCiTAAyNVYnviwXpp4Tgkfmcct2/NA8w+UO6mkHZ0CrsebefkCUtq1K/hg2FGYMIdm7UMsZaQT3HT458zxX0lruO5OhA/yZ4zZ8MGDmPZO/q8pwqLFXbp6EbHSD7grdQGypGXw1iXfcCXvr/d+6S9oFO88rp9PCh5iR+0arcLm+1gF6NKm0Yz9cQvLNkSPkSEANsyRQv6E+gTubsqA7QIDAQABo1MwUTAdBgNVHQ4EFgQUoVhB0fhTdi2ROMRcwTDkwRHqX3QwHwYDVR0jBBgwFoAUoVhB0fhTdi2ROMRcwTDkwRHqX3QwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAIuFbprV501moP+4NkykpEBDaAYs73QHDw7dldl7EPgyZDtztPRRlZFE3kkbhHK2MLGIlEPXy+3FsWyzy7+ltmGE7UmBNvkZgPshqNAhlcMUc+guVn4Gf/tSh93BVGlOlqoXJyNI58kuseXTQ4i2it32U606B8ghAcnxcJMDwcb1pSuMmdi72Xn+Bj6CRAnII+9WLcTAJNW3dl6km4KX3X0cAiugXSbgyYz0gBdVsV45NL/uD5kPR13aumWgVx68oQUUa0sivKyQc4RxjXQSfFcyg1p9FNwxjvqzU9TKV2YyMTmOrc6Yj8e6fG/zz1mZw86k+tzA56umzQw2yjEpzJBSgb123PebfFMY0tcPigyEPgHSvs+R8inHlzZp9Pup5Va2tr9T6CpZhqwAYP34g1f8Zjn+LQcxO56SVpwdmOXDnEiOlBw0WKDFHaewotUJNt3fjmDsEOO/quHdIuWsn8YZJZ+Tp/IZJy0gZUX2wwOfgw+iLS1SrhnuLhLeEtIGl"
+  },
+  "com.android.appsearch.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "72d5d741ce482297fc42d52709690abce7444ac360ed50361e5077bda8b1429b",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAvE1B2gGRY4w/IKLfOghwOhJpsSrlWgMPhga/XpM6x3GnSn0cXJa8Y49EXU1I8l0ELivwvNJNdGpkiBmqUmYjpVvxZG/7iSoJhsWWxmsU28vgjvLs6wrJ6FHmW7rVn3Ev4mgVqVrNnuMXp3UsV5Lzrst7QfDuNeu3xY/k+nQne/+TrggBYvAs0YAXnS0JfWxUanPm2RIHcxfTtEYcZ/HTX99efL/WLGiAWUutHOUNnnuVfsXX5eadzkxAhjnQ82gOTexuC/MqheRE9o9QHm8S1Re4Xqgmfh1gKLivwLgRviilOSliLfFzlrgzukfVpfEh9+HfbPYLQfDO9mbI5N0SgZVxRz4DciH9RhEa+hngtGhQ2NA8WBkG9/uSaq777JW1FOeXjoU8YN7ErqPxK0qsOd5/GqRDi4upOR0sHNytiaZF9yjy3HINe8uNvf/S7B63fi5N9FC5f945ZWjjqrPEPsnaPQLlH+dqb0UalquOr7upEpwAGS2zo+szm6koc3F5wDtFKk4aPQZAS4VHeJOCvMBXxNdhkvG+9no/bajjCiqQ7Q5WPm76Brfk/wZp8em0apM9CVqrtAU4kTqJC6wnonONVVPOpIVH4upomJ/gRxzyGRlsmvd/9cJCE/KS+mpib3VjFijozlhS9iGZbUJqLN0wKXrXbgliFlLSvsKiP18CAwEAAQ=="
+  },
+  "com.android.art": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "4a6df1ce34a2f99d649bb5cfadd6ec04ec0f747b226ba79d53e501c41091ae26",
+   "public": "MIIEVzCCAr+gAwIBAgIUBtV4NQ/VIayIdJ97mibFun+VJwAwDQYJKoZIhvcNAQELBQAwOzEQMA4GA1UECgwHQXdhaSBPUzEnMCUGA1UEAwweYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtYXJ0MB4XDTI2MTEyODAyMzA0NFoXDTM2MTEyNTAyMzA0NFowOzEQMA4GA1UECgwHQXdhaSBPUzEnMCUGA1UEAwweYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtYXJ0MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA4D0rPkoFLSPc0vJrGkPg+O6VvPrx1g37tqtU/F9HBMArPzz5yrihixOY8v796/6oD0SwSC/oCmvlPu65q79/4TS/6vqDj9iwCd/TVB96OX2OeOtAWZkVMbpLu2iRP/hjLuuR6n6qjx05JrHe/qkqBLvnFGG/3SKl3d30t4xrDT3coumzGP0syi+4vvmyQQ6fHGsXWHfLGoyqmmPNZ+jHmQsyyOjhEx3mx7pGJtpXGUEKQEJuYSL6y5pFl1shQHFPlwokOiPuQCDGfZK3DAXJeH4Zw8YM5A5r5wPxPEeU0IUxfEUl98XYyE8QaWFKn6KPS/hiE4WWaOHnaf7uQdbxxJa8Zk3I4TdV2r6ANHWvaxkNHXDvCFL9OkAzjim+dnt/x1s6njNMomipSxbhpmOYZ7Pmgwf+Z46O7Bb79x8MzWtT1hGQ0RbdGkI8iN2U2WBASRO1lbHmYGhp7hYDg/bccoyXgF1HM9hegSsOvGPitlcC6e8g2Oeamr9nkg9dPljvAgMBAAGjUzBRMB0GA1UdDgQWBBT3PmbNYhYoWgZq1DguGrsFaVWoyzAfBgNVHSMEGDAWgBT3PmbNYhYoWgZq1DguGrsFaVWoyzAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQB8/R4lfpO2R9h4ssdaQwdzHpXfrqXwhxEnXUf5zKsZcMEKs9ZIL0hMemz/Lu/qSmV8bo9e+J2YSg4wGy3wn2S+WrB4R25C8rqgZ/2dnqYmduuC+tHqSyfA3CbQdbtaACCULOWfV7cXU+i7tWrfDhzHF45eUDTSK4isDqRmwzufESbKyo5EodKXnNg0ACMuRhl95Y/03cDLMveWR2+eysaRyiIED30m8oStpT/DItdyu1jpr8SZA49wTUTKeV+XZcC0KjUAN7Elc6qw7R99dgpctH6wdZ1Wd7jbciWA0XBCg/+BfR/l9qW7Y6Lhj3S9NmL988j+ALAWValn+kF7Ey6tV85QqiWGORoh6cbIl+aLHnpxZSeiYQOpl73WSMmPfJwIrFBX6aiRMXukNWV3d7Qos5RDBybILGSsJUWSHdsqb3omHBJk3ZsvSR438MpBhoymcwq3dmrIViuhK48MbbZBwBZCMHDsDbpVZu2+CrcUV0uWVkoyytX0ew3jGuU/Z2s="
+  },
+  "com.android.art.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "3db1417209a3fca385459dc0addb6c15acd0f79783486f75f760b3653e947d6e",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAuQyv0xsRWyPvmAKf8Vap7UqBPCI7m7FLm4qMkFBHA8AbB+kXJ0ZLAktZJyVDfxYusDupmDzDf/OKPTQIOfKIVd5Eu/QwGoX3vt/gkoXL1I9tncssZaZYOjZe0RZC0QUOtBXKJl/KuvT95e3urhmyDf7pa8+nBQFH9yk6Qdu3Q2V05Ao6/kkkl99DzeVgJIaOh5jo+WO6P5TFxEQQerf40CoXGiomIfBST+fCrGaX9SfSv6oNVjgfV0ieJupVJWOgUC2wvBin/RtRS+vS/cYU9ItgXDdmiKFU57Y0Z7kSy6syrN9zPy445guOKnmB+y5W1CLFHfRhe1yFrGJX+Re3JRdEUq/aPHk50MrLrimbkUZEFdFucY+rHqkKcyszhyRTlKP+LBgEI+IATKZ6SMviygat9fYJkuL4LihIniXZVo71t8BLOZrwEiT+YXByff+/fwCvqRwrUK4bS6UaJwzWTiSr3jS4l3UGaUCfKy5FXhLViZ8TwZBzvX9/5sgGuTg6E01LL4KM46Pya82cAJZDpMtTl3Kh0DEuwNWU0E0Ln/VCiEXKiR0UEbsGzff86UWmdWjG0JkXZzAwf4yc8n1IJYA6dXi18sToXw07+PtWJquy7g/ntXmwROfXkR+FkUiZlNzMZ26TWwEkya9HuhfH3ei5iiJMncm9Pn8T4cqdnkcCAwEAAQ=="
+  },
+  "com.android.bt": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "9c36e9fcec565850f3428fe67a36ec81ad0f39cd278e7e9cae9c19fc06c8562b",
+   "public": "MIIEVTCCAr2gAwIBAgIURo0iZoPVDMA/21FQM2AkXLaxucwwDQYJKoZIhvcNAQELBQAwOjEQMA4GA1UECgwHQXdhaSBPUzEmMCQGA1UEAwwdYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtYnQwHhcNMjYxMTI4MDIzMTEwWhcNMzYxMTI1MDIzMTEwWjA6MRAwDgYDVQQKDAdBd2FpIE9TMSYwJAYDVQQDDB1hcGV4LWNvbnRhaW5lci1jb20tYW5kcm9pZC1idDCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAMet76N0hXKxZQcTrlJ2Xo9FQYbWrg9nMvxM6xZVV996G30t/65eGfotonB46AosWmZ6gJ7Y3O7VgcCbbKGJ6GWn/QWqhmaGx1lIBz20tJH+UregXZ0DlIaMQreiswpFH9UrtFfXcn95s0S+DbDGsR2DQMnrpDUbN6lfb2510k8p5iLXcUbQ5bhz/KlxkSTqjy6xC9PTnH/z6C8nkusA2dihHRwST4HBG71XdcFO2GAQzccrLhsSuISL/Ufrq78Aku4CAowHff5xiRJDxrw/nvCBeaFCF9Gbp+guTpOQrNxKz9SUz+By/kHJUSwFCJ09nuuKPP2K6V5BBx7OrndUo/ULMKD/zgkDILN4LfrIeZnc1Fz0O+otHcU1JfPOJDLRuhYbQj+iD3SuwtbSjp8fb4E4zqlJWcJhSr/jtjXW4Q4TVu8C7As9Pl27tAXrg6jdaic45Ld7FAvV1HBox3VyKUNIFcf2e2Jp+N8zlpBgK/BXT9w//NypwhObcrZI08N7lwIDAQABo1MwUTAdBgNVHQ4EFgQUU9gKPD4f6H03LBPsnBMiuMAaLNMwHwYDVR0jBBgwFoAUU9gKPD4f6H03LBPsnBMiuMAaLNMwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEARETFrpUA8ubCwU0uM0UW9maiKQ4MOvRXG3E5MXSMvRfjNVjh6Mr8rhG3pS3ZSsIzyB+W+0WTOC1vmH05Q1GJQqotd/kdkN3DBTk+KP8o3p6Kjesunqts8cG9CTtq4B909uOsUoG+5YHhLAfjx3r2RSp+oAlzr+s7gOlHd5OEbuWJIV3bLEKqw/thwQRNG5KMKXdFGKEw7vYCr+qs0ybfqI/ZPIni0JMlfqYRmR78u04OUu2TGAjvEHsAPNfuManPEMMQkNL/6NzUw6cN28fk+mV7+la6qKCdp6AW4+bCqJyVqKuCnjl4E0TKFKdMm30Gx49YEHK1dX4ERKQ+dUWkMsh7nFt0Kx8eEUeEm/+uPGf1I6SfIDaHtBSQHDGl0ZzZv+Org10QUGguwoBtEcfEf4LDIp/d97sdV4wb78d3j8xRMIVbEKhvvlGb51s0Uym8CHQb1l2sNG972H/3+Ml9A0vqkI4h6ndurXR59ZCZMiIRPqQV+s8o4xuCWEU0DrAV"
+  },
+  "com.android.bt.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "fc1f38dfd14efb1f6f4086183719c2b609539888c24076ae979a0849a2242d76",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAzbY9yVNXhQ/J1WN/t8XmtzA5s0e0zCVCOhACCYR+8rnY06w3WZYcHxeaF9jUd3uowUFi+7mNGX1Zsx53jEPG6clnspJwjxFXVbipV0djy04kgq5TjK+PxTLU2Lh/lMOAo6UWSjApnLk01fCLUD3p8afndWOKRT9zGhkjnOq/73r77zqLj9/6nCTdzn0IExO2fm5ZL+Ab4EyVuqmuUR1OKDMRwOFrfeWGQ03GEex3eElPjBaOs8UOppoGHrwivIefSox1ltMvKRljnbRfjgwH5CRcHlMEzaGOXhVyKLNaeJcvCzi9MJQocumc/8gw+Q0CW+PfJ2WlKa0G8NCRk0afuAN3Mhjk8sYwmWiIf2MpEpQFO/d9JYDapG0RTJligprcBmWWIJaxAeMEkATSTAkY4YEqa9hZeDGdfavvVppvIIWQrNxQdcagiQfB0a2Jrx1/jmHKMxOtVZ6TBRYHC9Zd4PAeiptKgFFUsuad4APxqRxN/Y+tRL+/fZlKeYCtKGjd99OlFpZx46qJFzROMyJKf0zqrfZu+Y46yhuUyLfZepnLsg0UvZ5UgvO0kIxgcgRstFQ5+HYTsbNCUxCKA6syUU4orJDIk9IPTLDJxAQVGCIMqrSCkifmVOhtrJOJv50cht49Q/C2u7SK6IP+BkrUHgUjqpXzbwHKu2J7o5IEzaECAwEAAQ=="
+  },
+  "com.android.compos": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "e996afa2575fb42feb354bf59b16081638cf23412d7bf2dc35b1dd6a9d33c6d8",
+   "public": "MIIEXTCCAsWgAwIBAgIUTr37DWFwnTqQo3XHhvDSimjwuR8wDQYJKoZIhvcNAQELBQAwPjEQMA4GA1UECgwHQXdhaSBPUzEqMCgGA1UEAwwhYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtY29tcG9zMB4XDTI2MTEyODAyMzEzNloXDTM2MTEyNTAyMzEzNlowPjEQMA4GA1UECgwHQXdhaSBPUzEqMCgGA1UEAwwhYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtY29tcG9zMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAovFUpb3GbWjunndnhwrwyixwUJ8/CxpR9qraWwXCgvgQVJQqpd9q4H4S7/nY98GzqOA+AOpMqUhxOCJwpKW7YR4map2M268y8GYwddneRYPGMX5ihxOV4MqhtEDaTUcHfizk+eLmfqIr7YihtiUNR/vNjyh6nw0vIXhnE304l4L5hdXxYHuLd/1PjZbLuZB7OJSnmqcJHoWR8bh4tRJb7nV3GAab9HhURq68gRCLO1+H7xj63MnNhFB1wnsXf5+0o7WIdcqvoY6ddTNMWphVP90Vf1jIAxGLKiHrjqxZeMwN8GHw+WPhx8S1A/7mn4YC1geWU5NocO21t9z7YbZOfl5aPUQVrGTq4wuYuwbmzKKfGQof/LewXBJ0CqRSuZfdPQvXpb/D3ftA4/YXs9DLNRU1/aC1+qxiI8rjcT2NF4yjHwo+SlTMNnBVGPi33sKKsHpVwWARh6tAXGgSObvJatXfz1oDaHhNFeqibi5b8kfVnICoY1a1ePXMZkvR6ysBAgMBAAGjUzBRMB0GA1UdDgQWBBTsZ7oJtXqXKXMwo50VKOS/Myqo5TAfBgNVHSMEGDAWgBTsZ7oJtXqXKXMwo50VKOS/Myqo5TAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQAMXHwdFx4tbwnYuQnFITAs9i/Ljao0lo+M7In3JgkUr0a39rnVDHqz9IxbGYodohxvOXYc7c3RhUb11v3IrjiAuwytD+B6UO1PKkAQYM1TDC33x0HKQTc8A4rLxKISffKwqnru2iFEBc7By1E1YOg7n7joQgoDX+UiltjF6B5b0YANPilSWkdlrlEpC/K80h7ZK57igj+tp3M0IhX+dXk+tUlXaenokB2L/hSNDc5mThXTt4OmAi/Z501C88w69JXwKW6OwzyOgM2mIGv2j2wac4izXRG26iQcosYzPCyD2Xpl0MsGJm6GIWmqeYuuJZybhm3K51GMKv48VaEjXA1ta96marCYRvCN/4ftb7M2RMhyJgwTEMMOC3LpDpxobzpQFdAEeitK6tgct15g7mRxtArU9ryjuCavMWJUsMR0hcqBz3BIXm/50G1C1JFZ5JRSYxDlloV2FbTHvGb8qZyYyfe5vqd1lhQORj4msh/JPZsQIfXtauMrbtGjdk8tViw="
+  },
+  "com.android.compos.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "88b76a729078e4f00e98d1cceae64c6799ca8f11c3fdf4bf3c4aa212b8b50555",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA2Jk26Aszhf4Q9j0x+lvBZb8ABE0vn9nl/buuWWqu6SCy/k9k740U2Z3v2zm1Rzb8n+3pr5RcO81acq76bXVSNCVxIUtujE/+zVaFFNjwNKRH6OYrY8PXjgnNzGfTBDlzndkNOWCTERkh8u3Gof2dPjPWjENKO6ff2M4h5KDd/ohYJnz9bPKp77YyFeN9nyPhXOEzfstAmegNwir5ROy5QhtBMymxHht/F27FZEte+AsXymJOdEA20QKaxqPc4RhcdoNcnqI5V4n6kxDGGWgXF4doZCCvAuf3NOdTbwFgeDNarBQICf1mhI12MRyqX/nHA6ZcM4f76USnFlYhykySrka6c4JvbsRhVP3KoaIogwofzAzm2EbPdwDYVJBdGomcgE9Eltm9p+U/F2TPmWzoE64Z+vVStBoQ4j43t/sOQ/tcU5zvidesc8BMDu5DihXxTyOeEvfMNzxAWlEhvZfchqnfxxR1ontd5bZe9zTTK2vs87Sg7PXkqb/53FvrUBwSDCal3B1SAKC4QiOBb0Dwihtjuxb0i3+Hy13QQWfQUkeatmMx4CKRy3BTOY/NGxcYivMtS07nJ1tOMu968NAL20KS+/bl6N8hnwhxm29kyHvbvglWfE6j6m+RZAfbdxYe4+eSGZUo8fawmITwxC/GhZZVftIHBBVEKoeVQcXlw0sCAwEAAQ=="
+  },
+  "com.android.configinfrastructure": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "016971356e369eb802d5448dc51bc30e48c9b4c47e370b36993f8a6484917124",
+   "public": "MIIEeTCCAuGgAwIBAgIUD749CMRvxyYJapFNS1dGuMToYfQwDQYJKoZIhvcNAQELBQAwTDEQMA4GA1UECgwHQXdhaSBPUzE4MDYGA1UEAwwvYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtY29uZmlnaW5mcmFzdHJ1Y3R1cmUwHhcNMjYxMTI4MDIzMjAyWhcNMzYxMTI1MDIzMjAyWjBMMRAwDgYDVQQKDAdBd2FpIE9TMTgwNgYDVQQDDC9hcGV4LWNvbnRhaW5lci1jb20tYW5kcm9pZC1jb25maWdpbmZyYXN0cnVjdHVyZTCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAL/fGRruICkOg/bB48CEkC/gR7SjvZ5GoSd5uoiGRejBe81f7DCQCfuBZ7ai1LZ5YVCN3WziLFob5sL8/M2hCnOURNjnHptG87vPU1vZDYrCNpl31MBlZmXwI/1H/lnuwDwlYn5S9t275K9ohkWKzI/Wzk7Ir0SkdTgazUyCg+a0dAj5lgBHA7zl4N3M6D4Wtq/z/JdkPVXQ9fqfjim25Ta8Af+l15a+NJPVhzLOiXwSSal4T6d56N3h2hep+QNZFchwPpAHumPRPIIXJse9fZnXEDCfDrYUiLwuyzLHSETS+pMkEBP5Ux5kMhH8/DSmribZ6BAXEAvlhPs/3nkyfYWdBH9EmufGQ24bAGRDYh+j2oDwGn7QZd6Mb+lEI5HrA2xL2I0t9DT7AQQSuIbhZ4Ou6V2nZzLeCqLSd4/1/wllfzf1dAnsHh4KnZibbZ08An16rhVdqAql+zbv9S+NJ1SG/PFThXr5wkUZMxrbhv7Qgcq49KDADKuoniQ7mTBEQwIDAQABo1MwUTAdBgNVHQ4EFgQUZFLWd+QTAOe2Fcy0s0fKH8xWHi4wHwYDVR0jBBgwFoAUZFLWd+QTAOe2Fcy0s0fKH8xWHi4wDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAD/t4RTQ8TjjP2/pLJldtXP+vKrcY+LoLbG359fQdKacRPWF2c5bOZ1FB+l4LzMkouazeUvr0X9qCon3ZQFbBk78gucc5gmwqy4d8GkCdIYzqUik4OripXQSGzOlSBxLgqhMpBsGio0NBhmYuxpedD9nbecHhCdsNNgkpJ6lQLAh5Tr1ks8HuJOrn+XcpZ3XVlBRFeFRg+CAkPCmQwfPD/s3wOM6gWm/3dw9yu2vYKGjR82W4tnUEGkfRl8F+lPaQC0zahTxGKajivuv7EEORtQHAOCLP6yh5p4umTDQr3+N+SxzEh1V199zCMRVq436TiETHdpl0nCZMtp2Lx5+qrEfSjLhbBsvL6CEEuMttCouOqrkPx+vgZFZ2z1yWJU1JutYQ1zNCOZp/Ul001zeMyfMccYh58+R1Y+kEnIBqyQrAdeNNkdZy7veZiiijbSQuu4UbU8l3UaUi+AIEmKWu1aSNe0Mv4lIY0gnxvtZgQ8WM/4SJ3jsk1C2ARu9CUkEz"
+  },
+  "com.android.configinfrastructure.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "5bfa3bf144ef269668f3f3b484553ed8e63299be886c57a866d076f3a66b2e5b",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEArmJHSf1G9ayvGBSrA9c1qeREVrWOh3DXQnWd+vtS7eW5rnl07RsIxRUkrqUd8npNTTsOXv09fvyHsFS166vhdtiSuNO1knfLhO+E/kTeXPKSfUUDOWdWGO2C/Rwem1ndWRjRe9c+OncMSt98xrUsxF9nIdU+HdyAIH/MjzFf6+a88GeYsg89AgUVlZQR1//ke0UEGCaGRV3amLVjqma4/JSyEr/2Bj2ZipFpm8meY5yixuE9N0UFrbF7E53gR6ke1HSut6pfqZ1fgFwfVSWI6MJ8Qce4Hv83aryI5WeH8iQks9wzvbaAZTfs9jDZOJL16QoYG5bCCt3pO3VfScI34bqZJZlrnFuxie0EmuPcG70Or3o5jIXbtX8Bnmjqd7e4xLIb0RYRicHX9rO4L9Pbl4iFMV9ARhVLaYKUj4hpTFdj7UWr6rz0Olu8RWYEteB64QN7ZlrnhqNIRnPmsmwxTkJ6FlgKzcdvBUkhqKXRwLCTsiDV3PY+oYpBLk1a8bIdsCwwEIxBiVscR/sS7san81dCpzIDk0dyFcXu9J996kHpewTJEnuIsGNl53JK6ckoa36zzN/jG4LZu5Gn3IGUsRqPA7R2xfOUwrbMdjiijFcMwQEosX96C/ORnGVq4wtYRinNBVs2yzEmu1nWVTIy5GigjJm+n4odSoAVIOIPppsCAwEAAQ=="
+  },
+  "com.android.connectivity.resources": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "a99a159852b7539e300498c554e115da1e0880b9f807de683bf6d77502750eb3",
+   "public": "MIIEWzCCAsOgAwIBAgIUcOGEpmo4GIEnnXHeUqj3Tv+e7JkwDQYJKoZIhvcNAQELBQAwPTEQMA4GA1UECgwHQXdhaSBPUzEpMCcGA1UEAwwgYXBrLXNlcnZpY2Vjb25uZWN0aXZpdHlyZXNvdXJjZXMwHhcNMjYxMTI4MDI0OTAxWhcNMzYxMTI1MDI0OTAxWjA9MRAwDgYDVQQKDAdBd2FpIE9TMSkwJwYDVQQDDCBhcGstc2VydmljZWNvbm5lY3Rpdml0eXJlc291cmNlczCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBALnHVcTmIlblbMnjZcowby2KKx4g3L8/BqCDlVKjwgE1MDbfNHHtDFjQewFHqpFfbHN/qei5NP8XPImqftTst5dPxKDBvvrFSWd1pLFIVAmxmqv3r4Yd5/ISxXCfr57wAIrTm91TcFildu6IDhGzJ1QesxWrhcZJ3UcOYM9EmKNstTexeVtoCUqgpHkgO4FH48ymhOK/2ze+cGHRG9pFvln3bVhCNSZL7Xr6Qi0FbrXs8taVsd/RixUqXCkGVpbt/qpqIE74HR7KbFPr8KnmAvZLBgxO1jmv+O1spM2qlgxWP78V1coienQlBtQ+VpjzW2NzO7ssEV2/ryG1F4/d0tGHUO/Yjou4E5kaYyCVXrRKpN+vNUW6v95AR/ckgWsom2IPH12DRpDoyX0r3+cs1L5WjtvVrbtxvm66X/xOp8afrsDnItH+xL5z9+tZ29ojs7JAbxK16NWY39oq2OAXcvXUpnOU2Tty05XoQYMXIybhme6d7KVAsEMc39TBI46lAwIDAQABo1MwUTAdBgNVHQ4EFgQUXBHBsfCnHlsUkUW9Y5Q9DyOz/b0wHwYDVR0jBBgwFoAUXBHBsfCnHlsUkUW9Y5Q9DyOz/b0wDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAT2B8BMMko4BKPSbsXmyOk0aZAdX6acdEAdbnL32WQcLMY23P+g4chADwvFkzxC29xm5uapj1Z990o3J61y0EPssD0wmOKflyDe6G6M861EJiHMQzcBbpiveECpC7LmFB2hcUNFYS5WIN2QTK+o7DPfZITDKU8z7jbR1+U3WhF9RT1R1OQAR42iDOPi6TqWOFfMxKti5KGF6KqCVxalF+N74AWMTJKI2LnGt4B5WmojNAJRlTkysJe8OUQyG+Df9ufX9Qd7lpOdwLqO+j5oM3/8/ZB+2J1vL6QtnLeW3HsrU9MEd/u9R4T8ILTXbFd/2xwZkhNWF91xanrd9s3c5dEHOsJCeN5ftq7IbG78nTXOVjx8ryWmOdWWlH8UjEPJ62fyXAXRjH/e1P+Rzl0/hEBbRJtWbtfokcFOZmGlMm1vvTfsqSF1TFdt1swCeaQoiCE/KazkOolm7uKasczdGhaI2ZCR2swnYaXhFAzcZK/ymMg2AE26jBxolOY+FpSRaw"
+  },
+  "com.android.conscrypt": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "05b17161ecbefd29e5b56b4f371bdc419bf5359b03471a526aa21604f729aadf",
+   "public": "MIIEYzCCAsugAwIBAgIUZQWzTut4rajHvj7N//Z3YRxLMxMwDQYJKoZIhvcNAQELBQAwQTEQMA4GA1UECgwHQXdhaSBPUzEtMCsGA1UEAwwkYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtY29uc2NyeXB0MB4XDTI2MTEyODAyMzIyOFoXDTM2MTEyNTAyMzIyOFowQTEQMA4GA1UECgwHQXdhaSBPUzEtMCsGA1UEAwwkYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtY29uc2NyeXB0MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAn9HrqVAwCVsuYBwkDxfWm5LYrWqIlARwb4FK4pNsPn3WvdWIi05mOWm4QsyIBJuzCFLHQYFXtjlTLxEXQe+evKdE07E0JizYyCV/lQ0ETG9t9KJO665mJCCBkLi93jkMOujPGFZx9vb5P+qCJWoElJDUt/ffhCi7ZuyLIkw5eJ3eyI01uIBZ3Qfn07IXSQb7c5BBLNKvOe7APe8ZEJTtvpx3d/X636rgpdmie0LNlzWBUsNWKbTEO33z5tzHqQC69CC9D76dWhld2y+d93FCZMxLr8K3GqNPKPsmrS8qWMS8yiSjg436dHDQ89rMMp2oSmBiDiaBYM6etrehvdPi6S7EBjMhbJH7UGOwk91r86Cv64Re1qXvzLkZvl57NU0fqjXFtxKq4HfdHujqsJKMqx6MQLJ0QJdvkoIFyaftg9GZo7ustY0Dk/aJkwcq7+pA0VbtBZRR89JT6kTXImZYLblQngpKBB3LZpp9tYSQ0YVoU7Zhp9FDH6ey8BDTbbilAgMBAAGjUzBRMB0GA1UdDgQWBBSxUchrY4It8Mcuoqp1DS0qq/QAfzAfBgNVHSMEGDAWgBSxUchrY4It8Mcuoqp1DS0qq/QAfzAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQCPip6lSwcPC4+BgpDqVDqWF+TL/mdBav0rJSz99MCycdYoqoCJN68S/uk2L6gEl8dWYMi8OgBcAKFyIJqclZOvDmkomPFKikyzBT7TaG1IBZMzrd5GGOWQ0Joyi10sg1OZCtREFP8+UmWA1PX1gtxVegFCwnmR83vn7MiXk2KebiBXN+MButmU/piZGbAf+xJ6KmyA/cFjnZvvEoWk0AAMvsrh2wfHZfG0eMfIaCR6Zf+kP8EYv8ICLyuzK2Hq/Agobbe+LG2V2LYbj+XqCe2H1/rx8hWYknF4BVSsIfkJ4aFnR7ell9sUCVafP1kk71MsUUWp9JgChhmkAkorOmqzOxC5uC1qxM/4/49d2K0e+QwXbyEJ1+P/MS5zSfzeBMXjYgcoONBLi/9Us7Kby2iAoHgLLurS0Gy9v5rQ2LwpZ3YijoYhRC1aY/S9ueiB4OJo5xQbbWKo77DInSgkmSHiPN9g7mR8tmt5kLz3ZiGw38EFQ4d4ItKDg8Rc6M/cZ0k="
+  },
+  "com.android.conscrypt.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "5b39376b2604666798bfe06d2f86f9c95d6c86618baa3cb9aadac2bc9d489bd6",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAqtJI9tadVawwGyYdagXvqb5CVoekEd3xmY4+na0/z1uWIKUftKMWuI+3AlgbCj7M5xF6sVchSZy/+UPmhqfeLwf2tha3vgKzlnLM93z+2qp4ggb2X0cE+mecS+5RCO/Ty28SRSWTUFwFoNu8k+CoUjUFPalVabRK1+rfzh+jAlI4Mf6xiYB4W6tpK5UwVcZkBzjsuwaoSxjxtjbch69pyzrbqXZmtDxQuJw7tX3WHTeHsobs1XzciYY9Kf6x/jrit5o8xTHrWFVdQiPYCFPQoRgSK0A+ij2N+I6rZw8RWyWGJ9QZucM2VH+mnJKDTSHJLVlox5vWCorJVS6dD7k0RHwUIBz25XgAJPNpUXLTAO9k/7wHPTghGZ+gQAmMBWXGc03wzymGNN5iLyvn42fYx/IcOxOx9DptWdCtzKmlex04N3yQQ41G06XJboKgOkC/STy16gYKkkNi2xlCKKuexUUG3fkI+U+kMdko5OgHYCRMUVvo9g65VtwV4w3dwPCv0Mazy7vOkFcVQh+8/R65h7uanXV7NFcr0PLbBo+dJSLwMxYpZcn9xi1ctUZGmh22nwvtEflcRiWYALTZ5AQrj9509Pkgq5uZ/TRJUJjMTbOnxP3W1192wyhR1q/wffDvZyj+0Iti503Wy8fCNgZAuzrB/iPE6Bh2XN7WYelRM1kCAwEAAQ=="
+  },
+  "com.android.crashrecovery": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "cd736f54e439694c6b30769131700054a1e80035a67db0892942df91987ef6e3",
+   "public": "MIIEazCCAtOgAwIBAgIUV7fRf2+2jmkBcNwrcivygSgU4uowDQYJKoZIhvcNAQELBQAwRTEQMA4GA1UECgwHQXdhaSBPUzExMC8GA1UEAwwoYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtY3Jhc2hyZWNvdmVyeTAeFw0yNjExMjgwMjMyNTZaFw0zNjExMjUwMjMyNTZaMEUxEDAOBgNVBAoMB0F3YWkgT1MxMTAvBgNVBAMMKGFwZXgtY29udGFpbmVyLWNvbS1hbmRyb2lkLWNyYXNocmVjb3ZlcnkwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDRPGN+V54UY3K/sxHsP4CgLuxaMxgIulEIVmT5Ua4/G0zIB65g7Ka0WE+6bQpUaxkoqj0FmV/a1K+LAIXWQiJ60NNsXQ98f3EiPxZd4E36qN5o7uEhhGjcsKMMFjXdiEUt/zN9+IGHkuOZqmNr8Vi6S0oO6py/kD9kySla2HE5p0cBdZ/v+ea1c9sd8HRqvTcfaTJShrSZy9Ta+cCYoiQF621QSCtM7KUjrjjg9VzJ782ZkS/K69pwQv/+r2tcElPWeJ5Lzd7sECv2gbIkdOOS35xeSvevaOPG1GEh12MwS2FFNpDm1EL/Ie1jWfIwH0B1zVHD0Wlw+VohfUCv3m2ppl7Igj/f36VcQes0L7sKHCdXEpdS90YvvmhVMPrfkLq9NuRoWBvZue459m4G+AxYijn6jYZYsHMU8cdkx00/JkSbeP66CrOoLLOZmMj0FS6u7Mm7kJjqj4KvPhTovY7qbxfA9q+AojntyI0IXkw7D5LHhPPCcQeXswzw47GEbBMCAwEAAaNTMFEwHQYDVR0OBBYEFFegjYcHU60WrHIqzOdmxaKKnvBMMB8GA1UdIwQYMBaAFFegjYcHU60WrHIqzOdmxaKKnvBMMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBABo/Xh+IS1wDtLWI+jdgwThCImWLV7eqWGMhI+RzV31YMWV+yOfC04xYGBwmfIe3TRrVQANRCACsBFGvQ4LuSpkVGdDxYwM/56MyiIzxujyTPito3spCqWQz10wi4sYjlJC1ZthadDs/8S/PZZqukz+f4flSSRaFpI0G8nxyxrGXmJNxrRAoPHm9iPhMjq8Nn9AVv7UFXuTi6FnNObuOeoxeWAH+ke4cr0ncYjlSGSzxwve6Y9yImYtshIoLHPDq5ZEVyvgmzj08q2hAET2AtfpBXlRHz5jPdjmmGzwSpNXXN/5ng+Nswq/bIRZl5kRYbzSAQwkK5xtbeVY+AitueKXbm4Jgj3PtfRyyavWTTASH1HZ6FQ5eyMVFxRTtMtvr0kWgsg84RuIfGQi4HHWlAOw+L55DLFtKrH+5O4SrgVQhrhLGLs95Yau2QnT3JkJg4GxAgni9ZbAMsv6mZul54Oy3Y5Qz9T1+yI2aqPw55EQIl9yiggzBccaxReudGIUxHQ=="
+  },
+  "com.android.crashrecovery.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "350ed25ce51e9e90a6cd8806a9b487df402a8f254ed81c2f64152d8365487deb",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAp+ET4hAfyZqeUzRem3AqbQ8MeG7TiaAw2OeCrRQpwqWRyveXNO7Wt4WygGGrMR1Yklc9zWewGaAsmvt1m+dtWQuVYtbPtw33RaHxiW8dOXC+V16y7Va2sDIND73bxv6Rgz8jJjtBwqvb5WWO1/mOacTSifFd0bZoqoPXXzH83BrDq/jGNhOoOXeOaA3mZgWOIowC1nuraEuRZ3Tu2cs4+9yZnutT/NmnMf5dzT0VcE0D5vnquCHNdYAmmzBJB3o6X9HOeS6GIiizCJ1t8BquykraGO8xm6GVf5rMkpolPVd95jCcalZv1fI2RNBqQLQhTkbGoSqpHornR6YEv7Tc0W7IYrRy7fRhL7fm8PYRKqSzaQ7DYuhN4K4wDRXxgE/DiswpVScC8b6z5+DPmz50M6TByNHbbYh2T7Z0x0gL/q/6qdUxwV1qS6SDrdCCupPsSChLacfdzlESc843a4CQeJXFEPpcqJTqlKhfWDwn91D0YV8mLhiDwPouX7NXe3vM6GVd/ReaJER3/paZl5CKjbFsszaY/cRY6DE95KVnsyEOOrWGsoReVujZFOF7nQNKwYSTCISQbnGfNKyQlOeXMbMhw3114wSFpf0PpqY7iCiPIpaw8avMcURs3KTJZl5DC805YXKFOMyKfnOEHoIxXaZFVVMMsPeQWmPG1qeg108CAwEAAQ=="
+  },
+  "com.android.devicelock": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "41e697dc39e3d0cfb50dfa470c8c15e2ef4e8b329e38b5ca7535d70027bdae04",
+   "public": "MIIEZTCCAs2gAwIBAgIUTUqeRDPYHhCW2ojxv3Qxay4i8HUwDQYJKoZIhvcNAQELBQAwQjEQMA4GA1UECgwHQXdhaSBPUzEuMCwGA1UEAwwlYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtZGV2aWNlbG9jazAeFw0yNjExMjgwMjMzMjZaFw0zNjExMjUwMjMzMjZaMEIxEDAOBgNVBAoMB0F3YWkgT1MxLjAsBgNVBAMMJWFwZXgtY29udGFpbmVyLWNvbS1hbmRyb2lkLWRldmljZWxvY2swggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQCeJ/I0RJeKLFaCSX4tq/2B1bDvS2SRjWzQ5120BUvtql7wjCtNH3yEXwhcpivWLhdKNwSLCXzkBAsGNYrmq/cbcBkuGOGz1XrqRv3skslFS//440WNgdpKqkPIrNcJZnJQpsGsRXRmvrzyf+XohvseuPJJg4PMMPaWTH/jiV8IwNZLVNte5fNLGrlPjgHHKZMhkjz7badffO9ACZ2QExazEKKqbqwVbzgeXm4E0NLPVu06y5d74OOFSZwIs2a2pkY8fdNtkeGHnBSlM/xtACYgpFTElZYhfaigXQw3uncxsJgJ16Z1VUDDcjnSHDt02RTJwvywrnTjS6FjriKTWmaN8wrLRaY5RfqTMEL8QLYDkqqebsQCnQpXsNIwg0DcIipM5YS8jvLuR1booz8WuA/9Ni+49WS92DLcdTklNcoZUgy7l+DwDUPwyIPreoPk64lKQJ3sCgNaBm4HmKG58utm3jXsBfxrYM8QpIEUYSA6XN4M4VxY6i3eUD9Gu9ODahMCAwEAAaNTMFEwHQYDVR0OBBYEFPW/eiGh3ZBun2dfmNBfr5B1RySPMB8GA1UdIwQYMBaAFPW/eiGh3ZBun2dfmNBfr5B1RySPMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAAta8YhEt7p4cvpU7h61sTyJvWOgPS84AmeFtSJyyacx6y78cHUylVC5+1XFB68yaAhxCh5/jpfsMWObDZ8YIDkQ708PqLJuAo2W5L4VH2WS0LNY0rldQ/gxyNecOSAw2hRLkIL1ZwqvBiPg787gfZW3uprMp+ZiXlMLlUIJeo47bWzrWukU0JGSmiutm0aaE6oqcC39tvXeFGPLK5kuL4Xk9wTgPTmN5PPvbqNOxpMmCBF5nUZ2qnnIpYcuKSBjyHduV6Xi77GnI0GFJJyNbLm7f/0qwAkVxqjHNxqbFdAm/YLHdiQtgJqvOoPV4rUC6dRrjy2+vN7pq5IWnxi8pd4JHrMDWcO3qpa+VxdFoURu2hmh0Kseze2zW0zNBg66Bw3Hc2noPWo/3pjO2Kpj9kZgfOOugV+snxWxup6qRXYr1PTawxw+eD2rdwrdDJ1lXCG9FFCsu+VMqRTGBuVH+L3gzZTVgNNZzzWCwFR4jDWUtKh7IzyjfT13PK++D4aVqA=="
+  },
+  "com.android.devicelock.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "3e39dca23b819038f5eaea932fa427a4a5e25d9d6a4e088c16647b862ca0db6b",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA30qtGbOqMaGWYAxhnDNVFQ7UvOUl4/P1hYP/d9SZUfGu+qNyitdZLFrEZFvql/rymDAbYcX0M9nXiQowZ/vHMzBj8xoyoFnqwYWU3HbKn+GA9nNm8PWhSfq8d5SRt/yUL/WXYqBq/45VhZ7XFzr+4eDntdyyK6ygvMyaCOd0R4Sy7lqfyhZCqv1dUTB18XspQYFMZKyyziBTBnWKfvf8oWVEBDEGdRh/ZkoYSd2pZJ3LZOQSwu2tXzqeBySB2nqpX+unDUlM42P1eNsoZ+f6ZhRgdr+y5vNsgi300Hh7M8yBZ8cks+/Ar1Yd6uUB6TXNqaYDYQ/AbjWGny7sdT0fA3dJGdWczZGEuS89OmHjBhIK0FTlbj2GVHpmcDY/XrADRhJv7MGiv3ZCR+avOfR2Uu/WlBIXBvMNJ854QYI/CaKYxuhjFBCRINtXjPqUwvY5fboahWL1NNSc4sjCSYT7Z1FkrREhC3TUkkBnU37ditTE/heEoyEeljzzsAcQSH8MFhbyp5+apPXQDiTLFVwzlY/DdteIKLGwhRMqR1RiJR25TQGi77cgng/7mupLdMDvGsPupo9bd4kwuRdwa0pu5sRLbuZWja6h3xvFK4pV3b4hvzgH1d69TtlF3+ZNrpwO0CyrR39/ykglXvZ7kdqLMApMzNy1vDVgXABHnbMDUBsCAwEAAQ=="
+  },
+  "com.android.extservices": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "e980e3ad3e0e71622b4e9a18471821090efb38d853c4ede581537b616b8809ea",
+   "public": "MIIEZzCCAs+gAwIBAgIUf7j5GgOP0WFLun2kCT9pe2Pp8bEwDQYJKoZIhvcNAQELBQAwQzEQMA4GA1UECgwHQXdhaSBPUzEvMC0GA1UEAwwmYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtZXh0c2VydmljZXMwHhcNMjYxMTI4MDIzMzUzWhcNMzYxMTI1MDIzMzUzWjBDMRAwDgYDVQQKDAdBd2FpIE9TMS8wLQYDVQQDDCZhcGV4LWNvbnRhaW5lci1jb20tYW5kcm9pZC1leHRzZXJ2aWNlczCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAMNJjyuYXpGLoI/uHGC2jkRq1PJcKIeKa7OS0zUnDDg8i7VkowovTTHj1epa+QhFDb1wWTmaa9ZZCgQSXrHNXmIEUYInnv+ql6aWnWYQ16s1/19rAU1a6liXaavv6VUEuYitE/o//bbb8lyK7w3sbiI1kiF55wXHZEK+h0vGiEbYe6UuPI2QXV6UBmNjGTbeo+5dAedp+aviEN46dZ0TaYDRhgM2mijn0SIUzu6zEPbhzUIjhDNA1+ePfRmaT7nu6I3Uhouo409DXZtAy3EEUdosPLlM+9mzUqNrOzd7mOf5RnvSCPl/jFf+iDpRUqeiecS9FlCxRSIAQF/firz7B68jNoDKFQyxXT9TYAD+BTgEteO3FCEV5s58BOH53D4wpzWVGWXreyhg+ilGYMZZTOeNtPppnG3/2XjV517F/RbZF6LL4zq+zFLRKWJu0QJp1B0hdodFn1fDdQjTmEyCUZk6XNRl0qdf7kN6KAMuOx6OPje+LPu14Yfq8PldFDO23QIDAQABo1MwUTAdBgNVHQ4EFgQUKy/P0466LQO4wCqCLZ/RTjOevuowHwYDVR0jBBgwFoAUKy/P0466LQO4wCqCLZ/RTjOevuowDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAsWW0XnBD5d9D6OQank228WN6U5TAG0T5Pb1nS31YpN7Ky6kSKINw2huEpqjAMe669ciYdN0Mlsh6TUxCJMUWznERbqKdl23pIDoo3NWmGjtqSSeQHUdzX9EUO90Cr7lEUoFWJz7NwFZWA14VnPDy9C1SpYMWMICmXuCTitayCTMc0rfP3WCsNmACgtjHZ4x5Ks3ZouQjutvajZF+pdlF0SNah6vMoJoyEd05aJOgmzJ7obpuRsMYkWLmrqRx5hvFGyNllnbk6fr5P6T3S6G+1hjZhmPwqJ5QJ4WnE0jrv0fnVB9sGyQ5oWNFXJZGc8enkEDmyE+hQq+MEsT8ISLs7bWmXSMEpbnG+I6XkMVPbgGSchdX6sQ5i7XrDER127O02xvSd4DetaBjkskuI+fWgvwL9DR0iNLnnFsrdDqdPxCsa3LjSqT4M1DyWFmMdYCu0TlrhFDd/eqr2Yvi6EDiMcTtFEvrPhPnQOZQoLEMZjveSAjj1Yo5ZkaTRiup2ZMg"
+  },
+  "com.android.extservices.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "a425b1fa57fe441e55fb236e6c2319622f4da3763620ca1f6c8aaac521b8731f",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAi8T9T9JN5K/ZZNhBSlrjEHTEFAC1M5kQDqunrSginZPCao2OY9l3u54MoZ8EaktqD6xKB0siF+t1CoohMUmNV0u5jnDw8BZDSUKaeaA7IzmkavULPzK3rt6I3uD7hldnKFYXbksoWf7850DziEYb//YbTjvRZYhcYv8P2G0vr1sxLhFPavff0ZCSoCDqxkHj2TuIvf1KC/t8DSBjYtYuwizqPQ9rRfqNI6916Wsc7B9QHrwtiUm+J2JL1/A3d2nq9WXUlHhh15wGzeQdIhmHXpPNPmMeP4ubpQIv3K9KN6eKANmoQya1B/QSFTszZSmyDXmWZeGGm4sOC1urZmgqIuUlPrgVpgdWPN9v3BNc1EZvuhnbrWqsaM/vxQVRl2UigE3yrOZEEKCojwpRg3i0OeqOaX+DTQSfmZ6dC5p7Ga0nIw0zUowiIR1Vq8o3+wHqmTDirI61g29fLxArWmSK6DuRI1TzuYFkFdKUYvjeoZ8Y+J8xlJH5eGW44V65rCchKtTrs8T2oYLymMswBt4A8JM/FJuD2vhodAumKHkuTeIFisYlFyKe+P0v/ETknYacPS0JsS2E+mziZznh3GUcDGcNKpNoF707NhCxeO/TgP5A4wQRWZQgpBvGP0CQ9Ir5JJyk7Zfj9RvwcorEY0KHIkt/UK4VQ0H/s8g9RU3EjFMCAwEAAQ=="
+  },
+  "com.android.federatedcompute": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "e891a401bb8cb046b5e32372e30423175b4bb32ce561657083c77d0229b2b024",
+   "public": "MIIEQzCCAqugAwIBAgIUYrfttWdWvfveB+X9ja/9vmbdyZYwDQYJKoZIhvcNAQELBQAwMTEQMA4GA1UECgwHQXdhaSBPUzEdMBsGA1UEAwwUYXBrLWZlZGVyYXRlZGNvbXB1dGUwHhcNMjYxMTI4MDI0NjUyWhcNMzYxMTI1MDI0NjUyWjAxMRAwDgYDVQQKDAdBd2FpIE9TMR0wGwYDVQQDDBRhcGstZmVkZXJhdGVkY29tcHV0ZTCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAKr8lLLBVqLrVvkNZa7QEw6WEiyJdhCQ/DDUET2yCbpl2cRo9RkuN8yUZ11Vbz9p4UZq+RTzOgxP0XqJNbTHWCHHaPHbvTVMP/sg02m0VERaKxtUcFuOdA3kmkjfg202WZOtVUs3sw8bwHL55DjU6tn24u9mEcF5MALEQ5kiBTZQ+2HeJhvnDC986kqTHL2MVrAb9o3RkxXoxFWjRdwhGNyKngZjKZGfR1YtVN4maaZlCc+cTFKveSoOjwgg+vo+GjRYnlM+0Repreqr55g0S/T5flPj8eQzv5v1OfYMSfuxjLiaHlTVcPlf/IWUZ2dfQL6Gy/tzkBIaokAZNMxhkW61eMEU9RLhJW1+7GHyVMzDPIL2/CoURQo3W7gpesNU4dj879orfNG3RAmaSpVjLDQFHIOm9BMHObUgCLkHrVozpAXgFIMGqDzUgt3XuNJB6cwtLalSG87Aw8Ne0dvqsJpoDIEwfg6fjxaprqSF0ocUQV5o45mOlA98dtpvsP1DsQIDAQABo1MwUTAdBgNVHQ4EFgQUUuAF3kKZH31noadYfnVFMNNVItMwHwYDVR0jBBgwFoAUUuAF3kKZH31noadYfnVFMNNVItMwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAMz/YJsrfbf9eUUSWAlWgIzHCkKFpcs8P7I4XBvSn4SdXw2cZM4no6Jgssh8GTfyd284Q3JSHnjNr7mim6Zyr40S8eJ9Ph+CL+kQCHiqnLcgvAsTneD51kXeVbCU+JKJm4kdjmi8//okcle/U0XwevyA7aTcSu4im0YwkBJ4sNUAsWvBajB8Xntov3r5+yW0bIrcZs84BIOX++wp2zW/jkB67aDK5BrpbG82th5fIS3B8BG2MmHyJGLr3TycpNZGC/8mMQXoZ8oZ5Cf/zy793wL6MtZcOS3iF+/pQxe4C0XD6s6BIFWhm276jJWp144fdpf6UDYwfoz6uKxvljgBjKMH7MNncnlytGaIJX9QSQ9rBFRxXYws/0cX+QTY61rozAkCP0dX5nUtXkXoM+THvW+9YnGeLxOYF5CoE0uwTE6wRPLv8muWFlzUQBWyPBFvU8jAPpalixZ+VKWJk4f2idu0MF4KAg2OowWY/X1I2/ufptAc6ov473rUqTgpyLvF0"
+  },
+  "com.android.hardware": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "83f11cb69fbc018c530b20b8ab3c56608d19a7c91ccebf00cc0a33b939855962",
+   "public": "MIIEmzCCAwOgAwIBAgIULb9D8Y0jihRV/ovZ36+5E3bpfy8wDQYJKoZIhvcNAQELBQAwXTEQMA4GA1UECgwHQXdhaSBPUzFJMEcGA1UEAwxAYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtaGFyZHdhcmUtYmlvbWV0cmljcy0tMDRlM2MwMjAxMmU5MjNkODAeFw0yNjExMjgwMjM0MThaFw0zNjExMjUwMjM0MThaMF0xEDAOBgNVBAoMB0F3YWkgT1MxSTBHBgNVBAMMQGFwZXgtY29udGFpbmVyLWNvbS1hbmRyb2lkLWhhcmR3YXJlLWJpb21ldHJpY3MtLTA0ZTNjMDIwMTJlOTIzZDgwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQCahiiChb668Ki+WnlD/7trDO4tml/Q1ayak31Dsn1WvNwVMkcVCdCj5rnC4FGWQP2DaW0Zio5IHyADtKh81vD7Ae74u6hjuYxIHG0yE+/OoQvH/IPnr3qyM5b9AU/ZXQpWgCpmXPqGbWDn4eN/347L1iG64Ze0U1kbPRVf9a1vKlbt9mW6K8c6eylSn7FTGTCVuZeJ6OvFDt5gmSygmwOccwhbZ2H0W7BEt39HwAyRDKPoW8ClpVGwbYtdeEI3UtEirhiWY7pGiSecVaV5LD2QaNc+FxWktIvrGYQKFv8HGx3mT1Cl4ymsbDdzca3CAGFcvYduKpiOKAYBeuWhsZjuvYckYYvalAaCCICOF1SXGkoxJbw/bw8vOjPx6769kB4NqtXJMNfKSOgJog9gU4869iJUnTjoDE5ZnGT/wR4vi6crSz7KWge91ncVdx62cXBpwIg6uyAninKKpDZ7yprbK9SaT0sbKJbXPY6uDEo+9qgXMUKYA3RExnPB2KgNVdsCAwEAAaNTMFEwHQYDVR0OBBYEFK0LkXsNK+28coyreMbIYacfJ0a7MB8GA1UdIwQYMBaAFK0LkXsNK+28coyreMbIYacfJ0a7MA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAC+4m71C3Nea3pV6UDt8fr16lTQpY6WwdQ20ACHpTDsH3fR3HmBAHMTjtrqUviBZD1CtlIxZ0PaeYKF/EpRvVf3ARoMQEQWtcdJ71e7XrUOWdS56GDjbq93R0EwJmEryHDtv2Ri0letnR3jbUqyVsxVL1B/Jw9qPHmo+TVADqsU9teQ/NH6s3vj3sqXGO7C/8nHbn/A+TvZ8dBqaW2jXI67aTuQjsOHldernPeKI0MxrFTYGyxH1WE7RYFTE6F96IUKQpH3OmNii78t3nPZHSbvnNCbCGXaiYIgrZUdPLgX7WJVQ0TYONcMkp14qjFi90n2TQFk7ryEpDzaqKe96zl6L7/pwsqfKXzwkFYhzr5AosVELvp35GHMz9r8EUSQN2qIl0xiIzCHqEdV1vxVSSeXMMx36vpP3HcL87jx9pydokgX0I7vzvyIoWIkrEwBtGHZttwti0v7YDttLAAI2NxsmHBaCW/Q3n+NXCkhIiLkYe12IGFNVSyzdK/8rPPV5sw=="
+  },
+  "com.android.hardware.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "282c3b5217b95e91eaa326a2cacefa6d36a340984c9f25f22053cecb24205bd3",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAi2H6i0jOzoiE7tSmHPvhuFy+ERHjefvbsFQhbfOhYBsq7Q3NAE/MkxerIsSkKj11JqXMbC3G5OMUV54/F7xUc00orinTS8C9hghuwTSt85J3YEHAAj9099ZMXy+pzr/HMagqUTCTteQfDA/ifvPK9CTCp7CwWfa27v9wSbmlszM9Uu7bSb6W46v2fCSd9jr+oI6nXq8ZAzvQw2GNdzcgO8Nzy+eySHVsO7LqzVmWsKOHpQvrz+L1j0+DNV9n8cZR96BYiXcLbk4o44GDJUkisQ239cRS5u9hQJ/nspTGp1mFiBYSbBKjaub6iO2/neT+OqOe4yd74kLH9hoxI5rcKu+3s4hL/CYocy9nL3RB7/y/V0u6fRAfja9wMKLPfc6BxMII4XIlmZ9FJVea3+iDtZZtRwle2J6Aeby8t5ZxjWtdK5L/cRmZ/lNmh3XQ6r6B5pP3zYALpUyZPzEsT01MtlTekEjMDVXApq2zrrSYB9uBVeK72TotIeoCbwDq8c69xY+ZxccHleGWDYqKW6yAenB9A6NYCETCXmyc63oJeBN8f1Ggs3RaS+aIwZw+ew3eZ/FSsI80vaEqWvUelNxfrZD+0Yhj6LbLg63uwCmlC9WsWxmUxVsb7TWrdE16WfnieZaH3frbmZ8Gyht0RD/r6XF/Hn9SzFzFJy9MzV0BcisCAwEAAQ=="
+  },
+  "com.android.health.connect.backuprestore": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "bdfdb8c372c83e9436d59f3cba2664c602fa81880090c67311cab70c1518396b",
+   "public": "MIIEVzCCAr+gAwIBAgIUeviErVDMU6UuiwBk5avEMjJGAIgwDQYJKoZIhvcNAQELBQAwOzEQMA4GA1UECgwHQXdhaSBPUzEnMCUGA1UEAwweYXBrLWhlYWx0aGNvbm5lY3RiYWNrdXByZXN0b3JlMB4XDTI2MTEyODAyNDcxN1oXDTM2MTEyNTAyNDcxN1owOzEQMA4GA1UECgwHQXdhaSBPUzEnMCUGA1UEAwweYXBrLWhlYWx0aGNvbm5lY3RiYWNrdXByZXN0b3JlMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA5+ldqLUqMajQiybuU7EGkkowdUyZWNbYRKz1H2Z6lMwDSh7qXTMsG2wVpVxJsftRe+BEbblMk5hcroQDehdvKjX1bTUwNfholxTzf2WTv/XxFfYRRkMPlqoUh7U/hlEE2x9L6Z1p2GkDh71F87YCIunBV3meOK8Hk1AQXrDIOi6rBZiAda2mNdY+j/6lnxEDfz8ojG2QqrjUbpXyrzWHFZ1BbgC5BrVczLTvcMQP+93tgw07A2qmKBJ5T0A4z8YKM5w2glU8lQ0RXQ0T1BvC03dnaXbPQkhJBekh0Ec5QRImfXcC/WGl13Hy/Z+qaFf+t1XBKCJcXsp63/Vnz8JRRkOEiBeBF+SufkTPSoMBmyeg8Bi6xhDDbrvnV1bEwwCYci6jSOKvSsISaYwitetDnEewDVCjREHzvD7fXBsFX5mDsHM1/5JwVGVtnk+XOhnR3j4YjFRQST21CPwVkWG3F09D6IZxibTGElFOYKaZFinKND04ymY6QqPaDCBzaAVBAgMBAAGjUzBRMB0GA1UdDgQWBBQQEtF4/3rdidbltY5mA9dbHlSGRzAfBgNVHSMEGDAWgBQQEtF4/3rdidbltY5mA9dbHlSGRzAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQAZmza7P7HhrOWKGN/rvx6dzPhUUyTR8LDMfyD0/3S9Ayb3ERFIO6nVraEcYpLLwHiEBj5SbEJimH5Utx5pLjmIaldmzgPmmCrCucdINxN/c8GJEiBpFaQnfXiD2ntV5MaJdcGHGNXTTtRj/W+2TIi6R4pQGhtNLvTbC3TP6js88p3oD8Vkr5pjbKTgqQJSfIMsiwHsA6soTd+CouKZ5V0jLX1H/jc0yfiwxBK8UcLFGAz7p6+1vVKFBSrteCtaK/W5/ShxKZdYO5EfbzA2GnLzREWF41S88zgBu0a4G6SkpfWz8jsygJ5dr9jsJWteC0WNXMQvpn5NtOPCUio9xnUTBw3qz+KCcxxlkbYvQPPo6yygKCCUhyFtTnIN0ZGCEBLSQHV9HxbDahlh3faGTx0JURRFdNdQGhYikYMDjKNBXNzN9j2tgd/KxFpsEB+05rAOFTEpGQ/ndnW90LPjHytMcEuY5SymTP4q7c56yElKV4msb661pbYz0WpLR8iZZEU="
+  },
+  "com.android.healthconnect.controller": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "523c372c975a9e3de0bac11151a0aa3dd8526debf6211b3e3b86ae20c95ec22b",
+   "public": "MIIEUTCCArmgAwIBAgIUeqGIaoaBLHNzQvSU9Zj7qbjSkVIwDQYJKoZIhvcNAQELBQAwODEQMA4GA1UECgwHQXdhaSBPUzEkMCIGA1UEAwwbYXBrLWhlYWx0aGNvbm5lY3Rjb250cm9sbGVyMB4XDTI2MTEyODAyNDc0MloXDTM2MTEyNTAyNDc0MlowODEQMA4GA1UECgwHQXdhaSBPUzEkMCIGA1UEAwwbYXBrLWhlYWx0aGNvbm5lY3Rjb250cm9sbGVyMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAxsL1NqFOkYLRPFJH10rLAHr454OH7VLtY46kOKG07+QZjeliYPT6TCd4bgJMoPRgpGUWfEbHylfVbqDx+wW0MF2XXEj3C+cdCqp14oVhapsth8x77jDC0pfxl0nNPnR/0dq7G3o0dJp+lRpNn18ipWosJkuMBr6mE+aaS6wG6LiX1rKH9LCpanPmW5cWdA5kEkfSasQ66/LmqxUTMHMz3Z8sA+Pnmx1gxr0w9ph1WP7/7vbbK2aodM7POd+C452BUK4qPHcBCjb9pXvb+38Wuq2WtbV5m9zU6Zc8MoBFrYD5XrelDaSOqpb3Vua/oL0sWc2atZtZLkjvWd7MOf/75BeywardijqZgeCuA7QvzPnhGcGtfi0EMZG4vvZj+ZM5cQEW0pPC4GCAK0WAvijIcPLfl27Hmi/kWkARVdpGUXJsEprPhVJ/DZcvNfy9cU9ccR+WJ3vgPjJEhzOMJ2gigq20Zbnr8rfV5HjJ4d5GudsLydFr+ibd8YVGzY2pyeCDAgMBAAGjUzBRMB0GA1UdDgQWBBQTBHPTQ8qcz8VOjBK2PvdNGZKP8zAfBgNVHSMEGDAWgBQTBHPTQ8qcz8VOjBK2PvdNGZKP8zAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQAEU7n4VgrYnkNL4AzgdMrghqmOg20Og+gva8cl3XPuTVP2elecrJxufqcdZhkB6Crc8YFij/QZ/CKC8jGlLQJFkzR5JdjHINvOyA6rEs1g/ZhOsIHHsB1gVl2n/AuFlXto6X1KM0V1pIXhdbM7gL9H2jbsY+syFGWw/I98MEJXlzhLHSdv3LjvBcI+ln2TKpUdPR03a3gElacu8524nIqjXM/1PkCCHolKdRDbEZpQjuxjm7bGCUYRew3x6loXhdGvAkjoIERo7GI2sLOY9CvpXl4xrgis7qyA0wpo4dX+lBWwRafypMXcx5h68XiblSjk3Zy29i/z12cJHLyYXE7MCj6Sc2/qFgOMGH2PUkH76jfy0difNaTUNGsDbTvcM3qPc1ecnBTmDQ9WbKNg2H/gdHubKWLbk5JZhehFIQdgIRpCquvg1rR+nReXXWHXWLuLiALisgOwAa6NPfktPTT1vsgykRghLahdZqud9NrW2MsY4UH8vYiceP37yly8YOk="
+  },
+  "com.android.healthfitness": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "ca64d1ac9fa25f0a358760f6d290726a89e1b3424bc4ffc20a5ac44bdefd05a9",
+   "public": "MIIEazCCAtOgAwIBAgIUWF/njVOqGLJjWJUtuzmx1maFryAwDQYJKoZIhvcNAQELBQAwRTEQMA4GA1UECgwHQXdhaSBPUzExMC8GA1UEAwwoYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtaGVhbHRoZml0bmVzczAeFw0yNjExMjgwMjM1MDlaFw0zNjExMjUwMjM1MDlaMEUxEDAOBgNVBAoMB0F3YWkgT1MxMTAvBgNVBAMMKGFwZXgtY29udGFpbmVyLWNvbS1hbmRyb2lkLWhlYWx0aGZpdG5lc3MwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDQR2GcmsboV5L6X8VGkGYR/7v77qlzv82GggsBXpbdQKxWSKhLdM8LvtiAFwcJ3AZ/FbsVFaQtDC02rVZtFwvhLgb0otuDz8JxJgQVV81ACkw1lbHgj4hVMkh9uAyBEqIxN9NDTM/FTHtUdX+nEk+MRSMc00lFzVfPADrkhew7V5xrPhnXLHvUVYF5xYcanvGan1fG03mXk6RzUsL/jSTqAFjmmAODNcAqmG59LQD+KDrd1KOURk72dyVguyrwk0Qn4gvuEJbLdCzOhbj8fnsk0XYG/L4He6rH+r8AB/hsdYJwKFk59cDG/vHDc1hmXRiTlMYh6n6oXCVjtCyqsxLqdapY/JRddnbMT8bsN9FBb2yfsdpQtvmFOCVwDeYeH9lo5S+00nzuBO9td3w6KbvU4/133WVZVc64xikjOl+CihFeWILYavsj7RRZINic77v3qXZe4qjlMvbVsV9fRdXZlO5xg7OqhrmzZYJIXTTUgJbPXobgzw5vD3HLd4i5nZMCAwEAAaNTMFEwHQYDVR0OBBYEFI+WR/4k1sGvI7aYOl/lvzVcI5+5MB8GA1UdIwQYMBaAFI+WR/4k1sGvI7aYOl/lvzVcI5+5MA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAKZKRMDx1iyZkw6OwGTiQhH0y6/BcbD1mSXfR26nU6K0oIMRmBCd+E8QX3ECspoxXAkZUMqyOjQQ3SFzV3k+PX8dCxOCCKxrDNRDKmr8EzgXumii46f8xmE8DasxwMoxw28fImCap/Y10JwHeMT704q8u3Je9TgxSdIfTRQNuL3vAp6tf30nTLv1R+qxjd2yO7HweUnBHhpLDTW1UE7ESqp0rUvgZnHmOTA5Hx+Zfe08K38Ter/kOzlYjWPMAenJvCN9VbnI9ZKtETQezRFuVh9FkUk4UArQEz5W2y9QIsYDAtleff3bOASdXzbDb1kBO/dDY1fiwVXliPMCbiPM8cs+f9e+r8BAZbAnH3xMrRGGKHIkGe/naVrgUkeofVerjgULM4LsHCQaQ9XhpUANu4zX8iwhBuV47L3yazWfQAXi+/iqu1NTnrJ4XFqijKTCjmmze1W2ozXJHbdluGIedLkIa6s6KSnqwd4AApo0eu9JcYFZXH7L/DEM5vTXBgLlIQ=="
+  },
+  "com.android.healthfitness.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "63114a5060f542adc3607960a02fa6b3248d506d01843f6d440f8e5b20a8ec41",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAmgs1Kz39/0pNvI3y1VNg3TDc1krzgqNovLl2cqLxmYGLWYomrLT+5l53Xq43+7eAEP86AYjyT7CJ/HxPa9rILPxSpc8LVGd3FWJ+9lDXc3WjfjqIbF0Iu4EPWgy/Q1k3O/+G8wgrD4cwDb7oBjWEDLmw5omAkrv3QGjxTddldWsQxNNPr4y/7kDFXnAgbsFDmpIEAdeg3rgY+Qy4GdbgW995JxgSOzdcUg9k2OCcahq9whzOgtfexYm/6N7lwx9oeHOmE1gvk38plCDVs5b7iRcKKj1OdQqQBZiMU6YeRWM2oL1V/zNMjFvOIKjgpwcqhrcf/mXO4jHjbYAqxTKm1ml/vAUg1uj/q6VTYwYFfRR/lpPKcZvmGiyEbgTrAmdqx63fUlSKp+ECay95XV1QrHqDV86cmNUyaudUd57SBoqQwc4m5Z2cFfHprdM8FkUMj1ezH3zKQ9BqtuGRIEsyHbGPy7VBG2nViH7ZgKlDb+ZyHh7Zw5tv8FcXFwJg9KpUEZcqvY3f0PU8r78J6ejS+FaY0vrBP5WFcMSo2bQYgiY1WBTtj8ndB5LEmd6uZfVmFgGOrroN2VAp7cISED3FBpve3LiO8p2At+rUAfqBCDO1oyO5kJURF05JRdEzAyummtqtJnyiHdMSnDTEMV1br1SbRT1ValLr0hzr3t6FAoECAwEAAQ=="
+  },
+  "com.android.hotspot2.osulogin": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "c099407db015bcfbcdf4c82c6df66f08434170f52a617652ac2bdbdbba4c9b9c",
+   "public": "MIIEMzCCApugAwIBAgIUT0ZcmbIMAAX3PHmQxFvc30QSUCMwDQYJKoZIhvcNAQELBQAwKTEQMA4GA1UECgwHQXdhaSBPUzEVMBMGA1UEAwwMYXBrLW9zdWxvZ2luMB4XDTI2MTEyODAyNDgwOFoXDTM2MTEyNTAyNDgwOFowKTEQMA4GA1UECgwHQXdhaSBPUzEVMBMGA1UEAwwMYXBrLW9zdWxvZ2luMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAr37LySMXSZpgZEbuMkIZB4W4fLy2dyKc0xVZ76CpFHy0QjZfMMkz3Y/TEdfiGgoEwQmRDMJb7Lxd9zWMLHnVYlfLwgAs45fTyjTkU/X3MJRsvDdeKIn6bFO06Vyu9s5qFljoowqzkbPMIpB21ERFW3fkl8Cl7p0de8jDKNFGhvNgay0+va5nBKqErYDqaRHa0ELm6HfvYINXgNze3v0xrgC+319X7fqB5mmXXmMNTeZO9mZiQTvk9mbSBO5iJKAubCsEVtnQMmND87UDgYwaCVX1VIFq6XmF3M9r+b1sBo96pwk7GpcBBr9UVPJOb3N7J1zhy8kxlfpEjTIHbmLvT7mVLxO7zE7sVm2dPDkiKlBmwQlpHSYxpiHND26oMRl1SN2wvUQRt017AMDnyzM2lhEVDMxA/1MmYeaaCVmMw9GmvjB/zkZd0/B4fknE5CbVWuYjR+rI249auEyV/hP+YeaGPme1BNav189BsV+mOEZwnYKL/baqUUvucJUUADgTAgMBAAGjUzBRMB0GA1UdDgQWBBSbcbFuDb6yhvr+tK+3p561NqzCbzAfBgNVHSMEGDAWgBSbcbFuDb6yhvr+tK+3p561NqzCbzAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQBl+u+0iZAdjYQXGcjtK+9V24czalbhBvipXPiwXexCO23cg5ABJMrIZkQvn+7yhh5o09zImfodDwVKA7Va+MJT27cEIofGM3w5HieeBzt9yYs7dC8CgoZPJbeuHVWEEVVFCEHzd6C88zov6tQshaRjSPHs6GirZQVdRutmqoH6tGHuR9WOScDqcaMXl5EriMmpN8wK5F8O7Q3LD4WatAzJfNjDovedg85+0B2kro+bXOFjHYekk3lWakw/JvAgbqCUiKnnzLiDK/jZ2oOB6Lq1Athv2DFWSkFqBK6ZjImP1r+ZMZjwcRZBGE1ymFRpgLN/RIwE6dk4Bc4ayxOUgvAZmP+V9xOLmXrH6/U1FCoDq6SDAlW+q2L0E7FgO9zKW9C/AHwpiVw/MXI6lmNknhGQorUr9gED2jG+0oG7V/FAvCoRTS/KwE0eeb0+QWfHNC8LKa0A5Qj/LrzJHN77tbqAsDx7sOdOTjsrRRWvyemXbBqLb6+mLN1hRUqtJjZbfoE="
+  },
+  "com.android.i18n": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "e23ac5ee610e311d70cb3f085120bd265e68f124829c3507f67e75956ac3318d",
+   "public": "MIIEWTCCAsGgAwIBAgIUDHI8H7b/OfqoidX6GUHftvfaK+swDQYJKoZIhvcNAQELBQAwPDEQMA4GA1UECgwHQXdhaSBPUzEoMCYGA1UEAwwfYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtaTE4bjAeFw0yNjExMjgwMjM1MzdaFw0zNjExMjUwMjM1MzdaMDwxEDAOBgNVBAoMB0F3YWkgT1MxKDAmBgNVBAMMH2FwZXgtY29udGFpbmVyLWNvbS1hbmRyb2lkLWkxOG4wggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDOW0S48NrPpm55Db4lbulJriHCl0gdOi+EJ4ErcrR8LAS/2+0Khac2uKBxX9cZz6JlFAtow2Box31YHfR3jOjcKG6WlvhHwHNOQwG7AviZ2SIHb+1gB3dLhLG6GzFPikUpNZViQhi8gRhpIY2f+kEhhfbCQTf4fU3hLcLWdYy4mJWrzjo/gmEUeeLgGgcPcI/b6HNXrl4IKumFZh+jGxTFgolUAfeNqMXVN0cbdtxzlirQ1Cd6rnoRDfs67gel86WUGTZ1GyS+cU5d8mzDNXTnLcj9/VZ6ZIc/k5yVFDfPtVfuxm0G+dEy5+pYoVWjMvPTrBsiw1wlSrfU2lurzDTuD3DI6O9b6Ka7KQyigLS82ePa3NdM/8jgHWj+u4XSPxTvPrF/t9Mf3LKZ/Ab/cotX1AtGx58qJeX8H+z16LLK+N61eCseDUtxrvsyl/ZIGAwkKDNKwIUVjWbGFKd1t3wIivtBTTa9ujhm9hjH3WL/uaGWfMsXvtNGuTGgPRPqXx8CAwEAAaNTMFEwHQYDVR0OBBYEFMSRHSAJv599U+VTgYKE8x3ow+MNMB8GA1UdIwQYMBaAFMSRHSAJv599U+VTgYKE8x3ow+MNMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBADteap6naaW3vKbUsrIs5CwlsRc/9yCY6OGZHqnZSeaQKp1N7f7SuI4q/abgRfdAgdOmVHq5EUOa/enTKEc9U9xRYkAGu0z5v27gdfg6DWPLcbgxztF870R0O9o/nqNSvG82fZsgNuIFrvqImsgAqoooldwegWZjewWkkRExaRygky+nngXFbifAKgQHUZCnIxmV+HcqtoLWg1qaGaHZtauiYALz/OabVEukQVHBygbbx0PlD4UdEm7lZcc4DBAQWWXl0Mv1emy+m/g17SEV7VVjgL085NeN9MnHo6bNozr0dnsPWOghsH46HiLh7ouQDLfCRsKGvSnNz7jSWDmQJAhlAUpwE+5XNFtv4O5aoWowsJTpVaQvSDukuZNUTeKcwmyQm2/tx6D6DRNkGzTmUt/D1WKb5/tMy7B12QnPkPl9ZQwmhvYvHZMs4PH9KfTNaJ63MmQJ4W6+fqWGMPF4vZopmkzb4aMA7T5LP08tkM7R+f4hLvyvCHemU6F7MllW9Q=="
+  },
+  "com.android.i18n.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "28e6b04250999646f0e00b0119bd569af51c0a9dcc9d2ce8dd15571956f02720",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAszfuD03GSpAGbzta8CxuqFgmUBiM1R8N+r7q8k8NvY71M50wNjZTFybnJoM32fxNw4BP8Kkoe/ofKh6PXxISjme3QVzgq61gLe6JAwUqkUjTASCEzd50yxPiFl4WHLCYWRutwBCNiaQz/PPQ0c+ou4iVp+hqNwrN83aW6O3FYhTy4fAVPWaIbWDTk3XrDppJUbY+DtQvGsF5/CcC+4vBWGLaxEvI4f1XDl5yN65aJGunc+RtY/uwF/bcATRTP8CCPpax3KAZHQvyUIeFi+ntQ4ECqzHd+nLTVvPmPbhQ2+pAhLJBUd0onaKObmCya448veOl/aOj7CQJHNYwok8UwtigRUAoTWcTlaTEBZs2zM2n0ICan5xj9TcsMxlqRkIo9zVom36ryTD+H4asrbYzm44o1mtV14fDkrHga3kuLLV2SnR/qj9YBttcqm0EwkMBJ2/uoBD2lTBZtYrLQ4t29XJuDY9S1ehHvgWu7M70cR5bu6mHL77RIfUk8xsTpK550N65OjsFYf24V8YsmQcmiVsrj+Fq6V1R+MUC89zQ/K5hprYohw74upiJwcXHhxc7IK9Ks6QJpxATV1fX7MyD+EJwcAAguJ6u9qRU5iN5Ym1ogwCs04DgXIxWWVnyhDVAW8MOSmRY0O6c3mEceUtWxHmdlR9xoLuimIFaFoKE44sCAwEAAQ=="
+  },
+  "com.android.ipsec": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "5ae3fb2bf0cc7fd11a42e016720c7135d7ac777315ce51d217df0a35eadd992b",
+   "public": "MIIEWzCCAsOgAwIBAgIUHHT2yFBtaH/LybnSTPBFaAi/M88wDQYJKoZIhvcNAQELBQAwPTEQMA4GA1UECgwHQXdhaSBPUzEpMCcGA1UEAwwgYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtaXBzZWMwHhcNMjYxMTI4MDIzNjAzWhcNMzYxMTI1MDIzNjAzWjA9MRAwDgYDVQQKDAdBd2FpIE9TMSkwJwYDVQQDDCBhcGV4LWNvbnRhaW5lci1jb20tYW5kcm9pZC1pcHNlYzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAL1ta7bVOopxlqOaCvXnPR0LQoQI3evyu0IN4GL1K88VF6ktBQ8vgoTheBCBHV6mvOk1pVH6HDhXf4JVliBjtn8i2MyUElo9KhGgzL1mTvcuOuwGqHwJ4t4uEbNOJ05PDzzrqCurAJIiyxruNrFj3Aq/cCfTJlXbAvuJh3F6VXHc4kO/Ld+z8GBqLzMX9+szs2/qNDgUNPYPLXouQ8xssZvh0Bdy4t0E6fDoL4+zqqLevXB78q5oU01WzpY1N7Epr79XcM6NHCsC7yXXe+96J87MLoHfDznmzFqrL6hcUq+57oEZQ7BYifw0V4ow0XGyGGByge1mQSMWwfyBMvtnPzUZ6dIdJOEmRn1yqELArdzz2V0io6mcYLvOmQdr9gNhBtGzH8RKecdlf2vF8wjjkEmDgSGvsUXgwQJnNyxwsk/ZY808sx4VVUOGvTr+U81n7h4TF28jSJetMqr9X/BjxdbcKD0S9XH7MewU8qwKPXEuh7NcK77T2D5ukrk0SEOrKQIDAQABo1MwUTAdBgNVHQ4EFgQUExe6lD/zDRvvfT9PZfG43mquzwowHwYDVR0jBBgwFoAUExe6lD/zDRvvfT9PZfG43mquzwowDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAIcMrzLQmAxNoheUqgp6njN4T1+WmfUMNiSJCw1tg6TAVp5xhPvzgxoGRXOMrywp/qyT4D3zkrT9OnG1E2mNWV0fuAK6Wdkc9GPDZgM2rcHOpS/LvRUiORDgC0j5msqpumAy1PWAFgoNLa9M8wZ4CFE+gtqGglfN/rdj2LYTTp1T36MAl+owaRFbwGj1Usp7V7mxQiYGv+6JTIkbP+j7ykjtzEZFag6Od4Ks6LElvAUarJRc30dld2v/gYVLQ/Yv1EaBOw5CFwKgGfWeFN/KF92ROyfaS3TLD/Dx7MYE+hXex31B4XFN8JjJ8IzVJrn91I5HDQfZU3IvQw7vnsynykHgL50vxYy+sdv+3htgXUGEifk4hPjm1pEDoNkeqtqNiguAgO5Zprc+MJS7jkSLUR987olSGOVIceXWIK0gFkRKHiNwHsXYrf2GqwE46BXHyHeIzhGzog2Mhn7bVpnLQo9UcrmIXeVTLZ6j7kxxSJ6vGFlxbv8IgcRk4NAol63YM"
+  },
+  "com.android.ipsec.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "ed0224dafbf79553d87d97a89ee591cf6a02a0f449a7bf8278f87f4ede415614",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAxzlUGVBw2xl7D0CkmUR+X+jVMP0I5ChE8YQhg8exp4Ygu5JmpFCKD1h2y+LgmJl4Fcb0j4ghNDBtH9e6JFeIHkbVVF3eRzL25b6LuHNzguZEjirU8DiNZQis50EFZAXZn3HSaETmlKQiUnlaNCrclA1f9AfLVtCECZAtAWk9ifJrwgFIsLyOTezi816uATFPaBJR+sikCVQnQAaiabLXKfiHIm4+eHNsFaG29M84Vyz/snX0JDe8ydQOJIg8kv3k1sltJiR3Ee+8NdsyIvdWZjDukZNq2saIcL+RYcCPKM4EON2F036pY+b+BkIvh5MKokVbW645CbTCwO3Sy+ssIH6urfegVunIcQRnbUy7BidMj1Mg0+RH6nviRmLU4JFRclQmRb5iLtpp8Zpe11TBzn+jyiqGDJxJtav+nmxqtt0155dTZdR5us2sEYlMcb/el3fhN2ebuZtwa6UoI98IcPJtUKFB9O7lK5iyAf0Gkf17ZDD+cmPI5HxLHdevNg3zAffbs/imphR4Y4AKjhxZiJc9+VzoH8QkDYSulmsiHZsr6epvu8hxYCyDo/CyGvgioIuc9k6vGv0MrTV7YlLzslqjflm1g8Zg1+YddOi+tmL3S69/J9cE6Rjw83gID6xG23SNO1rvtjECvvX4swbP7olPT0JIFste+vnfbXnoj9sCAwEAAQ=="
+  },
+  "com.android.media": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "86fc13085a3cb958f938fc773f31306423ae3454b007f7278f2d9ffbd577c5f2",
+   "public": "MIIEWzCCAsOgAwIBAgIUNXUBMVzISNFR9A0uV9jisK15rvAwDQYJKoZIhvcNAQELBQAwPTEQMA4GA1UECgwHQXdhaSBPUzEpMCcGA1UEAwwgYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtbWVkaWEwHhcNMjYxMTI4MDIzNjMwWhcNMzYxMTI1MDIzNjMwWjA9MRAwDgYDVQQKDAdBd2FpIE9TMSkwJwYDVQQDDCBhcGV4LWNvbnRhaW5lci1jb20tYW5kcm9pZC1tZWRpYTCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAK1Lph1IF8mCaEABfN/hjka0fhDcQB2zc53wz5D2qjs8R5p/uIK0gYHtIVKX+kuQarvDw3f8Co38PW1wYWWkzcldtwn2ddqcuKuFXRgQIz3zEwkHbXiE+TS3/iNL0rO1GGBNva7e7cHwF0rlhGWh7/2XYK2wqdToa5A4L4WXUzNuBTK/a1TOc2UDmrHduVWDeOm/Fu+imTMPWMjnPLVivTM5m6+ciMYyzQOA6Cz0//p/g6fL/IKNmgNwY8RVRmB3hXg/YJyK7oIT2fplptn9uoRnX8C0qyKmM0yqc3nLQLfOdMHJSzNmAeqA5DB9taAyF2ya0ngLtR22M4D37xVAfWC0OQVxn4KmuBKXXpgoP5uV+l44xzdh2hSQsfPd/EtI2Tz+bcX4bSj2jwt8ZYGc2tUwSx+SZ4di2d5nLA430aVDtiAB/3MWW2tPtUTjk32n+UV3J4Eat6xR0RovJ4Zqh7buJ28cpDn9GsLyy8Cz0tqGbEc3RlWK/0b9mX9MFfUc7wIDAQABo1MwUTAdBgNVHQ4EFgQUbVecyPc2vi8q+E9MP3Xll+fqVfYwHwYDVR0jBBgwFoAUbVecyPc2vi8q+E9MP3Xll+fqVfYwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAjKfMyvksr0cecHuu5MyWiDs579M79ntjdkg78xL1c1bvnI9iyOdZEd3RzRVfPlFpucD7PL9g0WAHQ34SCmmfGig8Bh00rIpd1d/nsJDCy1ftRj52U6dg5fxVWaJdAD/V6QqkcnendKsxiDfvj+x44FYY70Uu5ava4ub3vEGFkgTN7HS709w5XXSH9CEPIRjX2Fo2uJfV9jTNTtU+7z65QTBqCdm2jgw4mgRZb+SuzLJ9kQU+qDPrSHk+AtYad0E4uc53920eweKFNvP4l3laF8OAWkO2QrhOH4iYpKL9gCb21FMkzoBpS+wpD6UDQchfynVZomJ64s0XHLiLI3a8pp0KMftm18ubqtA9spVtwf8HF20xMcD7UvmJQTvtWuQ8ATZDk8lFyG+ixCjPt2Xw8hPYpN/Q9juRCbS9nQ33ON5gZdRNiKEg1lxbAyqAwcjU9vBH/e5xFWsAln/sm7BXjnqiL9gzazRio3mJ95Ca/6K5rFDOR/usujt9DBtW/O3l"
+  },
+  "com.android.media.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "88c09f36405d967ceb6d22086786322032bd8190a9e004de8466c39c374446b1",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAnZGZvig+3sKzCfN1uXhIpFsZTjPb/bkhXEYq/1rJ48XO0tQ8pLTZZ2Y/T8RHALpvukMsTtyLGK6+EnstMwz9GWE/i4gyujozXew8ZVm2bC/V3Im/itWl8NEWJuqaHeJf51c1urDQP8qeOu3ehBUldid6zh/owrd1YkyfQayOCykvUVjqF3QYRTOfrD+A8VSf0oyDWQ3GTG+2oXY0T6m7gVpyK6gN1JgzFFKpee6S4fmmG36wqXyLtbW1oslNdiGsEii4k/xj+ttnPvBkS+oDgLR7eFPnB2Ge1RoAK7l0bDUnpAwWEMU61mjCLlSFO+v0HWCQ9L4AtiNJNOuu4iNkS1DpLwK6V8sWo6abM/rP+s5dY1MJy6qWBIetteMfvd2tzZPjiPAL4moimk6LO8QICbL5dJWTn4RARZMaRFpVg9VI+hsRq6qttzJnMit16oizSY/V26rj9s/RS5veGSt6eKa4Rr6IFqEW4T6+euEW4u4KoL6IKhhz+Rg70w/IyEuyfScxNKDe6Q1C3wg3+4pk8nOc92GePOYupS0mSLQ4sDMDWRccxDC9UiXCBWzihTwF92yw63XSVbKLbogBvYorC1QZddB9zXVa4pug8v3yFydEklWG1iEhEjsEFzvlNJPTDN4LsbuBSNuOcevy64EnywAcRJtOP3brM8cbFuyAw8kCAwEAAQ=="
+  },
+  "com.android.media.swcodec": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "8638bb27228a46eb43fe4ec23357a2dd3b2245f700f9732dc26ff6748a0fcd47",
+   "public": "MIIEazCCAtOgAwIBAgIUaLk86kYc7KnUBYsjzu8c1M+qmaIwDQYJKoZIhvcNAQELBQAwRTEQMA4GA1UECgwHQXdhaSBPUzExMC8GA1UEAwwoYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtbWVkaWEtc3djb2RlYzAeFw0yNjExMjgwMjM2NTVaFw0zNjExMjUwMjM2NTVaMEUxEDAOBgNVBAoMB0F3YWkgT1MxMTAvBgNVBAMMKGFwZXgtY29udGFpbmVyLWNvbS1hbmRyb2lkLW1lZGlhLXN3Y29kZWMwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDPP1+BOVvF9QrhEct5qu9M9bqVKYAYLPaGSMk4AwMIZWchMRnApNwunw3BX6fSPGJ70YGJ0jfsssA9k/UsLUc/yBTNhWsNlZcz3aV9pm6SkFY8qyP5OkQ5sW/CsvWoayyoyU2JO7wZ+MhfJKi+BeEzgMc+IutJihmYbbvKlDL23DFelfiVenABA5QaJaJcQy51Gsal4P8P3+hJ/qVAL3ncyvyFtCSd3lIeWXU7WHdNTeGJvl/eWADqDyyUQM5gcTEnWuW63LcZnU7ld0GuUewXHrXLQ1nLzh2orxIFkG7huRL/f0stahKs05u/+8XKFuHByEhRuzUG5j2M2V11SpbTy2JaCvkUQqsUmdSnp/IYulX9eKEGSXOvCuGIlbm9AtbqGO8wEpDVYeTWpU7mo20I+qYMq0V3q5LDHGHvgJHCbSvv70kGp2977Jit4BOanGik5BzqCc/qIHil6tYbC3qQjis22eem5yw3oq/G79/iivkxNezt+UFa3V6sF15SVIkCAwEAAaNTMFEwHQYDVR0OBBYEFKhyAlgybbkd3U/C6OIgxuwAxdnGMB8GA1UdIwQYMBaAFKhyAlgybbkd3U/C6OIgxuwAxdnGMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAFjCviY/kXCQl9vwapgNH2j/HmVEnqp+ei+aCJu5dxG9/YqpPc9axTVDPH21qUIa8i0yebTUATArdkasDYrJg9bV0CIfRfNuOCnrmn3aDz1z17C4fB3Av42AD3FJ1v9rfcbaH79iLxVWKPnVFKJZIh0vQsXY5dIfXpQT/TPzyGDYDKGaeteB9BqgDSWZv+KKJEOgOpfdG2aVfbuip+qv0qLy0wkVRa+cL7o8RmSrbUA5P1N5ndN+vB+6SDfoHGXXx3Xf2azxfhdI7Z0mNZewp+3WyqFPzEhdoswL3Pl/dmzLR6ORNdO2WTPrxub0zmBXG4bj6W2n3DTXo5fiV37X62B/3ijMFfXa7U+4UqIgdhPs+dNN6QBAIQvXAUwu4E7u1yOuaufLJ7wch8x36VfxDQsKEDLZ2gTffAkMVDaW+y+Rm73xNYHqmIDYwpZ4JkaISUoBI6SIyE3qEFGt6uMAbNgzwFPjN5Pvjv3qDE1oXJxWksa2TMwBb8xDdX5YxeAY4g=="
+  },
+  "com.android.media.swcodec.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "5fca2877d9ffe990e0057e2e7e7b227c1b732925dfe7400085c96d22bf2f11e1",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAtNum9WLRvvRq3eq1r4l3oQuLLIQghOddePnz5BZgjlkdHcbEnx6F5RIy9XlogBkdwQVk8/xRTsZ4D1y+8hNN4DZZEMtxj8wZlHBp5iHMCAQ9BJXL5M8//BJcCUt0Qdu2Ij81gLussNKuo/hTQDyluTgSTtGH577x1zFZY/hIia5YqDrjt3Cn/tosLi6V94hTk4agjv5W2OVxNUVaod36auJJY+0fxS69mDcT7FLeJ8NGDbimv/cGL5Z2wj5TBOT1GbA4qKkY2uZmar3QAUW5SFpatHnIxDaScqsqlvKmP33t4rCUpurepcPUwENeqGOdcOjcyKXq5DAjDkiynbSIAF/euICFgt7KMeW18/xXamgbkxSnqi6+Y2ST+ce8wy4X3cfCgzNraN2kBfU40rZPyDU/KSb74/e1v3xwecY58QVNpK8wTGyp2dqgopPp2lsY+4n5GlJ83+2Wj6FWHcPkayX1We6NPlcHtU3JfyOHadk7QJQMTxB5w0hHvg3V25DFtpOAzCy0x+ZmsNeJCgx1wi1sJYHUqqfOzjaIU2x2iRzKJEGJ3GxqkGy3C/8kWaN/Gz/o9RfvRHtgjJQ79tbSLR7k3ooqFn/GPrM477ONTENFgF3QWDw2xIXbjhdiXGLpWjZVkfeBV5daAj03z8nwMi/yEkMOEztKxrkD9PPqYnUCAwEAAQ=="
+  },
+  "com.android.mediaprovider": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "6df18893133dbb8ede17faa9487517e165bb4c07906a0fcb7bd0b81ea42b9067",
+   "public": "MIIEazCCAtOgAwIBAgIURROalUndmXmXzv+6LXuQeMuMz34wDQYJKoZIhvcNAQELBQAwRTEQMA4GA1UECgwHQXdhaSBPUzExMC8GA1UEAwwoYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtbWVkaWFwcm92aWRlcjAeFw0yNjExMjgwMjM3MjFaFw0zNjExMjUwMjM3MjFaMEUxEDAOBgNVBAoMB0F3YWkgT1MxMTAvBgNVBAMMKGFwZXgtY29udGFpbmVyLWNvbS1hbmRyb2lkLW1lZGlhcHJvdmlkZXIwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDIAy+wuv0YobI/7tVnpkmEvo6+t82Fz2XspPl3EVMtR2h1bF/Mzdiw5v8kyhkYXjSGNBVsAukdHYrCDgxX1/+xechdshCt9gZ0losiF9VK6tdQpNXgf7LfETh3x++tkdaNOfeUgkykwD1fXhqi39GETScqE/sL/7DItUSy9cjI6x1kLU+xM5I6lADtZX2lLB8jnvdOE2xUVzjlju+5/lexASNYF5YLd+uNL/9WnJrDWgjawhBhWjEOv6Oi/yptOqM4Co2Ntgzdib0NSYJNOy6C/JpmqyKtyHKM5qocZzZsNzu7vb5djXSXH9OoWxdgr+lu0SEOaNFZ1ksQKr6eTI1de1ylg0HLlmzPQE2vNBWaNJYCb88brvNvaIVRmFxZ5YC7u7FagUec5sInenXyZR5RAzgRO/hZVu1hnjN3fJYSuqzEFCipBk/TF2OKMZwLgqXHBExd6mp3W/v8nvXxcoRZzs8iJJmFFlMBZd+OXvz5vuYQCHRM8lDmylO1QQx32esCAwEAAaNTMFEwHQYDVR0OBBYEFC0ikSnEmQgEPE9N4wubt9DQI2yXMB8GA1UdIwQYMBaAFC0ikSnEmQgEPE9N4wubt9DQI2yXMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBACaD2z636dJWiw9XpxbjrPSX0y9MWT24gAm4tDNETMuPtuZDcfXqKlUTrqGNZY8DttzFwFMokeZ78ZuKSfEjp1xHSDyXOjt+KNbFLv7AeYGBY1SrIbTQZw+eLo5zz7Yq9KlHF4vzrdCKWlENWJDsMj5e3r6zT5nRjUYJN7xSrshY5Q2nriLJxRW5eAKGzSkudLM9heDSLZjNXOzzlVkR7UbkKLdRV4vBRx4ZZ9YlrDeahVDZQBlk7Ho45CqWppJA8gHJdp1piVNZpY2pCI6DUOzUrh1ecC8ZGsR5/nZfQf9p13IT2cDtlpGG7055ZUTmrz0bxwH7nu+cSkWy29egIjISFlxfU5n7I9Iwp/ILHJKcHNeZggVqwQwjzueF9CZbQRJrdD2NOMCCMsHtBiFGgr1EdInL1BmUG/6qZroYQWfG5t/DWgXoVSaR5p1VeUL1S2iqOy1B+Vv0/5gzsRm0CRVhyBDPZOZuEf+ceUZixv4MykSZlMCVVV6uh9BpTBojtw=="
+  },
+  "com.android.mediaprovider.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "593522226b48d197901ed6c07171c31231507ee97b836a78283c590c41af1fe2",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAvPNOof8WrGPXrmJTQZ5wlgyqTDY+Gn8CggFCWJatkSlsh9RNbvdFpjb/QJ9e4IrYbBMjPa+7FNXSna7QrTLBcmzBVgqkq7tdorNfmK6Yxvxu/k2kHK8Vga24y7qUon5g340XuRkb+bWb8wxB8DtsKmLxbyjPbttPUYTyBVRiQj3hn9tUX6dP5RizIxp6WgG2FYJGuhm1p6Xpb2ghu2eULeqwuGqxCciitMWrOVtVvpL3JSE7U2XGGboDIjS15/nJmgqsuRnFvHgtolHiJ6IOj34/EheJyPH2fV9ZnfizscJJkN7i7dMrNaiSesbITYT1h56uIiKQqnKk/zHXU/xHC0cK4G1Y00r7z4DR+17/bKBFD/wuaBBvx1F2qPuxG46+z5VXZqkawkaENBTJgnVe2IGjw5naQCZ49U1MIN03j+1zsYFaqxJO51FtXAwP2HfJcaHV1hL5TKIBW2rQqtdonFXU7/ETP7F8AVzJrpzpMw9fJOL3eQKIjQIqPhrtrE3Lg8UNE+IyBdKct6mlRvqvv1EIjRmcCrkxXRN0YU0hkHBtJ7X8eOSnxJNyEfIT5+k8f1w+nvh0iAC0kn2gR7EjmVmQwFj+z7FcFMTPyuXNrHTXWa0SQXwWf1amRmthn11VYKDMwpB5hkGgL+9jscPUwGcRQb1mZHEjSsmuQknBWIUCAwEAAQ=="
+  },
+  "com.android.neuralnetworks": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "e6d75074d25509988051a04f9a8f423c0bbd24233171c883e678d98a3718cd10",
+   "public": "MIIEbTCCAtWgAwIBAgIUQC8jjeU4V84npF4fkrspN4D+BVgwDQYJKoZIhvcNAQELBQAwRjEQMA4GA1UECgwHQXdhaSBPUzEyMDAGA1UEAwwpYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtbmV1cmFsbmV0d29ya3MwHhcNMjYxMTI4MDIzNzQ3WhcNMzYxMTI1MDIzNzQ3WjBGMRAwDgYDVQQKDAdBd2FpIE9TMTIwMAYDVQQDDClhcGV4LWNvbnRhaW5lci1jb20tYW5kcm9pZC1uZXVyYWxuZXR3b3JrczCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAMD5nA5d8esv4q2ryjJuu5z1LbFuzOHI+EDBfA/FUwk0dmA4R3dBO7adhXtjYeGbSBieqdb97Q/tFazhCtdK9oUnSXt+bqMvdAQlrd1vr4+wgB0PFQ8b27xg/Mb9VGJTLsRbzzNpvuZgrF4Hlqw82vE4xwJug1B8btMjjuWEO2nrEVi2OMFo6zakd7BI8PgwPOHVk2HDEotjsd3pC5s0RBUsHc8I6CGHEnx4Vx7sTS8C3/dOZJMg5WdsvdSJxaoj+SvK//oHu+YsQRh/OZO5kVgqo8YfurxaF+cVI2CE7f5nQ18F956wbr/6KivTGhKe/hQS5+zzPus4oGoL0hEBd7VW5XUeByZ30zfQOAY3L9pjKPbo6geiseFcbHQyywjNShUE8oqpV1xbYfbLNpLyNW8z2W95CxVaZ+5i6xkZvGLOyk/6fw2UW+kbO7Nny0yqyUvH/96FEZtVRRBHiYAmiujqKQ6+Wg4CfWbob5CaP/qLejv8sSgls1bvHaJmMlqJlQIDAQABo1MwUTAdBgNVHQ4EFgQUUuwK0tx8nOmwRLN291Dv0XyvYU8wHwYDVR0jBBgwFoAUUuwK0tx8nOmwRLN291Dv0XyvYU8wDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAt/PDQi+eT2DuBy5nhdXU1njPPJlUJL9WAUGQI6xTKeWDZTbf5VRWtXdhfzAhcS+LNPGIdcsjQZgMGcQNaVjBWyiJBBfy2rY1wuiZ8ovJR9GUpwlAzD5DB1Q69eqxVDVmCgOAVMwQZvwclQWQOt86rb+KMCQp0mJq/68BMS/raulKsOm4gXgT/tGaFXVFFe5FdAYV9PSycF+hjXtcYFYWacBYWkx+qAUWd1ruC8hlSa+4VyGLjX3s+ioTAn2M5PzrE4QUJNoZ2leeB+ZNU/EIpmZdpBoT7HRVlgsYQyrcObOQgQ37zRc+0D2d/rJ986eMqzAJWUtlZR30WIi5qh3Nl9IJHK2UkrL/ShVanxDCw/IhiXubU+FnNIHjNlfrwGNu5VCHYWkRgKXA0S79p1j3u+uvs3eZvJY8v5PxIf5e3mqcm4DG9fKpOvtoFknS/rZEeaBaJojccwfETXphvgJPnkraSk+rblXZa8pwCoQTubXqYtUAgiO9Nuo8pNJOOdsN"
+  },
+  "com.android.neuralnetworks.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "2b89e7da79969b169d4903d6f9b11f592a3835f241fbb0c377847c494221895b",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAm8XI0KLn4u+0F04X3kWpHEo6QdCwvITOZUXCHBc+T9JPOyRqS7WizlHQP3jdAGNYBs98bLCE/RhvaXW8QXTW+c39lmllIKXXsFXaYVk4cRKKk4tovkNZzPPM1CfeBiuoBECls7d1UtGFiBRp1aB+BvFErL5LWOtgsObxEN/eOr+JUoy3L1SUB9o91Hy4vh71vp8w4eSCppl/Xtfv75vJONWN4AUQa2t8a+6MFymVe8U9SmWU6EtTeFDb+ubNHaeBFfKAcj3muZgE2cLR2VW1lmjrqeQIzQhbHPVJZ8wuUfeluzNQdrIGb3vY8pMBl4mvBB4q7Z9LvXtpDMCs00TbhHsVFTbQ/D8ddbLbcIoAs+29C55uuQqqZOdytvmvPLSgZFFUQ9JPX40oUr5jPLF3TPPlSzbg3virJRqwH9sJKKmBave6WYDYj/f/OGqaripUPbam1uwWR8UaWW7T7LKdp3eGjZxHXiFXGszpomRD0dI3cZTQdJoU7rfkudkEXYdPUo/9f3/9A6nHqUW+jFY80GF3/kg8Ra5AXch/yLqQ4RBsvo6/9Z0lUAeOeQZj8bomiOk+8kEwpUeZSqlqRN7ChRNR+1ePnaOYuOEupl8HJ4JbmpnV7dyjDz3zPIRG7PYhY3wYa+wsb/vZoUlpAltpUSSu6Ao05w5JXd2romgpLzUCAwEAAQ=="
+  },
+  "com.android.nfcservices": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "913f49d78e1600a8f29e97870d28eee770dfb8a2c334453b36c4ba3761b0d424",
+   "public": "MIIEZzCCAs+gAwIBAgIUTeUzSu/G/MsTwb0ipIdpHXa0xXkwDQYJKoZIhvcNAQELBQAwQzEQMA4GA1UECgwHQXdhaSBPUzEvMC0GA1UEAwwmYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtbmZjc2VydmljZXMwHhcNMjYxMTI4MDIzODEyWhcNMzYxMTI1MDIzODEyWjBDMRAwDgYDVQQKDAdBd2FpIE9TMS8wLQYDVQQDDCZhcGV4LWNvbnRhaW5lci1jb20tYW5kcm9pZC1uZmNzZXJ2aWNlczCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAMdlbo8+EmSLsYLgqrastQstoEnLWfc1ncBh1cX8ulqWdVBxW4cy7T1BWbeDKGxsbWG63iqaLqpxu0vW645p+E/03yh6Vfg8/oTLcCf8NQwumdmg6OdiDdqljR1Tz87TZ9cmCXfUoGucXrPHeFwwNIguxTVcWhcLBHg4FJrvq3XEQwt6+x2Q97nwRNTysmTFqw0VU4SCYvXXOjF5H7i8x9xjuOzKbF/Ox1S1WbqLZZbuVM+DcmZpB1kJhPcZ4I12g6DPMCuC7R2NgK1GEAWWNij2q7cvrh3B5PDx78c0afirSJgAfzOBM8iYIz9DDeHSd7gxfgtnPPpOciJLzSkoD4QsEZLQkQsU99jn6nyPEqQ+OYAQjeNn0zU9LZQre/57s/hrYInQISXslm3688lWmQ8B4UCX/uPCjWQ5d3+YwfSSfH/F/lsKySdM8ho6f3Lp9Eup3JMof0mHrKXNIAG+nIb4fi88Vp/0sfdAfyZAf97TtBXWU6bOXy25djToLGfifQIDAQABo1MwUTAdBgNVHQ4EFgQUkl3nnksGBSc97OuXMlheNL4N1EswHwYDVR0jBBgwFoAUkl3nnksGBSc97OuXMlheNL4N1EswDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAgI++Ek3jybTrxfYmgYjT+blXRG7f2B5/uvQdBebdvtXbLHzffPAPcgliMW5TrwA9eH4HiBYZ1TpkZFaxrmw3gdFAuIkxyLQgSfXbmz/JrqzgYbPPxKwC/+e4uAtzFhxQh1JRP5D2v6Yo7LffwUG7eAgd6kGEmnDzHY9vTKKMDXeohJGx7cLQ+YQjP2yDA7aiKNbpfjNs0sdvxNF3O6JZt1W6U/bYwNhj7YNe73a8xj557UfO+IFUPZTTDcXfZV3Ht0sF+uTwPt2Pg/RcT4ymKddp8kfr8VNiq1N/w/b+FAEfkcjUBK+HudeHJSw+KsM3zlCKFkjLBOIkJaybhT+8r9wRuiJllYPya1Ge50th7+X4JJfEE+V2ypRLsFKF4uMnKog0q1u6K4dA7OZ7U1bHgN3MP3STO0Pkgk+C9KR0fy2fORVFe0sd1HpeTwURgIYyP2xvdb8D1gAfo5MfBar2n6FXfy8yIM+fYLiWNJDj2nbyp5qJEmXFO6IwQBfrQusJ"
+  },
+  "com.android.nfcservices.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "fa5f3fc0e3077ece5dbcd1d027a95b35006b34f0172765759c07fd8d3c114c93",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA5XH9NWpOXbCTHY32nNViOHAsAAXljo6PCC7IZNrMi6UXmtu7jN1Mp2vYQNywHCwDmvUjJu90XyGjXO9m3fpDkKR0RBLsF+UUqKAtfIsxzgl6oV3J296c7HWir7mPs/lS7Xh16bS+Wp4MrRpsD02JRqfXAwZFgaToSEAWjbDEbAnmQmEUWtxEIXFStNXDHZrmXrGtpLGQFfI5KqEDCQDOkroENBXTy7w19qjRdsBJ7M9RouDLGGYIjS9fHIeXHMcFWpJjxgo5NrCMex4Dq6OnWb7vdzlUM3hASmKDCEvxfcCeUrP/lSgVe1nBwwH2qTxRdzRW/VumXVYtiqTyIG0g6oatma5qKwIgp4w+N1jbhCggH0nMoLZPNujwg9j+ElMFKOPWlAQz8ZULmXcO56M6CMLPXnD2osa/8j/Vqp47pXcD7v88cJnvfaeG+XjlawOwpEVwcBZvomo2OoXpNqqrsx65Ko9S+4ERGV3R8i49tm1D/fOelEnooz8/6EHDiC6MDolBhCsydz3nAGsZV1cUsWdd1JfRBg6VYoXQ9BA0bs/3+7bJbf/yQOzZx7uYcI6wE4nFmIXElxbWZTWHcV8miNi9nwWn+h51HPHEuvw717jwXGmPDHy7kuLH6Qr08fumB6drhWj0PZrt4wLpZI+XdWlk4XRrDKIsyzK9p02weUsCAwEAAQ=="
+  },
+  "com.android.npumanager": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "920112331065223e1ce5341ea213c312578d55b194af0d6b1d8ac490da6f2336",
+   "public": "MIIEZTCCAs2gAwIBAgIUVPP4TX+8nPYZE7C5lMOxopAZZgAwDQYJKoZIhvcNAQELBQAwQjEQMA4GA1UECgwHQXdhaSBPUzEuMCwGA1UEAwwlYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtbnB1bWFuYWdlcjAeFw0yNjExMjgwMjM4MzdaFw0zNjExMjUwMjM4MzdaMEIxEDAOBgNVBAoMB0F3YWkgT1MxLjAsBgNVBAMMJWFwZXgtY29udGFpbmVyLWNvbS1hbmRyb2lkLW5wdW1hbmFnZXIwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDO13QUa/09708JYuwJ4Uxy9b7DqcJgGarGDFSyyg+1JrwPgH2wLmiiaBTMQKfmjbsnIPee5N7hACRmEJ5Foq3QObet218nfSlOXI/lh2Tvsa0dtM2Iinx+B8+8pkdX8/zw5P4PEf0/qm4Bf5bKmIcONxddHti7dy4Brv3aytNP3u1pAFxkfOpuifQQ6rH4ySWHcqAPYsb4Uh0mbhB+38GUcK/Em9Vt2MsSUU6L08+8PrcWK66RgZfyxq/XJYwhc0HgD3ft0vckOAxVcZqtLQ9JKpCcQ9EJstueq3ycI+/rn98vRV1Ze+HglD1KmQJpk2sC/zGA5cQFRtVXTsIUMm/ghEVv0UZJrR86BwubzOWJPTTwjTZW4aBAapsmg3yAGvzu+9IjBE/64ZmXu3QkO0yttSt8eNUpQDIxUYIezwbXrEw8a+kCmyh993j5i0WBEw9MI+q18P+pdhHDDMFlnstHwxOYyC5yecH9FLIzbaD8rVlRqzi7O6SlWDEYP8xlkNsCAwEAAaNTMFEwHQYDVR0OBBYEFDKRbGDaVvTtiEQqJwS5K41NZ09pMB8GA1UdIwQYMBaAFDKRbGDaVvTtiEQqJwS5K41NZ09pMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAF8NwNxlKWElv1OFUiPVaMjgpKHi5a7jGpIOORBLLVnlE0A8fKFcKByClkhCoYIy1RqIeNBoP5G+fmkRL0PtII7rSewA+DR+ls4JZPIBy4+UfXMr8ckvBbbhALgYbShHt9Rtr1w/MXj+mOvZUSZduDi+ZmRBP5lf9k6dbrZdqVM8WnmFeFww4USpeEmuE2hLeBTQMe+HEGg0zKvR+nofy7xJ0afai97LqdxZUZnMmLk+WyxQtrOhxy7+MrUZ/pv5N89imUuAevSSJt47c/FCIOpzcOEqwWxprfB8OuOFE7+CCimLA4e4JdsfsBom+qsBlCM9WAZts+3kMIZhpT3NTRT0R88j/j2EGs7lfxA0x+IQKZ7kt79LNlZCcY0/loHtLdVWUq7fCK9K0D0l86nojhDLsk0xd+Yr5LXd1nLyHk48DCTx6r+sh+Ns5wgFGwdZkcn+SeCTOZipcYqAXR5vK4DRVJvYoTsUt9l96J62Zl81JMdugKwE0PlD9gxJiEqrHA=="
+  },
+  "com.android.npumanager.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "754d29df30a024c104e8cd6279c4d79c9d958228906fe398556d980c76f4f833",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAxeeBT4Nfl4cQjzjQdm5BIZmlTEv8qV2wFC8a4H0smVaSjOMa0btYtKkfBuDTvrd+0ZqR/zLMvfVG3Sxch03jeTWLLoF6Zz51rCm+GFe6ITV/XRudjAh3eFxGnHjlH6kv85r0gFq8yiPNdWjYnDZuvt8suWYuAtEFZoOP4JceNo0NaT6CUFIyvExHSZqMlUYzAHfx425v4t2YI+NpfPNQSe3b+Y1kHLWiylSDP1Iqnva3jeKUQw3FEfM8xZUMAu9MpOpFx+Fy030tdNu2FhsOTdNOuVj+QE1muexiero5Rw7wXZw2qT9kfA5I2Z7W8oMsoVIbJX4OIxeh7l0Mvbbnm4aCkDHIIhLV6X2B9Hz9nNdJX4bPQ9hURmbGUeaPbY9rxyxzV2oWxMx/pgzXqPaVS8rn7MKh6cIvlzXwIkE7iiMD8+p3f8z/PqzsrX+42yF/9F3F3Y2/12RgeO6l/eur/YmkUtkxCHJevxLpDb1KGSRHhU2cSAMESxL8gL8tV83nat0KlH2wE7lNWdR4UbXyqe1/GOXO8ZgZavQCDQFms8NQgnN+UKntDnkRHunGLJlcNcCCc0nhh8JFhOuwwSuFPLhJR3Rb7w5KbYBEsrk3LEhV7BcYaVfte6Qd10MMqRhtjvtBdFzWXu8XL/Ddv2A5AZJ2r2cZxIWFa6Cs1t2LF4ECAwEAAQ=="
+  },
+  "com.android.ondevicepersonalization.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "9e35a7800bfad88f3ecfb21f40080709f6ba9d93e3fdf8011ffc1613e2d18305",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA2CvcKE3lX5NKXKWJkiqGpYS+4ZmS6iP2+0U2b8WaF1rmo1Y2UnxeMrlAZFZZqcQ1BPf/PZFDnWwBviRmINuw+jFh2RmKi7rFco8+vJ2BGnJYwGYEsY/dXKO9Htflpf2yIKgPADH4hEdvU8YCtGKHvgxyW9o+VN3BxoWf+ykGMCUsYA0O3ap2n7FOmAMMJOhehB4zllU3Os/3eepVs4nUgSy5mJjD7UaIDfDy05t4DJZddRXFC5gT90jISmIQayLSru+8kOo2C78L4IhyLMaXc943P5jMM+SJOybsTo8RMmkboVYRS2LRNjIVwSbFmHLX/Qz1XX8qP7Ss8vOboYBn4Ha9SNlAttPAWrQGCEmuChjetW8CcpbDq+80acY3jkRZgz5y/Wm9PdS3Ebeq4mFtR/anvaD3V/Zply8Q7/AvNEH2e2+zCSrY5M85uoSQrIgwkxS4+DbfECzf3mNktOM3x61yKarrUItGSGlRIsqPwpd3ufftKGUEr1JeR/PMaMOeyxdOsNIntqY46WCp5yqAt2tX6EMtrTv58V4Dr4lPXSpu/5G3K8u9PyOy8Tz8Zyy1sSS0a83cQQHCbFcT2120zCTT/kWhitif5Oth+dp752nZL2p+4gVCbdMqmlJldyYPLPiahX6EwEBCntQnHgiYid8RmEl2LlWWbcHyAyZz3qECAwEAAQ=="
+  },
+  "com.android.os.statsd": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "f75117feae633b49d025af7e3f7c3ee39bc46d548829a844f727151979011829",
+   "public": "MIIEYzCCAsugAwIBAgIUfimz5VEpOorG8xE6x1tUq4zR1JIwDQYJKoZIhvcNAQELBQAwQTEQMA4GA1UECgwHQXdhaSBPUzEtMCsGA1UEAwwkYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtb3Mtc3RhdHNkMB4XDTI2MTEyODAyMzkzMFoXDTM2MTEyNTAyMzkzMFowQTEQMA4GA1UECgwHQXdhaSBPUzEtMCsGA1UEAwwkYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtb3Mtc3RhdHNkMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAol4nA5T8cjJb+zff7Mhg7xjRR43kxyGy+mUvlRaqw6ql74t/bcUyCVe6ZOSZJn42hslSQyt6muFq66gkP15gHXXZ3j98+J+HkstfSCbDToimqijNJRkR14H2qygxPdS9lLovY9Dgkbujg1cAcrldmWAZXieajksWwSp4kW4jQvcKaxpYbPADVNY6+FHyRl/hr6j2Apuy24DhJEAjQM3hkXB2DWk+sC7DtV0AC2Vn48j5uIRI3RVrxwSkopb8RMEYrDKMGwjVJPaed3q9HaP37MWpfC95cNf4+H887I9Pei9iwlPuAwJJ/rwg7EvYR2/1BlDvaZNYyAxG1Oc8RnBGJESQD5Nayt+d/gIFNxqBzPw+TgfIqsvIGitm03pZsQuUgMQPI73L1Y3jGu7aQRX/fG7aD22Qnu8W0pYs1tWQhLWEWC1L+3dBQ1LVH2qb+UbnyKH50LcX6A6rxqxNWh0qRxyBnWzm6Vd7AIynxEg9Pc0NHSiI3lV5uEt7HN1u7gfbAgMBAAGjUzBRMB0GA1UdDgQWBBQyUE9fb8S7xtF5/9xrfIJjmCBXrDAfBgNVHSMEGDAWgBQyUE9fb8S7xtF5/9xrfIJjmCBXrDAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQA39swSnq6TgAdWeMuSnku7Numhgc6G62QlQJ65WHs79iQGUDcje+Ky3szGLDj5njPhz3BGuGFs51p/4SpkQUVdvyaf2NdQfP+eCq0R8MIcE3ppO6uULJ1zZdExLKrOd6HNcfvwRXQ1ixf7KVwAVvGb2KTOsTgqKJrBEUVmOlzzEDU9bFAV2poGu1YMI9+isH3bfQJcJy6R3hE2grisWDul4ouNwplVeazxCSaRAUzMcDC5LmCFo7WsoXfy5oRZaxoliiHxUIUkiZyOZxPQbSN2QjX2am8KMCeZzNIb/l5Lr5WWCKkkbHnN3h47CcrKZXCILM9QTyXx+NeDaePNGC6KaCoOZk3Fcncs/9tk/s2QKufIPcmmvHQycH9RwFMNPdUSa5kv28FK9C0SqbBg6QTIcMKo5nsmRtMd4eyFL6AyQw3fQAL92IsyF02fcPjpxN2yG2jX5frpoooZ7ljpWserGJ8uqapozW1NecWQ0P+X553VeWHWGpruckp3X92seFY="
+  },
+  "com.android.os.statsd.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "12752b35067692fbdb795732cdc27306171bb58c44350fd7493d1a37cf9c98b8",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAzi3iHAbp8znhhLNQOD56r0JYBWyeXrGSQQVMeOrqSfgKxtLwxZWrGU3YU1N9dFSIdM5hiXUmoCUUpW7CBKmHsDLHa111VRTt0wPSY7gQlxrm2q8I39Ae5WZzsiKVI14yWsHcM36Ln8jJ2Kf9+nA3UQDDMBIKBVsM82rw2KFxpaswUJ6e7p8qoJbcygLGmQm/VqArNEgVSNGN+nHr1vniFpQ0YrXbjoy+GcsdwOnDpXXb6Ms95NuYVbYyaMEBxwVVuJSHi/q495nYkKdSy1tWQAYDC3g5oJ2JJzzuP8dwSe8rVzan27f/fyq/WxXA9fqQDYpL4Fsm2lI/3tbZ9IrFCfSnNtknpUVKooempOqKL5ZarOizxheQv/lBI01AT/eRFu6LimrHbZHAR79Oq5UHz+Mp93xo+vU5m5yauyB5QZDbIynQCfEBv9OmCwrZVLLEGPWdH1EtK3osfsKa3/ktaHj4Ezw4Wzk2oBoZLedwH3BmLyxF2iWoK4ZCtwrxlXt0VSVw9keeWolzbSXo7e51EDke/CLRDgBn3V5lUl6UPG/85rPLoHey6Y2PY6S6hq9LmVofGNS/NKoTJDLx4gAr/YWqLjDjn4iHE/GAZnEPAn+lcTUvpSQZTI+R2E4vuImeENOGvvQGU8osVbZyeMPgdP2sMUwZtbWSu/w6puU8LfUCAwEAAQ=="
+  },
+  "com.android.permission": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "027189b26ab7387189bae6664f13938f735d16e1206ed937ad8ec53a25b5bae1",
+   "public": "MIIEZTCCAs2gAwIBAgIUY9J45B6CFANcW4Dd1XnznCAgfSowDQYJKoZIhvcNAQELBQAwQjEQMA4GA1UECgwHQXdhaSBPUzEuMCwGA1UEAwwlYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtcGVybWlzc2lvbjAeFw0yNjExMjgwMjM5NTVaFw0zNjExMjUwMjM5NTVaMEIxEDAOBgNVBAoMB0F3YWkgT1MxLjAsBgNVBAMMJWFwZXgtY29udGFpbmVyLWNvbS1hbmRyb2lkLXBlcm1pc3Npb24wggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDUgavNtPacKDqrrK2MzH/32ZYd7YuozOf1M/JJ74uAkuREpyjzw8LSd7IjE2wozdPNfQde6NQr0JrXhXUiDdiziZCgSIJy8+MByQgUSKCW/oD3xDBJFyesspy193fN2DV7CI5acSHJaQb9xEfDADseJtH4uyajEhOxAL1NTXGXZ1DjXV1ystNQLmC6ZQhgTrqiPHxkLrZzpt96PYWLpg5+pQ/GRFLgOxIAZ1Y2/lOyRFK2plfrMfI8ivjoT5nrUDnizLM1Er1f7vMl/J4YIkUZrAIsTRkXZKPUwNkRSIdXfwazqa9ferz9p2lx6I3Kw2bgUvEXSsDZnP2R5O/qyzYPwzHB82TBMy1OXntk27GQ0o/M8yiN1HtQLUj8lydtQ2MhwqufPw6y93tDNkFnokOvJyP44JYXPqDoBb7EXEQCcOEcCwzb7teA4IeQvfENRtEiksvpZomi27LpUoI/NeeG84b0wQgSByRXweAKjELcr12N4R4KPjI1CQzL1xfYZykCAwEAAaNTMFEwHQYDVR0OBBYEFGv3SXDmh48ZG28wEL2UijbCVdsyMB8GA1UdIwQYMBaAFGv3SXDmh48ZG28wEL2UijbCVdsyMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBALiQtnxxLFpOEupD3+ZkBR6sm7rAnOP3ItlV7G+cFCaZDjkAMLcjB3umA+/KgpWhklqusz5jVHQR2hJXxB91YhnZU5MV8cXGwKxZcR+W+8NvfEZuA0+fRiFMEIGuS7dPeewNEM7TCpPbbajFPBMIS56unb5BCvkMKiAk4uj3oNArZLvgn+w0/YrkUlArv/CgfbdxubqTOwg7Tj3hZLz+0UOEwV/wHc01OTr7lTvjS0tPXlBlTbxcozfmULXaqOYms2ot0FfqCCauWRRYp6zhr5zFXapE1koXvZsF4eV671eSJNAW2p9xj68g8EpEAl06+t+Xtuyfi2Neb3uoeyxsGXhazCG1jdo/sMA1W1CQqlWJ4DI9QqbdEiELnTryLV+BnX0wu+6lonb+B/3hjSyDgDAoaHbqWVh4cAbDdnV+r2qEqUatQc0Gafi0a2kNL88LnCjj8RRiKF8lAEuelmtDFnngbG3nrDjesIONR1c+IN6FXHLZbpkLs1V4Urn8gRFRyw=="
+  },
+  "com.android.permission.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "415b7845257f1343c623f49e502fce59e0e3700a171544c07555498d09310f82",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAusZ6iV2yAnc+SNId+eZTZL70PbH4XCtOMluUFdFfFUIh0uh+qK8Om/1zhOpcQuS+S6Qmmlj4cCuR+hGoc1kCiHLrg5EDVhhnjn50wYytdNCI9cCbPuTjwcdEIqwkGE/Tvph07hfLzfrinD5Kb023OHlUQTtRCqUvb+BHo7rW4mMRWI2v1lZCZkBvHqee4KgDbXOc9CvMGV9yL3Tmj+S1rcsap0WtvSw9bf6iJjkIdZSkzCTsLwBytdmpmuI9JP6cbIfIDkvR7OxFLRWN+yFpQhSiXwAR8nN1XebG7R0NY8OO9mhMbMYh39419TVnwcpZM3iwwYghEaRzUAMIe/0Gy9ePQSuDfg4YiP3Y4I3SP/tukPVXqZMnuIY7W+A569GIOwCKD4yThqIv2F7kNFxCUZVlixBdniVvXhVGcVig9RK/wfo3Zao2nIbPmgepEQEOd3l+8Zbqd4M5GWeSSDb+L+5gKXs55QE3kOKYFDwyqaG6rMjH2/AQzY0NZ/7VGkAerfzj8IG1zCo4dehhazdHgNtlSpUKJ/XAJaGlyajfIetNLYdcBDf1Pag8VJb3iTBCxwEuOtXaXEkXbotRoLrgYaH3lqugV0DhS/+hcEaErsO89chWI4Ip7v8eFplejxZVk/H2q7018jckhfSxZbZxYrdJV0/BgXY+NcAgXamKElsCAwEAAQ=="
+  },
+  "com.android.profiling": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "5f655e2a05e22f1dbcb676eae574022b784d3415cccf7c717025b605a74cbb92",
+   "public": "MIIEYzCCAsugAwIBAgIUTFcspHRsNMetlyjJArMuj+a4dKUwDQYJKoZIhvcNAQELBQAwQTEQMA4GA1UECgwHQXdhaSBPUzEtMCsGA1UEAwwkYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtcHJvZmlsaW5nMB4XDTI2MTEyODAyNDAyMVoXDTM2MTEyNTAyNDAyMVowQTEQMA4GA1UECgwHQXdhaSBPUzEtMCsGA1UEAwwkYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtcHJvZmlsaW5nMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA6WrzBcIlkcY5T9vzXZFAuAiPUCrD5H36sms/LtkZEyEfzb3ajju2R6dFcMCYcG+MYvQFdc7thC1FRwuMBUyeuRYg2lGyEXJbmpyM9mN0fUSnVeenUQ0wNUa8l0op7LNKltySJ/+JPZeCPe5Tv9gX/1udBHej+Mirr9FvDdXVsqGx4DXn93ybUPrqz3LutHGcKQhvlE/CRtyp3XYKOAJWjLU5MQO+yctBtmvyC/rRlZW1ENzgBjngZHvyO01ZkHGS0wY21wbGGmKXP6v9PzMM8tYyvKHEsZkvoEHZlCkdGiHRCCPGeTdlLyIjg003qygjBmjY9sBNfCz0I9aMxO9ezr+iRompGUoHWwMMyqIcJ9bUD0/dZamY6M6e50jCLgD59Ex+tmuex0Ig+IrudHTqj8a7f4jiIic12rVIxNQOkWt7yo51RXJvq6CujLOmcwFYfeUrOG4XWHydVzM5hJJDMGLcZkN9AtglBdyopFd+XQJ/6xZz3ztwEFtgKZYQ+iHfAgMBAAGjUzBRMB0GA1UdDgQWBBS9J+uyzdQv/VHDlmIpUb6afHZnKzAfBgNVHSMEGDAWgBS9J+uyzdQv/VHDlmIpUb6afHZnKzAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQCCFxTnlNKCGBl3RI3TGgoxmxigZTnlIZ+l9IRyatqO4bCKPqxR6h/gZ7m9iadmFD+VMNDy6Hch0SV3qOJKp4KDjgV0bTS1pocDQlXaiqnyOxlPJCXXP6ZEIhgDyhPKX7MzRhtVFvvXahfP+QhxNjMORps6txptvZwMc9dgx095mhoIFRme2gFYUmBtVdVVqkuHlDKnF1SXHV7UYTKC7Hqf35L2XT7gvQgpxJXbDRA+SKvOEr8lU8RBgT/tsxpD8B4GQOa6E5I0jYmnn3SRgcRMX0plaQwg+ERcv5tLL2Dyed7wcJWeDzw679AqpmNwfJLaelOhs/XAS+/RJyNu1hBsZOTY7w2tBJrca5uNhBTiZQpeohkYEU2bB59Lso/SXwugC/9TBitnD4oBKV6zi2klJ/MfkMRhIK3PXq8ISQjZ+4TSgBtQ7XDaaoFJDxXgxkiSBN6R0nR9KDcMJiiveH+ub1/EZHh4r/XbWeT2PQ2ZSTKb1Ex56R9oxIZEuk2Z1Js="
+  },
+  "com.android.profiling.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "308002f6e33e8db1bcf1e262e42556df0736623c580ff9a125713dc7f53f0198",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAsq930cNJsr5P+o3vuXtz64xlBdWYlMk8EcTwofO8YOqvlVOXdZqCOI7oeVyK/PFjuINLbX1SC4ezAvtRTw1Gdq9GCy5/awFl6sQc2+z/CsZblI11u/IWaXH1b6fgUtQtmqawAqBucK1kpAo5J5FkKCi+Ke85REC3Rpn4w9SnSRwFkLMdhu4Eol7AcFT2wMo3emo483zmxPwR076sfRSX7wPpTzgBooZOEknkp5HyVoZe0dLQUygfhN1VmSC+gfhQZWUl/RO7NzptsdG+IIi7gBEGg6v5wAXNLRpdwJn3eT+DF3BZ12mxJ9/+aB0NVXFU6N2WHWsVlPbYqIelgzxCjM5JFMYVHn2Y/AG+kHcqzbHoe6E9M9oJjloufT49rWMkuPxpRiRP6ikXLNHzJPQ30hVvSTqAa4zU8d3HOtxunlX2k+nkiDQ/01q6qLUCMhrgDWwvP63YAazmTV3qBM/FC+74k7ihINqyLMvAIz5XqnHGiJhNbMTjcJLJPRF+AFnLmm5JBaTszWH7zf91rTXgoNVQh5HE/PhEWCgmPnS1FAGCiag/hk8nBxvEkuCdu3agESjIQ+PA+2tJgDvnwO1XzgrLTQdWHmaSRmSJKF1b48DZeEn1OizphmdwEfPuDepdwjDT20S19vK9u8IMiFvTq3XDuV2E7OwgK34Q1AEM+WsCAwEAAQ=="
+  },
+  "com.android.resolv": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "773b76d85f961414c787c624f1b2385684fc6ac855030a79991817dc2532bf5b",
+   "public": "MIIEXTCCAsWgAwIBAgIUce05I0iNmCk02LQObZ+DSMu5tTYwDQYJKoZIhvcNAQELBQAwPjEQMA4GA1UECgwHQXdhaSBPUzEqMCgGA1UEAwwhYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtcmVzb2x2MB4XDTI2MTEyODAyNDA1MFoXDTM2MTEyNTAyNDA1MFowPjEQMA4GA1UECgwHQXdhaSBPUzEqMCgGA1UEAwwhYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtcmVzb2x2MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAz8AI4vXhjHdmXikFOGWgTN1j+P08HePBV/Q2gBH62VV6bfNZ8RD5XynlHi55M1XpNaXLrr7pSls9TgpJleEy5ulw1KR99mUFZNyRjG9ltFepjcUK3lt3zJ45QKx1J+YuGG4cuP08/XKpoHHkXOCl5jXp/8A2cGGf79Sr5Kwx3gzbG8mmhJbEMKQyfFVBsMmcG46Co75rMhY17u9YqjcRDZxTNMHMri05KL0dHG0QKRyeozOmMAiRWbPoN8TynvI2EY+8rc1zXm63BAgXOKaOf53BBusecpdfeepUfIBJH2Z49LSZAR5dfsn/+hRRUEUfVCf15cawB1auPwDRd9XsJ7jCdVOnUebL5JpEjl/doLPJ5p4oaj71abPzvNCKK7OaxzPZOC6onEwM8Q11VEZICdXRI/UP6CR6dctT4qORTzx6aUk1CaqPZy8Ks3NuXvjBjoCICfZ39Vfinq632GfFOgQpmKJspsgvemSxEDC1fEmLZ9peGtZH722eGmS+QKSLAgMBAAGjUzBRMB0GA1UdDgQWBBTra5aoqPvKlIOYNQJfC+SAZQLEczAfBgNVHSMEGDAWgBTra5aoqPvKlIOYNQJfC+SAZQLEczAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQBvo+l2H/dVOEkAVyfoltkuSamfu0beEcEiSuuWsyx0f4JtO9Fbz0pslwG5UlH8Yk9bCe/7QPE6TN9kfgLCW/CRy3ZYw6N39hPJ1MKcpeE8p7fSQmaddQpYhc1XokpHkEChLkotdL7w2YKoHpIMtHTE8hr7bGBub1CAbayeZ6x1EEFnQIFFDC1SadOviqiMp1l1leydxdSAr4BWOrNdIfkHU06SCHI2WhOeo8gpW8frT/6xhts0OK6l36e5hQKgnVXlqdfSkn1xBT+rfspYareWKsxWyTPpxn04SuUkRQCDJUsaBBRyvtzHxQjG5tsEKwnEZe98JqMszpS0Dn26bswWlNPZIaxl7wWRlU2bW/wgWydOlHdr/eIA6VwTahGvLSBE41TTcUWbuUJWEpz0jOAX/fh2B660mauIS8kD2040WMNx6g3oHQtRqlgtrlcTZg3CmBRBl0zh8LnqvQHWPHlxQc5Mp8BMsag6to/onBGK6RxChVRZ6zFyJ0rWIvfyHBM="
+  },
+  "com.android.resolv.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "4838f09115e9ad93252b1dc3e92f08023d6647d2d8eb221f57e0e81f7c65d414",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAsveYSVAAabWeQYj4rf7EV2zwvQ7nRJx4y5/umymC/N4eGCDT1NiGy7bu56oLkAWhE8jhpag9r+obTzZfVQCUWgPDt7H5RZgqQ+FgP3uiRsEBuvAzeynOG62xAqxTsvcTMT5juInbNoEifhFhFkRcn681oQ+T2Q8ESKC8M9SQLr9RLOeo5Gy+z3WWHyD8PVZX1TQUUzSYPEfdqz4CjnvKght4tVAubrHqwCUYmt3Q49qbnomAWkwzd4iSTuxBoATMrZrWgTFNmwuEkjltV1+aGxN++zIGyCfjB1ivbutqcCXUWhQTOvXx0JilaTB5lIWM72AuhXhAMUoR44Yp1294S8QedW/yJkmKapHAh6ct/zPjqY+nBBgLLlbXkpr6T8YBhoK82NH/TSsfD4o4SH0O+CsXNZXWHwEcBQwrzQSX3KtBJsY1RYVsQregcL97t4vGY8CbLPTE/YEN4cQ/q2czvJSaViepZ57XrpCI5+b6ff4aenH5zpTrBX5ENGcrhh2HrqceXapfNQjYSTN6R2rGfTeCkHIVLS3UNHxEt03yJ+R6uIJZ4xFw5LJKM+eduUUUB0lPw1x9sD9mRvNfYbu3hLgONM3QOp9dH2TiqmF+x3yD+wYpaSWRNZVJGrPxogzCMbuLEPGhMMTmZZLQBOD22yhePbu3MfShPvn0TPALPvcCAwEAAQ=="
+  },
+  "com.android.rkpd": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "fef9a77ab24fb2a5b576c6e4219d53324d3a372b7a0e62068bd00155372b1778",
+   "public": "MIIEWTCCAsGgAwIBAgIUO71OBwAmmqxT7Mrz0xk9NVAfkA0wDQYJKoZIhvcNAQELBQAwPDEQMA4GA1UECgwHQXdhaSBPUzEoMCYGA1UEAwwfYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtcmtwZDAeFw0yNjExMjgwMjQxMTZaFw0zNjExMjUwMjQxMTZaMDwxEDAOBgNVBAoMB0F3YWkgT1MxKDAmBgNVBAMMH2FwZXgtY29udGFpbmVyLWNvbS1hbmRyb2lkLXJrcGQwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDbL+F/k1XGTMz0DJIvbGSnjl/mAl9rtVhZzohorta2WTwCY1SV7FqSvEdxGNiN2N5mdAUOHNAROHZUDWtpBSHqzd0NCRRcqtMDm9DVE3sEc1DRRhxVwx0Tbleic6+kuM9knoLjViLFVkPi6idh1Mk0DS4qfl38G1Io2aJhGWfm7xmo8ZtFFzeKcLQxukPBbDyh1q5GyqEdF+8YTru3icRZuDYTK4WsRpJ9kTR+ZwY1lTNXMbP7UziCD/ZVg/Oh5S3YExMwA2wUUzysHdt4GSL25nCkEQ8PmsNCJm1XidgHD7iRSWC8DqDabPvT6sPWvTyO6UdAhdteeH1cvHj6QZe21PtVSX2g3IQZBuP6lIosN10BJCrPrf7Sp2AeieVrDvEOAhA+YLTr+R4uNX1wlPGfOcHo7vFFoRqiqwxV6lBGhDfWwQDs2gMaHBJ5auYCmArxJueD4ZZYtyyim/OIe06U6KHYGclXFJiZFZ4r6eEz/ZApEQi2hiPS7+ZZQukwox0CAwEAAaNTMFEwHQYDVR0OBBYEFBDvjaejnameeeN8bHPO5QNwMxbPMB8GA1UdIwQYMBaAFBDvjaejnameeeN8bHPO5QNwMxbPMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAMJaaDo6jNuNAi32Qs/SxBJysqcIST9idiJ/iTWfvfjmtOx+TzcRiDfjyj1x748+Ftuxsu2h/EP+cIYWe0wJYBgXcRMvdHVq6/ZBnSnS6zEhxzVZY4Hw7bvNM+MNBT3GGgqszQlF6iPORMwIM7Gj5kc0okcE43f/hYCMu7o84+/5kPoX0dIncvoDbebd2txgziNkFCMMt6X1yx7gmdX4E3/2//DTgjzCd47F1Cz8Tdlk4q/8PcEoZb2cf30XhXjJHNYKRDkvjeqectmVpZUiEmZmx16gVwkI9O3qKk/E1LsXnHKt5BfZwvqMBbdsZ5AcsjO9+rilHvWyuXXBnSPSEHHkFBcPljTEBfhUIqwcjqNPI6FOyVT5l4/hyfwULAmujPIhe9NwXEankoARzVCuZLvIviTVBjkJS240YJV+/VZMnE0COCSFbHAEto+yQD6w1zyeF7YkzGAyv+GlUNHfOKJpA9P0EIsu4KaQam+aA/TqAkivDSoH7VmfzVO4EA9WKw=="
+  },
+  "com.android.rkpd.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "91d2ec81ebcb3c7f42834a9b016956294e131e5fea4f8af00a7bef0aec49a8dd",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAqoz0DXafbOClKRTzf8INWMQVMr+8sD3/uWeNtmUAvXMZci5TDikSSNixfxQgjRvWxtDo/FbCMsF4jJW2ezQdHq0IfZI1VGFFUDXpLHCqtPaabjflnncY5bSrS/LYl5oMK++Uyeti6bDIcAOwy3wD+6os3/SBzzyVmJT17zOB94dXN75CXyIwv6beesHDIarG/FKvyVQPz5T5T3sBqQStvYSBqKcHhP9qqfQ+QOnlhHwTxieiNOOxt0th92ZBT1eBbFOaA8hJLONXCIntJvr3Hs8ujLkEImopuskmWQtN8t+LQS5WNpeSX3gVK4yRtpLVgAgfebDYEls5WsnwegMLcifFo4g/20mbbGf4+JSpC+9I7IN37O6gHEpj9yg3sgrzKVNjud+fQ6WV0vS1ZmBqzxywfW6djwKhL8qv9V1WSGVyaxQk9N6n+/Csx3Vz7e/TuOc3H8ovlgbEuu6foUwtUYxx9SyIlXvUyPenrjlkFXh46XNpZZO+35YE586DiEdkp/uqSDGMTSApfTV94Sfj6m1LfypBNE6jws0exp6OFlk9XrLucHc+TQYP6roie9bG/WLHcXPiYcJ229uh/KcQOndh+kpbK8/26cLYjQ7TueAoCzqhwVOSVQSz5IKoTM8t5NAu0Ks/BZ/kNLJ4SgFnvTmuhCFp8vMRn0Jp6V6CyfcCAwEAAQ=="
+  },
+  "com.android.runtime": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "d3445204c225a45238611136b3842a105b06bf92c7b888c613215bd1f74dec90",
+   "public": "MIIEXzCCAsegAwIBAgIUf3W+w1uQ79weifZm8W9KFdbOkgYwDQYJKoZIhvcNAQELBQAwPzEQMA4GA1UECgwHQXdhaSBPUzErMCkGA1UEAwwiYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtcnVudGltZTAeFw0yNjExMjgwMjQxNDJaFw0zNjExMjUwMjQxNDJaMD8xEDAOBgNVBAoMB0F3YWkgT1MxKzApBgNVBAMMImFwZXgtY29udGFpbmVyLWNvbS1hbmRyb2lkLXJ1bnRpbWUwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDzyjHUbmxONhoe+GWFxIiiHGOA2zpy5D7SvG0J007MznT0rqaLp1JSHdRRPLbQ71DF1YzD3dJKv0Jx5cZ0idfuFe4zP8D2OdtlbO1h14XdLDdIyAym46FqIc+syKIf+YrrSZmSuJbi2mv1F56mZ9cQ3+bbeAeKqn+v5NWLl/P1QB/GQjNLxC9567D2tRO6tLNfTY0oZoz8adyF8/IUiyV6Gfyq+x6gqY+7OdwKxJii/vQu7ZpKX7l0NeAEt0FeoYAzSsQgFQanPtULxVO3NPpZP2niC8I1sCeTx4jQ8jVufc/deSELuLMiyuvhdwkQrWrP3W2qhuLQqPHCgnuyU2RC5fVGe0bA9ByfZXKJRAFttWxMi51MID1LjO0fP2TJAOQdXxenTvvN0XJWXtsf5no+mDXAgCSb3NcYEJ+yXg4t1OXDQlv2WJhTHaU5OZE3iyDkMsEXGzal3tpr5afHpLcBOhirpeE/QZaviVyk9WSxVsSEdRMyPDZ3EpbbhmujXfcCAwEAAaNTMFEwHQYDVR0OBBYEFBJiBBxO4KMiVJqSOnPXMq2s8XQcMB8GA1UdIwQYMBaAFBJiBBxO4KMiVJqSOnPXMq2s8XQcMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAADflqe+jDm+DD2heHDb9Vfl2eVQBjAHxu3M5jN0vFRmWUqku2HjsfwEA7135UcJ94nsdJzLqoZkLwlyhsl6qo8xcljmrawA8swjWM3zHRTxrVVkjyXWl7jjUXPYw63kSyLORLpE+avjZk5KUo01RXyKEfcKJPWvZGurut6IFc0nI9Q2IOXi7DQxkr4hzzUZq0qN5xuBy0u2VYy3Ed0jFLXQC4PgA/HOwSVp2mFpB/bcM25viOyVp5l7TpG5P4uL79mChfAZuG4vSDjXp6x8cl5wupbEs9xGdl42ywwk0YyaCv7BDlbTxyQzzbq1ljBgROFu+YzOQT1WCrcnFqHjJiYaeiNO8GG5DCRgyNX1msqOKWaf4fKOTiNtyf+gsXOlPslAnmSRqqtX85bv+5Upo/CVTW7xWC7nVHeD/fx0ozPScGPo4C5Cr3fuhKaN7RFfvQOp/ZB2qBdDXvnPRVS5MJT9gUu+AIw47Hs1ZoavBOwTVedO95mAoAIbnZFTNjMyfw=="
+  },
+  "com.android.runtime.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "9b41d0c33b4a57e0d290bc755d9dcf53cbcf375f74135b4c8c3fbe50fb30a80c",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAofxI3tN0/uhRbWo5oxGri990peJ97JiSm3S8gXg52I1dYQLBHgFDhkfar8HzUVSI+Tl+9MTuNDwAjzb2DZkS6/ftcAKaSmcE5z3uvFVu+ulctEpGVYjKmZNW+p3mAlSHzGq2nVDqCb4Lz3QF4E3Vs4KNJOQuwmfkHpuAUJ2QGTdDYmHRRmCY7ATUDk6ZE99AzJaeZ7gehgdXiLAX1WSsxLMtLIdHPZ/u4n79+TEmUQCxXN/8oe3bUcIPOFnPGaYUavV7Cyq9bZ2x31OSmh9QydWO1B89ii0LOLsfbhmh64VWcfTPK7FzHomqLq1q/5NfipSb5/Sgfx8cObnPktnFxuHxL+IwrU9074Ylef0c3jiEAmYf5VT0jz8+sR2rukk7B7evtqnn0o9pMVMwSoxlIC0jGgL/soxEEe4F1BoGWsw+jhRZocHnfPpJNOgzmqLd7oFS9zMgL0SDOecNNLpgutwH5aL6qStyNzzy3+dqChh/bn1mG483QeI3y5ypd/peFq+4ppfuaKAa6MS6DgyTv4gjrRoYpELbY3mCwwqVJeBkxHRsoaz3h6UCz6sZ8uYFRFnnLMcI7Ify5npaH210ZoacbGBmGEHZ5x6g7SeXopjkzi8X/wys4dt0RNYc4Tey/dDETxPLNa7OvDHBTXF0LWN+v4C6943x30LOUjj19XsCAwEAAQ=="
+  },
+  "com.android.safetycenter.resources": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "2cae57b9f2b76b4197d6227e3d3a2b725c8065d739215e661eeafa051b9a9c47",
+   "public": "MIIETTCCArWgAwIBAgIUMfduDosSGEgWuDWLmAj4jQd0ctQwDQYJKoZIhvcNAQELBQAwNjEQMA4GA1UECgwHQXdhaSBPUzEiMCAGA1UEAwwZYXBrLXNhZmV0eWNlbnRlcnJlc291cmNlczAeFw0yNjExMjgwMjQ4MzRaFw0zNjExMjUwMjQ4MzRaMDYxEDAOBgNVBAoMB0F3YWkgT1MxIjAgBgNVBAMMGWFway1zYWZldHljZW50ZXJyZXNvdXJjZXMwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDIIHQS86gdbhOMCKgyj3v7gUfUZu8zQQPIPU75LWaI2Y1WVCNJY3CMSDKFmNc2uExXZUvnPIfWS0NAFMqIwApgvxVDaICXNG127zUcWuWahE3y3gDYcb5JwT8rOOsDuF/o3TuFL06ivk7mieFv8K2pChh3fTRhie38f47U6nAYEwWJsy1hLTcaYkDG3ILSfCrG/K6z+tI2eu/oRLZcVil6Z0wEZU60N5J9mKnmRARPgjGwRwjVVrR3P1A2lmrIHj9shuOQJXuONGQ8vl9c7YzrK+/BUDx7mvmbqKY54C0HsV1f7fxfbixDi9qnuA9A3Ey6Bx9nmvYOqzy0XXWTj0RyAMFOaYM9L6uvKlovGCNqALk6NUUrCmlpd0OZoZDVbK14eTU/C9YccNFOzm1IdkCuc9a6F2UyGYNtaOkldnEEN+XJbI1cTwBA9oruO0JJot7c6txCnHlAL/mQfp1+1UMgBusB2yK3Nt4BC8F5ZHzQuOUMk/uqQAbkq4gMEcSxgT8CAwEAAaNTMFEwHQYDVR0OBBYEFFyJfoH3xLt5D2kkpBypDKwgKlrpMB8GA1UdIwQYMBaAFFyJfoH3xLt5D2kkpBypDKwgKlrpMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAIU4hRXjtQVhXcxfOOGxM/tcDN3HznFCbmmQ3X1dLxZfanIwtm82hQZvDuuHfiPv1ktBKidITfhzAOy0mbjtWDtjDc75hf/Y5mNDUo3SuVdtZjo/6tI+C7D8aRsWDz5JSJVwTTs8PLT245XaPH3M6zdWr454uZVkzrVmWfMVD3VflLjQQARsFxDP15mtRZusyVeELDvPzpS9U87KHOU33AXIE/mz9Evos7cTzIrKg50sjLzT80tgJFA3zq2+cXO/zMDd9An2Q1BAk+vwsjF0YfTLdePYAbNgsc0fe66v9fjmqKk9Ti0mb+46zXE8dWxHmvM6fzWDJu5H9RMKlx7Vq78VeVzFC1L43BVtrVmHOm/chyoT1H6vmACppRbrFWr4iUd9wI9069byXLwkx6xNrDYSx2Lorkyp9NpMvv75ka/Lsl/TLTRxM43dbl1ZWbn7lL+Q9GpfNZ9EBv6rEmA0LqlI+McKl2ZpOGVfdzUVEFXwugacqo7f0pr6wjdo27w5aA=="
+  },
+  "com.android.scheduling": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "457c89317aa0254df271eba36036408a98c61671087a0db6978b8e709ccab92d",
+   "public": "MIIEZTCCAs2gAwIBAgIUNZS8UkIjRH1YDxSCM1PAhmqbBIwwDQYJKoZIhvcNAQELBQAwQjEQMA4GA1UECgwHQXdhaSBPUzEuMCwGA1UEAwwlYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtc2NoZWR1bGluZzAeFw0yNjExMjgwMjQyMDdaFw0zNjExMjUwMjQyMDdaMEIxEDAOBgNVBAoMB0F3YWkgT1MxLjAsBgNVBAMMJWFwZXgtY29udGFpbmVyLWNvbS1hbmRyb2lkLXNjaGVkdWxpbmcwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQC9jvrV9I1M7Tt+Qx9CzNRxpc+ka9A+pO2ZFORS8ET8qemZelivpy6DxGStelgXvxum+YkNK4E/1aEYvKDt2Dgp1fEuxMKm1qNKn0Kiikqwuv2XsOCYEBKY3BTYSp+a5Pqc2Hc5U+FgzPfQu4SXxIPYFEU0/3yxxlGTQL7t1W0XmGeTvdk/iMo0Tb9IqrIueh4zRavyXZkNsygokgsFtD5XQcRP+Ki89hKd6G0mHLee0uSccJEJOiS1q6ZdF/6jFSkFxrprUejk2mObPOHoOE4TnlF94AKJcGIfRQI2s4bTjWEmFB03NfpU1yO8qhf3gmgBd/Xx0KBvfVcPmFZ2U/JNPF8hnR45u0RT/xXMsXwegXTIHTSbeRry2Fbdb+BI7S9PLlikwH9euUBREppT9pKCVhjcH/mTkVDrdDjBvHN9V6BG27ffXQWqHt7+43YJzfwYJeKv3WYnbddklfY5D1RbWf0hSopTJODd0hZO5CsjDkhzrLlAEXXXaARo7rYVXDcCAwEAAaNTMFEwHQYDVR0OBBYEFHa5CGu8+qTRyvU0S2pRUXSaOxvbMB8GA1UdIwQYMBaAFHa5CGu8+qTRyvU0S2pRUXSaOxvbMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBABBt/8uEaVpxKzmrnLroSL+CFh6WFcda3eVKUx1t4wyP65RTsEeXE7NdL2VsDIKFN7Pck3G7gN5nLbV3uUGaYHub22pgJ/51zRPg4nMBICvaDCpXetBrNGq7BeJUXve3P4JdhFb98+VNSRlLR2ILkwcrGFv57k6VSQHm+b0ttqCopi5L/gdvU+gWqu5r37dzrhbt+OFHC8JytzxCfRfXI/+9SlEbIEnpxAKp9N8IpWH5GD+lp01gyjvGsQweGPA+u0JaUXTdoOVSS0zhCyrY+IUDFwNniVEH3axUwRTxPW5uHWSrtWPEUdZ7Km59UcOR3Ue3c1zZPoNHHypLh8VHqHTNKpbk9pTpWn5s3Wz96hhApuO94ciHXq+YEY4VFAevXTYAwhGHom76r4r+QlVNFFgm482RXjxTBHrpudv8/gOQ9nC3y9Hd5paILYTn5bzBxnSlMfmBEK/GHpeHYbCqEC6qP8XeP17xiSZrQPAGRYvbRqzhnbVMgSFZqOwnmc9doQ=="
+  },
+  "com.android.scheduling.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "3fd0ebdabf4a5bd61a3db6a36f0135e3816052f45f60d649f62a1b4f4561e4f8",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAvD+iEvhmra5wFwa9aQgq65brLRUScEIOfwJ7QJCNRv7f97JCaM1xNZ2UDK7oaXTuC2LqOUjrd9trBmPFYUx+cwnvwhSNkxDwnCTB9d6Hixtu1EZhKSYz4uIJgl11xvE2Clu4hcacAtVrXAMBIeZXfhbcH9sNIC0hwpgT7ktuJ7vKcQWdseZndMGovyRWO8b04r7V+j/pXr2A3piO9BER8dW0a14Y2kPgeRs/Mii/rr11/SrVsmC1S90tISRePFRX85tAxh7F7ycDI4ZsovT8UwA4F2iiO9naFj6bab3LYzeVB1w6Cg9kCTCOst94DU5pQkjiERN7w3ruGatrhrNLK/7biauXHmtEOnKspPyEBmdVaK7pLe+dDfTR6wqhfpW5qAofX0TNkCgB5S1p1mwFkKzc7wMPuzUXXq+uWyc3h3U0q7lk7GTHAHmbnvV+fhP1FLX1KshJ8RxOgUVAyAQ+udxtMNZIkYE9l0qUjOn/7PPh123ZkLKS7RqRo17fjxNLnBozI0kakfXPI3rSUsG2//ZByzzRTphSmuGGW3ew9M5KR0/YsMVnvMgFKJCT/eaiBfJZErlbDH/aJfQFVnB1JPw/m6kBGEne/yIRJzb0KECgW0+ijocSBwv1KokNH+Jd3kf1kpWOTiAfaxtNxAY+HSJcdDQIPY6KJ845/IU96OsCAwEAAQ=="
+  },
+  "com.android.sdkext": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "ed8a11a1a249ce666b9fce78e3702640e2d29ca3fb5fa0996c413daf991955ad",
+   "public": "MIIEXTCCAsWgAwIBAgIUA+LE6/sgsV7dU1FGKCfQaxwcg3MwDQYJKoZIhvcNAQELBQAwPjEQMA4GA1UECgwHQXdhaSBPUzEqMCgGA1UEAwwhYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtc2RrZXh0MB4XDTI2MTEyODAyNDIzNFoXDTM2MTEyNTAyNDIzNFowPjEQMA4GA1UECgwHQXdhaSBPUzEqMCgGA1UEAwwhYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtc2RrZXh0MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEArwLpCsyX4dVIDUr2oDACVh9AuU76l6Kpdf/I01AhVwtnLCbO/mdLqcf5v8mvivl9CL46Vxiu3k/bGiYIJXeVKgiQGtVSehiy1Vss2Ev7j8V0mlDxppJz9Z94T/RvV1vMzE7IzrErjnE8whRZF2WKNe8mCjcFZDYkhEdjPouSHUwdQ8bVF8pe0bu22166RY7gVZlYbocQFcyV9sNhV6hvu9/SYkWb+f0UWtMNgTf5NzWyLwyxcSnFPynWcSH9+Z2iyxACmxLblhSzXmyt4wzvhSsk5bz4HDwyt/DMvifprTHD2+FRmPInEm7Kwgxp+IUIcJwpbygmhn18C8ofH4pJM02CM9g3Xl1yanV/2RJGocIl3EokkTthpgxWLN6i2LzZ9KdZQLr5w8YTV/0lAjpml+IXuqnqOm9BwDDvektc+KrHiG7dNkH435gptjgRluv+6bY5zDLTM29ljTSSK4UgrOmcJzThY689Zep/6tfhRrqf0jA3Ko3UzCcodz6ImDzxAgMBAAGjUzBRMB0GA1UdDgQWBBQTJ9MjPvd5LISOb5v4ISz4ehp6TDAfBgNVHSMEGDAWgBQTJ9MjPvd5LISOb5v4ISz4ehp6TDAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQChBr8P89B77snlRXnXzZ4PYSwRgSakbb7L7hKURE7TzWEPHX/D/zgaCCKnHwYpgQ80EiqWUA9l2xUKeO+ZonehduEY45z+7v4795Aa3Irbf8Dl/fsLYY/2h+tMH9BNX+0EaVL68S/4wxd4eu4M4dKKQo7McndhJowzCJIEJrjk0/HzMm8smIh6Vju82BAQQqjNLu9rAdhrkZW5OxAxTQC2NI0hQkNlVPM5KY+9vmkDKKyIiVIqLwchTd6tTNDRh5aP8itfrwf9tDn7YH0ZC1PPQYMin6aFrAYmahua6zxKDbjxJBWxZXRKzpP1cZcg5CLfrT1GuoUaYjThuGLCLuWm0vRMZCebr+ujZxPvyqiirs7L3No031FBzhmE52+DoxNhPPeuD1f5oW4l+Uqmsjyjn2vQRX45SeFWvRf7PZHICJAcLDNt0R0zX9cQhmOYCLjo1JVQbO8MIcwC9PdincrODwpHNzcQqy/v71coDbYyCNOswSgKnSSyvk0hLGFG9GQ="
+  },
+  "com.android.sdkext.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "3115cc465607b98a5407adba465b137f852579e31915c58d6b1d52ffb6559db3",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA5jKP7nuFK2sUZ/MjDTC5vHi2P/lxYrDXX/QLPmlUmSkWyDOXMelzd6+r6fHyAqgEk5Xq+UCUvCzUyLplMLChxb8Y0BSCvE4jq/YeJbh4hEqFJDs7nLE+ASZdIF/ytiZIbtrp7UeT3bLDF7XINbnDw+UG7kAlQLgIzdM8HVCrgHSDcq+sq92fcujawkuAbgbNCW+U6uVSep3BGnEwnFylTesii5/FzBPnQn00bfzWzf/GS4HYQgBRM8agLCH4MCsmSPu9VOGjkwV8WE6On/D9D2T0W3mfNGEJZZBkQebhhiVMGp1slmssx8/78ANHaFsSdU9QRId+xhDecD0LE34MtrCrFD4SVEnRcVg96g9QDk+oQ9X1CsHZtWhRgFqYA0VN8I7UKfF23S/FC5TvnKd8bDj98ZHsr8lILryNrXVU/RITSFTp4SKPcYgzThRzDTcz96ozoU/1C3f/33J67+IpyaPlCPH6TNQrSzyzzwor8wiDHSR2fh+xnRuTSLHD6F89lY149TdIXUjwWX+4G8/onq7xsQZdpF+PnIqjpZnJMuWwZxz0MhqFzXMYRWyukC+IVCqeE1X7dMbiiqYt7zGXqAVgUytddEQMcgikmQmVoD6NzplmZTSWWcOJ9gjPS0ZzvPBAbDbl8fn000P+JMMvCGVIwtzO9nsB4xz1MsD8UmECAwEAAQ=="
+  },
+  "com.android.telecom.resources": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "0d7aa1eef382d660bc183c0f041ba89d40886d4221f495d722eb04282896f687",
+   "public": "MIIEUTCCArmgAwIBAgIUB1/wOBpxybVDF4GiJnuKX9mCzS0wDQYJKoZIhvcNAQELBQAwODEQMA4GA1UECgwHQXdhaSBPUzEkMCIGA1UEAwwbYXBrLXRlbGVjb21zZXJ2aWNlcmVzb3VyY2VzMB4XDTI2MTEyODAyNTAyMloXDTM2MTEyNTAyNTAyMlowODEQMA4GA1UECgwHQXdhaSBPUzEkMCIGA1UEAwwbYXBrLXRlbGVjb21zZXJ2aWNlcmVzb3VyY2VzMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEArngeh4HxZUsUE3RY3uoay6/2r88M+r7CrZaNGGKqHgUO8P3yPxmjjIQ4skZlVBFVFd4UDUz/EF8efWJPUYx5F7YSFpyE8BvMlhQqeh+0OoZcxqgLqqY8drN6KNkWxbyWJfuGkUTpkHi1y7VKzRhnEYqrp93w/MDkXoh5NO+wBX40cwFeBwz9EgqMbAzsN2jJ37b+++ISpawcU3W5k8GKLzM/x7b9DqCOn1NNodznJGz902MKX3vDpkVJJe040qtRLsYehOpzq0v9IDA05cZx8jB9jDkMxYEJ+MojXvT/cTtdM9m6IOjJG9G52rKrqFnFtgvXLMATuQFHsV11Wu9zgEhVjyD40atSuehMN5NNUTGQZPROHsaaaAB1Ej74skT1EkA9xm+1bgiBAGs1gY+hWC0zXNi+66Pqc+PBgGTqpTa2Pv60Rujo1SypVaUYL2EL31KLckMgBSSiNwBG9bPjkt2R1zma2lZLF/e7Xq3YJXmXbCf5oG8v4CRB1oHhwCizAgMBAAGjUzBRMB0GA1UdDgQWBBSMMMAs8Nwgvm1LgMBnvb6PaspiSjAfBgNVHSMEGDAWgBSMMMAs8Nwgvm1LgMBnvb6PaspiSjAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQAgoI9bWE1J9uSDdlUYyiC6k+Q/y26/+KVgdp6PrU7xDu8/l8RpotVlAPZTuWf510K/W+24mSwe1GFFmpDqdvKBycYKmh3XDTBfctYGqverqkkOevtWnvyImf0B5jjpWFfv4FCJRxX4NZ8QYTIzkd0LaLvVa170wrAjuZIpj5bWs5Cyt/EW4MlNPsYOa898mfqrGsXoMvdvYDfo5qkHCXZtvSh2Ucd4Hs7U9X1iOoAksJUDWoOYUYWlCnJ5KY71odqmIkUKalcQ85vYlU5ipPsm89oEQ2HE8cL89WyXu7p6EM4SPniGTBIvPGz2WlZv7wlwi9l/wdRoUU9c5ed21pRorgohRp0sAOOj8VqzJOon1gEynF8ZyR+BYRlMzbD2/pettVzNuz6xcBTcxPWRzmTsL9S7gXtLOIveHZVNS/SDnE8oqvIg8eHaXBVBJmd6TNTgiZckPt0sbhdVoFpxJo9z+86/9fZy0c9fkXYzntnxEMkMdiA7gsyS2hqF4H/Mj9I="
+  },
+  "com.android.telecomui": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "f8d62535485c86bdf979a3597052a51a96dcadb3dd245ac15569c3b36013e842",
+   "public": "MIIENTCCAp2gAwIBAgIUBhBbJ/EVM5B0Qoodkut2Ihb1V64wDQYJKoZIhvcNAQELBQAwKjEQMA4GA1UECgwHQXdhaSBPUzEWMBQGA1UEAwwNYXBrLXRlbGVjb211aTAeFw0yNjExMjgwMjUwNTBaFw0zNjExMjUwMjUwNTBaMCoxEDAOBgNVBAoMB0F3YWkgT1MxFjAUBgNVBAMMDWFway10ZWxlY29tdWkwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQCJfX5Dyao++xxEooXDpdJqpx1s4vdobQ7VdOJrxjq9RqfYeHQFw1BYFk6gSag+iyQL5COHcmfVOYgM1EJprGidsyW+UHQZZOd4rxK9s/Hhp8vxZUt+lEc4uD1E6+CEC7NYOSu0QPDUCONsgdSE72Tp3mu/hN7Za7luCDgz6TEW428HjRx467bU7B31xqSKfY3aUenkiri3g6tWcGyq9ZAWwhyuYaz8ofrpqWvWvGyZ3bKYKN5M/NqPaeae4fIIJQY/UEy2e6mu47g+Us4Q+pCJhj+UrwS47DZUa/R0O7MKnz+k/Al3JwAJbz+dlFemtX1YIXiVgf/auLQSFiturmDLXnVBRC4spzqK3oxn+6mEpT4AIinontBJewdjbX7sqHXbKJRuSMLuSlSnE7cpMftVUp0g221PEtgUv3aWhAc35GG+urXE0RniDqI7IbZmuu5wFPrQ8mOX1ej3rCyoAq2jOrXyk2wZtLmE4c4U8STjsyEdDXtPN+fC2ByCUolAJisCAwEAAaNTMFEwHQYDVR0OBBYEFI5zZC0B3srIGvNSt71TuxOJM5NFMB8GA1UdIwQYMBaAFI5zZC0B3srIGvNSt71TuxOJM5NFMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAElIX3K15mSAAu5o1/jkdmAkeNjLXX5Q7w2fPE0VvO8820W8CYzh9kWMZ93da8ykcgdKSnMDVO3vZE4Ggo2zjNptAg3vxkP4Gda4QJeP3KtldxiWU6elgbF+MSjBliyXCD+uSXgIaOh+IjKxHa7dAcZ8w0/C//kqH81sROi8SYjlOrojb6ZXgRQPhGkfhiKeS6aWYfkT+14TzvSmkDXVPw5OzZNLvqIoqsNppA2EnSbsICNtUyL2Jv4S0/eoBet8VJbg1ZzgE9Yy3jkgxpjY/GOVoazmttec2tqgE3yMrt2uLyYRLigDvuvg+0QzOGlOCUDtKtUovIUK4c8IbtnYrNbH7D1HjccMdmFisGw9vjqA25jNtjQAQPdQTn/6XeA9F5UuYpjOomnc7/NHTGdm7N7w2exCUjtn4Uf5zmQcoW8GEPsXZxbQS3z53wVDnRRl+sNvEJ040NwJntjymf/NR7hqnMvvMZVo2c/hugRpU0Lo+GWrLm1wcAOKSutGfsSJ4A=="
+  },
+  "com.android.telephonycore": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "333ee23a974c8c90e610375866d2fc97ff58a6491651dfff6d2d3cdbcf3d2df8",
+   "public": "MIIEazCCAtOgAwIBAgIUI+bDaUPOr2aJWAhP+lPZPs4sC+0wDQYJKoZIhvcNAQELBQAwRTEQMA4GA1UECgwHQXdhaSBPUzExMC8GA1UEAwwoYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtdGVsZXBob255Y29yZTAeFw0yNjExMjgwMjQyNTlaFw0zNjExMjUwMjQyNTlaMEUxEDAOBgNVBAoMB0F3YWkgT1MxMTAvBgNVBAMMKGFwZXgtY29udGFpbmVyLWNvbS1hbmRyb2lkLXRlbGVwaG9ueWNvcmUwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQCIsCnwKtYs1nIdthJLSrp5ie5lHOBM9uvYP0m8eqXybNB92FLV7w3LzgUSLxCjgohst3wpDJiFyRgPe7qLP2jW34itXMdT88gCW85HcgEErX0dLQFba3ZNU6yKJ4TOu84mNRh8OAJlu3/KHOWlLuTPI9DVGCc04GldKoXP/X8yEGwGhVaYSQl3GfZkvg78dqqZwn0Eo5/5Pea2IztLcF9h+EnEIugw1WbGPe8CIik1CnebYOVKqb9Kih7mH0mRwsuUp7vehCSSyE6KNTQrxy+QjATZYS9oRhSJtDDq6abTuiruUMmJ0xtXvV4Lp8aJe2WWhdmvHCfmX2v+PCWG3kXv3F2RKvXWeLvvbJ1jJn/4zAM3DBjWLSIZGSuD2OTpjozX5P7i5aTOkWg9lwlwXgWUuGFCTtPd4Tx12sqTfNBMKyHNeOxX5AuGXh8zX3zFtbCJs+fxKYrmesGpsZjKY4LG2FNSWJrufoWRNfNBUTMJGpYhjCvddTeK6331tTcMBkMCAwEAAaNTMFEwHQYDVR0OBBYEFMY4wFekkwmhLnpD74Ls+W/2mmNIMB8GA1UdIwQYMBaAFMY4wFekkwmhLnpD74Ls+W/2mmNIMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAGQtOtvtQdXN/BExID6f1nbNDTYo4/4Y44Kcj67gpiH3Rk9QP+MV5p2AehFxFudBA8l0ogR4ZwR6IE+0Lvh7Ate7ETu0dHNd3/3iSVp6+MwIFcxR5Je21LiACREYmnbuFyomaQltf3uX2SPNpBc7GsvXTWWofkve8VfVu0UoXWL2kTvF6Zp9FOP46uONFIz26dGFKWtyzqPBap9besFgzMZf+N7wjN0wu2f2DbPEZ6sCxgJ99mTmU3+AuEGXh0Gus7CIvtZpyLh06NBGWzEvS71vNK2EEMnN4QJ6zlxF93lELyOzZ9HInAxGRTZ5D2ZMbs4/0gJztRrOr27VFhxd8BNnm1qTQjo6Jg1hbllbUuzf0/Y9XTwhb4Z0uR8enN3XuRZ4HqPBTumHFV1JmM32VkFnH146dUV9XfmpyTwoNB5WTfoLa0k4WwRDJG3gaoMWO0jvQuSaSfcC9CcdT41iK6n8KyRx12TS6uzbfuQ03jIgheXZVz5yA5RWQU3FIJMOYw=="
+  },
+  "com.android.telephonycore.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "277db54d3b52fde20f69537c69a56f638d5f2043a7994c04b354599485783460",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAlQTbjws4G3WflHHylJ/DL23xtvWpQVzWj2aO8MjZ+9VMoqlwuJMGyeJ1pImd+sDtZrPNurUDFb4Mma+EJEn/DIjKgOQ4O5/3MNFcrWlp1J3VBYuwSliOF4gNFXvg966c/iaEdSh05aWy4pmVZqwa/2get9ODtM5JX5Vms8+xfpZj/0bcvhY7KbWXQG25FRwvpq1ka8GTkfJK8cURNUbfzi5w68iw2sG7jQdccnvgg8IqGco44cMJ06wpzQ6QQMfkGtXQU1ZPU0oc2Mjc+jEFrJQjUUlEH2f9waqd+HQueKVYfPM38Jj6YWN8HZzfDIok7It8UmgKdQi0wqa6nti+2g8v34Ey1srliYPpKaK2VZjPhAdstuLvs8RHCBp1XAR8Mkip7Kq7UrmkvNJUVGPWUR2cbaHEa5/skBM8kPnxcvn6casf4kAqiFOiIsdB4hYacpm3gQK8Bw+HmYpVOitzn9hB/bjbEN+swuidtkqhY2MfU+s0xyq2RlQnxCJuCDQf+WPTgyxCJjSyxuR6/k6CzgCcevEH04tikwJpnytESRfYlNgfzILX7QcmmDi0oIg3kDh4KRBTyuE9vtIvkMqFXRXf09+PWBRgkGiSbkrC8gVY36PNlL+Nx6zj56ml86SIgkaLivpzZ2pJMzb4WN6qOflA4hXojXwWGQrZbLOF7+sCAwEAAQ=="
+  },
+  "com.android.tethering.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "3928b63bbece95ede6020d338ffc36220005e4512310596554ee7ce15094fa87",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAyhLd/YP374vMBbQUyNu4SnTOEvFDtKTzT8L3jz0lkqkIOdydnqlAilYYNw5hroCjXSqED2VIb5mteKWZ6mhTEPSESEuRtktooDZEoERNUDSX/iXmxO84k7c5xLERS+ucsGcHKckpXoBQCXl2rF6FVzVztY6sAq04ADQkJxtwsR9CUijPpFAZvQspocxhKLeZB64tCCIuXSvlSfmm0N3liborRUJZENq3e8s/eBWRbQtzA/y1M0c4SIgPZyGBxmXd23iUNCgTUICBroDFe8ETRfzin8y02Kz07M4uBzqXsBN1b2d8Ag6AkuerV25zsU5WDTBmEIUjxU5WDmTcT3tMNP1/DxlpAFos/uR+4IZcPncmFrXDp2iWC32xP2SkBOhmhvImrirhL0F/hW65O85DNHdYOPRoYSrA9fV8NbUHgBbkTuvYST5kUMLhVSqebRZQ4dH1HcMMvBv4ALYv5RGSiH0Z+CmX4c7Lqr9fFlSwmPjoHjzL2zX5Fl9JQWkpnvacK13jWXxpK+6JUcKbdxnJ5RL7JiQbCxpU7ENKzPDl7xzQczWj+PA8s7wqvIF3R7q/0cVZQvb6kISjPoI+rbqR2JPUapazraXQmHmOMeyGJyetfUPOnMJqdvsxlHmPZ1+wOe40kuhFfhweCxdIiD4G/sUzo+8euNrxKMz7XgpCmD8CAwEAAQ=="
+  },
+  "com.android.tzdata": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "d7d5c52e8e5d9f1dfadc0201f41b9f1cf432a3ef75dd07faedaa9a4f6ed3c852",
+   "public": "MIIEXTCCAsWgAwIBAgIUcAhClqc/xLjvE14RoU06loGD7Q8wDQYJKoZIhvcNAQELBQAwPjEQMA4GA1UECgwHQXdhaSBPUzEqMCgGA1UEAwwhYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtdHpkYXRhMB4XDTI2MTEyODAyNDMyNVoXDTM2MTEyNTAyNDMyNVowPjEQMA4GA1UECgwHQXdhaSBPUzEqMCgGA1UEAwwhYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtdHpkYXRhMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAmOqCMY6MCuqEUYuBdp9XKtyYu0flBAlqElPkRMpwLbhfVE5Qz3c/BrnguT+TvSdqumVi/NynCKjizvmtkJ9hMiz13fJtRY5S4jOvmkSxb4Wcsuv3GyjfNrjMQUZGMpzHE0hMTOVB9TRtm/7ZPDdians50NJLgzz6FziMVpsRtLvmMP3Sf0c954ATGnz/joULAjbUsM4VlGS9nu/LzomDlMFxjv7QalcQJtXtH7iT9qqX/rc93qqxfa/yEEzk8Umm+QZJyWxGB42xfmBCF0Va+vAyIwmqEyIO6M4/lK5EXKuM4HozhT42YRPbX2RJjI9K61WIEPAuSHkrCRYI2jueds0DIGWRaWLfQB2OGH0un0jDLlq7jzJTXkzBjxFsT3aN7uH8j5AErvb6aOkVC+/x3BdQIniOMOFdfuayawcfqoDdF0eSgxceIQtmjqULuAhQ/xGRPaDI7q/a5jRzxAmpUuY2NMRD3GMMeDM2isw8rWsYIYftrwlqDG0C2vPfDyatAgMBAAGjUzBRMB0GA1UdDgQWBBT5MauqK5r/zd/XsdzbF0LB2JStZzAfBgNVHSMEGDAWgBT5MauqK5r/zd/XsdzbF0LB2JStZzAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQBmbaXPmHm0Aa9xKUrKGygVnloje1NC2/liMMnseGzxQjAHWYBZodaPK8BbMZTbJwawpZFNBKLHwsf35f+RgN0zIuTeFPudgq1bVyi3JdnrjJLsApk86pJc7dREaQWWPYITZV+i9Fer4+RbHfCrdl3hv0GxD6MMMM5td7tKJwZr+XUkyG2XwC3tIKhwrcFGxtmc0k6YvXJ7suHOGdHPI+ZdVbFp4lAE0n4AdAgCrd0rI1Qoz1Y64CnsTiz1QHuGbDglePqFIVg5wwQQNVVqr0aRQFZyYplVr55Yjptk4723C72Mh3djpZmu+8fzlPaqPo9xniyEpWvkduZyXsPXjoHAO+RPXOZdeLZjJzh35eipojtijrtUscTDeNDU6MLtMBm9PH1ZJLqOLSP4zgvi0oShBWpVJXR4LDoHvkzdaSU6K09n0tZiFZ+pTGg+JSuOmR2IBK7kkLg9Q+YeFOH8ieJMxEIZjbzmznB61IuwRyVYLCLkxbZGs1xP2xLBAqM+1uU="
+  },
+  "com.android.tzdata.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "53f6b78e8303b0ea97debd21b902012a37a03edcd03b6b16b2e1c7f60cb44cfe",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA1SRdJiP9IhsansXIKaNLlFexLZlYfpwYpZGAsdniXVlMAM/OBie8oYW6V86YrVYbfX/WhhrWJLHyT9JqjVmIHtIrOwWOacGoicxqXlELKk6gCW7JEf+WpYf4L3wlaXIJa3BXSjrAbaeScDga5cvWSmVrraeuaWJZxVsC3oWjHCe0OyfR3WVKGo+JHGXCqERZ7HHEN30VG13jMu0pQgamMcsGkO8DBEYLM0j6Q2jEkkJUjCb2ruCpthylqhKtUySqAvTX/KpXxWSXKGErSMx04VbE1Wk9CpMK1c9+Y62bMCvchbzh6Ny+/VuIiia39hOJHWswm8UqWuoHinI+1q69i8UgSh1BaswosT/ggTzCnWvoffvRPJaW8w4x84PEl/o1H+PSLnuIFnbAsbSpBdUxlYgpsobn4nFHBnuRs8g1tlXtkPfuYMguSb+zvT87wVs0EdOdLBev1fyd2gQlEgjeHRb0T12pGIxGdx/fc11qJmfAlOoPjH88cC0TjrV9UKumkJJqQwsEMGqob0leIQe71PxzJJO1Wf0E+Z/Qn61K/tf9/Zg0wuXIoHYbpDFrONbz2pmwwZr4os+hT+Ug06U4NtaGGTUr+2g0VIolH7BiNQ8VojoR9dtRsL0//2CH0B0xsmlz7/w1sVkHhYEOdDD7370xpSDg/6OTx80wbylAGw0CAwEAAQ=="
+  },
+  "com.android.uprobestats": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "c14ffb022c6f1084f058bdc1c6d639fff7b3a0b105e4ef6f109acebcbe5b516d",
+   "public": "MIIEZzCCAs+gAwIBAgIUDOVu5VEVIZZb6hgohOLs444Ayl4wDQYJKoZIhvcNAQELBQAwQzEQMA4GA1UECgwHQXdhaSBPUzEvMC0GA1UEAwwmYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtdXByb2Jlc3RhdHMwHhcNMjYxMTI4MDI0MzUxWhcNMzYxMTI1MDI0MzUxWjBDMRAwDgYDVQQKDAdBd2FpIE9TMS8wLQYDVQQDDCZhcGV4LWNvbnRhaW5lci1jb20tYW5kcm9pZC11cHJvYmVzdGF0czCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBALdfEZlarl2VqRXpkxzcsK2x0JvX2J6hsurIPunzV1gVAZgZF3GlOTwLYSIN2NQVMgkbgM6n6Kp3K8XjSrAfBiIA1YkiZv6H9dsRUk0IR5//bzxYN9+fWK0ChNy+JmxaFddp70dFX/bz0nfnkW9DBIuaUBrhnBcleKSedFRSUn6F/BlozJnwhr/FKhovmyHzBd1S7nCF5vatR/9DFY8aB3UJ0tugjWbut7JdXGtfcUrSGHLmLoaloyIQKzmjKOXnebiGXpxW09iW3m6AIOs7IfTE5ank6HX+BPFfCO+WaI0m/4wv5xtVB3ONhfPgq1uqgU7eOqUf8xBUtabqc5WZ39LLWfVtsng75256qiby2RTMGbiL00eCG9dXKCvmnBSjss7HIDhZVLhtXE05oHZkC2gdDScU/y3y6Kxfu+Bf23ofdetLCSWw7VXF+taJ4yX0nXBbznaSszgZoeknvl7E5SEAtgopV+qgGMUvM8R3Eb1NUT8063S7XhI7P2rfd5RsQQIDAQABo1MwUTAdBgNVHQ4EFgQUsHgz9mfSOMbz1n8Q14YsN8YU0VUwHwYDVR0jBBgwFoAUsHgz9mfSOMbz1n8Q14YsN8YU0VUwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAgrhoOiDUCBC+27h/mtJgT/x/qH2lEMqW9VQPpUgPO6Xscr2aiRE4WlE0oV9ZGJplz2GM2vrt0RI4vI+Y1PpTg9OADsK0CV2cG93Z9/EEjD8j4AQ8QLHfJzKRTswDzYb/h5rxvZfyKxEAoZsoR5yKvgGJxKLRaGStU/S7PFV0Y8Cg9DsL8/KTCHJIhGLtuA6rjRgC1FBT4jfj73mAj+a+eCR/tQIqX6rrXNn1UR44uuRnnFyi1VbpwB7dXSjIzz12zauYgA8z7K6Jkna0gunNBLjIfAtG7hYiZmD/t2SVsDxvUJhTjTe5RnLoqLfdY+WX7CNotNzdiAXtR5Cp8YLXn3D4EvaMuD8Hpg9t7rlC3ZWtweNZrU4z2vY4hLUwZbH1AA9j4SOfSKYognIvsHo22NNGbL9jVz2pwZtyLpHsFJZECwSt8ZObysvY4Ff0BMTtFqqooAgq2skqgf980bPNfTIzZ61RWObFgEo8xp4AgFhrS2khS6H2uaAwozLAGpjS"
+  },
+  "com.android.uprobestats.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "033e70eed59698e593bdee3cab8c8cd64f4aa9eba53b431f508c68684e12cde6",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAs1vot9gEq80VexnuQKPmtCdOTRfEoT88n6KfBzOpiJyvQnY9pEug54EGEAnTEuLy7zciUdYsECOsDw12Kh5PdfHRGIEtXR/WxVa+dyQdVGaHQCm6erkIs7Som83T58DVfYdgk0BtgNY6pxYRTDGEYgor+GRs8bGSHESF2644Kd0LxVXC8I/YjWc4ua+l1EKnIIBHAN967aDMoWTd2F8aLDzDi9ku+9TX33P0PcGw9ye7R6mlN+cgW049mRzfVLaWVtPWt6nyyNmCoiT0uvns7ki/NU4AddKFAEC6KbbREuPOazWaU8Das8ikhVvfCOeK42u9lzo3M9Ov04jN5XszDWnG5o2DzLegjuTLcfcpnlmngd55UCX4JiRZGNwYOdhI4ix2rgfh0LzcD41mTFDcDXQlxnGy1SucaILwojSXnKiaheolGpOrjfdE54My/vZHIf/bIc9UPyLDM568nXQnTXtto2O0cvDuU7E+C++0kV/K+/O4681ZSRdu+5O1Q/rhNC1FyQyL4+3aLiDeJDiOc24csB1mE7C5rup1BeSLteHUlZ7/riqr1uF8IgsxUjQNK/K7MJpzsCUZCaOedLaIw26EJ7QME+mwPB4bwScKBKQj/0l7hzPviI5IDYHhbivmTrRXUHqaiwG1IvSanxRmO+ABD98b/3b15+kCvFdgwTMCAwEAAQ=="
+  },
+  "com.android.uwb": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "cbd19e8c36e93dc50f15c82d926d2395e13a9f7a1b7dc77047c6de7095976241",
+   "public": "MIIEVzCCAr+gAwIBAgIUTCvck+WSbEmna5OQeXziPNCAbZMwDQYJKoZIhvcNAQELBQAwOzEQMA4GA1UECgwHQXdhaSBPUzEnMCUGA1UEAwweYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtdXdiMB4XDTI2MTEyODAyNDQxNloXDTM2MTEyNTAyNDQxNlowOzEQMA4GA1UECgwHQXdhaSBPUzEnMCUGA1UEAwweYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtdXdiMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAmh9+jMn0EDsSSmf5D7EYP5aGATTSwJdt+pzffXClnJvTOJSzUTXx0yuvPdTwaGgo4sj9vH8/RI2T7XZ9mUM3hWYAm8RiEPMO39NlErQZMVh0NEo62v/UE2O6EEChQLJDkNtu1umyxNzXWDvSNz08ZeMRBkmsoWtxgzH9ibEKdzD63ckl64FD9bxwUMZ34YvmUmdZmm0TDxQdKYlru99ZqzlMuRWD493NlNvcO3xcsqmzEao7k7Edr7VWGOa8pBROZ8FLAYH2Zo1F88dCeCNyu4hnNTvZIAhQoQKsPUClgL/7gWTI946cQ077ivTxDIQkJdJnyzgOHIbF6EJz0ywZZcjAMk0IKvnHdjDOFpdhNbQO/jELYRoUybCPg44S0bhxz7b7l3bw+Z3OFcQGYSqsS6IxjJATSyiajhLYeLIZTlE84QK7sMQTuog4Z3NeZ3JyH8uANOMSowj420/YsNl1Qz4paL+UXKgGKzRip3G8vA7ZhNSjFKlZRA5WkQVu2MT9AgMBAAGjUzBRMB0GA1UdDgQWBBQIcEOTSiTt5Q7isb/pdXnbovuBrjAfBgNVHSMEGDAWgBQIcEOTSiTt5Q7isb/pdXnbovuBrjAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQCQ7PI42NK0PIJu36jIHFpBJMB+OYrrYGa60viP6zjQd/Dm4TMmJce0crEKwhmgoGQLNlKVr4GiZLG5h9R8rKSiVWAXCgfkN6ISPllxdyR1N2C8wn6Yi0Zuphsi8r3HJcHjPV029kYU5O367nCPz8qLbrT6sSpJqoGsWgM8dZPKvh+YUeujFvdMiP6Ga7dil+MukRUnKZZvyc1uQeGRJM2i77jfllbebTLC0ug2TKHEI42zBTxTlyGsJpr8U0W91mSYOQ3QdFDjx6O0mO0OQiHLo3jRZKCT1xicUAepf7k3wUE+6M0OS+K4eKYIZqdweTYDnRN3eDhNByRWWn7PhQ2jcPxmzHSDiRlJYGFQeD5Z+zKX/AjrJpmSHliEZqhnUjfCRFQcPDhVXc2ohLhd6l4HYD7R6C3SCVam+iIlNQA1CvN/8uiVOPFXydd61GRMCKXQ2R1avxa9lmQse+xvOHxtnD4WWHGYrtKBOe3WCAs7gjuDntP0u+RUwfCcYnbe0Fo="
+  },
+  "com.android.uwb.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "143819641a4e127de34ed84d9f4b78ddf86bf05c957885ea149bb768fbd9e759",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAtDXILuDNFVSprDGcbJNzCVOkozmSIE9PIrr/IcwBL2ZuHuOpMhq8+8fo2SDEk9Drn6qtCwX1N1fwU48EsM8NyGJBJtrxd2xpze2G83YAda0Q+AoNGfFFg9qDvd61t0J/PwLzYd3prC/gtX2NjBB+lk+fUsmE1ILKDEflPwz/AN1XWZWGL+hHbnoAWtWRdZZu0LADR7fogCQ+uo9EIsv/AxjEyTB9JyS6rLDWmCZygE5umXclkxmt8r54OOhW6c0OLX5uzw0Z/IZe8ygNjoEhSq8hll5SMVAn0YvC28wEUPsdxm+gxJ8u123rxSvWU9lyIzd3S+NwfJM/iCslDLxt1mqJ4HzEh4mdgviBNoxQ3QZ6J5zlRaUzGcAHHWGoy9D+WHscI8Rb61YV34bt7Xj9Lr/7DDoh/4k5PVlG1bwj+V1RNO8ndwudlRT709Ran9vZtXdGJ38ct7KFN730Hx5hyWJIbP5i7SVNiO9C+rcMEl6mBsUrzHs13DTsFp38O6WRYlZPeyK7eJ6fpMSaZSj2MnuszzpKexie1PcIfEZBMTMhIXDW4TQ0fSduehaq27pSlyJYIwrwKEuqy9syS7yb7f23HND9D7/mRiccWNOCyrlGPr//uR6sCxMOX1SCwu5McxFVkZNJwOVDfKAcn9++L3DxcWUzA3elR355hQzVEAkCAwEAAQ=="
+  },
+  "com.android.uwb.resources": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "344fd9d0d06ce1bb9fe73b96e7e6a6316581d5f43c437cab4cae6bbe74b447ef",
+   "public": "MIIESTCCArGgAwIBAgIUMat3domGxxOwetsXmTNVfR3yu8gwDQYJKoZIhvcNAQELBQAwNDEQMA4GA1UECgwHQXdhaSBPUzEgMB4GA1UEAwwXYXBrLXNlcnZpY2V1d2JyZXNvdXJjZXMwHhcNMjYxMTI4MDI0OTMxWhcNMzYxMTI1MDI0OTMxWjA0MRAwDgYDVQQKDAdBd2FpIE9TMSAwHgYDVQQDDBdhcGstc2VydmljZXV3YnJlc291cmNlczCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAL4/ExG5jQORo2VuD1qhEPNXdsB+uX2CP3IKw7I25h939Au1j4vqHjOstshh+tlo4MoWvc8Etzq/i7OKTLOaFi47rUiUWMqqOP8i+93kd7gtqBEPGE06pg5OrmBENTpNrrDCi1MWQdlMUsUaBTjmZXvlWAuSpQjgHaXXvlg67/o3AknHsFVzySRc3hYtW4DpdvxQXV5Q1xO+ZmngGIAIxrasAYClnAY0lHlfQTHUM3kPpPI+zkPuw/LT7B8aLd17UWt4MAjKKUPbeXnRG7o0QTxIEsMRvPOHeBZvj/6/osQQUU6MavwCor1RLzF0cwEzG4p/UOwRj6rWMU7+uG9uDLSjVo3PnUqtGQByiUzQIuMzMi8LUnItjeCSZpwgyOxBit/ItPSiWHPN4KKZkZcK028Z67vsQA/5BJhAA/I5C/7EajX/ovwrLbdwTOGJI1MuREHpvrGtE5IqvV+p5lSQqm4IlORUhZe2e8b8o6ta6/0drQ2cqQJ9eIrNOKgJeA5ZCQIDAQABo1MwUTAdBgNVHQ4EFgQUoRrSYh5ZpngUXZ9WYrDZSFeFfrwwHwYDVR0jBBgwFoAUoRrSYh5ZpngUXZ9WYrDZSFeFfrwwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAOTG6z9Ufk9j5NoqKVeakGdgz/xKt8xcMNqXahQDyWs5fVD2+/gwitDWNqRvkESQm60MFi4KlOAowkBP3shzM7P6OnSmKICM5smVI43TwqJG8w39zhXykgaGwQG7ogbKDPUKC2GzGy/6OmytSA12RxjZ4k3K3rXaE5LmXs0Zjx6dumh/jUxASxR7zOl+Bpoi3h+2DPisISQSi+pAenSEoAIpQ+51tc2y2lXKLuYDH7o0E+4llXaenyNXsbNvoIAwXYpszzHRdRpNGO52eeDn6TBfWPqUwOnPpCbubzMMGNCGXsBFF/w1PVVxDwVvOjl9565yejeN8Y7EcdYXRBiv31LfQM1WBqfH/mumLGv/XIvn6TeA16tsXb4BAL00VeEIPJdPDx1DMiHazNd9bRID5LdzrQzQOi3wkbQuthlpJ93cTwcLN/VugNnP9xpQeyqcDeDWvgC84vPESd6WAwdYi4BAi/IrDFCIoBOxtmjZAizdsJipl0dur6vcfzcoNYI2c"
+  },
+  "com.android.virt": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "94680cdc19b88ac4840d95b2c3c32c70edaf6eb2516c47fe3dd3a65a4ddc7827",
+   "public": "MIIEWTCCAsGgAwIBAgIUQevSyrZRr6SEfe8Ijbs3uWhftwQwDQYJKoZIhvcNAQELBQAwPDEQMA4GA1UECgwHQXdhaSBPUzEoMCYGA1UEAwwfYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtdmlydDAeFw0yNjExMjgwMjQ0NDFaFw0zNjExMjUwMjQ0NDFaMDwxEDAOBgNVBAoMB0F3YWkgT1MxKDAmBgNVBAMMH2FwZXgtY29udGFpbmVyLWNvbS1hbmRyb2lkLXZpcnQwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQC9r5wK9nfMVYYOv4kooopFGD1m/SV/ApxlhGPdSRLj7PqD0QthRPtCGBMy19Q0bocawXRv3awja/l5a9gPRZ+2yH/4/LPqr75QY+9vMnFYdDCNnjmLBL64SgZQg6KM4JgysjU8YCFaw69/kitfmJMSOT+JVTzV3sjPIl2o5fdtE/f9gcJdNUknM7MWg/97bWqjekHK0NMomnbryuaN1t57HoDMjkvjqeOFZo2sfD4c+H3OyTtY/56b5E50eNHhCIL27JiRVHtm4piCqpRVNbvj0OSe/U27og39BHNQ232UWh15Z4s1xjsqP4+HLj6AsiIQgm7oGYMEvgvM1I8bReF7G/0J+Q8648hKQyXALAKn0U6HDtwnfz/yL8CCSd3vBUPK3+hmzEoOjnIbqpkBx8mrE0J2h9GsoIC6VQvIw1aje7NkEVw5mZy0CE3y/31JnojopnCIaVSqt4n9OLYsO23canGeB/6zUQk2QRwMl/X/eN7rtYdN3jJeK3gV/tuyTBkCAwEAAaNTMFEwHQYDVR0OBBYEFC1yPXcRv6w+A9jqpd4YPzL3afVOMB8GA1UdIwQYMBaAFC1yPXcRv6w+A9jqpd4YPzL3afVOMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAK2atYpP+sgGC0+32EyhiF0ndG2MwBKTWJg2F8MExRWVqBMp8qeTQ3KWoL1bkb3gwc5mthw0r2NgJMTixG/ctMvkSsKPqOyDkAfzECc4fyu7bl91vyqwl1H+eGPTHt+3wYh0VA1hNUTPGrSOJ+IW9Jja8vCfnI2idB8KEN7QHJwgmx/ZaoOdJ4XaaaYqh8Bf6TkqsUTEZZRPYdOxFa/0AiXgVSERGEkmCfi/ReuSTP+okw5hdlgVTFM0h77lQ323pJPD7576cQd3y3hN8tqylL/wgALyUJlG3w+H0mky6jeKQOCqgpgOepr7YQuej62wdASp5pCD+U9VkbZuZrHjU+djOpRNNlpgfwSu1eTSCt119+T4k1o7m25yKYXyZHtLgmfCrKrVN+FqRyIs9SVZWQgFfT/9idvpizaSaL/BVrpjREmhUzoCulKiEk+Hf4ER5soNzBMnm6EIzr+DFbYKMoHFMoSmVWM6w/hixdIqRGf7E2bZbDlImu3Ll/C2TiLS8w=="
+  },
+  "com.android.virt.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "c551c7a1a5f1a053351e02cd42d5c636863e1861eeb5927d289a3fb62c9751f9",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAtlRwJu8Bume0w6wAG0lf6aTYHr76xYgoz8U1KYUyed8o9yLQB/PQ9edHMCxQUuzfqk0gBJ3kDBaZxSfH3jhIXTJBDYj2+bcbrVhyDYTDtK0jdm/4kC+fGz3eenGMKHSHHuSe/CaXRrfC5Ki44rs78cv+H1OeZe0FFdpKx2SIT7M0WRvkJl4iHq1rebulw2Y5zOCd17LxPi8emqBALDpQE0PY5SEN6kXUExCkZeooAALGRQS/n1+Jv4q+NcptjL+qBWR5Kbeb2/A3mja3za2GGQNaRlAUnEV7P3Zl7T9b/e+mMqO1+WshXAUl1rp/QABLo3aECXR2xOp2+aQbifVQFn3y8w0jcuipbMUUP1B9rnva+eOSl+uH34GxFciBDQtbUOW7E5qdGaokwy4h00nOaQbtJz32frmvUm3+sBaZMZGmdp96+APrcghJP7i33tJJAsPNp4aZavoBM3kawEv39aNGXFYlEpGFHeIpljKQrORV217e68Z78sai+QH0n0VlNEWGx506HejPjx8JOUpvhrWreR/jzNPqu8O7Lt7w0LrQFYmqGb+xNOsQzAC9DsCDaCw3J6/XxBR0fGO9f1TZfCjRjrY1ya0ZIrNx/R2tIHpqw/YX1Vf0IMBi7mhMXaxgAEUpOwUOlalEhC1k58DPVCaYe33p4OZ7mSpznmCrDcsCAwEAAQ=="
+  },
+  "com.android.webapp": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "4fe5834f7d3f3246adabe98a47d069f22d076584b89c1577c0f126e4353464e0",
+   "public": "MIIEXTCCAsWgAwIBAgIURbRtH4PTToE+VAXBsgmUataXUiUwDQYJKoZIhvcNAQELBQAwPjEQMA4GA1UECgwHQXdhaSBPUzEqMCgGA1UEAwwhYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtd2ViYXBwMB4XDTI2MTEyODAyNDUwN1oXDTM2MTEyNTAyNDUwN1owPjEQMA4GA1UECgwHQXdhaSBPUzEqMCgGA1UEAwwhYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtd2ViYXBwMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAyqp8TmNCgLE7uU4+yzp7NQEyJG2XnQj2fLK7RzPFBbnZVx7ZX48drCxjWYPoKDpzyC3/uBgPNrq5PGWd9P4fwklZTNnYcGdezdz6qjV11BhLECpE0vBiSEc9yHdET0GiXnsT4aKmWc8zgXr/dLgVfb2sy9/RMlYq8Q+EvIiHPJs3rt1MGJSnKUwIOGAah3eZHh81x01queusNDpAKYZHITnZAE324undoWtLmH0tqeyg16W1F4oFwaEhTfwHff7w5FqG5yXVCVi8PyX8dB1HAUX2EneMrgpZUeEW4KMltOJQd6sC3EGvU/Yu8fs4LV0vPhqYGXBKSyzOd3csyF8qQn/0bgQYw9ZiQ+PUFG/Hye6swTlx5OOoW+VZ8gxZbH42u9r43RE0oT+7tehlDRQdgpvyfdiDd1DNz0U/GlZgQ0QZLjCiUCiUfKrCPfq43E0QraFbbh/QXsCYq9LcgKSftXEQg+qg4p/I2615YXP9WpTio6kCq+NBSJJNM2gN/p89AgMBAAGjUzBRMB0GA1UdDgQWBBTkbWmZljyR5QR20eKI4qI5leI6STAfBgNVHSMEGDAWgBTkbWmZljyR5QR20eKI4qI5leI6STAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQBVbEk5vGq6cX0zh35QwyDK3JBsDCPC/MkKzGHVuSspGo2wBWsFW4fINtsBk0vUttlwjsRfzZauh9wepzvKaMOVt7V+bjF5aLLFq/Vs9ohDTjnYTdZe0yltUashidL6v3EARTXKFn4a4Euikb1jqZN4SEeYfw5N7pAh3Ii74W43NRyrqxOrBRUTIWOxsAy3T98/aDUGsJSrETXq0FoWrehcVyoWHCWUTQQM3/zWNou3KVR+8MP4BGQVMf4Xx7/xRtxLZjiNHGTczy52OKGR5bHxIYvPEQdiExi5dtOKj/4mb6bEl2JMj3FBPte6DS5sOonf9yh3ktMzYrUebEvUUdkuYzQ+735RNNmxLxPhpOYN3SkB5RYA7liYm0NKijQfR1te4au+QsdBVverjBgevaXc8NTDJ3TsxykxdWQ/yfbVxuJ5y2WC5K0vgwUeoE3kWi8KE1JZlEGkxS/ThClxiHNcvxy+iZ5cXSP/K3aM27K/XoVIOQm1IEec/sZCgbTkzJ8="
+  },
+  "com.android.webapp-nested": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "8dbf2b88f0da92f026388f058c112c12d19e19b2c09fd63f9ff6fc3bbe99d73d",
+   "public": "MIIEPTCCAqWgAwIBAgIUWaDqDKDyuvjKa8Jq2KAL8MorxVswDQYJKoZIhvcNAQELBQAwLjEQMA4GA1UECgwHQXdhaSBPUzEaMBgGA1UEAwwRYXBrLXdlYmFwcHNlcnZpY2UwHhcNMjYxMTI4MDI1MTE2WhcNMzYxMTI1MDI1MTE2WjAuMRAwDgYDVQQKDAdBd2FpIE9TMRowGAYDVQQDDBFhcGstd2ViYXBwc2VydmljZTCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAKHd47g06YcHIeZ7qtJ34tx63ndJvFK/cuH40MkDiHZddM5aF+nC831D/QrS/HEJ0ffeoYRYHLbcifdt8041wB2X2KmKlpg9fLRTYSnxJLlGh9qrALP2DS9hPizD1nJAcvgKZiY/0AzWPC9SO7vpTTh0Pz9C1kfhUuTVHVszQqp4KvgS2adGso9tyWKuHMFZAAzzFXZ19QtIrpdDv/Qrpe3mqVu7dOxeDg1Q6PB1gag9oIGZgGsIL3zO4HEg1szIwHzwD/mtk1eNodlW3ladf0+SLpte+bMqkI0oVlDe7nPWYelgtPjHFZJX21jpEJvuPR7s9oAcFOr3byQ98FvmzHxL1b6Nw4Gl/v2vovLp4nLlDTfox/M0csEp9jC4q0ypnxaSy6lCAZduJwBypZTbpu6O9C0mLDNQKY0GHqbyvGA4KFc6waI5aA7GR9nBfLOyTXYJA1MDL3uAoYL+8dzyIioCo728u/6qcGsScijuef6ozJAdHuO54rALCcYa6qu+1wIDAQABo1MwUTAdBgNVHQ4EFgQUwh4Tk2E/YdQniSJITRHCfSWZflwwHwYDVR0jBBgwFoAUwh4Tk2E/YdQniSJITRHCfSWZflwwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAjod8o9+7WvhcupJIkYbN/9cXWpZgc/9/N0eCeQSZgyPpqAe68gSx3oAh841RwFD22zwLfjLUf0aLtLA3WkRKXa7K/FfWGO0N8XiiE5HNPyeyNUL8oryP2yUU04mXQgL4rWIiiUFbKV71hxBsXCanm91NIWqvsU/oIIS9rl3j4VZ8hecICmGyCtqjzsYEfamVBQbtlSPWVqaQjnM3J+Gv1SiUbGZ004FVG4+iVV62j2tPs2bI0s4l6f9jguD+APhDrnea7BTKUIeSNcqdBijNeOstL3J1BhW1bs+vTfkS8Leif00fAE1uDU6ZniHxNx4ESmXAbaOs24Z0E/PXsxmaOCZBm21WLEUuR56LHUS4XqFY4yeyVmK0ZI2PHXiFQfwbck0kyx5BUsOkMzSySzuXqFxAmW3/LAzKx4tY5NLUHh2n30sRUIQzsiQz3pgkt9+JENVjXEkamRqDcTfJeTv1I7Kx/5WsFhZCsVALpIsLt9HwF+kmKXAgbbrw21MDyQc9"
+  },
+  "com.android.webapp.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "e02418b9e0219ec552104cd5979a87410d203ee21746157b23ba5536cafb2046",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAwTgYEhoV9uCxbk7p3EzSwrtbDlJTO/1dB/XFokJjRtDMdgANfvLfc0ymHYe77aXhrFxP8zTgxB66iIPc2pkzDd4vrNNmtMTzPnjWCqTogBNImm9jRi3hkoq8XPRxoRp/AlZnSbgSqmU47rDud4y37+iXSCvp6FGw6Dh1wp9ryoZ3i1cxknQiq3R4MWsr3Yg9wD051lkpeGNF03rSNSQNTtbcH6wJehUZYrr5ECaNHlL50cY4jZA3LEWAAEjOSnd2LTu1h84wkY7tTSwrAMOV9sFJX6lnR1j8q9L1fvcluQaiF8JlQpCwrdUoxX1/XoASjd9ogYhUhDKPTXKkWD25uJSgm6JvZQ3DzAniWb/+OksdnC7P7Xs1YmjL2Skv4lbfmDM7fgjIltxAImQUNetVrRksuKsSX4IG9g71SUcJVjC2UAbTmmmmqsRKEc3VwVTnYzY8sBjIcNGPV7jIk18NI9OgE6XYQsLeFdlmqX0vQPP2wS3y79U2bmqSgjx5YDtfpUTJ0LrNLlrfGJ50cZASQJ2l4FpCKcJSeZV3AZdPZnwh9/zpiJozaPNYiLaDjAyoYeWvBTEBTLBnPpZZxcG4xl2hFxxdQFIxh07q2kTLjmuANMLAf20E+Cr/IQ3F845bP38nrZr5X2iUZkF93sBxJFCQTJAaKfERadTGZXH8kt8CAwEAAQ=="
+  },
+  "com.android.wifi": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "dde967c0e5eada8a36b121b7a70f528b0143cf63f0a4058711ee1bd39f56a027",
+   "public": "MIIEWTCCAsGgAwIBAgIUTJS5KjTDbY2y2DfGFEkrA2Y3QgwwDQYJKoZIhvcNAQELBQAwPDEQMA4GA1UECgwHQXdhaSBPUzEoMCYGA1UEAwwfYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtd2lmaTAeFw0yNjExMjgwMjQ1MzRaFw0zNjExMjUwMjQ1MzRaMDwxEDAOBgNVBAoMB0F3YWkgT1MxKDAmBgNVBAMMH2FwZXgtY29udGFpbmVyLWNvbS1hbmRyb2lkLXdpZmkwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDXn4VW/9/Trsyd0SHNG34XftHuzboNHVipP542fMG2R+qZIV+LC+g7dEbmLzDg5vFG4yILKTl6uZtiEFvFhgrNeTT0qrlwLLUKZpz4HkLaQfHDSMBvh2jaA45erVRzx0x/LaCggBCW8CFC2iq4LN0kVrwgOXPLUnSTgWxbTO4Ba/eO8X0m8tOa1xxmqT194n0toY7HQb8enmpX2OfRoDxEn/hM+Qmgid+J1vCf2kx4OaY7xHq+wxas2p+YmurGDsACDn+QNf8qCfD0KXChfZsX3FPIY2d2oP3CLstyRUxK+mQR5cu6BsBxJsMH5TSp/PMLyTPDq5Q5NCVQ0CNrzl/W+kw9ec9jIThnIodJl+bk7e8aeEdS9fadKHXED75vhXIH+eXtG+MnxwTwtAX/tM8h2lwJPkcY9DZ+PkdqjIklCWO46P7kxfO4zlWgpoUHXzEp4Pxn9rg3Pya7/oBBKClKETz+OmBg/9E49SvrJQ7xNflqEU1f6xdazaHQDo9jKJ8CAwEAAaNTMFEwHQYDVR0OBBYEFE4hVTvM+PS9hz+6pnWwLSIfvE0SMB8GA1UdIwQYMBaAFE4hVTvM+PS9hz+6pnWwLSIfvE0SMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAF25ymE/NNPEfkPI2G10uAcYg3J5cSnW0etX6nuUwC+jrW485yL6OvORy5aBGzw8JvViF/5aPIzMqeR1wCXmuWqOniqMebb8XLJEbX0bIHMekG2DiGYzXT67rl33qAwpnSkNO0U7WaUpy0MiD1J/Jk3mhDNULHBiEoXcsyA9q44BNICgX3ap74/k9B+CPzgyh77Bm/7BZOD1nno1sngMUDhhPnsv84s6jmb2CqIhuI3J2bVmWfhwNZYDVZAWDSYv9yBAs0nkXKhkSITAuFJtLgAlxwtdQpUH/Ek/FultbQYazXUBEeEPt08wrCx0YzvhS4uD2ekVd6jGtd60xChV69wPqtTCHZl82Yh5J8DxT1q4U85ZGMVcpO2sTGtbrlsVyNnUmtzIm7AJ3ETe7v+ZoAyC1Vifw/rANSmPFNWpz+syxHVve56679bJnBsasDb82TA5NRxgOywgWfxubpIma6sYa/jbpA8AR/aWdvcH4YLfezltGDzv2+zSssaomfvSQg=="
+  },
+  "com.android.wifi.dialog": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "c67ea6b413c665fa4032aba5acbfb24e37f9c56424724e702a7ba20c1d76d0e3",
+   "public": "MIIENzCCAp+gAwIBAgIULCJyA2WySuMaQjnO/2mnGNaVw6owDQYJKoZIhvcNAQELBQAwKzEQMA4GA1UECgwHQXdhaSBPUzEXMBUGA1UEAwwOYXBrLXdpZmlkaWFsb2cwHhcNMjYxMTI4MDI1MTQxWhcNMzYxMTI1MDI1MTQxWjArMRAwDgYDVQQKDAdBd2FpIE9TMRcwFQYDVQQDDA5hcGstd2lmaWRpYWxvZzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAOm+d60UV23vwNUGP2WUEIwlvmaJFriBfV7uU+hbXYCH3zSEGHj/2w/AINhhPgPzWqcFrnIdKhWZE2/BOhjEBDxdvuUdfvwyCb46D/lAzRgiPpmx6Y1/Wls62ZBgl5F5xrI98UvFMbtSKi4gQ8/93lW21qXy4np24f/iYVtz4vs6UYWG39ohvmsJC+B5tcNLkxpIRVSOVGmKQo4iif3oajObI1Dpo7h1RLKJo/y+l7K7i0eaRtZtL6n8UxoKkBy0cIpCmM4znEpSMgAPyY+xrFvvJUXlAlaKuH8Wt7l+HslJzrbqDJvTPKzx9TjhzX8jvcIkYLT5CxbPi6cL5GTBNwuPjZR+KETgyNfZd9zNilJJ8e7OsOBSUv8GVxolavRZHBizICquoGgTJw67jArF9MD063PkiGxkhATCABkVxZY/Tc6ZMbWQRSG/zPwhxr216CilL2VWDj+fOpVtLwqpm6NjAN+55yfy5N3jVBlBx+j9xYv8tGjPPEqV7FiuHmawywIDAQABo1MwUTAdBgNVHQ4EFgQUR8+YjYfuj/hm4ixKq2et2T9a/9cwHwYDVR0jBBgwFoAUR8+YjYfuj/hm4ixKq2et2T9a/9cwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAUatf+e85HRSk/yF2nhOukJ0z1h0RmISs52pXLQs1C/lZ9ZmZPKjC5oHp5Pc44Xg+zpm77RsfUDy13SEt7X61DaG1lb0A9QqFJQdzIPgtbh33HzurteIeJKTA9YG9RpfrAx1E4/gBOWFtvi4vLXRupwVGHQogsLiqEMg9mdN98ICRxldMvZ110noMZzOdiYG7tDmjrH26i3i1rYHZ7aZn/hyXtwGLrUuMlEuhdyJ7uugWxoDaw4uAA9690EzrTglNJ2/RCahKYAa+NWRwi3pIho33cJGPP0Vam+h3JiJa+6+bFIsf8OpZ/7vP75OiWdS+a3z+IkczL2R1vOuP+55TVShVHwDZgfKuoc+qdzNemvTTP1js12HXdnJer8IcB8MOJ/+ZMk02YGLb3b+Tk9+kzkyNjZu9sZnZ8eLTSse8X5S60jHgR2e2p6a5bTq/aXJiVodOiZ/E/GdeqBNpHOd0nPplgs/5DKsyoK3ohszIq4WQdz4Ne2Z/Tu5XO/LFf5Un"
+  },
+  "com.android.wifi.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "cef4950d6b36116978d4e75c576ed560361c6ca163b38f6f1722bd01e810dc3e",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAivPZSwa5h66wqQOqmNEgd5exbqNwC6iqRV68F+KsP5tXqiqZa2immJ3oTMlbD+/6bOsjlXBJ27pC3sIG8MvMJCSaxavoRD/IbIVWzrOJuQk7A/Lmkdbz/uwrNNl2sYaCFpbcrwlyOeZ6ecSbgRQwnxbC453F1dWZhsOOlpZHD1tHCnSwkzj+3EgzmHFMKwnZEmY5WphdPQw9AEC0dRYcKlt/izTccjqcc/pOgqkbDMdj6j8ZXx0bJVehb7qUscmSrOi0/1qSjKXRWJGf2P54ji7UZVlAYd/7+2Mh9O6xunFyqW0aYjZHUlTWaBMIbtb+oBBa6FSIEqdoghVa2EPnV6R40TI3cDEEFwl4GxDntZesgpIXzr4F/ZYEAnwCMN0KC88wl2YJxBhFElsZo8veoUMhukuv2ZgN4GdxVlHgv0QtamAnCI5BTbhMYO9e/uStTBCrLK5nXrfg4rX2lqSzuSfzYbsr3ionK5xAb9T/yCi6SOmKckyoHcYf0Tr2jirfAaxriSJIIMsqWmzGIHHlb8Cxetl2YYyXO6BZI8BOxIPCDdwdBYTdYGYAjRcBocbwioQAI9GqqMS5kQq0NDm8ClCEdf9Mh0/tV7JjV8OMN4QoxhyJsQKvasSC0I11MXsJSSHImOYsweUeSs6sUVKBYUgCk8LEq7hqEpltstNRpasCAwEAAQ=="
+  },
+  "com.android.wifi.resources": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "543ed51860e1297f0e76cbde2bcb2e921303b702f26166a17e9805b9a4d86b30",
+   "public": "MIIESzCCArOgAwIBAgIUYjaWkOwdUpf+X1bWXpI345gRaP0wDQYJKoZIhvcNAQELBQAwNTEQMA4GA1UECgwHQXdhaSBPUzEhMB8GA1UEAwwYYXBrLXNlcnZpY2V3aWZpcmVzb3VyY2VzMB4XDTI2MTEyODAyNDk1NloXDTM2MTEyNTAyNDk1NlowNTEQMA4GA1UECgwHQXdhaSBPUzEhMB8GA1UEAwwYYXBrLXNlcnZpY2V3aWZpcmVzb3VyY2VzMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAt54FIw1bzQLS0pvXMxtHs0Y9Xr0kvruXdab/LnUP8VUtShlsI35XFr71NDqccAspg7ekDdcAUq9epzEuWwpANfJuKjdtcsyBbt6TYI2swg9pQPcpjw74dvPK4QVVvNdvU/nopqeiSwziatA5kaDo1Y9fFhNkbJTLHcJuVrqkK0WPkuF7l8iF0s8JHv3JWY6O2WYxXNDBqv8EsJzlKfPw30rQP7XI3GbyT5+BUkSDqpXLv8S8WtecQeXh3ogsJ74zWB9cbgtYzKvkuG/JnXp9qHLWLWbJ1JBxiW5FaS7NMKxnl4pPt/oAPGj0TZtoBkqb6nvPiUL1vNJ50fr/0oSEauj5oOFEX8NHyJxRkRx2WcIWi7xUgsI7n5XVWuNQYpHFoPqU6UA4phYsET6O9mpZZHZ/NWwQfVFwWIZ3CGi4kZGApulVSyxVZjoV3Swf4/XfHUjRnNTf6k8jrdIw9YxT1LZ4zgdZbW2PoEvl1wXh/IyTblCQFG7+9JD2ZJEpEgezAgMBAAGjUzBRMB0GA1UdDgQWBBQ7F4pFFoWUpA15ttDe/T8Hy8Zc6DAfBgNVHSMEGDAWgBQ7F4pFFoWUpA15ttDe/T8Hy8Zc6DAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQAnhiugYg6I+8FNsn6i0z1ksko/KoVZ7h2ynDRFD/Z3nLqmFalwXwQ6fBaMK4DktNSYHJOVz8tmu21fnEcjoZ721iIpxTonhqoBJHnuwVXGnfgGogwElU9OntcvoaOAA6mr2dDh70tAaqBp79nV4JeT8uS/uwg0GO9iPOwJBLfuaODI+RyVus8bnC2VZqn7ih/Augk0J5FCDpV5THSw7jW7qDtMRyS8Il33kOGAs5gIw+4TXNp2/vEVunUO3RlwlQ7rvz1Hyd+8BYUx97S+Krcel4VskdE4hH+3gcWN79gKCy1oL0WMpDpy0CtmE5npyp3D7hNASD/HGAozKIhgF8Ki2bVp8IJ8OGv8aK4VyVUtKJ1AxK3py3/M7I6ZEAFQDa6U3hr33ofS0/qUG0hHmX0cMpXzUJjP50uyhONEneq2sdPrx7mE0WOwEVsj1BV+iFpcuOKr2DvbtC2IqqN30LUN8iijZG61JbWX6ChGWAXkbUFcf0P7vWXkkrPH8aeqy+0="
+  },
+  "com.google.cf.apex": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "1e912545d7836eb62367fea086882186d7ea8909464efacae7a3d0bbe8751ed5",
+   "public": "MIIEizCCAvOgAwIBAgIUMn6GbP8HDNbcc7zPbGSU0MT4OoowDQYJKoZIhvcNAQELBQAwVTEQMA4GA1UECgwHQXdhaSBPUzFBMD8GA1UEAww4YXBleC1jb250YWluZXItY29tLWFuZHJvaWQtaGFyZHdhcmUtZ2F0ZWtlZXBlci1ub25zZWN1cmUwHhcNMjYxMTI4MDIzNDQ0WhcNMzYxMTI1MDIzNDQ0WjBVMRAwDgYDVQQKDAdBd2FpIE9TMUEwPwYDVQQDDDhhcGV4LWNvbnRhaW5lci1jb20tYW5kcm9pZC1oYXJkd2FyZS1nYXRla2VlcGVyLW5vbnNlY3VyZTCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBALWyDqydZR9CL9xvf1LgMZ/VI95VDjAvhluWisMTrNT07FqwLYD4nA6/RLdzlKQa5xITE6t0Za+fCDvZYqBXyH6SQQAk551Wr5XoGCzHM6bMMsIX+892nhyq3DKM1WATEO8l+Q7xgEMpenRKZj4Akxao4D3KYtxDnUmctJ5Y0HpSSCFU7AfpO9Q1iXyYafcAfuwOD0Fl3T0bqFf9RMrAskvOk9k5sQQfk8NQkDsj8eVzPZuG27dlQ8LCVvdgXDOaIQE2XPUH/UqG1EuvgVBOOAI3AvdetuZlGropryM2SoTc7VFzlVOACcy7vyMe5/8urzBtoRGwG4ZoekWwcoPgL6m88Qrhc1YeFyZTmXbuX6psyiqzw+jGq9Rp9PsDoqX2oN18S0s/eePqqUNom6o3ToURMV5G2V1PlNlpIyzVtCz46jG6duFcWelqDflzbU39vYqgCI+rTXULH/SbQxYpG0pt6HWlexc9JurEkmUwIFBAI/7f074TXmrYkhjdzvZJ9wIDAQABo1MwUTAdBgNVHQ4EFgQUsm6h5VCjoYKDfmv+ANT+iqJGZ2EwHwYDVR0jBBgwFoAUsm6h5VCjoYKDfmv+ANT+iqJGZ2EwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAow4NvSob3l/ignfqDcnJjThDLKpkHscd4yyR9jKyI0nhN8LrBq0yO5G8S/727iDhtZl8xekJzBfbDDR1LIhfmFgwmMj8lkRt5tN6l4xp0Lq9K/YoKNtiew1rey9gvH+lJE07hW2Zx0pca/hW/2QKmJYLYF+/aP0nhlbwaxAQTiKh+bidOSczMUn9G08HD7FWgl1yHbVjbuEc/5/Tyeq/ZGTT8z9tjTYUdfSRX9LPYcvKWolt5gP/G+pac4Njq6nH5OEjPY20hjyXW9IDwtzzY0pNJY/NPhYMRUYlI9wxvHHm9RAR1snvHvfRnWhAWmUCzGvgziChl6G6/YjrZE6me0snwvvSDeoCPplVN6FVD1MfM6QK/vsBcC29HKVBugl2bjblrn/M8wmqSVffiyCZu4XMptcXg1/vT6CeiLXehogK1jr7crf5Db03J//fAaMuNNEumE1OIY6Uaj2xkTcGH833e4fMcO/u5ZGZ39S+e/lTnMlqrvmJBtHBWU/k+n3u"
+  },
+  "com.google.cf.apex.payload": {
+   "scope": "os",
+   "kind": "public-key",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "3a4b3609e55c6e52d8ed977f4a9c5fd8c4f4f43078719f8c770219a60d94eae6",
+   "public": "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAg0sDSnoHV2JGJ+PR6lFv1fQFbw+BkMbmdrzqN2BIuDBz0x701NkSUUq5PSQ+BtxTsT8fHoWAr265D6AfH1RxfShCUgDQXxBYRPRcRccylvpTnVxKwLmK0BvLFD5FRmuF8maMBev/GTCwkKsTLa7qa7GOZ5t+NR3Uo0ggXMI6cTdjy3o8K01dCxpUFJzeDAh1MwPEp8zhd5SUWI1xdYo1+Yc4PYIsW3/HDY+fEamnmwzEAB/1ncGbibjwhfDtgMaXlqqPCmHXV0MO//Vh7uR7kgUhy4UQAjTCcMhZmlr0zXjbyiYW1WU5wJpjyH2A+6gpYHY8IV+ZHgAYD4CgqKi+b5tB5ZlUzD7j0KBEdSloUoL7TUYeRVmy0Nc6KzQv9jmAnZYBbIuUfmLwFhW4DOTBCprX/Btz9mq/+g/0gPPMQboo+clt7H3LqlU4KB//w2FArjx+CzvmLEP5+eUywfjrbPXfiqSpol94PkRTm3VKLfNjNf1eDUZ12HYos1A8QDSSa4dljdHr91cjtE1rUhgvTfU7KnqdHgQQ0YZSDnrRPAGhItsKAjcaXdSdrx638NdlotwBd3bJx4ADHEGYAtyiDviHrPHwfjXn1UzJtnel4bq6SRfhxpfnL8XeDVR+LmnWQLb5p5OnhZPsn++/ufoSNrjqjnpSnodR6oaXlZCzc4ECAwEAAQ=="
+  },
+  "media": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "29541b93cd4e88f2bae480d8202c024c56474e7af254523e2381d333a80cb292",
+   "public": "MIIEJTCCAo2gAwIBAgIUDmVefyHkrMYAyBuOkFz662HsjckwDQYJKoZIhvcNAQELBQAwIjEQMA4GA1UECgwHQXdhaSBPUzEOMAwGA1UEAwwFbWVkaWEwHhcNMjYxMTI4MDI1MjMzWhcNMzYxMTI1MDI1MjMzWjAiMRAwDgYDVQQKDAdBd2FpIE9TMQ4wDAYDVQQDDAVtZWRpYTCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAL4dFmPCAGSo0MkgIN+/Y2VhmvYYFuMKCa2yEQ9iP8XH+K8OyB869mbgR++76KQrmPygDO+Ss1py1nwnQyEQqVdqizv2E0Cmdgw3it3x+AI3HY6bs91QRm909ew3xIGw3zb0SzSC2gVDmhl7I8r1qHSLNuvJ5E1eZcA/3hVUYMVEThxhM/3g/xhRu1oZUvI6tSBw1XSUoWEpcNEBFdZ35TPlifEHtVouaFR46vhFPsLkPunhitVFLeNBxAWTQeSpfd8fZT8v4WXb2pjEsTeOVW09syEURu3COfqFOG0zgYHz83jTUOJsKsyZqEnx5Z27cipqCEW+NfIvcKF7T/JulSJLfftPnYDdXWsIHT3v4y43x3UsuxjlEn2CubKn8TCXpaKqo7D+AmChzKs9nusIM/HQXbNQYyops4WkewB4oPSxqvc+kn5pDVaA1QNOQptFi63uueYJcC4vR3EasoXacZSA7VWSRtb9IKpl3moqbREQYRysmxKjhx1d4UZjbAoZ5QIDAQABo1MwUTAdBgNVHQ4EFgQU/CNQPlPNpSp5mmGyax7TBjNOb20wHwYDVR0jBBgwFoAU/CNQPlPNpSp5mmGyax7TBjNOb20wDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAn38CjP9valNs/bMCQ71CW7t7s9gFfhXLxfyJp0FVF3JJkzotU7rENI1HqbKPpDhBV/laQe6XZiIBi+1KLij9l3l9Dki3Lox4jxsYdvNWnCZMeZok9qrI4rqtoGJ01ZQ1ztqmB49Gl/ajDKuwNIDFK8qKlq8AcT/kN9vEwQZde24J1Q4gGdVv7nbKcaKW/o3irMWijG4V93CXmNtEryxaisZ45Dr6G2tp9I1RT8x5TZUrsMgJYYUWV+stKR7c4oy9RQyRrrptQgPksdLAZE031d5KM4D3fdwMKeeE9DjsNZLaNYV+sDIQDPT65R6ouYmc0iNUEqegY0JjYDhMqk3XXSDyh11gyr6LlTobySnubGn3EwfPH/0uE784w+4BWJ/M629cOI797KzCKbziiLT5k16qtwaL8VC47pNtcaiPF4BlF6z43SzrDTqZ8ULbTOWUTYN5BmVYGguGeXhqz4sF32j1k9SngeAj/6DthxenznNnVj7yndsbyY/V6oqjUO10"
+  },
+  "networkstack": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "3750a8175530321311c3b9fb27c1d6b9ac9cf5c93b2d2edf32f95c50ae6905b6",
+   "public": "MIIEMjCCApqgAwIBAgITEYwu/3NmQJp1bI4RUI3HnMet1zANBgkqhkiG9w0BAQsFADApMRAwDgYDVQQKDAdBd2FpIE9TMRUwEwYDVQQDDAxuZXR3b3Jrc3RhY2swHhcNMjYxMTI4MDI1MjU4WhcNMzYxMTI1MDI1MjU4WjApMRAwDgYDVQQKDAdBd2FpIE9TMRUwEwYDVQQDDAxuZXR3b3Jrc3RhY2swggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQC8BkGdaedUvMVujzul9AAlvJ2BwElLwhTZ+EGcPwLZx7NfJ7a4AvrI0bE59zrDZ7wCLsPdafFu4beENkVZWEyYscHuBOh3wlKe4Q9dSn2prL4AFZW4xQ802su7klUwYi1JrURzetlfTCFOjkyZSf0cdXUhdC0hj1l0XpcY4mwa/ETx6HcfXdaT5kSlCRwcB92pOKzNmNRB9cVEQMbWUW7uoralQ6hIHGGoaIi2bkenOvKChMZcYyfTUtfa5nQ+Ovp9+BMfnNLVMO+ZLoRh7H99LbiiqEJdPXqqyawPwNTUXszpkfmSjCaceWNz6m2WxQQn4UgLBUDZC4aana5IzEexf1GYvmPs4N7Ueut4TehYAjwVgTXAHVjkR8hJnbJUh0xsH/wYcKuC1kE+/J3A8IIvGbaYe1DPB1UNoQruIX2EDf8COqU/QChdHQ1KlWqQjWbfFfFaalQ0ErUxbt2WCVqAeIdBMzvHUPbDNo1VTV6/c/iOEdi4GYi6jnrHBCcn83cCAwEAAaNTMFEwHQYDVR0OBBYEFJP410N7U8Hv8eGRjqe0zefTu2zBMB8GA1UdIwQYMBaAFJP410N7U8Hv8eGRjqe0zefTu2zBMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAJjN6LWsuGzLYcD9n16kulSBfgt4u4S+bqmoiuZRvQCOE8v24Yy6Gm+2phhg+7ucIxF4WJq+vULCa8InmTh4FyM37iTGra0g1b2LzFD1yx1W0aurNOHwxTWQ+WDHit0mUdz4/NNqbIYxcD4xzdRIv+pPSLjRXpYj3QfUqmayEmrxwYJg+lbrEm4p7MIAr3V/Ox2cU3LNrKi5gImIx+PiMuX5XPE9gXmjvB+S5k9V4K/PkW/XHNIIsQjH+q6ELKRsIzoq7kZAzN9Ingwtf9DbtEwUzA3T7q5msVBWa8djhLO2NcUgErbdM4M10chGp7a9q1WjdLLXv+FjvdTQ/wca3ElWZierT7htqIovL1N39K/WXtY0rRb15TLwwjkUsvqnb+jW1wBglakklJPAkKcncPUggfwFZ8GoKa8OzhgoqCm+YspIR0EpCozE2XQpseLK74yJlqemLZS8XC73WnANEC3M6pMeI+w0HsMwhxJEA0mPbPDtAXwYFlB//21s1LtPpw=="
+  },
+  "nfc": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "089be937722c2d524aa2b5e249d52122866bd234661d2c628bdab678a76daec1",
+   "public": "MIIEITCCAomgAwIBAgIUeR8yYIwsyqzfIZmD7FQyF6M8fcIwDQYJKoZIhvcNAQELBQAwIDEQMA4GA1UECgwHQXdhaSBPUzEMMAoGA1UEAwwDbmZjMB4XDTI2MTEyODAyNTMyM1oXDTM2MTEyNTAyNTMyM1owIDEQMA4GA1UECgwHQXdhaSBPUzEMMAoGA1UEAwwDbmZjMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA8bAC6oOG0Nx6R0b5wHOzq2micj1pF0tryhSH7jfaxlkj+aosQnezqCmhz91oyPvD3Mr3lyk6r5cYawW7J3glnNjSMz2u4pzGbJ6VDedVe0ctlcJYIMs8kbUDUfWxRQG6OuJ8Vlmrxg+9amKJbUyuBbO0Uk4Hf1cH5R12hiKQVECas/jQgKfftMFdfcObtkvKQwshvanRL0bgR6x2FGTvpQv/gTzRLvZj5ecPQqnlIXBJQJ23OOtG0OZ8WEDTRFVcUSh2RGkVyUD/aXVSBNCC4VezbtP2BpyZyhhKdgH5ZjXSCXET1asOBQblM8W345iuZ7P8TXz0YvLgrp12JCUCfaI0DO6TBi6oWHdkSMaS9PxHJEHeYvEAhFFr4T0xNHjbcRhsPbzAaRwky9tmpXTcpWNKPzXQxKMQzxAj1rNZdEcGDHIgj+cHvQXId7yKRvJ5/5ldZUChF5odlj9Oi+ovJJoU5pnCO84lm+GQLMZteZAo+aYns3Ec4K8Q/Jx/+/2fAgMBAAGjUzBRMB0GA1UdDgQWBBRfrphL6H0INI+kvyyYl2wjLl1nSzAfBgNVHSMEGDAWgBRfrphL6H0INI+kvyyYl2wjLl1nSzAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQDqAcf/wE2XDlcMT1d4/zFeDNVe+GvXS8KsrsQfP4mkAd6E4W3LjqC9rD8Q3fVIwytbiPhBiRjIntVL46LAjsAmcKnRQeyJWWiLHJYXTqYQoGfye+Cy5hefGlnk3xa1Z5RatueF0lehoztzbKdgdY5SYZ8O9AkMSaqatWInNgM/wwY9molMXO8OfSEo6jwZwmCMxjmq6sQZoEEohATFOVgc2XQznOs0Fi1r4dOY3OVwWWBoHNjGGzz/EIWebIyHhdPB/FrUMa75AFFLRjLnw/y/KZk8offC8XWSuB0rPUBag4R26y/2ECRB+654VkPjQLNFn5Spc89hlbuI/0Ny9KT/PgIpFttzx+ATFWvwJf75vL6HRcObpcxH4QfcKZ+tSURd4cAHRfgJPRo5VlKQz6S9rhMDqvNu/EdiU1Sid0Bz+C+9Oo1kej4jV9+9ZU4l+xTffqxCSbkvOtq1xFvP32tUKF6wpDTrMMesxrIz7SnjRPzki8U86YobQN7KiHLJ33k="
+  },
+  "platform": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": "Awai OS Production Signing Keystore — platform (2026-11-28)",
+   "passwordTitle": "Awai OS Production Signing Password — platform (2026-11-28)",
+   "sha256": "f4387023c0e9c3bac91e0d74ae8b9ee72f9b84a6173011030bfe2aea634ac819",
+   "public": "MIIEKzCCApOgAwIBAgIUWyZw71mhOcLKbqAdHcX3r4st6tEwDQYJKoZIhvcNAQELBQAwJTEQMA4GA1UECgwHQXdhaSBPUzERMA8GA1UEAwwIcGxhdGZvcm0wHhcNMjYxMTI4MDI1MzQ4WhcNMzYxMTI1MDI1MzQ4WjAlMRAwDgYDVQQKDAdBd2FpIE9TMREwDwYDVQQDDAhwbGF0Zm9ybTCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBALEhPJpC3T+j23/53Onw8OM0486+bYuxaoFnDFPianm6VVLsSW5SsfOPB6/jIeH7yUL2p9xgKpJrAoe3Tvti3XF5i0N935oab3+v9d/j4fmstL07mXbYKeZqbOz9FEW7piAw8fWHhw9SfM3urkDHOsKi3Zn22sHKIM280YX25Mh7kH+LCIBzrw+0xcRb5bRdqopCOg0PbDW9DNzOcEa8LAUTxYgzGSe+MyIf0pN813s6YjhW7/QwJ5kTRIzrStKaS7Xv3wjnuw0nWuo7WQIOLSnYXqj2CdxkS3eZk0qkO2X7wwvhHaoWC70VoAv/9eMafGufyckk4GQ/IUHEwYrR9dMu5/Bged4Xe4Ywz8Rs6p1fQHXAp0/S68eAyzgTKXcvVbvDglat9MxYbUrv4Cou6734ZqYknsEW3OlNV+/GK8SwiDgd8MNUYzgD3Mpw1rwte4htfe/DJsNnUXrFBk05AZcHwxcBtEtNP12iTjRxHqHK191H339PJHUPufHWkf3l4wIDAQABo1MwUTAdBgNVHQ4EFgQUVq2x1mNOykc8EEvGq/NR1no3/ZswHwYDVR0jBBgwFoAUVq2x1mNOykc8EEvGq/NR1no3/ZswDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEATHf9QvU63ByBb11lrFhCNt1QqQW1YBs69CT6I/81Vs0/eALznadq2JgN0P/fWLwOy1L3TVi5odavlfpQnT7DZ0ItdkCsQXaj4wDdqiJPcXrnNHmJeriBzUSosR02WN2VZjJ+LXehTEo9x90Sw8vQFcHekF8HidemV6GX+w28/KbQEyuQGG9FjACq82/mBrpd2/5FH9GqVANQc9g868aAV7jQ84QjhkQTRdnmm1IvdSVtu9j7bwlXXBbRMFymRF82sKkNkbTMpBK098BhqsSfI/ZLT3VtVmJGKN3tnwAROF1LxUK3kuG3o+GrfkqvUfSWKyeXl5kNV9CEtuH3QDKpDyZdisqfjIQEIx033CphsbRl3khbeBdUvLwtrmK+4Iq+9PbOy7moy7CJB1lh+EvUmNRHJ4odhiOHT2ZlgnRv8+bUHxnQNdlgJHVWe3zIKYzeyWATYCfddNu+yz52jXgGGhHV7FSuRekHepTef7+Kt70C6WBnA5KgJ06PRCGvG5nS"
+  },
+  "releasekey": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": "Awai OS Production Signing Keystore — releasekey (2026-11-28)",
+   "passwordTitle": "Awai OS Production Signing Password — releasekey (2026-11-28)",
+   "sha256": "614bd9150c132c4306816a15c69e39835eb8ad776bed5e7d3643cf1d0cd8a467",
+   "public": "MIIELzCCApegAwIBAgIUYxNNJw43phvwQKOWmEaIH3KM59AwDQYJKoZIhvcNAQELBQAwJzEQMA4GA1UECgwHQXdhaSBPUzETMBEGA1UEAwwKcmVsZWFzZWtleTAeFw0yNjExMjgwMjU0NDBaFw0zNjExMjUwMjU0NDBaMCcxEDAOBgNVBAoMB0F3YWkgT1MxEzARBgNVBAMMCnJlbGVhc2VrZXkwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQCfHPtdyiaKFzqIadExWxPpXK+qyyMwIus+JLjhyp2pzJl+z6nowcRGjQmJ0vYZ7IXizw75WWaA4E0KXKXkDhHDSJu1Rg0qEzNMVnxx4V/H+rk/U18K5c4kAA+Cb0Q5E+zivY+V3WIYDOOtxTm7VcukEtmyeiIBgI4Vc/UWhf+hSg9p2te9VALkZ11OXdslbIDd0lCJzvX3DtpIy8JKvU7xCskjV8j3gaUddZyHsFW24b9rTQPcZYc1GmiE6jXf3onAYdMFtqBgQr1zzQgP48OWKBtpd9w2FoekXJW4eS9giqABHnrnqpZp3sqUdqhT6IYE2D82LwXKT9kOuOMljI7Y806c0CZ2Xb7+SQcO9BvRvtsTkXM9jRXK+fJd+KSKUQLYP0CfROPYRA9Z90dEzzWjXKG6sI8mjpGWGPAfKq61XydcXDYRCm9yTdZsGw0Hn5lhtuf6NnjD9hPLEbyH3qwKWO21fqQhBEeRhCX477HrEGMe33WkE1mhmV7bdZFIFa8CAwEAAaNTMFEwHQYDVR0OBBYEFEDvmbhKpQQjjLUYthLp0icBt2BmMB8GA1UdIwQYMBaAFEDvmbhKpQQjjLUYthLp0icBt2BmMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAFg9egtpHn/85jzgEPLHCxeYv+SEEp+XVT/v4gW+sCvQXBmw7gf7nmgrHiieF83AlR+49to592q3/6SMfijCzJGIcyvivYSiqAJ+kYUf6HWyiIW7No12moRiVyzmmHpsB/12fL3fdkx/X94s0EqvHY5bop27aPQ8ShC+lNUQkfggEH/41IuhAU4NmkOdkAtf6+ZPcBy3XfJq49724C4SZ9L918j9CpsNFISsSJVeXPOBnTJBTfqUIBO/2jhBke5Y2+w6g3K8YIbYJSDxkbaE8sMauSfeIHOieLpmoqPEyN1y5kyMI+4PLeMw9QJK1cd8fjRBuTw5Zn7eh29+5eaTZ7k9G/KO/HWjacU01Ge9s/rssIIqq11K7FQqLzsAQ0mcT8TvFpG2fAo8b3UuLtpqjWmezLUb0eAY9hgYpleuLMqZV4pi36vGjKvJvD12dNXbyVxy7vu44JzR0qVLG5IuMk21vmDQaDobAYgGM9wHf9VZ1+QfOU+BgonTb8OkEE0ssg=="
+  },
+  "sdk_sandbox": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "c465d4de1b432f8cd2778d8a989201c507f5ca65523866b2c146080319fe5205",
+   "public": "MIIEMTCCApmgAwIBAgIUWLgIj6dxYro7bEyjpQVThW45BBQwDQYJKoZIhvcNAQELBQAwKDEQMA4GA1UECgwHQXdhaSBPUzEUMBIGA1UEAwwLc2RrX3NhbmRib3gwHhcNMjYxMTI4MDMzMDU0WhcNMzYxMTI1MDMzMDU0WjAoMRAwDgYDVQQKDAdBd2FpIE9TMRQwEgYDVQQDDAtzZGtfc2FuZGJveDCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAJIFQqdEHkG7sCnmjgnCTW5P9GgiGGN3Hg3HEFLQVLMyUE0d++SY6wtq6nPgqm1jMfFw8N0XZQGa+hlJpCMz0CyNVQ0VcHp0wmqiGEBNJJfUsaIu97e6IuH0Tt01bGGq4ajDdL+EYhfKNRGACMtySduqIulgukKcZwOlvtySZYkkFXnAAyMWPWYBT5C11UzCZpnv+BCUrbwORobMxYIl4fL8WrOymtuP29iFD7kgj0L6kIi892UC1b/dApjHEM0yF7aoRxhwnHwDgDooenKSx3ky2loZlBM1HXBAEKUUPekjkDNHSmoEHxv+JHf8GwzkPgrV2MvGIauiClkiILnXxHBUngVn32aoJ3yO7BDZM90N+rJavoWFo7Einyhqxz9+90dYda/YUePFUYF5thfFLBmpsznjzNA8TvRJS7KOiYCk5qmdL0nKWuKDrsGxxme1+ZplYt7GcAJ08wLpMlJPy5M2bVgjSZ75GJlaWE3/mhpgpLvh4v01RBFZQjoE4mFuxQIDAQABo1MwUTAdBgNVHQ4EFgQUn7/OAlpaXlS7QCq7vhqHgaT2uOkwHwYDVR0jBBgwFoAUn7/OAlpaXlS7QCq7vhqHgaT2uOkwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAgOg6+mPHAwD6MlJpP82SUJNOSd7OtsqtfjQEVpVVnjr9WL+CCYq/VGw390nX0qVVCre1zTxjoy0JMLs41q6QQ612pM04TGUO5miek07ixlYCzBd7Evpi48HopgVuSmJdpnVk7YIEVxF/FaLWF1gfrO2Gx7xppBjZCSr9jPorkbfgPwj1G6Na5TUlTqxZ3xR6RA1rFynCERXTCONiapnRrXW6QMITwPApTVc1hzWt/2z6wMia24e3j4c4dGbdbBCsEUtlX5N+7tVcVIojzYekodnwGeQlvU5q1rC00RU8CF8EmBqBZiJmuanCizmhIrzqswVOP9kDtqfBRA7x5lj3QduE5GhoaNwn75C5bTQLxaJZGIyXlxgdPF/kPEdEFnoovpay4IrzozhJV6/YQUH2mmzt6YGgawTEQAEe/ZtEv+gLmSoxmetGH8fzlcue07M2FvERWHq7KUX/dwde4x7wKAyYK3ul+3Bx5jZPGtZ3pd7DtCUrI3CsbjPfdbafgAVl"
+  },
+  "shared": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "36429a63e10f80e369bf38874a58a616f8ab2eb13c0f7a0b78ecfb55117b8ae0",
+   "public": "MIIEJzCCAo+gAwIBAgIUDZcskAOD81fxWPKw6tILEgersXAwDQYJKoZIhvcNAQELBQAwIzEQMA4GA1UECgwHQXdhaSBPUzEPMA0GA1UEAwwGc2hhcmVkMB4XDTI2MTEyODAzMzEyOFoXDTM2MTEyNTAzMzEyOFowIzEQMA4GA1UECgwHQXdhaSBPUzEPMA0GA1UEAwwGc2hhcmVkMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAtT2hPSGF6bzIjoTiIfyNvta4woJcf/usuCCPUcKMUzkzxBOsUKkwSJ/svJVhuUwqKQZJgB2+CvApf40nsIfD7xe6cFbMqtK/2UVxrQ2sNxmOqgv7haw0XSlJyrV93YAikG44Wex/Jp5oG8LKWc3qBdyZSmOlwpdh59NNTJKGx9flwSmqE6gBMyR7CKip3qgESGPGfYJSS5LTIFOnkc82lGiB8y4qpuO4D2vaw9rcN1r0M1rXuUc9P+BAlb55bjnStikMCb7zDH4dvgEPiTQsBcGa0JCOGU2SBnZipDCQXEBYHSsB70m0RNzLNNQPJMHsCz53ulOIocX/NeilXOgJ+kNZ/N2F402Yp30uF1j0HazSYjwfAhkjpmtXJ8bjQhO7UZK9SIhEBwLl3bD3dfYn4poIaelEmix7FHMg2+3BcK03+cnFnUB8Q54MWjzl4Gkj0NHBRXZ2sUFwJJFJlnZwNTWewD3S8eSUsInPX74YZ9zocP7O7i0lXHGSg61UWImRAgMBAAGjUzBRMB0GA1UdDgQWBBTmsUJEg/TT1vPuil+pwcS72QZG3TAfBgNVHSMEGDAWgBTmsUJEg/TT1vPuil+pwcS72QZG3TAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQBW/K+cFYZmFn6cdBYxVneWKN3ZhXgOzQuHb/Qjoroim6fwhVXv9IHi8nmfbiRuT6oajMCz0Bf/SOmlTbw6+lgcgo9IzKUvzNEMV2AUHp1tj7QIxm6pR1WVWG5ffgo+tYq4EBxPldZSDiIITomL7adXiPsRvo6FYaCfQiYYj6eNt/Apk1MSAhgNhTl6uXzlR6RPJ80l3VOm0hqGc3nh3KriN3JkWVmFNCnug9bskhBntaIPyiEzW7klS+BDusIdeEUtGJW5wQPKGRqV+6WLgOT7bARos//v/ZSJdU+4etOAR6Y/smoQbcR1PCD52vNl0kaEL56phAvRy+hyx9fnmG4mUDp1GlXRYDe/5o24zCEfWhGkuJg2UyR22VH7meJwxw3zH3iw+5CMjonQhWlcpKQlSa4Rjr8cElPaBCTg2fHBYXPa0bv4ELUa5pH6a6rMJrWFRKURoRv0qr9/kAhP+Nt1lcBklLlsjbPjF7fcLyqNIy8qhmD+1xSKOdejP/7fJpY="
+  },
+  "testkey-apex": {
+   "scope": "os",
+   "kind": "certificate",
+   "title": null,
+   "passwordTitle": null,
+   "sha256": "71340e899e3e5ea6113ca8ef7ea293e3ffe64acede9f3155d09ff93068f066d1",
+   "public": "MIIEfzCCAuegAwIBAgIUA5FPTcYv8/l3f2qESeqDX5tZyAIwDQYJKoZIhvcNAQELBQAwTzEQMA4GA1UECgwHQXdhaSBPUzE7MDkGA1UEAwwyYXBleC1jb250YWluZXItY29tLWFuZHJvaWQtb25kZXZpY2VwZXJzb25hbGl6YXRpb24wHhcNMjYxMTI4MDIzOTAzWhcNMzYxMTI1MDIzOTAzWjBPMRAwDgYDVQQKDAdBd2FpIE9TMTswOQYDVQQDDDJhcGV4LWNvbnRhaW5lci1jb20tYW5kcm9pZC1vbmRldmljZXBlcnNvbmFsaXphdGlvbjCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBANl8DsyIMqAvop3sDH1OX2yJFTB4b8heJnPhk1Iaz4thL7CeSEf1wecg8YIvXJEtmeB6Rk+WoH09Hk0UOdRQpOS8Jj1iqPdYbp5ICdaTzHR253OI0NXryhaHYWh3KHmmq0E8J33sdSiZ4qonmB/aRIfA2tHzrGsVbSZn2derriV5SkGA3nBr/XxDRkZ+91MA9BQfslur1ok5Mxx7ZIr8PbOjjcKxalV20XG1QGAFuemJYX8vu95JqnkAGG0teYRxvd/6RKzT2L3A5QtmiDnlBuEr9zgdxgiyXEAI3r4UJEuNfjtA5VqlV7NnnWxobvKoXHqK9Vwa3D3qgehd+bR93Fpxhxo541u3Y9CSN7eaxDx302GVmC0PwRtLvizjZni30S0s5wgZF3M3in/vGuq/G5NBBmC7yTAp+vR3ivt+eFTTIfGOWJkjhk8iIpZPiWzAiRZbq/Eeu+emEHlOIE2dGrpmZoTWEZqSwyQvxssH2yiENBG12i1JWRe0WFsgNdOXLQIDAQABo1MwUTAdBgNVHQ4EFgQUS5qLdoCObvzhgxjkukUIwb8FiSYwHwYDVR0jBBgwFoAUS5qLdoCObvzhgxjkukUIwb8FiSYwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEATLdJn8KqspeztbwwXa9HI7xr/O8HMNc63S6lPSKmCwXu/XdcafBaiX9CY7E6qjlG1aYQqRhTxORt6NmKiTHoB/ug8DCrdetLSK4WGEdtDgzFXMyYYhYih1QMCjLM7xlqMsXuJF9q+NgAt8fqYptgi+PlON8y+LacP0/8BXdqaFgoi/+Cf4Q3kWUIwLDd94LM34phwKTv5jScRcHWTVeodzlTEOG70IKwIRlDJETLYkNXW0JQL79lR9lDR8R/f6GLjaRCBEpKKuOchtps1D5sHZfq5gPC8QGMAkSvPtPksJnow0oQc9hu6MXD79YTvk1WU+w2udjkA1O2NEhP2osXU7do9G1Y6P8iHvSc2flOSU8DDCI+9Eo8u5fozY2QpYJ9bMm8JqgbDsSlpBlSbUW6khNf2bZUa7rWU9ehql79s6vwVwr5jYEyK7WPzXKHTV6AT6NLN1DcEIeysx2VN2jewYpzNk6oDYXX5gEV6hMVIk9vKv+Gd2TPJc8zaEczHIXv"
+  }
+ }
+}
