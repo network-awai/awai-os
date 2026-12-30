@@ -1936,7 +1936,7 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
       "android/desktop/pc-ab-device/patches/vendor-lineage-stats-default-off.patch",
       "android/desktop/pc-ab-device/patches/vendor-lineage-exclude-audiofx.patch",
       "android/desktop/pc-ab-device/patches/vendor-lineage-no-upstream-legal-link.patch",
-      "android/desktop/pc-ab-device/patches/lineage-sdk-no-trust-welcome.patch",
+      "android/desktop/pc-ab-device/patches/lineage-sdk-no-trust-welcome.patch", "android/desktop/pc-ab-device/patches/build-exclude-musicfx.patch",
     ],
   },
   "target-files": {

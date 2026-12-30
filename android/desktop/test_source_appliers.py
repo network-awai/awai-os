@@ -635,7 +635,7 @@ class PcAbDeviceAppliersTest(unittest.TestCase):
             p / "vendor-lineage-exclude-audiofx.patch",
             p / "vendor-lineage-no-upstream-legal-link.patch",
         ])
-        init_git_repo(root / "lineage-sdk", [p / "lineage-sdk-no-trust-welcome.patch"])
+        for rel, name in (("lineage-sdk", "lineage-sdk-no-trust-welcome.patch"), ("build/make", "build-exclude-musicfx.patch")): init_git_repo(root / rel, [p / name])
 
     def test_apply_py_both_fstab_variants_and_idempotency(self):
         script = self.pc / "apply.py"
@@ -665,7 +665,7 @@ class PcAbDeviceAppliersTest(unittest.TestCase):
                     self.assertIn(f'<item type="drawable" name="{icon_name}"/>', overlayable)
                 mobile_full = (tree / "vendor/lineage/config/common_mobile_full.mk").read_text(encoding="utf-8")
                 self.assertNotIn("AudioFX\n", mobile_full)
-                self.assertIn("AWAI-3595: AudioFX excluded", mobile_full)
+                self.assertIn("AWAI-3595: AudioFX excluded", mobile_full); self.assertNotIn("MusicFX", (tree / "build/make/target/product/handheld_system.mk").read_text(encoding="utf-8"))
 
                 # Second run is idempotent
                 again = subprocess.run([sys.executable, str(script), str(tree)], capture_output=True, text=True)

@@ -69,7 +69,8 @@ without the signed target-files and its SHA-256.
 
 For a shipment GPU, read the PCI function from that device with
 `readlink -f /sys/class/drm/card0/device`. Pass it with `--gpu-pci-path` during
-stage, check, and unstage (Action parameter `gpuPciPath`). Add `--gpu-drm-node` for each observed DRM node
+stage, check, and unstage (Action parameter `gpuPciPath`). Add `--gpu-drm-node` (Action parameter
+`gpuDrmNodes`) for each observed DRM node
 when the names differ from `card0` and `renderD128`. The staged SELinux labels
 cover the GPU attributes Mesa uses for identification. Record the device evidence
 used for the input with the candidate.
@@ -188,7 +189,7 @@ Every step is an OSDK Action, run from a clean checkout of the commit the image 
 4. `build-ops` `stage-standard-apps-7735hs` with the APKs of
    [`lock-7735hs.json`](../../mainline-standard-apps/lock-7735hs.json).
 5. `build-ops` `stage-build-candidate` with `arch=x86_64`, `otaLayout`, `standardApps`, `protectedBoot`, `updaterFeed`,
-   `gpuPciPath` and `pcFirmware=<root>/linux-firmware`.
+   `gpuPciPath`, `gpuDrmNodes=card0,card1,renderD128` (the labels of the release candidates) and `pcFirmware=<root>/linux-firmware`.
 6. `build-ops` `unmount-source-layer`, then `source-build-overlay` with `lowerLayers=<root>/disk/upper`,
    `binds=.awai-qa-inputs=<root>/build-inputs`, `variant=user`, a new `layerRoot` and a `buildNumber` no record uses.
 
