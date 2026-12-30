@@ -1906,7 +1906,7 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
       "android/desktop/pc-ab-device/patches/build-no-trade-in-mode-trigger.patch",
     ],
   },
-  // A target of products.json without PC hardware gets a profile of its own: the same files and target: "<id>".
+  // Without a target: the older virtio PC build. A target of products.json has a profile of its own, below.
   "pc-ab-device": {
     script: "android/desktop/pc-ab-device/apply.py",
     files: [
@@ -1945,7 +1945,7 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
   },
   "vm-arm64": { script: "android/desktop/vm-arm64/stage-vm-arm64.py", files: ["android/desktop/vm-arm64/stage-vm-arm64.py"] },
 };
-SOURCE_PATCH_PROFILES["pc-ab-device-vm-arm64"] = { ...SOURCE_PATCH_PROFILES["pc-ab-device"], target: "vm-arm64" };
+for (const target of ["7735hs", "vm-arm64"]) SOURCE_PATCH_PROFILES[`pc-ab-device-${target}`] = { ...SOURCE_PATCH_PROFILES["pc-ab-device"], target };
 
 /**
  * apply-source-patches step (as gad): replaces the 14 host-side source patch applier .sh scripts

@@ -4,8 +4,9 @@
 
 Usage: apply.py [--check] [--target ID] <source tree root>
 
---target names an entry of ../products.json (default: its defaultTarget). A target without pcHardware gets the shared
-patches only, and a tree that already carries a PC patch is refused for it (AWAI-4808).
+--target names an entry of ../products.json. A target without pcHardware gets the shared patches only, and a tree that
+already carries a PC patch is refused for it (AWAI-4808). Without --target: the older virtio PC build, which is the PC
+target plus VIRTIO_PC_APPS_PATCH.
 """
 
 import fnmatch
@@ -93,18 +94,19 @@ def load_target(target_id: str | None, products: Path = PRODUCTS) -> dict:
     if type(found[0].get("pcHardware")) is not bool:
         print(f"target {wanted}: pcHardware must be true or false", file=sys.stderr)
         raise SystemExit(2)
-    return found[0]
+    return {**found[0], "virtioApps": target_id is None}
 
 
 def virtio_common_patches(src: Path, target: dict) -> tuple[tuple[str, str, str], ...]:
     """The ordered virtio-common patches of a target. Without PC hardware, no PC patch may be in the tree either."""
-    if target["pcHardware"]:
+    if target.get("virtioApps"):
         return VIRTIO_COMMON_PATCHES
+    without = {VIRTIO_PC_APPS_PATCH} if target["pcHardware"] else PC_ONLY_PATCHES | {VIRTIO_PC_APPS_PATCH}
     for project_rel, patch_name, marker in VIRTIO_COMMON_PATCHES:
-        if patch_name in PC_ONLY_PATCHES | {VIRTIO_PC_APPS_PATCH} and has_marker(src / project_rel, marker):
+        if patch_name in without and has_marker(src / project_rel, marker):
             print(f"{project_rel}: has {patch_name}, which target {target['id']} must not carry; use a clean tree", file=sys.stderr)
             raise SystemExit(1)
-    return tuple(entry for entry in VIRTIO_COMMON_PATCHES if entry[1] not in PC_ONLY_PATCHES | {VIRTIO_PC_APPS_PATCH})
+    return tuple(entry for entry in VIRTIO_COMMON_PATCHES if entry[1] not in without)
 
 
 def git_apply_check(repo: Path, patch: Path, *, reverse: bool = False) -> bool:

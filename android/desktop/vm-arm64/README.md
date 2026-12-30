@@ -17,7 +17,7 @@ QEMU on an Apple silicon Mac. The target entry is in [`products.json`](../produc
 
 Each step is an OSDK Action: validate, then execute.
 
-1. `build-ops` `prepare-vm-arm64-source`: a private overlay on gad over the shared pinned checkout. It checks every
+1. `build-ops` `prepare-source-layer`: a private overlay on gad over the shared pinned checkout. It checks every
    project against `pinned-manifest.xml`, starts from unpatched projects and adds the two kernel projects.
 2. `fleet-ops` `apply-source-patches` with one ordered `profile` list: `graphics-mapper-labels`, `swcodec-seccomp`, `wifi-sta-overlay`,
    `pc-ab-device-vm-arm64`, `taskbar-default`, `itonami-launcher`, `setupwizard-welcome`, `agent-access`,
@@ -27,10 +27,12 @@ Each step is an OSDK Action: validate, then execute.
 5. `build-ops` `stage-build-candidate` with `arch=arm64`, `otaLayout`, `standardApps`, `protectedBoot` and the `vm-arm64` feed.
 6. `apply-source-patches` with the profile `vm-arm64`. After this, `stage-build-candidate` in `check` mode reports the
    Updater patches as changed.
-7. `build-ops` `unmount-vm-arm64-source`, then `source-build-overlay` with `lowerLayers=<root>/disk/upper`,
+7. `build-ops` `unmount-source-layer`, then `source-build-overlay` with `lowerLayers=<root>/disk/upper`,
    `product=lineage_Generic_arm64_awai_ab`, `variant=user` and a 10-digit `buildNumber`.
-   `binds=vendor/motorola=<dir>`, where `<dir>` holds only the `.git` links of its two projects: their `Android.bp` needs
-   sources this tree does not have, but `build-manifest.xml` asks Git for their revisions, so `hide` fails at the end.
+   `prepare-source-layer` has emptied the two `vendor/motorola` projects: their `Android.bp` needs sources this tree
+   does not have, but `build-manifest.xml` asks Git for their revisions, so `hide` would fail at the end.
+
+The build stops until `manifest/source-record-vm-arm64.json` exists; see [the manifest README](../manifest/README.md#the-source-of-one-product-awai-4866).
 
 ## Loader and disk
 

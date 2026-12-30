@@ -25,7 +25,7 @@ def staged(protected_boot, arch="x86_64", **options):
     with TemporaryDirectory() as directory:
         source = Path(directory).resolve() / "source"
         config = Path(directory).resolve() / "candidate.mk"
-        config.write_text("")
+        config.write_bytes((AB / "board-inputs.mk").read_bytes())
         for path in ("device/mainline/generic/awai-bootanimation/product.mk", "packages/apps/AwaiAgentAccess/Android.bp"):
             (source / path).parent.mkdir(parents=True)
             (source / path).write_text("")

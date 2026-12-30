@@ -1,0 +1,412 @@
+{
+ "schema": "awai.pc-source-record.v1",
+ "pinnedManifestSha256": "61c11f507fa14329229c16a635890b2c6d5f2f4e5a648a77045a09f7f4194d7d",
+ "kernelManifestSha256": "44e728ae5d6e37e7f3e4f5689aa04eb2fdbfeb2eec2b60897b52bc46257e3a61",
+ "emptied": [
+  "vendor/motorola/lamu",
+  "vendor/motorola/mt6768-common"
+ ],
+ "projects": {
+  "build/make": {
+   "patches": [
+    { "patch": "android/desktop/pc-ab-device/patches/build-no-trade-in-mode-trigger.patch", "sha256": "bd6b765d9ddbae857525c1778dfe286fd01f52f824e031f565babc40a52575b1", "origin": "applied by shipping-debug-lockdown; written for Awai" }
+   ]
+  },
+  "device/mainline/common": {
+   "patches": [
+    { "patch": "android/desktop/mainline-generic/patches/mainline-common-graphics-mapper-labels.patch", "sha256": "54964b832650663d1e42c7a5a7d1f281d010fe11006a5a7a3874b5d121e1bce3", "origin": "applied by graphics-mapper-labels" },
+    { "patch": "android/desktop/mainline-generic/patches/mainline-common-swcodec-seccomp.patch", "sha256": "cb8a7379ff9a640ecdbd525d5bba92e770bfc5af6a58cda9fe1c9bb3397f2852", "origin": "applied by swcodec-seccomp" },
+    { "patch": "android/desktop/mainline-generic/patches/mainline-common-wifi-sta-p2p-disabled.patch", "sha256": "7766d8af79fb01477d4ef93bc097dd01d8fe89b6ae1c99e30c8b4f6af00e44ed", "origin": "applied by wifi-sta-overlay" },
+    { "patch": "android/desktop/pc-ab-device/patches/mainline-common-user-no-insecure-debugging.patch", "sha256": "1fe48fe0027594796b8a99d4e367e3b8c6d53c0265e8a6483b37c7bbaa74436e", "origin": "applied by shipping-debug-lockdown; written for Awai" }
+   ]
+  },
+  "device/mainline/generic": {
+   "patches": [
+    { "patch": "android/desktop/mainline-bootanimation/mainline-awai-bootanimation.patch", "sha256": "3aa2ef2dbb62513290ac85a66af1e9ee3da4e33f011e27c9bcdfe20f8a25c27a", "origin": "applied by bootanimation" },
+    { "patch": "android/desktop/mainline-generic/ab/protected-v3/handle-display-probe-errors.patch", "sha256": "6dd66abc02cb3bb44cc486592b1d16777d515b7da9c1d9a5f6911cffad9fd757", "origin": "applied by stage-build-candidate" }
+   ],
+   "files": [
+    { "path": "AndroidProducts.mk", "sha256": "cd2d0118b9ac85aa96f3dae5db835231e0a198feb4123850c3b8d3acf4cc612f", "stagedBy": "stage-build-candidate" },
+    { "path": "Generic_x86_64/BoardConfig.mk", "sha256": "16f4888dd0a6330a631c376fd0c79536367a917e15c98967fa5a8f05fae24963", "stagedBy": "stage-build-candidate" },
+    { "path": "Generic_x86_64/lineage_Generic_x86_64_awai_ab.mk", "sha256": "6a9a3a949161a9681d2cee6fdf6eecee80163ca06379d3b361f10b266e3a7b32", "stagedBy": "stage-build-candidate" },
+    { "path": "awai-ab/board-inputs.mk", "source": "android/desktop/mainline-generic/ab/board-inputs.mk" },
+    { "path": "awai-ab/boot-image-board.mk", "source": "android/desktop/mainline-generic/ab/boot-image-board.mk" },
+    { "path": "awai-ab/boot-image-product.mk", "source": "android/desktop/mainline-generic/ab/protected-v3/boot-image-product.mk" },
+    { "path": "awai-ab/dynamic-super-board.mk", "source": "android/desktop/mainline-generic/ab/dynamic-super-board.mk" },
+    { "path": "awai-ab/dynamic-super-product.mk", "source": "android/desktop/mainline-generic/ab/dynamic-super-product.mk" },
+    { "path": "awai-ab/fstab.generic_awai_ab", "source": "android/desktop/mainline-generic/ab/protected-v3/fstab.generic_awai_ab" },
+    { "path": "awai-ab/init.awai_ab_persist.rc", "source": "android/desktop/mainline-generic/ab/protected-v3/init.awai_ab_persist.rc" },
+    { "path": "awai-ab/init_dev_config_override.rc", "source": "android/desktop/mainline-generic/ab/protected-v3/init_dev_config_override.rc" },
+    { "path": "awai-ab/pc-firmware/etc/awai-pc-firmware/LICENCE.rtlwifi_firmware.txt", "sha256": "a61351665b4f264f6c631364f85b907d8f8f41f8b369533ef4021765f9f3b62e", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/etc/awai-pc-firmware/LICENSE.amdgpu", "sha256": "572872598565dc3513470de971a32bf9db301f47afeef3636345eadae33b2eee", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/etc/awai-pc-firmware/LICENSE.r8169", "sha256": "f9689ba2640d61e7b4527ad84cbfa6a9f0ec11484e2c9f6b5500197e22c27ecd", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/etc/awai-pc-firmware/WHENCE", "sha256": "0dd59e46f1e5d33d112236b17cb6de9d8f46fbf8fd09685cb474eb70a55f4da1", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/etc/awai-pc-firmware/revision.txt", "sha256": "df142cae25d8d6c697978c1fc11f901006d843fffcba8a8dc39cd5ba4d9c64ae", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware.mk", "sha256": "4b8f3f4fdd56cdf3e17a5332c1be855e63a3cf0f088e0d2c9258e19fd914834b", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/amdgpu/psp_13_0_8_asd.bin", "sha256": "59567c89df0bbb03e1f8f3b02c8259b7e5967f72d8fe7acadff6d28560647f92", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/amdgpu/psp_13_0_8_ta.bin", "sha256": "13f92bd6d923849da20a5183cff0d3db6cd6e7c5214833c9e254275fb1db4815", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/amdgpu/psp_13_0_8_toc.bin", "sha256": "d1cde732906d11bca2b8d7df3c3d4bcb5696501f7e570ceab8504a79dc94962f", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/amdgpu/vcn_3_1_2.bin", "sha256": "31176d1a359aad08d462895eb02184b5d36c8d7570afc380ec889a9c7ffe8cb4", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/amdgpu/yellow_carp_asd.bin", "sha256": "59567c89df0bbb03e1f8f3b02c8259b7e5967f72d8fe7acadff6d28560647f92", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/amdgpu/yellow_carp_ce.bin", "sha256": "bd1fd7a357d7c9aa489469166435aa2d3e2ee1b324d4be35e9a648c794281674", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/amdgpu/yellow_carp_dmcub.bin", "sha256": "8d546bbbdcec355625dfb4bb4baef78841793c9c0209be42df5305855094f4eb", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/amdgpu/yellow_carp_me.bin", "sha256": "e2eeb8958a08231813943dabffd0e18ab65e7c0338a36155b9e6584ce55df31f", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/amdgpu/yellow_carp_mec.bin", "sha256": "9020014a34a9357b28058f4ecdf1f0d3ffbcac7265df04c544722ed5f7447e9b", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/amdgpu/yellow_carp_mec2.bin", "sha256": "9020014a34a9357b28058f4ecdf1f0d3ffbcac7265df04c544722ed5f7447e9b", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/amdgpu/yellow_carp_pfp.bin", "sha256": "b817f15a37ae080d5037a159732d60be24dda0bed74b6a3ba609d7c38f4d29a7", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/amdgpu/yellow_carp_rlc.bin", "sha256": "bf41c78ecf4f3444ee14c917358485e55bfc5c496779821f1cad643b25a3da7f", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/amdgpu/yellow_carp_sdma.bin", "sha256": "be8cdc90616c6aa1e92cf1307e18515958a5c6b80552e20fa4452e2e61c18fd4", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/amdgpu/yellow_carp_ta.bin", "sha256": "0b7fc5a0bea6e3559df9791a57ae5a648ec6246679f8f8a6bc27defb2aa7a75e", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/amdgpu/yellow_carp_toc.bin", "sha256": "9fc8da2f6106bf657222ca4bcca687e66e657e5710278c694d9d0e862221758d", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/amdgpu/yellow_carp_vcn.bin", "sha256": "31176d1a359aad08d462895eb02184b5d36c8d7570afc380ec889a9c7ffe8cb4", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/rtl_nic/rtl8168d-1.fw", "sha256": "ded779f55b3fc5bb8576b2d2b6c724581c72160b3c2f88e33b42dc6c2c4e70b0", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/rtl_nic/rtl8168d-2.fw", "sha256": "35dd68c01a7b24f6e554bd2c0b9cf57cf962a826651f66e75ffcea37cf2c3bb9", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/rtl_nic/rtl8168e-1.fw", "sha256": "c38d6818a99336c8e43883bbc136f9fab3b1b470ec0e86c61bf5dac617fe94bd", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/rtl_nic/rtl8168e-2.fw", "sha256": "0a489929b270df1533645a75d55ff357fd66e42057aa4e198ab738930de39386", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/rtl_nic/rtl8168e-3.fw", "sha256": "1287fdd82ff2f60d75c9970c108b49cfd11456ad3fe29c9666b8539a35777dbf", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/rtl_nic/rtl8168f-1.fw", "sha256": "ed3794c651d38b807168c7c49431bb8036922b16766588c520a20287f277615d", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/rtl_nic/rtl8168f-2.fw", "sha256": "5586b2093502f7dec762f23091fa90d6d8731e7d873509072ce2eae23ab8ee99", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/rtl_nic/rtl8168fp-3.fw", "sha256": "c526c06aa0ab8d9b57ba2b730bb1e40a1c3513f8591e238dceb2e0f45210ed27", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/rtl_nic/rtl8168g-1.fw", "sha256": "64a0c74632909d7cb24222054af4bc37fa867046f295fb69e230386d844ca90a", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/rtl_nic/rtl8168g-2.fw", "sha256": "f878ec719f78e0b104bc73362a9862611858bec893f58a1b3b289a0a57d71d25", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/rtl_nic/rtl8168g-3.fw", "sha256": "e4d5e62b0a5a097af34c7aa3c55f634fd5be2c232e02c6b983ebd7e699cb27e9", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/rtl_nic/rtl8168h-1.fw", "sha256": "4ef963690f3a7b25a9bc97fb12c58922c02886699933ed6297636cc15aad9d8d", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/rtl_nic/rtl8168h-2.fw", "sha256": "0b4beab008e308f28296c13188ee23edfeff7d865e398a7ade170495c8cec7e6", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/rtw89/rtw8851b_fw-1.bin", "sha256": "1c4ccb5fa06bf5649146025e95993db66876a1fbc0bd766ec05686587f69c1b7", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/pc-firmware/firmware/rtw89/rtw8851b_fw.bin", "sha256": "945c854d7cf69dd97bf1da0181b011787d9b3c5d59c47e8b9dbea4eb4eee170b", "stagedBy": "stage-build-candidate, from the linux-firmware commit in pc-firmware.py" },
+    { "path": "awai-ab/sepolicy/awai_ab_persist.te", "source": "android/desktop/mainline-generic/ab/protected-v3/sepolicy/awai_ab_persist.te" },
+    { "path": "awai-ab/sepolicy/awai_gpu_identity.te", "source": "android/desktop/mainline-generic/ab/sepolicy/awai_gpu_identity.te" },
+    { "path": "awai-ab/sepolicy/awai_hardware_detect.te", "source": "android/desktop/mainline-generic/ab/protected-v3/sepolicy/awai_hardware_detect.te" },
+    { "path": "awai-ab/sepolicy/file_contexts", "source": "android/desktop/mainline-generic/ab/protected-v3/sepolicy/file_contexts" },
+    { "path": "awai-ab/sepolicy/genfs_contexts", "sha256": "e2b86bbcabb37db2304906ae2dc257e4c73f169bf79854ab7d8c29e1b51bb3ea", "stagedBy": "stage-build-candidate" },
+    { "path": "awai-ab/sepolicy/property_contexts", "source": "android/desktop/mainline-generic/ab/protected-v3/sepolicy/property_contexts" },
+    { "path": "awai-ab/sepolicy/service_contexts", "source": "android/desktop/mainline-generic/ab/sepolicy/service_contexts" },
+    { "path": "awai-bootanimation/bootanimation.zip", "source": "android/desktop/mainline-bootanimation/bootanimation.zip" },
+    { "path": "awai-bootanimation/product.mk", "source": "android/desktop/mainline-bootanimation/product.mk" },
+    { "path": "awai-framework-defaults-overlay/framework-defaults-overlay.mk", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/framework-defaults-overlay.mk" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayDialer/Android.bp", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayDialer/Android.bp" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayDialer/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayDialer/AndroidManifest.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayDialer/res/values/strings.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayDialer/res/values/strings.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayLineageParts/Android.bp", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayLineageParts/Android.bp" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayLineageParts/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayLineageParts/AndroidManifest.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayLineageParts/res/values-ja/strings.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayLineageParts/res/values-ja/strings.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayLineageParts/res/values/strings.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayLineageParts/res/values/strings.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayLineagePlatform/Android.bp", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayLineagePlatform/Android.bp" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayLineagePlatform/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayLineagePlatform/AndroidManifest.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayLineagePlatform/res/values-ja/strings.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayLineagePlatform/res/values-ja/strings.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayLineagePlatform/res/values/strings.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayLineagePlatform/res/values/strings.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayLineageSettingsProvider/Android.bp", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayLineageSettingsProvider/Android.bp" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayLineageSettingsProvider/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayLineageSettingsProvider/AndroidManifest.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayLineageSettingsProvider/res/values-ja/strings.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayLineageSettingsProvider/res/values-ja/strings.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayLineageSettingsProvider/res/values/strings.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayLineageSettingsProvider/res/values/strings.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlaySettings/Android.bp", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlaySettings/Android.bp" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlaySettings/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlaySettings/AndroidManifest.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlaySettings/res/values-ja/strings.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlaySettings/res/values-ja/strings.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlaySettings/res/values/strings.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlaySettings/res/values/strings.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayUpdater/Android.bp", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayUpdater/Android.bp" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayUpdater/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayUpdater/AndroidManifest.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayUpdater/res/values-ja/strings.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayUpdater/res/values-ja/strings.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiBrandOverlayUpdater/res/values/strings.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiBrandOverlayUpdater/res/values/strings.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiFrameworkDefaultsOverlay/Android.bp", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiFrameworkDefaultsOverlay/Android.bp" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiFrameworkDefaultsOverlay/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiFrameworkDefaultsOverlay/AndroidManifest.xml" },
+    { "path": "awai-framework-defaults-overlay/rro/AwaiFrameworkDefaultsOverlay/res/values/config.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiFrameworkDefaultsOverlay/res/values/config.xml" },
+    { "path": "awai-standard-apps/Android.bp", "sha256": "c4b3c4b4587b06a6a2be06a0828e715e19f846ab1c246ccfeb68ac34cbbfc61c", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiHome.apk", "sha256": "f0110423fc70ddb353ba5f1729a17e67bd191a4e15845d968b81a4bda996b3b4", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardBurauza.apk", "sha256": "b48451c2ed8a645007763a8a273bd7fab209ff45d2aeddd7cd975f46ae584a5f", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardDougaka.apk", "sha256": "aaaec712f8aa9636e49274e7aa3b29198ed50e2997ecdf8be7a35d5ecd975dff", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardDrive.apk", "sha256": "714fb49e93b1d23b1ffcc86587a853526b734b75086dcff4c88d0b2d0fad8774", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardGaka.apk", "sha256": "c918c5657fe2f4e64a60c5fe23188d68d4b8a5f5b6d55fe8d47f7f80589d23cc", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardItonami.apk", "sha256": "ddfc3e903aa7cb46d9aeb2b0708a48915dffda6fd7c752963435c224e5a6189e", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardItonamiStore.apk", "sha256": "dc587534b92a3a04cb8c6c5fe83b9b4c39e953b9e9b8dbe91f76513f1cdcbfe9", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardKagitaba.apk", "sha256": "1a3d64919d7883ddcb38ef20343cbad09d9e91edb50dcd6e9a927041307f085b", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardMurakumo.apk", "sha256": "69cde32b417f2867387094dd8c7392f92519b12754de493e1236a724c31018b5", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardMurakumoNet.apk", "sha256": "720728f84b9132173f81bcaa5c4a03bb6c3fcacf4faf219c58debd106c8da640", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/SHA256SUMS", "sha256": "5c1efc6b7be1758295270e47fc820956de4ca3adced69889cedc14c88afcf37c", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/check-home-fallback.py", "sha256": "2ae6bf693832713df4c3d339e5fea8517f40f8ba975c1854a2aed9b46a5fb56f", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/product.mk", "sha256": "b02f7bbb2e7e16001aee94d981f896e73a3f3c1c2ece9aa558a42b1f0fcac937", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/receipt.json", "sha256": "dc2fd53d72de481f5e3c81d5df7453531227e0491ede2e235b4aa7ea58054835", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-userdata-grow/Android.bp", "source": "android/desktop/pc-ab-device/userdata-grow/Android.bp" },
+    { "path": "awai-userdata-grow/awai_userdata_grow.c", "source": "android/desktop/pc-ab-device/userdata-grow/awai_userdata_grow.c" },
+    { "path": "awai-userdata-grow/awai_userdata_grow.rc", "source": "android/desktop/pc-ab-device/userdata-grow/awai_userdata_grow.rc" },
+    { "path": "awai-userdata-grow/sepolicy/awai_userdata_grow.te", "source": "android/desktop/pc-ab-device/userdata-grow/sepolicy/awai_userdata_grow.te" },
+    { "path": "awai-userdata-grow/sepolicy/file_contexts", "source": "android/desktop/pc-ab-device/userdata-grow/sepolicy/file_contexts" },
+    { "path": "awai-userdata-grow/sepolicy/property_contexts", "source": "android/desktop/pc-ab-device/userdata-grow/sepolicy/property_contexts" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayAperture/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayAperture/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayAperture/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayAperture/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayAperture/res/drawable/ic_launcher_background.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/search/drawable/ic_launcher_background.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayAperture/res/drawable/ic_launcher_foreground.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/camera/drawable/ic_launcher_foreground.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayAperture/res/drawable/ic_launcher_monochrome.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/camera/drawable/ic_launcher_monochrome.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayContacts/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayContacts/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayContacts/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayContacts/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayContacts/res/drawable/ic_launcher_background.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/store/drawable/ic_launcher_background.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayContacts/res/drawable/ic_launcher_foreground.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/contacts/drawable/ic_launcher_foreground.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayContacts/res/drawable/ic_launcher_monochrome.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/contacts/drawable/ic_launcher_monochrome.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDeskClock/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDeskClock/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDeskClock/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDeskClock/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDeskClock/res/drawable/ic_launcher_background.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/store/drawable/ic_launcher_background.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDeskClock/res/drawable/ic_launcher_foreground.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/clock/drawable/ic_launcher_foreground.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDeskClock/res/drawable/ic_launcher_monochrome.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/clock/drawable/ic_launcher_monochrome.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDialer/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDialer/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDialer/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDialer/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDialer/res/drawable/ic_launcher_background.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/recorder/drawable/ic_launcher_background.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDialer/res/drawable/ic_launcher_foreground.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/phone/drawable/ic_launcher_foreground.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDialer/res/drawable/ic_launcher_monochrome.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/phone/drawable/ic_launcher_monochrome.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDocumentsUI/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDocumentsUI/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDocumentsUI/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDocumentsUI/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDocumentsUI/res/drawable/ic_launcher_background.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/terminal/drawable/ic_launcher_background.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDocumentsUI/res/drawable/ic_launcher_foreground.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/files/drawable/ic_launcher_foreground.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDocumentsUI/res/drawable/ic_launcher_monochrome.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/files/drawable/ic_launcher_monochrome.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDougaka/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDougaka/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDougaka/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDougaka/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDougaka/res/mipmap-anydpi-v26/ic_launcher.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDougakaPreview/res/mipmap-anydpi-v26/ic_launcher.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDougakaPreview/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDougakaPreview/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDougakaPreview/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDougakaPreview/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayDougakaPreview/res/mipmap-anydpi-v26/ic_launcher.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayDougakaPreview/res/mipmap-anydpi-v26/ic_launcher.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayEtar/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayEtar/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayEtar/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayEtar/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayEtar/res/drawable/ic_launcher_background.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/dougaka/drawable/ic_launcher_background.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayEtar/res/drawable/ic_launcher_foreground.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/calendar/drawable/ic_launcher_foreground.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayExactCalculator/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayExactCalculator/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayExactCalculator/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayExactCalculator/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayExactCalculator/res/drawable/ic_launcher_background.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/dougaka/drawable/ic_launcher_background.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayExactCalculator/res/drawable/ic_launcher_foreground.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/calculator/drawable/ic_launcher_foreground.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayExactCalculator/res/drawable/ic_launcher_monochrome.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/calculator/drawable/ic_launcher_monochrome.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayGaka/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayGaka/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayGaka/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayGaka/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayGaka/res/drawable/gaka_icon.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayGaka/res/drawable/gaka_icon.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayGlimpse/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayGlimpse/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayGlimpse/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayGlimpse/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayGlimpse/res/drawable/ic_launcher_background.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/photos/drawable/ic_launcher_background.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayGlimpse/res/drawable/ic_launcher_foreground.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/photos/drawable/ic_launcher_foreground.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayGlimpse/res/drawable/ic_launcher_monochrome.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/photos/drawable/ic_launcher_monochrome.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayJelly/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayJelly/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayJelly/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayJelly/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayJelly/res/drawable/ic_launcher_background.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/recorder/drawable/ic_launcher_background.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayJelly/res/drawable/ic_launcher_foreground.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/browser/drawable/ic_launcher_foreground.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayJelly/res/drawable/ic_launcher_monochrome.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/browser/drawable/ic_launcher_monochrome.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayKaisha/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayKaisha/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayKaisha/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayKaisha/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayKaisha/res/mipmap-anydpi-v26/ic_launcher.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayKaisha/res/mipmap-anydpi-v26/ic_launcher.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayMessaging/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayMessaging/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayMessaging/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayMessaging/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayMessaging/res/drawable/ic_launcher_background.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/store/drawable/ic_launcher_background.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayMessaging/res/drawable/ic_launcher_foreground.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/chat/drawable/ic_launcher_foreground.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayMessaging/res/drawable/ic_launcher_monochrome.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/chat/drawable/ic_launcher_monochrome.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumo/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumo/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumo/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumo/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumo/res/mipmap-anydpi-v26/ic_launcher.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumo/res/mipmap-anydpi-v26/ic_launcher.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumoNet/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumoNet/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumoNet/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumoNet/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumoNet/res/mipmap-anydpi-v26/ic_launcher.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayMurakumoNet/res/mipmap-anydpi-v26/ic_launcher.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayRecorder/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayRecorder/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayRecorder/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayRecorder/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayRecorder/res/drawable/ic_launcher_background.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/recorder/drawable/ic_launcher_background.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayRecorder/res/drawable/ic_launcher_foreground.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/recorder/drawable/ic_launcher_foreground.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayRecorder/res/drawable/ic_launcher_monochrome.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/recorder/drawable/ic_launcher_monochrome.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayReuse/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayReuse/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayReuse/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayReuse/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayReuse/res/mipmap-anydpi-v26/ic_launcher.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayReuse/res/mipmap-anydpi-v26/ic_launcher_round.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayReuse/res/mipmap-anydpi-v26/ic_launcher_round.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayReuse/res/mipmap-anydpi-v26/ic_launcher_round.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlaySettings/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlaySettings/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlaySettings/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlaySettings/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlaySettings/res/drawable/ic_launcher_background.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/settings/drawable/ic_launcher_background.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlaySettings/res/drawable/ic_launcher_foreground.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/settings/drawable/ic_launcher_foreground.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlaySettings/res/drawable/ic_launcher_monochrome.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/settings/drawable/ic_launcher_monochrome.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayThemePicker/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayThemePicker/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayThemePicker/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayThemePicker/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayThemePicker/res/drawable/ic_launcher_background.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/photos/drawable/ic_launcher_background.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayThemePicker/res/drawable/ic_launcher_foreground.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/appearance/drawable/ic_launcher_foreground.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayTwelve/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayTwelve/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayTwelve/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayTwelve/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayTwelve/res/drawable/ic_launcher_background.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/recorder/drawable/ic_launcher_background.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayTwelve/res/drawable/ic_launcher_foreground.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/music/drawable/ic_launcher_foreground.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayTwelve/res/drawable/ic_launcher_monochrome.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/music/drawable/ic_launcher_monochrome.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayUpdater/Android.bp", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayUpdater/Android.bp" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayUpdater/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/rro/AwaiWagaraIconOverlayUpdater/AndroidManifest.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayUpdater/res/drawable/ic_launcher_background.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/updater/drawable/ic_launcher_background.xml" },
+    { "path": "awai-wagara-icon-overlays/rro/AwaiWagaraIconOverlayUpdater/res/drawable/ic_launcher_foreground.xml", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/vectors/updater/drawable/ic_launcher_foreground.xml" },
+    { "path": "awai-wagara-icon-overlays/wagara-icon-overlays.mk", "source": "android/desktop/pc-ab-device/wagara-icon-overlays/wagara-icon-overlays.mk" },
+    { "path": "configs/properties/vendor.prop", "sha256": "1cee67fb2da1a06aed2b872905a3d5551d1adbaaf44debbba4e44c2314342a21", "stagedBy": "stage-build-candidate" }
+   ]
+  },
+  "device/virt/virt-common": {
+   "patches": [
+    { "patch": "android/desktop/pc-ab-device/patches/virt-common-awai-pc.patch", "sha256": "4a2b4adae8aa18b131a304c33c782c8829264a2968d6a63b0609b15c58867e83", "origin": "applied by pc-ab-device-7735hs; written for Awai" },
+    { "patch": "android/desktop/pc-ab-device/patches/virt-common-awai-boot-name.patch", "sha256": "ed9eacea16b97901f32aec688cf10a404490803b551e1b06b414a27036f98d60", "origin": "applied by pc-ab-device-7735hs; written for Awai" },
+    { "patch": "android/desktop/pc-ab-device/patches/virt-common-user-no-adb-tcp.patch", "sha256": "7bcc960ab4565d4335d5ad51957d6fb5c63173fb732d17fb04f5ad511f174c39", "origin": "applied by shipping-debug-lockdown; written for Awai" }
+   ]
+  },
+  "device/virt/virtio-common": {
+   "patches": [
+    { "patch": "android/desktop/pc-ab-device/patches/virtio-common-awai-partition-labels.patch", "sha256": "5e837b1feea2ac9d915244c3bfa8589deba97ec2e42d22b53beed95d220e1f3f", "origin": "applied by pc-ab-device-7735hs; written for Awai" },
+    { "patch": "android/desktop/pc-ab-device/patches/virtio-common-awai-pc.patch", "sha256": "dc6521118842e2d4368857377a569e6d1d3f8da06927d995b7b4359d298c62a1", "origin": "applied by pc-ab-device-7735hs; written for Awai" },
+    { "patch": "android/desktop/pc-ab-device/patches/virtio-common-rtw89-8851be.patch", "sha256": "5f82849ec87015a65386fa8cd11174befccab057760e6bf717ebc662af080098", "origin": "applied by pc-ab-device-7735hs; written for Awai" },
+    { "patch": "android/desktop/pc-ab-device/patches/virtio-common-aw-mesa-sphal.patch", "sha256": "5e825c710eb39e94eaea9da326fb00723746296d3cbe03b613dc4b367ad232d9", "origin": "applied by pc-ab-device-7735hs; written for Awai" },
+    { "patch": "android/desktop/pc-ab-device/patches/virtio-common-aw-mesa-drm-labels.patch", "sha256": "1d675e01694384b11ca8ac0029d454e1f2555cbe3b3fdbcc0364e68df9922890", "origin": "applied by pc-ab-device-7735hs" },
+    { "patch": "android/desktop/pc-ab-device/patches/virtio-common-awai-pc-gpu-sysfs.patch", "sha256": "4816a2857f75ef8baa38c43fb33026d6a6e25734fec76cfa36eba756d5087220", "origin": "applied by pc-ab-device-7735hs; written for Awai" },
+    { "patch": "android/desktop/pc-ab-device/patches/virtio-common-awai-userdata-grow.patch", "sha256": "ac9ebcd4623482ea15d22cbb973ad2a093ba63b132184ff47dbb4f9ea3fbe549", "origin": "applied by pc-ab-device-7735hs" },
+    { "patch": "android/desktop/pc-ab-device/patches/virtio-common-awai-wagara-icon-overlays.patch", "sha256": "393d60bd328948bf356c018d22652cfb14c0c201fd1e8a6f427bf655d08d86df", "origin": "applied by pc-ab-device-7735hs" },
+    { "patch": "android/desktop/pc-ab-device/patches/virtio-userdata-block-checkpoint.patch", "sha256": "36900715c29cb8e7a7b4d8c168d9900fc2ed3c7835bb0ff6b25634a49a7dde1d", "origin": "applied by pc-ab-device-7735hs; written for Awai" },
+    { "patch": "android/desktop/pc-ab-device/patches/virtio-userdata-ext4-checkpoint-wait.patch", "sha256": "bbe964dd61d84e514ec0d0133b101092b4cc4b5382b2fe26b9dfed1b72b10d48", "origin": "applied by pc-ab-device-7735hs; written for Awai" }
+   ]
+  },
+  "external/libdrm": {
+   "patches": [
+    { "patch": "android/desktop/pc-ab-device/patches/libdrm-2.4.133-radeon.patch", "sha256": "92088ff77f34679ca3e5bf6e568b4ee355921e92708447de60131a81e531997b", "origin": "applied by pc-graphics; upstream https://gitlab.freedesktop.org/mesa/drm.git tag libdrm-2.4.133, commit cb4669afe87470752643f46c81bddb45b0db48e4: 19 files equal that tag, and generated_static_table_fourcc.h is the output of its gen_table_fourcc.py. meson.build keeps the pinned build options. Written for Awai: amdgpu/Android.bp, amdgpu/Android.sources.bp, and amdgpu/NOTICE, which holds the licence text of the new amdgpu_userq.c" }
+   ]
+  },
+  "external/mesa": {
+   "patches": [
+    { "patch": "android/desktop/pc-ab-device/patches/mesa-26.2.3-radeon.patch", "sha256": "6a14be4dbae76263fcad95e40255fee34322b2fbf2b65f487252f87e9e267c14", "origin": "applied by pc-graphics; written for Awai (2026-11-27) on Mesa 26.2.3: a private C interface for the vendor gralloc, and a dependency of the Meson step on the libdrm version. No upstream commit" }
+   ]
+  },
+  "external/minigbm-upstream": {
+   "patches": [
+    { "patch": "android/desktop/pc-ab-device/patches/minigbm-upstream-radeon.patch", "sha256": "393320b4e6495dbc14929dd39dd4e15e283070b8f7d2bae4c292abeeb1c84388", "origin": "applied by pc-graphics; written for Awai (2026-11-27): the AMD backend on Android uses the interface that mesa-26.2.3-radeon.patch adds. No upstream commit" }
+   ]
+  },
+  "external/zstd": {
+   "patches": [
+    { "patch": "android/desktop/mainline-generic/ab/zstd-vendor-visibility.patch", "sha256": "d3914c192a38492ecc451d94bf3fc2d10adaba722d3853859b9167ab02540bc2", "origin": "applied by stage-build-candidate" }
+   ]
+  },
+  "frameworks/base": {
+   "patches": [
+    { "patch": "android/desktop/pc-ab-device/patches/frameworks-base-adb-ethernet.patch", "sha256": "813f944384ecaacc8b1cc3302b4b04e7513741b6ab6fbb947f993e11e85836cf", "origin": "applied by agent-access" },
+    { "patch": "android/desktop/pc-ab-device/patches/frameworks-base-agent-access-overlay.patch", "sha256": "1b9087e9fd598db31cc6319fdbd825723ca30e6fc7049340a025050f6d5926b8", "origin": "applied by agent-access" }
+   ]
+  },
+  "hardware/mainline/common": {
+   "patches": [
+    { "patch": "android/desktop/mainline-generic/patches/mainline-hardware-gralloc-keep-stdio.patch", "sha256": "4eb2143b1fd2c75169e7455722232d2fb711cfac3e230e04ee28d18aa76f08d0", "origin": "applied by gralloc-keep-stdio" },
+    { "patch": "android/desktop/mainline-generic/ab/protected-v3/mainline-grub-boot-state.patch", "sha256": "065ff6bf114aa9b1f019be1ee4b04c92912b4edb3d697cbeb9b9e22b272709ff", "origin": "applied by ab-packaging-check stage-boot-state-hal" },
+    { "patch": "android/desktop/mainline-generic/ab/protected-v3/mainline-boot-control-kmsg.patch", "sha256": "34d4e1f5621683aff916d59c13eb3662e5915afe7270a5d3e56d16b9772630f6", "origin": "applied by ab-packaging-check stage-boot-state-hal" }
+   ],
+   "files": [
+    { "path": "grub/libgrub_boot_control/AwaiBootState.cpp", "source": "android/desktop/mainline-generic/ab/protected-v3/AwaiBootState.cpp" },
+    { "path": "grub/libgrub_boot_control/AwaiBootState.h", "source": "android/desktop/mainline-generic/ab/protected-v3/AwaiBootState.h" },
+    { "path": "grub/libgrub_boot_control/boot-state-android.c", "source": "android/desktop/mainline-generic/efi/boot-state-android.c" },
+    { "path": "grub/libgrub_boot_control/boot-state-android.h", "source": "android/desktop/mainline-generic/efi/boot-state-android.h" },
+    { "path": "grub/libgrub_boot_control/boot-state-record.c", "source": "android/desktop/mainline-generic/efi/boot-state-record.c" },
+    { "path": "grub/libgrub_boot_control/boot-state-record.h", "source": "android/desktop/mainline-generic/efi/boot-state-record.h" },
+    { "path": "grub/libgrub_boot_control/shared-persist.h", "sha256": "67cabbb7b31d8b7c84f4dcf088fb882f464893b084775f5cb000105166162fc8", "stagedBy": "ab-packaging-check stage-boot-state-hal, from the pinned GBL checkout" }
+   ]
+  },
+  "lineage-sdk": {
+   "patches": [
+    { "patch": "android/desktop/pc-ab-device/patches/lineage-sdk-no-trust-welcome.patch", "sha256": "d60dff3788403f67ab6e313cefa9c1a251b81905502c42394b374cc934c5e88a", "origin": "applied by pc-ab-device-7735hs" }
+   ]
+  },
+  "packages/apps/DocumentsUI": {
+   "patches": [
+    { "patch": "android/desktop/pc-ab-device/patches/documentsui-overlayable-launcher-icons.patch", "sha256": "95e4e8507ab9c0c41deef3938e9965e7a142254cabb041b368c788a6b71f3fa5", "origin": "applied by pc-ab-device-7735hs" }
+   ]
+  },
+  "packages/apps/Launcher3": {
+   "patches": [
+    { "patch": "android/desktop/pc-ab-device/patches/launcher3-home-priority-fallback.patch", "sha256": "855a9d85f2b1b561758ceddfd243c46b39d42d20c4c582cfcda8dfed4d4e1b9e", "origin": "applied by pc-ab-device-7735hs" },
+    { "patch": "android/desktop/pc-ab-device/patches/launcher3-taskbar-single-app-without-recents.patch", "sha256": "9115ff36d3b738e691d99823d419acb4d9b9ae556f41397b06259d37afb1e032", "origin": "applied by pc-ab-device-7735hs" },
+    { "patch": "android/desktop/mainline-generic/patches/launcher3-pin-taskbar-by-default.patch", "sha256": "0ed4c7d75b9a8c90e6c144bb85014703dc8a516e57f8b6a45316068671c3c752", "origin": "applied by taskbar-default" },
+    { "patch": "android/desktop/mainline-generic/patches/launcher3-show-pinned-taskbar-on-home.patch", "sha256": "6905c4b2b00e4169c483a3ba1d41aec382dcdcab60927a3009887925a2212d2d", "origin": "applied by taskbar-default" },
+    { "patch": "android/desktop/mainline-generic/patches/launcher3-itonami-taskbar.patch", "sha256": "6aa59896eebc73791c8accb7326596967f32044fdf302f0a690711049ed8a679", "origin": "applied by itonami-launcher" }
+   ],
+   "files": [
+    { "path": "quickstep/res/values-ja/strings_itonami.xml", "source": "android/desktop/mainline-generic/itonami-launcher/strings-ja.xml" },
+    { "path": "quickstep/res/values/strings_itonami.xml", "source": "android/desktop/mainline-generic/itonami-launcher/strings.xml" },
+    { "path": "quickstep/src/com/android/launcher3/taskbar/ItonamiTaskbar.java", "source": "android/desktop/mainline-generic/itonami-launcher/ItonamiTaskbar.java" },
+    { "path": "src/com/android/launcher3/util/AwaiLaunchRule.java", "source": "android/desktop/mainline-generic/itonami-launcher/AwaiLaunchRule.java" }
+   ]
+  },
+  "packages/apps/Settings": {
+   "patches": [
+    { "patch": "android/desktop/pc-ab-device/patches/settings-internet-skip-keyboard.patch", "sha256": "0f86501c5cd8ea06da5024d1f0f18fa67eba243322bb5f4dd7705f6dbae3b1ac", "origin": "applied by pc-ab-device-7735hs" },
+    { "patch": "android/desktop/pc-ab-device/patches/settings-screen-reader-in-setup.patch", "sha256": "b26edfc7b65994e1b10b1a1f19a4bfbdec90fd281ebc741f3c5ada2d45c62ccf", "origin": "applied by pc-ab-device-7735hs" }
+   ]
+  },
+  "packages/apps/SetupWizard": {
+   "patches": [
+    { "patch": "android/desktop/mainline-generic/patches/setupwizard-itonami-taskbar-navigation.patch", "sha256": "b56851b3693e2072df6a3ff83971482d9414bc0efb9e0ebf9e84c8976e27fb7e", "origin": "applied by itonami-launcher" },
+    { "patch": "android/desktop/mainline-generic/patches/setupwizard-awai-desktop-welcome.patch", "sha256": "6f47a0ba176edb3c743490a122c484bfea19bd836bebf2f07bcc64deee525c3a", "origin": "applied by setupwizard-welcome" },
+    { "patch": "android/desktop/mainline-generic/patches/setupwizard-close-factory-reset.patch", "sha256": "ea584acbe095b73df3be7d4539d6d3a617f6cf1ea991e33cdef66a308dfed909", "origin": "applied by setupwizard-welcome" },
+    { "patch": "android/desktop/mainline-generic/patches/setupwizard-awai-minimal-branding.patch", "sha256": "7b55986b02a041efcb8b438dda9266d772778d668eb371fb42b99d039cd82f8c", "origin": "applied by setupwizard-welcome" },
+    { "patch": "android/desktop/mainline-generic/patches/setupwizard-region-time-zone.patch", "sha256": "0f8de5b29424046ebf772000c4265987c71ebf6aad91bb901a745b67783fa5fe", "origin": "applied by setupwizard-welcome" }
+   ],
+   "files": [
+    { "path": "app/src/main/res/drawable-nodpi/awai_desktop_welcome_mark.png", "source": "android/client/assets/awai-startup-mark.png" }
+   ]
+  },
+  "packages/apps/Updater": {
+   "patches": [
+    { "patch": "android/desktop/pc-ab-device/patches/updater-empty-feed-withdrawal.patch", "sha256": "1cdb1b49fc0bcfd553a886d58f98f7fd2952be034d2527575fcb11077b01ff35", "origin": "applied by stage-build-candidate; written for Awai" },
+    { "patch": "android/desktop/pc-ab-device/patches/updater-serialize-ab-preparation.patch", "sha256": "825a5e82ad4e09c9fd3410f2fe51f316f45c8cc13c55d5f02dfba28e3dd114e9", "origin": "applied by stage-build-candidate; written for Awai" },
+    { "patch": "android/desktop/pc-ab-device/patches/updater-pc-maintenance.patch", "sha256": "600b2685208ab2cf0305cf763eeb772e2c44cb2d71ed3bb9f7778785cba0a9b2", "origin": "applied by stage-build-candidate; written for Awai" },
+    { "patch": "android/desktop/pc-ab-device/patches/updater-generic-auto-maintenance.patch", "sha256": "dca15560a23884cd324f3e0b8d0cb2e4df7394aa6ab274fc4f30ee4150369d8c", "origin": "applied by stage-build-candidate" },
+    { "patch": "android/desktop/pc-ab-device/patches/updater-pc-default-on.patch", "sha256": "e29cd68068dafa3c9244c444ebdd95c9771b25397cf8a2503d6ac3859247005d", "origin": "applied by stage-build-candidate" },
+    { "patch": "android/desktop/pc-ab-device/patches/updater-current-local-build.patch", "sha256": "e371b03dead474c1f57ad990e2c847b6436155e170533033065778b6cdfd5855", "origin": "applied by stage-build-candidate" },
+    { "patch": "android/desktop/pc-ab-device/patches/updater-ab-auto-resume.patch", "sha256": "c633522cc012397afcd7a6c25959ab7f30d5399ad5ee1fd6ef270a162b0987df", "origin": "applied by stage-build-candidate" },
+    { "patch": "android/desktop/pc-ab-device/patches/updater-signed-release-manifest.patch", "sha256": "588a56c2dfc7d1ad3cc0c75e21f555e65411745480faa0df4a00bec14ee43999", "origin": "applied by stage-build-candidate" },
+    { "patch": "android/desktop/pc-ab-device/patches/updater-restart-deadline.patch", "sha256": "9f2ff2bce71e95c0ddc6fa5df69512055a7f40396f2b5a54d0833cd9549bac51", "origin": "applied by stage-build-candidate" },
+    { "patch": "android/desktop/pc-ab-device/patches/updater-unattended.patch", "sha256": "79b70ea5be9cab0933d74b8a1cd005ce07be670aff9ae5165abe5acb645d8926", "origin": "applied by stage-build-candidate" },
+    { "patch": "android/desktop/pc-ab-device/patches/updater-boot-report.patch", "sha256": "4b0fe4c74ef8828e613c1df782e5e9a0fcfbdd0eafed169beade2cebdd152c2f", "origin": "applied by stage-build-candidate" },
+    { "patch": "android/desktop/pc-ab-device/patches/updater-policy-minimum-build.patch", "sha256": "79ce4878c59f82e3f7a7da5133726a87d4f76419d9ac090349310b733f1772c1", "origin": "applied by stage-build-candidate" },
+    { "patch": "android/desktop/pc-ab-device/patches/updater-direct-boot-storage.patch", "sha256": "90448093ea1dc4d4e55260723cedf7dd7440314c7112ceeef9784968902f2e94", "origin": "applied by stage-build-candidate" }
+   ],
+   "files": [
+    { "path": "app/src/main/res/values/strings.xml", "sha256": "d8aea23e0a407053b953f68f2ac2a7f02cc54b291983610208329f12b4b58e87", "stagedBy": "stage-build-candidate" }
+   ]
+  },
+  "system/core": {
+   "patches": [
+    { "patch": "android/desktop/mainline-generic/ab/protected-v3/wait-for-graphics-coldboot.patch", "sha256": "adbbcfefbcb9ffaceff025ad18e73fd075ecaddc364319c67ce78b216866ae22", "origin": "applied by stage-build-candidate" }
+   ]
+  },
+  "system/sepolicy": {
+   "patches": [
+    { "patch": "android/desktop/mainline-generic/ab/protected-v3/early-graphics-property-contexts.patch", "sha256": "e3e2e8ec56bdc65fee37cd92826dbc7db68dd7f94373e7312c03e6dce1a7100a", "origin": "applied by stage-build-candidate" }
+   ]
+  },
+  "vendor/lineage": {
+   "patches": [
+    { "patch": "android/desktop/pc-ab-device/patches/vendor-lineage-no-ota-downgrade.patch", "sha256": "dc018af33da42827f1b9d21f16e44e99d5b4923009173eb7585658bea03d926d", "origin": "applied by pc-ab-device-7735hs; written for Awai" },
+    { "patch": "android/desktop/pc-ab-device/patches/vendor-lineage-kernel-output-prefix.patch", "sha256": "7e3073b68f625c1d5b596ba85e7fa9f2cdc07b92b01fee34586362aaef04a033", "origin": "applied by pc-ab-device-7735hs; written for Awai" },
+    { "patch": "android/desktop/pc-ab-device/patches/vendor-lineage-stats-default-off.patch", "sha256": "78aac7e852a459b558f3c25f700ed544aaef8e7867c457dd670c5ea8554ed2d5", "origin": "applied by pc-ab-device-7735hs; written for Awai" },
+    { "patch": "android/desktop/pc-ab-device/patches/vendor-lineage-exclude-audiofx.patch", "sha256": "91f5d1934e43fb99edc2ce71b6081a530f1e9ee076cdbad0039131bbb812d4c7", "origin": "applied by pc-ab-device-7735hs" },
+    { "patch": "android/desktop/pc-ab-device/patches/vendor-lineage-no-upstream-legal-link.patch", "sha256": "64c8586ea82c9905dd39e7f0d252ec10433c422090f833856bcc19e5d0143b98", "origin": "applied by pc-ab-device-7735hs" }
+   ]
+  },
+  "vendor/mainline": {
+   "patches": [
+    { "patch": "android/desktop/mainline-generic/ab/protected-v3/generic-init-first-stage.patch", "sha256": "bd1905508a4e319ba2380e87c696691dd764e4031bc47a27deec8e22b2fde6bd", "origin": "applied by stage-build-candidate" }
+   ],
+   "files": [
+    { "path": "services/generic_init/first_stage_awai_ab.h", "source": "android/desktop/mainline-generic/ab/protected-v3/first_stage_awai_ab.h" },
+    { "path": "services/generic_init/first_stage_awai_ab_persist.h", "source": "android/desktop/mainline-generic/ab/protected-v3/first_stage_awai_ab_persist.h" }
+   ]
+  }
+ },
+ "directories": {
+  "packages/apps/AwaiAgentAccess": {
+   "origin": "the agent-access profile copies it",
+   "files": [
+    { "path": "Android.bp", "source": "android/desktop/pc-ab-device/agent-access/Android.bp" },
+    { "path": "AndroidManifest.xml", "source": "android/desktop/pc-ab-device/agent-access/AndroidManifest.xml" },
+    { "path": "README.md", "source": "android/desktop/pc-ab-device/agent-access/README.md" },
+    { "path": "default-permissions_network.awai.agentaccess.xml", "source": "android/desktop/pc-ab-device/agent-access/default-permissions_network.awai.agentaccess.xml" },
+    { "path": "hiddenapi_allowlist_network.awai.agentaccess.xml", "source": "android/desktop/pc-ab-device/agent-access/hiddenapi_allowlist_network.awai.agentaccess.xml" },
+    { "path": "privapp_allowlist_network.awai.agentaccess.xml", "source": "android/desktop/pc-ab-device/agent-access/privapp_allowlist_network.awai.agentaccess.xml" },
+    { "path": "res/values-ja/strings.xml", "source": "android/desktop/pc-ab-device/agent-access/res/values-ja/strings.xml" },
+    { "path": "res/values/strings.xml", "source": "android/desktop/pc-ab-device/agent-access/res/values/strings.xml" },
+    { "path": "src/network/awai/agentaccess/AgentAccessActivity.java", "source": "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/AgentAccessActivity.java" },
+    { "path": "src/network/awai/agentaccess/AgentLease.java", "source": "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/AgentLease.java" },
+    { "path": "src/network/awai/agentaccess/EnrolledControllerPolicy.java", "source": "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/EnrolledControllerPolicy.java" },
+    { "path": "src/network/awai/agentaccess/EscDoubleTapDetector.java", "source": "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/EscDoubleTapDetector.java" },
+    { "path": "src/network/awai/agentaccess/EscStopPolicy.java", "source": "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/EscStopPolicy.java" },
+    { "path": "src/network/awai/agentaccess/EscStopReceiver.java", "source": "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/EscStopReceiver.java" },
+    { "path": "src/network/awai/agentaccess/LeaseAuditLedger.java", "source": "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/LeaseAuditLedger.java" },
+    { "path": "src/network/awai/agentaccess/LeaseOverlayService.java", "source": "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/LeaseOverlayService.java" },
+    { "path": "src/network/awai/agentaccess/LeaseReceiver.java", "source": "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/LeaseReceiver.java" },
+    { "path": "src/network/awai/agentaccess/PairingSessionState.java", "source": "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/PairingSessionState.java" }
+   ]
+  }
+ }
+}

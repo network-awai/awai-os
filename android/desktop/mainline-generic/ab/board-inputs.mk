@@ -1,0 +1,9 @@
+# The board inputs of an evaluation build (stage-build-candidate.md). The same for every target: slot and super sizes
+# of the factory disk, and a throwaway root key that prepare-source-layer makes for this source layer only.
+BOARD_BOOTIMAGE_PARTITION_SIZE := 134217728
+BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE := 134217728
+AWAI_GENERIC_AB_AVB_KEY_PATH := .awai-qa-inputs/qa-avb.pem
+BOARD_AVB_ALGORITHM := SHA256_RSA4096
+BOARD_AVB_ROLLBACK_INDEX := 1
+AWAI_GENERIC_AB_SUPER_SIZE_BYTES := 12884901888
+AWAI_GENERIC_AB_SLOT_GROUP_BYTES := 6438256640

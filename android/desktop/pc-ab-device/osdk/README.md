@@ -103,8 +103,9 @@ node build-ops.mts function coverage                         # before/after of e
   `provider-host`, `android-domain`, ...).
 - Function `compare-pc-source` (AWAI-4863) compares the shared PC source tree with the pinned revisions plus the
   patches in [`../../manifest/pc-source-record.json`](../../manifest/README.md#changes-on-top-of-the-pins-awai-4863).
-  `source-build-overlay` runs it first and stops at any difference; only the arm64 VM product is exempt, because its
-  own layer starts from unpatched projects.
+  With `product`, `lowerLayers`, `binds` and `hide` it compares what a build with these parameters would read with
+  [`source-record-<target>.json`](../../manifest/README.md#the-source-of-one-product-awai-4866). `source-build-overlay`
+  runs it first and stops at any difference.
 - `build-installer-usb` checks that every on-device installer file (`INSTALLER_PAYLOAD`: `start.sh`, `gui.py`,
   `core.py`, ...) is in the shipped tree and records its SHA-256; the unit runs them from the medium.
 - Refused: any parameter that names key material (`op://`, `.pk8`, keystores) or a block device, an Updater feed

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -9,7 +9,7 @@ import { BUILD_ACTIONS, STAGE_BUILD_CANDIDATE_STEP } from "./build-ops.mts";
 import { computeInputsDigest, computeTotals } from "./shipping-agent-ops-decisions.mts";
 import { AWAI_4098_PRODUCT_DECISION } from "./vm-arm64-product-decision.mts";
 
-const spec = BUILD_ACTIONS["prepare-vm-arm64-source"];
+const spec = BUILD_ACTIONS["prepare-source-layer"];
 const git = (dir: string, ...args: string[]) =>
   execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
 function repo(dir: string, text: string): string {
@@ -18,7 +18,7 @@ function repo(dir: string, text: string): string {
   return git(dir, "rev-parse", "HEAD");
 }
 
-test("prepare-vm-arm64-source resets changed projects in its own tree, hides unmanaged ones and adds the kernel pins", (t) => {
+test("prepare-source-layer resets changed projects in its own tree, hides unmanaged ones, empties the unbuildable and adds the kernel pins", (t) => {
   assert.ok(spec.impl.kind === "hosted");
   const base = realpathSync(mkdtempSync(path.join(tmpdir(), "vm-arm64-")));
   t.after(() => rmSync(base, { recursive: true, force: true }));
@@ -29,6 +29,7 @@ test("prepare-vm-arm64-source resets changed projects in its own tree, hides unm
   const apk = "webview\n";
   const b = repo(lfs, `version https://git-lfs.github.com/spec/v1\noid sha256:${createHash("sha256").update(apk).digest("hex")}\nsize ${apk.length}\n`);
   writeFileSync(path.join(lfs, "f"), apk);
+  const phone = repo(path.join(lower, "vendor/phone"), "Android.bp\n");
   const extra = repo(path.join(base, "remote/arm"), "arm\n");
   git(path.join(base, "remote/arm"), "config", "uploadpack.allowAnySHA1InWant", "true");
   writeFileSync(path.join(lower, "device/a/f"), "PC patch\n");
@@ -38,8 +39,8 @@ test("prepare-vm-arm64-source resets changed projects in its own tree, hides unm
     mkdirSync(work);
     const xml = (p: string) => `<manifest><remote name="r" fetch="${base}/remote"/>${p}</manifest>`;
     writeFileSync(path.join(work, "in.json"), JSON.stringify({
-      testMode: true, workdir: work, lowerSource: lower, root: path.join(work, "root"), sizeGiB: 250, imageDir: base,
-      pinnedManifest: xml(`<project name="a" path="device/a" remote="r" revision="${revision}"/><project name="lfs" path="device/lfs" remote="r" revision="${b}"/><project name="mac" path="prebuilts/mac" remote="r" revision="${"1".repeat(40)}" groups="pdk,notdefault,platform-darwin"/>`),
+      testMode: true, workdir: work, lowerSource: lower, root: path.join(work, "root"), disk: "awai-1-t", sizeGiB: 250, imageDir: base, emptied: ["vendor/phone", "vendor/not-in-this-manifest"], boardInputs: "X := 1\n",
+      pinnedManifest: xml(`<project name="a" path="device/a" remote="r" revision="${revision}"/><project name="lfs" path="device/lfs" remote="r" revision="${b}"/><project name="phone" path="vendor/phone" remote="r" revision="${phone}"/><project name="mac" path="prebuilts/mac" remote="r" revision="${"1".repeat(40)}" groups="pdk,notdefault,platform-darwin"/>`),
       extraManifest: xml(`<project name="arm" path="device/arm" remote="r" revision="${extra}"/>`),
     }));
     const p = spawnSync("python3", ["-I", "-", path.join(work, "in.json"), path.join(work, "out.json")], { input: (spec.impl as { step: string }).step, encoding: "utf8" });
@@ -53,6 +54,9 @@ test("prepare-vm-arm64-source resets changed projects in its own tree, hides unm
   assert.equal(readFileSync(path.join(work, "root/source/device/a/f"), "utf8"), "pinned\n");
   assert.equal(readFileSync(path.join(work, "root/source/device/arm/f"), "utf8"), "arm\n");
   assert.equal(readFileSync(path.join(work, "root/source/device/lfs/f"), "utf8"), apk);
+  assert.deepEqual(readdirSync(path.join(work, "root/source/vendor/phone")), [".git"]);
+  assert.equal(readFileSync(path.join(work, "root/inputs/board.mk"), "utf8"), "X := 1\n");
+  assert.match(readFileSync(path.join(work, "root/build-inputs/qa-avb.pem"), "utf8"), /PRIVATE KEY/);
   // The shared checkout is as it was.
   assert.equal(readFileSync(path.join(lower, "device/a/f"), "utf8"), "PC patch\n");
   assert.equal(readFileSync(path.join(lower, "device/other/x"), "utf8"), "x");
