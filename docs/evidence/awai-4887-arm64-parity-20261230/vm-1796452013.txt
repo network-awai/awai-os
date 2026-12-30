@@ -1,0 +1,231 @@
+First start of 1796452013, QEMU started 2026-12-30T18:05:46Z, load of the Mac 5.44 5.85 6.25. Columns: picture, seconds after the start of QEMU, SHA-1, bytes.
+0 3.2 cbfc51ed 15055
+1 4.3 dc51389b 15059
+2 5.4 5182a50b 15063
+3 6.4 4a5f2780 15068
+4 7.5 3e2cb2d4 6519
+5 8.6 6fc65162 83160
+6 9.6 bc9a1a0e 84948
+7 10.7 bc9a1a0e 84948
+8 11.8 b6bee29d 86296
+9 12.8 86ed9a8f 80699
+10 13.9 7c02fe32 84491
+11 15.0 5e0d3cf2 34390
+12 16.0 e0a02deb 34394
+13 17.1 600892be 34395
+14 18.1 1f30915f 34392
+15 19.2 25e9488f 34396
+16 20.2 b32bf513 34394
+17 21.3 25e9488f 34396
+18 22.4 b32bf513 34394
+19 23.4 02f7e454 6577
+20 24.5 02f7e454 6577
+21 25.5 900f5bcb 6585
+22 26.6 0cd9881c 6121
+23 27.7 89690813 80435
+24 28.7 a7379a8c 80696
+25 29.8 a7379a8c 80696
+26 30.8 a7379a8c 80696
+27 31.9 a7379a8c 80696
+
+First 10 minutes of the second start with the setup not finished, on the welcome screen (load after each time):
+start 18:18:07Z 4:18  up 1 day,  5:21, 1 user, load averages: 4.76 5.32 5.76
+w01 1 d6ca2c19a3be  4.76 5.32 5.76
+w02 30 26323260eb69  5.39 5.45 5.79
+w03 60 26323260eb69  4.44 5.22 5.69
+w04 90 83ea608e6999  5.57 5.42 5.75
+w05 120 83ea608e6999  6.07 5.54 5.78
+w06 150 83ea608e6999  7.41 5.91 5.91
+w07 180 83ea608e6999  7.41 6.04 5.95
+w08 210 83ea608e6999  13.13 7.76 6.59
+w09 240 83ea608e6999  13.20 8.30 6.83
+w10 270 83ea608e6999  10.49 8.14 6.82
+w11 300 83ea608e6999  8.67 7.92 6.78
+w12 330 83ea608e6999  7.71 7.78 6.77
+w13 360 83ea608e6999  6.58 7.51 6.71
+w14 390 83ea608e6999  5.16 7.07 6.58
+w15 420 83ea608e6999  5.71 7.03 6.58
+w16 450 83ea608e6999  6.19 7.00 6.58
+w17 480 83ea608e6999  7.36 7.19 6.66
+w18 510 83ea608e6999  6.57 7.03 6.62
+w19 540 83ea608e6999  5.30 6.67 6.51
+w20 570 83ea608e6999  4.10 6.26 6.36
+w21 600 83ea608e6999  3.62 5.93 6.24
+
+Third start, finished setup, then 10 minutes:
+start 18:31:03Z 4:31  up 1 day,  5:34, 1 user, load averages: 5.26 5.40 5.93
+0 2.5 cbfc51ed 15055
+1 3.6 dc51389b 15059
+2 4.6 5182a50b 15063
+3 5.7 4a5f2780 15068
+4 6.8 0cd9881c 6121
+5 7.8 9b7a830f 80728
+6 8.9 25e9488f 34396
+7 9.9 e484103e 34392
+8 11.0 5cc532ed 34399
+9 12.1 e484103e 34392
+10 13.1 5cc532ed 34399
+11 14.2 fea3f623 34390
+12 15.4 88f1cf5a 490977
+13 16.6 5db9e5a7 478915
+14 17.6 ca0ee564 35623
+15 18.7 d5379665 29506
+16 19.8 621c2b5e 22352
+17 20.8 621c2b5e 22352
+18 21.9 621c2b5e 22352
+19 22.9 621c2b5e 22352
+h01 30 621c2b5e  5.95 5.55 5.97
+h02 60 9a381823  5.13 5.39 5.89
+h03 90 9a381823  4.33 5.17 5.80
+h04 120 bb1e582d  4.64 5.14 5.76
+h05 150 bb1e582d  5.19 5.24 5.77
+h06 180 de94eff5  7.35 5.74 5.94
+h07 210 de94eff5  6.84 5.77 5.94
+h08 240 30383988  5.90 5.64 5.88
+h09 270 30383988  4.54 5.34 5.77
+h10 300 992c18b8  3.81 5.08 5.66
+h11 330 992c18b8  4.01 5.01 5.61
+h12 360 8067cf5b  4.62 5.07 5.61
+h13 390 8067cf5b  5.10 5.13 5.61
+h14 420 d2df1c3b  5.86 5.30 5.65
+h15 450 d2df1c3b  6.69 5.54 5.73
+h16 480 e7ad5173  11.42 6.69 6.13
+h17 510 e7ad5173  11.46 7.17 6.32
+h18 540 b86d6fdd  10.03 7.24 6.37
+h19 570 b86d6fdd  8.55 7.15 6.37
+h20 600 9c365fda  7.66 7.05 6.36
+h21 630 9c365fda  6.51 6.84 6.31
+
+Events after the second start:
+[deaths]
+12-30 17:39:40.609   603   684 I am_proc_died: [0,868,WebViewLoader-arm64-v8a,-700,0]
+[blue]
+Wed Dec 30 18:29:32 GMT 2026
+ 18:29:32 up 11 min,  0 users,  load average: 0.00, 0.00, 0.00
+[init]
+[dialog]
+  mCurrentFocus=Window{cf1636e u0 network.awai.agentaccess/network.awai.agentaccess.AgentAccessActivity}
+
+Events after the third start:
+[deaths]
+12-30 17:39:40.658   601   644 I am_proc_died: [0,860,WebViewLoader-arm64-v8a,-700,0]
+[blue]
+Wed Dec 30 18:42:14 GMT 2026
+ 18:42:14 up 11 min,  0 users,  load average: 0.53, 0.17, 0.08
+[init]
+[dialog]
+  mCurrentFocus=Window{3fb8710 u0 network.awai.agentaccess/network.awai.agentaccess.AgentAccessActivity}
+
+== Mac 2026-12-30T18:42:57Z
+4:42  up 1 day,  5:46, 1 user, load averages: 4.69 6.27 6.14
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=24838243)	100%; charged; 0:00 remaining present: true
+MacBookPro18,4
+Apple M1 Max
+10
+34359738368
+System-wide memory free percentage: 80%
+QEMU processes (pid, start, cpu, resident KiB):
+18270 Thu Dec 31 04:31:04 2026       1.2 4660720 qemu-system-aarch64
+== VM
+$ shell date -u +%s.%N; cat /proc/uptime; uptime
+1798656178.738055377
+708.89 2753.06
+ 18:42:58 up 11 min,  0 users,  load average: 0.25, 0.15, 0.07
+$ shell logcat -b events -d | grep -E 'boot_progress|sf_stop_bootanim|wm_boot_animation_done' ; getprop | grep -E 'boottime.(bootanim|zygote|init\]|init.first)|bootanim.exit|boot_completed'
+01-01 00:00:01.881   444   444 I boot_progress_start: 1881
+01-01 00:00:02.134   444   444 I boot_progress_preload_start: 2134
+01-01 00:00:02.597   444   444 I boot_progress_preload_end: 2597
+01-01 00:00:02.755   601   601 I boot_progress_system_run: 2755
+01-01 00:00:02.902   601   601 I boot_progress_pms_start: 2902
+01-01 00:00:02.955   601   601 I boot_progress_pms_system_scan_start: 2955
+01-01 00:00:03.300   601   601 I boot_progress_pms_data_scan_start: 3300
+01-01 00:00:03.303   601   601 I boot_progress_pms_scan_end: 3303
+01-01 00:00:03.356   601   601 I boot_progress_pms_ready: 3356
+12-30 17:39:40.411   601   601 I boot_progress_ams_ready: 3889
+12-30 17:39:40.757   601   623 I boot_progress_enable_screen: 4235
+12-30 18:31:18.417   485   595 I sf_stop_bootanim: 8574
+12-30 18:31:18.418   601   623 I wm_boot_animation_done: 8575
+[sys.boot_completed]: [1]
+[sys.bootstat.first_boot_completed]: [1]
+$ shell head -12 /proc/meminfo; nproc
+MemTotal:        3974564 kB
+MemFree:         1243764 kB
+MemAvailable:    2407048 kB
+Buffers:           17404 kB
+Cached:          1443148 kB
+SwapCached:            0 kB
+Active:           838608 kB
+Inactive:        1370056 kB
+Active(anon):     832688 kB
+Inactive(anon):    46188 kB
+Active(file):       5920 kB
+Inactive(file):  1323868 kB
+4
+$ shell dumpsys meminfo | sed -n '/Total PSS by process/,/^$/p' | head -16; dumpsys meminfo | grep -E 'Total RAM|Free RAM|Used RAM|Lost RAM|ZRAM'
+Total PSS by process:
+    202,294K: network.awai.home (pid 1409 / activities)
+    200,383K: com.android.systemui (pid 834)
+    192,735K: system (pid 601)
+    109,658K: com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 (pid 1527)
+    105,744K: com.android.launcher3 (pid 1121)
+     58,844K: surfaceflinger (pid 485)
+     57,174K: com.android.settings (pid 895 / activities)
+     49,576K: network.awai.agentaccess (pid 1219 / activities)
+     37,231K: zygote64 (pid 444)
+     36,851K: org.lineageos.lineageparts (pid 1466 / activities)
+     25,248K: com.android.providers.media.module (pid 1374)
+     19,971K: com.android.permissioncontroller (pid 1009)
+     19,465K: com.android.inputmethod.latin (pid 1655)
+     18,556K: media.swcodec (pid 527)
+     15,209K: com.android.phone (pid 894)
+Total RAM: 3,974,564K (status moderate)
+ Free RAM: 2,372,482K (  312,490K cached pss +   820,792K cached kernel + 1,239,200K free)
+ Used RAM: 1,695,997K (1,274,393K used pss +   421,604K kernel)
+ Lost RAM:     9,133K
+$ shell for p in ro.build.version.incremental ro.product.model ro.product.manufacturer ro.product.brand ro.product.device ro.product.name ro.product.vendor.model ro.build.fingerprint ro.serialno ro.bootloader net.hostname persist.sys.usb.config; do echo $p=$(getprop $p); done; for k in device_name wifi_p2p_device_name bluetooth_name; do echo $k=$(settings get global $k); done; settings get secure bluetooth_name
+ro.build.version.incremental=1796452013
+ro.product.model=Awai OS VM
+ro.product.manufacturer=Awai
+ro.product.brand=Generic
+ro.product.device=Generic_arm64
+ro.product.name=lineage_Generic_arm64_awai_ab
+ro.product.vendor.model=Awai OS VM
+ro.build.fingerprint=Generic/lineage_Generic_arm64_awai_ab/Generic_arm64:17/CP2A.260605.016/1796452013:user/test-keys
+ro.serialno=
+ro.bootloader=unknown
+net.hostname=
+persist.sys.usb.config=none
+device_name=Awai OS VM
+wifi_p2p_device_name=null
+bluetooth_name=null
+null
+$ shell pm list features | grep -i bluetooth; echo features done; ps -A | grep -i bluetooth; echo processes done; service list | grep -i bluetooth; echo services done; dumpsys activity exit-info com.android.bluetooth | head -20; dumpsys dropbox | grep -iE 'crash|anr|wtf|tombstone' | tail -20
+features done
+processes done
+21	android.hardware.audio.core.IModule/bluetooth: []
+25	android.hardware.bluetooth.audio.IBluetoothAudioProviderFactory/default: []
+services done
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 1970-01-01 00:00:00.000
+Low priority tags: {data_app_wtf, keymaster, system_server_wtf, system_app_strictmode, system_app_wtf, system_server_strictmode, data_app_strictmode, netstats}
+2026-12-30 18:07:56 system_app_crash (contents lost)
+2026-12-30 18:08:09 system_app_crash (contents lost)
+2026-12-30 18:08:23 system_app_crash (contents lost)
+2026-12-30 18:08:24 system_app_crash (contents lost)
+2026-12-30 18:08:25 system_app_crash (contents lost)
+2026-12-30 18:08:26 system_app_crash (contents lost)
+$ shell logcat -d -b crash | tail -30
+
+Apps:
+network.awai.murakumo Status: ok TotalTime: 94
+network.itonami.app Status: ok TotalTime: 140
+network.awai.gaka Status: ok TotalTime: 118
+network.itonami.dougaka Status: ok TotalTime: 99
+network.awai.drive Status: ok TotalTime: 95
+network.awai.store Status: ok
+network.awai.murakumo.net Status: ok TotalTime: 90
+network.awai.kagitaba Status: ok TotalTime: 99
+network.awai.burauza Status: ok TotalTime: 107
+end
+

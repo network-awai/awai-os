@@ -1,4 +1,5 @@
-// DesignDecision for AWAI-4098: which arm64 product is the Mac virtual machine that matches the shipping PC.
+// DesignDecisions for the arm64 product of the Mac virtual machine: which product matches the shipping PC (AWAI-4098), and
+// where its own name and the missing Bluetooth adapter are handled (AWAI-4887).
 //
 // Scored with the canonical criteria set design-default@2026-12-18.2 (com-junkawasaki/west-manifest,
 // design-decision-policy.mts); no weight is set here. Assessment only: a score grants no authority.
@@ -69,4 +70,55 @@ export const AWAI_4098_PRODUCT_DECISION: RecordedDesignDecision = {
   expectedTotals: { "a-generic-arm64-ab-gbl": 125, "b-virtio-grub": 100, "c-virtio-gbl": 103, "d-virtio-then-generic": 107 },
   expectedOutcome: "agent-executes",
   expectedInputsDigest: "3ac4c687091c371369711f92e7a12be3e8aeabedddcabe43c32366c8527d3d00",
+};
+
+const NAME_INPUT: DesignDecisionInput = {
+  decisionId: "awai-4887.vm-arm64-name-and-bluetooth",
+  question: "Where does the arm64 product get a name people can read, and how does it stop the Bluetooth process that ends without an adapter?",
+  scope: "codex:AWAI-4887",
+  criteriaSetId: CRITERIA_SET_ID,
+  options: [
+    { id: "a-arm64-stager", title: "The arm64 product's own files, written by stage-vm-arm64.py: model name, no property override, no Bluetooth feature or HAL", gate: { features: NO_OWNER_GATE } },
+    { id: "b-shared-device-files", title: "The shared device.mk, options.mk and libinit of device/mainline", gate: { features: NO_OWNER_GATE } },
+    { id: "c-qemu-options", title: "QEMU: a device tree with another model and an emulated Bluetooth adapter", gate: { features: NO_OWNER_GATE } },
+  ],
+  scores: [
+    ...scores("a-arm64-stager", [
+      [8, "both causes are in the product configuration: options.mk only defaults TARGET_BLUETOOTH_HAL, and libinit replaces the model only when set_properties_from says so"],
+      [9, "three edits and one new file in a script that only this target runs"],
+      [8, "the shared patches stay as they are, as the script already does for the device name"],
+      [9, "no file of source-record-7735hs.json changes"],
+      [8, "no new step: the profile vm-arm64 already runs last"],
+      [9, COST],
+    ]),
+    ...scores("b-shared-device-files", [
+      [6, "fixes the VM too, but the PC needs both: its name comes from the firmware and it has Bluetooth"],
+      [6, "the PC build 1796452002 would no longer match its recorded source"],
+      [6, "one place for both targets, with a condition for each"],
+      [2, "changes files of the PC product"],
+      [6, "conditions per target in shared files"],
+      [5, "a new full PC build"],
+    ]),
+    ...scores("c-qemu-options", [
+      [4, "only VMs started with these options get the name; the image itself keeps the fault"],
+      [9, "options of one start command"],
+      [3, "the product's name would live outside the product"],
+      [9, "no source changes"],
+      [3, "a device tree to keep in step with each QEMU version, and an adapter that QEMU no longer has"],
+      [8, "no paid service; more work at every start"],
+    ]),
+  ],
+  hold: false,
+  observedAt: "2026-12-30T12:10:00.000Z",
+  secretsLogged: false,
+  mutatesPort8788: false,
+};
+
+export const AWAI_4887_NAME_DECISION: RecordedDesignDecision = {
+  input: NAME_INPUT,
+  evaluatedAt: "2026-12-30T12:15:00.000Z",
+  expectedWinner: "a-arm64-stager",
+  expectedTotals: { "a-arm64-stager": 136, "b-shared-device-files": 85, "c-qemu-options": 97 },
+  expectedOutcome: "agent-executes",
+  expectedInputsDigest: "20b4d26233f9d299951f672e6702ff080ecaceaf636a9b256ddc7d949b39f54e",
 };

@@ -163,8 +163,8 @@
     },
     {
       "id": "arm64-app-releases-missing",
-      "statement": "Drive has no arm64 APK that a user build can take (the only one is debuggable), so standard-apps cannot pass until network-awai Drive releases one.",
-      "evidence": "android/desktop/vm-arm64/README.md; Linear AWAI-4098"
+      "statement": "The arm64 Dougaka and Drive carry the public AOSP test key, so standard-apps cannot pass until their publishers' signatures replace it (AWAI-4885).",
+      "evidence": "android/desktop/vm-arm64/README.md; Linear AWAI-4887"
     },
     {
       "id": "slot-fallback-needs-restarts",

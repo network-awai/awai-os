@@ -407,7 +407,7 @@ try:
         # build's to change, so this run's tmp directory stands in for /tmp, in the namespace only.
         mnt("--bind", tmp, "/tmp")
     env = dict(PATH="/usr/bin:/bin", HOME=home, TMPDIR=tmp, USER="gad", TARGET_PRODUCT=product, TARGET_BUILD_VARIANT=variant, OUT_DIR=a["outDirName"],
-               GOMAXPROCS="8", GOMEMLIMIT="24GiB", PYTHONDONTWRITEBYTECODE="1",
+               GOMAXPROCS="8", GOMEMLIMIT="30GiB", PYTHONDONTWRITEBYTECODE="1",
                GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0="*")
     env.update({name: a[key] for key, name in (("targetRelease", "TARGET_RELEASE"), ("buildNumber", "BUILD_NUMBER"), ("buildDateTime", "BUILD_DATETIME"), ("highmemJobs", "NINJA_HIGHMEM_NUM_JOBS")) if a.get(key)})
     # Reusing an earlier out/ needs the same executor and compiler wrapper it was built with, or every action reruns.
