@@ -72,6 +72,26 @@ PINNED = {
         disableScanning();
         super.onStop();
 """,
+    "LocalMediaManager.java": """
+        if (mLocalBluetoothManager == null) {
+            Log.e(TAG, "Bluetooth is not supported on this device");
+            return;
+        }
+
+        mInfoMediaManager =
+""",
+    "MediaOutputPreferenceController.java": """
+        super.displayPreference(screen);
+
+        // Always use media switcher to control routing in desktop.
+        mPreference.setVisible(true);
+        if (preference == null) {
+            // In case UI is not ready.
+""",
+    "HearingDevicesChecker.java": """
+    public boolean isHearingDeviceSupported() {
+        return mSystemPropertiesHelper.getBoolean(ASHA_PROFILE_CENTRAL_PROPERTY, false)
+""",
     "AirplaneModeSyncPreference.kt": "            getSystemService(BluetoothManager::class.java).adapter.isEnabled\n",
 }
 VERIFIER = f"{STAGER.UPDATER_JAVA}/misc/ReleaseManifestVerifier.java"
@@ -91,7 +111,7 @@ class StageVmArm64(unittest.TestCase):
     def test_stages_once_and_checks(self):
         with self.assertRaisesRegex(ValueError, "not fully staged"):
             STAGER.run(self.src, True)
-        self.assertEqual(STAGER.run(self.src, False), "changed 18 files")
+        self.assertEqual(STAGER.run(self.src, False), "changed 21 files")
         self.assertEqual(STAGER.run(self.src, True), "staged")
         self.assertEqual(STAGER.run(self.src, False), "changed 0 files")
         for path, _, _ in STAGER.EDITS:
@@ -125,9 +145,12 @@ class StageVmArm64(unittest.TestCase):
             (f"{STAGER.HEARING}/HearingAidHelper.java", "localBluetoothManager == null ? null :", "localBluetoothManager.get"),
             (f"{STAGER.HEARING}/AvailableHearingDevicePreferenceController.java", "if (mLocalBluetoothManager == null) return;", "mLocalBluetoothManager.get"),
             (f"{STAGER.HEARING}/AccessibilityHearingAidPreferenceController.java", "mLocalBluetoothManager == null ? null :", "mLocalBluetoothManager.get"),
+            (f"{STAGER.SETTINGS}/sound/MediaOutputPreferenceController.java", "if (mProfileManager == null) return;", "mPreference.setVisible(true)"),
+            (STAGER.HEARING_CHECKER, "if (mLocalBluetoothManager == null) return false;", "mSystemPropertiesHelper.getBoolean"),
         ):
             text = (self.src / path).read_text(encoding="utf-8")
             self.assertLess(text.index(check), text.index(use), path)
+        self.assertNotIn("return;", (self.src / STAGER.MEDIA_MANAGER).read_text(encoding="utf-8"))
 
     def test_the_updater_takes_arm64_manifests_and_refuses_pc_ones(self):
         STAGER.run(self.src, False)

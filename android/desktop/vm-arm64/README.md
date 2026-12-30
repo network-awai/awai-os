@@ -12,7 +12,7 @@ QEMU on an Apple silicon Mac. The target entry is in [`products.json`](../produc
 | Apps | `stage-standard-apps.py --target vm-arm64`, the PC's app list with `arm64-v8a` APKs. Nyuryoku, Yomiage and TalkBack are left out as on the PC, because they have no publisher key |
 | Product and A/B layer | [`stage-build-candidate.py`](../mainline-generic/ab/stage-build-candidate.py) `--arch arm64`; it refuses the PC's firmware and GPU address, and labels the VM's display at the address `vm.py` gives it |
 | Device name | `stage-vm-arm64.py`: the shared patches check for the 7735HS device, and the Updater for its release manifests |
-| Model name, Bluetooth | `stage-vm-arm64.py`: the model is `Awai OS VM`, not the name in the device tree, and the image has no Bluetooth, because the VM has no adapter |
+| Model name, Bluetooth | `stage-vm-arm64.py`: the model is `Awai OS VM`, not the name in the device tree, and the image has no Bluetooth, because the VM has no adapter. The pages of Settings that expect one get a null check |
 
 ## Order
 

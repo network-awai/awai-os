@@ -861,6 +861,16 @@
      "path": "packages/SettingsLib/src/com/android/settingslib/bluetooth/BluetoothUtils.java",
      "sha256": "5c40a17030c2cca7984df4160a429bdb4a60bed2d3e868a7e5f4b7e169993a50",
      "stagedBy": "apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): Settings without a Bluetooth adapter"
+    },
+    {
+     "path": "packages/SettingsLib/src/com/android/settingslib/media/LocalMediaManager.java",
+     "sha256": "1d77ea6016d34bad43de3f414a2caab0bd70a995545db9eb3671e4c55e8e179c",
+     "stagedBy": "apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): Settings without a Bluetooth adapter"
+    },
+    {
+     "path": "packages/SystemUI/src/com/android/systemui/accessibility/hearingaid/HearingDevicesChecker.java",
+     "sha256": "b1ef29fa43dd934d01d08cc6c4048ce08e779751214bed5136918c7368e2d511",
+     "stagedBy": "apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): Settings without a Bluetooth adapter"
     }
    ]
   },
@@ -1032,6 +1042,11 @@
     {
      "path": "src/com/android/settings/network/AirplaneModeSyncPreference.kt",
      "sha256": "90d7046f600182e28d711365a53da4b90948a57521d60c9f4a9ba86f7123adbe",
+     "stagedBy": "apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): Settings without a Bluetooth adapter"
+    },
+    {
+     "path": "src/com/android/settings/sound/MediaOutputPreferenceController.java",
+     "sha256": "4bfcef29bfc571391c23413d5a35b32fd0ee3ac30c45e21a7d791836cccf9fb5",
      "stagedBy": "apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): Settings without a Bluetooth adapter"
     }
    ]

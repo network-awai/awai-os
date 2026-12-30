@@ -38,6 +38,8 @@ FILES = (
 BLUETOOTH_UTILS = "frameworks/base/packages/SettingsLib/src/com/android/settingslib/bluetooth/BluetoothUtils.java"
 SETTINGS = "packages/apps/Settings/src/com/android/settings"
 HEARING = f"{SETTINGS}/accessibility"
+MEDIA_MANAGER = "frameworks/base/packages/SettingsLib/src/com/android/settingslib/media/LocalMediaManager.java"
+HEARING_CHECKER = "frameworks/base/packages/SystemUI/src/com/android/systemui/accessibility/hearingaid/HearingDevicesChecker.java"
 SETUP = "packages/apps/SetupWizard/app/src/main/java/org/lineageos/setupwizard"
 UPDATER_JAVA = "packages/apps/Updater/app/src/main/java/org/lineageos/updater"
 # (file, text, replacement)
@@ -63,7 +65,7 @@ EDITS = (
      f"include {GENERIC}/awai-ab/board-inputs.mk"),
     # AOSP's Settings expects an adapter on the pages below and ended without one (NullPointerException). "Connected
     # devices" now opens without Bluetooth entries, Accessibility without "Hearing devices", and the two pages that only
-    # look for Bluetooth devices close at once.
+    # look for Bluetooth devices close at once. "Sound & vibration" and the volume panel list the outputs of the VM.
     (BLUETOOTH_UTILS, "        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();\n        try {\n            // b/381777424 ",
      "        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();\n        if (adapter == null) return false;\n"
      "        try {\n            // b/381777424 "),
@@ -97,6 +99,15 @@ EDITS = (
      "        if (mLocalManager != null) disableScanning();\n        super.onStop();"),
     (f"{SETTINGS}/network/AirplaneModeSyncPreference.kt", "getSystemService(BluetoothManager::class.java).adapter.isEnabled\n",
      "getSystemService(BluetoothManager::class.java).adapter?.isEnabled == true\n"),
+    (MEDIA_MANAGER, "is not supported on this device\");\n            return;\n        }\n\n        mInfoMediaManager =",
+     "is not supported on this device\");\n        }\n\n        mInfoMediaManager ="),
+    (f"{SETTINGS}/sound/MediaOutputPreferenceController.java", "        super.displayPreference(screen);\n\n        // Always use",
+     "        super.displayPreference(screen);\n        if (mProfileManager == null) return;\n\n        // Always use"),
+    (f"{SETTINGS}/sound/MediaOutputPreferenceController.java", "        if (preference == null) {\n            // In case UI",
+     "        if (preference == null || mProfileManager == null) {\n            // In case UI"),
+    # The quick settings offered a "Hearing devices" tile whose dialog needs an adapter.
+    (HEARING_CHECKER, "    public boolean isHearingDeviceSupported() {\n        return mSystem",
+     "    public boolean isHearingDeviceSupported() {\n        if (mLocalBluetoothManager == null) return false;\n        return mSystem"),
     # soong_build starts with an empty environment. Without the limit that source-build-overlay sets, its analysis takes
     # up to 45 GiB, more than an image build may have on gad (AWAI-4889). No built file changes.
     ("build/soong/ui/build/soong.go", "\tinvocationEnv := make(map[string]string)\n\tif pb.debugPort",
