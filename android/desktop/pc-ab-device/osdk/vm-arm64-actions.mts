@@ -7,6 +7,37 @@ import { PC_SOURCE_PY, SHARED_SOURCE_RE } from "./pc-source-compare.mts";
 
 const manifest = (name: string) => readFileSync(new URL(`../../manifest/${name}`, import.meta.url), "utf8");
 
+/** One qcow2 image with btrfs per task on the external build disk (exFAT: no permissions, links or sparse files). */
+export const MOUNT_IMAGE_PY = String.raw`
+def mount_image(image, size, disk, name):
+    """Mount the task's btrfs image on the external build disk at disk; make it first if it is not there."""
+    new_image = False
+    if not os.path.exists(image):
+        if shutil.disk_usage(os.path.dirname(image)).free < (size + 100) * 2**30:
+            raise ValueError("less than the image and 100 GiB free on the external build disk")
+        subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", "-o", "cluster_size=1M,lazy_refcounts=on", image, "%dG" % size], check=True, capture_output=True, text=True)
+        new_image = True
+    if not os.path.ismount(disk):
+        # exFAT has no sparse files: a raw image would first be filled with zeros. qcow2 grows with its content.
+        free = [n for n in range(16) if os.path.exists("/sys/block/nbd%d" % n) and not os.path.exists("/sys/block/nbd%d/pid" % n)]
+        if not free:
+            raise ValueError("no free nbd device")
+        nbd = "/dev/nbd%d" % free[-1]
+        # Its own unit: this Action's unit ends, and its processes with it. Direct I/O and a write limit keep this
+        # image from filling the page cache, which slows every other writer on the shared host.
+        subprocess.run(["systemd-run", "--quiet", "--collect", "--unit=%s-nbd" % name, "--property=Type=forking", "--property=IOWriteBandwidthMax=%s 250M" % os.path.dirname(image), "qemu-nbd", "--persistent", "--format=qcow2",
+                        "--cache=none", "--aio=threads", "--discard=unmap", "--connect=" + nbd, image], check=True, capture_output=True, text=True)
+        for _ in range(50):
+            if os.path.exists("/sys/block/%s/pid" % nbd[5:]) and int(open("/sys/block/%s/size" % nbd[5:]).read()):
+                break
+            time.sleep(0.2)
+        else:
+            raise ValueError(nbd + " did not come up")
+        if new_image:
+            subprocess.run(["mkfs.btrfs", "-q", "-L", name, nbd], check=True, capture_output=True, text=True)
+        subprocess.run(["mount", "-t", "btrfs", "-o", "compress-force=zstd:1,noatime,nosuid,nodev", nbd, disk], check=True, capture_output=True, text=True)
+`;
+
 /**
  * prepare-source-layer (as root): one btrfs image of this task on the external build disk, and an overlay whose
  * lower layer is the shared pinned checkout. The shared checkout is only read. Every project must be at its pinned
@@ -15,7 +46,7 @@ const manifest = (name: string) => readFileSync(new URL(`../../manifest/${name}`
  * no Awai product can parse are emptied. The task's directory also gets the board inputs and a throwaway root key.
  * A second run mounts what is there again and repeats the checks.
  */
-export const PREPARE_SOURCE_LAYER_BODY = PC_SOURCE_PY + String.raw`
+export const PREPARE_SOURCE_LAYER_BODY = PC_SOURCE_PY + MOUNT_IMAGE_PY + String.raw`
 try:
     lower, root, size = a["lowerSource"], host_path(a["root"], "root"), int(a["sizeGiB"])
     if not allow_any and not re.fullmatch(re.escape(gad.pw_dir) + r"/awai-desktop-[0-9a-f]{8}/src", lower):
@@ -38,31 +69,7 @@ try:
             raise ValueError("the external build disk is not mounted")
         for d in (root, disk, merged):
             os.makedirs(d, exist_ok=True)
-        new_image = False
-        if not os.path.exists(image):
-            if shutil.disk_usage(a["imageDir"]).free < (size + 100) * 2**30:
-                raise ValueError("less than the image and 100 GiB free on the external build disk")
-            subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", "-o", "cluster_size=1M,lazy_refcounts=on", image, "%dG" % size], check=True, capture_output=True, text=True)
-            new_image = True
-        if not os.path.ismount(disk):
-            # exFAT has no sparse files: a raw image would first be filled with zeros. qcow2 grows with its content.
-            free = [n for n in range(16) if os.path.exists("/sys/block/nbd%d" % n) and not os.path.exists("/sys/block/nbd%d/pid" % n)]
-            if not free:
-                raise ValueError("no free nbd device")
-            nbd = "/dev/nbd%d" % free[-1]
-            # Its own unit: this Action's unit ends, and its processes with it. Direct I/O and a write limit keep this
-            # image from filling the page cache, which slows every other writer on the shared host.
-            subprocess.run(["systemd-run", "--quiet", "--collect", "--unit=%s-nbd" % a["disk"], "--property=Type=forking", "--property=IOWriteBandwidthMax=%s 250M" % a["imageDir"], "qemu-nbd", "--persistent", "--format=qcow2",
-                            "--cache=none", "--aio=threads", "--discard=unmap", "--connect=" + nbd, image], check=True, capture_output=True, text=True)
-            for _ in range(50):
-                if os.path.exists("/sys/block/%s/pid" % nbd[5:]) and int(open("/sys/block/%s/size" % nbd[5:]).read()):
-                    break
-                time.sleep(0.2)
-            else:
-                raise ValueError(nbd + " did not come up")
-            if new_image:
-                subprocess.run(["mkfs.btrfs", "-q", "-L", a["disk"], nbd], check=True, capture_output=True, text=True)
-            subprocess.run(["mount", "-t", "btrfs", "-o", "compress-force=zstd:1,noatime,nosuid,nodev", nbd, disk], check=True, capture_output=True, text=True)
+        mount_image(image, size, disk, a["disk"])
         upper, work = os.path.join(disk, "upper"), os.path.join(disk, "work")
         for d in (upper, work):
             os.makedirs(d, exist_ok=True)
@@ -199,7 +206,7 @@ export function vmArm64Actions(prelude: string, host: (doc: string) => Params[st
       effect: "state-changing", stage: "vm",
       params: {
         command: { re: /^(start|do|status|stop|cut)$/, required: true, doc: "cut ends QEMU at once, as a power cut" },
-        dir: { re: /^\/(Volumes\/[A-Za-z0-9 ._-]+|Users\/[a-z]+\/github)\/[A-Za-z0-9._/-]*awai-4098[A-Za-z0-9._/-]*$/, required: true, doc: "the VM's directory on this Mac" },
+        dir: { re: /^\/(Volumes\/[A-Za-z0-9 ._-]+|Users\/[a-z]+\/github)\/[A-Za-z0-9._/-]*awai-\d{4}[A-Za-z0-9._/-]*$/, required: true, doc: "the VM's directory on this Mac" },
         system: { re: MAC_FILE, doc: "built disk image; only read" },
         firmware: { re: MAC_FILE, doc: "Secure Boot build of AAVMF" }, variables: { re: MAC_FILE, doc: "UEFI variables with the test certificate enrolled" },
         memory: { re: /^[2-8]\d{3}$/, default: "4096" },

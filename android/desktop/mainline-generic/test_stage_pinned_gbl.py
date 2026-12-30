@@ -11,7 +11,7 @@ import unittest
 
 EFI = Path(__file__).resolve().parent / "efi"
 TOOL = runpy.run_path(str(EFI / "stage_pinned_gbl.py"))
-stage, header, StageError = TOOL["stage"], TOOL["test_avb_key_header"], TOOL["StageError"]
+stage, header, StageError = TOOL["stage"], lambda key: TOOL["avb_key_header"](key, True), TOOL["StageError"]
 SIGN_EFI = EFI.parents[1] / "pc-ab-device/uefi-keys/sign-efi.py"
 loader_problem = runpy.run_path(str(SIGN_EFI))["loader_problem"]
 KEY = (4096).to_bytes(4, "big") + bytes(range(256)) * 4 + bytes(4)
@@ -37,6 +37,21 @@ class StagePinnedGblTest(unittest.TestCase):
         with TemporaryDirectory() as folder:
             with self.assertRaisesRegex(StageError, "unknown architecture"):
                 stage(Path(folder), arch="riscv64")
+
+    def test_the_arm64_loader_has_its_own_release_key(self):
+        """AWAI-4885: never the PC's key, and nothing at all until the owner has made the arm64 key."""
+        own = EFI / TOOL["ARM64_RELEASE_KEY"]
+        with TemporaryDirectory() as folder:
+            if not own.exists():
+                with self.assertRaisesRegex(StageError, "no AVB key yet"):
+                    stage(Path(folder), arch="arm64")
+            else:
+                text = TOOL["avb_key_header"](own.read_bytes(), False).decode()
+                self.assertNotIn("TEST KEY", text)
+                self.assertIn(hashlib.sha256(own.read_bytes()).hexdigest(), text)
+        pc = bytes(int(value, 16) for value in re.findall(r"0x([0-9a-f]{2})", (EFI / "release-avb-key.h").read_text()))
+        with self.assertRaisesRegex(StageError, "is the PC release key"):
+            TOOL["avb_key_header"](pc, False)
 
     def test_the_arm64_patch_is_not_among_the_shared_patches(self):
         self.assertNotIn(TOOL["ARM64_PATCH"], TOOL["PATCHES"])

@@ -1,0 +1,126 @@
+{
+ "schema": "awai.signer-comparison.v1",
+ "a": "7735HS candidate 1796450149, as signed with the real keys (d036a7e3…)",
+ "b": "vm-arm64 build 1796452010, signed with REHEARSAL keys (f4f0a496…)",
+ "note": "By role. `different` lists every common module whose role differs. Certificates of the OS roles differ by design: the rehearsal has no real key.",
+ "counts": {
+  "ok": false,
+  "common": 318,
+  "sameCertificate": 12,
+  "different": 24,
+  "onlyA": 1,
+  "onlyB": 9
+ },
+ "different": {
+  "SYSTEM/product/app/AwaiStandardDougaka/AwaiStandardDougaka.apk": [
+   "publisher 24cb7408 24cb7408",
+   "publisher a90ff0c5 a90ff0c5"
+  ],
+  "SYSTEM/product/overlay/AwaiFrameworkDefaultsOverlay.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayAperture.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayContacts.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayDeskClock.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayDialer.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayDocumentsUI.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayDougaka.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayDougakaPreview.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayEtar.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayExactCalculator.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayGaka.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayGlimpse.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayJelly.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayKaisha.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayMessaging.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayMurakumo.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayMurakumoNet.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayRecorder.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayReuse.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlaySettings.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayThemePicker.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayTwelve.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ],
+  "SYSTEM/product/overlay/AwaiWagaraIconOverlayUpdater.apk": [
+   "AOSP test key a40da80a",
+   "releasekey ee56b57b"
+  ]
+ },
+ "onlyPc": {
+  "SYSTEM/product/app/AwaiStandardDrive/AwaiStandardDrive.apk": "publisher 0edfbeb6"
+ },
+ "onlyArm64": {
+  "SYSTEM/product/app/AwaiStandardNyuryoku/AwaiStandardNyuryoku.apk": "releasekey",
+  "SYSTEM/product/app/AwaiStandardTalkback/AwaiStandardTalkback.apk": "releasekey",
+  "SYSTEM/product/app/AwaiStandardYomiage/AwaiStandardYomiage.apk": "releasekey",
+  "SYSTEM/product/overlay/AwaiBrandOverlayDialer.apk": "releasekey",
+  "SYSTEM/product/overlay/AwaiBrandOverlayLineageParts.apk": "releasekey",
+  "SYSTEM/product/overlay/AwaiBrandOverlayLineagePlatform.apk": "releasekey",
+  "SYSTEM/product/overlay/AwaiBrandOverlayLineageSettingsProvider.apk": "releasekey",
+  "SYSTEM/product/overlay/AwaiBrandOverlaySettings.apk": "releasekey",
+  "SYSTEM/product/overlay/AwaiBrandOverlayUpdater.apk": "releasekey"
+ }
+}

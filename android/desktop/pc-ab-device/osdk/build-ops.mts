@@ -25,6 +25,7 @@
 // test suites) are recipes in build-recipes.mts: fixed argv steps with validated parameters, run without a shell.
 // History: --history DIR or AWAI_BUILD_HISTORY (actions.jsonl). Fleet Actions also need AWAI_FLEET_HISTORY.
 // Build host: AWAI_FLEET_HOST (default gad), as for fleet-ops.mts.
+import { BUILD_GUARD, BUILD_GUARD_PY, BUILD_UNIT_LIMITS } from "./build-guard.mts";
 import { execFileSync } from "node:child_process";
 import { createHash, createPublicKey } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -36,7 +37,7 @@ import {
 } from "./fleet-ops.mts";
 import { RECIPES, SAFE_ARG, TEST_SUITES, expandStep, guardedStep, recipeFiles, type Step } from "./build-recipes.mts";
 import { guardBinding, guardEnv } from "./run-guard.mts";
-import { BUILD_RECORD_BODY } from "./build-record-step.mts"; import { vmArm64Actions } from "./vm-arm64-actions.mts"; import { targetFilesActions } from "./target-files-compare.mts"; import { COMPARE_PC_SOURCE_PARAMS, compareFunction, requireRecordedSource } from "./pc-source-compare.mts";
+import { BUILD_RECORD_BODY } from "./build-record-step.mts"; import { vmArm64Actions } from "./vm-arm64-actions.mts"; import { targetFilesActions } from "./target-files-compare.mts"; import { productSigningActions } from "./product-signing-actions.mts"; import { appBuildActions } from "./app-build-actions.mts"; import { COMPARE_PC_SOURCE_PARAMS, compareFunction, requireRecordedSource } from "./pc-source-compare.mts";
 import { makeCuttlefishRc149QaStep, makeCuttlefishStoreYoteiQaStep } from "./cuttlefish-rc149-qa.mts";
 import { pilot143 } from "../../../agent-home/design/session-versions.mts";
 
@@ -293,7 +294,7 @@ except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
  * host-tool root can be layered read-only over /usr/bin and two library directories (pkgconf and python3-mako for
  * Mesa). Nothing outside the namespace changes. Soong then runs as gad: target-files-package and otatools.
  */
-export const SOURCE_BUILD_OVERLAY_STEP = PRELUDE_PY + String.raw`
+export const SOURCE_BUILD_OVERLAY_STEP = PRELUDE_PY + BUILD_GUARD_PY + String.raw`
 SHARED_SOURCE = r"/home/gad/awai-desktop-[0-9a-f]{8}/src"
 HOST_DIRS = ("/usr/bin", "/usr/lib/x86_64-linux-gnu", "/usr/lib/python3/dist-packages")
 LUNCH_BUILD = 'set -e; jobs="$4"; source build/envsetup.sh >/dev/null; lunch "$1" $2 "$3"; shift 4; exec build/soong/soong_ui.bash --make-mode "$jobs" "$@"'
@@ -368,6 +369,7 @@ try:
     free = shutil.disk_usage(os.path.dirname(root)).free
     if free < int(a["minFreeGiB"]) * 2**30:
         raise ValueError("only %d GiB free on the scratch disk" % (free >> 30))
+    check_host()
     upper, work, merged, home, empty, tmp = (os.path.join(root, d) for d in ("upper", "work", "source", "home", "empty", "tmp"))
     for d in (upper, work, merged, home, empty, tmp):
         os.makedirs(d)
@@ -382,8 +384,6 @@ try:
     else:
         # Everything below happens in this unit's own mount namespace; it ends with the unit.
         os.unshare(os.CLONE_NEWNS); mnt("--make-rprivate", "/")
-        # A spike slows this build, not the rest of the host (AWAI-4098: about 20 GiB of process memory measured).
-        subprocess.run(["systemctl", "set-property", "--runtime", open("/proc/self/cgroup").read().strip().rsplit("/", 1)[1], "MemoryHigh=36G"], check=True, capture_output=True)
         mnt("--bind", src, src); mnt("-o", "remount,bind,ro", src)
         for x in lowers:
             mnt("--bind", x, x); mnt("-o", "remount,bind,ro", x)
@@ -409,15 +409,13 @@ try:
     env = dict(PATH="/usr/bin:/bin", HOME=home, TMPDIR=tmp, USER="gad", TARGET_PRODUCT=product, TARGET_BUILD_VARIANT=variant, OUT_DIR=a["outDirName"],
                GOMAXPROCS="8", GOMEMLIMIT="24GiB", PYTHONDONTWRITEBYTECODE="1",
                GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0="*")
-    env.update({name: a[key] for key, name in (("targetRelease", "TARGET_RELEASE"), ("buildNumber", "BUILD_NUMBER")) if a.get(key)})
+    env.update({name: a[key] for key, name in (("targetRelease", "TARGET_RELEASE"), ("buildNumber", "BUILD_NUMBER"), ("buildDateTime", "BUILD_DATETIME"), ("highmemJobs", "NINJA_HIGHMEM_NUM_JOBS")) if a.get(key)})
     # Reusing an earlier out/ needs the same executor and compiler wrapper it was built with, or every action reruns.
     env.update({"SOONG_NINJA": "ninja"} if a.get("soongNinja") else {})
     if a.get("ccache") and os.path.exists("/usr/bin/ccache"):
         env["USE_CCACHE"] = "1"; env["CCACHE_EXEC"] = "/usr/bin/ccache"
     as_gad = {} if allow_any else {"user": "gad", "group": "gad", "extra_groups": []}
     started = time.time()
-    # The scratch disk is shared: stop the build when its free space falls under the floor.
-    floor, stopped = int(a.get("stopBelowGiB", 20)) * 2**30, False
     log = os.path.join(w, "build.log")
     with open(log, "w") as lf:
         # As AWAI-4297 did: envsetup and lunch (Lineage's product setup) before Soong. The script is fixed; the
@@ -427,19 +425,12 @@ try:
             argv = [os.path.join(merged, "build/soong/soong_ui.bash"), "--make-mode", "-j%d" % jobs, *targets]
         proc = subprocess.Popen(argv,
                                 cwd=merged, env=env, stdout=lf, stderr=subprocess.STDOUT, start_new_session=True, **as_gad)
-        while proc.poll() is None:
-            time.sleep(0.2 if allow_any else 30)
-            if shutil.disk_usage(root).free < floor:
-                stopped = True
-                os.killpg(proc.pid, 15)
-                try:
-                    proc.wait(timeout=120)
-                except subprocess.TimeoutExpired:
-                    os.killpg(proc.pid, 9); proc.wait()
+        # The scratch disk and the memory of the host are shared.
+        seen = watch(proc, log, root, int(a.get("stopBelowGiB", 20)) * 2**30)
     rc = proc.returncode
     with open(log, "rb") as f:
         f.seek(max(0, os.path.getsize(log) - 2000)); tail = f.read().decode("utf-8", "replace")
-    out = {"ok": rc == 0 and not stopped, "soongRc": rc, "stoppedForSpace": stopped, "seconds": int(time.time() - started), "targets": targets_str, "tmpDir": tmp, "logTail": tail[-800:]}
+    out = {"ok": rc == 0 and not seen["stoppedFor"], "soongRc": rc, **seen, "seconds": int(time.time() - started), "targets": targets_str, "tmpDir": tmp, "logTail": tail[-800:]}
     if rc == 0 and targets_str == "Updater sysconfig_awai_updater":
         out_dir = os.path.join(root, "out")
         os.makedirs(out_dir, exist_ok=True)
@@ -3988,7 +3979,7 @@ export const FLEET_BUILD_ACTIONS: Record<string, BuildActionSpec> = {
 };
 
 export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
-  ...FLEET_BUILD_ACTIONS, ...vmArm64Actions(PRELUDE_PY, host), ...targetFilesActions(PRELUDE_PY, host),
+  ...FLEET_BUILD_ACTIONS, ...vmArm64Actions(PRELUDE_PY, host), ...targetFilesActions(PRELUDE_PY, host), ...productSigningActions(PRELUDE_PY, host), ...appBuildActions(PRELUDE_PY, host),
   "stage-build-candidate": {
     effect: "state-changing", stage: "source",
     params: {
@@ -4036,7 +4027,8 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       mergedAt: host("existing empty directory to mount the tree at, in the namespace only (the path an earlier build's out/ names)", false),
       product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64|lineage_Generic_arm64_awai_ab|lineage_cf_phone_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab", doc: "lineage_cf_phone_x86_64: development Cuttlefish for the launcher QA only, with targets=\"droid hosttar\"" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
-      targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, buildNumber: { re: /^\d{10}$/, doc: "ro.build.version.incremental" }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
+      highmemJobs: { re: /^([1-9]|1[0-6])$/, default: "2", doc: "how many of the jobs may be metalava, R8 and the like at once (NINJA_HIGHMEM_NUM_JOBS)" },
+      targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, buildNumber: { re: /^\d{10}$/, doc: "ro.build.version.incremental" }, buildDateTime: { re: /^\d{10}$/, doc: "ro.build.date.utc in seconds, without it the time of the build. An update is refused when its date is older than the installed one: an older image made after its successor needs an earlier date" }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
       targets: { re: new RegExp(`^(target-files-package otatools|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${FRAMEWORK_DEFAULTS_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS}|${LINEAGE_SETUPWIZARD_TARGETS}|${LAUNCHER3_QUICKSTEP_TARGETS}|${LINEAGE_SETTINGS_PROVIDER_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
       minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
     },
@@ -4045,8 +4037,8 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       input: (p) => ({
         lowerSource: p.lowerSource, lowerLayers: split(p.lowerLayers), layerRoot: p.layerRoot, hide: split(p.hide),
         binds: split(p.binds).map((b) => ({ target: b.slice(0, b.indexOf("=")), source: b.slice(b.indexOf("=") + 1) })),
-        hostTools: p.hostTools, mergedAt: p.mergedAt, soongNinja: truthy(p.soongNinja), ccache: truthy(p.ccache), product: p.product, variant: p.variant, jobs: Number(p.jobs), targetRelease: p.targetRelease, buildNumber: p.buildNumber,
-        outDirName: p.outDirName, targets: p.targets, minFreeGiB: Number(p.minFreeGiB), stopBelowGiB: Number(p.stopBelowGiB),
+        hostTools: p.hostTools, mergedAt: p.mergedAt, soongNinja: truthy(p.soongNinja), ccache: truthy(p.ccache), product: p.product, variant: p.variant, jobs: Number(p.jobs), targetRelease: p.targetRelease, buildNumber: p.buildNumber, buildDateTime: p.buildDateTime,
+        outDirName: p.outDirName, targets: p.targets, minFreeGiB: Number(p.minFreeGiB), stopBelowGiB: Number(p.stopBelowGiB), highmemJobs: p.highmemJobs, guard: BUILD_GUARD, unitLimits: BUILD_UNIT_LIMITS,
       }),
     },
     replaces: ["build_full.py / build_updater139.py (AWAI-4297 root overlay builds on gad, run by hand)"],

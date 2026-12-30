@@ -139,6 +139,28 @@ November 2026 can still be verified. New manifests use `release-2026-12`,
 issued in the owner's vault on 2026-12-06 (public key
 `android/release-signing/keys/release-2026-12.pub`).
 
+## Keys of the arm64 VM product (owner decision 2026-12-30)
+
+The arm64 VM (`vm-arm64`, `lineage_Generic_arm64_awai_ab`) gets its own update, verified boot and Secure Boot keys. It takes
+the APK and APEX keys of the OS from the 7735HS PC, so a module that both products ship has the same signer
+([AWAI-4885](https://linear.app/kotobalabs/issue/AWAI-4885), `orca:item:1731#e32470`).
+
+| Use | 1Password item | Shared with the PC |
+| --- | --- | --- |
+| OTA packages and `otacerts.zip` | `Awai OS VM arm64 OTA v1` | no |
+| AVB: `vbmeta` and the key in the loader | `Awai OS VM arm64 Production AVB v1` | no |
+| Secure Boot | `Awai OS VM arm64 UEFI Secure Boot PK v1`, `… KEK v1`, `… db v1` | no |
+| APKs, APEX containers and payloads | the PC's items, listed in [`roles.json`](android/release-signing/product/roles.json) | yes |
+| Apps under "publisher signing" above | the publisher's own key | yes |
+
+- The approval covers making these five keys and using the PC's OS keys for arm64. A copy in the delegated vault, publishing,
+  a replacement or a further key is a new owner decision. PK, KEK and db are never delegated.
+- Create the keys only with `product-signing.create-target-keys`. It refuses a name that exists, and it pins the public keys
+  in `roles.json`. A role without a public key there has no key yet.
+- Sign with a session on the owner's Mac ([how it works](android/release-signing/product/README.md),
+  [the owner's sitting](android/release-signing/product/RUNBOOK.md)). gad sends digests and gets signatures; it never has a key.
+- Never put the PC's OTA, AVB or Secure Boot key into an arm64 image or loader, nor an arm64 one into a PC build.
+
 ## Product OS direction — Android AOSP (owner decision 2026-11-17)
 
 Awai OS uses Android AOSP as its product OS for phones and desktop PCs.

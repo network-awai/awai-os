@@ -51,6 +51,8 @@ lines = [l for l in data.decode("utf-8", "replace").splitlines() if prefix and l
 print(json.dumps({"entry": entry, "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data), "lines": lines}))
 `;
 
+/** SignatureOwner of the product certificates, as in uefi-keys/uefi-auth.py. */
+const PRODUCT_OWNER = "be14fb36-7fbf-4c56-8b75-98bc1e7a0001";
 /** Owner GUID of the test certificate in the UEFI variables of the arm64 VM; it names nobody. */
 const VM_OWNER = "a4098a64-0000-4000-8000-000000000001";
 
@@ -219,6 +221,13 @@ export const RECIPES: Record<string, Recipe> = {
     steps: [{ argv: ["{tool}/usr/bin/virt-fw-vars", "--input", "{template}", "--output", "{out}", "--set-pk", VM_OWNER, "{certificate}", "--add-kek", VM_OWNER, "{certificate}", "--add-db", VM_OWNER, "{certificate}", "--secure-boot"],
       env: { PYTHONPATH: "{tool}/usr/lib/python3/dist-packages" } }],
     replaces: ["virt-fw-vars for the VM's Secure Boot keys (typed in a shell)"],
+  },
+  // The firmware variables of a product VM (AWAI-4885): only the product's own PK, KEK and db, from public certificates. No key signs here.
+  "product-firmware-variables": {
+    kind: "action", stage: "vm", params: { tool: abs("unpacked python3-virt-firmware package"), template: abs("empty AAVMF variables"), pk: abs("PK certificate (PEM)"), kek: abs("KEK certificate (PEM)"), db: abs("db certificate (PEM)"), out: abs("new variables file") },
+    steps: [{ argv: ["{tool}/usr/bin/virt-fw-vars", "--input", "{template}", "--output", "{out}", "--set-pk", PRODUCT_OWNER, "{pk}", "--add-kek", PRODUCT_OWNER, "{kek}", "--add-db", PRODUCT_OWNER, "{db}", "--secure-boot"],
+      env: { PYTHONPATH: "{tool}/usr/lib/python3/dist-packages" } }],
+    replaces: ["virt-fw-vars with the product certificates (typed in a shell)"],
   },
   "awai-pc-install-apply": {
     kind: "action", stage: "installer",
