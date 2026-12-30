@@ -441,7 +441,7 @@ step, given, result = os.path.join(w, "step.py"), os.path.join(w, "input.json"),
 open(step, "w").write(a["program"])
 json.dump(dict(a["input"], workdir=w, store=store), open(given, "w"))
 if os.path.exists(result): os.remove(result)
-cmd = ["systemd-run", "--unit=" + a["unit"], "--collect", "--wait", "--quiet", "--property=WorkingDirectory=" + w]
+cmd = ["systemd-run", "--unit=" + a["unit"], "--collect", "--wait", "--quiet", "--property=WorkingDirectory=" + w, *("--property=%s=%s" % kv for kv in sorted(a["input"].get("unitLimits", {}).items()))]
 if a["user"] in ("gad", "gad-cvd"):
     user = pwd.getpwnam("gad")
     for top in (w, store):

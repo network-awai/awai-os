@@ -106,6 +106,11 @@ node build-ops.mts function coverage                         # before/after of e
   With `product`, `lowerLayers`, `binds` and `hide` it compares what a build with these parameters would read with
   [`source-record-<target>.json`](../../manifest/README.md#the-source-of-one-product-awai-4866). `source-build-overlay`
   runs it first and stops at any difference.
+- `source-build-overlay` gives way before other services on the shared host ([`build-guard.mts`](build-guard.mts), AWAI-4889).
+  It starts only with 60 GiB of memory and 12 GiB of swap free and no other image build running. Its unit may use 40 GiB
+  and 4 GiB of swap. Below 16 GiB of memory or 8 GiB of swap on the host it asks siso to save the finished steps and stops;
+  after 4 minutes, or 4 minutes after a failed step, it kills the rest. The result has the peak memory and swap, and
+  `highmemJobs` says how many memory-heavy steps may run at once. To go on, name the `upper` of the stopped run first in `lowerLayers`.
 - `build-installer-usb` checks that every on-device installer file (`INSTALLER_PAYLOAD`: `start.sh`, `gui.py`,
   `core.py`, ...) is in the shipped tree and records its SHA-256; the unit runs them from the medium.
 - Refused: any parameter that names key material (`op://`, `.pk8`, keystores) or a block device, an Updater feed
