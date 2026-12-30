@@ -7,7 +7,7 @@ Usage: stage-vm-arm64.py [--check] <source tree root>
 Run it last: after the shared source patch profiles and `stage-build-candidate.py --arch arm64`, which stages the
 product itself. The patches name the 7735HS device, Generic_x86_64; this changes that name in the tree, so the PC patches
 stay as they are. It also gives the product the name people see, and leaves Bluetooth out: a VM has no adapter, and the
-Bluetooth process ends again and again without one. Every text it replaces must be present exactly once; otherwise it stops. A second run changes nothing.
+Bluetooth process ends again and again without one. One edit is for the build itself: its memory limit. Every text it replaces must be present exactly once; otherwise it stops. A second run changes nothing.
 """
 
 import argparse
@@ -56,6 +56,11 @@ EDITS = (
     (BOARD_MK, f"AWAI_GENERIC_AB_BOOT_PACKAGING := true\ninclude {GENERIC}/awai-ab/board-inputs.mk",
      "AWAI_GENERIC_AB_BOOT_PACKAGING := true\n$(call soong_config_set,mainline_common_libinit,set_properties_from,none)\n"
      f"include {GENERIC}/awai-ab/board-inputs.mk"),
+    # soong_build starts with an empty environment. Without the limit that source-build-overlay sets, its analysis takes
+    # up to 47 GiB, more than an image build may have on gad (AWAI-4889). No built file changes.
+    ("build/soong/ui/build/soong.go", "\tinvocationEnv := make(map[string]string)\n\tif pb.debugPort",
+     "\tinvocationEnv := make(map[string]string)\n\tif limit := os.Getenv(\"GOMEMLIMIT\"); limit != \"\" {\n"
+     "\t\tinvocationEnv[\"GOMEMLIMIT\"] = limit\n\t}\n\tif pb.debugPort"),
 )
 
 

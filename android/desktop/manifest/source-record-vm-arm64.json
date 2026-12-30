@@ -51,6 +51,16 @@
     }
    ]
   },
+  "build/soong": {
+   "patches": [],
+   "files": [
+    {
+     "path": "ui/build/soong.go",
+     "sha256": "7ac73de1fba3d08870647aa59f5511096b6e15bf2be52074584895ba0f2b8cb9",
+     "stagedBy": "apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): the memory limit of the build's analysis"
+    }
+   ]
+  },
   "device/mainline/common": {
    "patches": [
     {

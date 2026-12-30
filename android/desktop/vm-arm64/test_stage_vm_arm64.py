@@ -38,6 +38,8 @@ def added(patch):
     return "".join(line[1:] + "\n" for line in lines if line.startswith("+") and not line.startswith("+++"))
 
 
+# Text of the pinned source that no patch of this repository touches.
+PINNED = {"soong.go": "\tinvocationEnv := make(map[string]string)\n\tif pb.debugPort != \"\" {\n\t}\n"}
 VERIFIER = f"{STAGER.UPDATER_JAVA}/misc/ReleaseManifestVerifier.java"
 
 
@@ -49,12 +51,13 @@ class StageVmArm64(unittest.TestCase):
         for path, _, _ in STAGER.EDITS:
             file = self.src / path
             file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text(CANDIDATE[path].decode() if path in CANDIDATE else added(PATCHES[file.name]), encoding="utf-8")
+            text = CANDIDATE[path].decode() if path in CANDIDATE else PINNED.get(file.name) or added(PATCHES[file.name])
+            file.write_text(text, encoding="utf-8")
 
     def test_stages_once_and_checks(self):
         with self.assertRaisesRegex(ValueError, "not fully staged"):
             STAGER.run(self.src, True)
-        self.assertEqual(STAGER.run(self.src, False), "changed 9 files")
+        self.assertEqual(STAGER.run(self.src, False), "changed 10 files")
         self.assertEqual(STAGER.run(self.src, True), "staged")
         self.assertEqual(STAGER.run(self.src, False), "changed 0 files")
         for path, _, _ in STAGER.EDITS:
@@ -82,6 +85,12 @@ class StageVmArm64(unittest.TestCase):
         verifier = (self.src / VERIFIER).read_text(encoding="utf-8")
         self.assertIn('!"vm-arm64".equals(root.get("target"))', verifier)
         self.assertNotIn("pc-x86_64", verifier)
+
+    def test_the_analysis_of_the_build_gets_the_memory_limit(self):
+        STAGER.run(self.src, False)
+        text = (self.src / "build/soong/ui/build/soong.go").read_text(encoding="utf-8")
+        self.assertLess(text.index("make(map[string]string)"), text.index('invocationEnv["GOMEMLIMIT"] = limit'))
+        self.assertIn('GOMEMLIMIT="', (DESKTOP / "pc-ab-device/osdk/build-ops.mts").read_text(encoding="utf-8"))
 
     def test_missing_text_stops_the_run_before_any_change(self):
         (self.src / VERIFIER).write_text("class X {}\n", encoding="utf-8")
