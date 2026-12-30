@@ -29,8 +29,10 @@ Each step is an OSDK Action: validate, then execute.
    Updater patches as changed.
 7. `build-ops` `unmount-source-layer`, then `source-build-overlay` with `lowerLayers=<root>/disk/upper`,
    `product=lineage_Generic_arm64_awai_ab`, `variant=user` and a 10-digit `buildNumber`.
-   `binds=vendor/motorola=<dir>`, where `<dir>` holds only the `.git` links of its two projects: their `Android.bp` needs
-   sources this tree does not have, but `build-manifest.xml` asks Git for their revisions, so `hide` fails at the end.
+   `prepare-source-layer` has emptied the two `vendor/motorola` projects: their `Android.bp` needs sources this tree
+   does not have, but `build-manifest.xml` asks Git for their revisions, so `hide` would fail at the end.
+
+The build stops until `manifest/source-record-vm-arm64.json` exists; see [the manifest README](../manifest/README.md#the-source-of-one-product-awai-4866).
 
 ## Loader and disk
 

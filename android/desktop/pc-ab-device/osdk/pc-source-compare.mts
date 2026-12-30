@@ -84,7 +84,9 @@ def content(p):
     with open(p, "rb") as f:
         return ("file", bool(os.stat(p).st_mode & 0o100), f.read())
 def touched(patch):
-    return {name for pair in re.findall(r"^diff --git a/(\S+) b/(\S+)$", patch, re.M) for name in pair}
+    # A patch without Git's headers names its files only in the ---/+++ pair before each first hunk.
+    pairs = re.findall(r"^diff --git a/(\S+) b/(\S+)$", patch, re.M) or re.findall(r"^--- (?:a/)?(\S+).*\n\+\+\+ (?:b/)?(\S+).*\n@@ ", patch, re.M)
+    return {name for pair in pairs for name in pair} - {"/dev/null"}
 def own(p):
     """Git runs as gad, also when the step itself runs as root."""
     if gad and os.getuid() != gad.pw_uid:

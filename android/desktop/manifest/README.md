@@ -103,8 +103,31 @@ product and does not build when something differs.
 To change the shared tree: commit the patch, add it to `pc-source-record.json` and `manifest-inputs.sha256`, apply it
 with `apply-source-patches`, then run the Function. An upstream change names its tag or commit in `origin`.
 
-The Function reads the shared tree only. It does not read the `lowerLayers` of an overlay build, or the private
-trees that `source-build` uses.
+### The source of one product (AWAI-4866)
+
+A product build does not read the shared tree alone. Layers (`lowerLayers`) and mounts (`binds`) of
+`source-build-overlay` cover it. `source-record-<target>.json` therefore records all source of one target on top of
+the pins, in the same form, with these additions:
+
+- a file in `files` names its `source` in this repository, and its hash comes from there; or it has a `sha256` and
+  `stagedBy`, the Action that writes it;
+- `emptied` lists projects that keep only their `.git`, and `kernelManifestSha256` pins the two kernel projects.
+
+`source-build-overlay` compares before it starts, in the same view of the tree that the build gets:
+
+| Build | Compared with |
+| --- | --- |
+| all of a target's product | the target's record, every project. No record, no build |
+| some modules of it (`targets`) | the shared tree with `pc-source-record.json`; every project a layer or a bind touches with the target's record |
+| the `lineage_cf_phone_x86_64` development product | the shared tree only |
+
+A layer with a file the record does not know stops the build, and so does a bind of anything but recorded source.
+The one exception is `.awai-qa-inputs`: it may hold the evaluation AVB key, and the check reports its digest.
+`vm-arm64` has no record yet, so its builds stop here until it has been staged from one commit (AWAI-4861).
+
+To renew a record after a change: stage the layer, call `compare-pc-source` with `product`, `lowerLayers`, `binds` and
+`propose=true`, and review `proposed` line by line. A file whose `stagedBy` is empty came from no known step: find
+where it came from, do not fill in a guess.
 
 ## Product-name split (recorded, not fixed)
 
@@ -142,6 +165,7 @@ invented. Full commands and outputs are in `resolve.log`.
 | `deps.log` | Dependency-closure traversal: 17 reached, 4 added, 0 absent (per project: path, pinned SHA, deps URL, entries, added/present; 404s recorded) |
 | `manifest-inputs.sha256` | SHA-256 of the manifest, logs, base files and every inventoried patch |
 | `pc-source-record.json` | The patches and files on top of the pins in the shared PC source tree, with order, SHA-256 and origin |
+| `source-record-7735hs.json` | The same for all source of the 7735HS product, with the files its staging Actions write |
 | `test_complete_manifest.py` | Offline `unittest`: 40-hex everywhere, no inherited branch/tag, attributes + linkfile/copyfile fidelity vs sources, coverage, transitive deps, negative controls (a)-(f) |
 
 ## Not verified

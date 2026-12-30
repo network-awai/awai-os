@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -107,7 +107,7 @@ test("a build's layers and binds are compared as the build sees them", (t) => {
   write(layer, "out/soong/x", "object"); write(app, "App.java", "class App {}\n");
   cpSync(path.join(base, "kernel"), path.join(layer, "kernel/k"), { recursive: true });
   mkdirSync(inputs); const key = execFileSync("openssl", ["genrsa", "2048"], { stdio: ["ignore", "pipe", "ignore"] }).toString(); writeFileSync(path.join(inputs, "qa-avb.pem"), key);
-  const patch = diff("f", "one", "two");
+  const patch = diff("f", "one", "two").replace(/^diff .*\n/, ""); // some patches have no Git header
   const record = {
     emptied: ["vendor/phone"], directories: { "packages/App": { origin: "test", files: [{ path: "App.java", sha256: sha("class App {}\n") }] } },
     projects: { "device/a": { patches: [{ patch: "1.patch", sha256: sha(patch), origin: "test" }], files: [{ path: "generated.mk", sha256: sha("X := 1\n") }] } },
@@ -191,6 +191,24 @@ test("the record: patches are pinned twice, copied files equal their source, and
   assert.match(SOURCE, /\/awai-desktop-e0b6e768\/src$/);
   assert.equal(sent.user, "gad");
   assert.deepEqual(sent.input, JSON.parse(JSON.stringify(pcSourceInput(SOURCE))));
+});
+
+test("the 7735HS record: every patch is pinned twice and every staged file names its source or the Action that writes it", () => {
+  const record = pcSourceRecord("source-record-7735hs.json"), inputs = readFileSync(path.join(REPO_ROOT, "android/desktop/manifest/manifest-inputs.sha256"), "utf8");
+  const pin = (f: string) => sha(readFileSync(path.join(REPO_ROOT, "android/desktop", f)));
+  assert.equal(record.pinnedManifestSha256, pin("manifest/pinned-manifest.xml"));
+  assert.equal(record.kernelManifestSha256, pin("mainline-generic/ab/kernel-manifest.xml"));
+  const patches = Object.values(record.projects).flatMap((p) => p.patches ?? []);
+  assert.ok(patches.length >= 64);
+  for (const p of patches) {
+    assert.equal(sha(readFileSync(path.join(REPO_ROOT, p.patch))), p.sha256, p.patch);
+    assert.ok(inputs.includes(`${p.sha256}  ${p.patch}\n`), `${p.patch} is not in manifest-inputs.sha256`);
+    assert.ok(p.origin.length > 10, p.patch);
+  }
+  for (const p of [...Object.values(record.projects), ...Object.values(record.directories)]) for (const f of p.files ?? []) {
+    if (f.source) assert.ok(existsSync(path.join(REPO_ROOT, f.source)), f.path);
+    else assert.ok(f.stagedBy && /^[0-9a-f]{64}$/.test(f.sha256 ?? ""), `${f.path} has no source and no Action`);
+  }
 });
 
 test("apply-pc-graphics applies in order, repeats without a change, and changes nothing after a conflict", (t) => {

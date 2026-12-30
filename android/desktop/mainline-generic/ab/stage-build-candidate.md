@@ -173,3 +173,24 @@ The isolated A/B product inherits the verified app modules in
 both `user` and `userdebug` builds. For each module, pass the APK's SHA-256
 from the staging receipt to the release verifier with
 `--expect-apk PRODUCT/app/<module>/<module>.apk <sha256>`.
+
+## Full build of the 7735HS product from one commit (AWAI-4866)
+
+Every step is an OSDK Action, run from a clean checkout of the commit the image is to be built from.
+
+1. `build-ops` `prepare-source-layer` with `pcFirmware=true` and a `disk`. It creates `<root>/source`, the layer
+   `<root>/disk/upper`, `<root>/inputs/board.mk`, a throwaway AVB key in `<root>/build-inputs` and the pinned firmware
+   commit in `<root>/linux-firmware`.
+2. `fleet-ops` `apply-source-patches` with the profiles `graphics-mapper-labels`, `swcodec-seccomp`, `wifi-sta-overlay`,
+   `gralloc-keep-stdio`, `pc-ab-device-7735hs`, `pc-graphics`, `taskbar-default`, `itonami-launcher`,
+   `setupwizard-welcome`, `agent-access`, `shipping-debug-lockdown` and `bootanimation`, in this order.
+3. `fleet-ops` `ab-packaging-check` with `profile=protected-v3` and `check=stage-boot-state-hal`.
+4. `build-ops` `stage-standard-apps-7735hs` with the APKs of
+   [`lock-7735hs.json`](../../mainline-standard-apps/lock-7735hs.json).
+5. `build-ops` `stage-build-candidate` with `arch=x86_64`, `otaLayout`, `standardApps`, `protectedBoot`, `updaterFeed`,
+   `gpuPciPath` and `pcFirmware=<root>/linux-firmware`.
+6. `build-ops` `unmount-source-layer`, then `source-build-overlay` with `lowerLayers=<root>/disk/upper`,
+   `binds=.awai-qa-inputs=<root>/build-inputs`, `variant=user`, a new `layerRoot` and a `buildNumber` no record uses.
+
+The last step compares the layer with [`source-record-7735hs.json`](../../manifest/README.md#the-source-of-one-product-awai-4866)
+first. The images carry evaluation keys.
