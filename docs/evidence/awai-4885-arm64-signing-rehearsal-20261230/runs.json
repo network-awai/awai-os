@@ -1,0 +1,92 @@
+{
+ "signing-disk.20261230091632": {
+  "started": "2026-12-30T09:17:01Z",
+  "ended": "2026-12-30T09:17:04Z",
+  "state": "done"
+ },
+ "read-image-signers.20261230091801": {
+  "started": "2026-12-30T09:18:26Z",
+  "ended": "2026-12-30T09:18:41Z",
+  "state": "done"
+ },
+ "read-image-signers.20261230091802": {
+  "started": "2026-12-30T09:18:26Z",
+  "ended": "2026-12-30T09:18:44Z",
+  "state": "done"
+ },
+ "product-firmware-variables.20261230095351": {
+  "started": "2026-12-30T09:53:51Z",
+  "ended": "2026-12-30T09:53:51Z",
+  "state": "failed"
+ },
+ "product-firmware-variables.20261230095405": {
+  "started": "2026-12-30T09:54:06Z",
+  "ended": "2026-12-30T09:54:09Z",
+  "state": "done"
+ },
+ "sign-target-files.20261230103344": {
+  "started": "2026-12-30T10:33:44Z",
+  "ended": "2026-12-30T10:40:00Z",
+  "state": "done"
+ },
+ "build-tauri-apk.20261230103622": {
+  "started": "2026-12-30T10:36:22Z",
+  "ended": "2026-12-30T10:36:28Z",
+  "state": "failed"
+ },
+ "build-tauri-apk.20261230103800": {
+  "started": "2026-12-30T10:38:00Z",
+  "ended": "2026-12-30T10:41:26Z",
+  "state": "failed"
+ },
+ "build-tauri-apk.20261230103922": {
+  "started": "2026-12-30T10:39:22Z",
+  "ended": "2026-12-30T10:42:44Z",
+  "state": "failed"
+ },
+ "sign-target-files.20261230104022": {
+  "started": "2026-12-30T10:40:23Z",
+  "ended": "2026-12-30T10:50:01Z",
+  "state": "done"
+ },
+ "gbl-build.20261230104115": {
+  "started": "2026-12-30T10:41:15Z",
+  "ended": "2026-12-30T10:43:14Z",
+  "state": "done"
+ },
+ "build-tauri-apk.20261230104232": {
+  "started": "2026-12-30T10:42:32Z",
+  "ended": "2026-12-30T10:52:45Z",
+  "state": "done"
+ },
+ "build-tauri-apk.20261230104241": {
+  "started": "2026-12-30T10:42:41Z",
+  "ended": "2026-12-30T10:52:49Z",
+  "state": "done"
+ },
+ "generate-signed-ota.20261230105209": {
+  "started": "2026-12-30T10:52:10Z",
+  "ended": "2026-12-30T10:54:09Z",
+  "state": "done"
+ },
+ "generate-signed-ota.20261230105501": {
+  "started": "2026-12-30T10:55:01Z",
+  "ended": "2026-12-30T10:55:10Z",
+  "state": "failed"
+ },
+ "sign-target-files.20261230110526": {
+  "started": "2026-12-30T11:05:26Z",
+  "ended": "2026-12-30T11:11:14Z",
+  "state": "done"
+ },
+ "generate-signed-ota.20261230111441": {
+  "started": "2026-12-30T11:14:41Z",
+  "ended": "2026-12-30T11:18:24Z",
+  "state": "done"
+ },
+ "read-image-signers.20261230111457": {
+  "started": "2026-12-30T11:14:57Z",
+  "ended": "2026-12-30T11:15:58Z",
+  "state": "done"
+ }
+}

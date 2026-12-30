@@ -1,0 +1,60 @@
+UEFI firmware (version 2024.02-2ubuntu0.10 built at 15:40:28 on Sep 23 2026)
+BdsDxe: loading Boot0001 "UEFI QEMU NVMe Ctrl AWAI-VM-ARM64 1" from PciRoot(0x0)/Pci(0x1,0x0)/NVMe(0x1,00-00-00-00-00-00-00-00)
+BdsDxe: starting Boot0001 "UEFI QEMU NVMe Ctrl AWAI-VM-ARM64 1" from PciRoot(0x0)/Pci(0x1,0x0)/NVMe(0x1,00-00-00-00-00-00-00-00)
+[5.2275] **** Generic Bootloader (GBL) ****
+[5.2407] Fingerprint: prod/mainline-18/eng.gad.2026-12-30
+[5.2538] VCS info: gbl-mainline:f0b55183f5bf-dirty
+[5.2705] Image path: \EFI\BOOT\BOOTAA64.EFI
+[5.2766] Opening Protocol<efi_types::protocol::Client<efi_types::defs::EfiBlockIoProtocol>>: expected minor version 31, got 1
+[5.2905] Block #0 GPT sync result: Found valid GPT.
+AWAI_EFI_BOOT_PROVIDERS=REGISTERED
+[5.3231] Allocated 0x1000000 bytes for "general_load" buffer at 0x13b29c000.
+[5.3607] Allocated 0x8000000 bytes for "kernel" buffer at 0x133200000.
+[5.3953] Allocated 0x6000000 bytes for "ramdisk" buffer at 0x12d09a000.
+[5.4175] Allocated 0x400000 bytes for "fdt" buffer at 0x12cc98018.
+[5.4275] Try booting as Android
+[5.4295] Boot mode from BCB: Normal
+[5.4330] Hardware triggered boot mode override: None
+AWAI_EFI_QUICK_RESTARTS=0
+[5.4455] FW requested 0 extra partitions to be loaded/verified
+[5.6870] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.
+[5.6974] "dtb_b" is not loaded by avb. Image is optional. Skipping.
+[5.7026] "dtbo_b" is not loaded by avb. Image is optional. Skipping.
+[5.7082] Boot image V4.
+[5.7096] "vendor_kernel_boot_b" is not loaded by avb. Image is optional. Skipping.
+[5.7225] AWAI_EFI_DEVICE_TREE=FIRMWARE
+[5.7262] linux,initrd-start: 0x12d09a000
+[5.7285] linux,initrd-end: 0x12ec329e4
+[5.7308] final cmdline: " androidboot.init_fatal_reboot_target=recovery binder.impl=rust log_buf_len=4M loop.max_part=7 printk.devkmsg=on rw vt.global_cursor_default=0 androidboot.addon_fstab_suffix=basic androidboot.console=tty0 androidboot.hardware=generic androidboot.hypervisor.version=1 androidboot.hypervisor.vm.supported=1 androidboot.hypervisor.protected_vm.supported=0 androidboot.init_fatal_pause=true audit=0 console=tty0 mitigations=off rdinit=/system/bin/generic_init sysctl.kernel.firmware_config.force_sysfs_fallback=1 sysctl.kernel.modprobe=/vendor/bin/modprobe_kernel firmware_class.path=/vendor/firmware bootconfig"
+[5.7820]
+[5.7828] Booting kernel @ 0x133200000, ramdisk @ 0x12d09a000, fdt @ 0x12cc98018
+UEFI firmware (version 2024.02-2ubuntu0.10 built at 15:40:28 on Sep 23 2026)
+BdsDxe: loading Boot0001 "UEFI QEMU NVMe Ctrl AWAI-VM-ARM64 1" from PciRoot(0x0)/Pci(0x1,0x0)/NVMe(0x1,00-00-00-00-00-00-00-00)
+BdsDxe: starting Boot0001 "UEFI QEMU NVMe Ctrl AWAI-VM-ARM64 1" from PciRoot(0x0)/Pci(0x1,0x0)/NVMe(0x1,00-00-00-00-00-00-00-00)
+[385.7867] **** Generic Bootloader (GBL) ****
+[385.7904] Fingerprint: prod/mainline-18/eng.gad.2026-12-30
+[385.7950] VCS info: gbl-mainline:f0b55183f5bf-dirty
+[385.7990] Image path: \EFI\BOOT\BOOTAA64.EFI
+[385.8015] Opening Protocol<efi_types::protocol::Client<efi_types::defs::EfiBlockIoProtocol>>: expected minor version 31, got 1
+[385.8103] Block #0 GPT sync result: Found valid GPT.
+AWAI_EFI_BOOT_PROVIDERS=REGISTERED
+[385.8277] Allocated 0x1000000 bytes for "general_load" buffer at 0x13b29c000.
+[385.8501] Allocated 0x8000000 bytes for "kernel" buffer at 0x133200000.
+[385.8618] Allocated 0x6000000 bytes for "ramdisk" buffer at 0x12d09a000.
+[385.8690] Allocated 0x400000 bytes for "fdt" buffer at 0x12cc98018.
+[385.8751] Try booting as Android
+[385.8773] Boot mode from BCB: Normal
+[385.8800] Hardware triggered boot mode override: None
+AWAI_EFI_QUICK_RESTARTS=0
+[385.8890] FW requested 0 extra partitions to be loaded/verified
+[386.0438] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.
+[386.0520] "dtb_a" is not loaded by avb. Image is optional. Skipping.
+[386.0572] "dtbo_a" is not loaded by avb. Image is optional. Skipping.
+[386.0625] Boot image V4.
+[386.0649] "vendor_kernel_boot_a" is not loaded by avb. Image is optional. Skipping.
+[386.0755] AWAI_EFI_DEVICE_TREE=FIRMWARE
+[386.0793] linux,initrd-start: 0x12d09a000
+[386.0831] linux,initrd-end: 0x12ec35104
+[386.0861] final cmdline: " androidboot.init_fatal_reboot_target=recovery binder.impl=rust log_buf_len=4M loop.max_part=7 printk.devkmsg=on rw vt.global_cursor_default=0 androidboot.addon_fstab_suffix=basic androidboot.console=tty0 androidboot.hardware=generic androidboot.hypervisor.version=1 androidboot.hypervisor.vm.supported=1 androidboot.hypervisor.protected_vm.supported=0 androidboot.init_fatal_pause=true audit=0 console=tty0 mitigations=off rdinit=/system/bin/generic_init sysctl.kernel.firmware_config.force_sysfs_fallback=1 sysctl.kernel.modprobe=/vendor/bin/modprobe_kernel firmware_class.path=/vendor/firmware bootconfig"
+[386.1426]
+[386.1432] Booting kernel @ 0x133200000, ramdisk @ 0x12d09a000, fdt @ 0x12cc98018

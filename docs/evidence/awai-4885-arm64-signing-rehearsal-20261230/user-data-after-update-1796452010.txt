@@ -1,0 +1,30 @@
+$ shell svc power stayon true; for p in ro.boot.verifiedbootstate ro.boot.vbmeta.device_state ro.build.type ro.build.tags ro.build.version.incremental ro.boot.slot_suffix ro.boot.veritymode ro.debuggable ro.crypto.state sys.boot_completed; do echo $p=$(getprop $p); done; getenforce; sha256sum /sdcard/Documents/rehearsal.*; content query --uri content://com.android.contacts/data --projection data1; settings get system font_scale; settings get secure android_id | sha256sum; echo setup $(settings get secure user_setup_complete) $(settings get global device_provisioned); settings get global boot_count; logcat -d -b crash | grep -E "FATAL|Fatal signal|Process:" | sort | uniq -c | head
+ro.boot.verifiedbootstate=green
+ro.boot.vbmeta.device_state=locked
+ro.build.type=user
+ro.build.tags=release-keys
+ro.build.version.incremental=1796452010
+ro.boot.slot_suffix=_a
+ro.boot.veritymode=enforcing
+ro.debuggable=0
+ro.crypto.state=encrypted
+sys.boot_completed=1
+Enforcing
+bfb16eb80dc27d594e97b87d7664fd103f8c0312b8da89fd568f8ae679fac17b  /sdcard/Documents/rehearsal.bin
+b1f1db942df744451a174fb84942fccff6a311f098516a8e8501f7604d33c916  /sdcard/Documents/rehearsal.txt
+Row: 0 data1=Rehearsal
+1.1
+d9e62b381c16b9e156690a7b014d26b8702bdd671c563c8e826231b2e06ccc7b  -
+setup 1 1
+4
+      1 12-30 07:51:33.030  1019  1019 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 1019 (droid.bluetooth), pid 1019 (droid.bluetooth)
+      1 12-30 11:46:41.011   476  1186 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 1186 (android.hardwar), pid 476 (android.hardwar)
+      1 12-30 11:46:41.670  1192  1192 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 1192 (droid.bluetooth), pid 1192 (droid.bluetooth)
+      1 12-30 11:46:41.795  1220  1229 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 1229 (android.hardwar), pid 1220 (android.hardwar)
+      1 12-30 11:46:46.659  1240  1240 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 1240 (droid.bluetooth), pid 1240 (droid.bluetooth)
+      1 12-30 11:46:46.769  1469  1478 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 1478 (android.hardwar), pid 1469 (android.hardwar)
+      1 12-30 11:46:51.670  1486  1486 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 1486 (droid.bluetooth), pid 1486 (droid.bluetooth)
+      1 12-30 11:46:51.780  1521  1529 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 1529 (android.hardwar), pid 1521 (android.hardwar)
+      1 12-30 11:47:07.897  1546  1546 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 1546 (droid.bluetooth), pid 1546 (droid.bluetooth)
+      1 12-30 11:47:08.021  1537  1583 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 1583 (android.hardwar), pid 1537 (android.hardwar)
+
