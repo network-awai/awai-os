@@ -37,7 +37,7 @@ import {
 } from "./fleet-ops.mts";
 import { RECIPES, SAFE_ARG, TEST_SUITES, expandStep, guardedStep, recipeFiles, type Step } from "./build-recipes.mts";
 import { guardBinding, guardEnv } from "./run-guard.mts";
-import { BUILD_RECORD_BODY } from "./build-record-step.mts"; import { vmArm64Actions } from "./vm-arm64-actions.mts"; import { targetFilesActions } from "./target-files-compare.mts"; import { COMPARE_PC_SOURCE_PARAMS, compareFunction, requireRecordedSource } from "./pc-source-compare.mts";
+import { BUILD_RECORD_BODY } from "./build-record-step.mts"; import { vmArm64Actions } from "./vm-arm64-actions.mts"; import { targetFilesActions } from "./target-files-compare.mts"; import { productSigningActions } from "./product-signing-actions.mts"; import { appBuildActions } from "./app-build-actions.mts"; import { COMPARE_PC_SOURCE_PARAMS, compareFunction, requireRecordedSource } from "./pc-source-compare.mts";
 import { makeCuttlefishRc149QaStep, makeCuttlefishStoreYoteiQaStep } from "./cuttlefish-rc149-qa.mts";
 import { pilot143 } from "../../../agent-home/design/session-versions.mts";
 
@@ -409,7 +409,7 @@ try:
     env = dict(PATH="/usr/bin:/bin", HOME=home, TMPDIR=tmp, USER="gad", TARGET_PRODUCT=product, TARGET_BUILD_VARIANT=variant, OUT_DIR=a["outDirName"],
                GOMAXPROCS="8", GOMEMLIMIT="24GiB", PYTHONDONTWRITEBYTECODE="1",
                GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0="*")
-    env.update({name: a[key] for key, name in (("targetRelease", "TARGET_RELEASE"), ("buildNumber", "BUILD_NUMBER"), ("highmemJobs", "NINJA_HIGHMEM_NUM_JOBS")) if a.get(key)})
+    env.update({name: a[key] for key, name in (("targetRelease", "TARGET_RELEASE"), ("buildNumber", "BUILD_NUMBER"), ("buildDateTime", "BUILD_DATETIME"), ("highmemJobs", "NINJA_HIGHMEM_NUM_JOBS")) if a.get(key)})
     # Reusing an earlier out/ needs the same executor and compiler wrapper it was built with, or every action reruns.
     env.update({"SOONG_NINJA": "ninja"} if a.get("soongNinja") else {})
     if a.get("ccache") and os.path.exists("/usr/bin/ccache"):
@@ -3979,7 +3979,7 @@ export const FLEET_BUILD_ACTIONS: Record<string, BuildActionSpec> = {
 };
 
 export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
-  ...FLEET_BUILD_ACTIONS, ...vmArm64Actions(PRELUDE_PY, host), ...targetFilesActions(PRELUDE_PY, host),
+  ...FLEET_BUILD_ACTIONS, ...vmArm64Actions(PRELUDE_PY, host), ...targetFilesActions(PRELUDE_PY, host), ...productSigningActions(PRELUDE_PY, host), ...appBuildActions(PRELUDE_PY, host),
   "stage-build-candidate": {
     effect: "state-changing", stage: "source",
     params: {
@@ -4028,7 +4028,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64|lineage_Generic_arm64_awai_ab|lineage_cf_phone_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab", doc: "lineage_cf_phone_x86_64: development Cuttlefish for the launcher QA only, with targets=\"droid hosttar\"" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
       highmemJobs: { re: /^([1-9]|1[0-6])$/, default: "2", doc: "how many of the jobs may be metalava, R8 and the like at once (NINJA_HIGHMEM_NUM_JOBS)" },
-      targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, buildNumber: { re: /^\d{10}$/, doc: "ro.build.version.incremental" }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
+      targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, buildNumber: { re: /^\d{10}$/, doc: "ro.build.version.incremental" }, buildDateTime: { re: /^\d{10}$/, doc: "ro.build.date.utc in seconds, without it the time of the build. An update is refused when its date is older than the installed one: an older image made after its successor needs an earlier date" }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
       targets: { re: new RegExp(`^(target-files-package otatools|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${FRAMEWORK_DEFAULTS_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS}|${LINEAGE_SETUPWIZARD_TARGETS}|${LAUNCHER3_QUICKSTEP_TARGETS}|${LINEAGE_SETTINGS_PROVIDER_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets" },
       minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
     },
@@ -4037,7 +4037,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       input: (p) => ({
         lowerSource: p.lowerSource, lowerLayers: split(p.lowerLayers), layerRoot: p.layerRoot, hide: split(p.hide),
         binds: split(p.binds).map((b) => ({ target: b.slice(0, b.indexOf("=")), source: b.slice(b.indexOf("=") + 1) })),
-        hostTools: p.hostTools, mergedAt: p.mergedAt, soongNinja: truthy(p.soongNinja), ccache: truthy(p.ccache), product: p.product, variant: p.variant, jobs: Number(p.jobs), targetRelease: p.targetRelease, buildNumber: p.buildNumber,
+        hostTools: p.hostTools, mergedAt: p.mergedAt, soongNinja: truthy(p.soongNinja), ccache: truthy(p.ccache), product: p.product, variant: p.variant, jobs: Number(p.jobs), targetRelease: p.targetRelease, buildNumber: p.buildNumber, buildDateTime: p.buildDateTime,
         outDirName: p.outDirName, targets: p.targets, minFreeGiB: Number(p.minFreeGiB), stopBelowGiB: Number(p.stopBelowGiB), highmemJobs: p.highmemJobs, guard: BUILD_GUARD, unitLimits: BUILD_UNIT_LIMITS,
       }),
     },

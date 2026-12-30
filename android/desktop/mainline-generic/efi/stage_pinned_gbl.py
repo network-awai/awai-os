@@ -13,7 +13,9 @@ with --json one JSON object instead.
 kernel gets the firmware's device tree. --test-avb-key replaces the release AVB key of the loader by a test key, given
 as `avbtool extract_public_key` writes it, so that a VM can boot an image with evaluation keys; the output then names
 the key. Such a loader is for a VM only: uefi-keys/sign-efi.py refuses to sign a loader without the release AVB key
-(AWAI-4866). Without the option the loader of the PC is unchanged.
+(AWAI-4866). Without the option the loader of the PC is unchanged, and the arm64 loader takes the AVB key of its own
+product, release-avb-key-vm-arm64.avbpubkey. That file comes from the owner's sitting (AWAI-4885); until it is there, an
+arm64 loader without a test key is refused. The PC's key never goes into an arm64 loader.
 """
 import argparse
 import hashlib
@@ -35,6 +37,7 @@ PROVIDER_FILES = (
 )
 PATCHES = ("verified-generic-handoff.patch", "product-boot-console.patch", "recovery-request.patch", "start-guard.patch")
 ARM64_PATCH = "arm64-handoff.patch"
+ARM64_RELEASE_KEY = "release-avb-key-vm-arm64.avbpubkey"
 AVB_KEY_BYTES = 8 + 2 * 512  # libavb: bits, n0inv, then modulus and Montgomery factor of an RSA4096 key
 
 
@@ -51,19 +54,22 @@ def absent(path: Path) -> None:
         raise StageError(f"{path} already exists")
 
 
-def test_avb_key_header(key: bytes) -> bytes:
-    """release-avb-key.h with a test key: the same names, so that linked-backend.c stays as it is."""
+def avb_key_header(key: bytes, test: bool) -> bytes:
+    """release-avb-key.h with another key: the same names, so that linked-backend.c stays as it is."""
+    kind = "test AVB key" if test else "arm64 release AVB key"
     if len(key) != AVB_KEY_BYTES or key[:4] != (4096).to_bytes(4, "big"):
-        raise StageError("the test AVB key is not an RSA4096 public key in libavb format")
+        raise StageError(f"the {kind} is not an RSA4096 public key in libavb format")
     digest = hashlib.sha256(key).hexdigest()
-    if digest in (HERE / "release-avb-key.h").read_text():
-        raise StageError("the test AVB key is the release key")
+    arm64 = HERE / ARM64_RELEASE_KEY
+    if digest in (HERE / "release-avb-key.h").read_text() or (test and arm64.exists() and key == arm64.read_bytes()):
+        raise StageError(f"the {kind} is {'the' if test else 'the PC'} release key")
     rows = "\n".join("    " + ", ".join(f"0x{byte:02x}" for byte in key[i:i + 12]) + "," for i in range(0, len(key), 12))
+    guard = "AWAI_TEST_EFI_AVB_KEY_H" if test else "AWAI_VM_ARM64_EFI_RELEASE_AVB_KEY_H"
     return f"""/* SPDX-License-Identifier: Apache-2.0 */
-#ifndef AWAI_TEST_EFI_AVB_KEY_H
-#define AWAI_TEST_EFI_AVB_KEY_H
+#ifndef {guard}
+#define {guard}
 
-/* TEST KEY, not for a release. AVB public key in libavb RSA4096 format.
+/* {"TEST KEY, not for a release." if test else "AVB key of the arm64 VM product (AWAI-4885)."} AVB public key in libavb RSA4096 format.
  * SHA-256 {digest}
  */
 static const unsigned char awai_7735hs_release_avb_key[] = {{
@@ -78,7 +84,10 @@ def stage(root: Path, backend: Path | None = None, backend_sha256: str | None = 
           test_avb_key: Path | None = None) -> dict:
     if arch not in ("x86_64", "arm64"):
         raise StageError(f"unknown architecture {arch}")
-    key_header = test_avb_key_header(test_avb_key.read_bytes()) if test_avb_key else None
+    own_key = test_avb_key or (HERE / ARM64_RELEASE_KEY if arch == "arm64" else None)
+    if own_key and not own_key.is_file():
+        raise StageError(f"{own_key.name} is missing: this product has no AVB key yet")
+    key_header = avb_key_header(own_key.read_bytes(), test=bool(test_avb_key)) if own_key else None
     root = root.resolve()
     if git(root, "rev-parse", "HEAD").strip() != PIN:
         raise StageError(f"the GBL checkout is not at {PIN}")
@@ -132,8 +141,8 @@ def stage(root: Path, backend: Path | None = None, backend_sha256: str | None = 
     rs.write_bytes((HERE / "awai_generic.rs").read_bytes())
     os.chmod(rs, 0o644)
     result = {"mode": mode, "backendSha256": digest}
-    if arch == "arm64" or test_avb_key:
-        result.update(arch=arch, avbKey=f"test {hashlib.sha256(test_avb_key.read_bytes()).hexdigest()}" if test_avb_key else "release")
+    if own_key:
+        result.update(arch=arch, avbKey=f"{'test' if test_avb_key else 'release'} {hashlib.sha256(own_key.read_bytes()).hexdigest()}")
     return result
 
 
