@@ -20,19 +20,20 @@ Each step is an OSDK Action: validate, then execute.
 1. `build-ops` `prepare-source-layer`: a private overlay on gad over the shared pinned checkout. It checks every
    project against `pinned-manifest.xml`, starts from unpatched projects and adds the two kernel projects.
 2. `fleet-ops` `apply-source-patches` with one ordered `profile` list: `graphics-mapper-labels`, `swcodec-seccomp`, `wifi-sta-overlay`,
-   `pc-ab-device-vm-arm64`, `taskbar-default`, `itonami-launcher`, `setupwizard-welcome`, `agent-access`,
-   `shipping-debug-lockdown` and `bootanimation`.
-3. `build-ops` `stage-standard-apps-vm-arm64` with a lock of arm64 APKs.
+   `gralloc-keep-stdio`, `pc-ab-device-vm-arm64`, `taskbar-default`, `itonami-launcher`, `setupwizard-welcome`,
+   `agent-access`, `shipping-debug-lockdown` and `bootanimation`. The PC takes the same and `pc-graphics`.
+3. `build-ops` `stage-standard-apps-vm-arm64` with the APKs of [`lock-vm-arm64.json`](../mainline-standard-apps/lock-vm-arm64.json).
 4. `fleet-ops` `ab-packaging-check` with `profile=protected-v3` and `check=stage-boot-state-hal`.
 5. `build-ops` `stage-build-candidate` with `arch=arm64`, `otaLayout`, `standardApps`, `protectedBoot` and the `vm-arm64` feed.
 6. `apply-source-patches` with the profile `vm-arm64`. After this, `stage-build-candidate` in `check` mode reports the
    Updater patches as changed.
 7. `build-ops` `unmount-source-layer`, then `source-build-overlay` with `lowerLayers=<root>/disk/upper`,
-   `product=lineage_Generic_arm64_awai_ab`, `variant=user` and a 10-digit `buildNumber`.
+   `binds=.awai-qa-inputs=<root>/build-inputs`, `product=lineage_Generic_arm64_awai_ab`, `variant=user`, a new `layerRoot`
+   and a 10-digit `buildNumber` that no record uses.
    `prepare-source-layer` has emptied the two `vendor/motorola` projects: their `Android.bp` needs sources this tree
    does not have, but `build-manifest.xml` asks Git for their revisions, so `hide` would fail at the end.
 
-The build stops until `manifest/source-record-vm-arm64.json` exists; see [the manifest README](../manifest/README.md#the-source-of-one-product-awai-4866).
+The build starts only when the layer equals `manifest/source-record-vm-arm64.json`; see [the manifest README](../manifest/README.md#the-source-of-one-product-awai-4866).
 
 ## Loader and disk
 

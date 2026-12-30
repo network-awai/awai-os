@@ -193,13 +193,13 @@ test("the record: patches are pinned twice, copied files equal their source, and
   assert.deepEqual(sent.input, JSON.parse(JSON.stringify(pcSourceInput(SOURCE))));
 });
 
-test("the 7735HS record: every patch is pinned twice and every staged file names its source or the Action that writes it", () => {
-  const record = pcSourceRecord("source-record-7735hs.json"), inputs = readFileSync(path.join(REPO_ROOT, "android/desktop/manifest/manifest-inputs.sha256"), "utf8");
+for (const target of ["7735hs", "vm-arm64"]) test(`the ${target} record: every patch is pinned twice and every staged file names its source or the Action that writes it`, () => {
+  const record = pcSourceRecord(`source-record-${target}.json`), inputs = readFileSync(path.join(REPO_ROOT, "android/desktop/manifest/manifest-inputs.sha256"), "utf8");
   const pin = (f: string) => sha(readFileSync(path.join(REPO_ROOT, "android/desktop", f)));
   assert.equal(record.pinnedManifestSha256, pin("manifest/pinned-manifest.xml"));
   assert.equal(record.kernelManifestSha256, pin("mainline-generic/ab/kernel-manifest.xml"));
   const patches = Object.values(record.projects).flatMap((p) => p.patches ?? []);
-  assert.ok(patches.length >= 64);
+  assert.ok(patches.length >= (target === "7735hs" ? 64 : 57));
   for (const p of patches) {
     assert.equal(sha(readFileSync(path.join(REPO_ROOT, p.patch))), p.sha256, p.patch);
     assert.ok(inputs.includes(`${p.sha256}  ${p.patch}\n`), `${p.patch} is not in manifest-inputs.sha256`);
@@ -213,6 +213,18 @@ test("the 7735HS record: every patch is pinned twice and every staged file names
     if (f.source) assert.ok(existsSync(path.join(REPO_ROOT, f.source)), f.path);
     else assert.ok(f.stagedBy && /^[0-9a-f]{64}$/.test(f.sha256 ?? ""), `${f.path} has no source and no Action`);
   }
+  // The app lock of the target holds exactly the APKs of the record.
+  const lock = JSON.parse(readFileSync(path.join(REPO_ROOT, `android/desktop/mainline-standard-apps/lock-${target}.json`), "utf8")) as { home: { sha256: string }; apps: { sha256: string }[] };
+  const apks = record.projects["device/mainline/generic"].files!.filter((f) => f.path.endsWith(".apk"));
+  assert.deepEqual(apks.map((f) => f.sha256).sort(), [lock.home, ...lock.apps].map((x) => x.sha256).sort());
+});
+
+test("the arm64 VM takes every patch of the PC product except those for PC hardware (AWAI-4878)", () => {
+  const taken = (t: string) => new Set(Object.values(pcSourceRecord(`source-record-${t}.json`).projects).flatMap((p) => p.patches.map((x) => path.basename(x.patch))));
+  const pc = taken("7735hs"), arm = taken("vm-arm64");
+  assert.deepEqual([...arm].filter((p) => !pc.has(p)), []);
+  assert.deepEqual([...pc].filter((p) => !arm.has(p)).sort(), ["libdrm-2.4.133-radeon.patch", "mesa-26.2.3-radeon.patch", "minigbm-upstream-radeon.patch", "virtio-common-aw-mesa-drm-labels.patch",
+    "virtio-common-aw-mesa-sphal.patch", "virtio-common-awai-pc-gpu-sysfs.patch", "virtio-common-awai-pc.patch", "virtio-common-rtw89-8851be.patch"]);
 });
 
 test("apply-pc-graphics applies in order, repeats without a change, and changes nothing after a conflict", (t) => {
@@ -270,8 +282,7 @@ test("a build does not start on source with an unrecorded change", () => {
   // The older products are the shared checkout as it is; the launcher QA tries changes that are not merged yet.
   assert.deepEqual(asked({ targets: undefined, product: "lineage_virtio_x86_64" }), ["gad: shared checkout"]);
   assert.deepEqual(asked({ targets: "droid hosttar", product: "lineage_cf_phone_x86_64", lowerLayers: layer }), ["gad: shared checkout"]);
-  // No record yet, so no build: the VM product has never been staged from one commit (AWAI-4861).
-  assert.throws(() => asked({ targets: undefined, product: "lineage_Generic_arm64_awai_ab", lowerLayers: layer }), /there is no source-record-vm-arm64.json/);
+  assert.deepEqual(asked({ targets: undefined, product: "lineage_Generic_arm64_awai_ab", lowerLayers: layer }), ["root: whole build"]);
 });
 
 test("source-build-overlay runs the check first and sends no build step when it fails", async (t) => {
