@@ -1,0 +1,9 @@
+{
+  "schema": "awai.build-source.v1",
+  "target": "7735hs",
+  "build": "1796452002",
+  "awaiOs": "0ad9aedf8df6cb18393a9fe7d9ae0962bdadd91f",
+  "targetFilesSha256": "bd346de21d4c6ec19e33ff3838d9f9f9bae83836c673614f39eee1dbf2e38daa",
+  "inputsSha256": "77a48f5f9bd4b9bca47507d678145b404d4d1ef690433c5157c9855699fe8bff",
+  "evidence": "docs/evidence/awai-4866-pc-full-build-20261230"
+}
