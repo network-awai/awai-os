@@ -336,21 +336,6 @@
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
-     "path": "awai-standard-apps/AwaiStandardNyuryoku.apk",
-     "sha256": "d6ab0e664e42d4cd9ddac74b169c2af340832e0ea180c4068c510893ec8c2bac",
-     "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
-    },
-    {
-     "path": "awai-standard-apps/AwaiStandardTalkback.apk",
-     "sha256": "e0c629613dc2048c5ec4191d2067b3fc3ed6b252a96678234d832b9613977561",
-     "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
-    },
-    {
-     "path": "awai-standard-apps/AwaiStandardYomiage.apk",
-     "sha256": "4f0c92f537d80cdcd4f0be555ffdae27919256e7bb29285deefc5ed511c9bbb3",
-     "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
-    },
-    {
      "path": "awai-standard-apps/SHA256SUMS",
      "sha256": "3be48c7c4769efeac62a9adaaae96fc3be703763bbf76d0ed42099c3d01db0c2",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
