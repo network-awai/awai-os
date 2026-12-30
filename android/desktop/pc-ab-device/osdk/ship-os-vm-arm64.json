@@ -107,6 +107,52 @@
           "source": "VM on 21mbp (QEMU 11.1.3, HVF, UEFI Secure Boot, TPM 2.0), 2026-12-29: same disk after the OTA, userdata unchanged at LBA 26880000 to 134215679"
         }
       }
+    },
+    {
+      "build": "1796452010",
+      "label": "arm64 VM build 1796452010, the first from one awai-os commit (test keys, not published)",
+      "measurements": {
+        "user-release-keys": {
+          "value": "fail",
+          "at": "2026-12-30T10:54:00Z",
+          "source": "gad target-files of 1796452010 (sha256 9e27da51aaf3..., AWAI-4878): ro.build.type=user but ro.build.tags=test-keys; no release key covers this product"
+        },
+        "avb-ab": {
+          "value": "pass",
+          "at": "2026-12-30T10:54:00Z",
+          "source": "gad target-files of 1796452010 (sha256 9e27da51aaf3..., AWAI-4878): avb_enable=true, ab_update=true, rollback index 5"
+        },
+        "standard-apps": {
+          "value": "fail",
+          "at": "2026-12-30T10:54:00Z",
+          "source": "gad target-files of 1796452010 (sha256 9e27da51aaf3..., AWAI-4878): no AwaiStandardDrive; Drive has no arm64 release APK. Murakumo, Itonami, Gaka, Dougaka and Store are in"
+        },
+        "agent-access": {
+          "value": "pass",
+          "at": "2026-12-30T10:54:00Z",
+          "source": "gad target-files of 1796452010 (sha256 9e27da51aaf3..., AWAI-4878): SYSTEM/system_ext/priv-app/AwaiAgentAccess; used to pair with the VM"
+        },
+        "product-signed-ota": {
+          "value": "fail",
+          "at": "2026-12-30T10:54:00Z",
+          "source": "nothing is published for arm64 and no product key covers it; the test OTA carries the AOSP test key"
+        },
+        "boots-on-target": {
+          "value": "pass",
+          "at": "2026-12-30T11:13:00Z",
+          "source": "VM on 21mbp (QEMU, HVF, UEFI Secure Boot, TPM 2.0), 2026-12-30: sys.boot_completed=1, green, locked, incremental 1796452010, slot _a"
+        },
+        "ota-from-installed": {
+          "value": "pass",
+          "at": "2026-12-30T11:41:00Z",
+          "source": "VM on 21mbp (QEMU, HVF, UEFI Secure Boot, TPM 2.0), 2026-12-30: 1796450906 to 1796452010 by a local file in the Updater, slot _b, green; files, device name and setup state unchanged; the same packages but MusicFX, which the product no longer has"
+        },
+        "data-full-disk": {
+          "value": "pass",
+          "at": "2026-12-30T11:18:00Z",
+          "source": "VM on 21mbp (QEMU, HVF, UEFI Secure Boot, TPM 2.0), 2026-12-30: userdata is LBA 26880000 to 134215679, the last 1 MiB boundary before the backup GPT of the 64 GiB disk; df /data 50G"
+        }
+      }
     }
   ],
   "platformConstraints": [

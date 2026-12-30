@@ -2,7 +2,7 @@
 // that differs it says what differs inside it (signature, build number, build ID, code, content), looking into APK, JAR and
 // APEX files, and which cause that shows (AWAI-4878). A cause is read from the two versions, never from the path alone: a property file
 // counts as "build number or date" only when each changed line is one. What no rule shows stays "not classified". It reads only.
-import type { BuildActionSpec } from "./build-ops.mts";
+import type { BuildActionSpec } from "./build-ops.mts"; import { MOVED_CODE_PY } from "./target-files-moved-code.mts";
 
 /** Appended to PRELUDE_PY. */
 export const COMPARE_TARGET_FILES_BODY = String.raw`
@@ -100,7 +100,7 @@ def props(z):
     return out
 def swaps(p):
     """What stands for a build's number, time and output directory in its files."""
-    s = [(r"\bout[a-z0-9_]*/soong/", "<out>/soong/")]
+    s = [(r"(?<![a-z0-9_])out[a-z0-9_]*/soong/", "<out>/soong/")]
     for k in ("ro.build.version.incremental", "ro.build.date.utc", "ro.build.date"):
         if len(p.get(k, "")) > 5: s.append((re.escape(p[k]), "<" + k + ">"))
     return s
@@ -302,7 +302,7 @@ def oat_causes(name, x, y, near):
     return [(RAND, "dex2oat: heap image of the same dex files")]
 def entries(x, y):
     zx, zy = zipfile.ZipFile(io.BytesIO(x)), zipfile.ZipFile(io.BytesIO(y)); return [k for k in differing(members(zx), members(zy)) if not SIGNED.match(k)]
-def causes(name, x, y, swap, tmp, near=lambda n: None):
+${MOVED_CODE_PY}def causes(name, x, y, swap, tmp, near=lambda n: None):
     """[(cause, what shows it)]: read from the two versions of a file. Nothing is concluded from the path alone; what no rule shows is NONE."""
     kind, detail = what(name, x, y, swap, tmp); base = name.rsplit("/", 1)[-1]; inner = lambda n, p, q: [(c, n + ": " + ("; ".join(w) if isinstance(w, list) else w)) for c, w in causes(n, p, q, swap, tmp)]
     if kind == "same": return []
@@ -317,6 +317,9 @@ def causes(name, x, y, swap, tmp, near=lambda n: None):
     if re.search(r"/oat/.*\.(odex|oat|art|vdex)$", name): return oat_causes(name, x, y, near)
     if x[:4] == y[:4] == b"\x7fELF":
         if set(detail) <= {".BTF", ".BTF.ext", ".note.gnu.build-id"}: return [(RAND, "only type data for debugging differs")]
+        if x[4:5] == y[4:5] == b"\2" and x[18:20] == y[18:20] == b"\xb7\0":
+            bad, lost = moved(x, y, swap)
+            return [(SRC, "; ".join(bad)[:600])] if bad else [(NUM, "same code, symbols and data; the output directory in the strings moved them" + (", %d addresses were not followed" % lost if lost else ""))]
         return [(SRC, "sections: " + ",".join(detail)[:200])]
     if x[:4] == y[:4] == b"\x89PNG": return [(NUM, "PNG: only the dates differ")] if png(x) == png(y) else [(SRC, "PNG picture data")]
     if x[-64:-60] == y[-64:-60] == b"AVBf" and without_footer(x) == without_footer(y): return [(SIGN, "equal without AVB footer")]
@@ -345,6 +348,8 @@ def causes(name, x, y, swap, tmp, near=lambda n: None):
             elif k in zx.namelist() and k in zy.namelist(): out += [(SRC if c == NONE else c, w) for c, w in inner(k, zx.read(k), zy.read(k))]
             else: out.append((SRC, k + ": only in one"))
         return out or [(SIGN, "equal without signature")]
+    if x[:6] == y[:6] == b"070701" and newc(x) and newc(y):
+        cx, cy = newc(x), newc(y); return [c for k in sorted(set(cx) | set(cy)) if cx.get(k) != cy.get(k) for c in (inner(k, cx[k][1], cy[k][1]) if k in cx and k in cy and cx[k][0] == cy[k][0] else [(SRC, k + ": only in one, or another mode or owner")])] or [(WORD, "order or times")]
     if x[:2] == y[:2] == b"\x1f\x8b":
         import gzip
         gone, new = gone_new(lines_of(gzip.decompress(x)), lines_of(gzip.decompress(y)))
