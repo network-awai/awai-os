@@ -32,6 +32,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DEVICE_OPS_POLICY, MAX_FACT_AGE_MS, controlPathsAvailable, factsOf } from "./device-ops.mts";
 import { FleetError, Journal, act, osdkMirror, type Writer } from "./fleet-ops.mts";
+import { MEASURE_MODEL } from "./measure-model-procedure.mts";
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const sha256 = (v: unknown) => createHash("sha256").update(typeof v === "string" ? v : JSON.stringify(v)).digest("hex");
@@ -122,7 +123,6 @@ const SCRIPTS = {
   installerAgent: "android/desktop/pc-ab-device/installer/agent.py",
   installerCore: "android/desktop/pc-ab-device/installer/core.py",
   installerDiagnostics: "android/desktop/pc-ab-device/installer/diagnostics.py",
-  measureModel: "android/desktop/pc-ab-device/osdk/measure-model.mts",
 } as const;
 
 /**
@@ -476,19 +476,7 @@ export const PROCEDURES: Record<string, Procedure> = {
         ...(p["boot-route"] ? [`--boot-route=${p["boot-route"]}`] : []), ...(p["boot-manifest"] ? [`--boot-manifest=${p["boot-manifest"]}`] : [])],
     }],
   },
-  // It installs nothing: one folder of the shell, which it takes away again, in less than 30 minutes (AWAI-4962). The plan names
-  // every file by its SHA-256, and the script refuses to start for a run that is not the one executing here.
-  "measure-model": {
-    effect: "state-changing", targets: ["local-vm", "device"], purpose: "Measure how fast one AI model runs on the machine with one to three programs (measure-model.mts); leaves nothing on it", scripts: [SCRIPTS.measureModel],
-    params: {
-      plan: { re: /^(?!.*(^|\/)\.\.(\/|$))\.agent-output\/[A-Za-z0-9][A-Za-z0-9._/-]{0,180}\.json$/, required: true }, "plan-sha256": { re: RE.sha256, required: true },
-      out: { re: /^(?!.*(^|\/)\.\.(\/|$))\.agent-output\/[A-Za-z0-9][A-Za-z0-9._/-]{0,180}\.json$/, required: true },
-    },
-    check: (p) => (p.plan === p.out ? ["out-would-replace-the-plan"] : []),
-    artifacts: (p) => [{ path: p.plan, sha256: p["plan-sha256"] }],
-    steps: (p, t, run) => [{ cmd: "node", timeoutMs: 40 * 60_000, args: [SCRIPTS.measureModel, "run", "--plan", p.plan, "--out", p.out, "--serial", String(t.serial), "--run", run?.runId ?? "", "--history", run?.history ?? ""] }],
-  },
-  "installer-diagnostics-verify": {
+  "measure-model": MEASURE_MODEL, "installer-diagnostics-verify": {
     effect: "read-only", targets: ["host"], purpose: "Check an exported installer diagnostics.json (support volume mounted on this host) with agent.py's own event filter",
     scripts: [SCRIPTS.installerAgent, SCRIPTS.installerCore, SCRIPTS.installerDiagnostics],
     params: { file: { re: RE.absPath, required: true } },
@@ -851,7 +839,6 @@ export async function execute(ctx: ProcedureContext, runId: string, receipt: str
   await complete({ state: ok ? "done" : "failed", resultSummary: summary.slice(0, 1000), evidenceSha256: sha256(results) });
   return { runId, state: ok ? "done" : "failed", summary, results };
 }
-
 
 // ------------------------------------------------------------------------------------------------------- CLI
 
