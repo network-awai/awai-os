@@ -107,6 +107,11 @@ export type CometBackend = {
   click?(x: number, y: number): void;
 };
 
+/** Sends a credential. An error of the transport may repeat its arguments, so none of its text goes on into a result or record. */
+export function withheld<T>(send: () => T): T {
+  try { return send(); } catch { throw new Error("input of the credential failed (details withheld)"); }
+}
+
 const CREDENTIAL_SHAPED = /passw(or)?d\s*[:=]|KVM_PILOT_PASSWD|X-KVMD-Passwd|Authorization:/i;
 
 function validateConnectOptions(opts: CometConnectOptions): { host: "127.0.0.1"; port: number } | undefined {

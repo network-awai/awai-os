@@ -32,21 +32,17 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DEVICE_OPS_POLICY, MAX_FACT_AGE_MS, controlPathsAvailable, factsOf } from "./device-ops.mts";
 import { FleetError, Journal, act, osdkMirror, type Writer } from "./fleet-ops.mts";
+import { classOf, recordedSerial, type TargetClass } from "./adb-serial.mts";
 import { MEASURE_MODEL } from "./measure-model-procedure.mts";
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const sha256 = (v: unknown) => createHash("sha256").update(typeof v === "string" ? v : JSON.stringify(v)).digest("hex");
 
-/** Where a procedure may run. host: this machine only, no device. */
-export const TARGET_CLASSES = ["host", "emulator", "local-vm", "device"] as const;
-export type TargetClass = (typeof TARGET_CLASSES)[number];
 
 const RE = {
   id: /^[a-z0-9][a-z0-9._-]{0,79}$/,
   sha256: /^[0-9a-f]{64}$/,
   serial: /^[A-Za-z0-9._:-]{1,64}$/,
-  emulator: /^emulator-\d{4,5}$/,
-  localVm: /^(127\.0\.0\.1|localhost):\d{1,5}$/,
   text: /^[^\n\r]{1,500}$/,
   absPath: /^\/(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9_./+@-]{1,400}$/,
   hostPort: /^(\d{1,3}\.){3}\d{1,3}:\d{1,5}$/,
@@ -56,13 +52,6 @@ const RE = {
   path: /^(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9_./+@-]{1,400}$/,
   apk: /^(?!.*(^|\/)\.\.(\/|$))\.agent-output\/[A-Za-z0-9][A-Za-z0-9._/-]{0,180}\.apk$/,
 };
-
-/** The target class of an explicit adb serial. */
-export function classOf(serial: string): TargetClass {
-  if (RE.emulator.test(serial)) return "emulator";
-  if (RE.localVm.test(serial)) return "local-vm";
-  return "device";
-}
 
 /** Classifies `home-role` output to determine whether android.app.role.HOME needs migration. */
 export function assessHomeRoleMigration(homeRoleOutput: string): "ok-awai-home" | "needs-migration-launcher3" | "awai-home-missing" | "unknown" {
@@ -697,8 +686,8 @@ export function targetProblems(proc: Procedure, t: Target, writer: Writer | unde
   let f;
   try { f = factsOf(writer, t.deviceId); } catch { out.push(`unknown-device:${t.deviceId}`); return out; }
   const paths = controlPathsAvailable(f.controlPaths, now);
-  const match = f.controlPaths.find((p) => (p.kind === "wifi-adb" || p.kind === "wired-adb") && p.endpoint === t.serial && paths.available.includes(p.kind));
-  if (!match) out.push(`no-confirmed-adb-path-at:${t.serial}`);
+  const match = f.controlPaths.find((p) => (p.kind === "wifi-adb" || p.kind === "wired-adb") && p.endpoint === t.serial && RE.hostPort.test(t.serial) && paths.available.includes(p.kind));
+  if (!match) out.push(`no-confirmed-adb-path-at:${recordedSerial(t.serial)}`);
   if (proc.effect === "state-changing") {
     if (!fresh(f.readbackAt, now)) out.push("stale-or-missing-readback");
     if (f.updateEngineStatus !== "UPDATE_STATUS_IDLE") out.push(`update-engine-not-idle:${f.updateEngineStatus}`);
@@ -800,10 +789,12 @@ export async function validate(ctx: ProcedureContext, name: string, serial: stri
   const runId = opts.runId ?? `${name}.${now.replace(/[^0-9]/g, "").slice(0, 14)}${Math.floor(Math.random() * 1e6).toString().padStart(6, "0")}`;
   const t = targetOf(serial, deviceId);
   const v = validateProcedure(name, runId, t, params, ctx.port, writer, now, "VALIDATE_ONLY");
+  // A run at a hardware serial is always refused (Device paths are endpoints), so execute never needs the serial back.
+  const recorded = t.serial ? { ...t, serial: recordedSerial(t.serial) } : t;
   await act(writer, "record-device-action-run", {
-    runId, deviceId: t.deviceId ?? (t.serial ? `${t.class}:${t.serial}` : "host"), actionName: procedureActionName(name), mode: "VALIDATE_ONLY",
+    runId, deviceId: t.deviceId ?? (t.serial ? `${t.class}:${recorded.serial}` : "host"), actionName: procedureActionName(name), mode: "VALIDATE_ONLY",
     decision: v.decision, reasons: JSON.stringify(v.reasons), validateReceiptDigest: v.receipt, remainingControlPaths: "[]",
-    parametersJson: JSON.stringify({ target: t, params }), state: v.decision === "fail-closed-block" ? "refused" : "validated",
+    parametersJson: JSON.stringify({ target: recorded, params }), state: v.decision === "fail-closed-block" ? "refused" : "validated",
     policyVersion: v.policyVersion, issueKey: opts.issueKey, requiresOwner: false, at: now, updatedAt: now,
   });
   return { runId, ...v };

@@ -16,7 +16,7 @@ import {
 } from "./fleet-ops.mts";
 import { platformState, type PlatformState } from "./platform-state.mts";
 import { loadShipProfile, rank } from "./ship-os.mts";
-import { COMET_CLICK_TARGETS, COMET_PROCEDURES, COMET_Q, clickTargetAllowed, createCometBackend, keyAllowed, launcherBackend, textAllowed, type CometBackend } from "./comet.mts";
+import { withheld, COMET_CLICK_TARGETS, COMET_PROCEDURES, COMET_Q, clickTargetAllowed, createCometBackend, keyAllowed, launcherBackend, textAllowed, type CometBackend } from "./comet.mts";
 import { captureSnapshotToPath, gadMdnsProbe, gadReachabilityProbe, resolveCometIp, withGadTunnel } from "./device-ops-jump.mts";
 
 export { DEVICE_OPS_ONTOLOGY };
@@ -1810,7 +1810,7 @@ export const adbPort: DevicePort = {
   },
   inputText(endpoint, value) {
     if (!RE.endpoint.test(endpoint) || !/^[0-9]{4,16}$/.test(value)) return { ok: false, detail: "endpoint or value shape" };
-    adb(["-s", endpoint, "shell", "input", "text", value]);
+    try { adb(["-s", endpoint, "shell", "input", "text", value]); } catch { return { ok: false, detail: "adb failed (command and output withheld)" }; }
     return { ok: true, detail: "input text (credential value withheld)" };
   },
   inspectUpdaterApk(apkPath) {
@@ -2309,8 +2309,8 @@ async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: Devic
       });
       return {
         ok: true,
-        summary: `forget-enrolled-controller: ${controllerId} revoked for ${f.deviceId}`,
-        evidence: { controllerId, deviceId: f.deviceId, revokedAt: now, lastAuditReceiptSha256 },
+        summary: `forget-enrolled-controller: ${controllerId} revoked for ${f.deviceId} (record only: keys are removed on the device, with "Forget enrolled controllers")`,
+        evidence: { controllerId, deviceId: f.deviceId, revokedAt: now, deviceKeyRemoved: false, lastAuditReceiptSha256 },
       };
     }
     case "verify-agent-access-lease-window": {
@@ -2499,7 +2499,7 @@ async function cometStep(ctx: DeviceOpsContext, action: "comet-wake" | "comet-ke
   } else if (p.credentialRef) {
     const value = TEST_CREDENTIAL_VALUES[p.credentialRef];
     if (value === undefined) return { ok: false, summary: `no value for ${p.credentialRef}`, evidence: {} };
-    comet.type(value); sent = `credential ${p.credentialRef}`;
+    withheld(() => comet.type(value)); sent = `credential ${p.credentialRef}`;
   } else { comet.type(String(p.text)); sent = `text ${JSON.stringify(p.text)}`; }
   (ctx.sleep ?? sleepSync)(1200);
   const after = trySnap(comet, snapFile(ctx, runId, "after"));
@@ -2569,7 +2569,7 @@ async function adbStep(ctx: DeviceOpsContext, action: "adb-key" | "adb-type", f:
   } else {
     const value = TEST_CREDENTIAL_VALUES[String(p.credentialRef)];
     if (value === undefined) return { ok: false, summary: `no value for ${p.credentialRef}`, evidence: {} };
-    const r = ctx.port.inputText(endpoint, value);
+    const r = withheld(() => ctx.port.inputText(endpoint, value));
     if (!r.ok) return { ok: false, summary: `input text refused: ${r.detail}`, evidence: { before } };
     sent = `credential ${p.credentialRef}`;
   }

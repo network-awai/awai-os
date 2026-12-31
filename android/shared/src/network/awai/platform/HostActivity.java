@@ -848,8 +848,7 @@ public abstract class HostActivity extends Activity {
                 byte[] bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);
                 if(bytes.length>budget||bytes.length!=a.getLong("bytes")||!Integrity.sha256(bytes).equals(a.getString("sha256")))throw new SecurityException();
                 temporary=File.createTempFile("online-", ".apk",getFilesDir());try(FileOutputStream output=new FileOutputStream(temporary)){output.write(bytes);output.getFD().sync();}
-                if(!temporary.renameTo(new File(getFilesDir(),Catalog.onlineFileFor(id))))throw new IOException();
-                verifyStaged(c,id);return "ok";
+                Integrity.stage(temporary,new File(getFilesDir(),Catalog.onlineFileFor(id)),()->verifyStaged(c,id));return "ok";
             }catch(Exception invalid){if(temporary!=null)temporary.delete();return "refused";}
         }
         // AWAI-3661: standing update approval. The page may read it, narrow it (stop, exclude) or ask

@@ -332,7 +332,7 @@ const STATE_CHANGING_TOOLS: ToolDefinition[] = [
   {
     name: "forget_enrolled_controller",
     title: "Forget enrolled controller",
-    description: "Revoke one enrolled controller metadata pin (narrowing action; VALIDATE_ONLY -> VALIDATE_AND_EXECUTE).",
+    description: "Revoke one enrolled controller in the fleet records (narrowing action; VALIDATE_ONLY -> VALIDATE_AND_EXECUTE). Its ADB key is removed on the device itself, with Forget enrolled controllers.",
     readOnly: false, destructive: true, openWorld: false, ownerGated: false,
     backingModule: "device-ops", backingName: "forget-enrolled-controller",
     inputSchema: twoPhaseSchema({ controllerId: { type: "string" } }, ["deviceId"]),

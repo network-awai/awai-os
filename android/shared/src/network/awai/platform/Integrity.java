@@ -27,5 +27,13 @@ public final class Integrity {
         Signature verifier = Signature.getInstance("SHA256withRSA");
         verifier.initVerify(key); verifier.update(data); return verifier.verify(signature);
     }
+    /** The full check of a staged file: bytes, package, version and signer. */
+    public interface Check { void run() throws Exception; }
+    /** Puts a downloaded file in its place and keeps it there only if the full check passes. */
+    static void stage(File temporary, File staged, Check check) throws Exception {
+        if (!temporary.renameTo(staged)) throw new IOException("stage");
+        boolean kept = false;
+        try { check.run(); kept = true; } finally { if (!kept) staged.delete(); }
+    }
     private Integrity() { }
 }
