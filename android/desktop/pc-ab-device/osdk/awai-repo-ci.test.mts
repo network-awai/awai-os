@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { sharedConnection } from "./awai-pr-ci.mts";
-import { buildRepoCiDockerArgs, buildRepoCiReceipt, folderPeakCommand, gadHelperCommand, groupCommand, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, memoryPeakOf, mergeJobOutcomes, parseFolderPeak, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicStageFetch, publicTarballUrl, readSpec, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, repoCiStoreDir, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, folderPeakCommand, gadHelperCommand, groupCommand, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, memoryPeakOf, mergeJobOutcomes, parseFolderPeak, togetherPeakOf, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicStageFetch, publicTarballUrl, readSpec, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, repoCiStoreDir, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
 import { DEBUG_KEYSTORE, debugKeyCommand } from "./awai-repo-ci-images.mts";
 
 const good = {
@@ -367,6 +367,14 @@ test("the peak of a run: its largest step, or the largest three of a group, and 
   assert.equal(memoryPeakOf(steps.slice(1), new Set(["a", "b"])), 500);
   assert.equal(memoryPeakOf([...steps, step("killed")], new Set()), null);
   assert.equal(memoryPeakOf([], new Set()), null);
+  // the folder is counted once: what lay there before a step, and the step's own peak with what it wrote there
+  const at = (id: string, mib: number, folderBeforeMiB?: number) => ({ ...step(id), use: { memoryPeakMiB: mib, cpuSeconds: 1, ...(folderBeforeMiB ? { folderBeforeMiB } : {}) } });
+  const webTests = [at("install-1", 4815, 310), at("osdk-all", 1404, 2651), at("test-2-of-3", 3340, 2664), at("test-3-of-3", 3869, 2664)];
+  assert.equal(togetherPeakOf(webTests, new Set()), 2664 + 3869);
+  assert.equal(togetherPeakOf(webTests.slice(0, 2), new Set()), 310 + 4815);
+  assert.equal(togetherPeakOf(webTests, new Set(["test-2-of-3", "test-3-of-3"])), 2664 + 3340 + 3869);
+  assert.equal(togetherPeakOf([at("a", 100, 9000), at("b", 200, 9100)], new Set()), 9300); // a folder larger than any peak
+  assert.deepEqual([togetherPeakOf([...webTests, at("old", 10)], new Set()), togetherPeakOf([...webTests, step("killed")], new Set()), togetherPeakOf([], new Set())], [null, null, null]);
   const dir = mkdtempSync(join(tmpdir(), "rci-peak-"));
   try {
     const work = join(dir, "w"), ticket = join(dir, "t.json");

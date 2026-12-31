@@ -404,6 +404,12 @@ export function memoryPeakOf(steps: RepoCiStepResult[], parallel: ReadonlySet<st
     .map((g) => g.map((x) => x.mib).sort((a, b) => b - a).slice(0, PARALLEL_STEPS).reduce((n, x) => n + x, 0)));
 }
 
+/** The same with the folder, counted once: what lay there before a step, and its peak, which has what it wrote there. Null when one is not known. */
+export function togetherPeakOf(steps: RepoCiStepResult[], parallel: ReadonlySet<string>): number | null {
+  if (!steps.length || steps.some((s) => !s.use?.folderBeforeMiB)) return null;
+  return Math.max(...phaseGroups(steps.map((s) => ({ s, parallel: parallel.has(s.id) }))).map((g) => Math.max(...g.map((x) => x.s.use!.folderBeforeMiB!)) + memoryPeakOf(g.map((x) => x.s), parallel)!));
+}
+
 /** Prints the size of a run's folders now and the largest that its ticket noted, `awai-folder <MiB>` each. */
 export function folderPeakCommand(workDir: string, ticket: string): string {
   return `du -scm ${q(workDir)} ${q(repoCiStoreDir(workDir))} 2>/dev/null | sed -n 's/^\\([0-9]*\\)[[:space:]]*total$/awai-folder \\1/p'; sed -n 's/.*"folderPeakMiB":\\([0-9]*\\).*/awai-folder \\1/p' ${q(ticket)} 2>/dev/null; true`;
@@ -861,8 +867,9 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
       const measured = gad(`${useCommand(`${workDir}/.awai-ci`)}; ${folderPeakCommand(workDir, `${QUEUE_DIR}/tickets/${runId}.json`)}`, undefined, 60_000).stdout.toString("utf8");
       const used = parseUse(measured);
       for (const s of steps) if (used.has(s.id)) s.use = used.get(s.id)!;
-      const memoryMiB = memoryPeakOf(steps, new Set(job.steps.filter((s) => s.parallel).map((s) => s.id))), folderMiB = parseFolderPeak(measured);
-      if (memoryMiB && folderMiB) peak = { memoryMiB, folderMiB };
+      const sideBySide = new Set(job.steps.filter((s) => s.parallel).map((s) => s.id));
+      const memoryMiB = memoryPeakOf(steps, sideBySide), folderMiB = parseFolderPeak(measured), togetherMiB = togetherPeakOf(steps, sideBySide);
+      if (memoryMiB && folderMiB) peak = { memoryMiB, folderMiB, ...(togetherMiB ? { togetherMiB } : {}) };
       if (steps.length === totalSteps && steps.every((s) => s.passed)) {
         for (const file of job.artifacts ?? []) {
           const kept = gad(keepArtifactCommand(workDir, file), undefined, 120_000);

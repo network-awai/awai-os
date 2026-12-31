@@ -44,21 +44,23 @@ export interface StepUse {
   /** The highest memory of the step's container, page cache included, so never less than it needed. */
   memoryPeakMiB: number;
   cpuSeconds: number;
+  /** The folder and the store before the step began. They are in memory too, and not in the step's own peak. */
+  folderBeforeMiB?: number;
 }
 
-/** Put before a step's command: when the step ends, its container writes what it used. The exit code of the step stays. */
+/** Put before a step's command: its container writes how large the folder is, and when the step ends what it used. The exit code of the step stays. */
 export const useTrap = (id: string): string =>
-  `trap '{ cat /sys/fs/cgroup/memory.peak /sys/fs/cgroup/cpu.stat > /w/.awai-ci/${id}.use; } 2>/dev/null || true' EXIT\n`;
+  `{ du -scm /w /awai-store | tail -n 1 | cut -f 1 > /w/.awai-ci/${id}.before; } 2>/dev/null || true\ntrap '{ cat /sys/fs/cgroup/memory.peak /sys/fs/cgroup/cpu.stat > /w/.awai-ci/${id}.use; } 2>/dev/null || true' EXIT\n`;
 
-/** Reads what `useTrap` wrote, one line per step: `<id> <bytes> <microseconds>`. */
+/** Reads what `useTrap` wrote, one line per step: `<id> <bytes> <microseconds>`, and the MiB of the folder before it when they are known. */
 export const useCommand = (awaiCiDir: string): string =>
-  `cd '${awaiCiDir}' && for f in *.use; do [ -f "$f" ] && [ ! -L "$f" ] && echo "\${f%.use} $(awk 'NR==1{m=$1} $1=="usage_usec"{c=$2} END{print m, c}' "$f")"; done; true`;
+  `cd '${awaiCiDir}' && for f in *.use; do [ -f "$f" ] && [ ! -L "$f" ] && echo "\${f%.use} $(awk 'NR==1{m=$1} $1=="usage_usec"{c=$2} END{print m, c}' "$f") $([ -L "\${f%.use}.before" ] || head -c 20 "\${f%.use}.before" 2>/dev/null)"; done; true`;
 
 export function parseUse(text: string): Map<string, StepUse> {
   const out = new Map<string, StepUse>();
   for (const l of text.split("\n")) {
-    const m = /^(\S+) (\d+) (\d+)$/.exec(l.trim());
-    if (m) out.set(m[1]!, { memoryPeakMiB: Math.ceil(Number(m[2]) / 1048576), cpuSeconds: Math.round(Number(m[3]) / 1e5) / 10 });
+    const m = /^(\S+) (\d+) (\d+)(?: (\d+))?$/.exec(l.trim());
+    if (m) out.set(m[1]!, { memoryPeakMiB: Math.ceil(Number(m[2]) / 1048576), cpuSeconds: Math.round(Number(m[3]) / 1e5) / 10, ...(Number(m[4]) > 0 ? { folderBeforeMiB: Number(m[4]) } : {}) });
   }
   return out;
 }

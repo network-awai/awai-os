@@ -272,6 +272,45 @@ test("a job is kept the most its last runs took and a quarter more", () => {
   assert.equal(of([run(4000, 1), ...Array.from({ length: 9 }, () => run(2000, 1))]).memoryMiB, 2500);
 });
 
+test("with the folder counted once a job is kept less, and never more than before", () => {
+  const run = (memoryMiB: number, folderMiB: number, togetherMiB?: number, more = {}) => JSON.stringify({ repo: "o/r", context: "awai-vm/web", state: "success", peak: { memoryMiB, folderMiB, ...(togetherMiB ? { togetherMiB } : {}) }, ...more });
+  const of = (lines: string[], limit = 6144) => reserveOf(lines.join("\n"), "o/r", "web", limit);
+  // web-tests of itonami on 2026-12-31: install 4815 with 310 before it, the largest tests 3869 with 2664 before them
+  const real = run(4815, 2664, 2664 + 3869);
+  assert.deepEqual(of([real, real, real]), { memoryMiB: 6019, folderMiB: 3330, togetherMiB: 8167 });
+  // two runs with the number, or none: as before
+  assert.deepEqual([of([real, real, run(4815, 2664)]), of([run(4815, 2664)])], [{ memoryMiB: 6019, folderMiB: 3330 }, { memoryMiB: 6019, folderMiB: 3330 }]);
+  // the largest counts, also of a run that failed
+  assert.equal(of([real, real, real, run(4815, 2664, 7000, { state: "failure" })]).togetherMiB, 8750);
+  // a folder larger than the peak; and never less than the folder alone, never more than both alone
+  assert.deepEqual(of([1, 2, 3].map(() => run(1000, 8000, 8900))), { memoryMiB: 1536, folderMiB: 10_000, togetherMiB: 11_125 });
+  assert.equal(of([1, 2, 3].map(() => run(1000, 8000, 1100))).togetherMiB, 10_000);
+  assert.equal(of([1, 2, 3].map(() => run(4000, 100, 4050)), 2048).togetherMiB, 2048 + 125);
+  // runs that failed after or in the install know only that step: three of them change nothing, also not beside two good ones
+  const before = Array.from({ length: 9 }, () => run(4767, 2697)), today = { memoryMiB: 5959, folderMiB: 3372 }, red = { state: "failure" };
+  for (const early of [run(4735, 2622, 5045, red), run(300, 320, 620, red)]) {
+    assert.deepEqual(of([...before, early, early, early]), today);
+    assert.deepEqual(of([...before, early, run(4767, 2697, 7153), early, run(4767, 2697, 7153), early]), today);
+    assert.equal(of([...before, early, early, early, ...[1, 2, 3].map(() => run(4767, 2697, 7153))]).togetherMiB, 8942);
+  }
+  // never less than the memory alone: an older run took more than the three with the number
+  assert.equal(of([run(4800, 100), ...[1, 2, 3].map(() => run(1000, 100, 1050))]).togetherMiB, 6000);
+  // a number that cannot be right does not count
+  assert.equal(of([1, 2, 3].map(() => run(4000, 100, 3999))).togetherMiB, undefined);
+});
+
+test("the memory gate counts the folder once for a job that has the number", () => {
+  const k = { memoryMiB: 6019, folderMiB: 3330, togetherMiB: 8167 }, base = RESERVE.floorMiB + RESERVE.murakumoMiB;
+  const at = (memAvailableMiB: number, v: QueueView) => failed(queueGates({ ...v, tickets: [...v.tickets, { ...view(1).tickets[0]!, ...request(9), state: "waiting", slot: null }], reserve: () => k, host: { ...roomy, memAvailableMiB } }, runId(9)));
+  assert.deepEqual([at(base + 8167, view(0)), at(base + 8166, view(0))], [[], ["g3-memory-murakumo-headroom"]]);
+  // it runs, its folder has 2664 and its own memory 3000: 2503 may still come. Files of the folder in its container are not taken off twice.
+  const one = view(1, { usedMiB: new Map([[runId(1), 5300]]), ownMiB: new Map([[runId(1), 3000]]) });
+  one.tickets[0]!.folderMiB = 2664;
+  assert.deepEqual([at(base + 8167 + 2503, one), at(base + 8167 + 2502, one)], [[], ["g3-memory-murakumo-headroom"]]);
+  // its own memory is not known: everything but the folder may still come
+  assert.deepEqual([at(base + 8167 + 5503, { ...one, ownMiB: undefined }), at(base + 8167 + 5502, { ...one, ownMiB: undefined })], [[], ["g3-memory-murakumo-headroom"]]);
+});
+
 test("the gates keep what a job is expected to take, and the reserves stay whole", () => {
   const v = view(2, { reserve: () => ({ memoryMiB: 2000, folderMiB: 500 }) });
   v.tickets.push(waiting(9, 0, 1));

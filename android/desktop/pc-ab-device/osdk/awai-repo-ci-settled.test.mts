@@ -49,7 +49,7 @@ test("a step's use is written when it ends, and its exit code stays", () => {
     mkdirSync(join(dir, "w"));
     writeFileSync(join(dir, "memory.peak"), "3145728\n");
     writeFileSync(join(dir, "cpu.stat"), "usage_usec 2540000\nuser_usec 2000000\n");
-    const trap = (id: string) => useTrap(id).replaceAll("/sys/fs/cgroup", dir).replaceAll("/w/.awai-ci", join(dir, "w"));
+    const trap = (id: string) => useTrap(id).replaceAll("/sys/fs/cgroup", dir).replaceAll("/w/.awai-ci", join(dir, "w")).replace("du -scm /w /awai-store", "printf '2000\\t/w\\n650\\t/awai-store\\n2650\\ttotal\\n'");
     const step = (id: string, run: string) => spawnSync("bash", ["-e", "-c", trap(id) + run], { encoding: "utf8" });
     assert.equal(step("ok", "echo hi").status, 0);
     assert.equal(step("red", "(exit 7)\necho not reached").status, 7);
@@ -58,7 +58,10 @@ test("a step's use is written when it ends, and its exit code stays", () => {
     const none = spawnSync("bash", ["-e", "-c", `${useTrap("none")}echo hi`], { encoding: "utf8" });
     assert.deepEqual([none.status, none.stdout, none.stderr], [0, "hi\n", ""]);
     const got = parseUse(spawnSync("bash", ["-c", useCommand(join(dir, "w"))], { encoding: "utf8" }).stdout);
-    assert.deepEqual([...got], [["ok", { memoryPeakMiB: 3, cpuSeconds: 2.5 }], ["red", { memoryPeakMiB: 3, cpuSeconds: 2.5 }]]);
+    assert.deepEqual([...got], [["ok", { memoryPeakMiB: 3, cpuSeconds: 2.5, folderBeforeMiB: 2650 }], ["red", { memoryPeakMiB: 3, cpuSeconds: 2.5, folderBeforeMiB: 2650 }]]);
+    // without the size of the folder, as from a client before it, or with something else in its place
+    rmSync(join(dir, "w", "ok.before")), writeFileSync(join(dir, "w", "red.before"), "x\n");
+    assert.deepEqual([...parseUse(spawnSync("bash", ["-c", useCommand(join(dir, "w"))], { encoding: "utf8" }).stdout)], [["ok", { memoryPeakMiB: 3, cpuSeconds: 2.5 }]]);
     assert.equal(parseUse("x  \n").size, 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });
