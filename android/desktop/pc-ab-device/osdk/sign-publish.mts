@@ -12,7 +12,7 @@
 //   upload-release-asset          gh release create / upload, prerelease, network-awai/awai-os only
 //   publish-index                 deploy/ota-feed/scripts/publish-index.py (pilot feed files only); an offer needs a fleet
 //                                 BootObservation (AWAI_FLEET_HISTORY) of its target-files with bootCompleted (AWAI-4332)
-//   feed-pr                       the pilot index PR, squash merge
+//   feed-pr / merge-feed-pr       the pilot index PR; its squash merge once both CI checks passed (pilot-feed-pr.mts)
 //   deploy-feed-worker            wrangler deploy of awai-ota-feed from merged main, then live readback
 //
 // Key material never passes through arguments, files, logs, receipts or the audit: delegated keys are read by
@@ -31,12 +31,11 @@ import { createHash, createPrivateKey, randomBytes, createPublicKey, sign as edS
 import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { pilot143 } from "../../../agent-home/design/session-versions.mts";
 import { publishers } from "../../../agent-home/design/session-publishers.mts";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { guardBinding, guardEnv } from "./run-guard.mts";
-import { SCRIPT_SPECS, SECRET_MARKERS, fixedFlags, flagsFromHelp, parseArgs, programArgv, refValue, specById, type ParsedArgs, type ScriptSpec } from "./script-actions.mts";
+import { SCRIPT_SPECS, SECRET_MARKERS, fixedFlags, flagsFromHelp, parseArgs, programArgv, refValue, specById, storeBases, type ParsedArgs, type ScriptSpec } from "./script-actions.mts";
 import { loadShipProfile, offerable, rank } from "./ship-os.mts";
 
 export const SIGN_PUBLISH_POLICY = {
@@ -162,11 +161,12 @@ export const EFI_KEYS = { v2: "7735hs-db-v2.pem" } as const;
 
 import { factoryAction, factoryKeyStatus } from "./factory-evaluation.mts";
 import { commonReleaseAction, commonReleaseAgreement } from "./publish-common-release.mts";
+import { feedPrAction, mergeFeedPrAction } from "./pilot-feed-pr.mts";
 
 export const SIGN_PUBLISH_ACTIONS = [
   "sign-factory-evaluation", "publish-factory-evaluation", "publish-common-release",
   "sign-build", "delegated-sign", "make-ota-manifest", "sign-ota-manifest", "sign-efi",
-  "upload-release-asset", "publish-index", "feed-pr", "deploy-feed-worker", "script", "sign-manifest-owner",
+  "upload-release-asset", "publish-index", "feed-pr", "merge-feed-pr", "deploy-feed-worker", "script", "sign-manifest-owner",
 ] as const;
 export type ActionName = (typeof SIGN_PUBLISH_ACTIONS)[number];
 export const SIGN_PUBLISH_FUNCTIONS = ["factory-key-status", "ledger-status", "manifest-verify", "release-asset-readback", "feed-readback", "customer-feed-readback", "manifest-key-present", "common-release-agreement", "script"] as const;
@@ -175,7 +175,7 @@ export const SIGN_PUBLISH_FUNCTIONS = ["factory-key-status", "ledger-status", "m
 export const isPilotKey = (k: string) => PILOT.devices.some((d) => k.startsWith(`${d}/`) || k === `iso:${d}`);
 /** A customer index key: <device>/<incr>, device in CUSTOMER.devices. */
 export const isCustomerKey = (k: string) => CUSTOMER.devices.some((d) => k.startsWith(`${d}/`) && RE.build.test(k.slice(d.length + 1)));
-const RE = {
+export const RE = {
   id: /^[a-z0-9][a-z0-9._-]{0,119}$/, issue: /^[A-Z]+-\d+$/, sha256: /^[0-9a-f]{64}$/, rev: /^[0-9a-f]{40}$/,
   build: /^\d{1,12}$/, text: /^[^\n\r]{1,300}$/, branch: /^[a-z0-9][a-z0-9._/-]{0,99}$/,
 };
@@ -248,7 +248,7 @@ export function pemSha256(path: string): string {
 }
 
 const git = (sys: Sys, cwd: string, ...args: string[]) => sys.run("git", args, { cwd, timeoutMs: 120_000 });
-const gitOut = (sys: Sys, cwd: string, ...args: string[]) => { const r = git(sys, cwd, ...args); return r.status === 0 ? r.stdout.trim() : ""; };
+export const gitOut = (sys: Sys, cwd: string, ...args: string[]) => { const r = git(sys, cwd, ...args); return r.status === 0 ? r.stdout.trim() : ""; };
 const isAncestor = (sys: Sys, cwd: string, rev: string, of: string) => git(sys, cwd, "merge-base", "--is-ancestor", rev, of).status === 0;
 /**
  * Changes since the last deploy that would reach the Worker and are not the pilot index. Only the Worker bundle
@@ -526,9 +526,9 @@ export function bootGateReasons(ctx: Ctx, targetSha256: string): { reasons: stri
  */
 export const UNSHIPPABLE: Record<string, string> = {
   "1796450140": "privapp boot loop (AWAI-4332)",
-  "1796450141": "privapp boot loop (AWAI-4332)",
-  "1796450142": "privapp boot loop (AWAI-4332)",
+  "1796450141": "privapp boot loop (AWAI-4332)", "1796450142": "privapp boot loop (AWAI-4332)",
   "1796450144": "Updater WorkManager direct-boot crash (AWAI-4332, AWAI-4296)",
+  "1796450148": "superseded by 1796450150 (AWAI-4683)", "1796450149": "superseded by 1796450150 (AWAI-4683)",
 };
 export const unshippableReasons = (build: string | undefined) => (build && UNSHIPPABLE[build] ? [`build-unshippable:${build}`] : []);
 /** The arguments publish-index.py gets after its path; the guard binding and the run use the same list. */
@@ -937,40 +937,7 @@ export const SPECS: Record<ActionName, Spec> = {
     },
   },
 
-  // ---- the pilot index PR (squash merge)
-  "feed-pr": {
-    requiresOwner: false,
-    required: ["build", "incr", "branch", "title", "issue"],
-    gather(ctx, p) {
-      const reasons: string[] = [];
-      if (!RE.branch.test(p.branch)) reasons.push("branch");
-      if (!RE.text.test(p.title)) reasons.push("title");
-      git(ctx.sys, ctx.repo, "fetch", "-q", "origin", "main");
-      const head = gitOut(ctx.sys, ctx.repo, "rev-parse", "HEAD"), main = gitOut(ctx.sys, ctx.repo, "rev-parse", "origin/main");
-      if (head !== main) reasons.push("head-not-origin-main");
-      const changed = dirtyPaths(ctx.sys, ctx.repo);
-      if (!changed.length) reasons.push("no-index-change");
-      const outside = changed.filter((f) => !(PILOT.files as readonly string[]).includes(f));
-      if (outside.length) reasons.push(`changes-outside-pilot-index:${outside.slice(0, 5).join(",")}`);
-      const keys = changedIndexKeys(ctx.sys, ctx.repo);
-      const off = keys.filter((k) => !isPilotKey(k));
-      if (off.length) reasons.push(`index-keys-not-pilot:${off.join(",")}`);
-      reasons.push(...publishRehearsalReasons(ctx, { builds: [p.build, p.incr], indexKeys: keys, sha256s: indexSha256s(join(ctx.repo, PILOT.files[0]), keys) }));
-      if (gitOut(ctx.sys, ctx.repo, "ls-remote", "--heads", "origin", p.branch)) reasons.push("branch-exists-on-origin");
-      return { build: p.build, reasons, bound: { head, changed, keys, indexSha256: fileSha256(join(ctx.repo, PILOT.files[0])) }, live: {} };
-    },
-    execute(ctx, p, g) {
-      const step = (cmd: string, args: string[]) => { const r = ctx.sys.run(cmd, args, { cwd: ctx.repo }); if (r.status !== 0) throw new SignPublishError("FEED_PR", `${cmd} ${args[0]}: ${(r.stderr || r.stdout).trim().slice(0, 200)}`); return r.stdout.trim(); };
-      const body = `Pilot feed index for build ${p.build} (incr ${p.incr}), ${p.issue}. Changed keys: ${(g.bound.keys as string[]).join(", ")}. Pilot feed only.\n\nMade by sign-publish.mts feed-pr (codex:osdk-sign-publish).\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)`;
-      step("git", ["switch", "-c", p.branch]);
-      step("git", ["add", "--", ...PILOT.files]);
-      step("git", ["commit", "-q", "-m", `${p.title}\n\n${p.issue}. Pilot feed only.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`]);
-      step("git", ["push", "-q", "-u", "origin", p.branch]);
-      const url = step("gh", ["pr", "create", "--repo", PILOT.repo, "--base", "main", "--head", p.branch, "--title", p.title, "--body", body]);
-      const merge = ctx.sys.run("gh", ["pr", "merge", url, "--repo", PILOT.repo, "--squash", "--delete-branch", "--auto"], { cwd: ctx.repo });
-      return { ok: true, summary: `PR ${url} (squash, auto-merge ${merge.status === 0 ? "set" : "not set"})`, result: { url, autoMerge: merge.status === 0 } };
-    },
-  },
+  "feed-pr": feedPrAction(), "merge-feed-pr": mergeFeedPrAction(),
 
   // ---- wrangler deploy of awai-ota-feed from merged main, then live readback of the pilot (and owner-gated customer) keys
   "deploy-feed-worker": {
@@ -1158,10 +1125,9 @@ function scriptPlan(ctx: Ctx, p: Record<string, string>): { plan?: ScriptPlan; r
   try { args = JSON.parse(p.args || "[]"); env = JSON.parse(p.env || "{}"); } catch { return { reasons: ["args-or-env-not-json"] }; }
   // The guard on build.py covers --help too. For the documented pilot update
   // fix the entire flag set here, keeping the existing receipt and hash checks.
-  const base = pilot143.packages.store;
-  const pilotUpdate = spec.id === "store.build" && Array.isArray(args) &&
-    args.some(a => a === "--unsigned-store-update" || String(a).startsWith("--unsigned-store-update=")) &&
-    (args.includes(base.sha256) || args.includes("--store-base-sha256=" + base.sha256));
+  const base = storeBases(ctx.repo).find(b => Array.isArray(args) && (args.includes(b.sha256) || args.includes("--store-base-sha256=" + b.sha256)));
+  const pilotUpdate = base && spec.id === "store.build" &&
+    args.some(a => a === "--unsigned-store-update" || String(a).startsWith("--unsigned-store-update="));
   if (pilotUpdate) {
     const required = ["--version", "--out", "--unsigned-store-update", "--store-base-sha256", "--store-base-signer-sha256"];
     spec = { ...spec, flags: [...required.map(f => f + "="), "--skip-cljs", "--refresh-catalog-keychain"], require: required,
@@ -1331,7 +1297,7 @@ export function changedIndexKeys(sys: Sys, repo: string): string[] {
   const now = readFileSync(join(repo, PILOT.files[0]), "utf8");
   return diffKeys(head ? JSON.parse(head) : {}, JSON.parse(now));
 }
-function pilotKeysBetween(sys: Sys, repo: string, since: string, head: string): string[] {
+export function pilotKeysBetween(sys: Sys, repo: string, since: string, head: string): string[] {
   if (!since || !head) return [];
   const a = gitOut(sys, repo, "show", `${since}:${PILOT.files[0]}`), b = gitOut(sys, repo, "show", `${head}:${PILOT.files[0]}`);
   return b ? diffKeys(a ? JSON.parse(a) : {}, JSON.parse(b)) : [];
