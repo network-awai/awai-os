@@ -218,7 +218,7 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
             for (int i = 0; i < 4; i++) { java.net.Socket s = to(at); asked.add(all.submit(() -> ask(s, at, key, "/v1/chat/completions", q))); }
             began.acquire(); Thread.sleep(300);
             is("only one of them at the engine", 0, began.availablePermits());
-            is("no fifth place", 503, status(at, at, key));
+            try (java.net.Socket fifth = to(at)) { fifth.setSoTimeout(5000); is("no fifth place, and no wait for its question", "HTTP/1.1 503", new String(fifth.getInputStream().readNBytes(12), java.nio.charset.StandardCharsets.US_ASCII)); }
             is("room for own programs", 200, status(own, own, null));
             var mine = all.submit(() -> ask(to(own), own, null, "/v1/chat/completions", q));
             began.acquire(); while (go.getQueueLength() < 2) Thread.sleep(10); // both wait for their second half, and get it in this order
