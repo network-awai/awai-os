@@ -318,7 +318,7 @@ export function vmArm64Actions(prelude: string, host: (doc: string) => Params[st
         base: { ...host("factory image: partitions and empty user data"), required: false }, targetFiles: { ...host("target-files archive for both slots"), required: false },
         targetFilesSha256: { re: /^[0-9a-f]{64}$/ }, loader: { ...host("unsigned loader that holds the AVB key of the archive"), required: false }, loaderSha256: { re: /^[0-9a-f]{64}$/ },
         hostTools: { ...host("host output of a build"), required: false }, memory: { re: /^[4-8]\d{3}$/, default: "6144" },
-        network: { re: /^(none|recorded)$/, default: "none", doc: "start: recorded = a false internet that writes down every name and address (net.jsonl)" },
+        network: { re: /^(none|recorded|linking)$/, default: "none", doc: "start: recorded = a false internet that writes down every name and address (net.jsonl); linking = the same, and the relay for account links is real" },
         clock: { re: /^20\d\d-[01]\d-[0-3]\dT[0-2]\d:[0-5]\d:[0-5]\d$/, doc: "start: the VM's time, UTC" },
         steps: { re: /^\[[^\n\r]{0,4000}\]$/, default: "[]", doc: "JSON steps of `do` (android/desktop/vm-arm64/vm.py)" },
       },
