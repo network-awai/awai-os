@@ -113,6 +113,8 @@ export const GATES: Gate[] = [
     steps: [{ argv: node("android/desktop/pc-ab-device/osdk/cuttlefish-snapshot-ota-contract.mts", "--check") }, { argv: node("--test", "android/desktop/pc-ab-device/osdk/cuttlefish-snapshot-ota-contract.test.mts") }] },
   { id: "perf-awai-os-ota-webview-ipc", kind: "ci", runsOn: "awai-ci", ciStep: "perf-awai-os-ota-webview-ipc", description: "N/10N count-based performance contract for OTA delta and WebView 157 lazy mount IPC (AWAI-4791)", programs: ["tests/perf-contracts/perf-awai-os-ota-webview-ipc.mts", "tests/perf-contracts/perf-awai-os-ota-webview-ipc.test.mts"],
     steps: [{ argv: node("tests/perf-contracts/perf-awai-os-ota-webview-ipc.mts", "--check") }, { argv: node("--test", "tests/perf-contracts/perf-awai-os-ota-webview-ipc.test.mts") }] },
+  { id: "adr-oac-conformance", kind: "ci", runsOn: "awai-ci", ciStep: "adr-oac-conformance", description: "No-R2 ADR (docs/adr/20261123-no-r2-yataverse-only.md) as clause records with a conformance test over the tracked tree (KOTOBA-1123)", programs: ["docs/adr/oac/20261123-no-r2-yataverse-only.mts", "docs/adr/oac/20261123-no-r2-yataverse-only.test.mts"],
+    steps: [{ argv: node("--test", "docs/adr/oac/20261123-no-r2-yataverse-only.test.mts") }] },
 
   // ---------- gates migrated from .github/workflows (GitHub Actions is disabled for this repository) ----------
   { id: "agent-home", kind: "ci", runsOn: "awai-ci", migratedFrom: ".github/workflows/agent-home.yml", description: "Agent Home ontology drift, polyglot check, tests and build", programs: ["android/agent-home/package.json"],

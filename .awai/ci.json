@@ -179,7 +179,7 @@
         {
           "id": "adr-oac-conformance",
           "parallel": true,
-          "run": "node --test docs/adr/oac/20261123-no-r2-yataverse-only.test.mts"
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci adr-oac-conformance"
         },
         {
           "id": "pipeline-run-all",
