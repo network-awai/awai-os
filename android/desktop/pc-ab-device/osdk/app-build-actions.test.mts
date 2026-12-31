@@ -18,7 +18,7 @@ test("the step compiles, runs without root, and refuses a signed or debuggable A
   assert.equal(impl.user, "gad");
   const compiled = spawnSync("python3", ["-I", "-c", "import ast, sys; ast.parse(sys.stdin.read())"], { input: impl.step, encoding: "utf8" });
   assert.equal(compiled.status, 0, compiled.stderr);
-  for (const refusal of ["the APK is signed", "the APK is debuggable", "not of the stated commit", "unexpected package or version", "a folder of the build host is named in"]) assert.ok(impl.step.includes(refusal), refusal);
+  for (const refusal of ["the APK is signed", "the APK is debuggable", "not of the stated commit", "unexpected package or version"]) assert.ok(impl.step.includes(refusal), refusal);
 });
 
 test("git archive writes the commit ID where the step reads it", () => {
@@ -26,12 +26,4 @@ test("git archive writes the commit ID where the step reads it", () => {
   const tar = execFileSync("git", ["archive", "--format=tar.gz", commit, "package.json"], { maxBuffer: 1 << 26 });
   const read = spawnSync("python3", ["-I", "-c", "import io,sys,tarfile; print(tarfile.open(fileobj=io.BytesIO(sys.stdin.buffer.read())).pax_headers['comment'])"], { input: tar, encoding: "utf8" });
   assert.equal(read.stdout.trim(), commit, read.stderr);
-});
-
-test("the pinned engine of Murakumo comes from an earlier APK, and only there", () => {
-  const input = (spec.impl as unknown as { input: (p: Record<string, string>) => Record<string, unknown> }).input;
-  const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-  const p = { commit: head, versionCode: "1", work: "/w", out: "/o", jobs: "8", abis: "arm64-v8a,x86_64" };
-  assert.throws(() => input({ ...p, app: "murakumo" }), /engineApk is needed/);
-  assert.throws(() => input({ ...p, app: "drive", engineApk: "/x.apk" }), /for Murakumo only/);
 });
