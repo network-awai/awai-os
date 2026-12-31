@@ -152,6 +152,7 @@ final class Machine {
             if (forOwn && face == null) open();
             network();
             long now = System.nanoTime() / 1_000_000_000;
+            for (Engine e : new Engine[] {own, jobs}) if (e != null && e.doubt) { Model.forget(e.model.file(), store); e.doubt = false; lookedAt = Long.MIN_VALUE / 2; }
             if (server && now - lookedAt >= LOOK_FOR_MODEL_SEC) { lookedAt = now; model = Model.find(catalogue, folders, store); checking = false; }
             Model.Found m = model;
             Engine before = own;

@@ -76,7 +76,7 @@ const keyOnScreen = (): Promise<string> => until("the key on the screen", async 
 const agreeOnScreen = async (): Promise<void> => { await press(JA.ask_yes!); await pin(); await until("the agreement", async () => (await report()).lending.run === "on", 20); if ((await look()).every((n) => n.text !== JA.s_lend)) { await sh("input keyevent KEYCODE_BACK"); await wait(800); } };
 
 /** The check of the model page moves the model to Download. A run that was cut off there leaves it there. */
-const modelBack = (): Promise<string> => sh(`f=Qwen3-0.6B-Q8_0.gguf; from=/data/media/0/Download/$f; to=${DATA}/models/$f; [ -f $to ] || { cp $from $to && chown $(stat -c %u:%g ${DATA}) $to && restorecon $to; }; [ -f $to ] && rm -f $from`);
+const modelBack = (): Promise<string> => sh(`f=Qwen3-0.6B-Q8_0.gguf; from=/data/media/0/Download/$f; to=${DATA}/models/$f; [ -f $to ] || { cp $from $to && chown $(stat -c %u:%g ${DATA}) $to && restorecon $to && sync; }; [ -f $to ] && rm -f $from; sync`);
 
 const tests: Record<string, () => Promise<void>> = {
   "after the power comes on, its own programs are answered without a press and before the lock is opened": async () => {

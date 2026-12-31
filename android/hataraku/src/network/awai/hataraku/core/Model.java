@@ -14,6 +14,8 @@ import java.util.Map;
 /**
  * Finds the model to serve. A file counts only when its size and SHA-256 are those of the pinned catalogue. The digest is
  * taken once and remembered with the file's size, time and file number; a file that was exchanged is read in full again.
+ * A file can also spoil without any of these changing, for example when the power goes before all of it is on the disk. The
+ * engine then gives wrong answers, and {@link #forget} makes the next look read the file in full.
  */
 public final class Model {
     private Model() {}
@@ -36,6 +38,9 @@ public final class Model {
             }
         }
         return new Found(null, null, null, 0, problem);
+    }
+    public static void forget(File f, Store state) throws IOException {
+        state.write(s -> { Map<String, Object> all = Json.map(s.get("models")); if (all != null) all.remove(f.getPath()); });
     }
     private static String digest(File f, Store state) throws IOException {
         BasicFileAttributes a = Files.readAttributes(f.toPath(), BasicFileAttributes.class);

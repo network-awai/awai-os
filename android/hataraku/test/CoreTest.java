@@ -27,7 +27,7 @@ public final class CoreTest {
         signatures(v);
         hpke(m(v, "hpke"));
         door(); network();
-        chat(); evm(); show(); stops();
+        chat(); evm(); show(); stops(); model();
         System.out.println(ran + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -265,6 +265,20 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
     }
 
     /** The disk is held up by another write while "on" waits for it and "off" is pressed after that. */
+    static void model() throws Exception {
+        Path d = Files.createTempDirectory("awai-4961-model"), f = Files.write(d.resolve("m.gguf"), new byte[] {1, 2, 3}), g = d.resolve("state.json");
+        List<Object> all = List.of(Json.of("id", "m", "file", "m.gguf", "bytes", 3L, "sha256", "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81"));
+        Store store = new Store(g.toFile());
+        is("the right model", null, Model.find(all, List.of(d.toFile()), store).problem());
+        java.nio.file.attribute.FileTime at = Files.getLastModifiedTime(f);
+        try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f.toFile(), "rw")) { r.write(9); }
+        Files.setLastModifiedTime(f, at);
+        is("a file that spoiled is not seen from outside", null, Model.find(all, List.of(d.toFile()), store).problem());
+        Model.forget(f.toFile(), store);
+        is("after a wrong answer it is read again", "wrong-model-file", Model.find(all, List.of(d.toFile()), store).problem());
+        Files.delete(f); is("no model", "no-model-file", Model.find(all, List.of(d.toFile()), store).problem());
+        Files.delete(g); Files.delete(d);
+    }
     static void stops() throws Exception {
         java.io.File f = java.io.File.createTempFile("hataraku", ".json");
         Files.delete(f.toPath());
