@@ -1,0 +1,18 @@
+name: ADR OaC conformance (KOTOBA-1123)
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  adr-oac:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Machine-readable ADR clauses and their conformance tests
+        run: node --test docs/adr/oac/*.test.mts
