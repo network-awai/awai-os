@@ -38,7 +38,7 @@ import {
 import { RECIPES, SAFE_ARG, TEST_SUITES, expandStep, guardedStep, recipeFiles, type Step } from "./build-recipes.mts";
 import { guardBinding, guardEnv } from "./run-guard.mts";
 import { appCheckStep } from "./app-check-step.mts";
-import { BUILD_RECORD_BODY } from "./build-record-step.mts"; import { vmArm64Actions } from "./vm-arm64-actions.mts"; import { targetFilesActions } from "./target-files-compare.mts"; import { productSigningActions } from "./product-signing-actions.mts"; import { appBuildActions } from "./app-build-actions.mts"; import { COMPARE_PC_SOURCE_PARAMS, compareFunction, requireRecordedSource } from "./pc-source-compare.mts";
+import { BUILD_RECORD_BODY } from "./build-record-step.mts"; import { CVD_OWN_PY } from "./cuttlefish-own.mts"; import { vmArm64Actions } from "./vm-arm64-actions.mts"; import { targetFilesActions } from "./target-files-compare.mts"; import { productSigningActions } from "./product-signing-actions.mts"; import { appBuildActions } from "./app-build-actions.mts"; import { COMPARE_PC_SOURCE_PARAMS, compareFunction, requireRecordedSource } from "./pc-source-compare.mts";
 import { makeCuttlefishRc149QaStep, makeCuttlefishStoreYoteiQaStep } from "./cuttlefish-rc149-qa.mts";
 import { pilot143 } from "../../../agent-home/design/session-versions.mts";
 
@@ -1586,7 +1586,7 @@ export const CUTTLEFISH_FLAGS = [
  * cuttlefish-boot-check (as gad): one launch_cvd of the given images in a fresh /dev/shm runtime directory, waits for
  * VIRTUAL_DEVICE_BOOT_COMPLETED (or FAILED), then stop_cvd and removes the runtime directory (10-20 GB per run).
  */
-export const CUTTLEFISH_BOOT_STEP = PRELUDE_PY + String.raw`
+export const CUTTLEFISH_BOOT_STEP = PRELUDE_PY + CVD_OWN_PY + String.raw`
 flags = a["flags"]
 run = None
 try:
@@ -1600,35 +1600,14 @@ try:
     if a.get("runtimeRoot"):
         shm = host_path(a["runtimeRoot"], "runtimeRoot")
     inst = int(a["baseInstanceNum"])
-    if not 1 <= inst <= 99:
-        raise ValueError("baseInstanceNum out of range")
-    # Never share an instance with another session's Cuttlefish: its adb port (6520 + N - 1) must be free.
-    with socket.socket() as probe:
-        if probe.connect_ex(("127.0.0.1", 6519 + inst)) == 0:
-            raise ValueError("instance %d is in use (adb port %d listens)" % (inst, 6519 + inst))
-    # crosvm opens the host's cvd-{m,e,w}tap-NN; gad provides them only for some instances, and a tap with carrier is in use.
-    net = a.get("netRoot", "/sys/class/net")
-    if net != "/sys/class/net" and not allow_any:
-        raise ValueError("taps must be read from /sys/class/net")
-    for kind in ("mtap", "etap", "wtap"):
-        tap = os.path.join(net, "cvd-%s-%02d" % (kind, inst))
-        if not os.path.isdir(tap):
-            raise ValueError("instance %d has no host tap %s" % (inst, os.path.basename(tap)))
-        try:
-            carrier = open(os.path.join(tap, "carrier")).read().strip()
-        except OSError:
-            carrier = "0"
-        if carrier == "1":
-            raise ValueError("instance %d is in use (%s has carrier)" % (inst, os.path.basename(tap)))
+    cvd_take(inst)
     flags = [*flags, "--base_instance_num=%d" % inst]
     run = os.path.join(shm, "awai-build-" + a["runTag"])
     if os.path.exists(run):
         run = None
         raise ValueError("runtime directory already exists")
     os.makedirs(run)
-    # assemble_cvd unpacks the boot image under TMPDIR (default /tmp); the run keeps its own, the host /tmp is not changed.
-    os.makedirs(os.path.join(run, "tmp"))
-    env = dict(os.environ, HOME=run, TMPDIR=os.path.join(run, "tmp"), ANDROID_HOST_OUT=host, ANDROID_PRODUCT_OUT=images)
+    env = cvd_env(run, ANDROID_HOST_OUT=host, ANDROID_PRODUCT_OUT=images)
     secs = int(a["timeoutSec"])
     try:
         rc, tail = logged([os.path.join(host, "bin/launch_cvd"), *flags, "--system_image_dir=" + images], os.path.join(w, "launch.log"),
@@ -1646,16 +1625,13 @@ except (OSError, ValueError, KeyError) as exc:
     out = {"ok": False, "error": str(exc)[-2000:]}
 finally:
     if run:
-        stop = os.path.join(a.get("hostPackage", ""), "bin/stop_cvd")
-        if os.path.isfile(stop):
-            subprocess.run([stop], env=dict(os.environ, HOME=run), capture_output=True, timeout=300)
-        shutil.rmtree(run, ignore_errors=True)
+        out["device"] = cvd_end(a.get("hostPackage", ""), run)
 out["runtimeRemoved"] = not run or not os.path.exists(run)
 finish(out)
 `;
 
 /** Shared start of the Cuttlefish QA steps: checks, launch, boot, the setup restart; the scenario follows inside the try. */
-const CF_QA_HEAD = PRELUDE_PY + String.raw`
+const CF_QA_HEAD = PRELUDE_PY + CVD_OWN_PY + String.raw`
 import xml.etree.ElementTree as ET
 RAIL_TITLE = "Awai Launcher taskbar"
 SETUP = (
@@ -1738,25 +1714,7 @@ try:
     if not re.fullmatch(r"[a-z0-9-]{1,40}", a["runTag"]):
         raise ValueError("invalid runTag")
     inst = int(a["baseInstanceNum"])
-    if not 1 <= inst <= 99:
-        raise ValueError("baseInstanceNum out of range")
-    with socket.socket() as probe:
-        if probe.connect_ex(("127.0.0.1", 6519 + inst)) == 0:
-            raise ValueError("instance %d is in use (adb port %d listens)" % (inst, 6519 + inst))
-    # crosvm opens the host's cvd-{m,e,w}tap-NN; gad provides them only for some instances, and a tap with carrier is in use.
-    net = a.get("netRoot", "/sys/class/net")
-    if net != "/sys/class/net" and not allow_any:
-        raise ValueError("taps must be read from /sys/class/net")
-    for kind in ("mtap", "etap", "wtap"):
-        tap = os.path.join(net, "cvd-%s-%02d" % (kind, inst))
-        if not os.path.isdir(tap):
-            raise ValueError("instance %d has no host tap %s" % (inst, os.path.basename(tap)))
-        try:
-            carrier = open(os.path.join(tap, "carrier")).read().strip()
-        except OSError:
-            carrier = "0"
-        if carrier == "1":
-            raise ValueError("instance %d is in use (%s has carrier)" % (inst, os.path.basename(tap)))
+    cvd_take(inst)
     shm = a.get("shmRoot", "/dev/shm")
     if shm != "/dev/shm" and not allow_any:
         raise ValueError("runtime must be under /dev/shm")
@@ -1775,13 +1733,10 @@ try:
         run = None
         raise ValueError("not enough headroom: %s" % json.dumps(checks["headroom"]))
     os.makedirs(run); os.makedirs(ev)
-    # assemble_cvd unpacks the boot image under TMPDIR (default /tmp); the run keeps its own, the host /tmp is not changed.
-    os.makedirs(os.path.join(run, "tmp"))
     adb_bin, serial = os.path.join(host, "bin/adb"), "127.0.0.1:%d" % (6519 + inst)
     # A private adb server port: other sessions' adb servers and devices are never touched.
-    adb_env = dict(os.environ, HOME=run, ANDROID_ADB_SERVER_PORT=str(15000 + inst))
-    env = dict(os.environ, HOME=run, TMPDIR=os.path.join(run, "tmp"), ANDROID_HOST_OUT=host, ANDROID_PRODUCT_OUT=images,
-               ANDROID_ADB_SERVER_PORT=str(15000 + inst))
+    adb_env = cvd_env(run, ANDROID_ADB_SERVER_PORT=str(15000 + inst))
+    env = dict(adb_env, ANDROID_HOST_OUT=host, ANDROID_PRODUCT_OUT=images)
     secs = int(a["timeoutSec"])
     try:
         rc, tail = logged([os.path.join(host, "bin/launch_cvd"), *flags, "--base_instance_num=%d" % inst, "--system_image_dir=" + images],
@@ -1826,14 +1781,11 @@ finally:
                     f.seek(max(0, os.path.getsize(src) - 262144))
                     open(os.path.join(ev_dir, os.path.basename(rel) + ".tail.txt"), "wb").write(f.read())
     if run:
-        stop = os.path.join(a.get("hostPackage", ""), "bin/stop_cvd")
-        if os.path.isfile(stop):
-            subprocess.run([stop], env=dict(os.environ, HOME=run), capture_output=True, timeout=300)
         try:
-            subprocess.run([os.path.join(a["hostPackage"], "bin/adb"), "kill-server"], env=dict(os.environ, HOME=run, ANDROID_ADB_SERVER_PORT=str(15000 + int(a["baseInstanceNum"]))), capture_output=True, timeout=30)
+            subprocess.run([os.path.join(a["hostPackage"], "bin/adb"), "kill-server"], env=cvd_env(run, ANDROID_ADB_SERVER_PORT=str(15000 + int(a["baseInstanceNum"]))), capture_output=True, timeout=30)
         except (OSError, subprocess.TimeoutExpired):
             pass
-        shutil.rmtree(run, ignore_errors=True)
+        out["device"] = cvd_end(a.get("hostPackage", ""), run)
 out["runtimeRemoved"] = not run or not os.path.exists(run)
 finish(out)
 `;

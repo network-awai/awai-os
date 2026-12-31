@@ -454,8 +454,8 @@ if is_root and a["user"] in ("gad", "gad-cvd"):
         cvdtmp = os.path.join(w, "cvdtmp"); os.makedirs(cvdtmp, exist_ok=True); os.chown(cvdtmp, user.pw_uid, user.pw_gid)
         cmd += ["--property=SupplementaryGroups=kvm render cvdnetwork video", "--property=PrivateTmp=yes", "--property=LimitNOFILE=524288", "--property=BindPaths=" + cvdtmp + ":/var/tmp/cvd"]
 elif a["user"] == "gad-cvd":
-    cvdtmp = os.path.join(w, "cvdtmp"); os.makedirs(cvdtmp, exist_ok=True)
-    cmd += ["--property=PrivateTmp=yes", "--property=LimitNOFILE=524288", "--property=BindPaths=" + cvdtmp + ":/var/tmp/cvd"]
+    # A user service here gets no mounts of its own, so no private /tmp: cuttlefish-own.mts keeps the runs apart (AWAI-5076).
+    cmd += ["--property=LimitNOFILE=524288"]
 done = subprocess.run(cmd + ["/usr/bin/python3", "-I", step, given, result], capture_output=True, text=True, env=env)
 out = json.load(open(result)) if os.path.exists(result) else {"ok": False, "error": "the step wrote no result", "stderr": done.stderr[-2000:]}
 out["unitRc"] = done.returncode
