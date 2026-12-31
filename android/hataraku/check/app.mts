@@ -36,6 +36,7 @@ const ask = (port = 18900, extra = ""): Promise<string> => sh(`curl -s -m 60 -w 
 const hardware = adb("shell", "getprop", "ro.hardware").trim();
 if (hardware !== "cutf_cvm") throw new Error(`this check is for a virtual device (Cuttlefish) only, and --adb leads to "${hardware}"`);
 
+class NotChecked extends Error {}
 /** The image brings the model along, and not only the app that was installed later. */
 const modelInImage = /\.gguf/.test(await sh("ls /product/etc/hataraku/models 2>&1"));
 const { origin, loop, keys } = readKeys(a.keys!), notes: Record<string, unknown> = {};
@@ -167,7 +168,8 @@ const tests: Record<string, () => Promise<void>> = {
     // An image that brings the app along has the good file too, in a folder of its own. The app goes on with that one.
     if (modelInImage) {
       try { await sh(`am force-stop ${APP}; am start-foreground-service -n ${APP}/.ServerService`); const r = await until("an answer with the file of the image", async () => { const x = await report(); return x.own.engine?.ready && x; }, 120); assert.equal(r.model.problem, null); assert.match(await ask(), /Tokyo.* 200$/s); assert.equal((await sh(`cat ${f}`)).trim(), "wrong", "the wrong file is still there"); }
-      finally { await sh(`rm -f ${f}; [ ! -e ${DATA}/kept ] || mv ${DATA}/kept ${f}`); } return;
+      finally { await sh(`rm -f ${f}; [ ! -e ${DATA}/kept ] || mv ${DATA}/kept ${f}`); }
+      notes.notCheckedWithAModelInTheImage = "no good file at all, and the refusals with 503"; return;
     }
     await until("the wrong file to be seen", async () => (await report()).model.problem === "wrong-model-file", 60);
     let r = await report(); assert.ok(r.lending.against.includes("wrong-model-file")); assert.match(await ask(), /wrong-model-file.* 503$/s);
@@ -257,7 +259,7 @@ const tests: Record<string, () => Promise<void>> = {
     finally { await sh(`date -s @$(( ${Math.floor(Date.now() / 1000)} )) >/dev/null; settings put global auto_time 1`); await fresh(); /* the state has seen the later day */ await sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`); }
   },
   "screen: no model file, and one from a folder": async () => {
-    if (modelInImage) { console.log("NOT CHECKED: the image has the file, so the page never asks for it"); return; }
+    if (modelInImage) throw new NotChecked("the image has the file, so the page never asks for it");
     const f = "Qwen3-0.6B-Q8_0.gguf"; await sh(`mkdir -p /data/media/0/Download; mv ${DATA}/models/${f} /data/media/0/Download/${f}; chown media_rw:media_rw /data/media/0/Download/${f}; chmod 660 /data/media/0/Download/${f}; restorecon -F /data/media/0/Download/${f}; content call --uri content://media --method scan_volume --arg external_primary >/dev/null`);
     try {
       await show(); await shows(JA.p_no_model!, 60); await picture("08-no-model-ja"); await press(JA.p_model_pick!); await wait(3000); await picture("09-choose");
@@ -306,21 +308,21 @@ const tests: Record<string, () => Promise<void>> = {
   },
 };
 
-let failed = 0; const results: { test: string; ok: boolean; seconds: number }[] = [];
+let failed = 0; const results: { test: string; /** null: not checked. */ ok: boolean | null; notChecked?: string; seconds: number }[] = [];
 try {
   adb("root"); line(true); await sh(`logcat -c; locksettings verify --old ${PIN} || locksettings set-pin ${PIN}; sync; am force-stop ${APP}; rm -f ${DATA}/state.json; am start-foreground-service -n ${APP}/.ServerService`); await until("the app", async () => (await report())?.own, 30);
   await booted(); await unlock(); await modelBack(); await until("its model in place", async () => (await report()).model.problem === null, 60);
   for (const [name, f] of Object.entries(tests)) {
     if (a.only && !name.includes(a.only)) continue;
-    const from = Date.now(); let ok = true; line(true);
-    try { await f(); } catch (e) { ok = false; failed++; await picture(`failed-${results.length + 1}`); if (name.startsWith("screen")) console.log(JSON.stringify((await look()).map((n) => n.text.slice(0, 40)))); console.log((e as Error).stack?.slice(0, 1800), JSON.stringify(desk.log.slice(-6))); }
+    const from = Date.now(); let ok = true, not: string | null = null; line(true);
+    try { await f(); } catch (e) { if (e instanceof NotChecked) not = e.message; else { ok = false; failed++; await picture(`failed-${results.length + 1}`); if (name.startsWith("screen")) console.log(JSON.stringify((await look()).map((n) => n.text.slice(0, 40)))); console.log((e as Error).stack?.slice(0, 1800), JSON.stringify(desk.log.slice(-6))); } }
     const crash = (await sh("logcat -d -s AndroidRuntime | grep -A3 FATAL | head -8; logcat -c")).trim();
     if (crash.includes(APP)) { if (ok) failed++; ok = false; console.log("the app crashed:", crash); }
     if (!ok) { await booted(); await unlock(); }
-    results.push({ test: name, ok, seconds: Math.round((Date.now() - from) / 1000) }); console.log(ok ? "ok  " : "FAIL", name, `${results.at(-1)!.seconds}s`);
+    results.push({ test: name, ok: ok && not ? null : ok, ...(not ? { notChecked: not } : {}), seconds: Math.round((Date.now() - from) / 1000) }); console.log(!ok ? "FAIL" : not ? `NOT CHECKED (${not})` : "ok  ", name, `${results.at(-1)!.seconds}s`);
   }
   assert.deepEqual(await desk.differences(), [], "the chain and the books");
 } finally { await room.close(); }
 console.log(JSON.stringify(notes, null, 2));
 if (a.out) writeFileSync(a.out, `${JSON.stringify({ schema: "awai.hataraku.device-check.v1", at: new Date().toISOString(), device: "Cuttlefish, API 37", virtualOnly: true, results, notes }, null, 2)}\n`);
-console.log(`${results.length} checks, ${failed} failed`); process.exit(failed ? 1 : 0);
+console.log(`${results.length} checks, ${failed} failed, ${results.filter((r) => r.ok === null).length} not checked`); process.exit(failed ? 1 : 0);

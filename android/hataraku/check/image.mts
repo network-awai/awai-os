@@ -5,8 +5,9 @@
  *   node android/hataraku/check/image.mts make --images <images of a Cuttlefish build> --host <its host tools> --erofs <folder with mkfs.erofs> --apk <build.mts> --model <file of the catalogue> --out <new folder>
  *   node android/hataraku/check/image.mts look --adb "<command that runs adb>"
  *
- * `make` changes nothing in the build. It needs Linux and about 5 GB, and no root. The new images are not signed, so only a virtual
- * device takes them. Start one with them that has never run, and `look`. Nobody presses anything on it before.
+ * `make` changes nothing in the build. It needs Linux and about 5 GB, and no root. It makes a TEST IMAGE: nobody
+ * signed it, and its verification is switched off. Never put it on a real machine. One with an unlocked bootloader would take it.
+ * Start a virtual device with it that has never run, and `look`. Nobody presses anything on it before.
  */
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -40,7 +41,7 @@ function make(): void {
     const v = openSync(join(out, "vbmeta.img"), "r+"); writeSync(v, Buffer.from([0, 0, 0, 3]), 0, 4, 120); closeSync(v);
     for (const f of readdirSync(images)) if (!f.endsWith(".lock") && !existsSync(join(out, f))) symlinkSync(join(images, f), join(out, f));
   } finally { rmSync(work, { recursive: true, force: true }); }
-  console.log(`start a virtual device with the images in ${out}`);
+  console.log(`TEST IMAGE, its verification is switched off: never put it on a real machine. Start a virtual device with the images in ${out}`);
 }
 
 async function look(): Promise<void> {
