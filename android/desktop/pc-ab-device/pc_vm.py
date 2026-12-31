@@ -20,6 +20,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import pwd
 import shutil
 import socket
 import struct
@@ -34,7 +35,7 @@ spec = importlib.util.spec_from_file_location("awai_vm", HERE.parent / "vm-arm64
 vm = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(vm)
 
-AGENT = Path("/home/gad/github/workspaces/codex/awai-3064-mainline-real-build/.agent-output")
+AGENT = Path(pwd.getpwnam("gad").pw_dir, "github/workspaces/codex/awai-3064-mainline-real-build/.agent-output")
 SWTPM = AGENT / "awai-3612-gbl-normal-backend.owgjkj2A/swtpm-deps/tools/usr"
 ENROLL = AGENT / "awai-3612-boot-console.fcHG9kae/same-profile-vm/tooling/tool/usr"
 OVMF = Path("/usr/share/OVMF")

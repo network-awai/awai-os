@@ -110,8 +110,9 @@ test("pc-vm-run takes a VM directory of a task on gad only, and names every inpu
   assert.ok(run.impl.kind === "local");
   assert.deepEqual(run.impl.argv({ command: "disk", dir: "/w", memory: "6144", steps: "[]", base: "/b.raw", targetFiles: "/t.zip", targetFilesSha256: sha, loader: "/l.efi", loaderSha256: sha, hostTools: "/h" }),
     ["disk", "/w", "[]", "--memory", "6144", "--base", "/b.raw", "--target-files", "/t.zip", "--sha256", sha, "--loader", "/l.efi", "--loader-sha256", sha, "--tools", "/h"]);
-  assert.match("/home/gad/github/workspaces/claude/awai-4953/disk/vm-base", run.params.dir.re);
-  for (const dir of ["/home/gad/github/workspaces/claude/other/vm", "/tmp/awai-4953/vm", "/home/gad/github/workspaces/claude/awai-4953/disk"]) assert.doesNotMatch(dir, run.params.dir.re);
+  const claude = path.join("/home", "gad", "github/workspaces/claude");
+  assert.match(`${claude}/awai-4953/disk/vm-base`, run.params.dir.re);
+  for (const dir of [`${claude}/other/vm`, "/tmp/awai-4953/vm", `${claude}/awai-4953/disk`]) assert.doesNotMatch(dir, run.params.dir.re);
 });
 
 test("app-layer holds the named APKs of the image's own apps and the two lists with their digests", () => {
