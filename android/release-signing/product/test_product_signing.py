@@ -244,12 +244,14 @@ else:
             self.assertIn(message, refused.stderr)
         self.assertFalse((self.base / "x.apk").exists())
         table = json.loads((self.dir / "roles.json").read_text())["publishers"]
-        for package, role in (("network.awai.drive", "publisher-drive"), ("network.itonami.dougaka", "publisher-murakumo-ipc")):
+        ipc = ["network.awai.murakumo", "network.awai.murakumo.net", "network.itonami.app", "network.itonami.dougaka"]
+        self.assertEqual(json.loads((Path(__file__).parent / "roles.json").read_text())["publishers"]["publisher-murakumo-ipc"]["packages"], ipc)
+        for package, role in (("network.awai.drive", "publisher-drive"), *((p, "publisher-murakumo-ipc") for p in ipc)):
             (self.base / "badging").write_text(badging.format(package, ""))
-            done = sign(f"{role}.apk")
+            done = sign(f"{package}.apk")
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertEqual(json.loads(done.stdout)["signerSha256"], table[role]["sha256"])
-        signed = self.base / "publisher-drive.apk"
+        signed = self.base / "network.awai.drive.apk"
         self.assertIn(b"already carries a signature", sign("y.apk", hashlib.sha256(signed.read_bytes()).hexdigest(), signed).stderr)
         # A test build carries the public AOSP test key: its signature is replaced.
         signed.write_bytes(b"a test build" + b"SIGNED" + signer_check.AOSP_TEST_KEY.encode())
