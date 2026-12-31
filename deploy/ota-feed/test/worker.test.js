@@ -195,7 +195,7 @@ test("generated VM ARM64 builds module agrees with the audit JSON", async () => 
 });
 
 const customerBase = "https://ota.awai.network/v1/pc/";
-const UNSHIPPABLE_BUILDS = new Set(["1796450140", "1796450141", "1796450142", "1796450144"]);
+const UNSHIPPABLE_BUILDS = new Set(["1796450140", "1796450141", "1796450142", "1796450144", "1796450148", "1796450149"]);
 const isRehearsal = (build) => {
   const n = Number(build);
   return Number.isInteger(n) && n >= 1796450900 && n <= 1796450999;
@@ -313,21 +313,12 @@ test("pilot routes remain intact for 1796450143, 1796450144, 1796450145, 1796450
   const offered147Body = await offered147.json();
   assert.equal(offered147Body.length, 1);
   assert.equal(offered147Body[0].datetime, 1796450147);
-  // The offers of 1796450149 may be withdrawn ([]); while one stands, it is exactly this file.
-  for (const [incr, sha256, size] of [
-    ["1796450147", "d1ff84ed9984d58a490f844267dce2a69fbfc6b454131ab3ea54f8aaf204c120", 66099813],
-    ["1796450148", "c2e8fa7574e309dadb02e51cdf38f9bd1e997547ea1e9b5e6425cf809940d9b6", 17476841],
-  ]) {
+  for (const incr of ["1796450147", "1796450148", "1796450149"]) {
     const res = await worker.fetch(new Request(`${base}Generic_x86_64/${incr}/builds.json`));
     assert.equal(res.status, 200, incr);
     assert.equal(res.headers.get("cache-control"), "no-store", incr);
-    const offered = (await res.json()).map((o) => [o.datetime, o.files.length, o.files[0].sha256, o.files[0].size]);
-    if (offered.length) assert.deepEqual(offered, [[1796450149, 1, sha256, size]], incr);
+    assert.deepEqual(await res.json(), [], incr);
   }
-  const latest = await worker.fetch(new Request(`${base}Generic_x86_64/1796450149/builds.json`));
-  assert.equal(latest.status, 200);
-  assert.equal(latest.headers.get("cache-control"), "no-store");
-  assert.deepEqual(await latest.json(), []);
 });
 
 test("customer feed fail-closed safety guard: only 8/8 ship, non-UNSHIPPABLE, non-rehearsal, release-2026-12 signed offers", async () => {

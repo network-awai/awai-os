@@ -194,7 +194,7 @@ Every customer offer is strictly separate from `indexes.json` / `src/indexes.js`
 so unpromoted pilot builds never leak to customers. Both the Worker test suite
 and `sign-publish.mts` `deploy-feed-worker --customer-change true` verify that
 every promoted target build is `8/8` `ship` in `ship-os-7735hs.json`, not in
-`UNSHIPPABLE` (`1796450140`–`1796450142`, `1796450144`), not in the rehearsal
+`UNSHIPPABLE` (`1796450140`–`1796450142`, `1796450144`, `1796450148`, `1796450149`), not in the rehearsal
 range (`1796450900`–`1796450999`), and carries a valid `release-2026-12`
 Ed25519-signed `awai_manifest`. Deploying a customer feed change requires
 `--customer-change true` and an explicit owner approval reference

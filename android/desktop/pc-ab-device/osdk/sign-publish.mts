@@ -526,9 +526,9 @@ export function bootGateReasons(ctx: Ctx, targetSha256: string): { reasons: stri
  */
 export const UNSHIPPABLE: Record<string, string> = {
   "1796450140": "privapp boot loop (AWAI-4332)",
-  "1796450141": "privapp boot loop (AWAI-4332)",
-  "1796450142": "privapp boot loop (AWAI-4332)",
+  "1796450141": "privapp boot loop (AWAI-4332)", "1796450142": "privapp boot loop (AWAI-4332)",
   "1796450144": "Updater WorkManager direct-boot crash (AWAI-4332, AWAI-4296)",
+  "1796450148": "superseded by 1796450150 (AWAI-4683)", "1796450149": "superseded by 1796450150 (AWAI-4683)",
 };
 export const unshippableReasons = (build: string | undefined) => (build && UNSHIPPABLE[build] ? [`build-unshippable:${build}`] : []);
 /** The arguments publish-index.py gets after its path; the guard binding and the run use the same list. */
