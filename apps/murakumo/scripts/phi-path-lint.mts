@@ -43,6 +43,7 @@ export const FILES: readonly string[] = [
   'apps/murakumo/src-tauri/src/main.rs',
   'apps/murakumo/native/engine.cpp',
   'apps/murakumo/native/image/image.cpp',
+  'apps/murakumo/native/cpu_library.cpp',
 ];
 export const ERROR_CODES: string = K + 'ErrorCodes.kt';
 
@@ -59,6 +60,8 @@ export const NET_ERROR_CODES: string = NK + 'NetCodes.kt';
 
 /** Source files under the scanned directories that are not on the Android inference path, each with why. */
 export const NOT_ON_PATH: Readonly<Record<string, string>> = {
+  [K + 'CpuLibrary.java']:
+    'names the CPU library in the log, once, when the engine is loaded (AWAI-5074). It takes no argument and writes fixed sentences only; test/phi-path.test.mts holds it to that',
   'apps/murakumo/native/image/macos/main.cpp':
     'macOS image helper (JUN-1424); a separate Mac executable, never in the Android APK',
 };

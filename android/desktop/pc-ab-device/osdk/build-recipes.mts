@@ -14,7 +14,8 @@
 import {fileURLToPath} from "node:url";
 const apkInspector="android/agent-home/design/session-apk.mts";
 const modelInputs=["apps/murakumo/scripts/verify-native-pins.py","apps/murakumo/native-pins.json",
-  "apps/murakumo/released-pins/69cde32b417f2867387094dd8c7392f92519b12754de493e1236a724c31018b5.json"];
+  "apps/murakumo/released-pins/69cde32b417f2867387094dd8c7392f92519b12754de493e1236a724c31018b5.json",
+  "apps/murakumo/released-pins/a8e055be9e79d3f5422c3b64a0da11a90b32a6546a633c7a4ff1d5d4a13fcaed.json"];
 const inspectorSources=["android/agent-home/design/session-publishers.mts","android/agent-home/design/session-versions.mts",...modelInputs];
 const abi={re:/^(x86_64|arm64-v8a)$/,required:true};
 
