@@ -283,28 +283,32 @@ export function expectedMsOf(ledger: string, repo: string, job: string): number 
   return last.length ? last.sort((a, b) => a - b)[Math.floor(last.length / 2)]! : UNKNOWN_JOB_MS;
 }
 
+/** Whether the number is there and can be right. */
+const known = (r: Reserve): boolean => r.togetherMiB !== undefined && r.togetherMiB >= r.memoryMiB;
+
 /**
  * What to keep for a job: the most that its last runs took and a quarter more; of memory never more than it may take. Runs
  * from before the receipt had `peak` count until three with it are there, with their three largest steps together, because
  * three may have run at once. They say nothing about the folder, which has no limit of its own: JOB_FOLDER_MIB until one run
- * has measured it. Without a successful run the job keeps everything it may take. `togetherMiB` is there when three runs
- * have measured it, and is never more than the sum of the two others.
+ * has measured it. Without a successful run the job keeps everything it may take. `togetherMiB` is there when three
+ * successful runs have measured it (one that failed early knows only its first steps, but may raise it), and is never more
+ * than the sum of the two others and never less than one of them.
  */
 export function reserveOf(ledger: string, repo: string, job: string, memoryMiB: number): Reserve {
   const measured: Reserve[] = [], older: Reserve[] = [];
-  let ended = 0;
+  let ended = 0, whole = 0;
   for (const r of runsOf(ledger, repo, job)) {
     const steps = (r.steps ?? []).flatMap((s) => (s.use && s.use.memoryPeakMiB > 0 ? [s.use.memoryPeakMiB] : [])).sort((a, b) => b - a);
     if (r.peak && r.peak.memoryMiB > 0 && r.peak.folderMiB > 0) measured.push(r.peak);
     else if (steps.length) older.push({ memoryMiB: steps.slice(0, 3).reduce((n, x) => n + x, 0), folderMiB: 0 });
     else continue;
+    if (r.state === "success" && r.peak && known(r.peak)) whole++;
     if (r.state === "success" && ++ended === LAST_RUNS) break;
   }
   const most = (runs: Reserve[], of: (r: Reserve) => number) => Math.ceil(Math.max(...runs.map(of)) * RESERVE_MARGIN);
   if (ended === 0) return { memoryMiB, folderMiB: JOB_FOLDER_MIB };
   const keep: Reserve = { memoryMiB: Math.min(memoryMiB, Math.max(MIN_RESERVE_MIB, most(measured.length >= 3 ? measured : [...measured, ...older], (r) => r.memoryMiB))), folderMiB: measured.length ? most(measured, (r) => r.folderMiB) : JOB_FOLDER_MIB };
-  const once = measured.filter((r) => r.togetherMiB !== undefined && r.togetherMiB >= r.memoryMiB);
-  return once.length < 3 ? keep : { ...keep, togetherMiB: Math.min(togetherOf(keep), Math.max(MIN_RESERVE_MIB, keep.folderMiB, most(once, togetherOf))) };
+  return whole < 3 ? keep : { ...keep, togetherMiB: Math.min(togetherOf(keep), Math.max(keep.memoryMiB, keep.folderMiB, most(measured.filter(known), togetherOf))) };
 }
 
 /** A later request for another commit of the same pull request: this one is probably outdated. The client asks GitHub. */

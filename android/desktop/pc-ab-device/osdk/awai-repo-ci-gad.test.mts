@@ -286,6 +286,15 @@ test("with the folder counted once a job is kept less, and never more than befor
   assert.deepEqual(of([1, 2, 3].map(() => run(1000, 8000, 8900))), { memoryMiB: 1536, folderMiB: 10_000, togetherMiB: 11_125 });
   assert.equal(of([1, 2, 3].map(() => run(1000, 8000, 1100))).togetherMiB, 10_000);
   assert.equal(of([1, 2, 3].map(() => run(4000, 100, 4050)), 2048).togetherMiB, 2048 + 125);
+  // runs that failed after or in the install know only that step: three of them change nothing, also not beside two good ones
+  const before = Array.from({ length: 9 }, () => run(4767, 2697)), today = { memoryMiB: 5959, folderMiB: 3372 }, red = { state: "failure" };
+  for (const early of [run(4735, 2622, 5045, red), run(300, 320, 620, red)]) {
+    assert.deepEqual(of([...before, early, early, early]), today);
+    assert.deepEqual(of([...before, early, run(4767, 2697, 7153), early, run(4767, 2697, 7153), early]), today);
+    assert.equal(of([...before, early, early, early, ...[1, 2, 3].map(() => run(4767, 2697, 7153))]).togetherMiB, 8942);
+  }
+  // never less than the memory alone: an older run took more than the three with the number
+  assert.equal(of([run(4800, 100), ...[1, 2, 3].map(() => run(1000, 100, 1050))]).togetherMiB, 6000);
   // a number that cannot be right does not count
   assert.equal(of([1, 2, 3].map(() => run(4000, 100, 3999))).togetherMiB, undefined);
 });
