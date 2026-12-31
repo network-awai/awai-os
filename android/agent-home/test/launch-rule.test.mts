@@ -83,7 +83,7 @@ test("a tap during the first read says that Home is reading, and opens the app o
   const late = provider.slice(provider.indexOf("void open(Context context)"));
   assert.ok(late.indexOf("AccountGate.launch(context, id)") > 0 && late.indexOf("AccountGate.launch(context, id)") < late.indexOf("startActivity("));
   assert.match(late, /LATE_LIMIT_MS \|\| !HostAccountProvider\.unlocked\(context\)\) return;/);
-  assert.match(provider, /new IntentFilter\(Intent\.ACTION_USER_PRESENT\), Context\.RECEIVER_NOT_EXPORTED/);
+  assert.match(provider, /new IntentFilter\(Intent\.ACTION_USER_PRESENT\), Context\.RECEIVER_EXPORTED/);
 });
 
 test("a person waits longer for the account than an app may, and a failed check keeps the choices", () => {

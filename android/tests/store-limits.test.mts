@@ -2,7 +2,11 @@
 // pins, refused pins and a dead network are told apart.   node --test android/tests/store-limits.test.mts
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 const root = new URL('../../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
@@ -77,4 +81,13 @@ test('the reasons a download did not happen are told apart', async () => {
     assert.equal(said.size, 3);
     assert.ok(![...said].some(m => /fetch|https?:/i.test(m)));
   }
+});
+
+test('a downloaded app stays on the device only if its bytes, package and signer pass', () => {
+  assert.match(java('HostActivity'), /Integrity\.stage\(temporary,new File\(getFilesDir\(\),Catalog\.onlineFileFor\(id\)\),\(\)->verifyStaged\(c,id\)\);return "ok";/);
+  const out = mkdtempSync(join(tmpdir(), 'staged-')), file = (path: string) => fileURLToPath(new URL(path, root));
+  try {
+    execFileSync('javac', ['--release', '17', '-encoding', 'UTF-8', '-d', out, file('android/shared/src/network/awai/platform/Integrity.java'), file('android/tests/jvm-pins/StagedFileTest.java')]);
+    assert.equal(execFileSync('java', ['-cp', out, 'network.awai.platform.StagedFileTest'], {encoding: 'utf8'}).trim(), 'ok');
+  } finally { rmSync(out, {recursive: true, force: true}); }
 });

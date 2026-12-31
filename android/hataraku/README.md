@@ -67,6 +67,27 @@ SDK in a few seconds. The head of each file says how to start it.
 The APK carries the SDK's debug signature. Without `--network` it knows no desk and cannot lend. It carries no model: it looks for
 a file of `apps/murakumo/catalog.json` in its own folder `files/models` and in `/product/etc/hataraku/models`.
 
+## In an image
+
+No image of ours has this app, and none gets it before the owner agrees. It was tried with a virtual device only. An app that comes with
+the image differs from one that is installed later in two ways:
+
+- Android keeps it "stopped" until somebody opens it, and a stopped app does not hear that the power came on. The machine would then
+  do nothing. [`image/network.awai.hataraku.xml`](image/network.awai.hataraku.xml) belongs into `/product/etc/sysconfig/` and changes that for this app.
+- Its engine is not marked as a program, so the app starts it through the loader of Android.
+
+The app goes to `/product/app/Hataraku/` with its libraries beside it in `lib/<abi>/`, the model to `/product/etc/hataraku/models/`.
+`check/image.mts` makes such an image from an existing Cuttlefish build and looks whether the machine answers after its first power-on
+without anybody pressing anything. It lends nothing until the owner agrees. The image it makes is
+a test image with its verification switched off, and never belongs on a real machine.
+
+Before a real image gets the app, these are open, and the owner has to know them:
+
+- The APK here carries the SDK's debug signature. An image needs a release key of its own and a build without `--debug`.
+- Nobody is told that a model runs. The app of an image may not show a notice until somebody allows it, while the model holds memory and keeps the machine awake from the first power-on.
+- Every app on the machine that may use the network can ask the model.
+- With more than one user on the machine the app may start once for each, and only one gets the port 18900. Only the first user was checked.
+
 ## Checks
 
 ```
@@ -80,4 +101,12 @@ computer with a private address before a change of `connect/`, `core/Face`, `cor
 (`ontology/lib/agent-server-desk.mts`) and Anvil. It needs `anvil`, `forge` and a JDK, and it is not in CI. It replaces Android, the
 key store and the model; `check/app.mts` checks those on a virtual device, with a hard power cut, a full disk, a key store that hangs and a wrong model file.
 
-How fast a model is on a machine is measured without the app: [`measure-model.mts`](../desktop/pc-ab-device/osdk/measure-model.mts) puts the engine and a model into one folder, measures, and takes everything away again. It is for a virtual device; its numbers show that the measuring works and say nothing about a machine that is sold (AWAI-4962).
+How fast a model is on a machine is measured without the app: [`measure-model.mts`](../desktop/pc-ab-device/osdk/measure-model.mts) puts the engine and a model into one folder, measures up to three programs in one visit, and takes everything away again. The measuring ends after 30 minutes at the latest, and the cleaning comes after that. By itself it works on a virtual device only, and those numbers show that the measuring works and say nothing about a machine that is sold. A real machine is measured only through the Action `measure-model` of the device procedures, when a person has named the machine and the time (AWAI-4962).
+
+For the person who stands beside a real machine in such a visit:
+
+- Before it, press "Stop everything" in the AI app. After it, start the app again. The program stops nothing itself, and reminds of this at the end.
+- A loud fan and a hot case are normal. Keep the openings free. If it smells of burning or switches itself off, pull the plug and write that down. The machine cannot clean itself then, and the folder with the model stays on it. Say so, because somebody has to take it away later.
+- From 90 degrees on the result says how long it was that warm. At 95 degrees the processor slows itself down (AMD's limit for the Ryzen 7 7735HS), the visit goes on, and the number gets the note "slowed down by heat". The note comes from the temperature; the clock of the processor is not measured.
+- It ends by itself at 98 degrees in three looks in a row (one in five seconds), or earlier when Android says that the machine is too hot. The phases that were finished keep their numbers, and the one that was cut keeps its temperature.
+- Leave it switched on until the program says that everything is taken away. If the connection is lost, that takes up to 32 minutes.

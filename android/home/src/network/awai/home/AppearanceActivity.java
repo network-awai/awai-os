@@ -43,7 +43,7 @@ public final class AppearanceActivity extends Activity {
         android.graphics.drawable.LayerDrawable both=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{ring,gap});both.setLayerInset(1,dp(3),dp(3),dp(3),dp(3));
         android.graphics.drawable.StateListDrawable states=new android.graphics.drawable.StateListDrawable();states.addState(new int[]{android.R.attr.state_focused},both);return states;
     }
-    private void settings(Intent intent){try{startActivity(intent);}catch(Exception unavailable){Toast.makeText(this,str("home_appearance_settings_unavailable"),Toast.LENGTH_LONG).show();}}
+    private void settings(Intent intent){try{startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(Exception unavailable){Toast.makeText(this,str("home_appearance_settings_unavailable"),Toast.LENGTH_LONG).show();}}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         Object kept=getLastNonConfigurationInstance();

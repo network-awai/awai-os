@@ -690,7 +690,7 @@ public abstract class HostActivity extends Activity {
                     "appearance".equals(kind)?Settings.ACTION_SETTINGS:null;
                 if(action==null)return;
                 try{
-                    Intent i=new Intent(action);
+                    Intent i=new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     if("ethernet".equals(kind)) i.putExtra("extra_ethernet_settings",true);
                     startActivity(i);
                 }catch(ActivityNotFoundException unavailable){message(Strings.get(HostActivity.this, "awai_settings_not_found"));}
@@ -721,7 +721,7 @@ public abstract class HostActivity extends Activity {
         /** Open screensaver / wallpaper picker (Settings-owned). */
         @JavascriptInterface public void openScreensaverSettings(){
             if(!"home".equals(mode()))return;
-            runOnUiThread(()->{ try{ startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS)); }catch(Exception e){ message(Strings.get(HostActivity.this, "awai_screensaver_open_failed")); } });
+            runOnUiThread(()->{ try{ startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }catch(Exception e){ message(Strings.get(HostActivity.this, "awai_screensaver_open_failed")); } });
         }
         /** AWAI-4349 item 1328: open the Agent access consent screen (network.awai.agentaccess), which shows the pairing
          *  code and addresses. Opening it changes nothing; the person turns access on there. False when it is not installed. */
@@ -792,7 +792,7 @@ public abstract class HostActivity extends Activity {
         @JavascriptInterface public void launch(String id){runOnUiThread(()->launchPackage(id));}
         @JavascriptInterface public void openStore(){runOnUiThread(()->launchPackage("network.awai.store"));}
         @JavascriptInterface public void openAppearance(){if(!"home".equals(mode()))return;runOnUiThread(()->{Intent i=new Intent();i.setClassName(getPackageName(),"network.awai.home.AppearanceActivity");startActivity(i);});}
-        @JavascriptInterface public void openSettings(){runOnUiThread(()->startActivity(new Intent(Settings.ACTION_SETTINGS)));}
+        @JavascriptInterface public void openSettings(){runOnUiThread(()->startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));}
         @JavascriptInterface public void launchCategory(String category){runOnUiThread(()->{
             Intent q="phone".equals(category)?new Intent(Intent.ACTION_DIAL):"browser".equals(category)?new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER):"camera".equals(category)?new Intent("android.media.action.STILL_IMAGE_CAMERA"):null;
             try{if(q==null)throw new SecurityException();ResolveInfo r=getPackageManager().resolveActivity(q,PackageManager.MATCH_DEFAULT_ONLY);if(r==null)throw new SecurityException();launchPackage(r.activityInfo.packageName);}catch(Exception unavailable){message(Strings.get(HostActivity.this, "awai_category_app_not_found"));}
@@ -848,8 +848,7 @@ public abstract class HostActivity extends Activity {
                 byte[] bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);
                 if(bytes.length>budget||bytes.length!=a.getLong("bytes")||!Integrity.sha256(bytes).equals(a.getString("sha256")))throw new SecurityException();
                 temporary=File.createTempFile("online-", ".apk",getFilesDir());try(FileOutputStream output=new FileOutputStream(temporary)){output.write(bytes);output.getFD().sync();}
-                if(!temporary.renameTo(new File(getFilesDir(),Catalog.onlineFileFor(id))))throw new IOException();
-                verifyStaged(c,id);return "ok";
+                Integrity.stage(temporary,new File(getFilesDir(),Catalog.onlineFileFor(id)),()->verifyStaged(c,id));return "ok";
             }catch(Exception invalid){if(temporary!=null)temporary.delete();return "refused";}
         }
         // AWAI-3661: standing update approval. The page may read it, narrow it (stop, exclude) or ask
