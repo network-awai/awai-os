@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- /product/etc/sysconfig/network.awai.hataraku.xml in an image that brings the app along. Android keeps an app of the image that has a
+     page of its own "stopped" until somebody opens it, and a stopped app does not hear that the power came on. -->
+<config>
+    <initial-package-state package="network.awai.hataraku" stopped="false" />
+</config>

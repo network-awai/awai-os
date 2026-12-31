@@ -36,6 +36,9 @@ const ask = (port = 18900, extra = ""): Promise<string> => sh(`curl -s -m 60 -w 
 const hardware = adb("shell", "getprop", "ro.hardware").trim();
 if (hardware !== "cutf_cvm") throw new Error(`this check is for a virtual device (Cuttlefish) only, and --adb leads to "${hardware}"`);
 
+class NotChecked extends Error {}
+/** The image brings the model along, and not only the app that was installed later. */
+const modelInImage = /\.gguf/.test(await sh("ls /product/etc/hataraku/models 2>&1"));
 const { origin, loop, keys } = readKeys(a.keys!), notes: Record<string, unknown> = {};
 /** A mailbox, a chain and a desk that have never seen this machine. */
 const office = async (): Promise<{ desk: any; close(): Promise<void> }> => {
@@ -61,7 +64,12 @@ const unlock = async (): Promise<void> => {
   await wait(500);
 };
 /** Locks and opens again, because the owner's key works for 30 seconds after that only. */
-const present = async (): Promise<void> => { await sh("input keyevent KEYCODE_SLEEP"); await until("the lock", shut, 20); await wait(1000); await unlock(); };
+const present = async (): Promise<void> => {
+  const sleep = async (): Promise<unknown> => { await sh("input keyevent KEYCODE_SLEEP"); return until("the lock", shut, 20); };
+  // The system's own bars draw the lock too, and on this virtual GPU they sometimes hang (see `bars`). The record says how often.
+  try { await sleep(); } catch { notes.systemUiRestarts = Number(notes.systemUiRestarts ?? 0) + 1; await sh("pkill -9 -f com.android.systemui; input keyevent KEYCODE_WAKEUP; sleep 8"); await sleep(); }
+  await wait(1000); await unlock();
+};
 const serving = (r: Report): boolean => Boolean(r && !r.lending.against.length && r.lending.line && desk.ledger.state.units[r.lending.unit]?.status === "serving" && desk.machines.get(r.lending.unit)?.offer);
 const lend = async (): Promise<string> => { let r = await report(); if (!serving(r)) { if (["new", "stopped", "paused"].includes(r.lending.run)) { await present(); r = await report(r.lending.run === "paused" ? "resume" : "agree"); assert.equal(r.error, null, r.error); } r = await until("the machine to take jobs", async () => { const x = await report(); return serving(x) && x; }, 90); } return r.lending.unit; };
 const job = (unit: string, tokens = 48, more: object = {}): Promise<any> => buy(desk, unit, [{ role: "user", content: "Write a long story about a fisherman in ten chapters of ten long sentences each. Do not shorten it." }], { maxTokens: tokens, timeoutSec: 240, ...more });
@@ -80,6 +88,8 @@ const picture = async (name: string): Promise<void> => { if (!a.pictures) return
 const bars = async (): Promise<void> => { if ((await look()).some((n) => /^System UI isn.t responding$/.test(n.text))) { notes.systemUiRestarts = Number(notes.systemUiRestarts ?? 0) + 1; await sh("pkill -9 -f com.android.systemui; sleep 8"); await unlock(); } };
 /** The side panel of the launcher sometimes lies over the page, and then only the panel can be read. Going home once takes it away. */
 const show = async (lang = "ja"): Promise<void> => { await unlock(); await bars(); const open = `am start -n ${APP}/.MainActivity >/dev/null; sleep 2`; await sh(`cmd locale set-app-locales ${APP} --user 0 --locales ${lang}; ${open}`); for (let i = 0; i < 4 && !(await dump()).includes(`package="${APP}"`); i++) { notes.launcherInFront = Number(notes.launcherInFront ?? 0) + 1; await sh(`input keyevent KEYCODE_HOME; sleep 1; ${open}`); } };
+/** The launcher can be read, and the page cannot. A step back would then leave the page. */
+const launcherOver = async (): Promise<boolean> => { const d = await dump(), home = /^packageName=(\S+)/m.exec(await sh("cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN | tail -1 | sed 's#/.*##; s#^#packageName=#'"))?.[1]; return Boolean(home) && d.includes(`package="${home}"`) && !d.includes(`package="${APP}"`); };
 /** The system asks for the PIN; this is the owner typing it. */
 const pin = (): Promise<string> => sh(`sleep 2; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 2`);
 /** Nothing agreed and nothing asked, as after the first power-on. For a ledger that knows the machine it would still have its owner, so the ledger is new too. */
@@ -154,7 +164,13 @@ const tests: Record<string, () => Promise<void>> = {
   },
   "a wrong model file and none": async () => {
     await lend(); const f = `${DATA}/models/Qwen3-0.6B-Q8_0.gguf`;
-    await sh(`mv ${f} ${DATA}/kept; echo wrong > ${f}; chown $(stat -c %u ${DATA}) ${f}`);
+    await sh(`mkdir -p ${DATA}/models; chown $(stat -c %u:%g ${DATA}) ${DATA}/models; mv ${f} ${DATA}/kept; echo wrong > ${f}; chown $(stat -c %u ${DATA}) ${f}`);
+    // An image that brings the app along has the good file too, in a folder of its own. The app goes on with that one.
+    if (modelInImage) {
+      try { await sh(`am force-stop ${APP}; am start-foreground-service -n ${APP}/.ServerService`); const r = await until("an answer with the file of the image", async () => { const x = await report(); return x.own.engine?.ready && x; }, 120); assert.equal(r.model.problem, null); assert.match(await ask(), /Tokyo.* 200$/s); assert.equal((await sh(`cat ${f}`)).trim(), "wrong", "the wrong file is still there"); }
+      finally { await sh(`rm -f ${f}; [ ! -e ${DATA}/kept ] || mv ${DATA}/kept ${f}`); }
+      notes.notCheckedWithAModelInTheImage = "no good file at all, and the refusals with 503"; return;
+    }
     await until("the wrong file to be seen", async () => (await report()).model.problem === "wrong-model-file", 60);
     let r = await report(); assert.ok(r.lending.against.includes("wrong-model-file")); assert.match(await ask(), /wrong-model-file.* 503$/s);
     await sh(`rm ${f}`); await until("no file to be seen", async () => (await report()).model.problem === "no-model-file", 60); assert.match(await ask(), /no-model-file.* 503$/s);
@@ -219,8 +235,8 @@ const tests: Record<string, () => Promise<void>> = {
     for (const k of ["ask_first", "ask_lead", "ask_point_idle", "ask_point_stop", "ask_point_income", "t_turn_v", "t_stop_v", "t_whom_v", "t_text_v", "t_read_v", "t_earn_v", "t_wallet_v", "t_sent_test_v", "ask_pin"]) assert.ok([...read].some((t) => t.includes(JA[k]!.replace("%1$d %%", "10 %"))), `${k} is not on the screen`);
     assert.ok([...read].some((t) => t.includes("120 W")), "the power of this processor");
     await sh("input swipe 960 200 960 800 300; sleep 1"); await press(JA.t_when_night!); await press(JA.ask_yes!); await wait(2500); /* Android gives no picture of the lock. It takes one or two steps back to leave it, and one more would leave the app */
-    for (let i = 0; i < 3 && !(await look()).some((n) => n.text === JA.ask_not_done); i++) await sh("input keyevent KEYCODE_BACK; sleep 2");
-    await shows(JA.ask_not_done!, 5); assert.equal((await report()).lending.run, "new", "nothing was agreed"); await show(); await shows(JA.ask_title!);
+    for (let i = 0; i < 6 && !(await dump()).includes(`package="${APP}"`); i++) { if (await launcherOver()) await show(); else await sh("input keyevent KEYCODE_BACK; sleep 2"); }
+    await shows(JA.ask_not_done!); assert.equal((await report()).lending.run, "new", "nothing was agreed"); await show(); await shows(JA.ask_title!);
     if (!(await look()).find((n) => n.text === JA.t_when_night)!.checked) await press(JA.t_when_night!);
     await agreeOnScreen(); const r = await report(); assert.equal(r.lending.night, true); await shows(JA.s_lend!); await picture("03-night-ja");
   },
@@ -243,6 +259,7 @@ const tests: Record<string, () => Promise<void>> = {
     finally { await sh(`date -s @$(( ${Math.floor(Date.now() / 1000)} )) >/dev/null; settings put global auto_time 1`); await fresh(); /* the state has seen the later day */ await sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`); }
   },
   "screen: no model file, and one from a folder": async () => {
+    if (modelInImage) throw new NotChecked("the image has the file, so the page never asks for it");
     const f = "Qwen3-0.6B-Q8_0.gguf"; await sh(`mkdir -p /data/media/0/Download; mv ${DATA}/models/${f} /data/media/0/Download/${f}; chown media_rw:media_rw /data/media/0/Download/${f}; chmod 660 /data/media/0/Download/${f}; restorecon -F /data/media/0/Download/${f}; content call --uri content://media --method scan_volume --arg external_primary >/dev/null`);
     try {
       await show(); await shows(JA.p_no_model!, 60); await picture("08-no-model-ja"); await press(JA.p_model_pick!); await wait(3000); await picture("09-choose");
@@ -291,21 +308,21 @@ const tests: Record<string, () => Promise<void>> = {
   },
 };
 
-let failed = 0; const results: { test: string; ok: boolean; seconds: number }[] = [];
+let failed = 0; const results: { test: string; /** null: not checked. */ ok: boolean | null; notChecked?: string; seconds: number }[] = [];
 try {
   adb("root"); line(true); await sh(`logcat -c; locksettings verify --old ${PIN} || locksettings set-pin ${PIN}; sync; am force-stop ${APP}; rm -f ${DATA}/state.json; am start-foreground-service -n ${APP}/.ServerService`); await until("the app", async () => (await report())?.own, 30);
   await booted(); await unlock(); await modelBack(); await until("its model in place", async () => (await report()).model.problem === null, 60);
   for (const [name, f] of Object.entries(tests)) {
     if (a.only && !name.includes(a.only)) continue;
-    const from = Date.now(); let ok = true; line(true);
-    try { await f(); } catch (e) { ok = false; failed++; await picture(`failed-${results.length + 1}`); console.log((e as Error).stack?.slice(0, 1800), JSON.stringify(desk.log.slice(-6))); }
+    const from = Date.now(); let ok = true, not: string | null = null; line(true);
+    try { await f(); } catch (e) { if (e instanceof NotChecked) not = e.message; else { ok = false; failed++; await picture(`failed-${results.length + 1}`); if (name.startsWith("screen")) console.log(JSON.stringify((await look()).map((n) => n.text.slice(0, 40)))); console.log((e as Error).stack?.slice(0, 1800), JSON.stringify(desk.log.slice(-6))); } }
     const crash = (await sh("logcat -d -s AndroidRuntime | grep -A3 FATAL | head -8; logcat -c")).trim();
     if (crash.includes(APP)) { if (ok) failed++; ok = false; console.log("the app crashed:", crash); }
     if (!ok) { await booted(); await unlock(); }
-    results.push({ test: name, ok, seconds: Math.round((Date.now() - from) / 1000) }); console.log(ok ? "ok  " : "FAIL", name, `${results.at(-1)!.seconds}s`);
+    results.push({ test: name, ok: ok && not ? null : ok, ...(not ? { notChecked: not } : {}), seconds: Math.round((Date.now() - from) / 1000) }); console.log(!ok ? "FAIL" : not ? `NOT CHECKED (${not})` : "ok  ", name, `${results.at(-1)!.seconds}s`);
   }
   assert.deepEqual(await desk.differences(), [], "the chain and the books");
 } finally { await room.close(); }
 console.log(JSON.stringify(notes, null, 2));
 if (a.out) writeFileSync(a.out, `${JSON.stringify({ schema: "awai.hataraku.device-check.v1", at: new Date().toISOString(), device: "Cuttlefish, API 37", virtualOnly: true, results, notes }, null, 2)}\n`);
-console.log(`${results.length} checks, ${failed} failed`); process.exit(failed ? 1 : 0);
+console.log(`${results.length} checks, ${failed} failed, ${results.filter((r) => r.ok === null).length} not checked`); process.exit(failed ? 1 : 0);
