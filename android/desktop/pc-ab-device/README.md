@@ -956,6 +956,20 @@ layout with its product-signed vbmeta: AVB green, init parses the grow service, 
 fatal reboot, no denials (same record).
 Not yet run: any 7735HS.
 
+## Using a finished image in a virtual PC (AWAI-4953)
+
+`build-ops pc-vm-run`, started on `gad`, makes a VM from any target-files archive and works in it: pictures of the screen, pointer, keyboard, ADB, restarts, updates
+([`pc_vm.py`](pc_vm.py); the steps are those of [`vm-arm64/vm.py`](../vm-arm64/vm.py)). It has Secure Boot with a key made for that VM only, a TPM, 6 GB of memory and no way out to the network.
+
+1. `command=disk dir=…/vmNAME base=FACTORY.raw targetFiles=ZIP targetFilesSha256=SHA loader=UNSIGNED.efi loaderSha256=SHA hostTools=HOST`: 75 seconds, 2 GB.
+   The loader has to hold the AVB key of the archive. `gbl-build` makes one, with `testAvbKey` for a test image.
+2. `command=start dir=…`. The first start takes about 3 minutes on a busy host, a restart 40 seconds.
+3. `command=do dir=… steps=[["tap",960,540],["text","abc"],["key","ret"],["shot","name"]]`. ADB needs Agent access, turned on in the VM's own setup or Settings; it ends with a restart.
+4. `command=stop` shuts down over ADB, `command=cut` ends the VM at once.
+
+It says nothing about a real PC's TPM, firmware, graphics, disk, radio or sound. After the VM's screen went off by itself, its pointer did not click any more until the next screen came by
+keyboard; so set a long screen timeout first. A real mouse takes another way in.
+
 ## Known gaps
 
 - `init.virtio.rc` still creates `by-name` links to `vda1`, `vda7` and so on. On NVMe they point nowhere

@@ -14,12 +14,15 @@ Both print JSON and end with status 1 when something does not fit.
 """
 import base64
 import hashlib
+import io
 import json
 from pathlib import Path
 import re
 import sys
+import zipfile
 
 POLICY_ROLES = {"platform": "platform", "sdk_sandbox": "sdk_sandbox", "bluetooth": "bluetooth", "media": "media", "network_stack": "networkstack", "nfc": "nfc"}
+PLACEHOLDER = "assets/awai-placeholder"
 CTS_SHIM = "com.android.apex.cts.shim.apex"
 AOSP_TEST_KEY = "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc"
 
@@ -50,8 +53,40 @@ def avb_public_key(public_der):
     return b"".join(v.to_bytes(size, "big") for v, size in ((bits, 4), (2**32 - pow(n, -1, 2**32), 4), (n, bits // 8), (pow(2, 2 * bits, n), bits // 8)))
 
 
+def is_placeholder(apk):
+    """mainline-standard-apps/README.md, "Placeholder": an app without code that stands in a trial image for one that is still to come."""
+    if not zipfile.is_zipfile(io.BytesIO(apk)):
+        return False
+    with zipfile.ZipFile(io.BytesIO(apk)) as archive:
+        return PLACEHOLDER in archive.namelist()
+
+
+def product_keys(table):
+    """{SHA-256: (target, role)} of every key that belongs to one product alone. A key that two products name is refused: then
+    no later check could tell an image of the one from an image of the other."""
+    found = {}
+    for target, entry in table["targets"].items():
+        for name, role in entry["roles"].items():
+            if not role["public"]:
+                continue
+            der = base64.b64decode(role["public"])
+            digests = {sha(der), *([sha(avb_public_key(der))] if role["kind"] == "public-key" else [])}
+            for digest in digests:
+                if found.get(digest, (target,))[0] != target:
+                    raise SystemExit(f"roles.json gives {target} and {found[digest][0]} the same key ({name}).")
+                found[digest] = (target, name)
+    return found
+
+
+def of_other_products(table, target, digests):
+    """The keys of other products among these digests, as text."""
+    keys = product_keys(table)
+    return sorted({f"the {keys[d][1]} key of {keys[d][0]}" for d in digests if d in keys and keys[d][0] != target})
+
+
 class Roles:
     def __init__(self, table, target):
+        product_keys(table)
         self.table, self.target = table, table["targets"][target]
         self.roles = {**table["os"], **self.target["roles"]}
         self.certificate = {n: r["sha256"] for n, r in self.roles.items() if r["kind"] == "certificate"}
@@ -131,6 +166,9 @@ def check(reading, table, target):
     want("vbmeta", "avb", roles.key.get("avb"), vbmeta.get("key"), lambda d: roles.by_key.get(d, f"unknown {str(d)[:8]}"))
     if vbmeta.get("flags") != 0:
         problems.append("vbmeta disables verification")
+    held = [d for section in ("apk", "nested", "apex") for e in reading[section].values() for d in (e["cert"], e.get("payload"), *e.get("certs", {}).values())]
+    held += [d for digests in (*reading["otacerts"].values(), *(s.values() for s in reading["policy"].values())) for d in digests] + [vbmeta.get("key")]
+    problems += [f"The image holds {found}" for found in of_other_products(table, target, held)]
     return {"target": target, "ok": not problems, "signedBy": dict(sorted(counts.items())), "avb": vbmeta, "problems": problems}
 
 

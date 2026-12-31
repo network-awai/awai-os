@@ -29,12 +29,14 @@ export const buildLimits = (reuseAnalysis: boolean) => reuseAnalysis
 
 /** Uses the names of PRELUDE_PY (a, w, allow_any). Tests give their own `guard` and `procRoot`. */
 export const BUILD_GUARD_PY = String.raw`
-import signal
+import fcntl, signal
 PROC = a.get("procRoot", "/proc") if allow_any else "/proc"
+BUILD_LOCK = (a.get("procRoot") or a.get("workdir", ".")) + "/image-build.lock" if allow_any else "/run/awai-image-build.lock"
 GUARD = {"startAvailGiB": 0, "startSwapGiB": 0, "stopAvailGiB": 0, "stopSwapGiB": 0, "everySec": 0.2, "graceSec": 5, **a.get("guard", {})} if allow_any else a["guard"]
 SOONG_GO, SOONG_ENV = "build/soong/ui/build/soong.go", "\tinvocationEnv := make(map[string]string)\n"
 SOONG_LIMIT = '\tif limit := os.Getenv("GOMEMLIMIT"); limit != "" {\n\t\tinvocationEnv["GOMEMLIMIT"] = limit\n\t}\n'
 LIMITED = {"analysisLimit": None, "waitedSeconds": 0}
+LOCKS = []
 def limit_analysis(merged, root):
     """Let soong_build see GOMEMLIMIT (AWAI-4902).
     Soong starts it with an empty environment. Without the limit its heap grows to 40 to 45 GiB for the PC product, over the
@@ -86,11 +88,26 @@ def not_now():
     if other:
         return "another image build runs on this host: process " + ", ".join(sorted(other)[:5])
     return "not enough free memory to start: " + "; ".join(short_of("start")) if short_of("start") else None
+def take_lock():
+    """One build holds the lock until its step ends. Two steps that start in the same second see no process of each other yet."""
+    lock = open(BUILD_LOCK, "a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        return "another image build has just started on this host"
+    # The memory may have changed, and a build by hand takes no lock.
+    why = not_now()
+    if why:
+        lock.close()
+    else:
+        LOCKS.append(lock)
+    return why
 def check_host():
     """Start only when no other image build runs and the host has the memory. Wait for that moment for at most waitMinutes."""
     begin, most = time.time(), (0, 0)
     while True:
-        why, most = not_now(), max(most, host_free())
+        why, most = not_now() or take_lock(), max(most, host_free())
         waited = time.time() - begin
         if why is None:
             LIMITED["waitedSeconds"] = int(waited)

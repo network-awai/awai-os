@@ -32,6 +32,12 @@ The APK is unsigned, or has the public AOSP test key as its only signer; no othe
 The Secure Boot key does not answer gad either: a loader is signed on the Mac, with its SHA-256 stated, and only when it contains
 the AVB key of the same target.
 
+**Two products.** A session has the OTA, AVB and Secure Boot keys of one target. The table is refused when two targets name the same key, an archive
+when the session belongs to another target, a loader when it holds the AVB key of another target, and an image that holds such a key fails the check after signing.
+To sign both products in one sitting, start one session for each; [the runbook](RUNBOOK.md#three-sessions-never-two-products-in-one) has the order.
+
+**The placeholder.** An archive with [the placeholder for Itonami](../../desktop/mainline-standard-apps/README.md#placeholder) is signed in a rehearsal only.
+
 Why it runs this way, with the options and scores: [`product-signing-decision.mts`](../../desktop/pc-ab-device/osdk/product-signing-decision.mts).
 
 ## The steps
@@ -67,5 +73,6 @@ Any other module that the table does not know stops the run at the end. Add it t
 ## Rehearsal
 
 `rehearsal.py DIR` makes a directory with throw-away keys, a program that stands in for `op`, and its own `roles.json`.
-`create_target_keys.py` and `signing_agent.py` then take `--rehearsal DIR`; the Actions on gad take `rehearsalRoles`. A real
+With `--signers READING.json --target T` the apps keep the signers they have in that image; both can be given once for each product. The keys of `--create T` (default `vm-arm64`) are left for
+`create_target_keys.py`, those of the other product are made here. `create_target_keys.py` and `signing_agent.py` then take `--rehearsal DIR`; the Actions on gad take `rehearsalRoles`. A real
 session refuses a rehearsal certificate, and a rehearsal session refuses a real one. Delete the directory at the end.

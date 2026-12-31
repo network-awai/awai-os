@@ -97,6 +97,8 @@ class Signing:
         for name, role in self.roles.roles.items():
             if role["scope"] in ("os", "avb") and answer["roles"].get(name) != hashlib.sha256(base64.b64decode(role["public"])).hexdigest():
                 raise SystemExit(f"The signing session does not hold the key of {name}.")
+        if other := signer_check.of_other_products(self.table, self.c["target"], answer["roles"].values()):
+            raise SystemExit(f"The signing session for {self.c['target']} holds {', '.join(other)}.")
 
     def arguments(self, archive):
         """The options of sign_target_files_apks that map every module to its role."""
@@ -137,7 +139,10 @@ class Signing:
             name = member.rsplit("/", 1)[-1]
             if not name.endswith(".apk") or name in self.roles.target["modules"] or not any(r["certificate"] == "PRESIGNED" for r in certificates.get(name, [])):
                 continue
-            expected, found = self.roles.target["presigned"].get(name), reader.package(archive.read(member))["cert"]
+            data = archive.read(member)
+            if signer_check.is_placeholder(data) and not self.table["source"].startswith("REHEARSAL"):
+                wrong.append(f"{name} is a placeholder")
+            expected, found = self.roles.target["presigned"].get(name), reader.package(data)["cert"]
             if found != expected:
                 wrong.append(f"{name} has {self.roles.name(found)}, the table names {expected[:8] if expected else 'no signer'}")
         if wrong:

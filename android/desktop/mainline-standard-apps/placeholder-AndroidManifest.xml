@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An app without code that takes a standard app's place in a trial image (README, "Placeholder"). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="network.awai.placeholder" android:versionCode="1" android:versionName="placeholder">
+  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="37" />
+  <application android:hasCode="false" android:label="Placeholder">
+    <activity android:name="android.app.Activity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
