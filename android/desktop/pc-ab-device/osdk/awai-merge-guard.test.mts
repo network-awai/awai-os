@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
-import { EXCEPTION_MS, except, hook, judge, look, refusal, type Exception, type World } from "./awai-merge-guard.mts";
+import { EXCEPTION_MS, except, hook, judge, look, refusal, settingsLine, type Exception, type World } from "./awai-merge-guard.mts";
 import { merges } from "./awai-merge-guard-words.mts";
 
 type Case = { name: string; pages?: string[][][]; statusesOf?: string; ci?: object | null; ciOfHead?: object; fails?: string; merge: boolean; names?: string[]; says?: string };
@@ -130,4 +134,94 @@ test("a command with so many merges that the agent program would stop waiting is
   assert.equal(judge(w, `gh pr merge 7 -R ${REPO}`, "/w"), null);
   assert.match(judge(w, `for n in 1 2 3 4 5 6 7 8; do gh pr merge $n -R ${REPO}; done`, "/w")!, /takes too long. Merge them one at a time/);
   assert.ok(now - NOW < 32_000 + 120_000);
+});
+
+const GREEN = [["web", "success"], ["web-tests", "success"], ["oac-drift", "success"], ["core-rust", "success"]];
+
+test("an exception does not cover a check that became red after it was written", () => {
+  const c = { pages: [[["web", "success"]]] }, { w } = world(c, { machine: () => false });
+  assert.equal(except(w, REPO, 7, "gad has no power since 01:00").ok, true);
+  assert.equal(refusal(w, REPO, 7), null);
+  c.pages = [[["core-rust", "failure"], ["web", "success"]]];
+  assert.match(refusal(w, REPO, 7)!, /core-rust \(red\)/);
+});
+
+test("a merge in a command that also pushes is refused, unless it insists on the commit whose checks were seen", () => {
+  const green = world({ pages: [GREEN] }).w, merge = `gh pr merge 7 -R ${REPO}`;
+  assert.equal(judge(green, merge, "/w"), null);
+  for (const c of [`git push && ${merge}`, `git -C /x push -u origin HEAD; ${merge}`, `gh pr update-branch 7 -R ${REPO} && ${merge}`, `timeout 60 git push && ${merge}`, `caffeinate -i git push && ${merge}`,
+    `bash -c "git push" && ${merge}`, `out=$(git push 2>&1); ${merge}`, `git push && ${merge} --match-head-commit $(git rev-parse HEAD)`, `git push && ${merge} --match-head-commit ${"b".repeat(40)}`,
+    `${merge} --match-head-commit ${SHA}; git push; ${merge}`]) assert.match(judge(green, c, "/w") ?? `not refused: ${c}`, /Push first, wait for the checks, then merge\.$/, c);
+  for (const c of [`git push && ${merge} --match-head-commit ${SHA}`, `git commit -m "git push" && ${merge}`, `echo git push; ${merge}`, `git stash push; ${merge}`]) assert.equal(judge(green, c, "/w"), null, c);
+  assert.match(judge(world().w, `git push && ${merge} --match-head-commit ${SHA}`, "/w")!, /no green result/);
+});
+
+test("xargs gives the number itself, so the merge is refused and no other pull request is looked at", () => {
+  for (const c of [`echo 7 | xargs gh pr merge -R ${REPO}`, `cat n | xargs -n 1 gh pr merge -s -R ${REPO}`]) {
+    const { w, log } = world({ pages: [GREEN] });
+    assert.match(judge(w, c, "/w")!, /does not say which pull request/, c);
+    assert.deepEqual(log.asked, []);
+  }
+});
+
+test("the hook never ends with the number that means refuse, and a fault of the guard stops no command", () => {
+  const here = fileURLToPath(new URL(".", import.meta.url)), alone = mkdtempSync(join(tmpdir(), "guard-"));
+  const run = (dir: string, input: string, file = "awai-merge-guard-hook.mts", args: string[] = []) => spawnSync(process.execPath, ["--no-warnings", join(dir, file), ...args], { input, encoding: "utf8" });
+  const of = (command: string) => JSON.stringify({ cwd: "/", tool_input: { command } });
+  try {
+    copyFileSync(join(here, "awai-merge-guard-hook.mts"), join(alone, "awai-merge-guard-hook.mts")); // the guard is missing here
+    for (const input of ["", "{", of("ls"), of("git merge x")]) {
+      const r = run(alone, input);
+      assert.deepEqual([r.status, r.stdout, r.stderr], [0, "", ""], input);
+    }
+    const broken = run(alone, of("gh pr merge 7"));
+    assert.deepEqual([broken.status, broken.stdout], [0, ""]);
+    assert.match(broken.stderr, /could not run/);
+    // no request is needed to refuse this one
+    const refused = run(here, of(`true\ngh pr merge $(cat n) -R ${REPO}`), undefined, ["hok"]);
+    assert.equal(refused.status, 0);
+    assert.equal(JSON.parse(refused.stdout).hookSpecificOutput.permissionDecision, "deny");
+    assert.equal(run(here, "", "awai-merge-guard.mts", ["hok"]).status, 64);
+  } finally {
+    rmSync(alone, { recursive: true, force: true });
+  }
+});
+
+test("the line of the settings lets every command go on when something of ours is broken", () => {
+  const here = fileURLToPath(new URL(".", import.meta.url)).replace(/\/$/, ""), dir = mkdtempSync(join(tmpdir(), "guard line-"));
+  const run = (line: string, command: string) => spawnSync("sh", ["-c", line], { input: JSON.stringify({ cwd: "/", tool_input: { command } }), encoding: "utf8" });
+  const others = ["ls", "git merge x", "gh pr view 7", "git commit -m 'gh and merge \\\\ %s'"], merge = `gh pr merge $(cat n) -R ${REPO}`;
+  const folder = (name: string, text?: string): string => {
+    mkdirSync(join(dir, name));
+    copyFileSync(join(here, "awai-merge-guard-hook.mts"), join(dir, name, "awai-merge-guard-hook.mts"));
+    if (text !== undefined) writeFileSync(join(dir, name, "awai-merge-guard.mts"), text);
+    return join(dir, name);
+  };
+  const removed = folder("removed"), typing = settingsLine(here, process.execPath);
+  rmSync(removed, { recursive: true });
+  const faults: Record<string, string> = {
+    "a wrong path": settingsLine("/nowhere", process.execPath),
+    "no node": settingsLine(here, "/nowhere/node"),
+    "an old folder that was removed": settingsLine(removed, process.execPath),
+    "a typing error in the name of the file": typing.replace("guard-hook", "gaurd-hook"),
+    "a typing error in an option": typing.replace("--no-warnings", "--no-warnigns"),
+    "a missing file of the guard": settingsLine(folder("missing"), process.execPath),
+    "a file of the guard that node cannot read": settingsLine(folder("unreadable", "export const = ;"), process.execPath),
+    "a guard that ends with 2 by itself": settingsLine(folder("two", "process.exit(2);"), process.execPath),
+    "a guard that throws": settingsLine(folder("throws", 'export const answer = () => { throw new Error("x"); };'), process.execPath),
+  };
+  try {
+    for (const [fault, line] of Object.entries(faults)) {
+      for (const command of [...others, merge]) {
+        const r = run(line, command);
+        assert.deepEqual([r.status, r.stdout], [0, ""], `${fault}: ${command}`);
+      }
+    }
+    for (const command of others) assert.deepEqual([run(typing, command).status, run(typing, command).stdout], [0, ""], command);
+    const refused = run(typing, merge); // and without a fault it refuses
+    assert.equal(refused.status, 0);
+    assert.equal(JSON.parse(refused.stdout).hookSpecificOutput.permissionDecision, "deny");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

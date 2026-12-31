@@ -4,9 +4,10 @@
  *
  *   node awai-merge-guard.mts check --pr <org/repo#N>                     # by hand: exit 0 when it may be merged, else 1
  *   node awai-merge-guard.mts except --pr <org/repo#N> --reason "<why>"    # one merge while the check machine does not answer
- *   node awai-merge-guard.mts hook                                         # before a shell command of an agent, its JSON on stdin
+ *   node awai-merge-guard-hook.mts                                         # before a shell command of an agent, its JSON on stdin
+ *   node awai-merge-guard.mts line                                         # the line for the settings of an agent program
  *
- * `hook` looks only at `gh pr merge` and the merge calls of `gh api`, and only for the repositories in GUARDED. Every other
+ * The hook looks only at `gh pr merge` and the merge calls of `gh api`, and only for the repositories in GUARDED. Every other
  * command goes on without a request to GitHub. A merge is refused with one line that names the checks without a green result and
  * how they are started. When GitHub does not answer, only this merge is refused. It never merges, approves or sets a result.
  *
@@ -19,7 +20,7 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { merges, type Ask } from "./awai-merge-guard-words.mts";
+import { merges, type Ask, type Found } from "./awai-merge-guard-words.mts";
 import { queueOf } from "./awai-pr-check-agent.mts";
 import { namesOf, stateAt, type Status } from "./awai-unchecked-merges.mts";
 
@@ -80,12 +81,16 @@ export function excepted(w: World, repo: string, pr: number, sha: string): boole
   });
 }
 
-/** Why a merge is refused, in one line, or null when it may go on. */
-export function refusal(w: World, repo: string, pr: number): string | null {
+/** Why a merge is refused, in one line, or null when it may go on. `push`: the same command changes a branch; `head`: the commit it insists on. */
+export function refusal(w: World, repo: string, pr: number, push = false, head = ""): string | null {
   const seen = look(w, repo, pr), name = `${repo}#${pr}`;
   if (seen === "free") return null;
   if ("why" in seen) return `Not merged: ${name}. ${seen.why}.`;
-  if (!seen.lacks.length || excepted(w, repo, pr, seen.sha)) return null;
+  // the checks seen now are those of the commit before the push
+  if (push && head !== seen.sha) return `Not merged: ${name}. The same command pushes, and the new commit has no checks yet. Push first, wait for the checks, then merge.`;
+  if (!seen.lacks.length) return null;
+  // also when it became red after the exception was written
+  if (!seen.lacks.some((l) => l.endsWith("(red)")) && excepted(w, repo, pr, seen.sha)) return null;
   const node = "node --no-warnings", start = `${node} ${w.program("awai-repo-ci.mts")} run --pr ${name} --execute --publish --wait-min 60`;
   return `Not merged: ${name} at ${seen.sha.slice(0, 10)} has no green result for ${seen.lacks.join(", ")}. `
     + (seen.runs ? "They run already: wait for them, then merge." : `Start them: ${start} . Merge when all are green.`)
@@ -116,15 +121,16 @@ export function targetOf(w: World, a: Ask): { repo: string; pr: number } | strin
 /** The first reason to refuse a command, or null. It ends before the agent program stops waiting (120 s), which would let the command go on. */
 export function judge(w: World, command: string, cwd: string): string | null {
   if (!/merge/i.test(command) || !/\bgh\b/.test(command)) return null;
-  const done = new Set<string>(), began = w.now();
-  for (const a of merges(command, cwd)) {
+  const done = new Set<string>(), began = w.now(), found: Found = { push: false };
+  for (const a of merges(command, cwd, found)) {
     if (w.now() - began > ALL_MS) return "Not merged: looking at so many merges in one command takes too long. Merge them one at a time.";
     const t = targetOf(w, a);
     if (t === null) continue;
     if (typeof t === "string") return t;
-    if (done.has(`${t.repo}#${t.pr}`)) continue;
-    done.add(`${t.repo}#${t.pr}`);
-    const why = refusal(w, t.repo, t.pr);
+    const key = `${t.repo}#${t.pr}${found.push ? ` ${a.head ?? ""}` : ""}`;
+    if (done.has(key)) continue;
+    done.add(key);
+    const why = refusal(w, t.repo, t.pr, found.push, a.head);
     if (why) return why;
   }
   return null;
@@ -181,18 +187,35 @@ function thisMac(): World {
   };
 }
 
+const withPath = (): void => void (process.env.PATH = `/opt/homebrew/bin:/usr/bin:/bin:${process.env.PATH ?? ""}`);
+
+/** For awai-merge-guard-hook.mts. */
+export function answer(input: string): string {
+  withPath();
+  return hook(thisMac(), input);
+}
+
+/**
+ * The line for the settings of an agent program. It starts node only for a command with the words of a merge, and ends with 0
+ * whatever happens: without node, with a wrong path or after the folder was removed, every command goes on.
+ */
+export const settingsLine = (folder: string, node = "/opt/homebrew/bin/node"): string =>
+  `i=$(cat); case "$i" in *gh*erge*|*erge*gh*) printf %s "$i" | "${node}" --no-warnings "${folder}/awai-merge-guard-hook.mts";; esac; exit 0`;
+
+/** Never 2: an agent program would read that as "refuse". */
+const USAGE = 64;
+
 function main(): number {
-  process.env.PATH = `/opt/homebrew/bin:/usr/bin:/bin:${process.env.PATH ?? ""}`;
+  withPath();
   const [cmd, ...args] = process.argv.slice(2), flag = (n: string): string | undefined => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
-  if (cmd === "hook") {
-    const out = hook(thisMac(), readFileSync(0, "utf8"));
-    if (out) console.log(out);
+  if (cmd === "line") {
+    console.log(settingsLine(realpathSync(fileURLToPath(new URL(".", import.meta.url)))));
     return 0;
   }
   const m = /^([\w.-]+\/[\w.-]+)#([1-9]\d*)$/.exec(flag("--pr") ?? "");
   if (!m || (cmd !== "check" && cmd !== "except")) {
-    console.error('usage: awai-merge-guard.mts check --pr org/repo#N | except --pr org/repo#N --reason "why" | hook');
-    return 2;
+    console.error('usage: awai-merge-guard.mts check --pr org/repo#N | except --pr org/repo#N --reason "why" | line');
+    return USAGE;
   }
   const repo = m[1]!.toLowerCase(), pr = Number(m[2]);
   if (cmd === "except") {

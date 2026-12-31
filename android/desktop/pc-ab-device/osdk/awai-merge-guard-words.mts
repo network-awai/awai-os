@@ -6,7 +6,9 @@
 import { basename, resolve } from "node:path";
 
 /** A merge the command asks for. `repo` or `pr` is null when the command does not say it in a way that can be read. */
-export interface Ask { repo: string | null; pr: number | null; /** a branch, or a node id of GitHub */ name?: string; id?: string; cwd: string }
+export interface Ask { repo: string | null; pr: number | null; /** a branch, or a node id of GitHub */ name?: string; id?: string; /** --match-head-commit */ head?: string; cwd: string }
+/** What else the command does: `push` when it also changes a branch on GitHub. */
+export interface Found { push: boolean }
 
 type Word = { text: string; /** what stood in `$(…)` or backticks */ inner: string[] };
 const BREAK = Symbol("break");
@@ -125,19 +127,21 @@ function options(args: string[], withValue: Set<string>): { flags: Array<[string
   return { flags, rest };
 }
 
-function ofGh(args: string[], cwd: string, repoEnv: string | null | undefined): Ask[] {
+function ofGh(args: string[], cwd: string, repoEnv: string | null | undefined, found: Found): Ask[] {
   const all = options(args, new Set(["-R", "--repo"]));
   const here = (repo: string | undefined): string | null | undefined => (repo === undefined ? repoEnv : repo.includes("\0") ? null : repoOf(repo));
+  if (all.rest[0] === "pr" && all.rest[1] === "update-branch") found.push = true;
   if (all.rest[0] === "pr" && all.rest[1] === "merge") {
     const { flags, rest } = options(args, WITH_VALUE);
     if (flags.some(([f]) => f === "--disable-auto" || f === "--help" || f === "-h")) return [];
     const said = here(flags.find(([f]) => f === "-R" || f === "--repo")?.[1]);
+    const pin = flags.find(([f]) => f === "--match-head-commit")?.[1], head = pin ? { head: pin } : {};
     const target = rest[2], url = /github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/.exec(target ?? "");
-    if (url) return [{ repo: url[1]!.toLowerCase(), pr: Number(url[2]), cwd }];
+    if (url) return [{ repo: url[1]!.toLowerCase(), pr: Number(url[2]), ...head, cwd }];
     // "" says: the repository of the folder
     const repo = said === undefined ? "" : said;
-    if (target === undefined) return [{ repo, pr: null, name: "", cwd }];
-    return [/^#?\d+$/.test(target) ? { repo, pr: Number(target.replace("#", "")), cwd } : { repo, pr: null, ...(target.includes("\0") ? {} : { name: target }), cwd }];
+    if (target === undefined) return [{ repo, pr: null, name: "", ...head, cwd }];
+    return [/^#?\d+$/.test(target) ? { repo, pr: Number(target.replace("#", "")), ...head, cwd } : { repo, pr: null, ...(target.includes("\0") ? {} : { name: target }), ...head, cwd }];
   }
   if (all.rest[0] !== "api") return [];
   const { flags, rest } = options(args, API_VALUE), path = (rest[1] ?? "").replace(/^https:\/\/api\.github\.com/, "").replace(/^\//, "");
@@ -154,15 +158,18 @@ function ofGh(args: string[], cwd: string, repoEnv: string | null | undefined): 
   return [{ repo, pr: /^\d+$/.test(m[2]!) ? Number(m[2]) : null, cwd }];
 }
 
-/** Every merge in a command. `cwd` is the folder it starts in. */
-export function merges(command: string, cwd: string, vars: Vars = new Map(), depth = 0): Ask[] {
+/** Where `gh pr merge` stands behind words like xargs, sudo or caffeinate; -1 when it does not. */
+const behind = (words: string[]): number => (/^(echo|printf)$/.test(words[0]!) ? -1 : words.findIndex((x, n) => basename(x) === "gh" && words[n + 1] === "pr" && words[n + 2] === "merge"));
+
+/** Every merge in a command. `cwd` is the folder it starts in; `found` tells what else it does. */
+export function merges(command: string, cwd: string, found: Found = { push: false }, vars: Vars = new Map(), depth = 0): Ask[] {
   if (depth > 4) return [];
   const asks: Ask[] = [];
   let line: Word[] = [], dir = cwd;
   const run = (): void => {
     const words = line;
     line = [];
-    for (const w of words) for (const inner of w.inner) asks.push(...merges(inner, dir, vars, depth + 1));
+    for (const w of words) for (const inner of w.inner) asks.push(...merges(inner, dir, found, vars, depth + 1));
     let i = 0;
     const own: Vars = new Map(vars);
     if (words[0]?.text === "for" && words[2]?.text === "in") return void vars.set(words[1]!.text, words.slice(3).flatMap((w) => values(w.text, vars)).flatMap((v) => v.split(/\s+/).filter(Boolean)));
@@ -176,7 +183,7 @@ export function merges(command: string, cwd: string, vars: Vars = new Map(), dep
       } else break;
     }
     if (i >= words.length) { for (const [k, v] of own) vars.set(k, v); return; } // only assignments: they stay
-    const name = basename(words[i]!.text), rest = words.slice(i + 1).map((w) => w.text);
+    let name = basename(words[i]!.text), rest = words.slice(i + 1).map((w) => w.text), piped = false;
     if (name === "cd" || name === "pushd") {
       const to = values(rest.find((r) => !r.startsWith("-")) ?? "", vars)[0]!.replace(/^~(?=\/|$)/, process.env.HOME ?? "~");
       if (to && !to.includes("\0")) dir = resolve(dir, to);
@@ -184,12 +191,21 @@ export function merges(command: string, cwd: string, vars: Vars = new Map(), dep
     }
     if (SHELLS.has(name)) {
       const c = rest.findIndex((r) => /^-[a-z]*c$/.test(r));
-      if (c >= 0) for (const v of values(rest[c + 1] ?? "", vars)) asks.push(...merges(v, dir, new Map(own), depth + 1));
+      if (c >= 0) for (const v of values(rest[c + 1] ?? "", vars)) asks.push(...merges(v, dir, found, new Map(own), depth + 1));
       return;
     }
     // `eval "gh pr merge 7"` is one word
-    if (rest.length === 0 && /\s/.test(words[i]!.text) && words[i - 1]?.text === "eval") return void asks.push(...merges(words[i]!.text, dir, own, depth + 1));
-    if (name !== "gh") return;
+    if (rest.length === 0 && /\s/.test(words[i]!.text) && words[i - 1]?.text === "eval") return void asks.push(...merges(words[i]!.text, dir, found, own, depth + 1));
+    if (name === "git" && options(rest, new Set(["-C", "-c", "--git-dir", "--work-tree"])).rest[0] === "push") found.push = true;
+    if (name !== "gh") {
+      const all = [name, ...rest];
+      if (!/^(echo|printf)$/.test(name) && all.some((x, n) => basename(x) === "git" && all[n + 1] === "push")) found.push = true;
+      const at = behind(all);
+      if (at < 0) return;
+      piped = all.slice(0, at).some((x) => basename(x) === "xargs");
+      name = "gh";
+      rest = all.slice(at + 1);
+    }
     // one command for each value of its variables
     let sets: string[][] = [[]];
     for (const r of rest) {
@@ -197,7 +213,11 @@ export function merges(command: string, cwd: string, vars: Vars = new Map(), dep
       sets = sets.flatMap((s) => some.map((v) => [...s, v])).slice(0, MAX_ASKS);
     }
     const env = own.get("GH_REPO")?.[0];
-    for (const s of sets) asks.push(...ofGh(s, dir, env === undefined ? undefined : repoOf(env)));
+    for (const s of sets) {
+      const of = ofGh(s, dir, env === undefined ? undefined : repoOf(env), found);
+      // xargs adds the number itself, so nobody knows it here
+      asks.push(...(piped ? of.map(({ name: n, ...a }) => (n ? { ...a, name: n } : a)) : of));
+    }
   };
   for (const t of tokens(withoutTexts(command))) t === BREAK ? run() : line.push(t);
   run();

@@ -495,7 +495,13 @@
    "eval \"gh pr merge 7\"",
    "gh pr merge feat/x -R cloud-itonami/itonami",
    "(cd /x && gh pr merge 2>&1 > log)",
-   "bash <<EOF\ngh pr merge 7\nEOF"
+   "bash <<EOF\ngh pr merge 7\nEOF",
+   "caffeinate gh pr merge 7",
+   "nice -n 10 gh pr merge 7",
+   "timeout -k 5 60 gh pr merge 7",
+   "sudo -u x gh pr merge 7 -R cloud-itonami/itonami",
+   "repeat 2 gh pr merge 7",
+   "arch -arm64 /opt/homebrew/bin/gh pr merge 7"
   ],
   "left alone, without a call of GitHub": [
    "ls",
@@ -511,7 +517,10 @@
    "cat > note.md <<EOF\ngh pr merge 7\nEOF",
    "# gh pr merge 7",
    "gh pr create --title \"x\" --body \"then gh pr merge\"",
-   "gh pr merge --help"
+   "gh pr merge --help",
+   "printf '%s ' gh pr merge 7",
+   "caffeinate gh pr merge 7 -R network-awai/awai-os",
+   "git push && gh pr merge 7 -R network-awai/awai-os"
   ]
  }
 }
