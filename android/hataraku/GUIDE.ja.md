@@ -26,9 +26,9 @@ Hataraku は、Awai OS のミニ PC で AI を動かすアプリです。電源�
 1. 「ほかのコンピューターからも使う」を押し、説明を読みます。
 2. 「使えるようにする」を押します。Android が「ローカル ネットワーク」の許可をたずねたら、許可します。
 3. 画面ロックで本人だと確かめると、アドレス（`https://192.168.….…:18900/v1` のような形）と鍵が出ます。
-4. 使う側のコンピューターで、つなぐためのプログラムを動かします。Node.js 24 を入れます。[`connect.mts`](https://github.com/network-awai/awai-os/blob/main/android/hataraku/connect/connect.mts) は、この場所からだけ受け取ってください。書き換えられたものを使うと、鍵と質問を取られます。画面に出たアドレスを付けて動かします。
+4. 使う側のコンピューターで、つなぐためのプログラムを動かします。Node.js 24 を入れます。[`connect.mts`](https://github.com/network-awai/awai-os/blob/main/android/hataraku/connect/connect.mts) は、この場所からだけ受け取ってください。開いたページの右上にあるダウンロードのボタン（Download raw file）で保存します。ページそのものを保存すると、別のファイルになります。書き換えられたものを使うと、鍵と質問を取られます。画面に出たアドレスを付けて動かします。
 
-   ```
+   ```text
    node connect.mts https://192.168.….…:18900/v1
    ```
 
@@ -36,7 +36,7 @@ Hataraku は、Awai OS のミニ PC で AI を動かすアプリです。電源�
 
 受け取った `connect.mts` が正しいかは、次の値で確かめられます（Mac は `shasum -a 256 connect.mts`、Windows は `certutil -hashfile connect.mts SHA256`）。
 
-```
+```text
 3b083299eb49eb41ae7dc2834d5a388a71439d8b11b7a2fdf224ab315fe52a3e
 ```
 

@@ -73,6 +73,9 @@ a file of `apps/murakumo/catalog.json` in its own folder `files/models` and in `
 node android/desktop/pc-ab-device/osdk/gates.mts ci hataraku    # the ontology's records, HPKE, the door, the encrypted way with somebody in between, the decisions
 ```
 
+The container of the official check has no network, so `test/connect.test.mts` is skipped there and says so. Run the same command on a
+computer with a private address before a change of `connect/`, `core/Face`, `core/Tls` or `core/Lan` is merged.
+
 `test/loop.mts` (its head says how to start it) plays the whole loop and everything that can go wrong in it with the real mailbox, the desk
 (`ontology/lib/agent-server-desk.mts`) and Anvil. It needs `anvil`, `forge` and a JDK, and it is not in CI. It replaces Android, the
 key store and the model; `check/app.mts` checks those on a virtual device, with a hard power cut, a full disk, a key store that hangs and a wrong model file.
