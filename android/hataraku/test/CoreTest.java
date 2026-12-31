@@ -184,7 +184,7 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         Chat.Engine engine = () -> new Chat.Line() {
             private final byte[] half = Crypto.utf8("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nhalf");
             private int part;
-            public java.io.InputStream in() { return new java.io.InputStream() {
+            public java.io.InputStream in() { return got.toString(java.nio.charset.StandardCharsets.UTF_8).startsWith("POST /slots/") ? new java.io.ByteArrayInputStream(Crypto.utf8("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}")) : new java.io.InputStream() {
                 public int read() { throw new UnsupportedOperationException(); }
                 public int read(byte[] b, int from, int n) { if (part++ == 0) { began.release(); System.arraycopy(half, 0, b, from, half.length); return half.length; } if (part > 2) return -1; go.acquireUninterruptibly(); b[from] = '!'; return 1; }
             }; }
@@ -243,6 +243,7 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
             began.acquire(); while (go.getQueueLength() < 2) Thread.sleep(10); // both wait for their second half, and get it in this order
             go.release(2);
             is("the own question is answered while others wait", true, ((String) mine.get()[1]).endsWith("half!"));
+            is("it reuses nothing, because the engine still knows the other computer's", List.of(true), engineGot.stream().filter(x -> x.contains("\"max_tokens\":8192")).skip(1).map(x -> x.contains("\"cache_prompt\":false")).toList());
 
             // Another key ends the old one, also for whoever is inside right now.
             began.acquire();

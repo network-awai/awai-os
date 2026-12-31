@@ -76,6 +76,8 @@ public final class Face implements AutoCloseable {
     /** One question is seldom alone. For this long after it no job of others is taken. */
     static final long QUIET_MS = 30_000;
     private volatile long askedAt = Long.MIN_VALUE / 2;
+    /** The engine that may still know a question of another computer. Until it has forgotten it, own questions reuse nothing: one of them may already wait inside the engine, before the call to forget. */
+    private volatile Chat.Engine knowsOthers;
 
     public Face(Inside inside, int port) throws IOException {
         this.inside = inside;
@@ -200,7 +202,7 @@ public final class Face implements AutoCloseable {
                         // The engine makes a grammar of these. Nobody has checked how long a bad one keeps it, and own programs wait for the same engine.
                         if (g != null && (asked.containsKey("tools") || asked.containsKey("response_format"))) { Http.answer(out, 400, error("tools-and-formats-are-for-own-programs")); return; }
                         // The engine says how much of a question it still knew from the last one. Another computer could find out with that what was asked here.
-                        q = Chat.request(asked, g == null ? MAX_TOKENS : OTHERS_TOKENS, g == null);
+                        q = Chat.request(asked, g == null ? MAX_TOKENS : OTHERS_TOKENS, g == null && (knowsOthers == null || knowsOthers != inside.engine()));
                     } catch (IllegalArgumentException e) { Http.answer(out, 400, error("request-not-valid")); return; }
                     if (g != null) try { turn.acquire(); } catch (InterruptedException e) { return; }
                     try {
@@ -210,11 +212,12 @@ public final class Face implements AutoCloseable {
                         if (e == null) { Http.answer(out, 503, error("engine-not-ready")); return; }
                         Future<?> late = g == null ? null : clock.schedule(who::end, OTHERS_MS, TimeUnit.MILLISECONDS);
                         count(1);
+                        if (g != null) knowsOthers = e;
                         try { Chat.relay(g == null ? e : () -> who.holds(e.open()), q, out); }
                         finally {
                             if (late != null) late.cancel(false);
                             // And own programs do not find out what the other computer asked.
-                            if (g != null) Chat.forget(e);
+                            if (g != null && Chat.forget(e)) knowsOthers = null;
                             askedAt = System.nanoTime() / 1_000_000; count(-1);
                         }
                     } finally { if (g != null) turn.release(); }
