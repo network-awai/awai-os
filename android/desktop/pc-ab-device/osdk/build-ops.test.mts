@@ -1707,10 +1707,8 @@ print("Signer #1 certificate SHA-256 digest: " + "c8" * 32)
   assert.deepEqual(checks.internetRequested, { itonami: true, murakumo: false });
   assert.equal(checks.verdicts.resignedNoConfirmation, false);
   const calls = readFileSync(log, "utf8").split("\n").filter((l) => l.startsWith("15007 "));
-  const at = (re: RegExp) => calls.findIndex((l) => re.test(l));
-  assert.ok(at(/cmd locale set-device-locale ja-JP/) >= 0 && at(/cmd locale set-device-locale ja-JP/) < at(/ install /), "Japanese before the apps start");
-  const installs = calls.filter((l) => / install /.test(l)).map((l) => path.basename(l.split(" ").pop() as string));
-  assert.deepEqual(installs, ["AwaiStandardMurakumo.apk", "AwaiStandardItonami.apk", "AwaiHome.apk", "AwaiHome.apk", "itonami-aosp-testkey.apk"]);
+  const installs = calls.filter((l) => / install |set-device-locale/.test(l)).map((l) => path.basename(l.split(" ").pop() as string));
+  assert.deepEqual(installs, ["ja-JP", "AwaiStandardMurakumo.apk", "AwaiStandardItonami.apk", "AwaiHome.apk", "AwaiHome.apk", "itonami-aosp-testkey.apk"]);
   assert.equal((checks.headroom as unknown as Record<string, number>).minShmGiB, 6);
   assert.equal(checks.rootUid as unknown, "2000");
   assert.equal(checks.modelStaged as unknown, null, "no model given, nothing staged");
