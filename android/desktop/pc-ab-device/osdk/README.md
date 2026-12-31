@@ -265,7 +265,7 @@ the host never runs them, and `plan` reports their digests.
 | `apply-source-patches` | applies or dry-run checks (`checkOnly=yes\|no`) any of the named source patch profiles (`gralloc-keep-stdio`, `graphics-mapper-labels`, `itonami-launcher`, `setupwizard-welcome`, `swcodec-seccomp`, `taskbar-default`, `wifi-sta-overlay`, `bootanimation`, `agent-access`, `pc-avb-build`, `pc-avb-disk`, `pc-graphics`, `shipping-debug-lockdown`, `pc-ab-device`, `target-files`, `pc-ab-device-vm-arm64`, `vm-arm64`) on `srcRoot` using SHA-256-verified Python appliers with no shell. Replaces the 14 host patch applier `.sh` scripts under `android/desktop` (AWAI-4378) |
 | `relocate-userdata` | relocates `p13 userdata` (`26877952..60432383`, 16 GiB) after `p14 awai_boot_state` (`60432384..60434431`) to aligned LBA `60434432..end` on `target` via `relocate_userdata.py`, zeroing the new 16 MiB head and old 1 MiB head, pre-formatting Android-compatible ext4 (`encrypt,quota,metadata_csum,64bit`, 4 KiB blocks, 256 B inodes; opt-out via `noFormat=yes`), and verifying Disk GUID, `p1..p12`, ext4 superblock, and `p14` SHA-256 invariance (AWAI-4332, `4332-relocate`) |
 
-None of these runs a shell (owner instruction 2026-12-09, AWAI-4373). All unitless build, VM, staging, patching and readback kinds (`gbl-build`, `vm-sign`, `vm-boot-test`, `vm-uefi-keys-test`, `vm-live-iso-check`, `vm-misc-recovery-test`, `vm-installer-test`, and the 12 AWAI-4377/AWAI-4378 builders in `fleet-builders.mts`) run as transient systemd units on the factory host (`HOSTED_PROGRAM`), so a long build or VM run survives the ssh session; the operation's workdir is `/home/gad/github/workspaces/claude/awai-fleet-ops/<operationId>` and EFI files live in `…/awai-fleet-ops/efi/<sha256>.efi`. A test checks that every host program is valid Python and starts no shell.
+None of these runs a shell (owner instruction 2026-12-09, AWAI-4373). All unitless build, VM, staging, patching and readback kinds (`gbl-build`, `vm-sign`, `vm-boot-test`, `vm-uefi-keys-test`, `vm-live-iso-check`, `vm-misc-recovery-test`, `vm-installer-test`, and the 12 AWAI-4377/AWAI-4378 builders in `fleet-builders.mts`) run as transient systemd units on the factory host (`HOSTED_PROGRAM`), so a long build or VM run survives the ssh session; the operation's workdir is `/home/gad/.local/state/awai-fleet-ops/<operationId>` (runs before 2027-01-01 and the EFI files, `efi/<sha256>.efi`, stay in `/home/gad/github/workspaces/claude/awai-fleet-ops`). A test checks that every host program is valid Python and starts no shell.
 
 The GBL pipeline of AWAI-4329, as operations:
 
@@ -681,6 +681,18 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   one repository at a time. A message goes out only when a default branch ends red, with the merges since the last green commit, or gets no
   result; `daily` writes the numbers of a day. `look` only shows, `pass` works, `status` lists what was found, `off` and `on` stop and
   start it. It blocks no merge. A commit pushed straight to the default branch is not found.
+- **No merge without checks (AWAI-5054).** `awai-merge-guard.mts` refuses `gh pr merge` and the merge calls of `gh api` for
+  cloud-itonami/itonami while an official check of the commit is missing, running or red, in one line that names the checks and the
+  command that starts them. `check --pr <org/repo#N>` answers by hand; `awai-merge-guard-hook.mts` answers an agent program before a
+  shell command and asks GitHub only for such a merge. A merge in a command that also pushes is refused, unless `--match-head-commit`
+  names the commit whose checks were seen. When GitHub does not answer, only this merge is refused. While the check machine does not
+  answer, `except --pr <org/repo#N> --reason "<why>"` lets one commit through for two hours and writes the reason down, never past a
+  red check. It is a net against forgetting, not a lock. It does not see: a merge on the website or through another program; `gh`
+  called by a script file, python, node, `ssh` or `cat <<E | bash`; `gh` from a variable, `$(which gh)` or with arguments from an
+  array; `curl`; graphql with `query=@file`, `--input` or an id nobody can read; an ssh address after `-R`, `${R:-…}` or a `readonly`
+  variable; `gh api repos/…/merges` and a change of the default branch itself. When the guard itself cannot run, the command goes on.
+  It works only where a person has added it to the settings of the agent program. `line` prints that line. It names a folder with the
+  commit in its name, not `current`, waits 120 seconds, and ends with `exit 0`; a new version needs a new line.
 - **Boot promises in a VM.** `host-ops.mts plan|run boot-promises-vm` starts a factory image on gad with Secure Boot and a TPM,
   and shows that a changed loader, a wrong key, changed bytes and an older image are refused, and that userdata is encrypted.
   Two VMs at most, no product key. First results: `docs/evidence/awai-3612-20261225/`. A pass there is not a pass on a PC.

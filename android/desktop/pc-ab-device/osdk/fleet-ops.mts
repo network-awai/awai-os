@@ -417,9 +417,9 @@ if problems:
 print(json.dumps({"ok": True, "events": out, "installSteps": steps}))
 `, "stdin");
 
-/** Where the GBL pipeline keeps its runs and its EFI files (named by SHA-256) on the factory host. */
-export const OPS_ROOT = "/home/gad/github/workspaces/claude/awai-fleet-ops";
-export const EFI_STORE = `${OPS_ROOT}/efi`;
+/** The runs on the factory host, in a folder that gad makes itself (AWAI-5046), and the EFI files (named by SHA-256) in the older one. */
+export const OPS_ROOT = "/home/gad/.local/state/awai-fleet-ops";
+export const EFI_STORE = "/home/gad/github/workspaces/claude/awai-fleet-ops/efi";
 /** The VM-only Secure Boot db certificate (OVMF only; never enrolled on a unit). */
 export const VM_DB_CERT = "/home/gad/github/workspaces/claude/awai-4327-gbl/vmfix/vmdb.pem";
 
@@ -432,9 +432,9 @@ export const HOSTED_PROGRAM = String.raw`
 import json, os, pwd, re, subprocess, sys
 a = json.load(sys.stdin)
 w = a["workdir"]
-assert re.fullmatch(r"/home/gad/github/workspaces/claude/awai-fleet-ops/op-[0-9-]+-[0-9a-f]{8}", w)
+assert re.fullmatch(r"/home/gad/\.local/state/awai-fleet-ops/op-[0-9-]+-[0-9a-f]{8}", w)
 assert re.fullmatch(r"awai-fleet-op-[0-9a-f]{12}", a["unit"]) and a["user"] in ("root", "gad", "gad-cvd")
-store = "/home/gad/github/workspaces/claude/awai-fleet-ops/efi"
+store = "${EFI_STORE}"
 os.makedirs(w, exist_ok=True); os.makedirs(store, exist_ok=True)
 step, given, result = os.path.join(w, "step.py"), os.path.join(w, "input.json"), os.path.join(w, "result.json")
 open(step, "w").write(a["program"])
