@@ -53,6 +53,8 @@ if fail:
     sys.stderr.buffer.write(b"[ERROR] the item was not saved: " + data); raise SystemExit(1)
 if args[:2] == ["item", "list"]:
     print(json.dumps([{"id": i["id"], "title": i["title"], "vault": {"id": i["vault"], "name": i["vault"]}} for i in index["items"] if i["vault"] == option("--vault")]))
+elif args[:2] == ["item", "get"]:
+    print(json.dumps({"files": [{"name": f.name.split(".", 1)[1]} for f in root.glob(args[2] + ".*")], "fields": [{"label": "password", "value": (root / args[2]).read_bytes().hex()}]}))
 elif args[:2] == ["document", "create"]:
     print(json.dumps({"uuid": item["id"]}))
 elif args[:2] == ["document", "get"]:

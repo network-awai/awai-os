@@ -126,8 +126,18 @@ class Vault:
         """A field or an attachment of a listed item. Titles hold characters a secret reference cannot carry, so it takes the IDs."""
         got = run([self.op, "read", "--no-newline", f"op://{item[1]}/{item[0]}/{name}"], timeout=1800)
         if got.returncode or not got.stdout:
-            raise Refused(f"1Password did not return the {'password' if name == 'password' else 'attachment'} of an item.")
+            raise Refused(f"its item has no '{name}'. {self.holds(item)}")
         return got.stdout
+
+    def holds(self, item):
+        """What an item is made of, for a message: names only. The answer of op also has the values; they stay in this function."""
+        got = run([self.op, "item", "get", item[0], "--vault", item[1], "--format", "json"], timeout=1800)
+        try:
+            whole = json.loads(got.stdout)
+            files, fields = ([str(e.get(k)) for e in whole.get(part) or []] for part, k in (("files", "name"), ("fields", "label")))
+        except (ValueError, AttributeError):
+            return "1Password did not say what it has."
+        return f"It has the attachments {files} and the fields {fields}."
 
     def key(self, vault, title, password_item=None, file=None):
         """The private key (PEM) of a document, or of a PKCS#12 keystore with its (listed) password item.

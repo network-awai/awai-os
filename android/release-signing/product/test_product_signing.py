@@ -289,7 +289,7 @@ else:
             index = self.index(directory)
             ids = {i["title"]: i["id"] for i in index["items"] if i["vault"] == "Private"}
             shutil.copy(directory / "vault" / ids["Awai OS VM arm64 OTA v1 REHEARSAL"], directory / "vault" / ids["Awai OS VM arm64 Production AVB v1 REHEARSAL"])
-        self.assertIn("'avb' does not match its pinned public key", self.refused(swap))
+        self.assertIn("avb: the key in 1Password does not match its pinned public key", self.refused(swap))
 
     def test_a_missing_item_stops_before_a_key_is_read(self):
         def drop(directory):
@@ -368,6 +368,20 @@ else:
             role = roles[name]
             pinned = role["public"] if role["kind"] == "public-key" else vault.public_of_certificate(role["public"])
             self.assertEqual(vault.public_of(box.key("Private", *item), name), pinned, name)
+
+    def test_a_missing_attachment_names_the_role_and_what_the_item_has_but_no_value(self):
+        import signing_agent
+        import vault
+        item = ("0123456789abcdef", "Private")
+        box = self.base / "attachment/vault"
+        box.mkdir(parents=True)
+        shutil.copy(self.base / "fresh/op", box.parent / "op")
+        (box / "index.json").write_text(json.dumps({"calls": {}, "items": []}))
+        (box / item[0]).write_bytes(b"the-password")
+        (box / f"{item[0]}.other.p12").write_bytes(b"the-keystore")
+        with self.assertRaises(vault.Refused) as refused:
+            vault.Vault(box.parent).key("Private", "note", item, signing_agent.PUBLISHER_FILE)
+        self.assertEqual(str(refused.exception), "its item has no 'android-publisher.p12'. It has the attachments ['other.p12'] and the fields ['password'].")
 
 
 class SignArchive(unittest.TestCase):

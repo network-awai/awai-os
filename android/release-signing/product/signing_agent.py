@@ -145,9 +145,13 @@ class Agent:
                 expected = public_of_certificate(role["public"])
             else:
                 expected = role["public"]
-            key = vault.key("Private", *items[name])
-            if public_of(key, name) != expected:
-                raise Refused(f"The key in 1Password for '{name}' does not match its pinned public key.")
+            try:
+                title, password, file = items[name]
+                key = vault.key("Private", title, password, file and (self.args.attachment or file))
+                if public_of(key, name) != expected:
+                    raise Refused("the key in 1Password does not match its pinned public key.")
+            except Refused as error:
+                raise Refused(f"{name}: {error}") from None
             return name, key
 
         with concurrent.futures.ThreadPoolExecutor(4) as readers:
@@ -374,6 +378,7 @@ def main(argv):
     serve.add_argument("--log", required=True, type=Path)
     serve.add_argument("--minutes", type=int, default=115)
     serve.add_argument("--limit", type=int, default=4000)
+    serve.add_argument("--attachment", help=f"the name of the attached keystore of the publishers' items, if it is not {PUBLISHER_FILE}")
     serve.add_argument("--local-relay", type=Path, help=argparse.SUPPRESS)
     for sub in (efi, apk):
         for name in ("tool", "source", "sha256", "output"):
