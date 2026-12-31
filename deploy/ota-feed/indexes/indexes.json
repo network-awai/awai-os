@@ -320,44 +320,6 @@
       "version": "24.0"
     }
   ],
-  "Generic_x86_64/1796450147": [
-    {
-      "awai_manifest": "ewogICJzY2hlbWEiOiAiYXdhaS5vcy5yZWxlYXNlLW1hbmlmZXN0LnYxIiwKICAia2luZCI6ICJwYy1hYi1vdGEiLAogICJ0YXJnZXQiOiAicGMteDg2XzY0IiwKICAia2V5SWQiOiAicmVsZWFzZS0yMDI2LTEyIiwKICAic291cmNlUmV2aXNpb24iOiAiOGJkOTQ2YWI5ZDE2OWE4Nzc1YTExMWJhNmNiYzNiNjFiMDNmMWNiNiIsCiAgImZpbGVzIjogewogICAgImQxZmY4NGVkOTk4NGQ1OGE0OTBmODQ0MjY3ZGNlMmE2OWZiZmM2YjQ1NDEzMWFiM2VhNTRmOGFhZjIwNGMxMjAuemlwIjogewogICAgICAiYnl0ZXMiOiA2NjA5OTgxMywKICAgICAgInNoYTI1NiI6ICJkMWZmODRlZDk5ODRkNThhNDkwZjg0NDI2N2RjZTJhNjlmYmZjNmI0NTQxMzFhYjNlYTU0ZjhhYWYyMDRjMTIwIgogICAgfQogIH0sCiAgInBvbGljeSI6IHsKICAgICJkZWZlckhvdXJzIjogMTY4CiAgfQp9Cg==",
-      "awai_manifest_signature": "CisOQpENtmF0IXm/LEVmlNrIap8V+tx4YixDxyngENJNkNiWt5ZtnHk/m0FnB6f7d4ZHUIeAU5yo3017LfLGAg==",
-      "datetime": 1796450149,
-      "files": [
-        {
-          "filename": "d1ff84ed9984d58a490f844267dce2a69fbfc6b454131ab3ea54f8aaf204c120.zip",
-          "os_patch_level": "2026-11-01",
-          "os_sdk_level": 37,
-          "ota_property_files": "payload_metadata.bin:5762:125641,payload.bin:5762:66089779,payload_properties.txt:66095599:154,apex_info.pb:2895:2140,care_map.pb:5082:633,metadata:69:841,metadata.pb:978:1869                    ",
-          "sha256": "d1ff84ed9984d58a490f844267dce2a69fbfc6b454131ab3ea54f8aaf204c120",
-          "size": 66099813,
-          "url": "https://github.com/network-awai/awai-os/releases/download/awai-meiji-7735hs-1796450149-os-ota/d1ff84ed9984d58a490f844267dce2a69fbfc6b454131ab3ea54f8aaf204c120.zip"
-        }
-      ],
-      "type": "UNOFFICIAL",
-      "version": "24.0"
-    }
-  ],
-  "Generic_x86_64/1796450148": [
-    {
-      "awai_manifest": "ewogICJzY2hlbWEiOiAiYXdhaS5vcy5yZWxlYXNlLW1hbmlmZXN0LnYxIiwKICAia2luZCI6ICJwYy1hYi1vdGEiLAogICJ0YXJnZXQiOiAicGMteDg2XzY0IiwKICAia2V5SWQiOiAicmVsZWFzZS0yMDI2LTEyIiwKICAic291cmNlUmV2aXNpb24iOiAiOGJkOTQ2YWI5ZDE2OWE4Nzc1YTExMWJhNmNiYzNiNjFiMDNmMWNiNiIsCiAgImZpbGVzIjogewogICAgImMyZThmYTc1NzRlMzA5ZGFkYjAyZTUxY2RmMzhmOWJkMWU5OTc1NDdlYTFlOWI1ZTY0MjVjZjgwOTk0MGQ5YjYuemlwIjogewogICAgICAiYnl0ZXMiOiAxNzQ3Njg0MSwKICAgICAgInNoYTI1NiI6ICJjMmU4ZmE3NTc0ZTMwOWRhZGIwMmU1MWNkZjM4ZjliZDFlOTk3NTQ3ZWExZTliNWU2NDI1Y2Y4MDk5NDBkOWI2IgogICAgfQogIH0sCiAgInBvbGljeSI6IHsKICAgICJkZWZlckhvdXJzIjogMTY4CiAgfQp9Cg==",
-      "awai_manifest_signature": "1VJOOILwKvShUrTLAyMG78HZt89tKFNFEAfKv+gWmYgco9XO8NJ5uUnSzuGyBrI/o4Rra+LFvQZmrQOYU0E5DQ==",
-      "datetime": 1796450149,
-      "files": [
-        {
-          "filename": "c2e8fa7574e309dadb02e51cdf38f9bd1e997547ea1e9b5e6425cf809940d9b6.zip",
-          "os_patch_level": "2026-11-01",
-          "os_sdk_level": 37,
-          "ota_property_files": "payload_metadata.bin:5762:129226,payload.bin:5762:17466807,payload_properties.txt:17472627:154,apex_info.pb:2895:2140,care_map.pb:5082:633,metadata:69:841,metadata.pb:978:1869                    ",
-          "sha256": "c2e8fa7574e309dadb02e51cdf38f9bd1e997547ea1e9b5e6425cf809940d9b6",
-          "size": 17476841,
-          "url": "https://github.com/network-awai/awai-os/releases/download/awai-meiji-7735hs-1796450149-os-ota/c2e8fa7574e309dadb02e51cdf38f9bd1e997547ea1e9b5e6425cf809940d9b6.zip"
-        }
-      ],
-      "type": "UNOFFICIAL",
-      "version": "24.0"
-    }
-  ]
+  "Generic_x86_64/1796450147": [],
+  "Generic_x86_64/1796450148": []
 }

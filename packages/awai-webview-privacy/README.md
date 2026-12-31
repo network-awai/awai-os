@@ -40,16 +40,15 @@ request in Itonami, its own rule has to list the host too.
 
 ## Who uses it
 
-- The online Store: `StoreOnlineApplication` calls it before a `HostActivity` is
-  created. `androidx.webkit` is one more pinned file in
-  `android/store/http-libs`, which only the online Store build includes.
-- Not the Home app or an offline Store. They share `HostActivity`, but
-  `android/build.py` adds no libraries to them. For those, `build.py` has to add
-  the pinned `webkit-1.14.0-classes.jar` to that build too, and the app has to
-  make the same call.
+- Every app built on `HostActivity` (Home, Store, Yotei, Torihiki): it makes the call before it creates its WebView.
+  `android/build.py` compiles this source and the pinned `webkit-1.14.0-classes.jar` into each of them (AWAI-4999).
+- The account windows of Home, which have a WebView of their own.
+- The Tauri apps here that use the network: Murakumo Net, Horei, Data contribution.
+- In their own repositories: Hozon, Dougaka, Torihiki.
 
 ## Test
 
 `node --test packages/awai-webview-privacy/test/form-service-off.test.mts`
 (needs a JDK). It checks the rule against stand-ins for `androidx.webkit` and
-compiles the source against the real library.
+compiles the source against the real library. It also fails when an app in this
+repository creates a WebView without this call before it.

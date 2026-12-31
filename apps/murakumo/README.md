@@ -231,9 +231,9 @@ Each catalog model can be downloaded from Hugging Face. The canonical client-run
 
 ## All devices (stage 5, AWAI-3377)
 
-> Since the INTERNET split, the pinned-device reads run in Murakumo Net; this app shows only this device. `test/live-devices-5.mjs` must be moved to Murakumo Net before it is run again.
+> Since the INTERNET split, the pinned-device reads run in Murakumo Net; this app shows only this device. `test/live-devices-5.mjs` must be moved to Murakumo Net before it is run again, with a device list of its own.
 
-The All devices section lists this device and every owner-pinned device in `devices.json` (id, kind, HTTPS origin, raw Ed25519 public key). The build validates the file and ships it as a module. Each pinned device adds one usage read to the client descriptor, and its origin to the CSP.
+The All devices section lists this device and every owner-pinned device in `devices.json` (id, kind, HTTPS origin, raw Ed25519 public key). The build validates the file and ships it as a module. The file is empty: the app is the same for everyone, so a device is added by the person who owns it, and the field for that is still to come. Each pinned device adds one usage read to the client descriptor, and its origin to the CSP.
 
 - **Reading:** "Read reports" asks for the canonical consent once per device. Deny sends nothing. The phone then reads `GET /v1/murakumo/usage` over the device's tailnet HTTPS route (Tailscale Serve to the node's loopback reporter). The response is capped at 16 KiB.
 - **Trust:** a report is shown only when its signature verifies against the pinned key and it names the pinned device and kind (`client/usage-report.js`). Otherwise the card says why and shows nothing from it. WebCrypto Ed25519 is used where the WebView has it. Chrome 124, in the Android 15 image, does not, so `client/ed25519.js` checks RFC 8032 in BigInt instead. It is tested against the RFC vectors and against node.
@@ -241,7 +241,7 @@ The All devices section lists this device and every owner-pinned device in `devi
 - **Mac nodes:** the reporter and its operator steps are in [`node/README.md`](node/README.md).
 - No read starts inference anywhere, and nothing but the request leaves the phone.
 
-`test/live-devices-5.mjs` runs the APK on an emulator this run owns and reads benjamin over the tailnet. Evidence: [`docs/evidence/murakumo-devices-5-20261118.json`](../../docs/evidence/murakumo-devices-5-20261118.json), 11/11, with [the phone screen](../../docs/evidence/murakumo-devices-5-20261118-phone.png).
+`test/live-devices-5.mjs` runs the APK on an emulator this run owns and reads one node over the tailnet (`--device`, `--origin`). Evidence: [`docs/evidence/murakumo-devices-5-20261118.json`](../../docs/evidence/murakumo-devices-5-20261118.json), 11/11, with [the phone screen](../../docs/evidence/murakumo-devices-5-20261118-phone.png).
 
 - Deny sends no request to the reporter.
 - Allow shows the signed report: model, RAM, CPU, GPU and disk.
