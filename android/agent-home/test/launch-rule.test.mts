@@ -58,7 +58,7 @@ test("a person without an account is led to the account step of the setup", () =
 
 test("each closed app is explained in one sentence, in Japanese and English", () => {
   const names = [...read(home + "ClosedApp.java").matchAll(/"(home_closed_\w+)"/g)].map((m) => m[1]);
-  assert.equal(new Set(names).size, 13);
+  assert.equal(new Set(names).size, 14);
   for (const values of ["values", "values-ja"]) {
     const xml = read(`../../home/res/${values}/strings.xml`);
     for (const name of names) assert.match(xml, new RegExp(`<string name="${name}">[^<]+</string>`), `${values} ${name}`);
