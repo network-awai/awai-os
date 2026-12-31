@@ -765,7 +765,6 @@ public final class SagiBougyoGaibuShokai {
         REVIEWED_ENDPOINT_BY_ID = Collections.unmodifiableMap(byId);
     }
 
-    private static final Pattern GFTD_HOST_PATTERN = Pattern.compile("(?i)(?:^|\\.)gftd(?:\\.|$)");
     private static final Pattern CREDENTIAL_CARD_PATTERN = Pattern.compile("^(kagi://|card:)[a-zA-Z0-9._:/-]{3,128}$");
     private static final Pattern HEX_8 = Pattern.compile("^[0-9a-f]{8}$");
     private static final Pattern HEX_64 = Pattern.compile("^[0-9a-f]{64}$");
@@ -971,9 +970,9 @@ public final class SagiBougyoGaibuShokai {
                     "Fail-closed SSRF guard: empty hostname.", null, null);
         }
 
-        if (GFTD_HOST_PATTERN.matcher(host).find()) {
-            return new SsrfValidationResult(false, "SSRF_FORBIDDEN_GFTD_DOMAIN",
-                    "Fail-closed SSRF guard: host '" + host + "' matches prohibited *.gftd.* exclusion.", null, null);
+        if (ExcludedHosts.contains(host, 0)) {
+            return new SsrfValidationResult(false, "SSRF_EXCLUDED_DOMAIN",
+                    "Fail-closed SSRF guard: host '" + host + "' is excluded.", null, null);
         }
 
         if ("localhost".equals(host)

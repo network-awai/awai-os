@@ -32,6 +32,7 @@ const PURE_JAVA_V1_SOURCES = [
   "KikenSaitoDeltaPuller.java",
   "KikenSaitoHttpsFetcher.java",
   "KikenSaitoRpzPolicy.java",
+  "ExcludedHosts.java",
 ].map((name) => path.join(PLATFORM_DIR, name));
 
 const PURE_JAVA_V2_GUARD_SOURCES = [
