@@ -52,7 +52,8 @@ function setup() {
   // Both images were built from that commit, and main says so.
   for (const t of record.targets) {
     t.awaiOs = git("rev-parse", "HEAD~0");
-    put(buildSourcePath(t.id, t.build), `${JSON.stringify({ schema: "awai.build-source.v1", target: t.id, build: t.build, awaiOs: t.awaiOs, inputsSha256: sourceInputs(t.id, t.awaiOs, gitHistory((a) => git(...a))) })}\n`);
+    put(buildSourcePath(t.id, t.build), `${JSON.stringify({ schema: "awai.build-source.v1", target: t.id, build: t.build, awaiOs: t.awaiOs, inputsSha256: sourceInputs(t.id, t.awaiOs, gitHistory((a) => git(...a))),
+      targetFilesSha256: "b".repeat(64), signing: { signedTargetFilesSha256: "c".repeat(64), otaFullSha256: t.artifacts.find((a) => a.role === "ota-full")!.sha256 } })}\n`);
   }
   land("builds");
 

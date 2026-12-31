@@ -38,6 +38,10 @@ node derived-source.mts inputs --target T --from FULL-BUILD --commit C          
 node derived-source.mts record --target T --build B --from FULL-BUILD --commit C --comparison FILE --inputs INPUTS.json
 ```
 
+**The update packages have to come from the image that was checked.** The build record holds the chain, read from the files at the sitting:
+`targetFilesSha256` (the unsigned archive that was compared), then `signing` with `signedTargetFilesSha256`, `otaFullSha256` and, if there is one,
+`otaIncrementalSha256`. A target without this chain cannot be published, nor one whose `ota-full` or `ota-incremental` is another file.
+
 **The target-files are never published**, neither unsigned nor signed. `META/apkcerts.txt` and `META/apexkeys.txt` in them name the paths of key
 files. They hold no key and are not on the device.
 

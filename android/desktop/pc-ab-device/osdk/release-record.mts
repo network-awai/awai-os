@@ -14,12 +14,13 @@
 // repeats the results so that it can be read alone; a result that differs from the profile makes it unpublishable.
 // Each target also names the awai-os commit its image was built from. Without one that is shown, it is unpublishable;
 // two targets may name different commits only while the source of each is the same at the newest one (AWAI-4866).
+// The build record also holds the chain from that archive to the update packages; an ota that is not its end is refused (AWAI-4953).
 // Nothing here creates a tag or a release. The publish-common-release Action (sign-publish.mts) does, and calls
 // requirePublishable on the record as merged on main.
 import { readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { repoBuildSource, repoHistory, sourceReasons, type BuildSource, type SourceHistory } from "./build-source.mts";
+import { repoBuildSource, repoHistory, signingReasons, sourceReasons, type BuildSource, type SourceHistory } from "./build-source.mts";
 import { loadProducts, type Products } from "./products.mts";
 import { assess, loadShipProfile, measured, type ShipProfile, type Value } from "./ship-os.mts";
 
@@ -79,10 +80,11 @@ function malformedReasons(r: ReleaseRecord, ctx: ReleaseContext): string[] {
     ids.add(t.id);
     if (!ctx.products.targets.some((p) => p.id === t.id)) out.push(`${t.id}: not a target in products.json`);
     if (!BUILD.test(t.build)) out.push(`${t.id}: build must have 10 digits`);
+    const source = ctx.source(t.id, t.build);
     for (const a of t.artifacts ?? []) {
       if (!ROLES.includes(a.role)) out.push(`${t.id}/${a.name}: unknown role ${a.role}`);
       if (!a.name?.startsWith(`${t.id}-`) || /[/\s]/.test(a.name)) out.push(`${t.id}/${a.name}: the asset name must start with ${t.id}-`);
-      if (/target[-_]?files/i.test(a.name ?? "") || (a.sha256 && a.sha256 === ctx.source(t.id, t.build)?.targetFilesSha256)) out.push(`${t.id}/${a.name}: target-files are never published`);
+      if (/target[-_]?files/i.test(a.name ?? "") || (a.sha256 && [source?.targetFilesSha256, source?.signing?.signedTargetFilesSha256].includes(a.sha256))) out.push(`${t.id}/${a.name}: target-files are never published`);
       if (names.has(a.name)) out.push(`${t.id}/${a.name}: asset name used twice`);
       names.add(a.name);
       if (!/^[0-9a-f]{64}$/.test(a.sha256 ?? "")) out.push(`${t.id}/${a.name}: no SHA-256`);
@@ -115,7 +117,7 @@ export function assessRelease(r: ReleaseRecord, ctx: ReleaseContext): ReleaseVer
       if (!(t.artifacts ?? []).some((x) => x.role === role)) reasons.push(`${t.id}: no ${role} artifact`);
     }
   }
-  if (malformed.length === 0) reasons.push(...sourceReasons(r.targets, ctx.source, ctx.history));
+  if (malformed.length === 0) reasons.push(...sourceReasons(r.targets, ctx.source, ctx.history), ...r.targets.flatMap((t) => signingReasons(t, ctx.source(t.id, t.build))));
   return { tag: r.tag, publishable: reasons.length === 0, malformed, reasons, targets };
 }
 
