@@ -153,6 +153,19 @@ The result is `results.json` in the evidence folder: `complete` only with steps 
   is needed twice: over the published Hozon and over the published Drive (its old ID). The entries of the plan are
   `network.awai.hozon/over-published`, `…/from-old-id`, `…/from-old-id-through-published` and `…/over-published-700ms`.
   An OS image asks for the same: `stage-target-files` takes these results as `updateChecks`.
+- `netLog: true` turns on WebView's own network log for the app. `webLog` has one record per start: every request with its
+  address, the servers looked up, and `typedSent`, the typed texts found in the bytes sent (plain, UTF-16 or base64). No log: `no-web-log`.
+- `network.otherHosts` lists what everybody else on the device connected to in the same time, for example the system.
+- `open` starts the app with a web address, as a link from another app does. `screenLock: true` sets a screen lock for that app.
+- **Home contacts nobody (AWAI-4999).** `home-check-plan.json` (`network.awai.home/contacts-nobody`) opens Home, types a question, sends it to
+  the Manimani on the device, leaves Home and starts it again. A single packet that leaves the device is `unexpected-network`.
+  - When it runs: for every new AwaiHome.apk before it goes into an image. `stage-target-files` refuses an AwaiHome.apk without this
+    result in `updateChecks`. Home 26 is excepted by its SHA-256, because it was in images before the check existed.
+  - To run it for a new build, put its SHA-256 into a copy of that plan. The Murakumo and Itonami in `over` have to be signed with
+    the publishers that this Home accepts.
+  - `stage-standard-apps.py` (source builds, arm64) does not ask for the result yet.
+  - On each pull request, `packages/awai-webview-privacy/test/form-service-off.test.mts` checks the source: no app in this repository
+    creates a WebView before the rule that turns the form service off.
 
 ### Does an app's data come back: `cuttlefish-storage-check` (AWAI-4117)
 
