@@ -152,8 +152,8 @@ function history(w: World, repo: string, sha: string): Status[] | null {
 
 export interface Report { found: Found[]; ended: MainCheck[]; started: string[]; notes: string[] }
 
-/** One pass. `state` is changed in place; with `execute` false nothing is started. */
-export async function pass(w: World, state: State, repos: string[], execute: boolean): Promise<Report> {
+/** One pass. `state` is changed in place and given to `keep` after each repository; with `execute` false nothing is started. */
+export async function pass(w: World, state: State, repos: string[], execute: boolean, keep: (state: State) => void = () => {}): Promise<Report> {
   const report: Report = { found: [], ended: [], started: [], notes: [] };
   const wanted: Array<{ check: MainCheck; jobs: string[] | null; fresh: boolean }> = [];
   let queue: ReturnType<World["queue"]> | undefined;
@@ -161,6 +161,7 @@ export async function pass(w: World, state: State, repos: string[], execute: boo
   const waits = (repo: string, sha: string): boolean => machine()?.tickets.some((t) => t.alive && t.repo === repo && t.runId.startsWith(`rci-${sha.slice(0, 12)}-`)) ?? false;
 
   for (const repo of repos) {
+    keep(state); // a pass that is cut off goes on from here the next time
     const at = new Date(w.now()).toISOString(), look = (state.looks[repo] ??= { at, never: true });
     const a = readSince(w, repo, look.never ? Date.parse(state.since) : Date.parse(look.at) - MARGIN_MS);
     if (!a) { report.notes.push(`GitHub did not answer for ${repo}`); continue; }
@@ -185,7 +186,8 @@ export async function pass(w: World, state: State, repos: string[], execute: boo
         const spec = await w.spec(repo, m.head), own = "text" in spec ? namesOf(spec.text, "pr") : null;
         ids = [...(own ?? mainNames ?? []), ...required];
         unreadable = (own === null && mainNames === null) || !ids.length;
-        all = "refused" in spec ? null : history(w, repo, m.head);
+        const enough = own !== null && ids.length > 0 && all !== null && !lackOf(ids, all, m.mergedAt);
+        if (!enough) all = "refused" in spec ? null : history(w, repo, m.head);
       }
       if (!all) { complete = false; report.notes.push(`GitHub did not answer for ${repo}#${m.number}`); continue; }
       const lack = lackOf(ids, all, m.mergedAt);
@@ -383,7 +385,7 @@ async function main(): Promise<number> {
     const state = read();
     let r: Report;
     try {
-      r = await pass(w, state, repos, true);
+      r = await pass(w, state, repos, true, keep);
     } finally {
       keep(state); // also when a start failed, and before the message: a start must never be forgotten
     }

@@ -80,6 +80,7 @@ test("a check that was green, and was run again after the merge, was green at th
 test("the commit's own list counts, and what GitHub requires for the branch", async (t) => {
   const older = world(t, [{ number: 1, head: sha("a"), statuses: [st("web")] }], { specs: { [sha("a")]: spec("web") } });
   assert.deepEqual((await pass(older.w, older.state, [REPO], true)).found, []);
+  assert.deepEqual(older.log.asked, ["graphql"]); // its results are known, only its list had to be read
   const required = world(t, [{ number: 1, head: sha("a"), statuses: GREEN }], { required: ["awai-vm/slow", "other/check"] });
   assert.deepEqual((await pass(required.w, required.state, [REPO], true)).found.map((f) => f.missing), [["slow"]]);
   const broken = world(t, [{ number: 1, head: sha("a"), statuses: [st("other")] }], { specs: { [sha("a")]: "{}" } });
@@ -237,6 +238,13 @@ test("a start that fails is counted, and those before it are not forgotten", asy
   w.start = (args, out) => (args.includes("slow") ? assert.fail("no room for the file") : start(args, out));
   await assert.rejects(pass(w, state, [REPO], true), /no room/);
   assert.deepEqual([state.checks.map((c) => [c.starts, c.pids.length]), state.found[0]!.main, log.started.length], [[[1, 1]], sha("9"), 1]);
+});
+
+test("what was found in one repository is kept before the next one is read", async (t) => {
+  const { w, state } = world(t, [{ number: 1, head: sha("a") }]);
+  const kept: number[] = [];
+  await pass(w, state, [REPO, "network-awai/awai-os"], true, (s) => kept.push(s.found.length));
+  assert.deepEqual(kept, [0, 1]);
 });
 
 test("look starts nothing", async (t) => {
