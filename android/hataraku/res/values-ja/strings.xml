@@ -174,7 +174,7 @@
     <string name="net_limit">使える量</string>
     <string name="net_limit_v">1 回の答えは 2048 トークン、3 分までです。その間は、このコンピューターのアプリが待つことがあります。外の仕事も止まります。</string>
     <string name="net_fixed">アドレス</string>
-    <string name="net_fixed_v">ルーターで、このコンピューターのアドレスを固定してください。変わると、同じアドレスになった別の機械に、鍵と質問が届くことがあります。</string>
+    <string name="net_fixed_plain_v">ルーターで、このコンピューターのアドレスを固定してください。変わると、同じアドレスになった別の機械に、鍵と質問が届くことがあります。</string>
     <string name="net_no_key">鍵を表示できません。「鍵を作り直す」を押してください。</string>
     <string name="b_net_wait">このコンピューターの AI が動きだすと、使えます。</string>
     <string name="net_plain">この接続は暗号化されません。</string>
@@ -187,4 +187,11 @@
     <string name="net_show_title">鍵を表示します</string>
     <string name="net_renew">鍵を作り直す</string>
     <string name="net_close">閉じる</string>
+    <string name="net_how">つなぎ方</string>
+    <string name="net_how_v">暗号化してつなぎます。使う側のコンピューターでは、つなぐための小さなプログラムを動かします。相手がこのコンピューターかどうかは、そのプログラムが鍵を使って確かめます。</string>
+    <string name="net_fixed_v">ルーターで、このコンピューターのアドレスを固定してください。変わると、つながらなくなります。別の機械が同じアドレスになっても、鍵と質問は届きません。</string>
+    <string name="net_plain_look">暗号化せずに使う</string>
+    <string name="net_secure">この接続は暗号化されます。</string>
+    <string name="net_secure_body">使う側では、つなぐプログラムにこのアドレスを入れます。使うアプリには、アドレス http://127.0.0.1:18900/v1 と、この鍵を入れます。</string>
+    <string name="b_net_no_certificate">暗号化の準備ができなかったので、閉じたままです。「閉じる」を押して、もう一度開いてください。</string>
 </resources>

@@ -152,7 +152,7 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         is("another key each time", false, key.equals(Lan.newKey()));
         is("a key as somebody types it", digest(key), digest(" " + key.toUpperCase().replace("-", "").replace('0', 'O').replace('1', 'l')));
     }
-    static String digest(Object key) { Path f = null; try { f = Files.createTempFile("lan", ".json"); Files.delete(f); Lan l = new Lan(new Store(f.toFile())); l.open((String) key, l.pressed()); return l.digest(); } catch (java.io.IOException e) { throw new IllegalStateException(e); } finally { if (f != null) f.toFile().delete(); } }
+    static String digest(Object key) { Path f = null; try { f = Files.createTempFile("lan", ".json"); Files.delete(f); Lan l = new Lan(new Store(f.toFile())); l.open((String) key, true, l.pressed()); return l.digest(); } catch (java.io.IOException e) { throw new IllegalStateException(e); } finally { if (f != null) f.toFile().delete(); } }
 
     /** Asks like a program on another computer: status and text, or -1 when nobody answers. */
     static Object[] ask(java.net.Socket s, String host, String key, String path, String body) {
@@ -200,9 +200,9 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         try (Face face = new Face(new Face.Inside() { public Model.Found model() { return model; } public Chat.Engine engine() { return engine; } public boolean opens(String digest) { return digest.equals(lan.digest()); } }, 20_000 + new java.util.Random().nextInt(10_000))) { // below the ports a system gives out by itself
             String own = "127.0.0.1:" + face.port(), at = place.here().getHostAddress() + ":" + face.port();
             is("network, closed from the start", -1, status(at, at, key));
-            face.network(place, lan.digest()); is("network, never switched on", -1, status(at, at, key));
-            lan.open(key, lan.pressed()); face.network(place, lan.digest());
-            is("network, where", at, face.networkAddress());
+            face.network(place, lan.digest(), null); is("network, never switched on", -1, status(at, at, key));
+            lan.open(key, true, lan.pressed()); face.network(place, lan.digest(), null);
+            is("network, where", "http://" + at, face.networkAddress());
             is("network, no key", 401, status(at, at, null));
             is("network, wrong key", 401, status(at, at, Lan.newKey()));
             is("network, a name that points here", 403, status(at, "ai.example:" + face.port(), key));
@@ -247,9 +247,9 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
 
             // Another key ends the old one, also for whoever is inside right now.
             began.acquire();
-            String next = Lan.newKey(); lan.open(next, lan.pressed());
+            String next = Lan.newKey(); lan.open(next, true, lan.pressed());
             is("the old key, before the door knows of the new one", -1, status(at, at, key));
-            face.network(place, lan.digest());
+            face.network(place, lan.digest(), null);
             is("the old key", 401, status(at, at, key)); is("the new key", 200, status(at, at, next));
             go.release(9);
             int whole = 0; for (var x : asked) if (((String) x.get()[1]).endsWith("half!")) whole++;
@@ -260,7 +260,7 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
             var last = all.submit(() -> ask(to(at), at, next, "/v1/chat/completions", q));
             began.acquire();
             int before = ended.get();
-            lan.close(); is("closed from the press on", null, lan.digest()); face.network(place, lan.digest());
+            lan.close(); is("closed from the press on", null, lan.digest()); face.network(place, lan.digest(), null);
             is("the engine stops working for the one that was cut off", true, ended.get() > before);
             is("a question is cut off when the door closes", false, ((String) last.get()[1]).endsWith("half!"));
             is("network, closed again", -1, status(at, at, next)); is("where, when closed", null, face.networkAddress());
@@ -269,10 +269,10 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
             lan.settle(); is("closed after a power cut too", null, new Lan(new Store(f.toFile())).digest());
             is("a key that is no longer the one", false, lan.opens(next));
             go.release(9);
-            lan.open(key, lan.pressed()); face.network(place, lan.digest()); is("open again", 200, status(at, at, key));
+            lan.open(key, true, lan.pressed()); face.network(place, lan.digest(), null); is("open again", 200, status(at, at, key));
             Face gone = new Face(new Face.Inside() { public Model.Found model() { return model; } public Chat.Engine engine() { return engine; } }, 30_000 + new java.util.Random().nextInt(2_000));
-            gone.network(place, lan.digest()); is("another one opens", true, gone.networkAddress() != null);
-            gone.close(); gone.network(place, lan.digest()); is("after the end nothing opens again", null, gone.networkAddress());
+            gone.network(place, lan.digest(), null); is("another one opens", true, gone.networkAddress() != null);
+            gone.close(); gone.network(place, lan.digest(), null); is("after the end nothing opens again", null, gone.networkAddress());
         } finally { all.shutdownNow(); f.toFile().delete(); }
     }
     /** The known addresses of the secrets 1, 2 and of the first account of Anvil, and the known digests of nothing and of a text longer than one block. */
@@ -421,11 +421,11 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         Lan lan = new Lan(d.store);
         String[] on = {null}, off = {null};
         d.slow(); int pressed = lan.pressed();
-        Thread a = waiting(on, () -> lan.open(Lan.newKey(), pressed)); lan.close(); is("closed at once, also while the disk is slow", null, lan.digest());
+        Thread a = waiting(on, () -> lan.open(Lan.newKey(), true, pressed)); lan.close(); is("closed at once, also while the disk is slow", null, lan.digest());
         Thread b = waiting(off, lan::settle); d.go(); a.join(); b.join();
         is("close is the last word", List.of(false, false), List.of(lan.digest() != null, d.store.read().containsKey("lan")));
-        int before = lan.pressed(); lan.close(); is("closed while the owner types the PIN for a new key", "stopped-meanwhile", said(() -> lan.open(Lan.newKey(), before))); lan.settle();
-        String key = Lan.newKey(); lan.open(key, lan.pressed()); is("open", true, lan.opens(key));
+        int before = lan.pressed(); lan.close(); is("closed while the owner types the PIN for a new key", "stopped-meanwhile", said(() -> lan.open(Lan.newKey(), true, before))); lan.settle();
+        String key = Lan.newKey(); lan.open(key, true, lan.pressed()); is("open", true, lan.opens(key)); is("open, not encrypted", new Lan.Way(lan.digest(), true), lan.way()); lan.open(key, false, lan.pressed()); is("open, encrypted", new Lan.Way(lan.digest(), false), lan.way()); d.store.write(s -> s.remove("lanPlain")); is("a door from before there was a choice is encrypted", false, lan.way().plain());
         d.full(true); lan.close(); is("the disk does not take it", true, said(lan::settle).contains("state.json")); is("it holds, and it is known that it is not stored", List.of(false, true), List.of(lan.opens(key), lan.unsettled()));
         d.full(false); lan.settle(); is("stored", List.of(false, false), List.of(lan.unsettled(), d.store.read().containsKey("lan")));
     } }
@@ -545,7 +545,7 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         is("own use starts", "c_starting", page(Json.of("engine", null), Json.of(), null).own().chip());
         is("the door is taken", "b_door", page(Json.of("problem", "door-is-taken"), Json.of(), null).own().body());
         for (Object[] x : new Object[][] {{null, Json.of("on", false)}, {null, Json.of("on", false, "problem", "no-network")}, {"b_net", Json.of("on", true, "at", "192.0.2.20:18900")}, {"b_net_none", Json.of("on", true, "problem", "no-network")},
-            {"b_net_not_allowed", Json.of("on", true, "problem", "not-allowed")}, {"b_net_taken", Json.of("on", true, "problem", "door-is-taken")}, {"b_net_taken", Json.of("on", true, "at", "192.0.2.20:18900", "problem", "what-nobody-knows")}}) {
+            {"b_net_not_allowed", Json.of("on", true, "problem", "not-allowed")}, {"b_net_taken", Json.of("on", true, "problem", "door-is-taken")}, {"b_net_no_certificate", Json.of("on", true, "problem", "no-certificate")}, {"b_net_taken", Json.of("on", true, "at", "192.0.2.20:18900", "problem", "what-nobody-knows")}}) {
             Show.Part n = Show.network(Json.of("network", x[1], "own", Json.of("engine", Json.of("ready", true))));
             is("other computers " + x[1], x[0], n == null ? null : n.body());
         }

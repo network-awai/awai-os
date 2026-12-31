@@ -43,7 +43,7 @@ public final class Show {
         Map<String, Object> n = Json.map(r.get("network"));
         if (n == null || !Boolean.TRUE.equals(n.get("on"))) return null;
         String no = Json.str(n, "problem");
-        if (no != null) return new Part("bad", "c_attention", no.equals("no-network") ? "b_net_none" : no.equals("not-allowed") ? "b_net_not_allowed" : "b_net_taken", null);
+        if (no != null) return new Part("bad", "c_attention", no.equals("no-network") ? "b_net_none" : no.equals("not-allowed") ? "b_net_not_allowed" : no.equals("no-certificate") ? "b_net_no_certificate" : "b_net_taken", null);
         // They get an answer only when this computer's own programs get one.
         String model = Json.str(Json.map(r.get("model")), "problem");
         if (model != null && !model.equals("model-not-checked") || fails(Json.map(r.get("own")))) return new Part("bad", "c_attention", "b_net_wait", null);

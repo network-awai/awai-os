@@ -31,6 +31,7 @@ import network.awai.hataraku.core.Own;
 import network.awai.hataraku.core.Records;
 import network.awai.hataraku.core.Runner;
 import network.awai.hataraku.core.Store;
+import network.awai.hataraku.core.Tls;
 
 /**
  * Holds together what runs: the owner's own door with its engine, and, once the owner agreed, the mailbox with an engine of
@@ -179,7 +180,7 @@ final class Machine {
         Engine o = own, j = jobs;
         if (!ownUse()) { if (f != null) f.close(); if (o != null) o.close(); }
         // One at a time with network(), or that could open again what was closed a moment ago.
-        else if (f != null) synchronized (hinge) { if (lan.digest() == null) try { f.network(null, null); } catch (IOException e) { Log.w(TAG, "the door to the network", e); } }
+        else if (f != null) synchronized (hinge) { if (lan.digest() == null) try { f.network(null, null, null); } catch (IOException e) { Log.w(TAG, "the door to the network", e); } }
         if (j != null && node != null && !"on".equals(node.run())) j.close();
     }
     private void open() {
@@ -198,17 +199,29 @@ final class Machine {
     /** Lets the other computers of the network in while the owner wants it, at the address this computer has there right now. */
     private void network() {
         Lan.Place at = place.now();
+        Lan.Way way = lan.way();
+        Tls tls = null;
+        // Before the lock below: the key store may take its time, and a stop waits for that lock.
+        if (at != null && way != null && !way.plain()) try { tls = line(at); } catch (GeneralSecurityException | RuntimeException e) { Log.w(TAG, "no certificate", e); }
         // One at a time with {@link #endStopped}, or this could open again what was closed a moment ago.
         synchronized (hinge) {
             Face f = face;
-            String digest = lan.digest();
             if (f == null) return;
+            // It may have been closed or changed since. Whoever did that looks again after it.
+            if (way != null && !way.equals(lan.way())) way = null;
+            // Without a certificate it stays closed. It never opens the way that is not encrypted instead.
+            boolean may = way != null && (way.plain() || tls != null);
             try {
-                f.network(at, digest);
-                lanProblem = digest == null ? null : !place.allowed() ? "not-allowed" : at == null ? "no-network" : null;
+                f.network(may ? at : null, may ? way.digest() : null, tls);
+                lanProblem = way == null ? null : !place.allowed() ? "not-allowed" : at == null ? "no-network" : may ? null : "no-certificate";
             } catch (IOException e) { lanProblem = "door-is-taken"; }
         }
     }
+    private final Object making = new Object();
+    private Lan.Place lineAt;
+    private Tls line;
+    /** The certificate for this address. The same one as long as the address is the same, or the door would close and open each time. */
+    private Tls line(Lan.Place at) throws GeneralSecurityException { synchronized (making) { if (!at.equals(lineAt)) { line = Keys.line(at.here()); lineAt = at; } return line; } }
     private Engine fit(Engine e, boolean wanted, String name, int context, Model.Found m) {
         if (e != null && (!wanted || e.closed() || !e.model.sha256().equals(m.sha256()))) { e.close(); e = null; }
         if (e != null || !wanted) return e;
@@ -245,15 +258,16 @@ final class Machine {
     /**
      * Only after the screen lock was opened. The key stays readable for the owner, in the storage that opens with the lock.
      *
+     * @param plain not encrypted. The owner read on the page what that means.
      * @param pressed {@link #networkPressed} when the owner pressed
      */
-    void openNetwork(int pressed) throws IOException {
+    void openNetwork(boolean plain, int pressed) throws IOException {
         String no = !credentialStorage.getSystemService(KeyguardManager.class).isDeviceSecure() ? "no-screen-lock" : !ownUse() ? "own-use-is-off" : null;
         if (no != null) throw new IllegalStateException(no);
         String key = Lan.newKey(), before = networkKey();
         // Both, because the old one goes on when the disk does not take the next step.
         new Store(new File(credentialStorage.getFilesDir(), "network-key.json")).write(s -> { s.put("key", key); s.put("before", before); });
-        try { lan.open(key, pressed); } finally { lookNow(); }
+        try { lan.open(key, plain, pressed); } finally { lookNow(); }
         // Not only through the thread that looks: it may be reading a model, and until then the old key would open.
         network();
     }
@@ -374,10 +388,11 @@ final class Machine {
         Engine o = own, j = jobs;
         Runner r = runner;
         Face f = face;
+        Lan.Way way = lan.way();
         Map<String, Object> s = node == null ? store.read() : node.shown();
         return Json.of("server", here.isServer(), "cpu", here.cpu, "watt", here.watt, "reading", here.reading(false), "model", Json.of("id", model.id(), "problem", model.problem(), "copied", (long) copied, "copyProblem", copyProblem, "checking", checking), "asked", s.get("asked"), "unsaved", ownUse.unsettled() || lan.unsettled() || node != null && node.unsettled(),
             "own", Json.of("on", ownUse(), "door", f == null || f.closed() ? null : (long) f.port(), "problem", ownProblem, "firstAnswerMs", firstAnswer, "engine", engine(o)),
-            "network", Json.of("on", lan.digest() != null, "at", f == null || f.closed() ? null : f.networkAddress(), "problem", lanProblem),
+            "network", Json.of("on", way != null, "plain", way != null && way.plain(), "at", f == null || f.closed() ? null : f.networkAddress(), "problem", lanProblem),
             "lending", Json.of("problem", lendingProblem, "canAsk", againstLending(), "run", node == null ? "new" : node.run(), "unit", node == null ? null : node.unit(), "against", node == null ? null : node.againstWork(), "last", node == null ? null : node.lastProblem, "line", r != null && r.connected, "working", node == null ? 0L : (long) node.working(),
                 "tally", s.get("tally"), "account", s.get("account-now"), "until", Consent.seconds(Json.str(Json.map(s.get("consent")), "validUntil")), "night", hours(s) != null, "wallet", Json.str(Json.map(s.get("wallet")), "address"), "walletNext", s.get("walletNext") != null, "signAgain", s.get("signAgain"), "signLate", s.get("signLate"), "open", node != null && node.needsLine(), "jobs", Node.recent(s, 6), "waiting", s.get("outbox") instanceof List<?> l ? (long) l.size() : 0L, "engine", engine(j)));
     }

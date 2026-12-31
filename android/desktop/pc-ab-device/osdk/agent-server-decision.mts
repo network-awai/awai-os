@@ -155,3 +155,63 @@ export const AWAI_4961_NETWORK_DECISION: RecordedDesignDecision = {
   expectedOutcome: "agent-executes",
   expectedInputsDigest: "d65fb6d97f3e23c6b9fe0bb5f4535c1c48b3c7e4e7045c6cea085400736e093c",
 };
+
+const ENCRYPTED_INPUT: DesignDecisionInput = {
+  decisionId: "awai-5011.how-the-way-from-other-computers-is-encrypted",
+  question: "How is the way from other computers of the network to the machine's AI encrypted, so that the caller finds out when it is another machine, without a specialist?",
+  scope: "codex:AWAI-4961",
+  criteriaSetId: CRITERIA_SET_ID,
+  options: [
+    { id: "a-install-the-certificate", title: "TLS with the machine's own certificate, which people install on every computer after they compared the fingerprint", gate: { features: NO_OWNER_GATE } },
+    { id: "b-the-key-proves-the-certificate", title: "TLS with the machine's own certificate, and a small program on the caller's computer that lets the machine prove with the key that the certificate is its own", gate: { features: NO_OWNER_GATE } },
+    { id: "c-public-name", title: "A public name for each machine below one of our zones, with a certificate of a public authority (as plex.direct does)", gate: { features: { ...NO_OWNER_GATE, thirdPartyImpact: true } } },
+    { id: "d-awai-net", title: "Through the transport of Murakumo Net, with its app on both sides", gate: { features: NO_OWNER_GATE } },
+  ],
+  scores: [
+    ...scores("a-install-the-certificate", [
+      [4, "OpenAI's Python client does not read the certificates of the operating system but its own list, so installing one there is not enough for every program (openai-python issue 1204; docs/advanced/ssl.md of httpx 0.28.1)"],
+      [6, "can be switched off, but a trusted certificate stays on every computer until somebody removes it"],
+      [7, "the same API behind TLS"],
+      [5, "safe only when people compare 64 letters; whoever does not is not told, and an installed root may speak for other places too"],
+      [3, "several steps with administrator rights on each computer, and again when the certificate changes"],
+      [7, "no fee; more work on each computer"],
+    ]),
+    ...scores("b-the-key-proves-the-certificate", [
+      [7, "every program that takes an address and a key goes on as it is, with http://127.0.0.1 as the address; the small program has to be built, and packed for Windows and macOS before a customer gets it"],
+      [8, "closing the program or the door ends it; nothing is installed among the trusted certificates"],
+      [8, "the same API, the same keys; the program on the caller's computer is the own door of core/Face.java once more"],
+      [9, "nobody can skip the check: without the proof the program sends neither key nor question; the key has 160 random bits, so the proof does not give it away"],
+      [6, "one program with one address in it; nothing to compare, nothing that runs out"],
+      [7, "no fee; one program to keep"],
+    ]),
+    ...scores("c-public-name", [
+      [6, "every program works without a step, but only with a name service and a certificate service that we run for each machine; none of that exists"],
+      [5, "names of machines stay in the public logs of certificates for ever"],
+      [4, "no new public certificate and no DNS without the owner (AWAI-5011)"],
+      [7, "checked by every program by itself; some routers refuse public names that lead to private addresses (reports for plex.direct)"],
+      [5, "an office without internet loses it when the certificate runs out"],
+      [5, "a service that has to run as long as the machines do"],
+    ]),
+    ...scores("d-awai-net", [
+      [3, "its app on the caller's computer is for Awai OS; a customer's Windows or macOS computer cannot use it yet"],
+      [7, "can be switched off"],
+      [7, "the own transport of the platform"],
+      [6, "would lead from outside into the machine through a second app"],
+      [4, "enrolment of every computer"],
+      [6, "no fee; two apps to keep"],
+    ]),
+  ],
+  hold: false,
+  observedAt: "2026-12-31T17:55:00.000Z",
+  secretsLogged: false,
+  mutatesPort8788: false,
+};
+
+export const AWAI_5011_DECISION: RecordedDesignDecision = {
+  input: ENCRYPTED_INPUT,
+  evaluatedAt: "2026-12-31T18:00:00.000Z",
+  expectedWinner: "b-the-key-proves-the-certificate",
+  expectedTotals: { "a-install-the-certificate": 89, "b-the-key-proves-the-certificate": 121, "c-public-name": 85, "d-awai-net": 88 },
+  expectedOutcome: "agent-executes",
+  expectedInputsDigest: "d8ad9e6bbeec86ef187da7edc49b087d7aca3c0d620e73384479ffa588428c96",
+};

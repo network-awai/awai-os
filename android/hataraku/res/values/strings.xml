@@ -174,7 +174,7 @@
     <string name="net_limit">Limits</string>
     <string name="net_limit_v">One answer has at most 2048 tokens and three minutes. The apps on this computer may have to wait for it, and jobs from outside stop.</string>
     <string name="net_fixed">Address</string>
-    <string name="net_fixed_v">Give this computer a fixed address in your router. If the address changes, the key and the questions can reach another machine that got the old one.</string>
+    <string name="net_fixed_plain_v">Give this computer a fixed address in your router. If the address changes, the key and the questions can reach another machine that got the old one.</string>
     <string name="net_no_key">The key cannot be shown. Press “Make a new key”.</string>
     <string name="b_net_wait">They can use it once the AI on this computer runs.</string>
     <string name="net_plain">This connection is not encrypted.</string>
@@ -187,4 +187,11 @@
     <string name="net_show_title">Show the key</string>
     <string name="net_renew">Make a new key</string>
     <string name="net_close">Close</string>
+    <string name="net_how">Connection</string>
+    <string name="net_how_v">The connection is encrypted. The other computer runs a small program that connects it. That program uses the key to check that it really talks to this computer.</string>
+    <string name="net_fixed_v">Give this computer a fixed address in your router. If the address changes, the connection stops working. The key and the questions do not reach another machine that got the old address.</string>
+    <string name="net_plain_look">Use it without encryption</string>
+    <string name="net_secure">This connection is encrypted.</string>
+    <string name="net_secure_body">On the other computer, give this address to the program that connects. Give the app you use the address http://127.0.0.1:18900/v1 and this key.</string>
+    <string name="b_net_no_certificate">It stays closed, because the encryption could not be prepared. Press “Close” and open it again.</string>
 </resources>

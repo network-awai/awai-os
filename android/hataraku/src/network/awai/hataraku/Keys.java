@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import java.io.File;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.security.GeneralSecurityException;
 import java.security.KeyPairGenerator;
 import java.security.KeyStore;
@@ -20,15 +21,16 @@ import network.awai.hataraku.core.Evm;
 import network.awai.hataraku.core.Json;
 import network.awai.hataraku.core.Records;
 import network.awai.hataraku.core.Store;
+import network.awai.hataraku.core.Tls;
 
 /**
- * Three keys that are never the same. The machine's key signs quotes and receipts by itself. The owner's key signs what only
+ * Four keys that are never the same. The machine's key signs quotes and receipts by itself. The owner's key signs what only
  * the owner may decide, and the key store lets it work only within {@link #PRESENT_SEC} after the screen lock was opened.
- * The wallet gets what was earned. The first two never leave the key store.
+ * The wallet gets what was earned. The fourth is for the encrypted way from other computers. All but the wallet never leave the key store.
  */
 final class Keys {
     private Keys() {}
-    private static final String STORE = "AndroidKeyStore", MACHINE = "machine", OWNER = "owner";
+    private static final String STORE = "AndroidKeyStore", MACHINE = "machine", OWNER = "owner", LINE = "line";
     static final int PRESENT_SEC = 30;
 
     private static KeyStore store() throws GeneralSecurityException {
@@ -76,6 +78,16 @@ final class Keys {
             @Override public byte[] point() { return point; }
             @Override public byte[] sign(byte[] data) throws GeneralSecurityException { Signature s = Signature.getInstance("SHA256withECDSA"); s.initSign(key); s.update(data); return s.sign(); }
         };
+    }
+
+    /** Works before anybody has opened the screen lock, like that of the machine: other computers go on after a power cut. The TLS of Android makes the digest itself. */
+    static Tls line(InetAddress here) throws GeneralSecurityException {
+        if (!store().containsAlias(LINE)) make(LINE, new KeyGenParameterSpec.Builder(LINE, KeyProperties.PURPOSE_SIGN).setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1")).setDigests(KeyProperties.DIGEST_NONE, KeyProperties.DIGEST_SHA256).build());
+        KeyStore k = store();
+        PrivateKey key = (PrivateKey) k.getKey(LINE, null);
+        Certificate c = k.getCertificate(LINE);
+        if (key == null || c == null) throw new GeneralSecurityException("no-key-for-the-line");
+        return new Tls(c.getPublicKey(), key, data -> { Signature s = Signature.getInstance("SHA256withECDSA"); s.initSign(key); s.update(data); return s.sign(); }, here);
     }
 
     record Wallet(Records.Signer payee, String address) {
