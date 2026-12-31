@@ -31,6 +31,8 @@ const code = (s: Said): string => (JSON.parse(s.text) as { error: { code: string
 /** Stands between the two and writes down what goes through. */
 const between = async (to: Machine): Promise<{ at: Machine; heard: () => string }> => { const all: Buffer[] = []; const s = plainServer((a) => { const b = tcp(to.port, to.host); a.on("data", (d: Buffer) => { all.push(d); b.write(d); }); b.on("data", (d: Buffer) => { all.push(d); a.write(d); }); for (const [x, y] of [[a, b], [b, a]] as const) { x.on("error", () => y.destroy()); x.on("close", () => y.end()); } }); return { at: { host: "127.0.0.1", port: await listen(s) }, heard: () => Buffer.concat(all).toString("latin1") }; };
 
+test("this computer has an address of a private network, or nothing here was checked", () => assert.ok(first.at));
+
 test("an app of the other computer gets its answer", { skip }, async () => {
   const c = await listen(connector(m)), a = await ask(c, key); assert.equal(a.status, 200, a.text); assert.match(a.text, new RegExp(QUESTION));
   assert.equal((await ask(c, key, { path: "/v1/models" })).status, 200);
@@ -58,6 +60,18 @@ test("another machine at the address gets neither the key nor the question, also
   assert.equal(a.status, 502); assert.equal(code(a), "not-the-machine-of-this-key");
   assert.match(got.join(""), /^GET \/v1\/proof\?challenge=[0-9a-f]{64} /); assert.ok(!got.join("").includes(key) && !got.join("").includes(QUESTION) && !/authorization/i.test(got.join("")));
   await assert.rejects(certificate({ host: "127.0.0.1", port: (thief.address() as AddressInfo).port }, key), /Another machine answers/);
+});
+
+test("somebody who lets the proof through to the real machine and takes the question gets nothing either", { skip }, async () => {
+  const other = await tell("somebody else"), got: string[] = []; let turn = 0, honest = (n: number): boolean => n === 1;
+  const mine = await listen(tlsServer({ cert: other.certificate, key: other.secret }, (a) => { a.on("error", () => a.destroy()); a.on("data", (d) => { got.push(String(d)); a.end("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nme"); }); }));
+  const between = await listen(plainServer((a) => { const b = honest(turn++) ? tcp(m.port, m.host) : tcp(mine, "127.0.0.1"); a.pipe(b); b.pipe(a); for (const [x, y] of [[a, b], [b, a]] as const) { x.on("error", () => y.destroy()); x.on("close", () => y.destroy()); } }));
+  // The first line is for the question, the second for the proof.
+  const c = await listen(connector({ host, port: m.port, through: async () => tcp(between, "127.0.0.1") })), a = await ask(c, key);
+  assert.equal(a.status, 502); assert.equal(code(a), "not-the-machine-of-this-key"); assert.equal(turn, 2, "the proof was asked for"); assert.deepEqual(got, []);
+  // And later, when the machine has proven itself before.
+  honest = () => true; assert.equal((await ask(c, key)).status, 200);
+  const from = turn; honest = (n) => n > from; const late = await ask(c, key); assert.equal(late.status, 502); assert.equal(code(late), "not-the-machine-of-this-key"); assert.deepEqual(got, []);
 });
 
 test("the machine changes its key or its certificate while the program runs", { skip }, async () => {

@@ -21,7 +21,7 @@ import { connect as tls, type TLSSocket } from "node:tls";
 import { parseArgs } from "node:util";
 
 export const PORT = 18900;
-const WAIT_MS = 10_000;
+const WAIT_MS = 10_000, /** An answer takes three minutes at most. A machine that lost its power says nothing any more. */ SILENT_MS = 240_000;
 /** What the caller has to know. `NOT_IT` covers a key that was replaced too: from here the two look the same. */
 const SAYS = {
   "key-needed": "The app sent no key. Give it the key from the screen of the machine as its API key.",
@@ -83,6 +83,7 @@ export function connector(m: Machine): Server {
       if (line.socket.destroyed) { line = await dial(m); if (line.speaker !== proven.get(digest)) throw new Refused("not-the-machine-of-this-key", 502); }
     } catch (e) { line.socket.destroy(); throw e; }
     const headers = Object.fromEntries(passed.flatMap((k) => (q.headers[k] === undefined ? [] : [[k, String(q.headers[k])]])));
+    line.socket.setTimeout(SILENT_MS, () => line.socket.destroy());
     await new Promise<void>((ok, no) => {
       const r = over(line, m, q.method ?? "GET", q.url ?? "/", headers);
       r.on("error", () => no(new Refused("machine-not-reached", 502)));

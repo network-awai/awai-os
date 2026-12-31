@@ -14,6 +14,7 @@ buyers, in Japanese: [GUIDE.ja.md](GUIDE.ja.md).
 | Model engine | reused: llama.cpp at the pin of `apps/murakumo/pins.json`, built for x86_64 by `engine/build-engine.mts` |
 | Machine's side of the loop (`Node`), own door (`Face`), sealed letters (`Mail`, `Hpke`) | new |
 | Android app: keys (`Keys`), model processes (`Engine`), what runs when (`Machine`), start with the computer (`BootReceiver`) | new |
+| Encrypted way for other computers (`core/Tls`) and the program on their side (`connect/`) | new; TLS itself is that of Android and of Node.js |
 | Screen (`MainActivity`); which state says what (`core/Show`); its drawing from the same texts and colours (`design/draw.mts`) | new |
 
 Where it runs and why: `android/desktop/pc-ab-device/osdk/agent-server-decision.mts`.
@@ -30,7 +31,13 @@ Where it runs and why: `android/desktop/pc-ab-device/osdk/agent-server-decision.
 - Android shows the notification with "Stop everything" only after `POST_NOTIFICATIONS` was granted. The screen asks for it. An image that brings the app along has to grant it, because the app runs before anybody opened the screen.
 - The own door listens on 127.0.0.1:18900 and refuses web pages.
 - **Other computers of the same network** come in only after the owner opened the door for them, with the screen lock (`core/Lan`, `Place`). Then the app also listens on the one address it has on the cable or on Wi-Fi, never on all addresses, a VPN or mobile data. A network counts when it gives the computer a private IPv4 address (RFC 1918). It takes callers of the same subnet only, and each request needs the key: 160 random bits. The app's open storage has only the key's SHA-256; the key itself lies in the storage that opens with the lock. Another key, one press on "Close" or "Stop everything" cuts off whoever is inside, also while the app is reading a model.
-- **That way in is plain HTTP.** Whoever can listen in the network reads the questions and the key; the page says so before the switch. In an ordinary office that is everybody. The caller cannot check whom it talks to either: whoever takes the computer's address gets the key and the question with the next call. A fixed address helps against accidents, not against somebody who wants it. An encrypted way has to exist before a customer gets the machine (AWAI-5011). The keys are not bound to the transport, so TLS can go in front without new ones; it helps only when the caller checks the certificate. Decision with scores: `AWAI_4961_NETWORK_DECISION`.
+- **That way in is encrypted** (TLS 1.3, or 1.2 for older programs; `core/Tls`, AWAI-5011). The machine makes its certificate itself, with a key that never leaves the key store of Android. Nobody can know that certificate beforehand, so the machine proves it: the caller sends 32 random bytes, and the machine answers with an HMAC over them and the public key of this very connection, made with the digest of the network key. A machine that only took the address cannot do that, and one that passes everything on to the real machine gets a proof for a certificate it does not have.
+- On the caller's computer [`connect/connect.mts`](connect/connect.mts) does this check. The apps there talk to it at `http://127.0.0.1:18900/v1` with the key from the screen. It sends neither the key nor a word of the question before the proof is right, keeps nothing on the disk and has no switch that leaves the check out. Nobody compares a fingerprint: the key they type in anyway is the check. `--certificate` writes the proven certificate to a file, for a program that can check it by itself. Decision with scores: `AWAI_5011_DECISION`.
+- **Whoever has the key can pose as the machine**, because the key is the proof. In the same network such a person can read what others ask, if they also lead the traffic to themselves. So the key goes only to people who may read each other's questions; one key per person would end this and does not exist yet. Listening alone is not enough, also with the key and also later.
+- A program that sends the key to `https://…` without checking the certificate is as badly off as without encryption. The door cannot see that. The guide names only the way through `connect.mts`.
+- On the caller's computer every program can reach `connect.mts`, but only with the key. When it is not running, another program of that computer can take its place and gets the key from the app.
+- The way that is not encrypted is still there, closed from the start. Opening it needs its own page with the warning and the screen lock. A door speaks one of the two, never both, and when the certificate cannot be made it stays closed. The keys are the same for both, so the plain way can go without new ones.
+- A stranger in the network can make the machine do handshakes and proofs, each with a signature in the key store. The places in the door and the five seconds below limit that.
 - A router that forwards a port from the internet and writes its own address on the packets looks like a computer of the network. Then only the key keeps people out.
 - Other computers have four places of their own, and one of their questions is at the engine at a time, for 2048 tokens and three minutes at most. A program of the computer itself waits for one such answer at most. When the caller gives up, the engine works on until then.
 - The engine says how much of a question it still knew from the last one. A question of another computer therefore reuses nothing, and is forgotten after its answer; until then own questions reuse nothing either. Only when both arrive in the same moment can an own program see that number. Programs of the computer itself can see from that number how far their question begins like the last one of another program there.
@@ -60,7 +67,7 @@ a file of `apps/murakumo/catalog.json` in its own folder `files/models` and in `
 ## Checks
 
 ```
-node android/desktop/pc-ab-device/osdk/gates.mts ci hataraku    # the ontology's records, HPKE, the door, the decisions
+node android/desktop/pc-ab-device/osdk/gates.mts ci hataraku    # the ontology's records, HPKE, the door, the encrypted way with somebody in between, the decisions
 ```
 
 `test/loop.mts` (its head says how to start it) plays the whole loop and everything that can go wrong in it with the real mailbox, the desk
