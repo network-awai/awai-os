@@ -19,7 +19,7 @@ interface TauriApp {
 }
 const BOTH = ["arm64-v8a", "x86_64"];
 const TARGETS: Record<string, string> = { "arm64-v8a": "aarch64", x86_64: "x86_64" };
-const MURAKUMO = ["apps/murakumo", "packages/awai-ui", "packages/awai-inference-broker", "otehon/shell/vendor", "android/client/assets"];
+const MURAKUMO = ["apps/murakumo", "packages/awai-ui", "packages/awai-system-bars", "packages/awai-inference-broker", "otehon/shell/vendor", "android/client/assets"];
 /** One APK of an app serves the PC and the arm64 image, so it is signed once. The apps: repository, directory of the Tauri project, what git archive packs of it, package, processors, and the environment and extra steps its release build needs. */
 export const TAURI_APPS: Record<string, TauriApp> = {
   // app-hozon builds network.awai.hozon by default since #45; "legacy" is the Drive package of installed images. Older commits ignore it.
