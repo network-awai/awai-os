@@ -77,11 +77,21 @@ public final class Node {
      * no agreement: it runs from the first start on, until somebody switches it off. Everything below is about lending: jobs
      * of others, which take the owner's signature.
      */
-    public boolean ownUse() { return !"off".equals(Json.str(store.read(), "own")); }
+    public boolean ownUse() { return ownUse(store); }
+    /** The same for a machine that has no key and so no {@link Node}: its own programs are answered all the same. */
+    public static boolean ownUse(Store store) { return !"off".equals(Json.str(store.read(), "own")); }
     public void ownUse(boolean on) throws IOException { store.write(s -> s.put("own", on ? "on" : "off")); }
 
     /** Of the lending. */
     public static String run(Map<String, Object> s) { String r = Json.str(s, "run"); return r == null ? "new" : r; }
+    /** Whether the mailbox must be read: jobs may come, or something that was said or done is not settled yet. */
+    public boolean needsLine() {
+        Map<String, Object> s = store.read();
+        long now = ports.now();
+        if (run(s).equals("on") || !outbox(s).isEmpty()) return true;
+        for (Object o : jobs(s).values()) { Map<String, Object> j = Json.map(o); if (Set.of("taken", "delivered").contains(Json.str(j, "status")) && !Set.of("settled", "refunded").contains(String.valueOf(j.get("ledger"))) && now < Json.num(j, "until", 0) + 3600) return true; }
+        return false;
+    }
     /** Why nothing may run now, whatever it is; empty when the owner's agreement holds. */
     public List<String> againstRunning() { return againstRunning(store.read(), ports.now()); }
     private List<String> againstRunning(Map<String, Object> s, long now) {
@@ -413,7 +423,8 @@ public final class Node {
         Map<String, Object> j0 = Json.map(jobs(store.read()).get(job));
         if (j0 == null || !"taken".equals(Json.str(j0, "status"))) return;
         if (now >= until) { store.write(s -> Json.map(jobs(s).get(job)).put("status", "late")); return; }
-        if (a == null || a.status() != 200 || a.text() == null) { giveBack(job, buyer, tokens, until, now); answer(back, Json.of("kind", "refusal", "about", "job", "job", job, "reasons", List.of("no-answer-from-the-model")), now + 600); return; }
+        // An empty answer is none. Nobody pays for it.
+        if (a == null || a.status() != 200 || a.text() == null || a.text().isBlank()) { giveBack(job, buyer, tokens, until, now); answer(back, Json.of("kind", "refusal", "about", "job", "job", job, "reasons", List.of("no-answer-from-the-model")), now + 600); return; }
 
         Map<String, Object> power = Json.map(ports.reading().get("powerW"));
         Map<String, Object> evidence = Json.of("job", job, "model", m.id(), "tokensIn", a.tokensIn(), "tokensOut", a.tokensOut(), "ms", ms, "power", power == null ? "not-measured" : power);

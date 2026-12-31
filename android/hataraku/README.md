@@ -4,7 +4,8 @@ The part of Awai OS that offers an agent API to the programs of its own machine 
 others once the owner has agreed
 ([AWAI-4961](https://linear.app/kotobalabs/issue/AWAI-4961)). Test units on chain 31337 only; they have no value.
 
-This folder holds the rules (plain Java, no Android), the model engine's build and the checks. The Android app follows.
+This folder holds the rules (`core`, plain Java), the Android app around them, the model engine's build and the checks. The
+screen on which the owner agrees is not here yet. Until it is, only a `--debug` build can be made to lend.
 
 | Part | New or reused |
 | --- | --- |
@@ -12,6 +13,7 @@ This folder holds the rules (plain Java, no Android), the model engine's build a
 | Mailbox | reused: `deploy/awai-mailbox`, unchanged. The reader is new, because `ProviderMailboxTransport` hands on only the first message of a poll |
 | Model engine | reused: llama.cpp at the pin of `apps/murakumo/pins.json`, built for x86_64 by `engine/build-engine.mts` |
 | Machine's side of the loop (`Node`), own door (`Face`), sealed letters (`Mail`, `Hpke`) | new |
+| Android app: keys (`Keys`), model processes (`Engine`), what runs when (`Machine`), start with the computer (`BootReceiver`) | new |
 
 Where it runs and why: `android/desktop/pc-ab-device/osdk/agent-server-decision.mts`.
 
@@ -21,7 +23,21 @@ Where it runs and why: `android/desktop/pc-ab-device/osdk/agent-server-decision.
 - Every step is on the disk before anything follows from it. A receipt is made once; the same job again gets the same answer.
 - The text of a job stays in memory. The disk gets digests, and the answer sealed to the asker.
 - The key of the machine's own mailbox lies in the state file and does not change. Whoever has the disk and has also kept old letters from the mailbox can read them.
-- The own door listens on 127.0.0.1 and refuses web pages. It is not open to the local network.
+- The own door listens on 127.0.0.1:18900 and refuses web pages. It is not open to the local network.
+- **Every app on the computer that may use the network can use the own door, without a key.** Android 17 asks both sides for `USE_LOOPBACK_INTERFACE`: an app made for Android 17 has to name it in its manifest, and gets it without a question to the owner.
+- Own use starts with the first power-on and without a question, but only on a computer without a battery. On a phone, a tablet or a laptop nothing starts and nobody is asked to lend.
+- Two model processes, one for the owner and one for jobs, each behind a socket file only this app can open. While the owner asks something, the one for jobs stands still.
+- The machine's key signs by itself. The owner's key signs only within 30 seconds after the screen lock was opened; the key store enforces it. The test wallet is a third key and lies in the storage that opens with the lock. Nothing of value may go to its address.
+- The GPU is used when it gives a right answer, the CPU otherwise.
+- A machine whose processor is not in `machines.json` takes no jobs, because its power is not known.
+
+## Build
+
+`engine/build-engine.mts` makes the model engine on Linux, `build.mts` puts the APK together on any computer with the Android
+SDK in a few seconds. The head of each file says how to start it.
+
+The APK carries the SDK's debug signature. Without `--network` it knows no desk and cannot lend. It carries no model: it looks for
+a file of `apps/murakumo/catalog.json` in its own folder `files/models` and in `/product/etc/hataraku/models`.
 
 ## Checks
 
@@ -31,4 +47,4 @@ node android/desktop/pc-ab-device/osdk/gates.mts ci hataraku    # the ontology's
 
 `test/loop.mts` (its head says how to start it) plays the whole loop and everything that can go wrong in it with the real mailbox, the desk
 (`ontology/lib/agent-server-desk.mts`) and Anvil. It needs `anvil`, `forge` and a JDK, and it is not in CI. It replaces Android, the
-key store and the model; those are checked on a virtual device.
+key store and the model; `check/app.mts` checks those on a virtual device, with a hard power cut, a full disk and a wrong model file.

@@ -136,4 +136,5 @@
     <string name="p_soon_again">もう一度同意する</string>
     <string name="note_title">Hataraku が動いています</string>
     <string name="note_channel">稼働の表示</string>
+    <string name="note_stop">すべて止める</string>
 </resources>

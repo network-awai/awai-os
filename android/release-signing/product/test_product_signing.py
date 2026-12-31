@@ -14,6 +14,7 @@ import unittest
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import create_publisher_keys  # noqa: E402
 import signer_check  # noqa: E402
 
 OS_ROLES = "platform,agent-access,com.android.adbd.payload"
@@ -22,6 +23,14 @@ SECRET = re.compile(rb"PRIVATE KEY|MII[A-Za-z0-9+/]{60}")
 
 def tool(name, *args, env=None):
     return subprocess.run([sys.executable, HERE / name, *map(str, args)], capture_output=True, env={**os.environ, **(env or {})}, timeout=120)
+
+
+def before_the_publisher_keys(table):
+    for app, (_, name) in create_publisher_keys.APPS.items():
+        table["publishers"].pop(f"publisher-{app}", None)
+        for target in table["targets"].values():
+            target["presigned"].pop(f"AwaiStandard{name}.apk", None)
+    return table
 
 
 @unittest.skipUnless(shutil.which("openssl"), "openssl is required")
@@ -33,6 +42,9 @@ class Rehearsal(unittest.TestCase):
         cls.base = Path(base.name)
         made = tool("rehearsal.py", cls.base / "fresh", "--os-roles", OS_ROLES)
         assert made.returncode == 0, made.stderr
+        # The tests start before the keys of these apps exist, also when roles.json has them.
+        roles = cls.base / "fresh/roles.json"
+        roles.write_text(json.dumps(before_the_publisher_keys(json.loads(roles.read_text()))))
         shutil.copytree(cls.base / "fresh", cls.base / "full")
         (cls.base / "full/public").mkdir()
         made = tool("create_target_keys.py", "--target", "vm-arm64", "--out", cls.base / "full/public", "--rehearsal", cls.base / "full", "--delegated-copy")
@@ -337,6 +349,7 @@ class SignArchive(unittest.TestCase):
         from unittest import mock
         import read_signers
         signing = self.signing()
+        signing.roles.target["presigned"].pop("AwaiStandardYomiage.apk", None)
         signers = {"AwaiStandardDrive.apk": signing.roles.target["presigned"]["AwaiStandardDrive.apk"], "AwaiStandardYomiage.apk": signer_check.AOSP_TEST_KEY, "Other.apk": signer_check.AOSP_TEST_KEY}
         def archive(names):
             made = io.BytesIO()

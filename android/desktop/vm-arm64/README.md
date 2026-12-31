@@ -9,7 +9,7 @@ QEMU on an Apple silicon Mac. The target entry is in [`products.json`](../produc
 | --- | --- |
 | Source | [`manifest/pinned-manifest.xml`](../manifest/README.md), and the kernel in [`kernel-manifest.xml`](../mainline-generic/ab/kernel-manifest.xml) |
 | Shared patches | the 7735HS source patch profiles; `pc-ab-device-vm-arm64` leaves out PC drivers, firmware loading and labels |
-| Apps | `stage-standard-apps.py --target vm-arm64`, the PC's app list with `arm64-v8a` APKs. Nyuryoku, Yomiage and TalkBack are left out as on the PC, because they have no publisher key |
+| Apps | `stage-standard-apps.py --target vm-arm64`, the PC's app list with `arm64-v8a` APKs. Nyuryoku, Yomiage and TalkBack are in it since 31 December 2026 ([AWAI-168](https://linear.app/kotobalabs/issue/AWAI-168)); the PC gets them with its next build |
 | Product and A/B layer | [`stage-build-candidate.py`](../mainline-generic/ab/stage-build-candidate.py) `--arch arm64`; it refuses the PC's firmware and GPU address, and labels the VM's display at the address `vm.py` gives it |
 | Device name | `stage-vm-arm64.py`: the shared patches check for the 7735HS device, and the Updater for its release manifests |
 | Model name, Bluetooth | `stage-vm-arm64.py`: the model is `Awai OS VM`, not the name in the device tree, and the image has no Bluetooth, because the VM has no adapter. The pages of Settings that expect one get a null check |
@@ -45,6 +45,8 @@ The build starts only when the layer equals `manifest/source-record-vm-arm64.jso
 
 No other file changes for an app that is already in the list.
 
+A new app makes Soong repeat its analysis, so the build runs without `reuseAnalysis` and needs 60 GiB of memory to start. The three apps of AWAI-168 took 9 minutes this way.
+
 When only the signature of an app changes, step 2 is not needed. `build-ops` `app-layer` puts the new APK files into a layer of
 their own, with the `SHA256SUMS` and `receipt.json` of the apps brought up to date, and names the SHA-256 of each file. Then `source-build-overlay` builds over the finished output: `lowerLayers=APP-LAYER,BUILD/upper,<root>/disk/upper` and
 `mergedAt=BUILD/source`. The output below is only read. Commit the new entries first: SHA-256 and signer of each app in
@@ -75,7 +77,7 @@ The disk and the loader above are made with test keys, so nothing built this way
 signing of a whole build are prepared and rehearsed, but no real key exists yet
 ([AWAI-4885](../../release-signing/product/RUNBOOK.md)).
 
-Dougaka and Drive carry the public AOSP test key in `lock-vm-arm64.json`; their publishers' signatures replace it after the
+Dougaka, Drive, Nyuryoku, Yomiage and TalkBack carry the public AOSP test key in `lock-vm-arm64.json`; their publishers' signatures replace it after the
 build. Until then Dougaka cannot use Murakumo, which accepts only apps with its own signer. The measured state of each build against the
 common ship criteria is in [`ship-os-vm-arm64.json`](../pc-ab-device/osdk/ship-os-vm-arm64.json).
 
