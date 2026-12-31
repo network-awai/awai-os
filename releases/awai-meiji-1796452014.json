@@ -1,0 +1,42 @@
+{
+  "schema": "awai.os.release-record.v1",
+  "tag": "awai-meiji-1796452014",
+  "codename": "Meiji",
+  "issueKey": "AWAI-4901",
+  "state": "draft",
+  "note": "Dry-run record of one release for the PC and the arm64 VM. Both builds carry evaluation keys, so it cannot be published. No tag or release with this name exists.",
+  "targets": [
+    {
+      "id": "7735hs",
+      "build": "1796452002",
+      "awaiOs": "0ad9aedf8df6cb18393a9fe7d9ae0962bdadd91f",
+      "artifacts": [],
+      "criteria": {
+        "user-release-keys": "unknown",
+        "avb-ab": "unknown",
+        "standard-apps": "unknown",
+        "agent-access": "unknown",
+        "product-signed-ota": "unknown",
+        "boots-on-fleet-unit": "unknown",
+        "ota-from-installed": "unknown",
+        "data-full-disk": "unknown"
+      }
+    },
+    {
+      "id": "vm-arm64",
+      "build": "1796452014",
+      "awaiOs": "f619c9f9bf2de39ff087bd6c9e4c711b1b2d4b29",
+      "artifacts": [],
+      "criteria": {
+        "user-release-keys": "fail",
+        "avb-ab": "pass",
+        "standard-apps": "fail",
+        "agent-access": "pass",
+        "product-signed-ota": "fail",
+        "boots-on-target": "pass",
+        "ota-from-installed": "pass",
+        "data-full-disk": "pass"
+      }
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+ "run": "source-build-overlay.20261231010216",
+ "build": "1796452002, analysis only (targets=nothing)",
+ "seconds": 249,
+ "memory": {
+  "peakGiB": 40,
+  "peakProcessesGiB": 30.54,
+  "peakSwapGiB": 0,
+  "kernelKills": 0,
+  "guard": {
+   "startAvailGiB": 60,
+   "startSwapGiB": 12,
+   "stopAvailGiB": 16,
+   "stopSwapGiB": 8,
+   "everySec": 3,
+   "graceSec": 240
+  },
+  "analysisLimit": "bound over build/soong/ui/build/soong.go, sha256 7ac73de1fba3d08870647aa59f5511096b6e15bf2be52074584895ba0f2b8cb9",
+  "waitedSeconds": 0
+ },
+ "source": {
+  "record": "source-record-7735hs.json",
+  "differences": 0,
+  "sharedCheckoutCompared": true
+ },
+ "buildFiles": {
+  "build-lineage_Generic_x86_64_awai_ab-cleanspec.ninja": {
+   "thisRun": "915373afa645a4b62a51ff1ba7cbb207efd103bcbefc6399d99fdfb56295667c",
+   "build1796452002": "915373afa645a4b62a51ff1ba7cbb207efd103bcbefc6399d99fdfb56295667c",
+   "equal": true
+  },
+  "build-lineage_Generic_x86_64_awai_ab-package.ninja": {
+   "thisRun": "5fe747d1c8d63d2effb80cb3541b092c5bcb269e75596e5f578c0135463cb9fe",
+   "build1796452002": "5fe747d1c8d63d2effb80cb3541b092c5bcb269e75596e5f578c0135463cb9fe",
+   "equal": true
+  },
+  "build-lineage_Generic_x86_64_awai_ab.ninja": {
+   "thisRun": "c43dbed5e20933bb438b89070718682a3d6624596159dd002503296a4dd9de8b",
+   "build1796452002": "6416dac202b1696300aaa4003d1089d50bf0710ab7fce1188d61feed4f9164e5",
+   "equal": false
+  },
+  "combined-lineage_Generic_x86_64_awai_ab.ninja": {
+   "thisRun": "c6fa82aa72fba30236d1c3f79deb1ae49e26d1b134f9d7900fd05e0fb3e7fabc",
+   "build1796452002": "8709a0f6168bccfe3a2fd5f5033e820f5e8fe2381785e2b7542b9d06b543b1a5",
+   "equal": false
+  },
+  "soong/bootstrap.ninja": {
+   "thisRun": "de963161c0217841d4da0009b9acf8865bbdb43a68c6ed68e87010eb4095be49",
+   "build1796452002": "855d100094af79463f9decf058e6f0adb4efc4768eba10fe2f20731b6f1c3750",
+   "equal": false
+  },
+  "soong/build.lineage_Generic_x86_64_awai_ab.0.ninja": {
+   "thisRun": "768716afe312ba0548c6d28e577aa031d80b46f6c6cf39e483c59679059ca067",
+   "build1796452002": "768716afe312ba0548c6d28e577aa031d80b46f6c6cf39e483c59679059ca067",
+   "equal": true
+  },
+  "soong/build.lineage_Generic_x86_64_awai_ab.1.ninja": {
+   "thisRun": "54ba57507bde964a8c3d944ac36b26b775248c1479449a1cb409f3603dc2fd50",
+   "build1796452002": "54ba57507bde964a8c3d944ac36b26b775248c1479449a1cb409f3603dc2fd50",
+   "equal": true
+  },
+  "soong/build.lineage_Generic_x86_64_awai_ab.2.ninja": {
+   "thisRun": "8cc8f075ffcd0b1b2879c945a1f411c95398310e0620b93fb63bd2286c3183d9",
+   "build1796452002": "8cc8f075ffcd0b1b2879c945a1f411c95398310e0620b93fb63bd2286c3183d9",
+   "equal": true
+  },
+  "soong/build.lineage_Generic_x86_64_awai_ab.3.ninja": {
+   "thisRun": "ab8b0e4520d04ac0589313aed84ea7fe88b22cfe29a63351908028d8e3b167df",
+   "build1796452002": "ab8b0e4520d04ac0589313aed84ea7fe88b22cfe29a63351908028d8e3b167df",
+   "equal": true
+  },
+  "soong/build.lineage_Generic_x86_64_awai_ab.4.ninja": {
+   "thisRun": "ad899b1f9d8fa1b1c1205509705e1b0ed0557e8a38fa101a3b8c325e4124e414",
+   "build1796452002": "ad899b1f9d8fa1b1c1205509705e1b0ed0557e8a38fa101a3b8c325e4124e414",
+   "equal": true
+  },
+  "soong/build.lineage_Generic_x86_64_awai_ab.5.ninja": {
+   "thisRun": "a279208b0983b509108708e8d98b7a9864de5109a13ac39fc3a438999818b995",
+   "build1796452002": "a279208b0983b509108708e8d98b7a9864de5109a13ac39fc3a438999818b995",
+   "equal": true
+  },
+  "soong/build.lineage_Generic_x86_64_awai_ab.6.ninja": {
+   "thisRun": "7280849ddcc964b43a19f906b50efdbb777a7d062d2eca4a2ba7200dd0dd5ab6",
+   "build1796452002": "7280849ddcc964b43a19f906b50efdbb777a7d062d2eca4a2ba7200dd0dd5ab6",
+   "equal": true
+  },
+  "soong/build.lineage_Generic_x86_64_awai_ab.7.ninja": {
+   "thisRun": "5c7ef79587d5467d7b3683bd6b0d0530ccb3b7295813cbb7eaa118ce0c2955e0",
+   "build1796452002": "5c7ef79587d5467d7b3683bd6b0d0530ccb3b7295813cbb7eaa118ce0c2955e0",
+   "equal": true
+  },
+  "soong/build.lineage_Generic_x86_64_awai_ab.8.ninja": {
+   "thisRun": "ed3f47fd16c3b03a646573a9f7a39ac0f87038144f5cf3b2b3727c9f8a3453e2",
+   "build1796452002": "ed3f47fd16c3b03a646573a9f7a39ac0f87038144f5cf3b2b3727c9f8a3453e2",
+   "equal": true
+  },
+  "soong/build.lineage_Generic_x86_64_awai_ab.9.ninja": {
+   "thisRun": "e0738e59eee137f1b5df14d660be2ca74703605d5d354e520dd58d252e996ada",
+   "build1796452002": "e0738e59eee137f1b5df14d660be2ca74703605d5d354e520dd58d252e996ada",
+   "equal": true
+  },
+  "soong/build.lineage_Generic_x86_64_awai_ab.ninja": {
+   "thisRun": "ec4c2338b8729cf70191c9ffe7bccb0ae8c7e71713e888e65f2466561f6357a3",
+   "build1796452002": "ec4c2338b8729cf70191c9ffe7bccb0ae8c7e71713e888e65f2466561f6357a3",
+   "equal": true
+  }
+ }
+}

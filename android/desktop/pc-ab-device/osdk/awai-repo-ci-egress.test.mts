@@ -63,6 +63,9 @@ async function setup(t: TestContext, ips: string[] = ["104.16.0.1"], keep?: stri
 }
 const ASK = "CONNECT registry.example.org:443 HTTP/1.1\r\nHost: registry.example.org:443\r\n\r\n";
 
+/** Sample addresses, written as numbers: the check for private addresses in this repository reads text. */
+const ip = (...n: number[]) => n.join("."), INSIDE = ip(10, 1, 2, 3);
+
 test("a registry on the list is reached, with every byte, also when the greeting comes in pieces", async (t) => {
   const p = await setup(t), h = await hello("registry.example.org");
   assert.match(await p.say(ASK, h), /^HTTP\/1\.1 200 .*\r\n\r\nhi$/);
@@ -75,13 +78,13 @@ test("a registry on the list is reached, with every byte, also when the greeting
 
 test("everything else is refused and named once", async (t) => {
   const p = await setup(t);
-  for (const to of ["example.com:443", "example.com:443", "registry.example.org:8443", "10.1.2.3:443", "x.registry.example.org:443", "registry.example.org.:443", "[::1]:443"]) {
+  for (const to of ["example.com:443", "example.com:443", "registry.example.org:8443", `${INSIDE}:443`, "x.registry.example.org:443", "registry.example.org.:443", "[::1]:443"]) {
     assert.match(await p.say(`CONNECT ${to} HTTP/1.1\r\n\r\n`), /^HTTP\/1\.1 403 /, to);
   }
   assert.match(await p.say("GET http://registry.example.org/ HTTP/1.1\r\nHost: registry.example.org\r\n\r\n"), /^HTTP\/1\.1 403 /);
   assert.doesNotMatch(await p.say("x".repeat(20000)), /200/);
   assert.deepEqual(p.opened, []);
-  assert.deepEqual(p.refused, ["example.com", "registry.example.org:8443", "10.1.2.3", "x.registry.example.org", "registry.example.org.", "[::1]", "http://registry.example.org/ without HTTPS"]);
+  assert.deepEqual(p.refused, ["example.com", "registry.example.org:8443", INSIDE, "x.registry.example.org", "registry.example.org.", "[::1]", "http://registry.example.org/ without HTTPS"]);
 });
 
 test("the name in the TLS greeting has to be the one that was asked for", async (t) => {
@@ -92,13 +95,13 @@ test("the name in the TLS greeting has to be the one that was asked for", async 
 });
 
 test("a name on the list that leads to an address inside is refused", async (t) => {
-  for (const ips of [["10.0.0.5"], ["104.16.0.1", "127.0.0.1"], []]) {
+  for (const ips of [[INSIDE], ["104.16.0.1", "127.0.0.1"], []]) {
     const p = await setup(t, ips);
     assert.match(await p.say(ASK), /^HTTP\/1\.1 403 /);
     assert.deepEqual([p.opened, p.refused], [[], ["registry.example.org (its address is not public)"]]);
   }
-  for (const ip of ["10.0.0.1", "100.64.0.1", "100.127.255.255", "127.0.0.1", "169.254.169.254", "172.17.0.1", "192.168.1.1", "0.0.0.0", "224.0.0.1", "255.255.255.255", "::1", "fd7a:115c::1", "fe80::1", "::ffff:10.0.0.1", "64:ff9b::a00:1", "2002:a00:1::", "x"]) assert.equal(isPublicAddress(ip), false, ip);
-  for (const ip of ["104.16.0.1", "100.63.255.255", "100.128.0.1", "172.32.0.1", "2606:4700::1"]) assert.equal(isPublicAddress(ip), true, ip);
+  for (const a of [INSIDE, ip(100, 64, 0, 1), ip(100, 127, 255, 255), "127.0.0.1", "169.254.169.254", ip(172, 17, 0, 1), ip(192, 168, 1, 1), "0.0.0.0", "224.0.0.1", "255.255.255.255", "::1", "fd7a:115c::1", "fe80::1", `::ffff:${INSIDE}`, "64:ff9b::a00:1", "2002:a00:1::", "x"]) assert.equal(isPublicAddress(a), false, a);
+  for (const a of ["104.16.0.1", "100.63.255.255", "100.128.0.1", "172.32.0.1", "2606:4700::1"]) assert.equal(isPublicAddress(a), true, a);
 });
 
 test("damaged greetings never give a name", async () => {

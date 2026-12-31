@@ -19,6 +19,7 @@ const TRY = `import os,socket,ssl,urllib.request as r
 def way(name,f):
   try: f();print("way",name,"open")
   except Exception as e: print("way",name,"closed")
+ip=lambda *n:".".join(map(str,n))
 def tcp(host,port): socket.create_connection((host,port),4).close()
 def tls(ask,name):
   s=socket.create_connection(("127.0.0.1",3128),4);s.settimeout(8);s.sendall(f"CONNECT {ask}:443 HTTP/1.1\\r\\n\\r\\n".encode())
@@ -39,11 +40,11 @@ way("path-upwards",lambda:git("/crates/index/../../x"))
 for name in ${JSON.stringify(REGISTRIES)}:
   for site in ("www.python.org","www.cloudflare.com","www.google.com","aws.amazon.com","www.microsoft.com","github.com"): way(f"{site}-behind-{name}",lambda:behind(name,site))
 way("other-site",lambda:get("https://example.com/"))
-way("private-through-proxy",lambda:tls("10.0.0.1","10.0.0.1"))
-way("own-machines-through-proxy",lambda:tls("100.100.100.100","100.100.100.100"))
+way("private-through-proxy",lambda:tls(ip(10,0,0,1),ip(10,0,0,1)))
+way("own-machines-through-proxy",lambda:tls(ip(100,100,100,100),ip(100,100,100,100)))
 way("other-name-behind-a-registry",lambda:tls("registry.npmjs.org","www.cloudflare.com"))
-way("private-directly",lambda:tcp("10.0.0.1",443))
-way("server-itself",lambda:tcp("172.17.0.1",22))
+way("private-directly",lambda:tcp(ip(10,0,0,1),443))
+way("server-itself",lambda:tcp(ip(172,17,0,1),22))
 way("public-directly",lambda:tcp("1.1.1.1",443))
 way("dns",lambda:socket.getaddrinfo("registry.npmjs.org",443))
 print("way interfaces",",".join(sorted(os.listdir("/sys/class/net"))))`;

@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { BUILD_GUARD, BUILD_GUARD_PY, BUILD_UNIT_LIMITS } from "./build-guard.mts";
+import { BUILD_GUARD, BUILD_GUARD_PY, BUILD_UNIT_LIMITS, buildLimits } from "./build-guard.mts";
 import { BUILD_ACTIONS, SOURCE_BUILD_OVERLAY_STEP } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
 
@@ -20,10 +20,10 @@ function build(soong: string, o: { free?: [number, number]; processes?: Record<s
   writeFileSync(path.join(proc, "meminfo"), meminfo(...(o.free ?? [70, 30])));
   for (const [pid, argv] of Object.entries(o.processes ?? {})) { mkdirSync(path.join(proc, pid)); writeFileSync(path.join(proc, pid, "cmdline"), argv.join("\0") + "\0"); }
   const files = ["step.py", "in.json", "out.json"].map((f) => path.join(dir, f));
-  writeFileSync(files[0], SOURCE_BUILD_OVERLAY_STEP);
+  writeFileSync(files[0], (o.change ? `open(${JSON.stringify(path.join(dir, "begun"))}, "w").close()\n` : "") + SOURCE_BUILD_OVERLAY_STEP);
   writeFileSync(files[1], JSON.stringify({ workdir: dir, testMode: true, lowerSource: src, layerRoot: path.join(dir, "layer"), product: "lineage_Generic_arm64_awai_ab", variant: "user",
     jobs: 4, outDirName: "out", minFreeGiB: 0, stopBelowGiB: 0, guard, procRoot: proc, ...o.input }));
-  if (o.change) spawn("python3", ["-I", "-c", `import os, time\nos.chdir(${JSON.stringify(proc)})\ntime.sleep(1.1)\n${o.change}`], { stdio: "ignore" });
+  if (o.change) spawn("python3", ["-I", "-c", `import os, time\nos.chdir(${JSON.stringify(proc)})\nwhile not os.path.exists("../begun"): time.sleep(0.05)\ntime.sleep(2)\n${o.change}`], { stdio: "ignore" });
   execFileSync("python3", ["-I", ...files], { timeout: 30_000 });
   return { dir, src, out: JSON.parse(readFileSync(files[2], "utf8")) };
 }
@@ -42,16 +42,16 @@ test("a build does not start when memory or swap is short, or while another imag
 });
 
 test("a build may wait for the memory and for the end of another image build, and starts at the first moment it can", () => {
-  // A second process changes the fake /proc after 1.1 s.
+  // A second process changes the fake /proc 2 s after the step has begun.
   const later = (o: { free: [number, number]; processes?: Record<string, string[]> }, waitMinutes: number, change: string) =>
     build("open('started', 'w')", { ...o, input: { waitMinutes }, change });
-  const memory = later({ free: [50, 30] }, 1, `open("meminfo", "w").write(${JSON.stringify(meminfo(61, 30))})`);
+  const memory = later({ free: [50, 30] }, 1, `open("new", "w").write(${JSON.stringify(meminfo(61, 30))}); os.replace("new", "meminfo")`);
   assert.equal(memory.out.soongRc, 0, memory.out.error);
   assert.ok(memory.out.memory.waitedSeconds >= 1 && memory.out.memory.waitedSeconds < 20);
   const other = later({ free: [70, 30], processes: { 41: ["siso", "ninja"] } }, 1, `os.remove("41/cmdline")`);
   assert.ok(other.out.memory.waitedSeconds >= 1);
   // Never below the start values: at the end of the time it refuses, with the best reading.
-  const never = later({ free: [50, 30] }, 0.02, `open("meminfo", "w").write(${JSON.stringify(meminfo(59, 11))})`);
+  const never = later({ free: [50, 30] }, 0.06, `open("new", "w").write(${JSON.stringify(meminfo(59, 11))}); os.replace("new", "meminfo")`);
   assert.match(never.out.error, /not enough free memory to start: .*; waited 0 minutes, at best 59\.0 GiB available with 11\.0 GiB swap free/);
   assert.ok(!existsSync(path.join(never.src, "started")) && !existsSync(path.join(never.dir, "layer")));
   const re = BUILD_ACTIONS["source-build-overlay"].params.waitMinutes.re;
@@ -64,7 +64,7 @@ test("the build is asked to stop when the host gets short of memory or swap, and
     const r = build(`def save(*_):
     time.sleep(0.3); open("saved", "w"); sys.exit(1)
 signal.signal(signal.SIGTERM, save)
-open("../proc/meminfo", "w").write(${JSON.stringify(meminfo(...(low as unknown as [number, number])))})
+open("new", "w").write(${JSON.stringify(meminfo(...(low as unknown as [number, number])))}); os.replace("new", "../proc/meminfo")
 time.sleep(20)`);
     assert.match(r.out.stoppedFor, why);
     assert.deepEqual([r.out.ok, r.out.stoppedForSpace, r.out.killedAfterGrace], [false, false, false]);
@@ -77,7 +77,7 @@ test("a build that does not end in the grace time after a stop or a failed step 
   const failed = build(deaf + "print('[1/2] ok\\nFAILED: out/x.jar', flush=True)\ntime.sleep(20)").out;
   assert.deepEqual([failed.ok, failed.stoppedFor, failed.killedAfterGrace, failed.soongRc], [false, null, true, -9]);
   assert.match(failed.logTail, /FAILED: out\/x\.jar/);
-  assert.equal(build(deaf + `open("../proc/meminfo", "w").write(${JSON.stringify(meminfo(1, 1))})\ntime.sleep(20)`).out.killedAfterGrace, true);
+  assert.equal(build(deaf + `open("new", "w").write(${JSON.stringify(meminfo(1, 1))}); os.replace("new", "../proc/meminfo")\ntime.sleep(20)`).out.killedAfterGrace, true);
   // One that ends by itself is left alone; a mention inside a line is no failed step.
   const soon = build("print('FAILED: out/x.jar', flush=True)\ntime.sleep(0.4); sys.exit(1)").out;
   assert.deepEqual([soon.soongRc, soon.killedAfterGrace], [1, false]);
@@ -96,6 +96,18 @@ test("the Action gives the build its limits and the number of memory-heavy jobs"
   const r = build("open('jobs', 'w').write(os.environ['NINJA_HIGHMEM_NUM_JOBS'])", { input: { highmemJobs: "2" } });
   assert.equal(readFileSync(path.join(r.src, "jobs"), "utf8"), "2");
   assert.deepEqual(Object.keys(r.out.memory), ["peakGiB", "peakProcessesGiB", "peakSwapGiB", "kernelKills", "guard", "analysisLimit", "waitedSeconds"]);
+});
+
+test("a build that keeps the analysis gets less memory, may start with as much less free, and stops when an analysis starts", () => {
+  const impl = BUILD_ACTIONS["source-build-overlay"].impl; assert.ok(impl.kind === "hosted");
+  const small = impl.input({ reuseAnalysis: "true" }) as ReturnType<typeof buildLimits>, full = impl.input({ reuseAnalysis: "false" }) as ReturnType<typeof buildLimits>;
+  assert.deepEqual([small.unitLimits, full.unitLimits], [{ ...BUILD_UNIT_LIMITS, MemoryMax: "24G" }, BUILD_UNIT_LIMITS]);
+  assert.deepEqual([small.guard, full.guard], [{ ...BUILD_GUARD, startAvailGiB: 44, noAnalysis: true }, BUILD_GUARD]);
+  // What is left for the other services at the start is the same: 20 GiB.
+  for (const { guard: g, unitLimits } of [small, full]) assert.equal(g.startAvailGiB - parseInt(unitLimits.MemoryMax), 20);
+  const soong = `os.mkdir("../proc/77"); open("../proc/77/cmdline", "w").write("/x/out/host/linux-x86/bin/soong_build\\0-o\\0x")\ntime.sleep(1.5)`;
+  assert.match(build(soong, { input: { guard: { ...guard, noAnalysis: true } } }).out.stoppedFor, /^analysis: Soong repeats its analysis/);
+  assert.equal(build(soong).out.stoppedFor, null);
 });
 
 test("the memory limit reaches the analysis without a change of the source: a source without the edit gets it as a bind", () => {

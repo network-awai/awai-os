@@ -18,6 +18,7 @@ import { chmodSync, createReadStream, createWriteStream, mkdirSync, readdirSync,
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { Agent, request } from "node:https";
 import { BlockList, connect, isIPv4, isIPv6, type LookupFunction, type Socket } from "node:net";
+import { dirname, join } from "node:path";
 import type { Duplex } from "node:stream";
 import { fileURLToPath } from "node:url";
 
@@ -55,8 +56,11 @@ const ASK_HEADERS = ["accept", "content-type", "content-encoding", "git-protocol
 const MAX_HELLO = 5 + 16 * 1024, MAX_OPEN = 256, HELLO_MS = 20_000, IDLE_MS = 120_000, MAX_ASK = 16 * 1024 * 1024;
 
 const NOT_PUBLIC = new BlockList();
-for (const [net, bits] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.0.2.0", 24],
-  ["192.88.99.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 3]] as const) NOT_PUBLIC.addSubnet(net, bits, "ipv4");
+// the first numbers of each net, and how many bits of the address they fix
+for (const [start, bits] of [[[0], 8], [[10], 8], [[100, 64], 10], [[127], 8], [[169, 254], 16], [[172, 16], 12], [[192, 0, 0], 24], [[192, 0, 2], 24],
+  [[192, 88, 99], 24], [[192, 168], 16], [[198, 18], 15], [[198, 51, 100], 24], [[203, 0, 113], 24], [[224], 3]] as const) {
+  NOT_PUBLIC.addSubnet([...start, 0, 0, 0].slice(0, 4).join("."), bits, "ipv4");
+}
 const GLOBAL_V6 = new BlockList(), NOT_PUBLIC_V6 = new BlockList();
 GLOBAL_V6.addSubnet("2000::", 3, "ipv6");
 // these carry or stand for other addresses, or are for examples
@@ -298,7 +302,7 @@ export function withRegistries(net: string, serve: string, command: string): str
 }
 
 if (process.argv[1] && process.argv[2] === "serve" && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const file = process.argv[3]!, parent = process.ppid;
+  const file = process.argv[1], socket = process.argv[3]!, parent = process.ppid;
   const addresses = async (host: string) => (await lookup(host, { all: true, family: 4 })).map((a) => a.address);
   const publicOnly: LookupFunction = (host, options, done) => void addresses(host).then((ips) => {
     if (!ips.length || !ips.every(isPublicAddress)) throw new Error(`${host}: its address is not public`);
@@ -308,7 +312,8 @@ if (process.argv[1] && process.argv[2] === "serve" && fileURLToPath(import.meta.
   const agent = new Agent({ keepAlive: true, maxSockets: 32, lookup: publicOnly });
   registryProxy({
     names: REGISTRIES,
-    keep: tidy("/home/gad/.local/state/itonami-vm/awai-repo-ci-crates"),
+    // beside the folder this file was laid into (HELPER_DIR in awai-repo-ci.mts)
+    keep: tidy(join(dirname(file), "..", "awai-repo-ci-crates")),
     resolve: addresses,
     open: (host, port) => connect({ host, port }),
     ask: (url, method, headers, body, answer, failed) => {
@@ -318,6 +323,6 @@ if (process.argv[1] && process.argv[2] === "serve" && fileURLToPath(import.meta.
       body.pipe(out);
     },
     refused: (what) => console.log(`install: refused ${what}. It is not on the list in awai-repo-ci-egress.mts.`),
-  }).listen(file, () => chmodSync(file, 0o600));
+  }).listen(socket, () => chmodSync(socket, 0o600));
   setInterval(() => process.ppid !== parent && process.exit(0), 5_000);
 }

@@ -67,6 +67,7 @@ const MAX_ARTIFACTS = 5, MAX_ARTIFACT_BYTES = 200 * 1024 * 1024;
 export const REPO_CI_LEDGER = "/home/gad/.local/state/itonami-vm/awai-repo-ci-ledger.jsonl" as const;
 /** One line per job that a pull request did not need. Not in REPO_CI_LEDGER: that one holds runs. */
 export const REPO_CI_NOT_NEEDED = "/home/gad/.local/state/itonami-vm/awai-repo-ci-not-needed.jsonl" as const;
+/** Steps of one job. Each job is a run of its own with a slot of its own, so the jobs of a repository are not added up. */
 export const MAX_STEPS = 40;
 export const DEFAULT_STEP_TIMEOUT_SEC = 900;
 
@@ -132,7 +133,6 @@ export function validateRepoCiSpec(raw: unknown): { ok: true; spec: RepoCiSpec }
   if (s.schema !== AWAI_REPO_CI_SCHEMA) errors.push(`schema must be ${AWAI_REPO_CI_SCHEMA}`);
   if (typeof s.image !== "string" || !ALLOWED_IMAGE_RE.test(s.image)) errors.push("image must be an allowlisted awai-ci-{node24,clj24,native,android,rust}:YYYYMMDD image");
   if (!Array.isArray(s.jobs) || s.jobs.length === 0) errors.push("jobs must be a non-empty array");
-  let total = 0;
   const jobIds = new Set<string>();
   for (const j of s.jobs ?? []) {
     if (!j || !SAFE_ID.test(j.id ?? "") || jobIds.has(j.id)) errors.push(`invalid or duplicate job id '${j?.id}'`);
@@ -152,9 +152,9 @@ export function validateRepoCiSpec(raw: unknown): { ok: true; spec: RepoCiSpec }
     }
     errors.push(...pathsErrors(j?.paths).map((e) => `job ${j?.id}: ${e}`));
     if (!Array.isArray(j?.steps) || j.steps.length === 0) errors.push(`job ${j?.id}: steps must be non-empty`);
+    else if (j.steps.length > MAX_STEPS) errors.push(`job ${j.id}: at most ${MAX_STEPS} steps, it has ${j.steps.length}`);
     const stepIds = new Set<string>();
     for (const st of j?.steps ?? []) {
-      total++;
       if (!SAFE_ID.test(st?.id ?? "") || stepIds.has(st.id)) errors.push(`job ${j.id}: invalid or duplicate step id '${st?.id}'`);
       stepIds.add(st?.id);
       if (typeof st?.run !== "string" || !st.run.trim()) errors.push(`step ${st?.id}: run must be a non-empty string`);
@@ -169,7 +169,6 @@ export function validateRepoCiSpec(raw: unknown): { ok: true; spec: RepoCiSpec }
       if (st?.parallel !== undefined && typeof st.parallel !== "boolean") errors.push(`step ${st?.id}: parallel must be true or false`);
     }
   }
-  if (total > MAX_STEPS) errors.push(`at most ${MAX_STEPS} steps`);
   return errors.length ? { ok: false, errors } : { ok: true, spec: s as RepoCiSpec };
 }
 
