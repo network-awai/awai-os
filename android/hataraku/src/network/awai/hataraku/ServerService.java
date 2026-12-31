@@ -21,7 +21,6 @@ import java.util.Date;
 import java.util.Map;
 import network.awai.hataraku.core.Consent;
 import network.awai.hataraku.core.Json;
-import network.awai.hataraku.core.Node;
 import network.awai.hataraku.core.Show;
 
 /** Keeps the machine at work while the computer is on, and shows that it is. */
@@ -51,7 +50,7 @@ public final class ServerService extends Service {
         Map<String, Object> s = machine.node == null ? Json.of() : machine.node.state();
         long until = Consent.seconds(Json.str(Json.map(s.get("consent")), "validUntil")), now = System.currentTimeMillis() / 1000;
         NotificationManager m = getSystemService(NotificationManager.class);
-        if (!"on".equals(Node.run(s)) || until - now >= Show.SOON_SEC) { m.cancel(2); return; }
+        if (machine.node == null || !"on".equals(machine.node.run()) || until - now >= Show.SOON_SEC) { m.cancel(2); return; }
         String said = until + (now < until ? "/soon" : "/ended");
         if (said.equals(Json.str(s, "said"))) return;
         try { machine.said(said); } catch (IOException e) { return; }
@@ -62,7 +61,7 @@ public final class ServerService extends Service {
     private PendingIntent open() { return PendingIntent.getActivity(this, 1, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE); }
     @Override public int onStartCommand(Intent i, int flags, int id) {
         if (machine == null) return START_NOT_STICKY;
-        if (i != null && STOP.equals(i.getAction())) new Thread(() -> { try { machine.stopAll(); } catch (IOException e) { Log.w("hataraku", "could not write the stop", e); } }, "stop").start();
+        if (i != null && STOP.equals(i.getAction())) new Thread(machine::stopAll, "stop").start();
         machine.lookNow();
         return START_STICKY;
     }
@@ -88,7 +87,7 @@ public final class ServerService extends Service {
             case "agree" -> machine.agree(a.length > 1 && a[1].equals("night") ? Machine.night() : null);
             case "wallet" -> machine.newWallet();
             case "resume" -> machine.resume();
-            case "pause", "withdraw" -> machine.node.stop(a[0]);
+            case "pause", "withdraw" -> machine.stopLending(a[0]);
             case "stop" -> machine.stopAll();
             default -> { }
         }

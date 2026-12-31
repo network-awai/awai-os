@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -167,6 +167,19 @@ const tests: Record<string, [object, (w: World) => Promise<void>]> = {
     assert.equal(status(w), "withdrawn", "a restart does not start it again"); assert.equal(receipts(w), 0);
     assert.deepEqual((await w.machine.say("state")).against, ["stopped"]);
     await wait(1100); await begin(w); assert.deepEqual((await buy(w.desk, w.machine.unit, q("again"))).settled, []);
+  }],
+  "a stop on a disk that takes nothing": [{}, async (w) => {
+    await begin(w); w.engine.hold = true;
+    const d = buy(w.desk, w.machine.unit, q("full"), { timeoutSec: 8 }).catch((e: Error) => e), mine = async (): Promise<number> => (await fetch(`http://127.0.0.1:${w.machine.door}/v1/chat/completions`, { method: "POST", body: JSON.stringify({ messages: q("own") }) })).status;
+    await until("the job runs", () => w.engine.asked === 1); chmodSync(w.machine.dir, 0o500);
+    try {
+      assert.match((await w.machine.say("own off")).error, /state\.json/); assert.match((await w.machine.say("pause")).error, /state\.json/);
+      assert.equal(await mine(), 503); const s = await w.machine.say("state"); assert.equal(s.state.run, "on", "the disk still says the old"); assert.equal(s.run, "paused"); assert.deepEqual(s.against, ["paused-by-owner"]);
+      await until("the job to end", async () => (await w.machine.say("state")).working === 0, 5);
+      w.engine.go(); await refused(buy(w.desk, w.machine.unit, q("next"), { timeoutSec: 5 }), /paused-by-owner/);
+    } finally { chmodSync(w.machine.dir, 0o700); }
+    await until("the stop on the disk and at the desk", async () => (await w.machine.say("state")).state.run === "paused" && status(w) === "paused" && Object.values(w.desk.ledger.state.jobs).every((j: any) => j.status !== "taken" && j.status !== "funded"), 20);
+    await w.machine.say("own off"); await d; assert.equal(receipts(w), 0); await w.machine.cut(); await w.machine.on(); assert.equal(await mine(), 503); assert.deepEqual((await w.machine.say("state")).against, ["paused-by-owner"]);
   }],
   "a pause holds over a restart, and only the owner ends it": [{}, async (w) => {
     await begin(w); await w.machine.say("pause"); await until("paused", () => status(w) === "paused");

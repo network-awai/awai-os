@@ -28,6 +28,10 @@ const report = async (...command: string[]): Promise<Report> => { const o = awai
 const until = async <T>(what: string, f: () => Promise<T> | T, sec: number): Promise<NonNullable<T>> => { let last: unknown; for (const end = Date.now() + sec * 1000; Date.now() < end; await wait(700)) { try { const v = await f(); if (v) return v as NonNullable<T>; } catch (e) { last = e; } } throw new Error(`waited in vain for: ${what} ${last ?? ""} ${JSON.stringify(await report())}`); };
 const ask = (port = 18900, extra = ""): Promise<string> => sh(`curl -s -m 60 -w ' %{http_code}' ${extra} http://127.0.0.1:${port}/v1/chat/completions -d '{"messages":[{"role":"user","content":"What is the capital of Japan? One word."}],"max_tokens":16,"temperature":0,"chat_template_kwargs":{"enable_thinking":false}}'`);
 
+// It sets a PIN, fills the disk and cuts the power. That must never reach a computer somebody uses.
+const hardware = adb("shell", "getprop", "ro.hardware").trim();
+if (hardware !== "cutf_cvm") throw new Error(`this check is for a virtual device (Cuttlefish) only, and --adb leads to "${hardware}"`);
+
 const { origin, loop, keys } = readKeys(a.keys!), chain = await anvilChain(), stop = new AbortController(), mailbox = createMailbox(), http = serve(mailbox, { port: PORT, maxBody: MAX_BODY + 1 });
 const desk = new Desk(origin, loop, keys, chain, LOOP_POLICY), notes: Record<string, unknown> = {};
 const line = (on: boolean): void => { adb("reverse", ...(on ? [`tcp:${PORT}`, `tcp:${PORT}`] : ["--remove", `tcp:${PORT}`])); };
@@ -54,7 +58,7 @@ interface Seen { readonly text: string; readonly on: boolean; readonly checked: 
 const look = async (): Promise<Seen[]> => { const x = await sh("uiautomator dump /data/local/tmp/awai-4961-u.xml >/dev/null 2>&1; cat /data/local/tmp/awai-4961-u.xml; rm -f /data/local/tmp/awai-4961-u.xml"), of = (n: string, k: string): string => new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? ""; return [...x.matchAll(/<node [^>]*>/g)].map(([n]) => { const [l, t, r, b] = of(n, "bounds").match(/\d+/g)!.map(Number) as [number, number, number, number]; return { text: of(n, "text").replace(/&#10;/g, "\n").replace(/&amp;/g, "&"), on: of(n, "enabled") === "true", checked: of(n, "checked") === "true", x: (l + r) >> 1, y: (t + b) >> 1 }; }).filter((n) => n.text); };
 const shows = (text: string, sec = 20): Promise<Seen> => until(`"${text}" on the screen`, async () => (await look()).find((n) => n.text === text || n.text.includes(text) && text.length > 12), sec);
 const press = async (text: string): Promise<void> => { const n = await until(`"${text}" to press`, async () => (await look()).find((s) => s.text === text && s.on), 20); await sh(`input tap ${n.x} ${n.y}`); };
-const picture = async (name: string): Promise<void> => { if (!a.pictures) return; await wait(600); mkdirSync(a.pictures, { recursive: true }); const [p, ...r] = a.adb!.split(" "); writeFileSync(join(a.pictures, `${name}.png`), spawnSync(p!, [...r, "exec-out", "screencap", "-p"], { maxBuffer: 64 << 20, timeout: 60_000 }).stdout); };
+const picture = async (name: string): Promise<void> => { if (!a.pictures) return; await sh("setprop ctl.stop bootanim"); await wait(600); /* after a hard start this virtual GPU leaves it lying over everything */ mkdirSync(a.pictures, { recursive: true }); const [p, ...r] = a.adb!.split(" "); writeFileSync(join(a.pictures, `${name}.png`), spawnSync(p!, [...r, "exec-out", "screencap", "-p"], { maxBuffer: 64 << 20, timeout: 60_000 }).stdout); };
 const show = async (lang = "ja"): Promise<void> => { await unlock(); await sh(`cmd locale set-app-locales ${APP} --user 0 --locales ${lang}; am start -n ${APP}/.MainActivity >/dev/null; sleep 2`); };
 /** The system asks for the PIN; this is the owner typing it. */
 const pin = (): Promise<string> => sh(`sleep 2; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 2`);
@@ -116,6 +120,17 @@ const tests: Record<string, () => Promise<void>> = {
     }
     finally { await sh("rm -f /data/local/tmp/awai-4961-fill"); }
     await until("room again", async () => serving(await report()), 60);
+  },
+  "everything is stopped in the middle of a job while the disk takes nothing at all": async () => {
+    const unit = await lend(), fill = "/data/local/tmp/awai-4961-fill", d = job(unit, 900, { timeoutSec: 60 }).then(() => "done", (e: Error) => e.message);
+    await until("the job to run", async () => (await report()).lending.working === 1, 60);
+    try {
+      await sh(`n=$(df -k /data | tail -1 | awk '{print $4}'); fallocate -l $((n - 4000))k ${fill}; dd if=/dev/zero of=${fill}.2 bs=4096 2>/dev/null; true`);
+      const r = await report("stop"); assert.equal(r.own.on, false); assert.equal(r.lending.run, "paused"); notes.stopOnAFullDisk = { stored: (await sh(`cat ${DATA}/state.json`)).includes('"run":"paused"') };
+      await until("the door to close", async () => / 000$/.test(await ask()), 10); await until("the engines to end", async () => (await sh("pidof libawai_llama_server.so")).trim() === "", 10);
+    } finally { await sh(`rm -f ${fill} ${fill}.2`); }
+    await until("the stop on the disk", async () => { const s = await sh(`cat ${DATA}/state.json`); return s.includes('"run":"paused"') && s.includes('"own":"off"'); }, 30); assert.notEqual(await d, "done");
+    await sh(`am start-foreground-service -n ${APP}/.ServerService; sleep 1`); await report("own", "on"); await sh(`am start-foreground-service -n ${APP}/.ServerService`); await until("own use again", async () => (await report())?.own.engine?.ready, 90); await report("withdraw");
   },
   "the owner takes the agreement back in the middle of a job": async () => {
     const unit = await lend(), d = job(unit, 900, { timeoutSec: 60 }).then(() => "done", (e: Error) => e.message); await until("the job to run", async () => (await report()).lending.working === 1, 60);

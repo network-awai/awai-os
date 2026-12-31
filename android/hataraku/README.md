@@ -23,6 +23,8 @@ Where it runs and why: `android/desktop/pc-ab-device/osdk/agent-server-decision.
 - Every step is on the disk before anything follows from it. A receipt is made once; the same job again gets the same answer.
 - The text of a job stays in memory. The disk gets digests, and the answer sealed to the asker.
 - The key of the machine's own mailbox lies in the state file and does not change. Whoever has the disk and has also kept old letters from the mailbox can read them.
+- A stop holds from the press on, also while the disk is full and does not take it. If the power goes before there is room again, the computer comes back as it was before the press.
+- Android shows the notification with "Stop everything" only after `POST_NOTIFICATIONS` was granted. An image that brings the app along has to grant it; until then, and without the screen, the owner has no button.
 - The own door listens on 127.0.0.1:18900 and refuses web pages. It is not open to the local network.
 - **Every app on the computer that may use the network can use the own door, without a key.** Android 17 asks both sides for `USE_LOOPBACK_INTERFACE`: an app made for Android 17 has to name it in its manifest, and gets it without a question to the owner.
 - Own use starts with the first power-on and without a question, but only on a computer without a battery. On a phone, a tablet or a laptop nothing starts and nobody is asked to lend.

@@ -143,6 +143,9 @@ public final class MainActivity extends Activity {
             });
     }
 
+    /** The notification has the button that stops everything, and says when the agreement ends. Android shows it only when the person allows it. */
+    private void allowNotices() { if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 0); }
+
     // ---------------------------------------------------------------- what is on the page
 
     private void draw() {
@@ -192,11 +195,11 @@ public final class MainActivity extends Activity {
         fact(table, R.string.t_sent, getString(R.string.t_sent_v, Uri.parse(machine.origin).getHost()), null);
         add(main, table, 16);
         foot.addView(text(getString(R.string.ask_pin), 14, R.color.muted, false));
-        add(foot, button(R.string.ask_no, "tonal", () -> { look = false; act(() -> machine.setAsked()); }), 16);
+        add(foot, button(R.string.ask_no, "tonal", () -> { look = false; act(() -> machine.setAsked()); allowNotices(); }), 16);
         Button yes = button(R.string.ask_yes, "primary", () -> present(R.string.ask_pin_title, () -> {
             machine.agree(night ? Machine.night() : null);
             machine.setAsked();
-            runOnUiThread(() -> { look = false; if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 0); });
+            runOnUiThread(() -> { look = false; allowNotices(); });
         }));
         yes.setEnabled(no.isEmpty());
         yes.setAlpha(no.isEmpty() ? 1 : 0.4f);
@@ -231,12 +234,12 @@ public final class MainActivity extends Activity {
         if (own.get("door") != null) { TextView at = text("http://127.0.0.1:" + own.get("door") + "/v1", 16, R.color.text, false); at.setTextIsSelectable(true); add(a, at, 8); }
         Map<String, Object> engine = Json.map(own.get("engine"));
         if (mine && model != null) add(a, text(getString(R.string.d_model, Json.str(model, "label")) + (engine != null && Boolean.TRUE.equals(engine.get("ready")) ? " · " + getString(Json.num(engine, "gpuLayers", 0) > 0 ? R.string.d_gpu : R.string.d_cpu) : ""), 14, R.color.muted, false), 8);
-        actions(a, mine ? button(R.string.a_own_stop, "tonal", () -> act(() -> machine.ownUse(false))) : button(R.string.a_own_start, "primary", () -> act(() -> machine.ownUse(true))));
+        actions(a, mine ? button(R.string.a_own_stop, "tonal", () -> act(() -> machine.stopOwn())) : button(R.string.a_own_start, "primary", () -> act(() -> machine.ownUse(true))));
         part(b, R.string.s_lend, p.lend());
         if (agreed) add(b, text(getString(Boolean.TRUE.equals(lend.get("night")) ? R.string.t_when_night : R.string.t_when_always) + " · " + getString(R.string.d_until, date(until)), 14, R.color.muted, false), 8);
-        Button end = button(R.string.a_end, "text", () -> act(() -> machine.node.stop("withdraw")));
+        Button end = button(R.string.a_end, "text", () -> act(() -> machine.stopLending("withdraw")));
         if ("look".equals(p.lend().act())) actions(b, button(R.string.a_look, "primary", () -> { look = true; draw(); }));
-        if ("stop".equals(p.lend().act())) actions(b, button(R.string.a_stop, "tonal", () -> act(() -> machine.node.stop("pause"))), end);
+        if ("stop".equals(p.lend().act())) actions(b, button(R.string.a_stop, "tonal", () -> act(() -> machine.stopLending("pause"))), end);
         if ("again".equals(p.lend().act())) actions(b, button(R.string.a_again, "primary", () -> present(R.string.a_again_pin_title, () -> machine.resume())), end);
         share(two, a, 1); share(two, b, 1);
         add(main, two, 0);
