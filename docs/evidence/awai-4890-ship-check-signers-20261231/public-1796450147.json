@@ -1,0 +1,45 @@
+{
+ "ok": false,
+ "signers": {
+  "targetFilesSha256": "aabd8081accd4da601633b5c94e34e9b5c3bbc9d3a0a8d4a608683e64598f624",
+  "packages": 256,
+  "publicAosp": [
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayAperture.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayContacts.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayDeskClock.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayDialer.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayDocumentsUI.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayDougaka.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayDougakaPreview.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayEtar.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayExactCalculator.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayGaka.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayGlimpse.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayJelly.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayKaisha.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayMessaging.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayMurakumo.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayMurakumoNet.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayRecorder.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayReuse.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlaySettings.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayThemePicker.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayTwelve.apk",
+   "SYSTEM/product/overlay/AwaiWagaraIconOverlayUpdater.apk"
+  ],
+  "unread": []
+ },
+ "exempt": [
+  "SYSTEM/apex/com.android.apex.cts.shim.apex",
+  "com.android.apex.cts.shim.apex!app/CtsShim@MAIN/CtsShim.apk",
+  "com.android.apex.cts.shim.apex!priv-app/CtsShimPriv@MAIN/CtsShimPriv.apk"
+ ],
+ "certificates": {
+  "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc": [
+   "bootable/recovery/tests/testdata/testkey_v1.x509.pem",
+   "build/make/target/product/security/testkey.x509.pem",
+   "cts/hostsidetests/library/testkey.x509.pem",
+   "system/apex/shim/build/alice.x509.pem"
+  ]
+ }
+}

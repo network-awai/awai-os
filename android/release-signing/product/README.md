@@ -11,7 +11,8 @@ Signs a whole target-files archive for the 7735HS PC (`7735hs`) or the arm64 VM 
 | `signing_agent.py` | The signing session on the owner's Mac: reads the keys once, then signs digests until it is stopped |
 | `remote_signer.py`, `AwaiRemote.java` | The build host's side: `avbtool`, `signapk` and `ota_from_target_files` ask the session for each signature |
 | `sign_target_files.py` | Runs AOSP's `sign_target_files_apks` with the table, then reads every signer back |
-| `read_signers.py`, `signer_check.py` | Read the signers of an archive, check them against the table, compare two images |
+| `read_signers.py`, `signer_check.py` | Read the signers of an archive, check them against the table, compare two images, find public AOSP certificates |
+| `aosp-public-certificates.json` | The certificates whose private keys are in the AOSP source, with their paths. `signer_check.py public` uses it for the ship criterion `user-release-keys` |
 | `vault.py` | 1Password access. Errors never quote what `op` printed |
 | `rehearsal.py` | Throw-away keys and a stand-in for `op` |
 
@@ -51,6 +52,7 @@ Each is an Action; validate, then execute.
 | Close the session | Mac | `sign-publish script --spec product-signing.stop` |
 | Read the signers of an image | gad | `build-ops read-image-signers` |
 | Compare two images | Mac | `sign-publish function script --spec product-signing.compare` |
+| Find public AOSP certificates in a reading | Mac | `sign-publish function script --spec product-signing.public` |
 
 `sign-target-files` writes its output only if all of this holds: every APK, APEX container and APEX payload has the signer of
 its role; the SELinux policies name the certificates of the APKs (`check-seinfo-certs.py`); `otacerts.zip` holds the OTA

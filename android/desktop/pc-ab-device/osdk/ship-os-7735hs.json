@@ -442,7 +442,44 @@
           "at": "2026-12-21T09:57:37Z",
           "source": "Live 1796450147 readback-device.7735hs-609cbf.20261221095737684013 and boot-reports boot/7735hs-609cbf/2026-12-21T09:44:50.974Z: userdataBlock nvme0n1p13, dataSizeKib 216198876 (full 256 GB disk preserved across 146->147, matching 143/144/145/146 precedent)"
         }
-      }
+      },
+      "later": [
+        {
+          "criterion": "user-release-keys",
+          "value": "fail",
+          "at": "2026-12-30T23:31:54Z",
+          "source": "tf-1796450147.zip sha256 aabd8081accd4da601633b5c94e34e9b5c3bbc9d3a0a8d4a608683e64598f624: read_signers.py read the signer of 256 APKs and APEXes, 0 unread; 22 have the public AOSP test key a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc (22 AwaiWagaraIconOverlay*). ro.build.type=user and ro.build.tags=release-keys, as measured before. Reading sha256 652755c9167808f720dcf22d43eb8d91f825a2e97ab90b16eb199d227be220de; docs/evidence/awai-4890-ship-check-signers-20261231/README.md",
+          "signers": {
+            "targetFilesSha256": "aabd8081accd4da601633b5c94e34e9b5c3bbc9d3a0a8d4a608683e64598f624",
+            "packages": 256,
+            "publicAosp": [
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayAperture.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayContacts.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayDeskClock.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayDialer.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayDocumentsUI.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayDougaka.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayDougakaPreview.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayEtar.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayExactCalculator.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayGaka.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayGlimpse.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayJelly.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayKaisha.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayMessaging.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayMurakumo.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayMurakumoNet.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayRecorder.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayReuse.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlaySettings.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayThemePicker.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayTwelve.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayUpdater.apk"
+            ],
+            "unread": []
+          }
+        }
+      ]
     },
     {
       "build": "1796450148",
@@ -534,7 +571,45 @@
           "at": "2026-12-29T06:47:00Z",
           "source": "no real-unit /data readback on 1796450149 recorded yet; factory image retains 16 GiB p13 pending post-boot relocate"
         }
-      }
+      },
+      "later": [
+        {
+          "criterion": "user-release-keys",
+          "value": "fail",
+          "at": "2026-12-30T23:31:54Z",
+          "source": "tf-1796450149.zip sha256 d036a7e3c716f42f24037d4316c3d33327b1ec4d34ddf08d073783b0271527e4: read_signers.py read the signer of 260 APKs and APEXes, 0 unread; 23 have the public AOSP test key a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc (22 AwaiWagaraIconOverlay* and AwaiFrameworkDefaultsOverlay). ro.build.type=user and ro.build.tags=release-keys, as measured before. Reading sha256 f144f3ae64261a92a2e5716dd12702377cc45ce4ddaac610accff91ffbe96d85; docs/evidence/awai-4890-ship-check-signers-20261231/README.md",
+          "signers": {
+            "targetFilesSha256": "d036a7e3c716f42f24037d4316c3d33327b1ec4d34ddf08d073783b0271527e4",
+            "packages": 260,
+            "publicAosp": [
+              "SYSTEM/product/overlay/AwaiFrameworkDefaultsOverlay.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayAperture.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayContacts.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayDeskClock.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayDialer.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayDocumentsUI.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayDougaka.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayDougakaPreview.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayEtar.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayExactCalculator.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayGaka.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayGlimpse.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayJelly.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayKaisha.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayMessaging.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayMurakumo.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayMurakumoNet.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayRecorder.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayReuse.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlaySettings.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayThemePicker.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayTwelve.apk",
+              "SYSTEM/product/overlay/AwaiWagaraIconOverlayUpdater.apk"
+            ],
+            "unread": []
+          }
+        }
+      ]
     }
   ],
   "platformConstraints": [

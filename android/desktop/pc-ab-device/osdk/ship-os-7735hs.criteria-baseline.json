@@ -1,11 +1,12 @@
 {
-  "note": "The 7735HS criteria as they were at main fb07c672, before AWAI-4808 split them into ship-common.json and target criteria. ship-os.test.mts requires the resolved 7735HS criteria to equal this list. Change it only with a decision to change the 7735HS ship bar.",
+  "note": "The 7735HS criteria as they were at main fb07c672, before AWAI-4808 split them into ship-common.json and target criteria. ship-os.test.mts requires the resolved 7735HS criteria to equal this list. AWAI-4890 (31 December 2026) made user-release-keys read the signers of the packages. Change it only with a decision to change the 7735HS ship bar.",
   "criteria": [
     {
       "id": "user-release-keys",
       "label": "user build signed with release keys",
       "required": true,
-      "probe": "target-files SYSTEM/build.prop: ro.build.type=user and ro.build.tags=release-keys",
+      "evidence": "signers",
+      "probe": "target-files SYSTEM/build.prop: ro.build.type=user and ro.build.tags=release-keys; android/release-signing/product/read_signers.py and signer_check.py public: no APK or APEX has a public AOSP certificate, except com.android.apex.cts.shim.apex",
       "basis": "user builds close adb over TCP (fact user-no-adb-tcp); shipping builds are user"
     },
     {

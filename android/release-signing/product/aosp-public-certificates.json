@@ -1,0 +1,566 @@
+{
+ "schema": "awai.aosp-public-certificates.v1",
+ "issue": "AWAI-4890",
+ "source": "every *.x509.pem of the pinned Android source (android/desktop/manifest/pinned-manifest.xml) that lies next to its private key (.pk8), and those of AOSP's own test data; read on gad on 2026-12-31. Left out: seven certificates of other publishers that the source names without their key (LineageOS, two of Android TV apps, three of Qualcomm, one of wireless-regdb)",
+ "certificates": {
+  "04c336345403cbfde0fd0b4c8a8fe5f057f5ebc2e2213fcbf129ce2d2ae54861": [
+   "system/software_defined_vehicle/samples/orchestration/orchestrated_bundles/apex/sample.orchestration.certificate.x509.pem"
+  ],
+  "060d0a24fea9b60d857225873f78838e081795f7ef2d1ea401262bbd75a58234": [
+   "cts/hostsidetests/appsecurity/certs/pkgsigverify/rsa-8192.x509.pem",
+   "tools/apksig/src/test/resources/com/android/apksig/rsa-8192.x509.pem"
+  ],
+  "0b442d88faa7b3ad238dde298aa19bd56203920bbfd8d3ebc899332c8ee11599": [
+   "cts/tests/tests/appop/keys/sdksandbox-appop.x509.pem",
+   "packages/modules/AdServices/sdksandbox/tests/keys/sdksandbox-test.x509.pem"
+  ],
+  "0dda096be3af77ee9e6b403c2e49ea5c409d5b2aa6ab5c41e32ee4049d448110": [
+   "art/build/apex/com.android.art.x509.pem"
+  ],
+  "0e9edf783138ae328f685ff7a2f86d53b4091e8e2207fd54c5596a7d6c836222": [
+   "packages/modules/common/javatests/com/android/modules/apkinapex/apex/test_com.android.modules.apkinapex.x509.pem"
+  ],
+  "0ff5335046751ef6ca895e2e52471a2b191e79d6a00ea312cf268c6664f2b499": [
+   "packages/modules/GeoTZ/apex/com.android.geotz/com.android.geotz.x509.pem"
+  ],
+  "10428224015141fc15121feae4d137b81d97315e3b289f549feaa2564693f026": [
+   "cts/tests/tests/telephony4/certs/android_telephony_cts_testkey.x509.pem"
+  ],
+  "10c8deed72f758c89bea0ebf1554cbea0e55b8d2893693f1f61aeab6f095ec82": [
+   "cts/hostsidetests/appsecurity/certs/keysets/cts-keyset-test-ec-a.x509.pem"
+  ],
+  "16c54228c4aaaec6e57d1699ed4a4b91928b910e2c4d50fdfbdd54fedb07ad3e": [
+   "packages/modules/AppSearch/apk/com.android.appsearch.apk.x509.pem"
+  ],
+  "16ffd9a462c0716acb613822ce9f39a1b829464e9ab1cedcf53234ae40e52774": [
+   "development/apps/PushApiAuthenticator/cert.x509.pem"
+  ],
+  "187e3d3172f2177d6fec2ea53785bf1e25dff7b2e5f6e59807e365a7a837e6c3": [
+   "cts/tests/BlobStore/certs/cts-blob-helper-cert.x509.pem"
+  ],
+  "1a5b61bbf8eb851444fcd118518c7ffe9fc99201a85970ef92ff4f77a31f1288": [
+   "packages/modules/adb/apex/com.android.adbd.x509.pem"
+  ],
+  "1cc1408d4b98f0c5d2d7284427e31c32a6aa3bf2c7f31c064d3340fd13c8ebaa": [
+   "device/generic/trusty/apex/keys/com.google.trusty-qemu.apex.x509.pem"
+  ],
+  "1ce37a0a9d002494ea013ac85ce7ade7fbfab68f6944be79e9f15db1460757ce": [
+   "packages/modules/Virtualization/build/apex/com.android.virt.x509.pem"
+  ],
+  "1e8daadb4cd9de9f19122141aa8a3210c00e5e90ec9a5a4ac293fd8d6d175f6c": [
+   "packages/modules/Profiling/apex/com.android.profiling.x509.pem"
+  ],
+  "1fbe5ffbb0addc0ccdbf22b98a2f5a58a5c82980e1302f650e6bcaed0382bfcf": [
+   "frameworks/base/services/tests/servicestests/certs/keyset_A.x509.pem"
+  ],
+  "228835d76d34c0e7364f8f16b24d8892f92456c0b03d9ad57bb63878939abfb3": [
+   "packages/modules/HealthFitness/backuprestore/com.android.health.connect.backuprestore.x509.pem"
+  ],
+  "23539ce772f2891cec74ff2301c30acad65c03801203e928227c46ffd131687a": [
+   "bootable/recovery/tests/testdata/testkey_v2.x509.pem"
+  ],
+  "23afc3fc6944c73f768b77311ceedb94bb77d09f96b05ff9002391bea84f73ac": [
+   "packages/modules/RuntimeI18n/apex/com.android.i18n.x509.pem"
+  ],
+  "24e1248ed76a1f6824c60be1fd96cf7bed429ddea3fd8ec15ee00be574dbce71": [
+   "system/software_defined_vehicle/samples/vpm/apex/com.android.sdv.vpm.client.x509.pem"
+  ],
+  "255ed754a9fa8578b28596cd8b30b2e2d099769cd8b7f421978bff090f6316fe": [
+   "system/software_defined_vehicle/common/performance_image/generated/com.android.sdv.performance.apex0/com.android.sdv.performance.apex0.x509.pem"
+  ],
+  "268a7f11be85df124407184dcfeb1661b5c0ce50a037a9575e3ecdbfa0506163": [
+   "packages/modules/ConfigInfrastructure/apex/com.android.configinfrastructure.x509.pem"
+  ],
+  "26e5eccf1a15ac62c9bb693fdc8faf72715562548ec13fad0d1177afd901df62": [
+   "cts/hostsidetests/appsecurity/certs/cts-testkey1.x509.pem",
+   "cts/tests/tests/content/data/cts-testkey1.x509.pem"
+  ],
+  "279bcdb9bb447e153ab7611ee70ebee84bf2ecf026f15b91f1fcc615e5811f6d": [
+   "frameworks/av/apex/com.android.media.x509.pem"
+  ],
+  "28bbfe4a7b97e74681dc55c2fbb6ccb8d6c74963733f6af6ae74d8c3a6e879fd": [
+   "build/make/target/product/security/shared.x509.pem"
+  ],
+  "2e17e4b10b894cf97bbb93bdc9e271e11863245f99b1c79b693d45fedc85a51c": [
+   "packages/modules/Uwb/ranging/test_app/com.android.ranging.rangingtestapp.x509.pem"
+  ],
+  "2e527f8b9a49e03bf26f48c5799f6194c84a6d7266b5013c8e4537422fd46591": [
+   "bootable/recovery/tests/testdata/testkey_v3.x509.pem"
+  ],
+  "30aff0da66c4757de774e867287639fc7d0ea0fc4956c8a693b076c010fbc740": [
+   "system/software_defined_vehicle/samples/user_preferences/v1/user_preferences/apex/com.android.sdv.sample.user_preferences.x509.pem"
+  ],
+  "32326aaececb88562392da2c976b23c8ae7609b4553fa3d9688d8c92a4f5e6e2": [
+   "system/apex/shim/build/com.android.apex.cts.shim.debug.cert.x509.pem"
+  ],
+  "340ecc58b9c3e43959b5934eabd7e506aa6215a2eb817ef522feafbe9a31f8bf": [
+   "platform_testing/utils/shell-as/shell-as-test-app-key.x509.pem"
+  ],
+  "34e98d87c7f36167031f61748665d50121f4e7dde41531744e01e086d8fe3c56": [
+   "system/software_defined_vehicle/middleware/data_tunnel/apex/com.android.sdv.dt.x509.pem"
+  ],
+  "3655b79ecc6269de4b44427c53b8a2adfa77b432830b8ec59aa1885c837d7f39": [
+   "system/software_defined_vehicle/samples/vsidl_provider/apex_with_shared_config_between_bundles/com.android.sdv.sample.vsidl_provider.apex_with_shared_config_file.x509.pem"
+  ],
+  "366f75e331af7cd858d44815dfc1e4f403b68093b7592ed71fd682b9f3af4cf7": [
+   "packages/modules/Permission/SafetyCenter/Resources/com.android.safetycenter.resources.x509.pem"
+  ],
+  "38481f124f8af6c36017abdfbefe375157ac304fb90adaa641ecba71b08dcd0f": [
+   "tools/apksig/src/test/resources/com/android/apksig/internal/util/rsa-2048-redun-len.x509.pem"
+  ],
+  "39ebbb8341a47536f06618f7108e6b3a669c8586f84da6e479868766adacb63b": [
+   "packages/modules/Permission/com.android.permission.x509.pem"
+  ],
+  "3cdd7aa5da097e82b7100b359101c8eff6eac9fb18cd4f28098d6fc3eab876ef": [
+   "system/software_defined_vehicle/common/performance_image/static/unit_types_owner/com.android.sdv.performance.unit_type_owner/com.android.sdv.performance.unit_type_owner.x509.pem"
+  ],
+  "3d7a1aae7ae8b9949be93e071f3702aa38695b0f99b5fc4b2e8b364ac78ffdb2": [
+   "cts/hostsidetests/appsearch/certs/cts-appsearch-hosttest-helper-cert-b.x509.pem"
+  ],
+  "3dc83c04df9fd00b43ff78bdda11365da6a860b2a5af2c54ebeae86e9c7fce47": [
+   "cts/hostsidetests/appsecurity/certs/pkgsigverify/ec-p256_4.x509.pem",
+   "cts/tests/tests/security/test-cert-4.x509.pem"
+  ],
+  "40d363256b805bb119313675100123956be49da04992d84c2f71a18cc9bd9b72": [
+   "packages/modules/Bluetooth/apex/key/com.android.bt.x509.pem"
+  ],
+  "4198acdc4462988a5487054d678c4ac1e850931de4cf5101acefe779cd9095b6": [
+   "system/apex/tests/testdata/apkinapex/com.android.apex.vendor.test/com.android.apex.vendor.test.x509.pem"
+  ],
+  "4223b29f1525279fa81d7aedd9e3101d25247c578a7afd0d2e1275be0c48226c": [
+   "bionic/apex/com.android.runtime.x509.pem"
+  ],
+  "43ddcf4e8ad93c5b86dfa6911097f22767a3859af9696abfefc0e1fe275b8ad7": [
+   "packages/modules/Uwb/service/ServiceUwbResources/resources-certs/com.android.uwb.resources.x509.pem"
+  ],
+  "44173ed40af2125276e4bb7405fb6aebda444a374f318283cb0238c240a64636": [
+   "system/software_defined_vehicle/automotive_services/user_preferences/apex/com.android.sdv.user_preferences.x509.pem"
+  ],
+  "44c9d590f9f94c7a0f40fb991aa6540afc2afb3b9858a8178e45e3d6633ed6f9": [
+   "packages/modules/ThreadNetwork/apex/com.android.threadnetwork.x509.pem"
+  ],
+  "45e7ed496de0e6abad21854e1431e6bfb44a43dd1afe5d15a48d8d68291b2ea3": [
+   "cts/tests/tests/security/security_cts_test_cert.x509.pem"
+  ],
+  "465983f7791f2abeb43ea2cbdc7f21a8260b72bc08a55c839fc1a43bc741a81e": [
+   "build/make/target/product/security/media.x509.pem",
+   "build/make/tools/releasetools/testdata/media.x509.pem"
+  ],
+  "46c96885e5451a8c4d836d86848e5db1c1036695a8f42bd81fbfc11e8780355b": [
+   "packages/modules/ExtServices/apex/com.android.extservices.x509.pem"
+  ],
+  "46e7e88c2a1bbbd77f1e2cc6d6ff52b3bd478f0d9c95b45a4d988719c76a7e9a": [
+   "external/conscrypt/apex/com.android.conscrypt.x509.pem"
+  ],
+  "47f14cf373d0fcb5e30f95cf69c02d4ce0f8bf33211f9a478408f010328392b7": [
+   "system/software_defined_vehicle/platform/benchmarks/ethernet_vsock/apex/com.android.sdv.sample.benchmarks.ethernet_vsock.x509.pem"
+  ],
+  "483934461229a780010bc07cd6eeb0b67025fc4fe255757abbf5c3f2ed249e89": [
+   "cts/hostsidetests/appsecurity/certs/pkgsigverify/rsa-3072.x509.pem",
+   "tools/apksig/src/test/resources/com/android/apksig/rsa-3072.x509.pem"
+  ],
+  "498ebf581b7b2ee79f7b972db5ea724951d3a5ed7baa6672549f7b8caeb72b89": [
+   "packages/modules/WebViewBootstrap/apex/com.android.webview.bootstrap.x509.pem"
+  ],
+  "4a49ead5fe7cfbd01fbfc216ac0fe2a909e0f45dd9c4bdb9dc8d59e6036a6a0a": [
+   "packages/modules/Uwb/apex/com.android.uwb.x509.pem"
+  ],
+  "4babdade29571c1e1c6b41ec84e02f940c842d7f19061e2e0fb122feebdc0297": [
+   "frameworks/base/services/tests/servicestests/certs/keyset_B.x509.pem"
+  ],
+  "4d26efd8a7bc70ead8ba01fca088057fbcaafdff2855ff176b66e54cdd7a0979": [
+   "cts/tests/tests/content/HelloWorldApp/hello_sufficient_verifier_cert.x509.pem"
+  ],
+  "4e2c281c185bd3849b3c13976edaa82aa7d0990a891cac907ef6ac197af30ddc": [
+   "packages/modules/OnDevicePersonalization/federatedcompute/apk/com.android.federatedcompute.x509.pem"
+  ],
+  "4ec94e0b7c47e4921b60c57f9a1cc0f3d11b28b0e654f03867e08360e53f55d7": [
+   "packages/providers/MediaProvider/apex/com.android.mediaprovider.x509.pem"
+  ],
+  "51b89ff062be048f656cef62a76706fb4f759e968480b522e8c6f0c2065fdf98": [
+   "packages/modules/Telephony/apex/com.android.telecomui.x509.pem"
+  ],
+  "542b361524912ab69f0c5f0ba210ee39e2a8ad5d366c3df21cddc50d18412b2c": [
+   "system/software_defined_vehicle/sdv_gateway/libsdvgatewayclient_apex/keys/com.android.sdv.gateway.client.x509.pem"
+  ],
+  "54aca0b6509cc4b11b10e439a487d29a4b7b29031356dd967b2f343060d26abe": [
+   "system/apex/tests/testdata/vendorapex/com.android.apex.vendor.foo.x509.pem"
+  ],
+  "552f4552672cab675657c85b673467cbc3e8e5a0344548268625d5285340f11c": [
+   "cts/hostsidetests/network-policy/certs/cts-net-app.x509.pem"
+  ],
+  "55fa22ab72646dfea35e648724b0f4e4eb3ccba1b5f1779a986c56f5e3b2d28f": [
+   "packages/modules/RemoteKeyProvisioning/apex/com.android.rkpd.x509.pem"
+  ],
+  "585abba09b530a9694c9d44dc173060af84ab33ab1b3e39f2c405c32728e5a54": [
+   "frameworks/native/data/etc/apex/com.android.hardware.core_permissions.x509.pem"
+  ],
+  "5b6c2381a7c0a3ea707ecbacd1b9dfe4a34f8ae76ff83a74cbf1a2189e70ae0f": [
+   "packages/modules/Connectivity/Tethering/apex/com.android.tethering.x509.pem"
+  ],
+  "5c44c4e77058cc4782e4c09be0b335154ebd0215286c2b7e065e958c23880351": [
+   "frameworks/base/core/tests/coretests/certs/unit_test_diff.x509.pem"
+  ],
+  "5c718dfae75063b885920b2ae0ac69760dbbf659a1c10d9c3f57abab017ad082": [
+   "cts/hostsidetests/appsecurity/certs/keysets/cts-keyset-test-c.x509.pem"
+  ],
+  "5d41b206d4280f97356c92fc17ab9488149fb437ef0fe051da171757f3632d8d": [
+   "system/software_defined_vehicle/common/performance_image/generated/com.android.sdv.performance.apex3/com.android.sdv.performance.apex3.x509.pem"
+  ],
+  "5e3d1cf772cf11a815a47abd8ef8cd59de48d2425dc663e065d5594b52db444d": [
+   "packages/modules/AppSearch/com.android.appsearch.x509.pem"
+  ],
+  "5e7777ada7ee7ce8f9c4d1b07094876e5604617b7988b4c5d5b764a23431afbe": [
+   "cts/hostsidetests/appsecurity/certs/pkgsigverify/ec-p384.x509.pem",
+   "tools/apksig/src/test/resources/com/android/apksig/ec-p384.x509.pem"
+  ],
+  "5f3e0cc82b1ef32e083287f145535ca2ef4798a6c41bce6e81cf81d9ece12823": [
+   "packages/modules/NpuManager/apex/com.android.npumanager.x509.pem"
+  ],
+  "5f75a8d41161e611b73c2aeb583fb1f115cdb0615ce88f4b91bd0d735a7dafce": [
+   "packages/modules/AdServices/apex/com.android.adservices.x509.pem"
+  ],
+  "611ad5b85fff206cb284d1cc6302f3f6339c39a1bf606a0e70ae921330939b1d": [
+   "packages/modules/WebApp/apex/com.android.webapp.x509.pem"
+  ],
+  "669fd6707ed09e32e8d51056371dbb6b093524e6c022e16e01cbb7734c454282": [
+   "packages/modules/Telephony/apex/com.android.telephonycore.x509.pem"
+  ],
+  "66b9d4d48167ab3f95d2aa78722d03319f1ce9e0f76d0752eddad02bbeb86d2f": [
+   "device/google/cuttlefish/apex/keys/com.google.cf.apex.x509.pem"
+  ],
+  "681b0e56a796350c08647352a4db800cc44b2adc8f4c72fa350bd05d4d50264d": [
+   "tools/apksig/src/test/resources/com/android/apksig/rsa-2048-2-1.x509.pem",
+   "tools/apksig/src/test/resources/com/android/apksig/rsa-2048_2.x509.pem"
+  ],
+  "69b50381d98bebcd27df6d7df8af8c8b38d0e51e9168a95ab992d1a9da6082da": [
+   "cts/hostsidetests/appsecurity/certs/pkgsigverify/ec-p521.x509.pem",
+   "tools/apksig/src/test/resources/com/android/apksig/ec-p521.x509.pem"
+  ],
+  "6a46158f87753395a807edcc7640ac99c9125f6b6e025bdbf461ff281e64e685": [
+   "cts/hostsidetests/appsecurity/certs/pkgsigverify/rsa-4096.x509.pem",
+   "tools/apksig/src/test/resources/com/android/apksig/rsa-4096.x509.pem"
+  ],
+  "6a8b96e278e58f62cfe3584022cec1d0527fcb85a9e5d2e1694eb0405be5b599": [
+   "cts/hostsidetests/appsecurity/certs/pkgsigverify/ec-p256.x509.pem",
+   "cts/libs/install/testapp/signing/ec-p256.x509.pem",
+   "cts/tests/tests/security/test-cert-1.x509.pem",
+   "tools/apksig/src/test/resources/com/android/apksig/ec-p256.x509.pem"
+  ],
+  "6c3e52078acc643f9eafbd23ca6e323ab1413d07f9fde3bb8ee09935a991c630": [
+   "cts/hostsidetests/appsearch/certs/cts-appsearch-hosttest-helper-cert-a.x509.pem"
+  ],
+  "6d34fc8da57d5db252ec137a78763edc43829f70f76e0aceccf0b0715795b32e": [
+   "packages/modules/StatsD/apex/com.android.os.statsd.x509.pem"
+  ],
+  "6db4c701ac75b9a29b264dbae2027ad4d34792bee5b4f2c5d5834d960d2f4c81": [
+   "tools/apksig/src/test/resources/com/android/apksig/mldsa-65-conscrypt.x509.pem"
+  ],
+  "6ef8a09a1c719adcc9be004ee627a4b37cc7955f2f6e64e6b07d068f7798d384": [
+   "packages/modules/Wifi/service/ServiceWifiResources/resources-certs/com.android.wifi.resources.x509.pem"
+  ],
+  "6f69d07d2d491493f6bffdd6ecfbfb4e2da71c976f34ecb472e3c41d4ceda411": [
+   "development/apps/PushApiTestAppTwo/cert.x509.pem"
+  ],
+  "70fbd440503ec0bf41f3f21fcc83ffd39880133c27deb0945ed677c6f31d72fb": [
+   "cts/hostsidetests/appsecurity/certs/keysets/cts-keyset-test-a.x509.pem"
+  ],
+  "7310cb6c158e0030e370c9b7927ea1805a15b46f1b1bf0ee5c00950506da6fc8": [
+   "packages/modules/Telecom/apex/com.android.telecom.x509.pem"
+  ],
+  "755154640b3e80eba1e1edeed88a98b73d70a75cfe216e9614b3190af609a67c": [
+   "system/software_defined_vehicle/samples/some_ip/config/broker_apex/com.android.sdv.someip.x509.pem"
+  ],
+  "762989f89ad0ef4247ff6d18b756c0a7aaea1c751cf3239b79e1433d45b0cd1f": [
+   "system/software_defined_vehicle/samples/apex/apex_update_ivi/com.android.sdv.sample.ivi.service.x509.pem"
+  ],
+  "7774f6e1a89e5b259394031f482131c29b385131a0ce1ed2b3e0c6a72ee1e74a": [
+   "system/software_defined_vehicle/update_manager/agent/apex/com.android.sdv.update_manager.x509.pem"
+  ],
+  "7973821bda2cc1de2b1b88b57fa1276dc08e28f18f689f4abc4860cf1fc12189": [
+   "packages/apps/Car/Launcher/libs/appgrid/keys/com_android_car_launcher_test.x509.pem"
+  ],
+  "7cf07947c2f5fbf07ab3956bb5d3120f2a5c30f9a42afae6c95c1ecf6b323068": [
+   "packages/modules/OnDevicePersonalization/apex/com.android.ondevicepersonalization.x509.pem"
+  ],
+  "7e74dae4108d9e0978b808741fdf4e30c626d6b394888a4195de61f1ca7741e9": [
+   "system/software_defined_vehicle/orchestration/apex/com.android.sdv.orchestrator.x509.pem"
+  ],
+  "80d78247e2c63613853ce74c20c97ed1ad6ac703cc8619350793f099d0024a5a": [
+   "system/apex/tests/testdata/apkinapex/com.android.apex.system_ext.test/com.android.apex.system_ext.test.x509.pem"
+  ],
+  "815befc1f7fe2d6b8b44bcb2bb57a37ff270580852391089aae5926faebf7677": [
+   "system/software_defined_vehicle/vsidl/provider/agent/sdv/apex/com.android.sdv.vsidl_provider.x509.pem"
+  ],
+  "817b9d851712308d84054b78d7e28422fdeaca549278050d1619de35878d6218": [
+   "packages/modules/Virtualization/tests/com.android.microdroid.test.tenant0/com.android.microdroid.test.tenant0.x509.pem"
+  ],
+  "834564fac4178deca3da21e1f639813c3f645683f4f266f5b0bb46851558296f": [
+   "system/software_defined_vehicle/samples/vsidl_provider/apex_with_per_bundle_config_file/com.android.sdv.sample.vsidl_provider.apex_with_per_bundle_config_file.x509.pem"
+  ],
+  "83d12d888d6b46158c6dbab3fc324fdee408aec6588559e4054c900a4b444d08": [
+   "packages/apps/CellBroadcastReceiver/apex/com.android.cellbroadcast.x509.pem"
+  ],
+  "8535e3451a4fbbd0b30552096875d7b6ecaef6212a2d4f542beb569c3b6232b7": [
+   "packages/modules/IPsec/apex/com.android.ipsec.x509.pem"
+  ],
+  "882335d2bef770cdc958f2a2dd27900d18259b5c4aceac451ad01f17056583db": [
+   "system/software_defined_vehicle/middleware/service_authz/sdv_local_vm_acl_policy_provider/tests/apex/com.android.sdv.test.authz.local_vm_acl_policy_provider.x509.pem"
+  ],
+  "88c0b41a31943d13226c3f22a86a6b4f300315575a6bc533cbf16c4ef3cfaa37": [
+   "cts/tests/appsearch/certs/cts-appsearch-helper-cert-b.x509.pem"
+  ],
+  "894e88a5b59d791ffdcfd0fc76a52fec2f6e15b943feed34c8d17fe98f00d676": [
+   "system/software_defined_vehicle/vpm/apex/com.android.sdv.vpm.x509.pem"
+  ],
+  "8ad127abae8285b582ea36745f220ab8fe397ffb3b068df19ca22d122c7b3b86": [
+   "build/make/tools/releasetools/testdata/verity.x509.pem"
+  ],
+  "8c3eda2e8eb456b97760d39b12048a5648d1d0c7405476384767ba908d0e8198": [
+   "packages/modules/common/javatests/com/android/modules/updatablesharedlibs/apex/com.android.modules.updatablesharedlibs.x509.pem"
+  ],
+  "8d57bce44edcdfc40abe0ece7e06db9c94b585714a01c25fa846de747c9fb7bb": [
+   "packages/services/Car/apex_car_framework/com.android.car.framework.x509.pem"
+  ],
+  "904077105277494dd77046a35c23af1a324fe05d4582c636e09cf8f88d4285d5": [
+   "packages/modules/HealthFitness/apex/com.android.healthfitness.x509.pem"
+  ],
+  "904b1629a778c751db50bd1e28cafb84499d08562532ebefcd84762339d0c684": [
+   "cts/hostsidetests/appsecurity/certs/cts-testkey2.x509.pem"
+  ],
+  "92d03c410f1bfcbb8993361b5a146ef82b0fb09b85720d4a458c810e55989d06": [
+   "packages/modules/Virtualization/tests/testapk/microdroid_test_app.x509.pem"
+  ],
+  "9369370ffcfdc1e92dae777252c05c483b8cbb55fa9d5fd9f6317f623ae6d8c6": [
+   "cts/hostsidetests/appsecurity/certs/pkgsigverify/ec-p256_3.x509.pem",
+   "cts/tests/tests/security/test-cert-3.x509.pem"
+  ],
+  "936ef217719fcd1c387ae1f67addfdc53119c6097faec6867bfcbec14a2578de": [
+   "packages/modules/Wifi/OsuLogin/certs/com.android.hotspot2.osulogin.x509.pem"
+  ],
+  "9405fca4ed5218d547315217baebaef632f5f11d087e54895771c4b805b0a461": [
+   "system/software_defined_vehicle/samples/diagnostics/v1/apex/com.android.sdv.sample.oem.diagnostics.x509.pem"
+  ],
+  "947c7c4348ba3d8b08a2eae163c6838b541ad4a6b18a578ee036d5c6cadad047": [
+   "cts/hostsidetests/appsecurity/certs/pkgsigverify/ec-p256_5.x509.pem"
+  ],
+  "966a4537058d24098ea213f12d4b24e37ff5a1d8f68deb8a753374881f23e474": [
+   "cts/hostsidetests/appsecurity/certs/pkgsigverify/dsa-3072.x509.pem",
+   "tools/apksig/src/test/resources/com/android/apksig/dsa-3072.x509.pem"
+  ],
+  "97cce0bab292c2d5afb9de90e1810b41a5d25c006a10d10982896aa12ab35a9e": [
+   "cts/hostsidetests/appsecurity/certs/pkgsigverify/dsa-2048.x509.pem",
+   "tools/apksig/src/test/resources/com/android/apksig/dsa-2048.x509.pem"
+  ],
+  "986ded2d05b41994bedc43fd159e164e6a05c73a799c25d56a7fa4d8529a1d9a": [
+   "system/software_defined_vehicle/common/performance_image/generated/com.android.sdv.performance.apex4/com.android.sdv.performance.apex4.x509.pem"
+  ],
+  "9c10a9909d9d351f3e6c478a8789ff5070bb093a05f003afad0bae402b566d3c": [
+   "build/make/tools/releasetools/testdata/testkey_with_passwd.x509.pem"
+  ],
+  "9d76e57e9256cced1f955c9e8e4d61f831ea30ab64d6bf04ce720096ad2801b1": [
+   "system/apex/tests/testdata/maxsdk/com.android.apex.maxsdk.test/com.android.apex.maxsdk.test.x509.pem"
+  ],
+  "a1ceeef0869dbff08b0d5f8b6f01fa608256aaee61e27fb1276721c3aa739f99": [
+   "hardware/interfaces/apexkey/com.android.hardware.x509.pem"
+  ],
+  "a286c79fa60febfe2faed31fe7715d639094eb36a5147588c094075a7a6ab870": [
+   "packages/modules/Telephony/apex/com.android.telecom.resources.x509.pem"
+  ],
+  "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc": [
+   "bootable/recovery/tests/testdata/testkey_v1.x509.pem",
+   "build/make/target/product/security/testkey.x509.pem",
+   "cts/hostsidetests/library/testkey.x509.pem",
+   "system/apex/shim/build/alice.x509.pem"
+  ],
+  "a6ccc500ff0e7421200eb66a7fe174ef1b00e52ca91727070cbedf061ff76c35": [
+   "build/make/target/product/security/bluetooth.x509.pem"
+  ],
+  "a90b80bd307b71bb4029674c5c4fe18066994e352eac933b7b68266210cafb53": [
+   "cts/tests/appsearch/certs/cts-appsearch-helper-cert-a.x509.pem"
+  ],
+  "a9f62487eb3ee53fba868137a7f31d5b59902beb90cc2c8a85450a7f52c3d683": [
+   "packages/modules/CrashRecovery/apex/com.android.crashrecovery.x509.pem"
+  ],
+  "aa54d9a5acee629b1ac681311688eded12a3a3c7eb7215258a2f8340f28be978": [
+   "packages/services/display_safety/service/product/harry_apex/keys/com.google.display_safety.har.x509.pem"
+  ],
+  "abe90fbd47d3dc8fbf93d924c22b3a3de7b7269cf87bbfb43cf092b036eadb0f": [
+   "packages/modules/Virtualization/build/compos/com.android.compos.x509.pem"
+  ],
+  "abf21f9e2af1d881cc673fddcefa6ed9c269a437bd64b279cf45844cfd589126": [
+   "build/make/target/product/security/sdk_sandbox.x509.pem"
+  ],
+  "ac46d23a3ff846e549bbc21fd1e056e24464fec4a377497b1f319b7949b37214": [
+   "system/timezone/apex/com.android.tzdata.x509.pem"
+  ],
+  "ae0a71129a4e7ac2e0fe7b8a124732bc01668d5820da8af97f246696dc50752c": [
+   "packages/modules/vndk/apex/com.android.vndk.x509.pem"
+  ],
+  "aec36e0875406a8d4ffd513328532f8f28fab793ef16251d601acf533137212a": [
+   "cts/hostsidetests/compilation/certs/testkey.x509.pem"
+  ],
+  "b031c04525e9a67984d1ce5a621d2b775ee3fb4df9c8ebf41acf484ce0215493": [
+   "cts/tests/tests/packageinstaller/test-apps/sufficientverifierreject/sufficient_verifier_cert.x509.pem"
+  ],
+  "b12d03bda8bcca69dae98ba760d3329080c51130d61c7728df0fb70bce826f9a": [
+   "packages/modules/Wifi/apex/com.android.wifi.x509.pem"
+  ],
+  "b1480685e73fd827c0fa60502269cd4b0c3444a9a2af0332c4b55678c86d117f": [
+   "packages/modules/Scheduling/apex/com.android.scheduling.x509.pem"
+  ],
+  "b2ccc7cd4af221536b59514f4b21e760604243729959de6a56c56a9c7ad4bc54": [
+   "build/make/tools/releasetools/testdata/testkey.x509.pem"
+  ],
+  "bb77a72efc60e66501ab75953af735874f82cfe52a70d035186a01b3482180f3": [
+   "tools/apksig/src/test/resources/com/android/apksig/rsa-2048_3.x509.pem"
+  ],
+  "bc5e64eab1c4b5137c0fbc5ed05850b3a148d1c41775cffa4d96eea90bdd0eb8": [
+   "cts/hostsidetests/appsecurity/certs/pkgsigverify/rsa-1024.x509.pem",
+   "tools/apksig/src/test/resources/com/android/apksig/rsa-1024.x509.pem"
+  ],
+  "bc98a349fffd1e996cc9c986e7ac7d55692546f3b74977df9425138bb6ff60c9": [
+   "packages/modules/UprobeStats/apex/com.android.uprobestats.x509.pem"
+  ],
+  "c03f28e16830c13c36fcd75cdd9454778bb6f6007b6694688a67a1df3a58e46f": [
+   "bootable/recovery/tests/testdata/testkey_v5.x509.pem"
+  ],
+  "c06adf92c5550b4e3deb894246532d622886d3c68bfea63ea5edde29bea3c4db": [
+   "bootable/recovery/tests/testdata/testkey_v4.x509.pem"
+  ],
+  "c06c0f02838633c9b1d9c53ffe04c7c408c34e644dd36e083e931f0c8fec46d2": [
+   "packages/modules/Nfc/apex/com.android.nfcservices.x509.pem"
+  ],
+  "c1136a0320aa8663efebdc3fa0c2ee88cb083e80ae84cd21f00b65aedb547709": [
+   "system/apex/tests/testdata/apkinapex/com.android.apex.system.test/com.android.apex.system.test.x509.pem"
+  ],
+  "c14493db54ed537183985ad8c8705bfc6ec6cf205dbddba835e722b845cd437e": [
+   "system/software_defined_vehicle/common/performance_image/generated/com.android.sdv.performance.apex5/com.android.sdv.performance.apex5.x509.pem"
+  ],
+  "c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8": [
+   "build/make/target/product/security/platform.x509.pem",
+   "build/make/tools/releasetools/testdata/platform.x509.pem"
+  ],
+  "c97c5176edc415d188eb1f33246e956920f399857ec9112a7c1e9dd9c0793637": [
+   "packages/modules/Connectivity/service/ServiceConnectivityResources/resources-certs/com.android.connectivity.resources.x509.pem"
+  ],
+  "ca0575f4d973cf3e64e6c38a184e4d308cdd91957d7c93bdf5d30783afb4d80e": [
+   "system/software_defined_vehicle/common/performance_image/generated/com.android.sdv.performance.apex2/com.android.sdv.performance.apex2.x509.pem"
+  ],
+  "cc4527c2c9641d4df6103399e253796223dd6dfc3e5272eefbad0699a54efde4": [
+   "system/apex/tests/testdata/apkinapex/com.android.apex.product.test/com.android.apex.product.test.x509.pem"
+  ],
+  "ccc51124be4ab8f81bca7d32f6b3eb1ae04770e5ddfcc73a0108e1f94ec9f5f2": [
+   "packages/modules/AdServices/adservices/apk/com.android.adservices.api.x509.pem"
+  ],
+  "ce7b2b47ae2b7552c8f92cc29124279883041fb623a5f194a82c9bf15d492aa0": [
+   "build/make/target/product/security/cts_uicc_2021.x509.pem"
+  ],
+  "cf28bbe3ffc1b085802e8330a5727884834a483f9f62e1449d5949cf26b4eb81": [
+   "cts/tests/tests/content/data/test-cert.x509.pem"
+  ],
+  "cf56ad24a273ee26a656cc5cb5de804feb1806543105581ff43c1e1382aad9bd": [
+   "packages/modules/DeviceLock/apex/com.android.devicelock.x509.pem"
+  ],
+  "d760873d812fe1cfc02c15ed416ab774b2d4c2e936df6d8b6707277479d4812f": [
+   "cts/tests/BlobStore/certs/cts-blob-helper-cert2.x509.pem"
+  ],
+  "d78405f761ff6236cc9b570347a570aba0c62a129a3ac30c831c64d09ad95469": [
+   "cts/hostsidetests/appsecurity/certs/pkgsigverify/ec-p256_2.x509.pem",
+   "cts/libs/install/testapp/signing/ec-p256_2.x509.pem",
+   "cts/tests/tests/security/test-cert-2.x509.pem",
+   "tools/apksig/src/test/resources/com/android/apksig/ec-p256_2.x509.pem"
+  ],
+  "dacdd9ce1687d8e9112d549fe0d5fb85df4e72c758f21e39a9ff29be7db991d9": [
+   "system/software_defined_vehicle/samples/service_bundles_registry/common/apex_key/com.sdv.google.sample.service_bundles_registry.key.x509.pem"
+  ],
+  "dc79bd290055f3d9add62f33a37e42fedfdc2ab10828d3a4d56d638ecebddfce": [
+   "packages/modules/Wifi/WifiDialog/certs/com.android.wifi.dialog.x509.pem"
+  ],
+  "dd15767b8bfe8c4105317f46bf4ea788e78d441aa90dc3768bb2da4b46c9a50e": [
+   "packages/modules/SdkExtensions/com.android.sdkext.x509.pem"
+  ],
+  "df5cd5d9a5b87efbfa306ce416347866c9ffe6d4f1749f1ddeead8b20dadc5f6": [
+   "frameworks/base/services/tests/apexsystemservices/apexes/test_com.android.server/test_com.android.server.x509.pem"
+  ],
+  "e1dbadce60dc080d15b58a014b0dcf9400e24de23fa00b287a5a982bfebda2ee": [
+   "build/make/target/product/security/networkstack.x509.pem"
+  ],
+  "e25f17858d6500dc005cdbdae585ed4d1fdc4773f9701ae0ed9f05eb61839b9a": [
+   "tools/apksig/src/test/resources/com/android/apksig/mldsa-87-conscrypt.x509.pem"
+  ],
+  "e3b3ebde36f4b8452c12c1a5edf2ab8c60b1c4a6f83ddb44fc7a70ae6992b8d3": [
+   "system/software_defined_vehicle/health_monitor/apex/com.android.sdv.health.x509.pem"
+  ],
+  "e49582ff3a0aa4c5589fc5feaac6b7d6e757199dd0c6742df7bf37c2ffef95f5": [
+   "cts/hostsidetests/appsecurity/certs/keysets/cts-keyset-test-b.x509.pem"
+  ],
+  "e4b7abfa2d0a463b560166f579ba64b9fb13b4832d902384d4e90de244d16be1": [
+   "test/vts-testcase/security/gbl/data/gbl/202504/gbl_key.x509.pem"
+  ],
+  "e4f695f0edc1ee68a9e697b388be250ed635f80c6d098594f87e431e8aed59bc": [
+   "frameworks/base/core/tests/overlaytests/remount/test-apps/certs/rro-remounted-test-a.x509.pem"
+  ],
+  "e5dec8394a8c93b8eebb3a0bbc3c0d7eccd394855792c8ed0345d8fb0c89b470": [
+   "system/software_defined_vehicle/common/performance_image/generated/com.android.sdv.performance.apex1/com.android.sdv.performance.apex1.x509.pem"
+  ],
+  "eba3685e799f59804684abebf0363e14ccb1c213e2b954a22669714ed97f61e9": [
+   "tools/apksig/src/test/resources/com/android/apksig/rsa-1024_2.x509.pem"
+  ],
+  "ec8ea2d48b7951a473a2959535ce233d380f7068d2f590e1eb9db57861150095": [
+   "system/software_defined_vehicle/samples/vhal_proxy/apex/com.android.sdv.sample.vsidl_vhal_proxy_integration.x509.pem"
+  ],
+  "ed1611db057d251ed588566771798af3d32d5872c2ce8b1477c25b1d9e6f8c8b": [
+   "frameworks/base/core/tests/coretests/certs/unit_test.x509.pem"
+  ],
+  "f0e86ef6ad34d514adbedbd1f1a45ece22898afb9de96f121fdac7c833fa2c67": [
+   "system/software_defined_vehicle/samples/sdv_gateway/apex/com.android.sdv.samples.gateway.x509.pem"
+  ],
+  "f2212b58830894103e591b807d0b8eee1128f5d1eea1763295a4ec5e16b86b9f": [
+   "cts/hostsidetests/compilation/certs/testkey2.x509.pem"
+  ],
+  "f377b9b3bda066d041050e771649ad623afaf738bf8ca44f5b9de88e00cc1a89": [
+   "bootable/recovery/tests/testdata/testkey_4096bits.x509.pem",
+   "packages/modules/DnsResolver/apex/com.android.resolv.x509.pem",
+   "system/apex/tests/testdata/testcert.x509.pem"
+  ],
+  "f3c6b37909f6df310652fbd7c55ec27d3079dcf695dc6e75e22ba7c4e1c95601": [
+   "cts/hostsidetests/appsecurity/certs/pkgsigverify/rsa-16384.x509.pem",
+   "tools/apksig/src/test/resources/com/android/apksig/rsa-16384.x509.pem"
+  ],
+  "f44c79af2f4ee6c96e340e31e6124ad045fa984e0fd79927e125ac06392dd31d": [
+   "packages/modules/HealthFitness/apk/com.android.healthconnect.controller.x509.pem"
+  ],
+  "f467b63a10b5a51b35dade1cdb4dd4fbe4011855c9775a7fbdcdec8f1be20677": [
+   "development/apps/PushApiTestAppOne/cert.x509.pem"
+  ],
+  "f69a97df52433ce72cb0f8d92d9038760e51968a1f1a38589aed3a6e8182bdd9": [
+   "system/software_defined_vehicle/samples/update_manager/client/apex/com.android.sdv.sample.update_manager.client.x509.pem"
+  ],
+  "f7314f4054db4835ecdca3aee08de6bbb32405dbf22bba31b52497c970626605": [
+   "frameworks/av/apex/com.android.media.swcodec.x509.pem"
+  ],
+  "f882fc6ced93980b00a2c17e8e0fc4044e4d1416047b6a77e01758aca73b37cd": [
+   "system/apex/apexer/testdata/com.android.example.apex.x509.pem"
+  ],
+  "fae9122a8721d6e2a196d2224dffcf773c9127e2bb956cbddb40b009192ffdfd": [
+   "build/make/target/product/security/nfc.x509.pem"
+  ],
+  "fb5dbd3c669af9fc236c6991e6387b7f11ff0590997f22d0f5c74ff40e04fca8": [
+   "cts/hostsidetests/appsecurity/certs/pkgsigverify/rsa-2048.x509.pem",
+   "tools/apksig/src/test/resources/com/android/apksig/internal/util/rsa-2048-2-certs.x509.pem",
+   "tools/apksig/src/test/resources/com/android/apksig/internal/util/rsa-2048.x509.pem",
+   "tools/apksig/src/test/resources/com/android/apksig/rsa-2048.x509.pem"
+  ],
+  "fb6f4cc467c55cc6ef1fce7198c49b5fe16749ee90135b8d593da0431d7f4407": [
+   "packages/modules/NeuralNetworks/apex/com.android.neuralnetworks.x509.pem"
+  ],
+  "fb968ba6d2818420b3fc04254551a97677cd8770083e53c5af29537c09054eb9": [
+   "cts/tests/tests/content/src/android/content/pm/cts/allowcomponentaccess/helperapps/certs/cts-allow-access-cert.x509.pem"
+  ],
+  "fee7c19ff9bfb4197b3727b9fd92d95406b1bd96db99ea642f5faac019a389d7": [
+   "cts/hostsidetests/appsecurity/certs/pkgsigverify/dsa-1024.x509.pem",
+   "tools/apksig/src/test/resources/com/android/apksig/dsa-1024.x509.pem"
+  ]
+ }
+}

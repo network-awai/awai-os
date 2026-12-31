@@ -7,7 +7,8 @@
       "id": "user-release-keys",
       "label": "user build signed with release keys",
       "required": true,
-      "probe": "target-files SYSTEM/build.prop: ro.build.type=user and ro.build.tags=release-keys",
+      "evidence": "signers",
+      "probe": "target-files SYSTEM/build.prop: ro.build.type=user and ro.build.tags=release-keys; android/release-signing/product/read_signers.py and signer_check.py public: no APK or APEX has a public AOSP certificate, except com.android.apex.cts.shim.apex",
       "basis": "user builds close adb over TCP (fact user-no-adb-tcp); shipping builds are user"
     },
     {
