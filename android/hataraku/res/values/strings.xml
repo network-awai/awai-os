@@ -147,4 +147,30 @@
     <string name="p_failed">That did not work</string>
     <string name="p_failed_body">Nothing was changed. Please try again.</string>
     <string name="note_ends">When the agreement ends</string>
+
+    <!-- the door to the other computers of the network -->
+    <string name="c_open">Open</string>
+    <string name="b_own_net">Every app on this computer can use it without a key. Other computers in the same network can use it with the key.</string>
+    <string name="b_net">Computers in the same network can use it with this address and the key.</string>
+    <string name="b_net_none">There is no cable and no Wi-Fi connection. It opens when there is one.</string>
+    <string name="b_net_not_allowed">Allow “Local network” for this app in the Android settings.</string>
+    <string name="b_net_taken">Another app is using this address.</string>
+    <string name="net_title">Use from other computers</string>
+    <string name="net_look">Use from other computers too</string>
+    <string name="net_lead">Lets the computers in the same network at your home or office use this AI.</string>
+    <string name="net_key">Key</string>
+    <string name="net_key_v">They need a key. You see it on the next page. Give it only to people who may use this AI.</string>
+    <string name="net_far">Internet</string>
+    <string name="net_far_v">Nobody can use it from the internet, not even with the key.</string>
+    <string name="net_stop_v">Press “Close” once and it ends at once. Until then it also stays open after a restart.</string>
+    <string name="net_plain">This connection is not encrypted.</string>
+    <string name="net_plain_body">Anyone who can listen in on the same network can read the questions and the key. Use it only in a network you trust.</string>
+    <string name="net_pin">The screen lock confirms that it is you.</string>
+    <string name="net_no">Do not use</string>
+    <string name="net_yes">Let them use it</string>
+    <string name="net_pin_title">Let other computers use this AI</string>
+    <string name="net_show">Show the key</string>
+    <string name="net_show_title">Show the key</string>
+    <string name="net_renew">Make a new key</string>
+    <string name="net_close">Close</string>
 </resources>

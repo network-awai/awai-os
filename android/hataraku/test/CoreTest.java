@@ -26,7 +26,7 @@ public final class CoreTest {
         records(v);
         signatures(v);
         hpke(m(v, "hpke"));
-        door();
+        door(); network();
         chat(); evm(); show(); stops();
         System.out.println(ran + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -124,7 +124,8 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
     static InetAddress at(int... b) throws Exception { return InetAddress.getByAddress(new byte[] {(byte) b[0], (byte) b[1], (byte) b[2], (byte) b[3]}); }
     static void door() throws Exception {
         InetAddress lo = InetAddress.getByName("127.0.0.1"), here = at(192, 168, 1, 20), near = at(192, 168, 1, 30), far = InetAddress.getByName("8.8.8.8"), overlay = at(100, 64, 0, 9);
-        String key = "k".repeat(43), at = here.getHostAddress() + ":18900";
+        Lan.Place place = new Lan.Place(here, 24);
+        String key = Lan.newKey(), at = here.getHostAddress() + ":18900";
         List<Object[]> cases = new ArrayList<>();
         cases.add(new Object[] {"the machine itself", 200, lo, lo, head("host", "127.0.0.1:18900"), null});
         cases.add(new Object[] {"the machine itself, by name", 200, lo, lo, head("host", "localhost:18900"), null});
@@ -134,12 +135,113 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         cases.add(new Object[] {"no host", 403, lo, lo, head(), null});
         cases.add(new Object[] {"network, closed", 403, near, here, head("host", at, "authorization", "Bearer " + key), null});
         cases.add(new Object[] {"network, no key", 401, near, here, head("host", at), key});
-        cases.add(new Object[] {"network, wrong key", 401, near, here, head("host", at, "authorization", "Bearer " + "j".repeat(43)), key});
+        cases.add(new Object[] {"network, wrong key", 401, near, here, head("host", at, "authorization", "Bearer " + Lan.newKey()), key});
         cases.add(new Object[] {"network, key", 200, near, here, head("host", at, "authorization", "Bearer " + key), key});
         cases.add(new Object[] {"network, key, page", 403, near, here, head("host", at, "authorization", "Bearer " + key, "origin", "http://" + near.getHostAddress()), key});
         cases.add(new Object[] {"internet, key", 403, far, here, head("host", at, "authorization", "Bearer " + key), key});
+        cases.add(new Object[] {"the network next door, key", 403, at(192, 168, 2, 30), here, head("host", at, "authorization", "Bearer " + key), key});
         cases.add(new Object[] {"overlay network, key", 403, overlay, here, head("host", at, "authorization", "Bearer " + key), key});
-        for (Object[] c : cases) is("door: " + c[0], c[1], Door.check((InetAddress) c[2], (InetAddress) c[3], 18900, (Http.Head) c[4], (String) c[5]).status());
+        for (Object[] c : cases) is("door: " + c[0], c[1], Door.check((InetAddress) c[2], (InetAddress) c[3], 18900, (Http.Head) c[4], c[5] == null ? null : place, c[5] == null ? null : digest(c[5])).status());
+        // near() alone, as the door asks it before it reads a word.
+        Object[][] peers = {{near, true}, {at(192, 168, 1, 255), true}, {at(192, 168, 2, 30), false}, {at(10, 0, 0, 1), false}, {far, false}, {overlay, false}, {lo, false}, {InetAddress.getByName("::1"), false}, {InetAddress.getByName("fe80::1"), false}};
+        for (Object[] x : peers) is("near " + x[0], x[1], place.near((InetAddress) x[0]));
+        is("a /16", true, new Lan.Place(at(172, 16, 1, 1), 16).near(at(172, 16, 200, 9)));
+        is("a network of everybody", false, new Lan.Place(here, 0).near(near));
+        is("a public address of its own", false, new Lan.Place(at(8, 8, 4, 4), 16).near(far));
+        is("a key", true, key.matches("([0-9a-hjkmnp-tv-z]{4}-){7}[0-9a-hjkmnp-tv-z]{4}"));
+        is("another key each time", false, key.equals(Lan.newKey()));
+        is("a key as somebody types it", digest(key), digest(" " + key.toUpperCase().replace("-", "").replace('0', 'O').replace('1', 'l')));
+    }
+    static String digest(Object key) { Path f = null; try { f = Files.createTempFile("lan", ".json"); Files.delete(f); Lan l = new Lan(new Store(f.toFile())); l.open((String) key); return l.digest(); } catch (java.io.IOException e) { throw new IllegalStateException(e); } finally { if (f != null) f.toFile().delete(); } }
+
+    /** Asks like a program on another computer: status and text, or -1 when nobody answers. */
+    static Object[] ask(java.net.Socket s, String host, String key, String path, String body) {
+        try (s) {
+            s.setSoTimeout(5000);
+            s.getOutputStream().write(Crypto.utf8((body == null ? "GET " : "POST ") + path + " HTTP/1.1\r\nHost: " + host + "\r\n" + (key == null ? "" : "Authorization: Bearer " + key + "\r\n") + "Content-Length: " + (body == null ? 0 : body.length()) + "\r\n\r\n" + (body == null ? "" : body)));
+            String t = new String(s.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            return new Object[] {t.isEmpty() ? -1 : Integer.parseInt(t.split(" ")[1]), t};
+        } catch (java.io.IOException e) { return new Object[] {-1, String.valueOf(e)}; }
+    }
+    static java.net.Socket to(String at) throws java.io.IOException { String[] p = at.split(":"); java.net.Socket s = new java.net.Socket(); s.connect(new java.net.InetSocketAddress(p[0], Integer.parseInt(p[1])), 3000); return s; }
+    static int status(String at, String host, String key) { try { return (int) ask(to(at), host, key, "/v1/models", null)[0]; } catch (java.io.IOException e) { return -1; } }
+    /** Whether a caller from this computer arrives under its own address. The bridges of containers and virtual devices write another one. */
+    static boolean keeps(InetAddress a) {
+        try (java.net.ServerSocket d = new java.net.ServerSocket(); java.net.Socket c = new java.net.Socket()) {
+            d.bind(new java.net.InetSocketAddress(a, 0)); c.connect(d.getLocalSocketAddress(), 2000);
+            try (java.net.Socket p = d.accept()) { return p.getInetAddress().equals(a); }
+        } catch (java.io.IOException e) { return false; }
+    }
+    /** The open door, on the address this computer really has in its network. */
+    static void network() throws Exception {
+        Lan.Place place = null;
+        for (java.net.NetworkInterface n : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) if (n.isUp()) for (java.net.InterfaceAddress a : n.getInterfaceAddresses()) if (place == null && Lan.isPrivate(a.getAddress()) && a.getNetworkPrefixLength() >= 8 && a.getNetworkPrefixLength() <= 30 && keeps(a.getAddress())) place = new Lan.Place(a.getAddress(), a.getNetworkPrefixLength());
+        if (place == null) { System.out.println("SKIPPED the door to the network: this computer has no private address"); return; }
+        // An engine that answers in two halves, the second one when the test says so.
+        java.util.concurrent.Semaphore go = new java.util.concurrent.Semaphore(0, true), began = new java.util.concurrent.Semaphore(0);
+        Chat.Engine engine = () -> new Chat.Line() {
+            private final byte[] half = Crypto.utf8("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nhalf");
+            private int part;
+            public java.io.InputStream in() { return new java.io.InputStream() {
+                public int read() { throw new UnsupportedOperationException(); }
+                public int read(byte[] b, int from, int n) { if (part++ == 0) { began.release(); System.arraycopy(half, 0, b, from, half.length); return half.length; } if (part > 2) return -1; go.acquireUninterruptibly(); b[from] = '!'; return 1; }
+            }; }
+            public java.io.OutputStream out() { return java.io.OutputStream.nullOutputStream(); }
+            public void close() { }
+        };
+        Path f = Files.createTempFile("lan", ".json"); Files.delete(f);
+        Lan lan = new Lan(new Store(f.toFile()));
+        Model.Found model = new Model.Found("m", null, null, 0, null);
+        String key = Lan.newKey(), q = "{\"messages\":[{\"role\":\"user\",\"content\":\"x\"}]}";
+        java.util.concurrent.ExecutorService all = java.util.concurrent.Executors.newCachedThreadPool();
+        try (Face face = new Face(new Face.Inside() { public Model.Found model() { return model; } public Chat.Engine engine() { return engine; } }, 0)) {
+            String own = "127.0.0.1:" + face.port(), at = place.here().getHostAddress() + ":" + face.port();
+            is("network, closed from the start", -1, status(at, at, key));
+            face.network(place, lan.digest()); is("network, never switched on", -1, status(at, at, key));
+            lan.open(key); face.network(place, lan.digest());
+            is("network, where", at, face.networkAddress());
+            is("network, no key", 401, status(at, at, null));
+            is("network, wrong key", 401, status(at, at, Lan.newKey()));
+            is("network, a name that points here", 403, status(at, "ai.example:" + face.port(), key));
+            is("network, key", 200, status(at, at, key));
+            is("own programs need no key", 200, status(own, own, null));
+            String card = (String) ask(to(at), at, key, "/.well-known/agent-card.json", null)[1];
+            is("the card says where, and that a key is needed", true, card.contains("http://" + at + "/v1/") && card.contains("\"bearer\""));
+            is("the key is in no file", false, Files.readString(f).contains(key));
+
+            // Five questions from the network: one at the engine, three wait, the fifth finds no place. Own programs still get in.
+            List<java.util.concurrent.Future<Object[]>> asked = new ArrayList<>();
+            for (int i = 0; i < 4; i++) { java.net.Socket s = to(at); asked.add(all.submit(() -> ask(s, at, key, "/v1/chat/completions", q))); }
+            began.acquire(); Thread.sleep(300);
+            is("only one of them at the engine", 0, began.availablePermits());
+            is("no fifth place", 503, status(at, at, key));
+            is("room for own programs", 200, status(own, own, null));
+            var mine = all.submit(() -> ask(to(own), own, null, "/v1/chat/completions", q));
+            began.acquire(); while (go.getQueueLength() < 2) Thread.sleep(10); // both wait for their second half, and get it in this order
+            go.release(2);
+            is("the own question is answered while others wait", true, ((String) mine.get()[1]).endsWith("half!"));
+
+            // Another key ends the old one, also for whoever is inside right now.
+            began.acquire();
+            String next = Lan.newKey(); lan.open(next); face.network(place, lan.digest());
+            is("the old key", 401, status(at, at, key)); is("the new key", 200, status(at, at, next));
+            go.release(9);
+            int whole = 0; for (var x : asked) if (((String) x.get()[1]).endsWith("half!")) whole++;
+            is("answers that came through before the old key ended", 1, whole);
+
+            while (go.availablePermits() > 8) Thread.sleep(10); // the one that was cut off has left the engine
+            go.drainPermits(); began.drainPermits();
+            var last = all.submit(() -> ask(to(at), at, next, "/v1/chat/completions", q));
+            began.acquire();
+            lan.close(); is("closed from the press on", null, lan.digest()); face.network(place, lan.digest());
+            is("a question is cut off when the door closes", false, ((String) last.get()[1]).endsWith("half!"));
+            is("network, closed again", -1, status(at, at, next)); is("where, when closed", null, face.networkAddress());
+            is("own programs go on", 200, status(own, own, null));
+            is("the disk does not know it yet", true, Json.str(new Store(f.toFile()).read(), "lan") != null);
+            lan.settle(); is("closed after a power cut too", null, new Lan(new Store(f.toFile())).digest());
+            is("a key that is no longer the one", false, lan.opens(next));
+            go.release(9);
+        } finally { all.shutdownNow(); f.toFile().delete(); }
     }
     /** The known addresses of the secrets 1, 2 and of the first account of Anvil, and the known digests of nothing and of a text longer than one block. */
     static void evm() {
@@ -217,6 +319,12 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         is("own use on", new Show.Part("good", "c_on", "b_own", "stop"), page(Json.of(), Json.of(), null).own());
         is("own use starts", "c_starting", page(Json.of("engine", null), Json.of(), null).own().chip());
         is("the door is taken", "b_door", page(Json.of("problem", "door-is-taken"), Json.of(), null).own().body());
+        for (Object[] x : new Object[][] {{null, Json.of("on", false)}, {null, Json.of("on", false, "problem", "no-network")}, {"b_net", Json.of("on", true, "at", "192.168.1.20:18900")}, {"b_net_none", Json.of("on", true, "problem", "no-network")},
+            {"b_net_not_allowed", Json.of("on", true, "problem", "not-allowed")}, {"b_net_taken", Json.of("on", true, "problem", "door-is-taken")}, {"b_net_taken", Json.of("on", true, "at", "192.168.1.20:18900", "problem", "what-nobody-knows")}}) {
+            Show.Part n = Show.network(Json.of("network", x[1]));
+            is("other computers " + x[1], x[0], n == null ? null : n.body());
+        }
+        is("other computers, not open yet", "c_starting", Show.network(Json.of("network", Json.of("on", true))).chip());
         Show.Page none = page(Json.of("engine", null), no("no-model-file"), "no-model-file");
         is("no model", List.of("p_no_model", "c_attention", "c_attention"), List.of(none.banners().get(0).title(), none.own().chip(), none.lend().chip()));
         is("a wrong one", "p_wrong_model", page(Json.of(), Json.of(), "wrong-model-file").banners().get(0).title());

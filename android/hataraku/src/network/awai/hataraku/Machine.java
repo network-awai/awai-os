@@ -23,6 +23,7 @@ import network.awai.hataraku.core.Chat;
 import network.awai.hataraku.core.Consent;
 import network.awai.hataraku.core.Face;
 import network.awai.hataraku.core.Json;
+import network.awai.hataraku.core.Lan;
 import network.awai.hataraku.core.Mail;
 import network.awai.hataraku.core.Model;
 import network.awai.hataraku.core.Node;
@@ -50,6 +51,8 @@ final class Machine {
     private final Context credentialStorage;
     private final Store store;
     private final Own ownUse;
+    private final Lan lan;
+    private final Place place;
     private final File folder;
     private final Records.Signer key;
     private final Mail mail;
@@ -61,7 +64,7 @@ final class Machine {
     private volatile Face face;
     private volatile Runner runner;
     private volatile ExecutorService worker;
-    private volatile String ownProblem;
+    private volatile String ownProblem, lanProblem;
     private boolean started;
     /** Where the mailbox is, for the agreement; null without a desk. */
     final String origin;
@@ -106,6 +109,8 @@ final class Machine {
         catch (GeneralSecurityException e) { problem = "no-machine-key"; Log.w(TAG, "the key store gives no key", e); }
         key = k; mail = m; node = n; lendingProblem = problem; origin = where;
         ownUse = n == null ? new Own(store) : n.own;
+        lan = new Lan(store);
+        place = new Place(c, this::lookNow);
 
         c.getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
             @Override public void onAvailable(Network network) { Runner r = runner; if (r != null) r.again(); }
@@ -135,16 +140,17 @@ final class Machine {
 
     boolean ownUse() { return ownUse.on(); }
     /** Whether anything should run on this machine at all. */
-    boolean wanted() { return here.isServer() && (ownUse() || ownUse.unsettled() || node != null && node.needsLine()); }
+    boolean wanted() { return here.isServer() && (ownUse() || ownUse.unsettled() || lan.unsettled() || node != null && node.needsLine()); }
     private boolean lends() { return node != null && node.againstRunning().isEmpty(); }
 
     private void look() {
         // A stop the disk did not take. It holds already.
-        try { ownUse.settle(); } catch (IOException full) { /* again in two seconds */ }
+        try { ownUse.settle(); lan.settle(); } catch (IOException full) { /* again in two seconds */ }
         try {
             boolean server = here.isServer(), forOwn = server && ownUse(), forJobs = server && lends();
             if (!forOwn && face != null) { face.close(); face = null; }
             if (forOwn && face == null) open();
+            network();
             long now = System.nanoTime() / 1_000_000_000;
             if (server && now - lookedAt >= LOOK_FOR_MODEL_SEC) { lookedAt = now; model = Model.find(catalogue, folders, store); checking = false; }
             Model.Found m = model;
@@ -170,6 +176,20 @@ final class Machine {
             ownProblem = null;
         } catch (IOException e) { ownProblem = "door-is-taken"; }
     }
+    /** Lets the other computers of the network in while the owner wants it, at the address this computer has there right now. */
+    private void network() {
+        Lan.Place at = place.now();
+        // One at a time with {@link #shutNetwork}, or this could open again what was closed a moment ago.
+        synchronized (lan) {
+            Face f = face;
+            String digest = lan.digest();
+            if (f == null) return;
+            try {
+                f.network(at, digest);
+                lanProblem = digest == null ? null : !place.allowed() ? "not-allowed" : at == null ? "no-network" : null;
+            } catch (IOException e) { lanProblem = "door-is-taken"; }
+        }
+    }
     private Engine fit(Engine e, boolean wanted, String name, int context, Model.Found m) {
         if (e != null && (!wanted || !e.model.sha256().equals(m.sha256()))) { e.close(); e = null; }
         if (e != null || !wanted) return e;
@@ -193,7 +213,30 @@ final class Machine {
     void ownUse(boolean on) throws IOException { try { ownUse.set(on); } finally { lookNow(); } }
     /** `kind` as in {@link Node#stop}. A stop holds from here on, whatever the disk or the line does. */
     void stopLending(String kind) { try { if (node != null) node.stop(kind); } catch (IOException e) { Log.w(TAG, "the stop holds, but the disk did not take it yet", e); } finally { lookNow(); } }
-    void stopOwn() { try { ownUse(false); } catch (IOException e) { Log.w(TAG, "the stop holds, but the disk did not take it yet", e); } }
+    /** Ends the door to the network too, so that it does not open again by itself when own use goes on. */
+    void stopOwn() { shutNetwork(); try { ownUse(false); lan.settle(); } catch (IOException e) { Log.w(TAG, "the stop holds, but the disk did not take it yet", e); } }
+    /** Only after the screen lock was opened. The key stays readable for the owner, in the storage that opens with the lock. */
+    void openNetwork() throws IOException {
+        String no = !credentialStorage.getSystemService(KeyguardManager.class).isDeviceSecure() ? "no-screen-lock" : !ownUse() ? "own-use-is-off" : null;
+        if (no != null) throw new IllegalStateException(no);
+        String key = Lan.newKey();
+        new Store(new File(credentialStorage.getFilesDir(), "network-key.json")).write(s -> s.put("key", key));
+        try { lan.open(key); } finally { lookNow(); }
+    }
+    /** The key for other computers, or null when a new one has to be made. Asked for only right after the screen lock was opened. */
+    String networkKey() throws IOException {
+        String key = Json.str(new Store(new File(credentialStorage.getFilesDir(), "network-key.json")).read(), "key");
+        return lan.opens(key) ? key : null;
+    }
+    void closeNetwork() {
+        shutNetwork();
+        try { lan.settle(); } catch (IOException e) { Log.w(TAG, "the stop holds, but the disk did not take it yet", e); }
+    }
+    /** Closes the door now, before anything is written. */
+    private void shutNetwork() {
+        lan.close();
+        synchronized (lan) { Face f = face; if (f != null) try { f.network(null, null); } catch (IOException e) { Log.w(TAG, "the door to the network", e); } }
+    }
     /** One press ends everything: the own door, and the lending until the owner signs again. */
     void stopAll() {
         stopOwn();
@@ -284,6 +327,7 @@ final class Machine {
         Map<String, Object> s = store.read();
         return Json.of("server", here.isServer(), "cpu", here.cpu, "watt", here.watt, "reading", here.reading(false), "model", Json.of("id", model.id(), "problem", model.problem(), "copied", (long) copied, "copyProblem", copyProblem, "checking", checking), "asked", s.get("asked"),
             "own", Json.of("on", ownUse(), "door", face == null ? null : (long) face.port(), "problem", ownProblem, "firstAnswerMs", firstAnswer, "engine", engine(o)),
+            "network", Json.of("on", lan.digest() != null, "at", face == null ? null : face.networkAddress(), "problem", lanProblem),
             "lending", Json.of("problem", lendingProblem, "canAsk", againstLending(), "run", node == null ? "new" : node.run(), "unit", node == null ? null : node.unit(), "against", node == null ? null : node.againstWork(), "last", node == null ? null : node.lastProblem, "line", r != null && r.connected, "working", node == null ? 0L : (long) node.working(),
                 "tally", s.get("tally"), "account", s.get("account-now"), "until", Consent.seconds(Json.str(Json.map(s.get("consent")), "validUntil")), "night", hours(s) != null, "wallet", Json.str(Json.map(s.get("wallet")), "address"), "walletNext", s.get("walletNext") != null, "signAgain", s.get("signAgain"), "jobs", Node.recent(s, 6), "waiting", s.get("outbox") instanceof List<?> l ? (long) l.size() : 0L, "engine", engine(j)));
     }

@@ -1,0 +1,61 @@
+package network.awai.hataraku.core;
+
+import java.io.IOException;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.util.Locale;
+
+/**
+ * Whether the other computers of the same network may ask this one, and the key they need. Off until the owner switches it
+ * on. "Off" counts from the press on, like in {@link Own}. The disk has only the digest of the key, so the door can check a
+ * key before anybody has opened the screen lock, and nobody can read it from there.
+ *
+ * The key is not bound to how it is carried: when the door gets TLS, the keys that were given out stay.
+ */
+public final class Lan {
+    /** The address of this computer in its network, and how many bits of it name the network. */
+    public record Place(InetAddress here, int bits) {
+        /**
+         * Only a private address (RFC 1918) of the very same network. A public address is never near, also with the right key;
+         * nor are the addresses of carriers and of overlay networks (RFC 6598), which are not the owner's own place.
+         */
+        public boolean near(InetAddress peer) {
+            if (!isPrivate(here) || !isPrivate(peer) || bits < 8 || bits > 30) return false;
+            int mask = -1 << (32 - bits);
+            return (number(here) & mask) == (number(peer) & mask);
+        }
+        private static int number(InetAddress a) { return java.nio.ByteBuffer.wrap(a.getAddress()).getInt(); }
+    }
+    public static boolean isPrivate(InetAddress a) { return a instanceof Inet4Address && a.isSiteLocalAddress(); }
+
+    private final Store store;
+    private final Press halt = new Press();
+    public Lan(Store store) { this.store = store; }
+
+    /** The digest of the key, or null while the door is closed to the network. */
+    public String digest() { return halt.what() != null ? null : Json.str(store.read(), "lan"); }
+    public boolean unsettled() { return halt.what() != null; }
+    /** Opens the door for this key, and ends the one before. */
+    public synchronized void open(String key) throws IOException { int n = halt.count(); store.write(s -> s.put("lan", digest(key))); halt.written(n); }
+    /** Holds at once. {@link #settle} writes it. */
+    public void close() { halt.stop("off"); }
+    /** Whether this is the key the door asks for. A key whose digest did not reach the disk is not. */
+    public boolean opens(String key) { return key != null && Crypto.same(digest(key), digest()); }
+    public synchronized void settle() throws IOException { int n = halt.count(); if (halt.what() != null) { store.write(s -> s.remove("lan")); halt.written(n); } }
+
+    /** No i, l, o and u, so that nobody mixes them up when they type it. */
+    private static final String LETTERS = "0123456789abcdefghjkmnpqrstvwxyz";
+    /** 160 random bits, in eight groups of four letters. */
+    public static String newKey() {
+        byte[] b = Crypto.unhex(Crypto.random(20));
+        StringBuilder k = new StringBuilder();
+        for (int i = 0, bits = 0, have = 0; k.length() < 39; ) {
+            if (k.length() % 5 == 4) { k.append('-'); continue; }
+            if (have < 5) { bits = (bits << 8 | b[i++] & 0xff) & 0xffff; have += 8; }
+            k.append(LETTERS.charAt(bits >> (have -= 5) & 31));
+        }
+        return k.toString();
+    }
+    /** The groups and capital letters are for the reader only. */
+    static String digest(String key) { return Crypto.sha256Hex(key.toLowerCase(Locale.ROOT).replaceAll("[\\s-]", "").replace('o', '0').replace('i', '1').replace('l', '1')); }
+}
