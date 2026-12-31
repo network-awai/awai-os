@@ -70,7 +70,7 @@ test("the age group during a slow, an overtaken and a failed read, and after the
   const stubs = file("java/launch-age/");
   try {
     execFileSync("javac", ["--release", "17", "-encoding", "UTF-8", "-d", dir, "-sourcepath", stubs, file(shared + "LaunchRule.java"), file(home + "LaunchAge.java"),
-      path.join(stubs, "network/awai/home/LaunchAgeCases.java")]);
+      path.join(stubs, "network", "awai", "home", "LaunchAgeCases.java")]);
     assert.equal(execFileSync("java", ["-cp", dir, "network.awai.home.LaunchAgeCases"], { encoding: "utf8", timeout: 60_000 }).trim(), "OK");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
