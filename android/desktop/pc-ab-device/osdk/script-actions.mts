@@ -48,6 +48,9 @@ export type ScriptSpec = {
 
 /** The pilot feed URL template the Updater is built with (deploy/ota-feed). Customer feeds are refused. */
 export const PILOT_FEED_TEMPLATE = /^https:\/\/ota\.awai\.network\/v1\/pc\/pilot\/\{device\}\/\{incr\}\/builds\.json$/;
+const FDROID_REPO_URL = /^https:\/\/ota\.awai\.network\/v1\/pc\/standard-apps\/fdroid\/repo\/?$/;
+const HEX256 = /^[0-9a-f]{64}$/;
+const RELEASE_TAG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const PILOT_DEVICE = /^Generic_x86_64$/;
 const VM_CATALOG = /^https:\/\/ota\.awai\.network\/v1\/vm\/arm64\/builds\.json$/;
 const UF = "android/desktop/pc-ab-device/updater-feed.py";
@@ -145,6 +148,27 @@ export const SCRIPT_SPECS: ScriptSpec[] = [
   { id: "store.next-pins", script: "android/next-catalog.mts", run: "node", sub: ["pins"], effect: "action", flags: ["--dir=", "--commit="], require: ["--dir", "--commit"], positional: [0, 0], inputs: ["--dir"], values: { "--commit": /^[0-9a-f]{40}$/ }, note: "Point android/online-pins.dev.json at the merged commit of a Store catalog" },
   { id: "store.isco-source-add", script: "android/isco-source-add.py", run: "python3", effect: "action", flags: "help", positional: [1, 1], inputs: ["#0"], note: "Add a batch of series source marks" },
   { id: "store.latest-pointer", script: "android/publish-latest-pointer.py", run: "python3", effect: "action", flags: "help", require: ["--sequence"], note: "Sign the Store latest-catalog pointer with the Keychain pointer key" },
+
+  // ---- F-Droid standard-app repository (AWAI-4261). Explicit flag lists avoid importing fdroidserver during validate.
+  { id: "fdroid.stage", script: "deploy/fdroid/stage-standard-apps.py", run: "python3", effect: "action",
+    flags: ["--lock=", "--build-tools=", "--repo=", "--metadata-dir="], require: ["--lock", "--build-tools", "--repo"],
+    positional: [0, 0], inputs: ["--lock", "--build-tools", "--repo", "--metadata-dir"],
+    note: "Stage verified standard-app APKs and AllowedAPKSigningKeys pins into an F-Droid workspace (AWAI-4261)" },
+  { id: "fdroid.verify", script: "deploy/fdroid/verify-standard-apps.py", run: "python3", effect: "function",
+    flags: ["--repo=", "--repo-url=", "--lock=", "--build-tools=", "--fingerprint=", "--allow-subset",
+      "--target-files=", "--target-files-sha256=", "--installer-signer-sha256=", "--verify-store-catalog"],
+    require: ["--lock", "--build-tools", "--fingerprint"], positional: [0, 0],
+    inputs: ["--repo", "--lock", "--build-tools", "--target-files"],
+    values: { "--repo-url": FDROID_REPO_URL, "--fingerprint": HEX256, "--target-files-sha256": HEX256, "--installer-signer-sha256": HEX256 },
+    stdout: true, note: "Verify a staged or published F-Droid v2 repository, catalog-envelope and target-files against the lock (AWAI-4261)" },
+  { id: "fdroid.prepare-release", script: "deploy/fdroid/prepare-release-assets.py", run: "python3", effect: "action",
+    flags: ["--repo=", "--lock=", "--build-tools=", "--target-files=", "--output=", "--fingerprint=",
+      "--target-files-sha256=", "--installer-signer-sha256=", "--release-tag="],
+    require: ["--repo", "--lock", "--build-tools", "--target-files", "--output", "--fingerprint",
+      "--target-files-sha256", "--installer-signer-sha256", "--release-tag"],
+    positional: [0, 0], inputs: ["--repo", "--lock", "--build-tools", "--target-files"], outputs: ["--output"],
+    values: { "--fingerprint": HEX256, "--target-files-sha256": HEX256, "--installer-signer-sha256": HEX256, "--release-tag": RELEASE_TAG },
+    note: "Verify and prepare content-addressed F-Droid release assets and fdroid-release.js module (AWAI-4261)" },
 
   // ---- Awai VM (ARM64) catalog
   { id: "avd.export-orca-catalog", script: "android/avd/export-orca-catalog.py", run: "python3", effect: "function", flags: "help", stdout: true, note: "Export the identity projection of local Orca bots" },

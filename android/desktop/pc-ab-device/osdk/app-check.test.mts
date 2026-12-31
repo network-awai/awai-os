@@ -148,6 +148,10 @@ if args[:1] == ["install"]:
     if f[2:] == ["drops"]: s["data"].pop(f[0], None)
     if f[0] == "network.awai.new" and "network.itonami.old" in s["data"]: s["data"][f[0]] = True
     print("Success")
+elif args[:1] == ["pull"] and args[1].endswith("app-data.tar"):
+    import io, tarfile
+    with tarfile.open(args[2], "w") as t:
+        for p in s["data"]: b = tarfile.TarInfo(p + "/note"); b.size = 3; t.addfile(b, io.BytesIO(b"abc"))
 elif args[:1] == ["uninstall"]: s["ver"].pop(args[1], None); s["data"].pop(args[1], None); s["log"].append("uninstall " + args[1])
 elif args[:1] == ["shell"]:
     c = args[1]
@@ -178,7 +182,7 @@ json.dump(s, open(state, "w"))
   };
   const v1 = { ...build("network.awai.app:1"), ...use }, old = { ...build("network.itonami.old:1"), ...use };
   const r = run("o1", [
-    { ...build("network.awai.app:2"), id: "app:update", over: [v1], carried: "my note" },
+    { ...build("network.awai.app:2"), id: "app:update", over: [v1], carried: "my note", data: true },
     { ...build("network.awai.app:3:drops"), over: [v1], carried: "my note" },
     { ...build("network.awai.new:4"), over: [old, build("network.itonami.old:4")], carried: "my note" },
     { ...build("network.awai.app:5"), over: [{ ...v1, sha256: hex("none") }], carried: "my note" },
@@ -187,9 +191,12 @@ json.dump(s, open(state, "w"))
   const apps = (r.checks as Record<string, any>).apps;
   assert.deepEqual(apps.map((a: any) => [a.carriedOver, a.problems]), [[true, []], [false, ["data-lost-on-update"]], [true, []], [undefined, ["earlier-build-failed"]]]);
   assert.deepEqual([apps[0].id, apps[0].over[0].versionCode, apps[0].versionCode, apps[2].over.map((o: any) => o.versionCode)], ["app:update", 1, 2, [1, 4]]);
+  const files = { "network.awai.app/note": 3 };
+  assert.deepEqual([apps[0].over[0].data, apps[0].data, apps[1].data], [files, { start: files, end: files }, undefined], "the data folder is kept before the update, before anything new is stored, and at the end");
   const state = JSON.parse(readFileSync(path.join(dir, "state.json"), "utf8"));
   assert.deepEqual([state.ver, state.data], [{}, {}], "no build and no data is left for the next app");
   assert.match(String(run("o2", [{ ...v1, over: [build("network.awai.app:1")], carried: "my note" }]).error), /carried goes with/);
+  assert.match(String(run("o3", [{ ...v1, over: [{ ...v1, model: true }], carried: "my note" }]).error), /the model goes with Murakumo/);
 });
 
 test("cuttlefish-app-check: a web entry opens in the WebView shell; a page with nothing to use, an error or an undeclared host is a problem", () => {
