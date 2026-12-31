@@ -36,7 +36,7 @@ final class ClosedApp {
                 .setMessage(Strings.get(activity, sentence(activity, why)));
         if (why == Outcome.DECLARE_AGE)
             dialog.setPositiveButton(Strings.get(activity, lock ? "home_closed_lock_step" : unread ? "home_closed_retry" : LaunchAge.settled(activity) ? "home_closed_settings" : "home_closed_age_step"),
-                    (d, w) -> (lock ? (Runnable) () -> activity.startActivity(new android.content.Intent(android.app.admin.DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) : unread ? retry : step).run())
+                    (d, w) -> (lock ? (Runnable) () -> activity.startActivity(new android.content.Intent(android.app.admin.DevicePolicyManager.ACTION_SET_NEW_PASSWORD).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) : unread ? retry : step).run())
                     .setNegativeButton(Strings.get(activity, "home_closed_close"), null);
         else dialog.setPositiveButton(Strings.get(activity, "home_closed_close"), null);
         dialog.show();

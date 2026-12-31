@@ -23,6 +23,7 @@ class LauncherBar(unittest.TestCase):
         self.assertNotRegex((HOME / "AppearanceActivity.java").read_text(), plain)
         host = (ANDROID / "shared/src/network/awai/platform/HostActivity.java").read_text()
         self.assertNotRegex(host, r"startActivity\(new Intent\(Settings\.ACTION_(DREAM_)?SETTINGS\)\)")
+        self.assertIn("ACTION_SET_NEW_PASSWORD).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)", (HOME / "ClosedApp.java").read_text())
         self.assertIn("Intent i=new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);", host)
 
 
