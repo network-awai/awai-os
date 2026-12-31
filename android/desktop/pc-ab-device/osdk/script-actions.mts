@@ -240,5 +240,7 @@ export function refValue(ref: Ref, p: ParsedArgs, env: Record<string, string>): 
 export const SECRET_MARKERS = [/op:\/\//i, /-----BEGIN [A-Z ]*PRIVATE KEY-----/];
 
 /** The signed Stores that an update may start from: the pilot's, and the one each product image ships. */
-export const storeBases = (repo: string): { sha256: string; versionCode: number }[] => [pilot143.packages.store, ...["7735hs", "vm-arm64"].flatMap((n) =>
+/** The last Store with its publisher's signature. A trial names a test-signed Store in the locks, and an update is never built from that one. */
+const lastSignedStore = { sha256: "dc587534b92a3a04cb8c6c5fe83b9b4c39e953b9e9b8dbe91f76513f1cdcbfe9", versionCode: 20 };
+export const storeBases = (repo: string): { sha256: string; versionCode: number }[] => [pilot143.packages.store, lastSignedStore, ...["7735hs", "vm-arm64"].flatMap((n) =>
   JSON.parse(readFileSync(join(repo, `android/desktop/mainline-standard-apps/lock-${n}.json`), "utf8")).apps.filter((a: { package: string }) => a.package === "network.awai.store"))];
