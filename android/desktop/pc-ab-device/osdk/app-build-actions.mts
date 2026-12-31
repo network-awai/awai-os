@@ -6,12 +6,21 @@ import { resolve } from "node:path";
 import type { BuildActionSpec } from "./build-ops.mts";
 
 type Param = BuildActionSpec["params"][string];
-/** The apps: repository, directory of the Tauri project, all paths its build reads, package, and the environment and extra steps its release build needs. */
-export const TAURI_APPS: Record<string, { repository: string; directory: string; paths: string[]; packageName: string; env: Record<string, string>; initAndroid: boolean }> = {
+interface TauriApp {
+  repository: string; directory: string; paths: string[]; packageName: string; env: Record<string, string>; initAndroid: boolean; abis: string[];
+  /** The app has a release script of its own. The build host has no private lists, so before the APK is signed its gate runs again, with --release and the record, where they are. It gets --out and --commit, checks its page and the finished APK, and writes these files next to the APK. */
+  release?: { script: string; apk: string; records: string[] };
+}
+/** The apps: repository, directory of the Tauri project, what git archive packs of it, package, processors, and the environment and extra steps its release build needs. */
+export const TAURI_APPS: Record<string, TauriApp> = {
   // app-hozon builds network.awai.hozon by default since #45; "legacy" is the Drive package of installed images. Older commits ignore it.
-  drive: { repository: "network-awai/app-hozon", directory: "tauri", paths: ["tauri"], packageName: "network.awai.drive", env: { AWAI_PACKAGE_ROLE: "legacy" }, initAndroid: false },
+  drive: { repository: "network-awai/app-hozon", directory: "tauri", paths: ["tauri"], packageName: "network.awai.drive", env: { AWAI_PACKAGE_ROLE: "legacy" }, initAndroid: false, abis: ["arm64-v8a"] },
   // gen/android is not in the repository; the Tauri CLI of package-lock.json writes it.
-  dougaka: { repository: "cloud-itonami/app-itonami-dougaka", directory: "app", paths: ["app", "site", "src"], packageName: "network.itonami.dougaka", env: {}, initAndroid: true },
+  dougaka: { repository: "cloud-itonami/app-itonami-dougaka", directory: "app", paths: ["app", "site", "src"], packageName: "network.itonami.dougaka", env: {}, initAndroid: true, abis: ["arm64-v8a"] },
+  // The public release build: the web page with the modules cleared for release, checked before it is packed and in the finished APK.
+  itonami: { repository: "cloud-itonami/itonami", directory: ".", packageName: "network.itonami.app", env: {}, initAndroid: false, abis: ["arm64-v8a", "x86_64"],
+    paths: [".", ":(exclude)docs/evidence"],
+    release: { script: "scripts/build-android-apk.mts", apk: "itonami-unsigned.apk", records: ["dist.modules.json", "dist.release-data"] } },
 };
 
 export const BUILD_TAURI_APK_BODY = String.raw`
@@ -22,7 +31,7 @@ def out_of(argv):
 try:
     work, out, home = host_path(a["work"], "work"), host_path(a["out"], "out"), os.path.expanduser("~gad")
     sdk = home + "/android-sdk"
-    if os.path.lexists(work) or os.path.lexists(out):
+    if any(os.path.lexists(p) for p in (work, out, out + ".record")):
         raise ValueError("work and out must not exist")
     os.makedirs(work)
     data = base64.b64decode(a["source"])
@@ -31,28 +40,39 @@ try:
             raise ValueError("the source archive is not of the stated commit")
         tar.extractall(os.path.join(work, "source"), filter="data")
     app = os.path.join(work, "source", a["directory"])
-    for d in ("home", "tmp", "npm", "cargo", "gradle"):
+    for d in ("home", "tmp", "npm", "cargo", "gradle", "bin", "corepack", "pnpm"):
         os.mkdir(os.path.join(work, d))
     for name in [n for n in os.environ if n.startswith("AWAI_")]:
         del os.environ[name]
     jdk = home + "/awai-desktop-e0b6e768/src/prebuilts/jdk/jdk21/linux-x86"  # the host has a runtime only, without javac
     # Caches stay in the work directory; the SDK is shared, so Gradle may not add to it.
-    os.environ.update({"HOME": os.path.join(work, "home"), "TMPDIR": os.path.join(work, "tmp"), "npm_config_cache": os.path.join(work, "npm"), "CARGO_HOME": os.path.join(work, "cargo"),
+    os.environ.update({"HOME": os.path.join(work, "home"), "TMPDIR": os.path.join(work, "tmp"), "npm_config_cache": os.path.join(work, "npm"), "npm_config_store_dir": os.path.join(work, "pnpm"), "COREPACK_HOME": os.path.join(work, "corepack"), "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0", "CARGO_HOME": os.path.join(work, "cargo"),
         "GRADLE_USER_HOME": os.path.join(work, "gradle"), "RUSTUP_HOME": home + "/.rustup", "RUSTUP_TOOLCHAIN": "stable", "ANDROID_HOME": sdk, "NDK_HOME": sdk + "/ndk/27.0.12077973", "JAVA_HOME": jdk,
         "CARGO_BUILD_JOBS": str(a["jobs"]), "CI": "true", "ORG_GRADLE_PROJECT_android.builder.sdkDownload": "false",
-        "PATH": "/opt/itonami-node-v22.23.3/bin:" + home + "/.cargo/bin:" + jdk + "/bin:/usr/local/bin:/usr/bin:/bin", **a["env"]})
+        "PATH": os.path.join(work, "bin") + ":/opt/itonami-node-v22.23.3/bin:" + home + "/.cargo/bin:" + jdk + "/bin:/usr/local/bin:/usr/bin:/bin", **a["env"]})
     os.chdir(app)
     tauri, times = os.path.join(app, "node_modules/.bin/tauri"), {}
     steps = [("dependencies", ["npm", "ci"]), ("web", ["npm", "run", "build"])]
     steps += [("init", [tauri, "android", "init", "--ci"])] if a["initAndroid"] else []
     steps += [("apk", [tauri, "android", "build", "--apk", "--target", "aarch64", "--ci"])]
+    release, records = a.get("release"), []
+    made = os.path.join(app, "src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk")
+    if release:  # the release script does the web and APK steps itself, with its checks before and after
+        steps = [("pnpm", ["corepack", "enable", "--install-directory", os.path.join(work, "bin"), "pnpm"]), ("dependencies", ["pnpm", "install", "--frozen-lockfile"]),
+            ("release", ["node", release["script"], "--out", os.path.join(work, "made"), "--commit", a["commit"]])]
+        made, records = os.path.join(work, "made", release["apk"]), release["records"]
     for name, argv in steps:
         began = time.time()
         rc, tail = logged(["nice", "-n19", *argv], os.path.join(work, name + ".log"))
         times[name] = round(time.time() - began)
         if rc:
             finish({"ok": False, "error": name + ": " + tail[-1800:]})
-    made = os.path.join(app, "src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk")
+    checks = []
+    if release:
+        with open(os.path.join(work, "release.log"), encoding="utf-8", errors="replace") as log:
+            checks = [json.loads(line) for line in log if line.startswith('{"ok":')]
+        if not checks or checks[-1].get("sha256") != sha256_file(made) or checks[-1]["ok"] is not True:
+            raise ValueError("the release script did not check this APK")
     _, badging = out_of([sdk + "/build-tools/37.0.0/aapt2", "dump", "badging", made])
     found = re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", badging)
     if not found or (found[1], found[2]) != (a["packageName"], str(a["versionCode"])):
@@ -64,13 +84,18 @@ try:
         raise ValueError("the APK is signed")
     with zipfile.ZipFile(made) as z:
         abis = sorted({n.split("/")[1] for n in z.namelist() if n.startswith("lib/")})
-    if abis != ["arm64-v8a"]:
+    if abis != sorted(a["abis"]):
         raise ValueError("native code for " + ", ".join(abis))
     aligned, detail = out_of([sdk + "/build-tools/37.0.0/zipalign", "-c", "-P", "16", "4", made])
     if aligned:
         raise ValueError("not aligned for 16 KiB pages: " + detail[-300:])
+    if records:
+        os.mkdir(out + ".record")
+        for name in records:
+            source = os.path.join(work, "made", name)
+            (shutil.copytree if os.path.isdir(source) else shutil.copyfile)(source, os.path.join(out + ".record", name))
     shutil.copyfile(made, out)
-    finish({"ok": True, "out": out, "sha256": sha256_file(out), "bytes": os.path.getsize(out), "package": found[1], "versionCode": int(found[2]), "versionName": found[3], "abis": abis, "debuggable": False, "signed": False,
+    finish({"ok": True, "out": out, "record": out + ".record" if records else None, "checks": checks, "privateListsChecked": bool(checks) and checks[-1].get("release") is True, "sha256": sha256_file(out), "bytes": os.path.getsize(out), "package": found[1], "versionCode": int(found[2]), "versionName": found[3], "abis": abis, "debuggable": False, "signed": False,
             "repository": a["repository"], "commit": a["commit"], "sourceSha256": hashlib.sha256(data).hexdigest(), "rustc": out_of(["rustc", "--version"])[1].strip(), "node": out_of(["node", "--version"])[1].strip(), "seconds": times})
 except (OSError, ValueError, KeyError, tarfile.TarError, zipfile.BadZipFile) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
@@ -79,7 +104,7 @@ except (OSError, ValueError, KeyError, tarfile.TarError, zipfile.BadZipFile) as 
 /** The parts of the commit the build reads, from the local clone. git archive writes the commit ID into the archive. */
 function sourceArchive(repository: string, commit: string, paths: string[]): string {
   const clone = resolve(homedir(), "github", repository);
-  return execFileSync("git", ["-C", clone, "archive", "--format=tar.gz", commit, ...paths], { maxBuffer: 256 * 1024 ** 2 }).toString("base64");
+  return execFileSync("git", ["-C", clone, "archive", "--format=tar.gz", commit, "--", ...paths], { maxBuffer: 256 * 1024 ** 2 }).toString("base64");
 }
 
 export function appBuildActions(prelude: string, host: (doc: string, required?: boolean) => Param): Record<string, BuildActionSpec> {
@@ -90,12 +115,12 @@ export function appBuildActions(prelude: string, host: (doc: string, required?: 
         app: { re: new RegExp(`^(${Object.keys(TAURI_APPS).join("|")})$`), required: true, doc: "app; its repository is read from the clone in ~/github" },
         commit: { re: /^[0-9a-f]{40}$/, required: true, doc: "source commit" },
         versionCode: { re: /^[1-9]\d{0,8}$/, required: true, doc: "versionCode the APK must have" },
-        work: host("new directory for the source, caches and build output"), out: host("new unsigned arm64 release APK"), jobs: { re: /^([1-9]|1\d|2[0-4])$/, default: "8" },
+        work: host("new directory for the source, caches and build output"), out: host("new unsigned release APK"), jobs: { re: /^([1-9]|1\d|2[0-4])$/, default: "8" },
       },
       impl: { kind: "hosted", step: prelude + BUILD_TAURI_APK_BODY, user: "gad", timeoutMs: 2 * 3600_000,
         input: (p) => {
-          const { repository, directory, paths, packageName, env, initAndroid } = TAURI_APPS[p.app];
-          return { repository, directory, packageName, env, initAndroid, commit: p.commit, versionCode: Number(p.versionCode), work: p.work, out: p.out, jobs: Number(p.jobs), source: sourceArchive(repository, p.commit, paths) };
+          const { repository, directory, paths, packageName, env, initAndroid, abis, release } = TAURI_APPS[p.app];
+          return { repository, directory, packageName, env, initAndroid, abis, release, commit: p.commit, versionCode: Number(p.versionCode), work: p.work, out: p.out, jobs: Number(p.jobs), source: sourceArchive(repository, p.commit, paths) };
         } },
       replaces: ["tauri android build typed in a worktree, with the commit noted by hand or not at all"],
     },

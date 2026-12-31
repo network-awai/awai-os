@@ -214,7 +214,7 @@ public abstract class HostActivity extends Activity {
         // light/dark backgrounds, so the lib's default matches the frame.
         SystemBars.applyForUiMode(this, getResources().getConfiguration());
         frame = new FrameLayout(this); nightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK; frame.setBackgroundColor(getColor(getResources().getIdentifier("awai_background","color",getPackageName())));
-        web = new WebView(this); web.setBackgroundColor(Color.TRANSPARENT);
+        network.awai.webview.FormServiceOff.apply(); web = new WebView(this); web.setBackgroundColor(Color.TRANSPARENT);
         if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)WebView.setWebContentsDebuggingEnabled(true);
         frame.addView(web, new FrameLayout.LayoutParams(-1,-1));
         frame.setOnApplyWindowInsetsListener((view, insets)->{

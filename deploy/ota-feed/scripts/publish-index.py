@@ -225,7 +225,7 @@ def main():
                 if args.source_build is not None and args.source_build != args.incr:
                     parser.error("the delta must be offered at its source incremental feed path")
                 signed = verify_manifest(args.manifest, args.manifest_signature, args.artifact.name, args.sha256, size)
-                if args.device == updater.MAINLINE_GENERIC_DEVICE:
+                if args.device in updater.MAINLINE_GENERIC_DEVICES:
                     verify_generic_ota(args)
                 offers = updater.make_index(
                     args.artifact, url, args.sha256, args.device, args.release_type,

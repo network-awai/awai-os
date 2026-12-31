@@ -36,7 +36,7 @@ pin is refused even when its signature is valid for that key.
 
 ```bash
 W=~/github/workspaces/claude/awai-3377            # task folder; holds murakumo/node, murakumo/catalog.json, root/
-nbb murakumo/node/usage-reporter.cljs init root benjamin --upstream http://127.0.0.1:18787 \
+nbb murakumo/node/usage-reporter.cljs init root NODE-ID --upstream http://127.0.0.1:18787 \
     --model qwen3-0.6b-q8_0=/abs/path/Qwen3-0.6B-Q8_0.gguf      # prints the public key to pin
 nohup nbb murakumo/node/usage-reporter.cljs serve root 18790 > reporter.log 2>&1 & echo $! > reporter.pid
 tailscale serve --bg --https=8443 http://127.0.0.1:18790          # tailnet only (not Funnel)
@@ -60,7 +60,7 @@ runs it over SSH for each model on each node: nodes in parallel, models one at a
 
 ```bash
 python3 apps/murakumo/test/measure_nodes.py --out DIR --remote '~/github/workspaces/claude/awai-3391' \
-  node@benjamin:Qwen3-4B-Q4_K_M.gguf,Qwen3-8B-Q4_K_M.gguf node@levi:Qwen3-4B-Q4_K_M.gguf
+  node@NODE-ID:Qwen3-4B-Q4_K_M.gguf,Qwen3-8B-Q4_K_M.gguf node@levi:Qwen3-4B-Q4_K_M.gguf
 ```
 
 - Each run uses ctx 4096, `-ngl 99`, temperature 0, `ignore_eos` and no prompt cache. Fixed prompts of

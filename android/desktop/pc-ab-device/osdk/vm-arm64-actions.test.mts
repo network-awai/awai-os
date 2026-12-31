@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { BUILD_ACTIONS, STAGE_BUILD_CANDIDATE_STEP } from "./build-ops.mts";
+import { BUILD_ACTIONS, SOURCE_BUILD_OVERLAY_STEP, STAGE_BUILD_CANDIDATE_STEP } from "./build-ops.mts";
 import { computeInputsDigest, computeTotals } from "./shipping-agent-ops-decisions.mts";
 import { AWAI_4098_PRODUCT_DECISION, AWAI_4887_NAME_DECISION } from "./vm-arm64-product-decision.mts";
 
@@ -160,4 +160,10 @@ test("app-layer holds the named APKs of the image's own apps and the two lists w
   assert.equal(listed[1].versionCode, 1001);
   assert.deepEqual(listed[2], { id: "yomiage", package: "network.awai.yomiage", versionCode: 3, sha256: app.sha256, signerSha256: app.signerSha256, path: `${rel}/AwaiStandardYomiage.apk` });
   rmSync(dir, { recursive: true, force: true });
+});
+
+test("the kernel is given neutral names exactly where the build puts its merged tree", () => {
+  const at = SOURCE_BUILD_OVERLAY_STEP.match(/^BUILD_PATH = "(.*)"$/m)![1];
+  const board = readFileSync(path.join(import.meta.dirname, "../../mainline-generic/ab/board-inputs.mk"), "utf8");
+  assert.ok(board.includes(`ifeq ($(abspath .),${at})\nTARGET_KERNEL_ADDITIONAL_FLAGS += KBUILD_BUILD_USER=awai KBUILD_BUILD_HOST=build\nendif`));
 });

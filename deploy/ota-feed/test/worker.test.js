@@ -313,22 +313,17 @@ test("pilot routes remain intact for 1796450143, 1796450144, 1796450145, 1796450
   const offered147Body = await offered147.json();
   assert.equal(offered147Body.length, 1);
   assert.equal(offered147Body[0].datetime, 1796450147);
-  const offered149From147 = await worker.fetch(new Request(`${base}Generic_x86_64/1796450147/builds.json`));
-  assert.equal(offered149From147.status, 200);
-  assert.equal(offered149From147.headers.get("cache-control"), "no-store");
-  const offered149From147Body = await offered149From147.json();
-  assert.equal(offered149From147Body.length, 1);
-  assert.equal(offered149From147Body[0].datetime, 1796450149);
-  assert.equal(offered149From147Body[0].files[0].sha256, "d1ff84ed9984d58a490f844267dce2a69fbfc6b454131ab3ea54f8aaf204c120");
-  assert.equal(offered149From147Body[0].files[0].size, 66099813);
-  const offered149From148 = await worker.fetch(new Request(`${base}Generic_x86_64/1796450148/builds.json`));
-  assert.equal(offered149From148.status, 200);
-  assert.equal(offered149From148.headers.get("cache-control"), "no-store");
-  const offered149From148Body = await offered149From148.json();
-  assert.equal(offered149From148Body.length, 1);
-  assert.equal(offered149From148Body[0].datetime, 1796450149);
-  assert.equal(offered149From148Body[0].files[0].sha256, "c2e8fa7574e309dadb02e51cdf38f9bd1e997547ea1e9b5e6425cf809940d9b6");
-  assert.equal(offered149From148Body[0].files[0].size, 17476841);
+  // The offers of 1796450149 may be withdrawn ([]); while one stands, it is exactly this file.
+  for (const [incr, sha256, size] of [
+    ["1796450147", "d1ff84ed9984d58a490f844267dce2a69fbfc6b454131ab3ea54f8aaf204c120", 66099813],
+    ["1796450148", "c2e8fa7574e309dadb02e51cdf38f9bd1e997547ea1e9b5e6425cf809940d9b6", 17476841],
+  ]) {
+    const res = await worker.fetch(new Request(`${base}Generic_x86_64/${incr}/builds.json`));
+    assert.equal(res.status, 200, incr);
+    assert.equal(res.headers.get("cache-control"), "no-store", incr);
+    const offered = (await res.json()).map((o) => [o.datetime, o.files.length, o.files[0].sha256, o.files[0].size]);
+    if (offered.length) assert.deepEqual(offered, [[1796450149, 1, sha256, size]], incr);
+  }
   const latest = await worker.fetch(new Request(`${base}Generic_x86_64/1796450149/builds.json`));
   assert.equal(latest.status, 200);
   assert.equal(latest.headers.get("cache-control"), "no-store");
