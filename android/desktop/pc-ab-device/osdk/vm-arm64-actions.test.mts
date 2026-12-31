@@ -5,8 +5,10 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 import { BUILD_ACTIONS, SOURCE_BUILD_OVERLAY_STEP, STAGE_BUILD_CANDIDATE_STEP } from "./build-ops.mts";
 import { computeInputsDigest, computeTotals } from "./shipping-agent-ops-decisions.mts";
+import { quietHomes } from "./vm-arm64-actions.mts";
 import { AWAI_4098_PRODUCT_DECISION, AWAI_4887_NAME_DECISION } from "./vm-arm64-product-decision.mts";
 
 const spec = BUILD_ACTIONS["prepare-source-layer"];
@@ -123,9 +125,9 @@ test("app-layer holds the named APKs of the image's own apps and the two lists w
   mkdirSync(path.join(base, rel), { recursive: true });
   writeFileSync(path.join(base, rel, "SHA256SUMS"), `${other}  AwaiHome.apk\n${old}  AwaiStandardDrive.apk\n`);
   writeFileSync(path.join(base, rel, "receipt.json"), JSON.stringify({ apps: [entry("AwaiStandardGaka", other, other), entry("AwaiStandardDrive", old, old)] }));
-  const run = (apks: object[]) => {
+  const run = (apks: object[], more: object = {}) => {
     const input = impl.input({ target: "vm-arm64", layer, base, apks: JSON.stringify(apks) });
-    writeFileSync(path.join(dir, "in.json"), JSON.stringify({ testMode: true, workdir: dir, ...input }));
+    writeFileSync(path.join(dir, "in.json"), JSON.stringify({ testMode: true, workdir: dir, ...input, ...more }));
     spawnSync("python3", ["-I", "-", path.join(dir, "in.json"), path.join(dir, "out.json")], { input: impl.step, encoding: "utf8" });
     return JSON.parse(readFileSync(path.join(dir, "out.json"), "utf8"));
   };
@@ -159,6 +161,22 @@ test("app-layer holds the named APKs of the image's own apps and the two lists w
   const listed = JSON.parse(text("receipt.json")).apps;
   assert.equal(listed[1].versionCode, 1001);
   assert.deepEqual(listed[2], { id: "yomiage", package: "network.awai.yomiage", versionCode: 3, sha256: app.sha256, signerSha256: app.signerSha256, path: `${rel}/AwaiStandardYomiage.apk` });
+  // A new Home has its own entry, and goes in only when it was seen on a device to contact nobody.
+  rmSync(layer, { recursive: true });
+  writeFileSync(path.join(base, rel, "receipt.json"), JSON.stringify({ home: entry("AwaiHome", other, other), apps: [entry("AwaiStandardDrive", old, old)] }));
+  const home = { ...app, module: "AwaiHome", versionCode: 51 };
+  assert.match(run([home]).error, /no passing app check network.awai.home/);
+  assert.equal(run([home], { quietHomes: [app.sha256] }).ok, true);
+  assert.equal(text("SHA256SUMS"), `${app.sha256}  AwaiHome.apk\n${old}  AwaiStandardDrive.apk\n`);
+  assert.deepEqual(JSON.parse(text("receipt.json")), { home: { ...entry("AwaiHome", app.sha256, app.signerSha256), versionCode: 51 }, apps: [entry("AwaiStandardDrive", old, old)] });
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("only a Home with a passing network check counts as one that contacts nobody", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "quiet-homes-")), good = { id: "network.awai.home/contacts-nobody", sha256: "a", complete: true, webLog: [{}], network: { expected: "none", packetsLeft: 0 } };
+  writeFileSync(path.join(dir, "a.json"), JSON.stringify({ apps: [good, { ...good, sha256: "b", complete: false }, { ...good, sha256: "c", webLog: [] }, { ...good, sha256: "d", network: { expected: "none", packetsLeft: null } }, { ...good, sha256: "e", id: "other" }] }));
+  assert.deepEqual(quietHomes(pathToFileURL(dir + "/")), ["a"]);
+  assert.deepEqual(quietHomes(pathToFileURL(dir + "/none/")), []);
   rmSync(dir, { recursive: true, force: true });
 });
 

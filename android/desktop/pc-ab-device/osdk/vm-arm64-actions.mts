@@ -1,7 +1,7 @@
 // The build-ops Actions that prepare the source layer of one product on gad (android/desktop/manifest/README.md), for the PC
 // (AWAI-4866) and the arm64 VM (AWAI-4098), and the one that runs that VM on the Mac (android/desktop/vm-arm64/README.md).
 // build-ops.mts passes its Python prelude and parameter helpers in, so this file has no runtime import of it.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import type { BuildActionSpec } from "./build-ops.mts";
 import { PC_SOURCE_PY, SHARED_SOURCE_RE } from "./pc-source-compare.mts";
 
@@ -178,7 +178,10 @@ try:
         raise ValueError("layer already exists")
     for app in a["apks"]:
         source = host_path(app["source"], "source")
-        if app["module"] not in a["modules"] or app["module"] in made:
+        home = app["module"] == "AwaiHome"
+        if home and app["sha256"] not in a["quietHomes"]:
+            raise ValueError("no passing app check network.awai.home/contacts-nobody for this AwaiHome.apk (AWAI-4999)")
+        if app["module"] not in a["modules"] and not home or app["module"] in made:
             raise ValueError("no app of this image, or named twice: %s" % app["module"])
         if sha256_file(source) != app["sha256"]:
             raise ValueError("SHA-256 mismatch: " + source)
@@ -202,7 +205,7 @@ try:
             made[app["module"]] = source
             continue
         sums, lines = re.subn(r"(?m)^[0-9a-f]{64}  %s$" % re.escape(name), app["sha256"] + "  " + name, sums)
-        entries = [e for e in receipt["apps"] if os.path.basename(e["path"]) == name]
+        entries = [e for e in ([receipt["home"]] if home else receipt["apps"]) if os.path.basename(e["path"]) == name]
         if lines != 1 or len(entries) != 1:
             raise ValueError("the staged source does not name this app once: " + name)
         entries[0].update({k: app[k] for k in ("versionCode", "sha256", "signerSha256") if k in app})
@@ -222,6 +225,14 @@ try:
 except (OSError, ValueError, KeyError) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
+
+/** AwaiHome.apk files that were seen on a device to contact nobody (AWAI-4999), from the results kept in docs/evidence. */
+export function quietHomes(dir = new URL("../../../../docs/evidence/home-contacts-nobody/", import.meta.url)): string[] {
+  type Checked = { id?: string; sha256?: string; complete?: boolean; webLog?: unknown[]; network?: { expected?: string; packetsLeft?: number | null } };
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((f) => f.endsWith(".json")).flatMap((f) => (JSON.parse(readFileSync(new URL(f, dir), "utf8")).apps as Checked[])
+    .filter((a) => a.id === "network.awai.home/contacts-nobody" && a.complete === true && !!a.webLog?.length && a.network?.expected === "none" && a.network.packetsLeft === 0).map((a) => a.sha256!));
+}
 
 /** A disk or firmware image on this Mac. */
 const MAC_FILE = /^\/[A-Za-z0-9 ._/-]+\.(img|fd)$/;
@@ -271,13 +282,13 @@ export function vmArm64Actions(prelude: string, host: (doc: string) => Params[st
         target: { re: /^(7735hs|vm-arm64)$/, required: true },
         layer: host("new directory of this layer, for lowerLayers of source-build-overlay"),
         base: host("the staged source layer of the finished build, whose SHA256SUMS and receipt.json are taken over"),
-        apks: { re: /^\[.{2,8000}\]$/, required: true, doc: 'JSON [{"module":"AwaiStandardDrive","source":"APK on gad","sha256":"...","signerSha256":"...","versionCode":2}]; versionCode only for a new version. With "id" and "package" too, an app the staged source does not have yet: that build needs a new analysis' },
+        apks: { re: /^\[.{2,8000}\]$/, required: true, doc: 'JSON [{"module":"AwaiStandardDrive" or "AwaiHome","source":"APK on gad","sha256":"...","signerSha256":"...","versionCode":2}]; versionCode only for a new version. With "id" and "package" too, an app the staged source does not have yet: that build needs a new analysis' },
       },
       impl: {
         kind: "hosted", step: prelude + APP_LAYER_BODY, user: "gad", timeoutMs: 300_000,
         input: (p) => {
           const products = JSON.parse(readFileSync(new URL("../../products.json", import.meta.url), "utf8"));
-          return { layer: p.layer, base: p.base, apks: JSON.parse(p.apks), modules: products.apps.map((x: { module: string }) => x.module),
+          return { layer: p.layer, base: p.base, apks: JSON.parse(p.apks), quietHomes: quietHomes(), modules: products.apps.map((x: { module: string }) => x.module),
             apps: Object.fromEntries(products.apps.map((x: { id: string; module: string; package: string }) => [x.id, { module: x.module, package: x.package }])), deviceTree: products.targets.find((t: { id: string }) => t.id === p.target).deviceTree };
         },
       },
