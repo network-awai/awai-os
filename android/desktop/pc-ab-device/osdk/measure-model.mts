@@ -38,13 +38,13 @@ export const PROGRAM = "libawai_llama_server.so", FOLDER = "/data/local/tmp/awai
 export const AT_ONCE = 4, CONTEXT = 4096, ANSWER = 128;
 /** What a program needs before its long phase, and what taking everything away needs. */
 const SHORT_MINUTES = 5, AWAY_MINUTES = 3;
-export const STOPS = { heat: 3 /* "severe" of Android */, freeMemoryMb: 1024, freeDiskMb: 4096, /** Beside the model itself. */ contextMb: 2048, /** The long phase of a machine that cannot say how hot it is. */ blindMinutes: 3 } as const;
+export const STOPS = { heat: 3 /* "severe" of Android */, /** The visit ends at the first of the two, because some sensors give degrees and never a level. AMD allows the Ryzen 7 7735HS up to 95: https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-7000-series/amd-ryzen-7-7735hs.html */ hotC: 90, /** Looks in a row without an answer of the sensor, or of the machine. */ missed: 3, freeMemoryMb: 1024, freeDiskMb: 4096, /** Beside the model itself. */ contextMb: 2048, /** The long phase of a machine that cannot say how hot it is. */ blindMinutes: 3 } as const;
 export type Unmeasured = "unmeasured";
 export interface State { readonly heat: number | Unmeasured; readonly hottestC: number | Unmeasured; readonly freeMemoryMb: number | Unmeasured; readonly engineMemoryMb: number | Unmeasured; /** How many processes wanted to run in the last minute. */ readonly load: number | Unmeasured }
 /** A process of another AI program, with the processor time it has used so far. */
 export interface Other { readonly pid: number; readonly name: string; readonly cpuSec: number; /** It runs a model, and is not only an app that could. */ readonly engine: boolean }
 export interface Answer { readonly firstMs: number; readonly promptTokens: number | Unmeasured; readonly tokens: number; readonly perSec: number; readonly seconds: number }
-export interface Phase { readonly name: string; readonly from: string; readonly to: string; readonly watts: number | Unmeasured; /** The hottest, the fullest and the busiest moment of the phase. */ readonly state: State; /** What else could answer questions, and the processor time it took in this phase. */ readonly others?: readonly { readonly name: string; readonly engine: boolean; readonly cpuSec: number }[]; readonly answers?: readonly Answer[]; readonly perSecTogether?: number; readonly perMinute?: readonly number[] }
+export interface Phase { readonly name: string; readonly from: string; readonly to: string; readonly watts: number | Unmeasured; /** The hottest, the fullest and the busiest moment of the phase. */ readonly state: State; /** What else could answer questions, and the processor time it took in this phase. */ readonly others?: readonly { readonly name: string; readonly engine: boolean; readonly cpuSec: number }[] | Unmeasured; /** How often somebody looked, and how often a sensor gave the heat. */ readonly looks?: { readonly all: number; readonly heat: number }; readonly answers?: readonly Answer[]; readonly perSecTogether?: number; readonly perMinute?: readonly number[] }
 
 const round = (n: number, d = 1): number => Number(n.toFixed(d));
 export const median = (l: readonly number[]): number | Unmeasured => { const s = [...l].sort((a, b) => a - b), i = s.length >> 1; return !s.length ? "unmeasured" : s.length % 2 ? s[i]! : (s[i - 1]! + s[i]!) / 2; };
@@ -58,8 +58,8 @@ export function stateOf(text: string): State {
   return { heat: heats.length ? num(/Thermal Status: (\d+)/.exec(text)?.[1]) : "unmeasured", hottestC: heats.length ? Math.max(...heats) : "unmeasured", freeMemoryMb: num(/MemAvailable:\s+(\d+)/.exec(text)?.[1], 1024), engineMemoryMb: num(/VmRSS:\s+(\d+)/.exec(text)?.[1], 1024), load: num(/^load ([\d.]+)/m.exec(text)?.[1]) };
 }
 const AI_APPS = /\bnetwork\.awai\.(?:hataraku|murakumo|inference)[\w.]*/;
-/** Other AI programs in the list of `ps -A -o PID,TIME+,ARGS`. */
-export const othersOf = (text: string): Other[] => text.split("\n").flatMap((l) => {
+/** Other AI programs in the list of `ps -A -o PID,TIME+,ARGS`, or null when that is no list of processes. */
+export const othersOf = (text: string): Other[] | null => !/^\s*\d+\s+[\d:.]+\s+\S/m.test(text) ? null : text.split("\n").flatMap((l) => {
   const m = /^\s*(\d+)\s+((?:\d+:)*\d+(?:\.\d+)?)\s+(\S.*)$/.exec(l); if (!m || m[3]!.includes(FOLDER)) return [];
   const words = m[3]!.trim().split(/\s+/), engine = words.slice(0, 2).find((w) => /(?:^|\/)lib(?:awai_)?llama[\w-]*\.so$|(?:^|\/)llama-server$/.test(w)), app = AI_APPS.exec(words[0]!)?.[0]; if (!engine && !app) return [];
   return [{ pid: Number(m[1]), name: engine ? basename(engine) : app!, cpuSec: m[2]!.split(":").reduce((n, x) => n * 60 + Number(x), 0), engine: Boolean(engine) }];
@@ -75,10 +75,12 @@ const WATCHING = `${OURS("watch")}; [ -n "$p" ] && echo watching; true`;
 /** Why the measuring has to end now, or null. */
 export function stopFor(s: State): string | null {
   if (s.heat !== "unmeasured" && s.heat >= STOPS.heat) return `Android says the machine is too hot (${s.heat})`;
+  if (s.hottestC !== "unmeasured" && s.hottestC >= STOPS.hotC) return `a sensor says ${s.hottestC} degrees`;
   if (s.freeMemoryMb === "unmeasured") return "the free memory cannot be read";
   if (s.freeMemoryMb < STOPS.freeMemoryMb) return `only ${s.freeMemoryMb} MB of memory are free`;
   return null;
 }
+interface Look { readonly state: State; readonly others: Other[] | null }
 const most = (l: readonly (number | Unmeasured)[], best: (...n: number[]) => number = Math.max): number | Unmeasured => { const n = l.filter((x) => x !== "unmeasured"); return n.length ? best(...n) : "unmeasured"; };
 const worst = (l: readonly State[]): State => ({ heat: most(l.map((s) => s.heat)), hottestC: most(l.map((s) => s.hottestC)), freeMemoryMb: most(l.map((s) => s.freeMemoryMb), Math.min), engineMemoryMb: most(l.map((s) => s.engineMemoryMb)), load: most(l.map((s) => s.load)) });
 
@@ -150,9 +152,11 @@ const sha256 = (f: string): Promise<string> => new Promise((ok, no) => { const h
 const sums = (text: string): Record<string, string> => Object.fromEntries([...text.matchAll(/^([0-9a-f]{64})\s+\*?(\S+)$/gm)].map((m) => [basename(m[2]!), m[1]!]));
 /** The libraries of the AI apps of this machine, wherever Android keeps them: beside the app, or only inside it. */
 const INSTALLED = `for a in network.awai.hataraku network.awai.murakumo; do f=$(pm path $a 2>/dev/null | head -1 | cut -d: -f2); [ -n "$f" ] || continue; echo "app $a"; d=$(dirname "$f"); ls "$d"/lib/*/*.so >/dev/null 2>&1 && sha256sum "$d"/lib/*/*.so; for l in $(unzip -l "$f" 'lib/x86_64/*.so' 2>/dev/null | grep -o 'lib/x86_64/[A-Za-z0-9_.+-]*\\.so'); do echo "$(unzip -p "$f" "$l" | sha256sum | cut -d' ' -f1)  $l"; done; done; true`;
-/** Whether an app of the machine carries the libraries of a program: "same", or what is different. */
-export function installedAs(files: Readonly<Record<string, string>>, text: string): { readonly app: string; readonly same: readonly string[]; readonly other: readonly string[]; readonly notThere: readonly string[] } | null {
-  const apps = text.split(/^app /m).slice(1).map((t) => { const has = sums(t), names = Object.keys(files).sort(); return { app: t.split("\n")[0]!.trim(), same: names.filter((f) => has[f] === files[f]), other: names.filter((f) => has[f] && has[f] !== files[f]), notThere: names.filter((f) => !has[f]) }; });
+/** The libraries that calculate. The program looks for them by itself, so one more can change the speed. */
+const CALCULATES = /^lib(?:ggml|llama|awai_llama)[\w.+-]*\.so$/;
+/** What an app of the machine has of the libraries of a program, what is different, what it does not have, and which it has beside them. */
+export function installedAs(files: Readonly<Record<string, string>>, text: string): { readonly app: string; readonly same: readonly string[]; readonly other: readonly string[]; readonly notThere: readonly string[]; readonly more: readonly string[] } | null {
+  const apps = text.split(/^app /m).slice(1).map((t) => { const has = sums(t), names = Object.keys(files).sort(); return { app: t.split("\n")[0]!.trim(), same: names.filter((f) => has[f] === files[f]), other: names.filter((f) => has[f] && has[f] !== files[f]), notThere: names.filter((f) => !has[f]), more: Object.keys(has).filter((f) => CALCULATES.test(f) && !files[f]).sort() }; });
   return apps.sort((a, b) => b.same.length - a.same.length)[0] ?? null;
 }
 
@@ -160,23 +164,25 @@ export async function measure(m: Machine, w: Plan, how: How = {}): Promise<Table
   const log = how.log ?? (() => {}), began = Date.now(), sh = (c: string, ms = 30_000): Promise<string> => m.adb(["shell", c], ms), stop = new AbortController(), lookMs = how.lookMs ?? 5000;
   const left = (): number => MAX_MINUTES * 60_000 - (Date.now() - began), timer = setTimeout(() => stop.abort(new Error(`more than ${MAX_MINUTES} minutes`)), MAX_MINUTES * 60_000);
   const told = (): void => stop.abort(how.signal!.reason); if (how.signal?.aborted) told(); else how.signal?.addEventListener("abort", told, { once: true });
-  const PS = "ps -A -o PID,TIME+,ARGS", look = async (): Promise<{ state: State; others: Other[] }> => { const t = await sh(`dumpsys thermalservice; cat /proc/meminfo; echo "load $(cut -d' ' -f1 /proc/loadavg)"; ${OURS("pid")}; [ -n "$p" ] && cat /proc/$p/status; echo "--- processes"; ${PS}`), i = t.indexOf("--- processes"); return { state: stateOf(i < 0 ? t : t.slice(0, i)), others: i < 0 ? [] : othersOf(t.slice(i)) }; };
+  const PS = "ps -A -o PID,TIME+,ARGS", look = async (): Promise<Look> => { const t = await sh(`dumpsys thermalservice; cat /proc/meminfo; echo "load $(cut -d' ' -f1 /proc/loadavg)"; ${OURS("pid")}; [ -n "$p" ] && cat /proc/$p/status; echo "--- processes"; ${PS}`), i = t.indexOf("--- processes"); return { state: stateOf(i < 0 ? t : t.slice(0, i)), others: i < 0 ? null : othersOf(t.slice(i)) }; };
   /** Everything that was seen, one look after the other. */
-  const seen: { state: State; others: Other[] }[] = [];
-  const guard = async (): Promise<void> => { const s = await look(); seen.push(s); const why = stopFor(s.state) ?? (stop.signal.aborted ? (stop.signal.reason as Error).message : null); if (why) { stop.abort(new Error(why)); throw new Error(why); } };
+  const seen: Look[] = []; let noHeat = 0;
+  const guard = async (): Promise<void> => { const s = await look(); seen.push(s); noHeat = s.state.heat === "unmeasured" ? noHeat + 1 : 0;
+    const why = stopFor(s.state) ?? (!virtual && w.heatSensor && noHeat >= STOPS.missed ? "the machine does not say any more how hot it is" : null) ?? (stop.signal.aborted ? (stop.signal.reason as Error).message : null); if (why) { stop.abort(new Error(why)); throw new Error(why); } };
   /** Looks all the time, so that heat in the middle of a phase ends it at once, and a machine that is gone too. */
-  const over = new AbortController(), watching = async (): Promise<void> => { for (let missed = 0; !over.signal.aborted && !stop.signal.aborted; ) { try { await wait(lookMs, undefined, { signal: over.signal }); } catch { return; } try { await guard(); missed = 0; } catch (e) { if (!stop.signal.aborted && ++missed >= 3) stop.abort(new Error(`the machine does not answer: ${(e as Error).message}`)); } } };
+  const over = new AbortController(), watching = async (): Promise<void> => { for (let missed = 0; !over.signal.aborted && !stop.signal.aborted; ) { try { await wait(lookMs, undefined, { signal: over.signal }); } catch { return; } try { await guard(); missed = 0; } catch (e) { if (!stop.signal.aborted && ++missed >= STOPS.missed) stop.abort(new Error(`the machine does not answer: ${(e as Error).message}`)); } } };
   let engine: ChildProcess | undefined; const ended_ = (): boolean => Boolean(engine) && (engine!.exitCode !== null || engine!.signalCode !== null);
   const into = (phases: Phase[], alive = false) => async (name: string, run: () => Promise<Partial<Phase>>): Promise<void> => {
     log(`  ${name}`); await guard(); const at = seen.length - 1, from = new Date().toISOString(), more = await run(), to = new Date().toISOString();
     if (alive && ended_()) throw new Error("the program that was started has ended"); await guard();
-    const l = seen.slice(at), before = new Map(l[0]!.others.map((o) => [o.pid, o.cpuSec])), latest = new Map(l.flatMap((s) => s.others).map((o) => [o.pid, o]));
-    phases.push({ name, from, to, watts: "unmeasured", state: worst(l.map((s) => s.state)), others: [...latest.values()].map((o) => ({ name: o.name, engine: o.engine, cpuSec: round(o.cpuSec - (before.get(o.pid) ?? 0), 2) })), ...more });
+    const l = seen.slice(at), before = new Map((l[0]!.others ?? []).map((o) => [o.pid, o.cpuSec])), latest = new Map(l.flatMap((s) => s.others ?? []).map((o) => [o.pid, o]));
+    phases.push({ name, from, to, watts: "unmeasured", state: worst(l.map((s) => s.state)), looks: { all: l.length, heat: l.filter((s) => s.state.heat !== "unmeasured").length }, others: l.some((s) => !s.others) ? "unmeasured" : [...latest.values()].map((o) => ({ name: o.name, engine: o.engine, cpuSec: round(o.cpuSec - (before.get(o.pid) ?? 0), 2) })), ...more });
   };
   const together = (l: readonly Answer[], seconds: number): number => round(l.reduce((n, a) => n + a.tokens, 0) / seconds);
   const paths = (x: Program): string[] => Object.keys(x.files).sort().map((f) => join(x.engine, f)), size = statSync(w.model.file).size, needMb = Math.ceil((size + Math.max(...w.programs.map((x) => paths(x).reduce((n, f) => n + statSync(f).size, 0)))) / 2 ** 20) + STOPS.freeDiskMb;
-  const all: Phase[] = [], programs: (Record<string, unknown> & { phases: Phase[] })[] = []; let machine: Record<string, unknown> = {}, virtual = true, ended: string | null = null, first: Error | null = null, installed = "", cleansItselfAt: string | null = null, leftBehind: Record<string, unknown> | null = null, before: Other[] = [], after: Other[] | null = null, mine: string | null = null;
+  const all: Phase[] = [], programs: (Record<string, unknown> & { phases: Phase[] })[] = []; let machine: Record<string, unknown> = {}, virtual = true, ended: string | null = null, first: Error | null = null, installed = "", cleansItselfAt: string | null = null, leftBehind: Record<string, unknown> | null = null, before: Other[] | null = null, after: Other[] | null = null, mine: string | null = null;
 
+  const closed = async (): Promise<void> => { const at = mine; mine = null; if (at) await m.adb(["forward", "--remove", at]).catch(() => {}); };
   const one = async (x: Program, later: number): Promise<Record<string, unknown> & { phases: Phase[] }> => {
     const phases: Phase[] = [], phase = into(phases, true), o = { key: randomBytes(16).toString("hex"), name: `visit-${randomBytes(8).toString("hex")}` };
     // A machine that was started again has forgotten that it has to clean itself.
@@ -203,7 +209,6 @@ export async function measure(m: Machine, w: Plan, how: How = {}): Promise<Table
       for (let minute = Date.now(), n = answers.length; Date.now() < end; ) { answers.push(await ask(ours, ANSWER, stop.signal)); if (Date.now() - minute >= 60_000) { perMinute.push(round(median(answers.slice(n).map((a) => a.perSec)) as number)); log(`    ${perMinute.at(-1)} tokens a second`); minute = Date.now(); n = answers.length; } }
       return { answers, perMinute, perSecTogether: together(answers, (Date.now() - end) / 1000 + long * 60) };
     });
-    await m.adb(["forward", "--remove", mine!]).then(() => { mine = null; }, () => {});
     const single = phases.find((p) => p.name === "one at a time")!.answers!, endless = phases.find((p) => p.perMinute), steady = endless?.perMinute ?? [], s = worst(phases.map((p) => p.state));
     return {
       ...about(x, phases), promptTokens: single[0]!.promptTokens, loadMs, loadedFrom: "memory: the file was sent just before, so this is not the time after switching on", firstWordMs: median(single.map((a) => a.firstMs)), tokensPerSec: median(single.map((a) => a.perSec)),
@@ -213,27 +218,28 @@ export async function measure(m: Machine, w: Plan, how: How = {}): Promise<Table
     };
   };
   const forSales = (x: Program, phases: readonly Phase[], as: ReturnType<typeof installedAs>): string => {
-    if (virtual) return "no: a virtual device"; if (phases.some((p) => p.others?.some((o) => o.engine || o.cpuSec > 1))) return "no: another AI program was running";
+    if (virtual) return "no: a virtual device"; if (phases.some((p) => p.others === "unmeasured")) return "no: nobody could see whether another AI program was running";
+    if (phases.some((p) => Array.isArray(p.others) && p.others.some((o) => o.engine || o.cpuSec > 1))) return "no: another AI program was running";
     if (x.role !== "in-the-image") return "only after the image contains this program";
-    if (!as || as.other.length || !as.same.length) return `no: the apps of this machine have ${as?.same.length || as?.other.length ? `another ${as.other.join(", ")}` : "none of these files"}`;
-    return `only with its settings beside it (${AT_ONCE} questions share ${AT_ONCE * CONTEXT} tokens, ${w.threads} threads, ${x.gpu ? "graphics" : "no graphics"}); the app may use others${as.notThere.length ? `. Not in the app: ${as.notThere.join(", ")}` : ""}`;
+    if (!as) return "no: this machine has no AI app with files that can be read"; const no = [...as.other.map((n) => `another ${n}`), ...as.notThere.map((n) => `no ${n}`), ...as.more.map((n) => `also ${n}`)]; if (no.length) return `no: the app of this machine has ${no.join(", ")}`;
+    return `only with its settings beside it (${AT_ONCE} questions share ${AT_ONCE * CONTEXT} tokens, ${w.threads} threads, ${x.gpu ? "graphics" : "no graphics"}); the app may use others`;
   };
   const about = (x: Program, phases: readonly Phase[] = []): Record<string, unknown> => { const as = installedAs(x.files, installed); return { name: x.name, commit: x.commit, role: x.role, gpu: x.gpu, files: x.files, onTheMachine: as ?? "no AI app with files that can be read", forSales: forSales(x, phases, as) }; };
   const names = (l: readonly Other[]): string[] => l.map((o) => o.name);
   const table = (): Table => ({
     schemaVersion: "awai.model-measurement.v3", run: how.run ? { id: how.run.id, deviceId: how.run.deviceId, planSha256: how.run.planSha256 } : null, at: new Date(began).toISOString(), minutes: round((Date.now() - began) / 60_000), planned: { idleMinutes: w.idleMinutes, longMinutes: w.longMinutes, heatSensor: w.heatSensor }, ended, leftBehind, machine,
-    otherPrograms: { before: names(before), after: after ? names(after) : "unmeasured", ended: after ? names(before.filter((b) => !after!.some((x) => x.pid === b.pid))) : "unmeasured" },
+    otherPrograms: { before: before ? names(before) : "unmeasured", after: after ? names(after) : "unmeasured", ended: before && after ? names(before.filter((b) => !after!.some((x) => x.pid === b.pid))) : "unmeasured" },
     model: { file: basename(w.model.file), bytes: size, sha256: w.model.sha256 }, settings: { threads: w.threads, questionsAtOnce: AT_ONCE, contextTokensEach: CONTEXT, answerTokens: ANSWER }, phases: all, programs,
   });
 
   let watch: Promise<void> | undefined, touched = false;
   try {
-    const [product, fingerprint, hardware, cpu, cores, guest, disk] = (await sh("getprop ro.product.model; getprop ro.build.fingerprint; getprop ro.hardware; grep -m1 'model name' /proc/cpuinfo; nproc; grep -c -w hypervisor /proc/cpuinfo; df -k /data/local/tmp | tail -1")).trim().split("\n"), freeMb = Number(disk!.trim().split(/\s+/)[3]) / 1024;
+    const [product, fingerprint, hardware, cpu, cores, guest, disk] = (await sh("getprop ro.product.model; getprop ro.build.fingerprint; getprop ro.hardware; echo $(grep -m1 'model name' /proc/cpuinfo); nproc; grep -c -w hypervisor /proc/cpuinfo; df -k /data/local/tmp | tail -1")).trim().split("\n"), freeMb = Number(disk!.trim().split(/\s+/)[3]) / 1024;
     // Only a registered machine is a real one, and not when its processor says that it is a guest.
-    virtual = how.run?.class !== "device" || hardware === "cutf_cvm" || guest!.trim() !== "0"; machine = { product, fingerprint, cpu: cpu?.split(":")[1]?.trim() ?? "unmeasured", cores: num(cores), virtual };
+    virtual = how.run?.class !== "device" || hardware === "cutf_cvm" || guest!.trim() !== "0"; machine = { product, fingerprint, cpu: cpu?.split(":")[1]?.trim() || "unmeasured", cores: num(cores), virtual };
     if (!(freeMb >= needMb)) throw new Error(`${needMb} MB of storage are needed, ${Math.round(freeMb)} MB are free`);
     if ((await sh(WATCHING)).includes("watching")) throw new Error("another visit is measuring this machine");
-    await guard(); before = seen[0]!.others; if (before.length) log(`other AI programs are running: ${names(before).join(", ")}`);
+    await guard(); before = seen[0]!.others; if (before?.length) log(`other AI programs are running: ${names(before).join(", ")}`);
     if (!virtual && w.heatSensor && seen[0]!.state.heat === "unmeasured") throw new Error("this machine does not say how hot it is. A plan with --no-heat-sensor has a shorter long phase");
     installed = await sh(INSTALLED, 120_000).catch(() => "");
     if (stop.signal.aborted) throw stop.signal.reason;
@@ -247,7 +253,7 @@ export async function measure(m: Machine, w: Plan, how: How = {}): Promise<Table
       if (i && left() < (SHORT_MINUTES + AWAY_MINUTES) * 60_000) { programs.push({ ...about(x), failed: "no time was left", phases: [] }); continue; }
       if (i) await wait(how.restMs ?? 30_000, undefined, { signal: stop.signal });
       // One program that does not run, a trial with the GPU for example, must not take the numbers of the others with it.
-      try { programs.push(await one(x, w.programs.length - 1 - i)); } catch (e) { if (stop.signal.aborted) throw e; first ??= e as Error; log(`  ${(e as Error).message}`); programs.push({ ...about(x), failed: (e as Error).message, phases: [] }); }
+      try { programs.push(await one(x, w.programs.length - 1 - i).finally(closed)); } catch (e) { if (stop.signal.aborted) throw e; first ??= e as Error; log(`  ${(e as Error).message}`); programs.push({ ...about(x), failed: (e as Error).message, phases: [] }); }
     }
   } catch (e) { first = stop.signal.aborted ? new Error(`stopped: ${(stop.signal.reason as Error).message}`) : e as Error; ended = first.message; log(ended); } finally {
     clearTimeout(timer); over.abort(); await watch;
@@ -255,10 +261,10 @@ export async function measure(m: Machine, w: Plan, how: How = {}): Promise<Table
       log("take everything away"); const from = Date.now(); let gone = "";
       // A line that is gone may come back. Until then the model lies there.
       for (;;) { gone = await sh(TAKE_AWAY, 120_000).catch((e: Error) => e.message); if (gone.trim() === "looked" || Date.now() - from >= (how.awayMs ?? 120_000)) break; await wait(Math.min(5000, (how.awayMs ?? 120_000) / 10)); }
-      engine?.kill(); if (mine) await m.adb(["forward", "--remove", mine]).catch(() => {});
+      engine?.kill();
       after = await look().then((s) => s.others, () => null);
       // Whoever asks for the measuring has to know that something is still there, more than anything else.
-      if (gone.trim() !== "looked") leftBehind = { what: gone.trim(), since: new Date().toISOString(), cleansItselfAt, but: "not when the machine is switched off or started again before that; then the folder stays", folder: FOLDER };
+      if (gone.trim() !== "looked") leftBehind = { what: gone.trim(), since: new Date().toISOString(), cleansItselfAt, but: "not when the machine is switched off or started again before that; then the folder stays. While it sleeps, the time may stand still", folder: FOLDER };
     }
     log("If somebody stopped the AI of this machine for the visit, it has to be started again by hand now.");
     if (leftBehind) throw new NotTakenAway(String(leftBehind.what), table());
@@ -267,10 +273,10 @@ export async function measure(m: Machine, w: Plan, how: How = {}): Promise<Table
   return table();
 }
 
-/** Puts the readings of a power meter into the phases they were taken in. They have to cover the phase from its start to its end, or it was not measured. */
+/** Puts the readings of a power meter into the phases they were taken in. They have to cover the phase from its start to its end, or it was not measured. Each one counts for the time until the next. */
 export function withWatts(t: Table, readings: string, meterAheadMs: number): Table {
   const GAP = 10_000, l = readings.split(/\r?\n/).map((x) => /^\s*(\d{4}-\d\d-\d\dT[\d:.]+Z)\s*,\s*(\d+(?:\.\d+)?)\s*$/.exec(x)).filter((x) => x !== null).map((x) => ({ at: Date.parse(x[1]!) - meterAheadMs, watts: Number(x[2]) })).sort((a, b) => a.at - b.at);
-  const fill = (p: Phase): Phase => { const from = Date.parse(p.from), to = Date.parse(p.to), in_ = l.filter((x) => x.at >= from && x.at <= to), times = [from, ...in_.map((x) => x.at), to]; return { ...p, watts: in_.length < 3 || times.some((x, i) => i > 0 && x - times[i - 1]! > GAP) ? "unmeasured" : round(in_.reduce((n, x) => n + x.watts, 0) / in_.length) }; };
+  const fill = (p: Phase): Phase => { const from = Date.parse(p.from), to = Date.parse(p.to), in_ = l.filter((x) => x.at >= from && x.at <= to), times = [from, ...in_.map((x) => x.at), to]; return { ...p, watts: in_.length < 3 || times.some((x, i) => i > 0 && x - times[i - 1]! > GAP) ? "unmeasured" : round(in_.reduce((n, x, i) => n + x.watts * ((in_[i + 1]?.at ?? to) - (i ? x.at : from)), 0) / (to - from)) }; };
   return { ...t, power: { readings: l.length, sha256: createHash("sha256").update(readings).digest("hex"), meterAheadMs }, phases: t.phases.map(fill), programs: t.programs.map((g) => { const phases = g.phases.map(fill), w = phases.find((p) => p.perMinute)?.watts; return { ...g, phases, jobsPerKwh: typeof w === "number" && w > 0 && typeof g.jobsPerHour === "number" ? Math.floor(g.jobsPerHour / (w / 1000)) : "unmeasured" }; }) };
 }
 

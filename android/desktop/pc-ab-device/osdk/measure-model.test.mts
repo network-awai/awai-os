@@ -31,7 +31,7 @@ load 1.5
 const OTHER = "  77   1:02.50 linker64 /product/app/Hataraku/lib/x86_64/libawai_llama_server.so -m /x.gguf\n", REAL: Run = { id: "run.1", class: "device", deviceId: "pc-1", serialSha256: "0".repeat(64), planSha256: "1".repeat(64) };
 
 /** A machine that answers as adb would, with an engine that answers as llama.cpp does. */
-function pretend(o: { state?: () => string; others?: () => string; disk?: number; digest?: string; left?: string; /** The programs that end at once, by their number. */ dies?: number[]; hardware?: string; guest?: string; /** What is put there: another text than the one that was sent. */ arrives?: string; more?: string; watch?: string; busy?: boolean; /** It was started again: its own processes are gone, and the folder is not. */ restarted?: () => boolean; installed?: string; /** The name another program gives in its answers. */ says?: string; forward?: string; gone?: (c: string) => boolean } = {}) {
+function pretend(o: { state?: () => string; others?: () => string; disk?: number; digest?: string; left?: string; /** The programs that end at once, by their number. */ dies?: number[]; hardware?: string; guest?: string; /** What is put there: another text than the one that was sent. */ arrives?: string; more?: string; watch?: string; /** The list of processes cannot be read. */ noList?: boolean; busy?: boolean; /** It was started again: its own processes are gone, and the folder is not. */ restarted?: () => boolean; installed?: string; /** The name another program gives in its answers. */ says?: string; forward?: string; gone?: (c: string) => boolean } = {}) {
   const words: string[] = [], sent = new Map<string, string>(); let up = false, child: ChildProcess | undefined, started = 0, name = "", key = "", watched = false, port = 0;
   const server = createServer((q, r) => {
     if (q.url === "/health") { r.writeHead(up || o.says ? 200 : 503).end(); return; }
@@ -46,7 +46,7 @@ function pretend(o: { state?: () => string; others?: () => string; disk?: number
       if (w[0] === "push" && c.includes(PROGRAM)) { sent.clear(); for (const f of w.slice(1, -1)) sent.set(basename(f), readFileSync(f, "utf8")); return ""; }
       if (w[0] === "forward") return w[1] === "--remove" ? "" : o.forward ?? `${port}\n`;
       if (c.includes("getprop ro.product.model")) return `PC\nprint\n${o.hardware ?? "cutf_cvm"}\nmodel name : CPU 1\n8\n${o.guest ?? "0"}\n/dev/x 100 1 ${(o.disk ?? 50_000) * 1024} 1% /data\n`;
-      if (c.includes("dumpsys")) return `${(o.state ?? (() => COOL))()}--- processes\n  PID     TIME+ ARGS\n${o.others?.() ?? ""}  5   0:00.10 ${FOLDER}/engine/${PROGRAM} -m x\n`;
+      if (c.includes("dumpsys")) return `${(o.state ?? (() => COOL))()}--- processes\n${o.noList ? "" : `  PID     TIME+ ARGS\n${o.others?.() ?? ""}  5   0:00.10 ${FOLDER}/engine/${PROGRAM} -m x\n`}`;
       if (c.includes("pm path")) return o.installed ?? "";
       if (c.includes("echo files")) return `${[...sent].map(([f, t]) => `${createHash("sha256").update(o.arrives ?? t).digest("hex")}  ${f}\n`).join("")}files\n${[...sent.keys(), ...(o.more ? [o.more] : [])].join("\n")}\n`;
       if (c.includes("sha256sum")) return `${o.digest ?? createHash("sha256").update(MODEL).digest("hex")}  x\n`;
@@ -75,6 +75,8 @@ test("reads heat and memory, and what is not there is not 0", () => {
 test("ends for heat and for too little memory", () => {
   const s = stateOf(COOL); assert.equal(stopFor(s), null);
   assert.match(stopFor({ ...s, heat: 3 })!, /too hot/); assert.equal(stopFor({ ...s, heat: 2 }), null);
+  // A sensor that gives degrees and never a level.
+  assert.match(stopFor({ ...s, heat: 0, hottestC: 90 })!, /a sensor says 90 degrees/); assert.equal(stopFor({ ...s, hottestC: 89.9 }), null);
   assert.match(stopFor({ ...s, freeMemoryMb: 1023 })!, /1023 MB of memory/); assert.equal(stopFor({ ...s, freeMemoryMb: 1024 }), null); assert.match(stopFor({ ...s, freeMemoryMb: "unmeasured" })!, /cannot be read/);
 });
 
@@ -127,7 +129,10 @@ test("the readings of a power meter go to their phases, and too few are not a me
 
 test("readings that do not cover a phase from start to end are not its power, and the clock of the meter is put right", () => {
   const from = Date.UTC(2027, 0, 8, 1, 0, 0), at = (s: number): string => new Date(from + s * 1000).toISOString(), table = { phases: [{ name: "idle", from: at(0), to: at(480), watts: "unmeasured", state: stateOf("") }], programs: [] } as unknown as Table, watts = (seconds: number[], ahead = 0): unknown => withWatts(table, seconds.map((s) => `${at(s)},50`).join("\n"), ahead).phases[0]!.watts, every = (n: number): number[] => Array.from({ length: Math.floor(480 / n) + 1 }, (_, i) => i * n);
-  assert.equal(watts([0, 1, 2]), "unmeasured"); assert.equal(watts(every(10)), 50); assert.equal(watts(every(11)), "unmeasured"); assert.equal(watts(every(5).filter((s) => s < 200 || s > 215)), "unmeasured");
+  assert.equal(watts([0, 1, 2]), "unmeasured"); assert.equal(watts(every(10)), 50);
+  // Many readings in one moment count for that moment only.
+  assert.equal(withWatts(table, [...every(10).map((s) => `${at(s)},50`), ...Array.from({ length: 500 }, (_, i) => `${at(200.001 + i / 1000)},200`)].join("\n"), 0).phases[0]!.watts, 53.1);
+  assert.equal(watts(every(11)), "unmeasured"); assert.equal(watts(every(5).filter((s) => s < 200 || s > 215)), "unmeasured");
   assert.equal(watts(every(10).map((s) => s + 3600)), "unmeasured"); assert.equal(watts(every(10).map((s) => s + 3600), 3_600_000), 50);
 });
 
@@ -205,7 +210,7 @@ test("only the program that was started can answer", async () => {
 });
 
 test("another AI program is named beside the numbers, and nothing stops it", async () => {
-  assert.deepEqual(othersOf(OTHER), [{ pid: 77, name: PROGRAM, cpuSec: 62.5, engine: true }]); assert.deepEqual(othersOf(`  9   0:00.10 network.awai.murakumo\n  8  0:01.00 ${FOLDER}/engine/${PROGRAM} -m x\n  7  0:01.00 com.android.systemui\n`), [{ pid: 9, name: "network.awai.murakumo", cpuSec: 0.1, engine: false }]);
+  assert.equal(othersOf(""), null, "no list is not an empty list"); assert.equal(othersOf("  PID     TIME+ ARGS\n"), null); assert.deepEqual(othersOf(OTHER), [{ pid: 77, name: PROGRAM, cpuSec: 62.5, engine: true }]); assert.deepEqual(othersOf(`  9   0:00.10 network.awai.murakumo\n  8  0:01.00 ${FOLDER}/engine/${PROGRAM} -m x\n  7  0:01.00 com.android.systemui\n`), [{ pid: 9, name: "network.awai.murakumo", cpuSec: 0.1, engine: false }]);
   const m = pretend({ others: () => OTHER, hardware: "hawk" }), t = await m.run({}, { run: REAL }); assert.equal(t.programs[0].forSales, "no: another AI program was running"); assert.deepEqual(t.otherPrograms, { before: [PROGRAM], after: [PROGRAM], ended: [] }); assert.deepEqual(t.programs[0].phases[1].others, [{ name: PROGRAM, engine: true, cpuSec: 0 }]); assert.ok(!m.words.some((c) => /kill -9 77|force-stop/.test(c)));
   let there = true; const gone = pretend({ others: () => (there ? OTHER : "") }), log: string[] = []; setTimeout(() => { there = false; }, 60); const u = await gone.run({ idleMinutes: 0.005 }, { log: (l) => log.push(l) }); assert.deepEqual(u.otherPrograms.ended, [PROGRAM]); assert.match(log.at(-1)!, /has to be started again by hand/);
 });
@@ -219,7 +224,7 @@ test("a machine that is a guest is virtual, whatever its name is", async () => {
 
 test("the numbers of the program in the image need the files of the image", () => {
   const files = { "a.so": "1".repeat(64), "b.so": "2".repeat(64) }, text = `app network.awai.hataraku\n${"3".repeat(64)}  /data/app/x/lib/x86_64/a.so\napp network.awai.murakumo\n${"1".repeat(64)}  lib/x86_64/a.so\n`;
-  assert.deepEqual(installedAs(files, text), { app: "network.awai.murakumo", same: ["a.so"], other: [], notThere: ["b.so"] }); assert.equal(installedAs(files, ""), null);
+  assert.deepEqual(installedAs(files, text), { app: "network.awai.murakumo", same: ["a.so"], other: [], notThere: ["b.so"], more: [] }); assert.equal(installedAs(files, ""), null);
 });
 
 test("heat in the middle of a phase ends it at once, and the hottest moment is kept", async () => {
@@ -241,4 +246,23 @@ test("a machine that is gone, or was started again: the table says what is left 
 
 test("a machine that was started again gets no further program, and its folder is taken away", async () => {
   let started = 0; const m = pretend({ dies: [0], restarted: () => started > 0 }), hold = m.words; await assert.rejects(m.run({ programs: (await planOf({ ...PLAN, model: join(here, "model.gguf"), programs: [IMAGE, FAST] })).programs }, { log: (l) => { if (l.includes("does not start") || l.includes("has ended")) started = 1; } }), /the machine was started again/); assert.equal(hold.filter((c) => c.startsWith("hold")).length, 1); m.clean();
+});
+
+test("a heat sensor that goes away ends the visit to a real machine, and one that answers now and then is counted", async () => {
+  let looks = 0; const m = pretend({ hardware: "hawk", state: () => (++looks > 1 ? NO_SENSOR : COOL) }); await assert.rejects(m.run({ idleMinutes: 5 }, { run: REAL, lookMs: 10 }), /does not say any more how hot it is/); assert.ok(looks < 8, String(looks)); assert.ok(!m.words.some((c) => c.startsWith("hold"))); m.clean();
+  let n = 0; const some = pretend({ hardware: "hawk", state: () => (++n % 2 ? COOL : NO_SENSOR) }), t = await some.run({}, { run: REAL }), l = [...t.phases, ...t.programs[0].phases].map((p: Phase) => p.looks!); assert.ok(l.some((x) => x.heat < x.all), JSON.stringify(l)); some.clean();
+});
+
+test("no list of processes: nobody can say that no other AI program was running", async () => {
+  const t = await pretend({ hardware: "hawk", noList: true }).run({}, { run: REAL }); assert.equal(t.programs[0].forSales, "no: nobody could see whether another AI program was running"); assert.deepEqual(t.otherPrograms, { before: "unmeasured", after: "unmeasured", ended: "unmeasured" }); assert.equal(t.programs[0].phases[0].others, "unmeasured");
+});
+
+test("for sales only when the app has exactly these libraries", async () => {
+  const sum = (t: string): string => createHash("sha256").update(t).digest("hex"), sales = async (libs: string): Promise<string> => (await pretend({ hardware: "hawk", installed: `app network.awai.hataraku\n${libs}` }).run({}, { run: REAL })).programs[0].forSales, own = `${sum("engine image")}  lib/x86_64/${PROGRAM}\n`;
+  assert.match(await sales(own), /^only with its settings/); assert.match(await sales(`${own}${sum("x")}  lib/x86_64/libmore.so\n`), /^only with/, "a library that does not calculate");
+  assert.match(await sales(`${sum("x")}  lib/x86_64/libomp.so\n`), /^no: the app of this machine has no libawai_llama_server\.so/); assert.match(await sales(`${own}${sum("x")}  lib/x86_64/libggml-cpu-zen4.so\n`), /^no: .*also libggml-cpu-zen4\.so/); assert.match(await sales(`${sum("x")}  lib/x86_64/${PROGRAM}\n`), /^no: .*another libawai/); assert.match(await sales("").then((x) => x), /^no: /);
+});
+
+test("every way that was opened to the machine is closed, also when a program fails", async () => {
+  const m = pretend({ dies: [0] }), t = await m.run({ programs: (await planOf({ ...PLAN, model: join(here, "model.gguf"), programs: [IMAGE, FAST] })).programs }); assert.match(t.programs[0].failed, /does not start|has ended/); assert.equal(m.words.filter((c) => c.startsWith("forward tcp:0")).length, 2); assert.equal(m.words.filter((c) => c.startsWith("forward --remove")).length, 2); m.clean();
 });
