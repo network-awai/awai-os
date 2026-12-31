@@ -510,12 +510,12 @@ test("boot gate: an OTA offer needs a VM boot of its target-files that reached b
   assert.ok(!withdraw.reasons.some((r) => r.includes("boot")), withdraw.reasons.join());
 });
 
-test("unshippable builds: 1796450140-1796450142 and 1796450144 get no manifest, asset or offer (AWAI-4332)", () => {
-  for (const b of ["1796450140", "1796450141", "1796450142", "1796450144"]) assert.deepEqual(unshippableReasons(b), [`build-unshippable:${b}`]);
-  assert.deepEqual(unshippableReasons("1796450138"), []);
-  assert.deepEqual(unshippableReasons("1796450143"), []);
-  assert.deepEqual(unshippableReasons("1796450145"), []);
-  assert.deepEqual(unshippableReasons(undefined), []);
+test("unshippable builds get no manifest, asset or offer, and can still be withdrawn (AWAI-4332, AWAI-4683)", async () => {
+  const ctx = { sys: fakeSys(), audit: new Audit(tmp()), repo: REPO_ROOT }, index = { device: "Generic_x86_64", incr: "1796450147" };
+  for (const b of ["1796450140", "1796450141", "1796450142", "1796450144", "1796450148", "1796450149"]) assert.deepEqual(unshippableReasons(b), [`build-unshippable:${b}`]);
+  for (const b of ["1796450138", "1796450143", "1796450145", "1796450147", undefined]) assert.deepEqual(unshippableReasons(b), []);
+  assert.ok((await validate(ctx, "publish-index", { ...index, build: "1796450149" })).reasons.includes("build-unshippable:1796450149"));
+  assert.ok(!(await validate(ctx, "publish-index", { ...index, build: "1796450149", withdraw: "true" })).reasons.some((r) => r.startsWith("build-")));
 });
 
 test("deploy-feed-worker: a Worker code change ships only with workerChange=true, the full suite and route probes (AWAI-4332)", async () => {
