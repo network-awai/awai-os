@@ -50,6 +50,16 @@ for (const [target, build, full] of IMAGES) {
     assert.match(why(changed(s, (d) => { d.inputs[0].image = "SYSTEM/etc/hosts"; })), /should show in SYSTEM\/etc\/hosts, which is unchanged/);
   });
 
+  test(`${target} ${build}: another program that writes the lists beside the apps has to be named, although no list and no app shows it`, () => {
+    const stage = "android/desktop/mainline-standard-apps/stage-standard-apps.py", actions = "android/desktop/pc-ab-device/osdk/vm-arm64-actions.mts";
+    const other = (over: Partial<typeof git>): string => derivedReasons(s, repoBuildSource, { ...git, ...over }).join("\n");
+    const staged = other({ blobs: (c, paths) => { const m = new Map(git.blobs(c, paths)); if (c === s.awaiOs && m.has(stage)) m.set(stage, "1".repeat(40)); return m; } });
+    assert.equal(staged, `${target}: ${stage} changed since ${full} and the record does not say what that does`);
+    const edited = (from: string, to: string) => other({ text: (c, p) => { const t = git.text(c, p); if (p !== actions || c !== s.awaiOs) return t; assert.ok(t.includes(from)); return t.replace(from, to); } });
+    assert.equal(edited("dex_preopt: { enabled: false }", "dex_preopt: { enabled: true }"), `${target}: ${actions}#APP_LAYER_BODY changed since ${full} and the record does not say what that does`);
+    assert.equal(edited("/** AwaiHome.apk files", "/** The AwaiHome.apk files"), "", "the rest of that file writes nothing into an image");
+  });
+
   test(`${target} ${build}: it goes back to a full build with a shown commit, and to that archive`, () => {
     assert.match(why(changed(s, (d) => { d.referenceSha256 = "0".repeat(64); })), /not with the archive of/);
     assert.match(why(changed(s, (d) => { d.from = build; })), /no full build with a shown commit/);

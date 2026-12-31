@@ -24,6 +24,13 @@
         "is": "9af953332d78a2aa96ff4530b5b49f8e9de7550c",
         "image": "VENDOR/etc/selinux/vendor_service_contexts",
         "why": "A second line for mapper/fb is gone. The label comes from device/mainline/common, as before, so the entries of the image are the same."
+      },
+      {
+        "input": "android/desktop/pc-ab-device/osdk/vm-arm64-actions.mts#APP_LAYER_BODY",
+        "was": "none",
+        "is": "d7504a311e49f75bbebbc895d8186642c1749d4d1f040d48bb603d061fcea507",
+        "image": "META/apkcerts.txt",
+        "why": "It adds the apps that the full build does not have yet. Its entry for an app is the text that stage-standard-apps.py writes, so a full build of this commit installs them the same way."
       }
     ],
     "differences": [

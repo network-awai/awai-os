@@ -26,6 +26,8 @@ type Source = (target: string, build: string) => BuildSource | undefined;
 
 const APP = /^SYSTEM\/product\/(?:priv-)?app\/([A-Za-z0-9]+)\/\1\.apk$/;
 const APP_INPUT = /^projects\/device\/mainline\/generic\/files\/awai-standard-apps\/(?:[A-Za-z0-9]+\.apk|Android\.bp|product\.mk|receipt\.json|SHA256SUMS)$/;
+/** The programs that write the lists beside the apps. APP_INPUT lets those lists change with the apps, so a change of the programs is an input of its own. */
+const STAGE = "android/desktop/mainline-standard-apps/stage-standard-apps.py", ACTIONS = "android/desktop/pc-ab-device/osdk/vm-arm64-actions.mts", APP_LAYER = "APP_LAYER_BODY";
 const NUMBER = "build number or date", MADE = "made from other files compared here", SAME = "order or comments only";
 /** Files that a build makes from the others. The kernel, boot.img and init_boot.img are not among them: they have to be equal. */
 const FROM_OTHERS = new Set(["META/care_map.pb", "META/vbmeta_digest.txt", ...["system", "system_dlkm", "vbmeta", "vendor", "vendor_boot", "vendor_dlkm"].map((n) => `IMAGES/${n}.img`)]);
@@ -55,8 +57,12 @@ export function inputsAt(target: string, commit: string, git: SourceHistory): Ma
       }
     }
   }
-  const blobs = git.blobs(commit, [...sources]);
+  sources.add(STAGE);
+  const blobs = git.blobs(commit, [...sources, ACTIONS]);
   for (const s of sources) out.set(s, blobs.get(s) ?? "none");
+  // Of this file only the program of app-layer counts: the rest changes often and writes nothing into an image.
+  const body = blobs.has(ACTIONS) ? git.text(commit, ACTIONS).split(`export const ${APP_LAYER} = String.raw\``)[1]?.split("`;")[0] : undefined;
+  out.set(`${ACTIONS}#${APP_LAYER}`, body ? digest(body) : "none");
   return out;
 }
 export function changedInputs(target: string, from: string, to: string, git: SourceHistory): { input: string; was: string; is: string }[] {
