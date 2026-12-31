@@ -35,7 +35,7 @@ test('pinned devices validate and join the canonical descriptor',()=>{
  const read=runtime.operations.find(o=>o.capability===USAGE_CAPABILITY);
  assert.deepEqual(read.endpoint,{origin:device.origin,method:'GET',path:'/v1/murakumo/usage'});assert.equal(read.consent,'each-operation');
  assert.equal(read.disclosure.country,'JP');assert.ok(!('foreign-info-url' in read.disclosure));
- assert.equal(clientRuntimeConnectSrc(runtime,appCapabilities([device]),[],APP),'connect-src https://*.cdn.hf.co https://node-3.example.ts.net:8443 https://huggingface.co');
+ assert.equal(clientRuntimeConnectSrc(runtime,appCapabilities([device]),[],APP),'connect-src https://*.cdn.hf.co https://huggingface.co https://node-3.example.ts.net:8443');
  assert.deepEqual(appCapabilities([]),['awai.murakumo.model-download']);});
 test('the committed devices.json is valid',()=>{assert.deepEqual(devicesProblems(JSON.parse(fs.readFileSync(path.join(here,'../devices.json')))),[]);});
 test('devicesProblems accepts 7735hs-awai-os and 7735hs-linux alongside mac and android',async()=>{
