@@ -296,6 +296,7 @@ except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
  */
 export const SOURCE_BUILD_OVERLAY_STEP = PRELUDE_PY + BUILD_GUARD_PY + String.raw`
 SHARED_SOURCE = r"/home/gad/awai-desktop-[0-9a-f]{8}/src"
+BUILD_PATH = "/srv/awai"
 HOST_DIRS = ("/usr/bin", "/usr/lib/x86_64-linux-gnu", "/usr/lib/python3/dist-packages")
 LUNCH_BUILD = 'set -e; jobs="$4"; source build/envsetup.sh >/dev/null; lunch "$1" $2 "$3"; shift 4; exec build/soong/soong_ui.bash --make-mode "$jobs" "$@"'
 CF_PRODUCT, CF_TARGETS = "lineage_cf_phone_x86_64", "droid hosttar"
@@ -387,6 +388,11 @@ try:
         mnt("--bind", src, src); mnt("-o", "remount,bind,ro", src)
         for x in lowers:
             mnt("--bind", x, x); mnt("-o", "remount,bind,ro", x)
+        if not a.get("mergedAt"):
+            # The kernel and Rust write the absolute path of the source into what they build. This one is the same on
+            # every host, so a later build can also go over this output.
+            mnt("-t", "tmpfs", "-o", "mode=755", "tmpfs", os.path.dirname(BUILD_PATH))
+            merged = BUILD_PATH; os.mkdir(merged)
         # lowerLayers are listed topmost first; the shared source is the bottom layer.
         # redirect_dir=on: Soong renames directories that come from a lower layer.
         mnt("-t", "overlay", "overlay", "-o", "lowerdir=%s,upperdir=%s,workdir=%s,redirect_dir=on" % (":".join([*lowers, src]), upper, work), merged)
@@ -406,7 +412,7 @@ try:
         # Java tools (jarjar, turbine) create temporary files in /tmp whatever TMPDIR says. The host /tmp is not this
         # build's to change, so this run's tmp directory stands in for /tmp, in the namespace only.
         mnt("--bind", tmp, "/tmp"); limit_analysis(merged, root)
-    env = dict(PATH="/usr/bin:/bin", HOME=home, TMPDIR=tmp, USER="gad", TARGET_PRODUCT=product, TARGET_BUILD_VARIANT=variant, OUT_DIR=a["outDirName"],
+    env = dict(PATH="/usr/bin:/bin", HOME=home, TMPDIR=tmp, USER="gad", BUILD_USERNAME="awai", BUILD_HOSTNAME="build", TARGET_PRODUCT=product, TARGET_BUILD_VARIANT=variant, OUT_DIR=a["outDirName"],
                GOMAXPROCS="8", GOMEMLIMIT="30GiB", PYTHONDONTWRITEBYTECODE="1",
                GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0="*")
     env.update({name: a[key] for key, name in (("targetRelease", "TARGET_RELEASE"), ("buildNumber", "BUILD_NUMBER"), ("buildDateTime", "BUILD_DATETIME"), ("highmemJobs", "NINJA_HIGHMEM_NUM_JOBS")) if a.get(key)})
@@ -4024,7 +4030,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       binds: { re: LIST(`${REL_SRC}=${HOST_PATH_SRC}`), doc: "read-only input directories, target=source (comma-separated)" },
       hostTools: host("unpacked host-tool root layered read-only over /usr/bin and two library directories", false),
       soongNinja: flag("SOONG_NINJA=ninja, as the earlier build whose out/ is reused"), ccache: flag("USE_CCACHE with /usr/bin/ccache"),
-      mergedAt: host("existing empty directory to mount the tree at, in the namespace only (the path an earlier build's out/ names)", false),
+      mergedAt: host("only to build over an output that names another path than /srv/awai: the existing empty directory to mount the tree at, in the namespace only. The path is then in the image", false),
       product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64|lineage_Generic_arm64_awai_ab|lineage_cf_phone_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab", doc: "lineage_cf_phone_x86_64: development Cuttlefish for the launcher QA only, with targets=\"droid hosttar\"" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
       highmemJobs: { re: /^([1-9]|1[0-6])$/, default: "2", doc: "how many of the jobs may be metalava, R8 and the like at once (NINJA_HIGHMEM_NUM_JOBS)" },
