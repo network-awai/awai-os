@@ -157,6 +157,11 @@ The result is `results.json` in the evidence folder: `complete` only with steps 
   address, the servers looked up, and `typedSent`, the typed texts found in the bytes sent (plain, UTF-16 or base64). No log: `no-web-log`.
 - `network.otherHosts` lists what everybody else on the device connected to in the same time, for example the system.
 - `open` starts the app with a web address, as a link from another app does. `screenLock: true` sets a screen lock for that app.
+- `into` names the field a text goes into. `beside` names a button in the same row: an older WebView gives the field no label, and then the
+  field left of that button is taken.
+- Each run has its device for itself (`cuttlefish-own.mts`, AWAI-5076). It takes a lock for its number, keeps the sockets of the device in
+  its own folder and at the end stops only what it started. A number that another run or another session uses is refused. gad has taps
+  for the numbers 1 to 10.
 - `filler` names a service of an app in `over` that fills in forms, and sets it for that app. `fill-check-service/` (built by its
   `build.mts`) fills forms with made-up values; the result's `filler` lists what WebView told it about each field.
 - **Home contacts nobody (AWAI-4999).** `home-check-plan.json` (`network.awai.home/contacts-nobody`) opens Home, types a question, sends it to
