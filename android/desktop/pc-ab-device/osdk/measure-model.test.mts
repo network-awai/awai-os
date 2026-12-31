@@ -31,7 +31,7 @@ load 1.5
 const OTHER = "  77   1:02.50 linker64 /product/app/Hataraku/lib/x86_64/libawai_llama_server.so -m /x.gguf\n", REAL: Run = { id: "run.1", class: "device", deviceId: "pc-1", serialSha256: "0".repeat(64), planSha256: "1".repeat(64) };
 
 /** A machine that answers as adb would, with an engine that answers as llama.cpp does. */
-function pretend(o: { state?: () => string; others?: () => string; disk?: number; digest?: string; left?: string; /** The programs that end at once, by their number. */ dies?: number[]; hardware?: string; guest?: string; /** What is put there: another text than the one that was sent. */ arrives?: string; more?: string; watch?: string; busy?: boolean; installed?: string; /** The name another program gives in its answers. */ says?: string; forward?: string; gone?: (c: string) => boolean } = {}) {
+function pretend(o: { state?: () => string; others?: () => string; disk?: number; digest?: string; left?: string; /** The programs that end at once, by their number. */ dies?: number[]; hardware?: string; guest?: string; /** What is put there: another text than the one that was sent. */ arrives?: string; more?: string; watch?: string; busy?: boolean; /** It was started again: its own processes are gone, and the folder is not. */ restarted?: () => boolean; installed?: string; /** The name another program gives in its answers. */ says?: string; forward?: string; gone?: (c: string) => boolean } = {}) {
   const words: string[] = [], sent = new Map<string, string>(); let up = false, child: ChildProcess | undefined, started = 0, name = "", key = "", watched = false, port = 0;
   const server = createServer((q, r) => {
     if (q.url === "/health") { r.writeHead(up || o.says ? 200 : 503).end(); return; }
@@ -50,7 +50,7 @@ function pretend(o: { state?: () => string; others?: () => string; disk?: number
       if (c.includes("pm path")) return o.installed ?? "";
       if (c.includes("echo files")) return `${[...sent].map(([f, t]) => `${createHash("sha256").update(o.arrives ?? t).digest("hex")}  ${f}\n`).join("")}files\n${[...sent.keys(), ...(o.more ? [o.more] : [])].join("\n")}\n`;
       if (c.includes("sha256sum")) return `${o.digest ?? createHash("sha256").update(MODEL).digest("hex")}  x\n`;
-      if (c.includes("echo watching")) { const is = o.busy || watched; watched = true; return o.watch ?? (is ? "watching\n" : ""); }
+      if (c.includes("echo watching") && o.restarted?.()) return ""; if (c.includes("echo watching")) { const is = o.busy || watched; watched = true; return o.watch ?? (is ? "watching\n" : ""); }
       if (c.includes("echo looked")) return `${o.left ?? ""}looked\n`;
       return "";
     },
@@ -237,4 +237,8 @@ test("a machine that is gone, or was started again: the table says what is left 
   await assert.rejects(m.run({ idleMinutes: 5 }, { lookMs: 10, awayMs: 50 }), (e) => { assert.ok(e instanceof NotTakenAway); const l = e.table.leftBehind as Record<string, string>; assert.match(String(e.table.ended), /does not answer/); assert.match(l.what!, /device offline/); assert.ok(Date.parse(l.cleansItselfAt!) > Date.now() + 25 * 60_000); assert.match(l.but!, /switched off or started again/); return true; });
   // The line comes back while it tries.
   let tries = 0; const back = pretend({ gone: (c) => c.includes("echo looked") && !c.includes("mkdir") && ++tries < 3 }), t = await back.run({}, { awayMs: 100 }); assert.equal(t.leftBehind, null); assert.equal(tries, 3);
+});
+
+test("a machine that was started again gets no further program, and its folder is taken away", async () => {
+  let started = 0; const m = pretend({ dies: [0], restarted: () => started > 0 }), hold = m.words; await assert.rejects(m.run({ programs: (await planOf({ ...PLAN, model: join(here, "model.gguf"), programs: [IMAGE, FAST] })).programs }, { log: (l) => { if (l.includes("does not start") || l.includes("has ended")) started = 1; } }), /the machine was started again/); assert.equal(hold.filter((c) => c.startsWith("hold")).length, 1); m.clean();
 });

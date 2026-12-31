@@ -179,6 +179,8 @@ export async function measure(m: Machine, w: Plan, how: How = {}): Promise<Table
 
   const one = async (x: Program, later: number): Promise<Record<string, unknown> & { phases: Phase[] }> => {
     const phases: Phase[] = [], phase = into(phases, true), o = { key: randomBytes(16).toString("hex"), name: `visit-${randomBytes(8).toString("hex")}` };
+    // A machine that was started again has forgotten that it has to clean itself.
+    if (!(await sh(WATCHING)).includes("watching")) { const e = new Error("the machine was started again"); stop.abort(e); throw e; }
     await sh(`${TAKE_ENGINE}; rm -rf ${FOLDER}/engine; mkdir -p ${FOLDER}/engine`); await m.adb(["push", ...paths(x), `${FOLDER}/engine/`], 120_000);
     // What arrived is what runs. The files here may have changed since the plan was checked.
     const there = await sh(`cd ${FOLDER}/engine && sha256sum * && echo files && ls -A`, 120_000), arrived = sums(there), names = (there.split(/^files$/m)[1] ?? "").trim().split(/\s+/).sort();
