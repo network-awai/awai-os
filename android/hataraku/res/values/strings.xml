@@ -160,7 +160,7 @@
     <string name="c_open">Open</string>
     <string name="b_own_net">Every app on this computer can use it without a key. Other computers in the same network can use it with the key.</string>
     <string name="b_net">Computers in the same network can use it with this address and the key.</string>
-    <string name="b_net_none">There is no cable and no Wi-Fi connection. It opens when there is one.</string>
+    <string name="b_net_none">There is no network that can be used. It opens when there is one.</string>
     <string name="b_net_not_allowed">Allow “Local network” for this app in the Android settings.</string>
     <string name="b_net_taken">Another app is using this address.</string>
     <string name="net_title">Use from other computers</string>
@@ -169,8 +169,14 @@
     <string name="net_key">Key</string>
     <string name="net_key_v">They need a key. You see it on the next page. Give it only to people who may use this AI.</string>
     <string name="net_far">Internet</string>
-    <string name="net_far_v">Nobody can use it from the internet, not even with the key.</string>
-    <string name="net_stop_v">Press “Close” once and it ends at once. Until then it stays open, also after a restart and in another network.</string>
+    <string name="net_far_v">Nobody can use it from the internet, unless you open this number (18900) to the outside in your router.</string>
+    <string name="net_stop_v">Press “Close” once and it ends at once. When you open it again, there is a new key. Until you close it, it stays open, also after a restart and in another network.</string>
+    <string name="net_limit">Limits</string>
+    <string name="net_limit_v">One answer has at most 2048 tokens and three minutes. The apps on this computer may have to wait for it, and jobs from outside stop.</string>
+    <string name="net_fixed">Address</string>
+    <string name="net_fixed_v">Give this computer a fixed address in your router. If the address changes, the key and the questions can reach another machine that got the old one.</string>
+    <string name="net_no_key">The key cannot be shown. Press “Make a new key”.</string>
+    <string name="b_net_wait">They can use it once the AI on this computer runs.</string>
     <string name="net_plain">This connection is not encrypted.</string>
     <string name="net_plain_body">Anyone who can listen in on the same network can read the questions and the key. Use it only in a network you trust.</string>
     <string name="net_pin">The screen lock confirms that it is you.</string>

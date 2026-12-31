@@ -29,9 +29,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class Face implements AutoCloseable {
     public static final int PORT = 18900, MAX_TOKENS = 8192;
     private static final int CALLERS = 8;
+    /** Places of other computers. They are beside those of this machine's own programs. */
+    private static final int OTHERS = 4;
+    /** So many may stand in the door to the network without having shown a key, and so many of one address. They hold none of the places, or one computer without a key could keep everybody else out. */
+    static final int KNOCKING = 16, KNOCKING_ALIKE = 4;
     /** How long a question may take to arrive. A caller that sends one letter at a time does not hold a place for longer. */
     static final int ARRIVE_MS = 30_000;
-    /** Another computer has to show its key within this time. Until then it holds one of the few places for others. */
+    /** Another computer has to show its key within this time. */
     static final int KEY_MS = 5_000;
     /** The most the engine writes and works for one question of another computer. A program of this machine may be waiting. */
     static final int OTHERS_TOKENS = 2048, OTHERS_MS = 3 * 60_000;
@@ -40,7 +44,9 @@ public final class Face implements AutoCloseable {
         Model.Found model();
         /** The owner's own engine, or null while it is not ready. */
         Chat.Engine engine();
-        /** The first question of this machine began, or the last one ended. */
+        /** Whether the key with this digest opens the door to the network at this moment. A key that was taken back does not, also while the door itself has not been closed yet. */
+        default boolean opens(String digest) { return true; }
+        /** The first question began, or the last one ended. */
         default void busy(boolean yes) {}
     }
     private final Inside inside;
@@ -52,6 +58,8 @@ public final class Face implements AutoCloseable {
         private final Socket socket;
         private Chat.Line line;
         private boolean gone;
+        /** Has shown the key. Read and written with the lock of the gate's list. */
+        private boolean known;
         Guest(Socket s) { socket = s; }
         synchronized Chat.Line holds(Chat.Line l) throws IOException { if (gone) { l.close(); throw new IOException("closed"); } return line = l; }
         /** Ends the work of the engine too. An answer that comes as a whole is written nowhere before it is complete, so the engine would not notice. */
@@ -59,9 +67,9 @@ public final class Face implements AutoCloseable {
     }
     private volatile Gate gate;
     private Thread gateListens;
-    /** Other computers never take the last places, and only one of their questions is at the engine, so a program of this machine waits for one answer at most. */
-    private final Semaphore others = new Semaphore(CALLERS / 2), turn = new Semaphore(1, true);
-    private final ExecutorService callers = Executors.newFixedThreadPool(CALLERS);
+    /** Only one question of other computers is at the engine, so a program of this machine waits for one answer at most. */
+    private final Semaphore others = new Semaphore(OTHERS), turn = new Semaphore(1, true);
+    private final ExecutorService callers = Executors.newFixedThreadPool(CALLERS), guests = Executors.newFixedThreadPool(KNOCKING + OTHERS);
     private final ScheduledExecutorService clock = Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r, "door-clock"); t.setDaemon(true); return t; });
     private final Semaphore room = new Semaphore(CALLERS);
     private final AtomicInteger asking = new AtomicInteger();
@@ -87,8 +95,8 @@ public final class Face implements AutoCloseable {
         if (g == null ? place == null || digest == null : g.place.equals(place) && g.digest.equals(digest)) return;
         gate = null;
         if (g != null) {
-            g.door.close();
-            synchronized (g.in) { g.in.forEach(Guest::end); g.in.clear(); }
+            // Everybody inside goes, also when the system does not close the door as it should.
+            try { g.door.close(); } finally { synchronized (g.in) { g.in.forEach(Guest::end); g.in.clear(); } }
             // The address is free only when the thread that was listening has let go of it.
             try { gateListens.join(2000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         }
@@ -107,7 +115,12 @@ public final class Face implements AutoCloseable {
     /** The owner is using the machine, so jobs of others wait. */
     public boolean inUse() { return asking() || System.nanoTime() / 1_000_000 - askedAt < QUIET_MS; }
     public boolean closed() { return door.isClosed(); }
-    @Override public void close() { try (door) { network(null, null); } catch (IOException e) { /* closed is closed */ } callers.shutdownNow(); clock.shutdownNow(); }
+    /** The own door first: once it is closed, nobody opens the one to the network again. */
+    @Override public void close() {
+        try { door.close(); } catch (IOException e) { /* closed is closed */ }
+        try { network(null, null); } catch (IOException e) { /* closed is closed */ }
+        callers.shutdownNow(); guests.shutdownNow(); clock.shutdownNow();
+    }
 
     private synchronized void count(int by) { int n = asking.addAndGet(by); if (by > 0 ? n == 1 : n == 0) inside.busy(n > 0); }
     private void open(ServerSocket at, Gate g) {
@@ -118,17 +131,24 @@ public final class Face implements AutoCloseable {
                 s.setSoTimeout(ARRIVE_MS);
                 // Somebody who is not of this network does not get a place, and no answer either.
                 if (g != null && !g.place.near(s.getInetAddress())) { s.close(); continue; }
-                if (g != null && !others.tryAcquire()) { full(s); continue; }
-                if (!room.tryAcquire()) { if (g != null) others.release(); full(s); continue; }
-                Socket c = s;
                 Guest who = g == null ? null : new Guest(s);
-                Runnable leave = () -> { room.release(); if (g != null) { others.release(); synchronized (g.in) { g.in.remove(who); } } };
-                try {
-                    // After the door closed nobody is let in any more, also not the one that stood in it.
-                    if (g != null) synchronized (g.in) { if (gate != g) throw new IOException("closed"); g.in.add(who); }
-                    callers.execute(() -> { try (c) { serve(c, g, who); } catch (IOException | RuntimeException e) { /* the caller went away */ } finally { leave.run(); } });
-                } catch (IOException | RuntimeException e) { leave.run(); throw e; }
+                if (g == null ? !room.tryAcquire() : !knocks(g, who)) { full(s); continue; }
+                Socket c = s;
+                Runnable leave = () -> { if (g == null) room.release(); else synchronized (g.in) { g.in.remove(who); } };
+                // Whatever goes wrong with one caller, also an Error, must not end the app.
+                try { (g == null ? callers : guests).execute(() -> { try (c) { serve(c, g, who); } catch (Throwable e) { /* the caller went away */ } finally { leave.run(); } }); }
+                catch (RuntimeException e) { leave.run(); throw e; }
             } catch (IOException | RuntimeException e) { if (s != null) try { s.close(); } catch (IOException again) { /* gone */ } }
+        }
+    }
+    /** Lets somebody of the network stand in the door until they show the key. */
+    private boolean knocks(Gate g, Guest who) throws IOException {
+        synchronized (g.in) {
+            // After the door closed nobody is let in any more, also not the one that stood in it.
+            if (gate != g) throw new IOException("closed");
+            int all = 0, alike = 0;
+            for (Guest o : g.in) if (!o.known) { all++; if (o.socket.getInetAddress().equals(who.socket.getInetAddress())) alike++; }
+            return all < KNOCKING && alike < KNOCKING_ALIKE && g.in.add(who);
         }
     }
     private static void full(Socket s) throws IOException { try (s) { Http.answer(s.getOutputStream(), 503, error("too-many-callers")); } }
@@ -152,11 +172,16 @@ public final class Face implements AutoCloseable {
         long[] end = {now + (g == null ? ARRIVE_MS : KEY_MS)};
         InputStream in = new BufferedInputStream(until(c, end));
         OutputStream out = c.getOutputStream();
+        boolean placed = false;
         try {
             Http.Head h = Http.head(in);
-            if (h == null) return;
+            if (h == null || g != null && !inside.opens(g.digest)) return;
             Door.Answer may = Door.check(c.getInetAddress(), c.getLocalAddress(), port(), h, g == null ? null : g.place, g == null ? null : g.digest);
             if (may.status() != 200) { Http.answer(out, may.status(), error(may.why())); return; }
+            if (g != null) {
+                synchronized (g.in) { who.known = true; }
+                if (!(placed = others.tryAcquire())) { Http.answer(out, 503, error("too-many-callers")); return; }
+            }
             end[0] = now + ARRIVE_MS;
             Model.Found m = inside.model();
             boolean ready = m.problem() == null && inside.engine() != null;
@@ -168,22 +193,34 @@ public final class Face implements AutoCloseable {
                 case "POST /v1/chat/completions" -> {
                     if (!ready) { Http.answer(out, 503, error(m.problem() != null ? m.problem() : "engine-not-ready")); return; }
                     byte[] q;
-                    try { q = Chat.request(Json.object(new String(Http.body(in, h, Chat.MAX_BODY), StandardCharsets.UTF_8)), g == null ? MAX_TOKENS : OTHERS_TOKENS, true); }
-                    catch (IllegalArgumentException e) { Http.answer(out, 400, error("request-not-valid")); return; }
+                    try {
+                        Map<String, Object> asked = Json.object(new String(Http.body(in, h, Chat.MAX_BODY), StandardCharsets.UTF_8));
+                        // The engine makes a grammar of these. Nobody has checked how long a bad one keeps it, and own programs wait for the same engine.
+                        if (g != null && (asked.containsKey("tools") || asked.containsKey("response_format"))) { Http.answer(out, 400, error("tools-and-formats-are-for-own-programs")); return; }
+                        // The engine says how much of a question it still knew from the last one. Another computer could find out with that what was asked here.
+                        q = Chat.request(asked, g == null ? MAX_TOKENS : OTHERS_TOKENS, g == null);
+                    } catch (IllegalArgumentException e) { Http.answer(out, 400, error("request-not-valid")); return; }
                     if (g != null) try { turn.acquire(); } catch (InterruptedException e) { return; }
                     try {
-                        // It may have waited long. Its door can be closed by now, or the engine gone.
+                        // It may have waited long. Its door can be closed by now, its key taken back, or the engine gone.
                         Chat.Engine e = inside.engine();
-                        if (g != null && gate != g) return;
+                        if (g != null && (gate != g || !inside.opens(g.digest))) return;
                         if (e == null) { Http.answer(out, 503, error("engine-not-ready")); return; }
                         Future<?> late = g == null ? null : clock.schedule(who::end, OTHERS_MS, TimeUnit.MILLISECONDS);
                         count(1);
-                        try { Chat.relay(g == null ? e : () -> who.holds(e.open()), q, out); } finally { if (late != null) late.cancel(false); askedAt = System.nanoTime() / 1_000_000; count(-1); }
+                        try { Chat.relay(g == null ? e : () -> who.holds(e.open()), q, out); }
+                        finally {
+                            if (late != null) late.cancel(false);
+                            // And own programs do not find out what the other computer asked.
+                            if (g != null) Chat.forget(e);
+                            askedAt = System.nanoTime() / 1_000_000; count(-1);
+                        }
                     } finally { if (g != null) turn.release(); }
                 }
                 default -> Http.answer(out, List.of("/health", "/v1/models", "/v1/chat/completions", "/.well-known/agent-card.json").contains(path) ? 405 : 404, error("not-here"));
             }
         } catch (Http.Refused e) { Http.answer(out, e.status, error(e.getMessage())); }
+        finally { if (placed) others.release(); }
     }
     /** Says what this agent is, in the form of an A2A agent card. It speaks the OpenAI chat form, not A2A's own calls. */
     static Map<String, Object> card(Model.Found m, String where, boolean key) {

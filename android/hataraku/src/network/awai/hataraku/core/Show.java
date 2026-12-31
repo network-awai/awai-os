@@ -44,7 +44,10 @@ public final class Show {
         if (n == null || !Boolean.TRUE.equals(n.get("on"))) return null;
         String no = Json.str(n, "problem");
         if (no != null) return new Part("bad", "c_attention", no.equals("no-network") ? "b_net_none" : no.equals("not-allowed") ? "b_net_not_allowed" : "b_net_taken", null);
-        return Json.str(n, "at") == null ? new Part("info", "c_starting", null, null) : new Part("good", "c_open", "b_net", null);
+        // They get an answer only when this computer's own programs get one.
+        String model = Json.str(Json.map(r.get("model")), "problem");
+        if (model != null && !model.equals("model-not-checked") || fails(Json.map(r.get("own")))) return new Part("bad", "c_attention", "b_net_wait", null);
+        return Json.str(n, "at") == null || !ready(Json.map(r.get("own"))) ? new Part("info", "c_starting", "b_net_wait", null) : new Part("good", "c_open", "b_net", null);
     }
     private static boolean ready(Map<String, Object> part) { Map<String, Object> e = Json.map(part.get("engine")); return e != null && Boolean.TRUE.equals(e.get("ready")); }
     private static boolean fails(Map<String, Object> part) { return !ready(part) && Json.num(Json.map(part.get("engine")), "failed", 0) > 0; }

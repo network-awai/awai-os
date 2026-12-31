@@ -180,6 +180,7 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         // An engine that answers in two halves, the second one when the test says so.
         java.util.concurrent.Semaphore go = new java.util.concurrent.Semaphore(0, true), began = new java.util.concurrent.Semaphore(0);
         java.util.concurrent.atomic.AtomicInteger ended = new java.util.concurrent.atomic.AtomicInteger();
+        List<String> engineGot = java.util.Collections.synchronizedList(new ArrayList<>());
         Chat.Engine engine = () -> new Chat.Line() {
             private final byte[] half = Crypto.utf8("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nhalf");
             private int part;
@@ -187,15 +188,16 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
                 public int read() { throw new UnsupportedOperationException(); }
                 public int read(byte[] b, int from, int n) { if (part++ == 0) { began.release(); System.arraycopy(half, 0, b, from, half.length); return half.length; } if (part > 2) return -1; go.acquireUninterruptibly(); b[from] = '!'; return 1; }
             }; }
-            public java.io.OutputStream out() { return java.io.OutputStream.nullOutputStream(); }
-            public void close() { ended.incrementAndGet(); }
+            private final java.io.ByteArrayOutputStream got = new java.io.ByteArrayOutputStream();
+            public java.io.OutputStream out() { return got; }
+            public void close() { ended.incrementAndGet(); engineGot.add(got.toString(java.nio.charset.StandardCharsets.UTF_8)); }
         };
         Path f = Files.createTempFile("lan", ".json"); Files.delete(f);
         Lan lan = new Lan(new Store(f.toFile()));
         Model.Found model = new Model.Found("m", null, null, 0, null);
         String key = Lan.newKey(), q = "{\"messages\":[{\"role\":\"user\",\"content\":\"x\"}]}";
         java.util.concurrent.ExecutorService all = java.util.concurrent.Executors.newCachedThreadPool();
-        try (Face face = new Face(new Face.Inside() { public Model.Found model() { return model; } public Chat.Engine engine() { return engine; } }, 20_000 + new java.util.Random().nextInt(10_000))) { // below the ports a system gives out by itself
+        try (Face face = new Face(new Face.Inside() { public Model.Found model() { return model; } public Chat.Engine engine() { return engine; } public boolean opens(String digest) { return digest.equals(lan.digest()); } }, 20_000 + new java.util.Random().nextInt(10_000))) { // below the ports a system gives out by itself
             String own = "127.0.0.1:" + face.port(), at = place.here().getHostAddress() + ":" + face.port();
             is("network, closed from the start", -1, status(at, at, key));
             face.network(place, lan.digest()); is("network, never switched on", -1, status(at, at, key));
@@ -213,12 +215,29 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
             is("the card says where, and that a key is needed", true, card.contains("http://" + at + "/v1/") && card.contains("\"bearer\""));
             is("the key is in no file", false, Files.readString(f).contains(key));
 
+            // Four that say nothing hold no place, and one address gets no more of them. Whoever is inside with the key and own programs do not notice.
+            List<java.net.Socket> silent = new ArrayList<>(); for (int i = 0; i < 4; i++) silent.add(to(at));
+            Thread.sleep(300);
+            try (java.net.Socket fifth = to(at)) { fifth.setSoTimeout(3000); is("no fifth of the same address in the door", "HTTP/1.1 503", new String(fifth.getInputStream().readNBytes(12), java.nio.charset.StandardCharsets.US_ASCII)); }
+            is("own programs, while they stand there", 200, status(own, own, null));
+            silent.get(0).close(); Thread.sleep(300); is("the key, when one of them went", 200, status(at, at, key));
+            for (java.net.Socket s : silent) s.close();
+            Thread.sleep(300);
+
+            // What the engine is told: a question of another computer reuses nothing and is forgotten. The number of known words would tell what was asked before.
+            go.release(2); engineGot.clear();
+            ask(to(at), at, key, "/v1/chat/completions", q); ask(to(own), own, null, "/v1/chat/completions", q);
+            is("another computer reuses nothing, and is forgotten", List.of(true, true, true, 3), List.of(engineGot.get(0).contains("\"cache_prompt\":false"), engineGot.get(1).startsWith("POST /slots/0?action=erase "), engineGot.get(2).contains("\"cache_prompt\":true"), engineGot.size()));
+            is("no tools for other computers", 400, ask(to(at), at, key, "/v1/chat/completions", q.replace("}]}", "}],\"tools\":[]}"))[0]);
+            is("no form of the answer either", 400, ask(to(at), at, key, "/v1/chat/completions", q.replace("}]}", "}],\"response_format\":{}}"))[0]);
+            began.drainPermits();
+
             // Five questions from the network: one at the engine, three wait, the fifth finds no place. Own programs still get in.
             List<java.util.concurrent.Future<Object[]>> asked = new ArrayList<>();
             for (int i = 0; i < 4; i++) { java.net.Socket s = to(at); asked.add(all.submit(() -> ask(s, at, key, "/v1/chat/completions", q))); }
             began.acquire(); Thread.sleep(300);
             is("only one of them at the engine", 0, began.availablePermits());
-            try (java.net.Socket fifth = to(at)) { fifth.setSoTimeout(5000); is("no fifth place, and no wait for its question", "HTTP/1.1 503", new String(fifth.getInputStream().readNBytes(12), java.nio.charset.StandardCharsets.US_ASCII)); }
+            is("no fifth place, and no wait for its question", 503, status(at, at, key));
             is("room for own programs", 200, status(own, own, null));
             var mine = all.submit(() -> ask(to(own), own, null, "/v1/chat/completions", q));
             began.acquire(); while (go.getQueueLength() < 2) Thread.sleep(10); // both wait for their second half, and get it in this order
@@ -227,7 +246,9 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
 
             // Another key ends the old one, also for whoever is inside right now.
             began.acquire();
-            String next = Lan.newKey(); lan.open(next, lan.pressed()); face.network(place, lan.digest());
+            String next = Lan.newKey(); lan.open(next, lan.pressed());
+            is("the old key, before the door knows of the new one", -1, status(at, at, key));
+            face.network(place, lan.digest());
             is("the old key", 401, status(at, at, key)); is("the new key", 200, status(at, at, next));
             go.release(9);
             int whole = 0; for (var x : asked) if (((String) x.get()[1]).endsWith("half!")) whole++;
@@ -247,6 +268,10 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
             lan.settle(); is("closed after a power cut too", null, new Lan(new Store(f.toFile())).digest());
             is("a key that is no longer the one", false, lan.opens(next));
             go.release(9);
+            lan.open(key, lan.pressed()); face.network(place, lan.digest()); is("open again", 200, status(at, at, key));
+            Face gone = new Face(new Face.Inside() { public Model.Found model() { return model; } public Chat.Engine engine() { return engine; } }, 30_000 + new java.util.Random().nextInt(2_000));
+            gone.network(place, lan.digest()); is("another one opens", true, gone.networkAddress() != null);
+            gone.close(); gone.network(place, lan.digest()); is("after the end nothing opens again", null, gone.networkAddress());
         } finally { all.shutdownNow(); f.toFile().delete(); }
     }
     /** The known addresses of the secrets 1, 2 and of the first account of Anvil, and the known digests of nothing and of a text longer than one block. */
@@ -509,12 +534,15 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         is("own use on", new Show.Part("good", "c_on", "b_own", "stop"), page(Json.of(), Json.of(), null).own());
         is("own use starts", "c_starting", page(Json.of("engine", null), Json.of(), null).own().chip());
         is("the door is taken", "b_door", page(Json.of("problem", "door-is-taken"), Json.of(), null).own().body());
-        for (Object[] x : new Object[][] {{null, Json.of("on", false)}, {null, Json.of("on", false, "problem", "no-network")}, {"b_net", Json.of("on", true, "at", "192.168.1.20:18900")}, {"b_net_none", Json.of("on", true, "problem", "no-network")},
-            {"b_net_not_allowed", Json.of("on", true, "problem", "not-allowed")}, {"b_net_taken", Json.of("on", true, "problem", "door-is-taken")}, {"b_net_taken", Json.of("on", true, "at", "192.168.1.20:18900", "problem", "what-nobody-knows")}}) {
-            Show.Part n = Show.network(Json.of("network", x[1]));
+        for (Object[] x : new Object[][] {{null, Json.of("on", false)}, {null, Json.of("on", false, "problem", "no-network")}, {"b_net", Json.of("on", true, "at", "192.0.2.20:18900")}, {"b_net_none", Json.of("on", true, "problem", "no-network")},
+            {"b_net_not_allowed", Json.of("on", true, "problem", "not-allowed")}, {"b_net_taken", Json.of("on", true, "problem", "door-is-taken")}, {"b_net_taken", Json.of("on", true, "at", "192.0.2.20:18900", "problem", "what-nobody-knows")}}) {
+            Show.Part n = Show.network(Json.of("network", x[1], "own", Json.of("engine", Json.of("ready", true))));
             is("other computers " + x[1], x[0], n == null ? null : n.body());
         }
-        is("other computers, not open yet", "c_starting", Show.network(Json.of("network", Json.of("on", true))).chip());
+        Map<String, Object> runs = Json.of("engine", Json.of("ready", true)), at = Json.of("on", true, "at", "192.0.2.20:18900");
+        is("other computers, not open yet", "c_starting", Show.network(Json.of("network", Json.of("on", true), "own", runs)).chip());
+        is("other computers, while the model loads", "c_starting", Show.network(Json.of("network", at, "own", Json.of("engine", null))).chip());
+        is("other computers, without a model", "c_attention", Show.network(Json.of("network", at, "own", runs, "model", Json.of("problem", "no-model-file"))).chip());
         Show.Page none = page(Json.of("engine", null), no("no-model-file"), "no-model-file");
         is("no model", List.of("p_no_model", "c_attention", "c_attention"), List.of(none.banners().get(0).title(), none.own().chip(), none.lend().chip()));
         is("a wrong one", "p_wrong_model", page(Json.of(), Json.of(), "wrong-model-file").banners().get(0).title());

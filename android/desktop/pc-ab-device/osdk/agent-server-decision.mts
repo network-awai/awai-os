@@ -146,7 +146,7 @@ const NETWORK_INPUT: DesignDecisionInput = {
   mutatesPort8788: false,
 };
 
-/** For the first version only. An encrypted way has to exist before a customer gets the machine (the coordinator's condition, open on AWAI-4961). */
+/** For the first version only. An encrypted way has to exist before a customer gets the machine (the coordinator's condition, open on AWAI-5011). */
 export const AWAI_4961_NETWORK_DECISION: RecordedDesignDecision = {
   input: NETWORK_INPUT,
   evaluatedAt: "2026-12-31T11:49:00.000Z",

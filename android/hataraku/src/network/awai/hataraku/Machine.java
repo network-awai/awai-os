@@ -187,6 +187,7 @@ final class Machine {
             face = new Face(new Face.Inside() {
                 @Override public Model.Found model() { return model; }
                 @Override public Chat.Engine engine() { Engine e = own; return ownUse() && e != null && e.ready() ? e : null; }
+                @Override public boolean opens(String digest) { return digest.equals(lan.digest()); }
                 @Override public void busy(boolean yes) { Engine e = jobs; if (e != null) e.hold(yes); }
             }, Face.PORT);
             ownProblem = null;
@@ -249,14 +250,18 @@ final class Machine {
     void openNetwork(int pressed) throws IOException {
         String no = !credentialStorage.getSystemService(KeyguardManager.class).isDeviceSecure() ? "no-screen-lock" : !ownUse() ? "own-use-is-off" : null;
         if (no != null) throw new IllegalStateException(no);
-        String key = Lan.newKey();
-        new Store(new File(credentialStorage.getFilesDir(), "network-key.json")).write(s -> s.put("key", key));
+        String key = Lan.newKey(), before = networkKey();
+        // Both, because the old one goes on when the disk does not take the next step.
+        new Store(new File(credentialStorage.getFilesDir(), "network-key.json")).write(s -> { s.put("key", key); s.put("before", before); });
         try { lan.open(key, pressed); } finally { lookNow(); }
+        // Not only through the thread that looks: it may be reading a model, and until then the old key would open.
+        network();
     }
     /** The key for other computers, or null when a new one has to be made. Asked for only right after the screen lock was opened. */
     String networkKey() throws IOException {
-        String key = Json.str(new Store(new File(credentialStorage.getFilesDir(), "network-key.json")).read(), "key");
-        return lan.opens(key) ? key : null;
+        Map<String, Object> s = new Store(new File(credentialStorage.getFilesDir(), "network-key.json")).read();
+        for (String k : new String[] {"key", "before"}) if (lan.opens(Json.str(s, k))) return Json.str(s, k);
+        return null;
     }
     void closeNetwork() {
         lan.close();
