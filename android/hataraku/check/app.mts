@@ -26,6 +26,8 @@ const sh = (script: string): Promise<string> => new Promise((ok) => { const [p, 
 type Report = any;
 const report = async (...command: string[]): Promise<Report> => { const o = await sh(`dumpsys activity service ${APP}/.ServerService ${command.join(" ")}`), l = o.split("\n").map((x) => x.trim()).find((x) => x.startsWith("{")); if (!l && !/No services match/.test(o)) console.log(`no report after "${command.join(" ")}": ${o.slice(0, 300)}`); return l ? JSON.parse(l) : null; };
 const until = async <T>(what: string, f: () => Promise<T> | T, sec: number): Promise<NonNullable<T>> => { let last: unknown; for (const end = Date.now() + sec * 1000; Date.now() < end; await wait(700)) { try { const v = await f(); if (v) return v as NonNullable<T>; } catch (e) { last = e; } } throw new Error(`waited in vain for: ${what} ${last ?? ""} ${JSON.stringify(await report())}`); };
+/** Own use from off to on. A service with nothing to do ends itself at once, so the order may come too late for it on a busy host. */
+const ownOn = (): Promise<Report> => until("own use to be switched on", async () => { await sh(`am start-foreground-service -n ${APP}/.ServerService; sleep 0.5`); return report("own", "on"); }, 30);
 const ask = (port = 18900, extra = ""): Promise<string> => sh(`curl -s -m 60 -w ' %{http_code}' ${extra} http://127.0.0.1:${port}/v1/chat/completions -d '{"messages":[{"role":"user","content":"What is the capital of Japan? One word."}],"max_tokens":16,"temperature":0,"chat_template_kwargs":{"enable_thinking":false}}'`);
 
 // It sets a PIN, fills the disk and cuts the power. That must never reach a computer somebody uses.
@@ -67,13 +69,15 @@ const job = (unit: string, tokens = 48, more: object = {}): Promise<any> => buy(
 const texts = (dir: string): Record<string, string> => Object.fromEntries([...readFileSync(join(import.meta.dirname, "../res", dir, "strings.xml"), "utf8").matchAll(/<string name="(\w+)">([^<]*)</g)].map((m) => [m[1]!, m[2]!]));
 const JA = texts("values-ja"), EN = texts("values");
 interface Seen { readonly text: string; readonly on: boolean; readonly checked: boolean; readonly x: number; readonly y: number }
-const look = async (): Promise<Seen[]> => { const x = await sh("uiautomator dump /mnt/awai-4961-u.xml >/dev/null 2>&1; cat /mnt/awai-4961-u.xml; rm -f /mnt/awai-4961-u.xml") /* in memory: the disk may be full */, of = (n: string, k: string): string => new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? ""; return [...x.matchAll(/<node [^>]*>/g)].map(([n]) => { const [l, t, r, b] = of(n, "bounds").match(/\d+/g)!.map(Number) as [number, number, number, number]; return { text: of(n, "text").replace(/&#10;/g, "\n").replace(/&amp;/g, "&"), on: of(n, "enabled") === "true", checked: of(n, "checked") === "true", x: (l + r) >> 1, y: (t + b) >> 1 }; }).filter((n) => n.text); };
+const dump = (): Promise<string> => sh("uiautomator dump /mnt/awai-4961-u.xml >/dev/null 2>&1; cat /mnt/awai-4961-u.xml; rm -f /mnt/awai-4961-u.xml") /* in memory: the disk may be full */;
+const look = async (): Promise<Seen[]> => { const x = await dump(), of = (n: string, k: string): string => new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? ""; return [...x.matchAll(/<node [^>]*>/g)].map(([n]) => { const [l, t, r, b] = of(n, "bounds").match(/\d+/g)!.map(Number) as [number, number, number, number]; return { text: of(n, "text").replace(/&#10;/g, "\n").replace(/&amp;/g, "&"), on: of(n, "enabled") === "true", checked: of(n, "checked") === "true", x: (l + r) >> 1, y: (t + b) >> 1 }; }).filter((n) => n.text); };
 const shows = (text: string, sec = 20): Promise<Seen> => until(`"${text}" on the screen`, async () => (await look()).find((n) => n.text === text || n.text.includes(text) && text.length > 12), sec);
 const press = async (text: string): Promise<void> => { const n = await until(`"${text}" to press`, async () => (await look()).find((s) => s.text === text && s.on), 20); await sh(`input tap ${n.x} ${n.y}`); };
 const picture = async (name: string): Promise<void> => { if (!a.pictures) return; await sh("setprop ctl.stop bootanim"); await wait(600); /* after a hard start this virtual GPU leaves it lying over everything */ mkdirSync(a.pictures, { recursive: true }); const [p, ...r] = a.adb!.split(" "); writeFileSync(join(a.pictures, `${name}.png`), spawnSync(p!, [...r, "exec-out", "screencap", "-p"], { maxBuffer: 64 << 20, timeout: 60_000 }).stdout); };
 /** The virtual GPU sometimes keeps the system's own bars waiting for ever, and Android then asks over everything whether to close them. The record says how often. */
 const bars = async (): Promise<void> => { if ((await look()).some((n) => /^System UI isn.t responding$/.test(n.text))) { notes.systemUiRestarts = Number(notes.systemUiRestarts ?? 0) + 1; await sh("pkill -9 -f com.android.systemui; sleep 8"); await unlock(); } };
-const show = async (lang = "ja"): Promise<void> => { await unlock(); await bars(); await sh(`cmd locale set-app-locales ${APP} --user 0 --locales ${lang}; am start -n ${APP}/.MainActivity >/dev/null; sleep 2`); };
+/** The side panel of the launcher sometimes lies over the page, and then only the panel can be read. Going home once takes it away. */
+const show = async (lang = "ja"): Promise<void> => { await unlock(); await bars(); const open = `am start -n ${APP}/.MainActivity >/dev/null; sleep 2`; await sh(`cmd locale set-app-locales ${APP} --user 0 --locales ${lang}; ${open}`); for (let i = 0; i < 4 && !(await dump()).includes(`package="${APP}"`); i++) { notes.launcherInFront = Number(notes.launcherInFront ?? 0) + 1; await sh(`input keyevent KEYCODE_HOME; sleep 1; ${open}`); } };
 /** The system asks for the PIN; this is the owner typing it. */
 const pin = (): Promise<string> => sh(`sleep 2; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 2`);
 /** Nothing agreed and nothing asked, as after the first power-on. For a ledger that knows the machine it would still have its owner, so the ledger is new too. */
@@ -158,7 +162,7 @@ const tests: Record<string, () => Promise<void>> = {
       if (!(notes.stopOnAFullDisk as { stored: boolean }).stored) { await shows(JA.p_unsaved!); assert.ok((await look()).every((n) => n.text !== JA.r_working), "a stopped job is not worked on"); await picture("16-stop-not-stored-ja"); }
     } finally { await sh(`rm -f ${fill} ${fill}.2`); }
     await until("the stop on the disk", async () => { const s = await sh(`cat ${DATA}/state.json`); return s.includes('"run":"paused"') && s.includes('"own":"off"'); }, 30); assert.notEqual(await d, "done");
-    await sh(`am start-foreground-service -n ${APP}/.ServerService; sleep 1`); await report("own", "on"); await sh(`am start-foreground-service -n ${APP}/.ServerService`); await until("own use again", async () => (await report())?.own.engine?.ready, 90); await report("withdraw");
+    await ownOn(); await sh(`am start-foreground-service -n ${APP}/.ServerService`); await until("own use again", async () => (await report())?.own.engine?.ready, 90); await report("withdraw");
   },
   "a stop while an agreement to go on is being signed, and while the key store hangs": async () => {
     await show(); await lend(); assert.equal((await report("pause")).error, null); await until("the desk to know", async () => { const x = (await report()).lending; return !x.waiting; }, 60);
@@ -171,7 +175,7 @@ const tests: Record<string, () => Promise<void>> = {
     try { signing = report("resume"); await wait(1500); await press(JA.a_all!); await until("the door to close", async () => / 000$/.test(await ask()), 10); await until("the engine to end", async () => (await sh("pidof libawai_llama_server.so")).trim() === "", 10); notes.stopWhileTheKeyStoreHangs = { ms: Date.now() - from }; }
     finally { await sh("kill -CONT $(pidof keystore2)"); }
     await signing; await until("the stop on the disk", async () => { const s = await sh(`cat ${DATA}/state.json`); return s.includes('"run":"paused"') && s.includes('"own":"off"'); }, 30);
-    await sh(`am start-foreground-service -n ${APP}/.ServerService; sleep 1`); const r = await report("own", "on"); assert.equal(r.lending.run, "paused"); await sh(`am start-foreground-service -n ${APP}/.ServerService`); await until("own use again", async () => (await report())?.own.engine?.ready, 90); await report("withdraw");
+    const r = await ownOn(); assert.equal(r.lending.run, "paused"); await sh(`am start-foreground-service -n ${APP}/.ServerService`); await until("own use again", async () => (await report())?.own.engine?.ready, 90); await report("withdraw");
   },
   "the engine forgets a job, and what that costs": async () => {
     const unit = await lend(); await job(unit, 48);
@@ -190,7 +194,7 @@ const tests: Record<string, () => Promise<void>> = {
   "off stays off after the next start": async () => {
     await report("stop"); await until("the service to end", async () => (await report()) === null, 30); await cut(); await booted(); await wait(8000);
     assert.equal(await report(), null); assert.match(await ask(), / 000$/);
-    await sh(`am start-foreground-service -n ${APP}/.ServerService; sleep 1`); await report("own", "on"); await until("own use again", async () => { await sh(`am start-foreground-service -n ${APP}/.ServerService`); return (await report())?.own.engine?.ready; }, 90);
+    await ownOn(); await until("own use again", async () => { await sh(`am start-foreground-service -n ${APP}/.ServerService`); return (await report())?.own.engine?.ready; }, 90);
   },
   "screen: the agreement, a choice of hours, and no lending without the lock": async () => {
     await fresh(); await show(); await shows(JA.ask_title!); await picture("01-agreement-ja");

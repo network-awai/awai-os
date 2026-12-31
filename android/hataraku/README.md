@@ -66,3 +66,5 @@ node android/desktop/pc-ab-device/osdk/gates.mts ci hataraku    # the ontology's
 `test/loop.mts` (its head says how to start it) plays the whole loop and everything that can go wrong in it with the real mailbox, the desk
 (`ontology/lib/agent-server-desk.mts`) and Anvil. It needs `anvil`, `forge` and a JDK, and it is not in CI. It replaces Android, the
 key store and the model; `check/app.mts` checks those on a virtual device, with a hard power cut, a full disk, a key store that hangs and a wrong model file.
+
+How fast a model is on a machine is measured without the app: [`measure-model.mts`](../desktop/pc-ab-device/osdk/measure-model.mts) puts the engine and a model into one folder, measures, and takes everything away again. It is for a virtual device; its numbers show that the measuring works and say nothing about a machine that is sold (AWAI-4962).

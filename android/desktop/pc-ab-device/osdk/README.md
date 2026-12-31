@@ -157,6 +157,11 @@ The result is `results.json` in the evidence folder: `complete` only with steps 
   address, the servers looked up, and `typedSent`, the typed texts found in the bytes sent (plain, UTF-16 or base64). No log: `no-web-log`.
 - `network.otherHosts` lists what everybody else on the device connected to in the same time, for example the system.
 - `open` starts the app with a web address, as a link from another app does. `screenLock: true` sets a screen lock for that app.
+- `into` names the field a text goes into. `beside` names a button in the same row: an older WebView gives the field no label, and then the
+  field left of that button is taken.
+- Each run has its device for itself (`cuttlefish-own.mts`, AWAI-5076). It takes a lock for its number, keeps the sockets of the device in
+  its own folder and at the end stops only what it started. A number that another run or another session uses is refused. gad has taps
+  for the numbers 1 to 10.
 - `filler` names a service of an app in `over` that fills in forms, and sets it for that app. `fill-check-service/` (built by its
   `build.mts`) fills forms with made-up values; the result's `filler` lists what WebView told it about each field.
 - **Home contacts nobody (AWAI-4999).** `home-check-plan.json` (`network.awai.home/contacts-nobody`) opens Home, types a question, sends it to
@@ -681,6 +686,18 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   one repository at a time. A message goes out only when a default branch ends red, with the merges since the last green commit, or gets no
   result; `daily` writes the numbers of a day. `look` only shows, `pass` works, `status` lists what was found, `off` and `on` stop and
   start it. It blocks no merge. A commit pushed straight to the default branch is not found.
+- **No merge without checks (AWAI-5054).** `awai-merge-guard.mts` refuses `gh pr merge` and the merge calls of `gh api` for
+  cloud-itonami/itonami while an official check of the commit is missing, running or red, in one line that names the checks and the
+  command that starts them. `check --pr <org/repo#N>` answers by hand; `awai-merge-guard-hook.mts` answers an agent program before a
+  shell command and asks GitHub only for such a merge. A merge in a command that also pushes is refused, unless `--match-head-commit`
+  names the commit whose checks were seen. When GitHub does not answer, only this merge is refused. While the check machine does not
+  answer, `except --pr <org/repo#N> --reason "<why>"` lets one commit through for two hours and writes the reason down, never past a
+  red check. It is a net against forgetting, not a lock. It does not see: a merge on the website or through another program; `gh`
+  called by a script file, python, node, `ssh` or `cat <<E | bash`; `gh` from a variable, `$(which gh)` or with arguments from an
+  array; `curl`; graphql with `query=@file`, `--input` or an id nobody can read; an ssh address after `-R`, `${R:-…}` or a `readonly`
+  variable; `gh api repos/…/merges` and a change of the default branch itself. When the guard itself cannot run, the command goes on.
+  It works only where a person has added it to the settings of the agent program. `line` prints that line. It names a folder with the
+  commit in its name, not `current`, waits 120 seconds, and ends with `exit 0`; a new version needs a new line.
 - **Boot promises in a VM.** `host-ops.mts plan|run boot-promises-vm` starts a factory image on gad with Secure Boot and a TPM,
   and shows that a changed loader, a wrong key, changed bytes and an older image are refused, and that userdata is encrypted.
   Two VMs at most, no product key. First results: `docs/evidence/awai-3612-20261225/`. A pass there is not a pass on a PC.
