@@ -207,6 +207,13 @@ class QaStoreBuild(unittest.TestCase):
             self.assertEqual(apk.read('assets/fdroid-update.json'), inherited['fdroid-update.json'])
             self.assertIn(b'ItonamiKeyList=', apk.read('assets/catalog-data.js'))
 
+    def test_catalog_end_is_30_days_or_the_given_one_within_the_key_list(self):
+        self.assertEqual(build.catalog_end(1000, None, 9_000_000), 1000 + 30 * 86400)
+        self.assertEqual(build.catalog_end(1000, 9_000_000, 9_000_000), 9_000_000)
+        for chosen, key_list_end in [(9_000_001, 9_000_000), (1000, 9_000_000), (999, 9_000_000), (None, 1000 + 30 * 86400 - 1)]:
+            with self.assertRaises(SystemExit):
+                build.catalog_end(1000, chosen, key_list_end)
+
     def test_rejects_unapproved_options_before_signing(self):
         for flags in [('--release',), ('--home-only',), ('--unsigned-home',), ('--online-pins', 'pins.json'),
                       ('--unsigned-store-update', 'base.apk'), ('--fdroid-update-config', 'fdroid.json'),
