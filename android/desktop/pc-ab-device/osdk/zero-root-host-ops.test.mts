@@ -178,9 +178,13 @@ test("active CI/ops files contain zero unguarded root@gad, sudo -u gad, runuser 
   ];
   const violations: string[] = [];
   for (const rel of targets) {
-    const text = readFileSync(path.join(REPO_ROOT, rel), "utf8");
-    for (const pat of forbidden) {
-      if (pat.re.test(text)) violations.push(`${rel}: matched ${pat.name}`);
+    const lines = readFileSync(path.join(REPO_ROOT, rel), "utf8").split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i]!;
+      if (line.includes("ROOT_SSH_FORBIDDEN")) continue;
+      for (const pat of forbidden) {
+        if (pat.re.test(line)) violations.push(`${rel}:${i + 1}: matched ${pat.name}`);
+      }
     }
   }
   assert.deepEqual(violations, []);
