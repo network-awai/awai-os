@@ -19,6 +19,7 @@ Where it runs and why: `android/desktop/pc-ab-device/osdk/agent-server-decision.
 - The machine only calls out. A job comes sealed through the mailbox, from an asker on the list, with the desk's signed note that the price lies on the test ledger.
 - Every step is on the disk before anything follows from it. A receipt is made once; the same job again gets the same answer.
 - The text of a job stays in memory. The disk gets digests, and the answer sealed to the asker.
+- The key of the machine's own mailbox lies in the state file and does not change. Whoever has the disk and has also kept old letters from the mailbox can read them.
 - The own door listens on 127.0.0.1 and refuses web pages. It is not open to the local network.
 
 ## Checks

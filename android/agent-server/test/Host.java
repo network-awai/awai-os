@@ -65,9 +65,9 @@ public final class Host {
             public long now() { return System.currentTimeMillis() / 1000 + Json.num(Host.now(), "clock", 0); }
             public Records.Signer key() { return key; }
             public long freeBytes() { return Json.num(Host.now(), "free", 1L << 30); }
-            public Map<String, Object> reading() { return Json.of("powerW", Json.of("watt", 45L, "basis", "hardware-limit"), "osHeat", "none", "personIsUsingIt", face[0] != null && face[0].inUse()); }
+            public Map<String, Object> reading() { return Json.of("powerW", Json.of("watt", Json.num(Host.now(), "watt", 45L), "basis", "hardware-limit"), "osHeat", "none", "personIsUsingIt", face[0] != null && face[0].inUse() || Json.num(Host.now(), "inUse", 0) > 0); }
             public Model.Found model() { return Model.find(catalogue, List.of(dir.toFile()), store); }
-            public Chat.Engine engine() { return engine; }
+            public Chat.Engine engine() { return Json.num(Host.now(), "loading", 0) > 0 ? null : engine; }
             public void post(String t, String s, long until) throws java.io.IOException { mail.post(t, s, until); }
             public void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
         };
@@ -75,7 +75,7 @@ public final class Host {
         Node node = new Node(store, ports, new Node.Net(Json.str(net, "loop"), Json.str(net, "desk"), Mail.Box.of(Json.map(net.get("box"))), buyers), jobs);
         node.started();
         Runner runner = new Runner(node, mail, jobs);
-        face[0] = new Face(new Face.Inside() { public Model.Found model() { return ports.model(); } public Chat.Engine engine() { return node.againstRunning().isEmpty() ? engine : null; } }, 0);
+        face[0] = new Face(new Face.Inside() { public Model.Found model() { return ports.model(); } public Chat.Engine engine() { return node.ownUse() ? engine : null; } }, 0);
         System.out.println(Json.text(Json.of("ready", true, "unit", node.unit(), "door", face[0].port())));
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
         for (String l; (l = in.readLine()) != null; ) {
@@ -88,13 +88,18 @@ public final class Host {
                         Soft payee = soft("wallet" + (w.length > 1 ? w[1] : ""));
                         Map<String, Object> wallet = Json.of("payeeDid", payee.did(), "address", "0x" + Crypto.sha256Hex(payee.did()).substring(0, 40)), proof = Records.payee(key, payee, now + 90 * 86_400);
                         if (w[0].equals("wallet")) { node.changeWallet(Records.wallet(owner(), node.unit(), key.did(), wallet, proof, now)); break; }
-                        Map<String, Object> terms = Json.of("runs", List.of("test-model"), "hours", null, "maxPowerW", 60L, "maxTempC", 85L, "data", List.of("public"), "askers", "anyone", "ownKeys", List.of(), "wallet", wallet);
+                        Map<String, Object> terms = Json.of("runs", List.of("test-model"), "hours", w.length > 2 ? Json.of("from", Json.num(Json.object(w[2]), "from", 0), "to", Json.num(Json.object(w[2]), "to", 0), "utcOffsetMinutes", 0L) : null, "maxPowerW", 60L, "maxTempC", 85L, "data", List.of("public"), "askers", "anyone", "ownKeys", List.of(), "wallet", wallet);
                         Map<String, Object> d = Json.of("account", Consent.accountOf(owner().point()), "nodeDid", key.did(), "scope", List.of("compute"), "limits", Json.of("cpuPercent", 80L, "ramPercent", 50L, "diskPercent", 10L, "transferGBMonth", 30L, "apps", "public-data"),
                             "issuedAt", Consent.iso(now), "validUntil", Consent.iso(now + Consent.MAX_SEC), "server", terms);
-                        node.agree(node.state().get("account") == null ? Records.claim(key, owner(), node.unit(), now) : null, Records.consent(owner(), node.unit(), d, proof));
+                        node.agree(!Consent.accountOf(owner().point()).equals(node.state().get("account")) ? Records.claim(key, owner(), node.unit(), now) : null, Records.consent(owner(), node.unit(), d, proof));
                     }
+                    case "own" -> node.ownUse(w[1].equals("on"));
+                    // Somebody else at the same machine, with a key of their own.
+                    case "other" -> { Files.move(dir.resolve("owner"), dir.resolve("owner.0")); Files.move(dir.resolve("owner.point"), dir.resolve("owner.0.point")); }
+                    case "back" -> { Files.move(dir.resolve("owner.0"), dir.resolve("owner"), java.nio.file.StandardCopyOption.REPLACE_EXISTING); Files.move(dir.resolve("owner.0.point"), dir.resolve("owner.point"), java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
                     case "pause", "withdraw" -> node.stop(w[0]);
                     case "resume" -> node.resume(Records.resume(owner(), node.unit(), key.did(), now + 3600, now));
+                    case "restarts" -> { for (int i = Integer.parseInt(w[1]); i > 0; i--) node.started(); }
                     case "letter" -> node.onLetter(w[1]);
                     case "crash" -> Runtime.getRuntime().halt(9);
                     default -> { }

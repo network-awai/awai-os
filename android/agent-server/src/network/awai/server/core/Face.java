@@ -31,6 +31,9 @@ public final class Face implements AutoCloseable {
     private final ExecutorService callers = Executors.newFixedThreadPool(CALLERS);
     private final Semaphore room = new Semaphore(CALLERS);
     private final AtomicInteger asking = new AtomicInteger();
+    /** One question is seldom alone. For this long after it no job of others is taken. */
+    static final long QUIET_MS = 30_000;
+    private volatile long askedAt = Long.MIN_VALUE / 2;
 
     public Face(Inside inside, int port) throws IOException {
         this.inside = inside;
@@ -42,8 +45,10 @@ public final class Face implements AutoCloseable {
         t.start();
     }
     public int port() { return door.getLocalPort(); }
-    /** The owner is asking something right now, so jobs of others wait. */
-    public boolean inUse() { return asking.get() > 0; }
+    /** A question of this machine is being answered right now. */
+    public boolean asking() { return asking.get() > 0; }
+    /** The owner is using the machine, so jobs of others wait. */
+    public boolean inUse() { return asking() || System.nanoTime() / 1_000_000 - askedAt < QUIET_MS; }
     @Override public void close() { try { door.close(); } catch (IOException e) { /* closed is closed */ } callers.shutdownNow(); }
 
     private void open() {
@@ -81,7 +86,7 @@ public final class Face implements AutoCloseable {
                     try { q = Chat.request(Json.object(new String(Http.body(in, h, Chat.MAX_BODY), StandardCharsets.UTF_8)), MAX_TOKENS, true); }
                     catch (IllegalArgumentException e) { Http.answer(out, 400, error("request-not-valid")); return; }
                     asking.incrementAndGet();
-                    try { Chat.relay(inside.engine(), q, out); } finally { asking.decrementAndGet(); }
+                    try { Chat.relay(inside.engine(), q, out); } finally { askedAt = System.nanoTime() / 1_000_000; asking.decrementAndGet(); }
                 }
                 default -> Http.answer(out, List.of("/health", "/v1/models", "/v1/chat/completions", "/.well-known/agent-card.json").contains(path) ? 405 : 404, error("not-here"));
             }

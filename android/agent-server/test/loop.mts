@@ -60,6 +60,7 @@ async function world(policy: object, f: (w: World) => Promise<void>): Promise<vo
   const own = mkdtempSync(join(dir, "machine-")); cpSync(join(keys, "network.json"), join(own, "network.json"));
   const { origin, loop, keys: k } = readKeys(keys), chain = await anvilChain(), desk = new Desk(origin, loop, k, chain, { ...LOOP_POLICY, ...policy }), machine = new Machine(own, engine);
   try { desk.start(stop.signal); await machine.on(); await f({ dir, desk, machine, engine, chain, line }); assert.deepEqual(await desk.differences(), [], "the chain and the books"); }
+  catch (e) { (e as Error).message += `\n     log ${JSON.stringify(desk.log.slice(-8))}\n     state ${JSON.stringify((await Promise.race([machine.say("state"), wait(2000)])) ?? null).slice(0, 1500)}`; throw e; }
   finally { stop.abort(); machine.p.kill("SIGKILL"); line.down(); engine.server.closeAllConnections(); engine.server.close(); chain.stop(); rmSync(dir, { recursive: true, force: true }); }
 }
 const q = (t: string) => [{ role: "user", content: t }];
@@ -74,6 +75,11 @@ const tests: Record<string, [object, (w: World) => Promise<void>]> = {
     await wait(1500);
     assert.equal(w.desk.machines.size, 0, "a machine nobody agreed to says nothing");
     assert.equal((await fetch(`http://127.0.0.1:${w.machine.door}/v1/chat/completions`, { method: "POST", body: "{}" })).status, 503);
+    // The machine for its own programs only: it answers them and is silent to everybody else, also after a start.
+    const mine = async (): Promise<number> => (await fetch(`http://127.0.0.1:${w.machine.door}/v1/chat/completions`, { method: "POST", body: JSON.stringify({ messages: q("own") }) })).status;
+    await w.machine.say("own on"); assert.equal(await mine(), 200); await w.machine.cut(); await w.machine.on(); assert.equal(await mine(), 200);
+    await wait(1500); assert.equal(w.desk.machines.size, 0, "own use says nothing to anybody"); await w.machine.say("own off"); assert.equal(await mine(), 503);
+    await w.machine.say("own on"); await w.machine.cut(); await w.machine.on();
     await begin(w);
     for (const t of ["one", "two"]) { const d = await buy(w.desk, w.machine.unit, q(t), { maxTokens: 100 }); assert.equal(d.text, `answer to ${t}`); assert.deepEqual(d.settled, []); }
     const u = () => w.desk.ledger.state.units[w.machine.unit];
@@ -88,7 +94,9 @@ const tests: Record<string, [object, (w: World) => Promise<void>]> = {
     await begin(w); w.engine.hold = true;
     const d = buy(w.desk, w.machine.unit, q("long"));
     await until("the job runs", () => w.engine.asked === 1);
-    await w.machine.cut(); w.engine.go(); await w.machine.on();
+    await w.machine.cut(); w.engine.go(); w.machine.set({ loading: 1 }); await w.machine.on();
+    // The engine needs longer than the asker waits before it asks again. The job is not given back for that.
+    void wait(17_000).then(() => w.machine.set({ loading: 0 })).catch(() => undefined);
     const done = await d;
     assert.deepEqual(done.settled, []); assert.equal(w.engine.asked, 2, "the work was done again"); assert.equal(receipts(w), 1, "but handed in once");
     assert.ok(w.desk.log.some((l: any) => l.record === "restart" && !l.reasons.length));
@@ -154,7 +162,8 @@ const tests: Record<string, [object, (w: World) => Promise<void>]> = {
     await begin(w); w.engine.hold = true;
     const d = buy(w.desk, w.machine.unit, q("stop"), { timeoutSec: 8 }).catch((e: Error) => e);
     await until("the job runs", () => w.engine.asked === 1);
-    await w.machine.say("withdraw");
+    const mine = async (): Promise<number> => (await fetch(`http://127.0.0.1:${w.machine.door}/health`)).status;
+    await w.machine.say("withdraw"); assert.equal(await mine(), 200, "only the lending stops");
     await until("withdrawn and given back", () => status(w) === "withdrawn" && Object.values(w.desk.ledger.state.jobs).every((j: any) => j.status === "refunded"));
     w.engine.go(); await d; await w.machine.cut(); await w.machine.on(); await wait(1500);
     assert.equal(status(w), "withdrawn", "a restart does not start it again"); assert.equal(receipts(w), 0);
@@ -191,10 +200,67 @@ const tests: Record<string, [object, (w: World) => Promise<void>]> = {
     assert.deepEqual(Object.values(u().paidTo), [90, 90]);
   }],
 };
+const more: typeof tests = {
+  "a new wallet, signed while the line was cut for too long": [{ signedWithinSec: 4 }, async (w) => {
+    await begin(w); const state = async () => (await w.machine.say("state")).state, first = (await state()).wallet.address;
+    w.line.down(); await wait(1100); assert.equal((await w.machine.say("wallet 2")).error, undefined); await wait(5000); await w.line.up();
+    await until("the change is refused", async () => (await state()).signAgain === "wallet", 60);
+    assert.equal((await state()).wallet.address, first, "the wallet the ledger has");
+    await buy(w.desk, w.machine.unit, q("paid"), { maxTokens: 100 });
+    await until("paid to the old wallet", () => w.desk.ledger.state.units[w.machine.unit].paidTo[first] === 90);
+  }],
+  "a resume, signed while the line was cut for too long": [{ signedWithinSec: 4 }, async (w) => {
+    await begin(w); const state = async () => (await w.machine.say("state")).state;
+    await w.machine.say("pause"); await until("paused", () => status(w) === "paused");
+    w.line.down(); await wait(1100); await w.machine.say("resume"); await wait(5000); await w.line.up();
+    await until("the machine is paused like the ledger", async () => { const s = await state(); return s.signAgain === "resume" && s.run === "paused"; }, 60);
+    assert.equal(status(w), "paused"); await wait(1100); await w.machine.say("resume"); await until("serving", () => status(w) === "serving");
+  }],
+  "a stop, pressed while the line was cut for too long": [{ signedWithinSec: 4 }, async (w) => {
+    await begin(w);
+    w.line.down(); await w.machine.say("withdraw"); await wait(6000); await w.line.up();
+    await until("the late stop reaches the ledger", () => status(w) === "withdrawn", 90);
+  }],
+  "the owner's limits count when the job starts, not when it came": [{}, async (w) => {
+    await begin(w); w.engine.hold = true;
+    const one = buy(w.desk, w.machine.unit, q("one")); await until("the first runs", () => w.engine.asked === 1);
+    const two = refused(buy(w.desk, w.machine.unit, q("two")), /over-the-power-limit/); await until("the second waits", () => Object.values(w.desk.ledger.state.jobs).filter((j: any) => j.status === "taken").length === 2);
+    w.machine.set({ watt: 99 }); w.engine.go(); await one; await two;
+    assert.equal(w.engine.asked, 1); await until("given back", () => Object.values(w.desk.ledger.state.jobs).filter((j: any) => j.status === "refunded").length === 1);
+    w.machine.set({ watt: 45, inUse: 1 }); await refused(buy(w.desk, w.machine.unit, q("not now")), /user-is-active/);
+    w.machine.set({ inUse: 0 }); const three = buy(w.desk, w.machine.unit, q("three"), { onFunded: async () => { w.machine.set({ inUse: 1 }); } }); await wait(4000); const before = w.engine.asked;
+    // The person came after the price was paid: the job waits, or it was already running.
+    assert.ok(before <= 2);
+    w.machine.set({ inUse: 0 }); assert.deepEqual((await three).settled, []);
+  }],
+  "own questions, and hours the owner did not give": [{}, async (w) => {
+    await begin(w); await fetch(`http://127.0.0.1:${w.machine.door}/v1/chat/completions`, { method: "POST", body: JSON.stringify({ messages: q("own") }) });
+    await refused(buy(w.desk, w.machine.unit, q("soon after")), /user-is-active/);
+    await wait(1100); const m = new Date().getUTCHours() * 60, r = await w.machine.say(`agree 1 ${JSON.stringify({ from: (m + 120) % 1440, to: (m + 180) % 1440 })}`); assert.equal(r.error, undefined);
+    await until("the new terms", () => w.desk.log.filter((l: any) => l.record === "consent" && !l.reasons.length).length === 2);
+    assert.ok((await w.machine.say("state")).against.includes("outside-the-hours"));
+  }],
+  "a stop and a new agreement while the line is cut": [{}, async (w) => {
+    await begin(w); w.line.down(); await wait(1100); await w.machine.say("withdraw"); await wait(1100); assert.equal((await w.machine.say("agree")).error, undefined); await w.line.up();
+    await until("the new agreement counts", () => w.desk.log.filter((l: any) => l.record === "consent" && !l.reasons.length).length === 2 && status(w) === "serving", 60);
+    assert.deepEqual((await buy(w.desk, w.machine.unit, q("on"))).settled, []);
+  }],
+  "somebody else at the machine does not become its owner": [{}, async (w) => {
+    await begin(w); await wait(1100); const before = (await w.machine.say("other")).state.account;
+    assert.equal((await w.machine.say("agree")).error, "not-the-owner"); assert.equal((await w.machine.say("wallet 9")).error, "not-signed-by-the-owner");
+    assert.equal((await w.machine.say("back")).state.account, before); assert.equal(status(w), "serving"); assert.equal((await w.machine.say("wallet 2")).error, undefined);
+  }],
+  "more records than one letter holds": [{}, async (w) => {
+    await begin(w); w.line.down(); await w.machine.say("restarts 80"); await w.line.up();
+    await until("all of them are answered", async () => (await w.machine.say("state")).state.outbox.length === 0, 90);
+    assert.ok(w.desk.log.filter((l: any) => l.record === "restart").length >= 80); assert.deepEqual((await buy(w.desk, w.machine.unit, q("on"))).settled, []);
+  }],
+};
+Object.assign(tests, more);
 const chosen = Object.entries(tests).filter(([n]) => !a.only || n.includes(a.only));
 if (!chosen.length) throw new Error("no such scenario");
 const started = Date.now();
 const results = await Promise.all(chosen.map(async ([name, [policy, f]], i) => { await wait(i * 150); const from = Date.now(); try { await world(policy, f); return [name, null, Date.now() - from] as const; } catch (e) { return [name, e as Error, Date.now() - from] as const; } }));
-for (const [name, e, ms] of results) console.log(`${e ? "FAIL" : "ok  "} ${name} (${(ms / 1000).toFixed(1)} s)${e ? `\n     ${e.message.slice(0, 600)}\n${(e.stack ?? "").split("\n").filter((l) => l.includes("loop.mts")).slice(0, 2).join("\n")}` : ""}`);
+for (const [name, e, ms] of results) console.log(`${e ? "FAIL" : "ok  "} ${name} (${(ms / 1000).toFixed(1)} s)${e ? `\n     ${e.message.slice(0, 4000)}\n${(e.stack ?? "").split("\n").filter((l) => l.includes("loop.mts")).slice(0, 2).join("\n")}` : ""}`);
 console.log(`${results.length} scenarios, ${results.filter((r) => r[1]).length} failed, ${((Date.now() - started) / 1000).toFixed(0)} s`);
 process.exit(results.some((r) => r[1]) ? 1 : 0);

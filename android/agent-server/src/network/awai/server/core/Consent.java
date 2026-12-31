@@ -10,7 +10,8 @@ import java.util.Map;
 /**
  * What the owner signed, checked again on every use (`Delegation` of contribution-floor.mts with the field `server`). The
  * signature is a WebAuthn assertion of the owner's key, so the ontology checks it with the function it has for passkeys.
- * Nothing in this app can make one without the owner: the key works for one signature after the screen lock was opened.
+ * The bytes say "present and verified" because the key they come from works only after the owner opened the screen lock
+ * (`Keys.owner`); with another key they would be a lie, and nothing here can see the difference.
  */
 public final class Consent {
     private Consent() {}
@@ -32,7 +33,6 @@ public final class Consent {
     public interface OwnerKey { byte[] point(); byte[] sign(byte[] data) throws Exception; }
     public static Map<String, Object> passkey(OwnerKey key, byte[] payload) throws Exception {
         byte[] client = Crypto.utf8("{\"type\":\"webauthn.get\",\"challenge\":\"" + Crypto.b64u(Crypto.sha256(payload)) + "\",\"origin\":\"" + ORIGIN + "\"}");
-        // User present and user verified: the key store refuses this key without both.
         byte[] auth = Crypto.join(Crypto.sha256(Crypto.utf8(RP_ID)), new byte[] {5, 0, 0, 0, 0});
         byte[] sig = key.sign(Crypto.join(auth, Crypto.sha256(client)));
         return Json.of("accountKey", Crypto.b64u(key.point()), "rpId", RP_ID, "authenticatorData", Crypto.b64u(auth), "clientDataJSON", Crypto.b64u(client), "signature", Crypto.b64u(sig));
