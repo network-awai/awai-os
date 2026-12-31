@@ -103,3 +103,55 @@ export const AWAI_4961_NAME_DECISION: RecordedDesignDecision = {
   expectedOutcome: "agent-executes",
   expectedInputsDigest: "03742584cbca0dc7abb59a84746e8ad13d56830a95a2b5b155f5259ea2fb6834",
 };
+
+const NETWORK_INPUT: DesignDecisionInput = {
+  decisionId: "awai-4961.how-other-computers-reach-it",
+  question: "How do other computers of the same network reach the machine's AI once the owner has opened the door to them, in this first version?",
+  scope: "codex:AWAI-4961",
+  criteriaSetId: CRITERIA_SET_ID,
+  options: [
+    { id: "a-plain-with-warning", title: "Plain HTTP with a key, and the warning read before it is switched on", gate: { features: NO_OWNER_GATE } },
+    { id: "b-own-certificate", title: "TLS with a certificate the machine makes, its fingerprint on the screen", gate: { features: NO_OWNER_GATE } },
+    { id: "c-both", title: "Both, chosen by the owner of the machine", gate: { features: NO_OWNER_GATE } },
+  ],
+  scores: [
+    ...scores("a-plain-with-warning", [
+      [8, "the usual chat programs take an http address and a key; core/Face.java already speaks it and can be checked on the virtual device now"],
+      [9, "off from the start and closed with one press; the keys are not bound to the transport (core/Lan.java), so TLS can go in front later"],
+      [7, "the same form as the own door on 127.0.0.1"],
+      [4, "whoever can listen in the network reads the questions and the key; the page says so before the switch, and the door takes one subnet only"],
+      [9, "one address and one key; no certificate that somebody has to install or that runs out"],
+      [8, "no cost"],
+    ]),
+    ...scores("b-own-certificate", [
+      [4, "most programs refuse a certificate they do not know until somebody installs it on each computer; none of that is built or tried"],
+      [8, "can be switched off too; certificates installed on other computers stay there"],
+      [7, "the same API behind TLS"],
+      [8, "nobody in the network reads along, as long as people compare the fingerprint"],
+      [4, "a certificate to make, to renew and to install on every computer, and a new one when the address changes"],
+      [7, "no fee; more work on each computer"],
+    ]),
+    ...scores("c-both", [
+      [5, "the plain way works now, the other one still has to be built and tried"],
+      [8, "each can be switched off"],
+      [7, "the same API twice"],
+      [6, "protects those who choose it; the others are as open as with plain HTTP"],
+      [3, "two addresses, two explanations and a choice most people cannot judge"],
+      [6, "no fee; both have to be kept"],
+    ]),
+  ],
+  hold: false,
+  observedAt: "2026-12-31T11:44:00.000Z",
+  secretsLogged: false,
+  mutatesPort8788: false,
+};
+
+/** For the first version only. An encrypted way has to exist before a customer gets the machine (the coordinator's condition, open on AWAI-4961). */
+export const AWAI_4961_NETWORK_DECISION: RecordedDesignDecision = {
+  input: NETWORK_INPUT,
+  evaluatedAt: "2026-12-31T11:49:00.000Z",
+  expectedWinner: "a-plain-with-warning",
+  expectedTotals: { "a-plain-with-warning": 121, "b-own-certificate": 102, "c-both": 98 },
+  expectedOutcome: "agent-executes",
+  expectedInputsDigest: "d65fb6d97f3e23c6b9fe0bb5f4535c1c48b3c7e4e7045c6cea085400736e093c",
+};

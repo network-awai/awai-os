@@ -194,7 +194,7 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         Model.Found model = new Model.Found("m", null, null, 0, null);
         String key = Lan.newKey(), q = "{\"messages\":[{\"role\":\"user\",\"content\":\"x\"}]}";
         java.util.concurrent.ExecutorService all = java.util.concurrent.Executors.newCachedThreadPool();
-        try (Face face = new Face(new Face.Inside() { public Model.Found model() { return model; } public Chat.Engine engine() { return engine; } }, 0)) {
+        try (Face face = new Face(new Face.Inside() { public Model.Found model() { return model; } public Chat.Engine engine() { return engine; } }, 20_000 + new java.util.Random().nextInt(10_000))) { // below the ports a system gives out by itself
             String own = "127.0.0.1:" + face.port(), at = place.here().getHostAddress() + ":" + face.port();
             is("network, closed from the start", -1, status(at, at, key));
             face.network(place, lan.digest()); is("network, never switched on", -1, status(at, at, key));
