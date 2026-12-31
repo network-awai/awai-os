@@ -31,15 +31,16 @@ Decided by the owner on 31 December 2026:
 
 **Still to be said by the owner:** yes to signing the PC image in this sitting. The driver loads the PC's keys only with a reference to it (`--pc-approval`).
 
-## Three sessions, never two products in one
+## One session for each product, never two products in one
 
-The keys are read at the start, with one prompt, into three processes on the Mac:
+The keys are read at the start, with one prompt, into four processes on the Mac:
 
 | Session | Keys | Answers gad | Ends |
 | --- | --- | --- | --- |
 | `apps-DATE` | the publishers' (`apps`) | never: an APK is signed on the Mac | after step 5, a few minutes later |
 | `pc-DATE` | OS, and the PC's OTA and AVB (`os,ota,avb`) | from step 7 of the PC on | after the PC's packages |
 | `arm64-DATE` | OS, and the arm64 OTA, AVB and db (`os,ota,avb,db`) | from step 7 of arm64 on | after the arm64 packages |
+| `index-DATE` | one: the F-Droid repository (`index`) | never: `entry.jar` is signed on the Mac | after `entry.jar` is signed and checked, with the PC's packages. At the latest with the arm64 session |
 
 The OS keys are the same for both products, by decision. The OTA, AVB and Secure Boot keys are not, and this keeps them apart:
 
@@ -49,7 +50,10 @@ The OS keys are the same for both products, by decision. The OTA, AVB and Secure
 - The loader is signed only when it holds the AVB key of its own target, and refused when it holds the one of another.
 - After signing, `signer_check.py check` fails when an image holds an OTA or AVB key of the other product.
 
-Why one sitting with three sessions, with the options and scores:
+**The F-Droid key** is loaded last and is alone in its session. If its item is not found or its key does not load, only this session drops out: the owner need not stay for it, and it can be signed on
+another day with one prompt. It signs one thing, an `entry.jar` that names one `index-v2.json` with the SHA-256 that is given, for the one address in `roles.json`. Its certificate is pinned there (`c20608ff…`).
+
+Why one sitting with a session for each product, with the options and scores:
 [`product-signing-decision.mts`](../../desktop/pc-ab-device/osdk/product-signing-decision.mts).
 
 ## The list of apps
@@ -118,7 +122,7 @@ run out in between. Steps 4 to 12 are a second program, which fills in every pat
 | 1 | Find the PC's items again | `product-signing.titles -- --target 7735hs`; a Function: `sign-publish.mts function script`, in one step. `uefi-db` under `missing` stops nothing: the PC's loader does not change | **the prompt**; reads titles |
 | 2 | *Done on 31 December.* Create the five keys of arm64 | `product-signing.create-target-keys -- --target vm-arm64 --out android/release-signing/product/public --delegated-copy` | writes 5 items and 2 copies, reads each back |
 | 2b | *Done on 31 December.* Create the keys of the three apps | `product-signing.create-publisher-keys -- --apps nyuryoku,yomiage,talkback --out android/release-signing/product/public` | writes 3 items, reads each back |
-| 3 | Load the keys | `product-signing.serve -- --target T --scopes … --session NAME-DATE --log FILE.jsonl --minutes 180 --limit N`, three times: `apps` first, then `pc` and `arm64` side by side | reads 211 keys: 6, 102 and 103 |
+| 3 | Load the keys | `product-signing.serve -- --target T --scopes … --session NAME-DATE --log FILE.jsonl --minutes 180 --limit N`, once for each session: `apps` first, then `pc` and `arm64` side by side, then `index` | reads 212 keys: 6, 102, 103 and 1 |
 | | *The owner can leave when the tab says `KEYS LOADED`.* | | |
 | 4 | *Done on 31 December.* Commit the public files | After the tests of `release-signing/product`, `vm-arm64` and `mainline-standard-apps`: `roles.json`, `public/`, and `vm-arm64-avb-v1.avbpubkey` as `mainline-generic/efi/release-avb-key-vm-arm64.avbpubkey`; push the branch | – |
 | 5 | Sign and check the apps | `product-signing.apk -- --session apps-DATE APKSIGNER IN.apk SHA SIGNED.apk` for each app of the list; **then `product-signing.stop` for `apps-DATE`**; `build-ops app-layer` for each product. The new version, SHA-256 and signer of each go into `lock-T.json`, and the SHA-256 of the files that `app-layer` names into `source-record-T.json`; committed and pushed | – |
@@ -141,6 +145,18 @@ Step 1 lists `missing`. If it names another item than `uefi-db`, the item has a 
 cannot do harm: the session refuses a key that does not belong to the pinned public key.
 
 A step whose keys exist is skipped by itself. The loader (step 9) and the short builds need the pushed commit of step 5.
+
+### The F-Droid repository
+
+Step 13, on the Mac, on the external disk. The index is made as soon as the apps are signed. It is signed only after the signed image of the PC has passed step 12, so nothing of an image that failed
+gets into the repository. The folder is then handed on; nothing here publishes it.
+
+1. `fdroid.stage` puts the six apps of `lock-7735hs.json` that the repository has into `repo/`, each checked against its SHA-256 and signer.
+2. `fdroid update --nosign` writes `index-v2.json` and `entry.json`. It needs the public certificate of the repository; the session's log has it.
+3. `product-signing.index -- --session index-DATE APKSIGNER repo/index-v2.json SHA repo/entry.jar`, in place of `fdroid signindex`.
+4. `fdroid.verify` reads the repository back against the lock and the pinned certificate. Then `product-signing.stop` for `index-DATE`.
+
+Of what `fdroid update` writes, the Store reads `entry.jar`, `index-v2.json` and the APKs. The older `index-v1.jar` and `index.jar` are not signed and not handed on.
 
 ### The checks after signing
 
@@ -225,7 +241,8 @@ What is finished stays valid. The rest needs a second sitting with one prompt an
 | Step 2 or 2b stops after some keys | It names what is stored. A key it did not store is gone, and nobody has used it. OTA or AVB missing: run step 2 again with `--only ota` or `--only avb`. For step 2b, run it again with the apps that are missing. If OTA or AVB is stored in `Private` and only its copy is missing, its public part is not recorded and nobody has used it: the owner archives the item, then `--only ota` or `--only avb` with `--delegated-copy`. The Secure Boot keys are one set: if one is missing, the owner archives the ones that are stored and `--only uefi --version v2` makes three new ones. |
 | "does not read back as it was stored" | Do not use that item. The owner archives it; then as above with the next version. |
 | `apps` does not load | Nothing else is loaded, and no image is built with older apps instead. The tab names the role and what its item holds. The approval of the tab lasts: correct the cause and run the same command with `--from serve`, with `--attachment NAME` when the item has its key under another file name. In the rehearsal the second try took 13 s. If it fails again, stop and tell the owner. |
-| One of the three sessions does not start | The tab names it and says `THE REST IS LOADED`. The others work. Ask the owner to stay, and start that one again with `--from serve --only NAME`, within 10 minutes. |
+| `index` does not start | The tab says so and the owner can leave all the same. The repository is signed on another day: `--from serve --only index`, one prompt. |
+| One of the other sessions does not start | The tab names it and says `THE REST IS LOADED`. The others work. Ask the owner to stay, and start that one again with `--from serve --only NAME`, within 10 minutes. |
 | Step 3 refuses a key ("does not match its pinned public key") | The item holds another key than the image of the PC used. Stop. This is a finding, not something to work around. |
 | The connection to gad breaks | Wait. The session connects again and the waiting requests go on. |
 | The Mac sleeps or 1Password locks after `keys-loaded` | The session keeps its keys. After waking it connects again; the time limit counts on. |
