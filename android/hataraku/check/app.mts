@@ -66,7 +66,9 @@ const look = async (): Promise<Seen[]> => { const x = await sh("uiautomator dump
 const shows = (text: string, sec = 20): Promise<Seen> => until(`"${text}" on the screen`, async () => (await look()).find((n) => n.text === text || n.text.includes(text) && text.length > 12), sec);
 const press = async (text: string): Promise<void> => { const n = await until(`"${text}" to press`, async () => (await look()).find((s) => s.text === text && s.on), 20); await sh(`input tap ${n.x} ${n.y}`); };
 const picture = async (name: string): Promise<void> => { if (!a.pictures) return; await sh("setprop ctl.stop bootanim"); await wait(600); /* after a hard start this virtual GPU leaves it lying over everything */ mkdirSync(a.pictures, { recursive: true }); const [p, ...r] = a.adb!.split(" "); writeFileSync(join(a.pictures, `${name}.png`), spawnSync(p!, [...r, "exec-out", "screencap", "-p"], { maxBuffer: 64 << 20, timeout: 60_000 }).stdout); };
-const show = async (lang = "ja"): Promise<void> => { await unlock(); await sh(`cmd locale set-app-locales ${APP} --user 0 --locales ${lang}; am start -n ${APP}/.MainActivity >/dev/null; sleep 2`); };
+/** The virtual GPU sometimes keeps the system's own bars waiting for ever, and Android then asks over everything whether to close them. The record says how often. */
+const bars = async (): Promise<void> => { if ((await look()).some((n) => /^System UI isn.t responding$/.test(n.text))) { notes.systemUiRestarts = Number(notes.systemUiRestarts ?? 0) + 1; await sh("pkill -9 -f com.android.systemui; sleep 8"); await unlock(); } };
+const show = async (lang = "ja"): Promise<void> => { await unlock(); await bars(); await sh(`cmd locale set-app-locales ${APP} --user 0 --locales ${lang}; am start -n ${APP}/.MainActivity >/dev/null; sleep 2`); };
 /** The system asks for the PIN; this is the owner typing it. */
 const pin = (): Promise<string> => sh(`sleep 2; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 2`);
 /** Nothing agreed and nothing asked, as after the first power-on. For a ledger that knows the machine it would still have its owner, so the ledger is new too. */
@@ -82,7 +84,7 @@ const keyOnScreen = (): Promise<string> => until("the key on the screen", async 
 const agreeOnScreen = async (): Promise<void> => { await press(JA.ask_yes!); await pin(); await until("the agreement", async () => (await report()).lending.run === "on", 20); if ((await look()).every((n) => n.text !== JA.s_lend)) { await sh("input keyevent KEYCODE_BACK"); await wait(800); } };
 
 /** The check of the model page moves the model to Download. A run that was cut off there leaves it there. */
-const modelBack = (): Promise<string> => sh(`f=Qwen3-0.6B-Q8_0.gguf; from=/data/media/0/Download/$f; to=${DATA}/models/$f; [ -f $to ] || { cp $from $to && chown $(stat -c %u:%g ${DATA}) $to && restorecon $to && sync; }; [ -f $to ] && rm -f $from; sync`);
+const modelBack = (): Promise<string> => sh(`f=Qwen3-0.6B-Q8_0.gguf; from=/data/media/0/Download/$f; to=${DATA}/models/$f; [ -f $to ] || { cp $from $to && chown $(stat -c %u:%g ${DATA}) $to && chmod 600 $to && restorecon $to && sync; }; [ -f $to ] && rm -f $from; sync`);
 
 const tests: Record<string, () => Promise<void>> = {
   "after the power comes on, its own programs are answered without a press and before the lock is opened": async () => {
@@ -190,11 +192,11 @@ const tests: Record<string, () => Promise<void>> = {
     finally { await sh(`date -s @$(( ${Math.floor(Date.now() / 1000)} )) >/dev/null; settings put global auto_time 1`); await fresh(); /* the state has seen the later day */ await sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`); }
   },
   "screen: no model file, and one from a folder": async () => {
-    const f = "Qwen3-0.6B-Q8_0.gguf"; await sh(`mkdir -p /data/media/0/Download; mv ${DATA}/models/${f} /data/media/0/Download/${f}; chown media_rw:media_rw /data/media/0/Download/${f}; restorecon -F /data/media/0/Download/${f}; content call --uri content://media --method scan_volume --arg external_primary >/dev/null`);
+    const f = "Qwen3-0.6B-Q8_0.gguf"; await sh(`mkdir -p /data/media/0/Download; mv ${DATA}/models/${f} /data/media/0/Download/${f}; chown media_rw:media_rw /data/media/0/Download/${f}; chmod 660 /data/media/0/Download/${f}; restorecon -F /data/media/0/Download/${f}; content call --uri content://media --method scan_volume --arg external_primary >/dev/null`);
     try {
       await show(); await shows(JA.p_no_model!, 60); await picture("08-no-model-ja"); await press(JA.p_model_pick!); await wait(3000); await picture("09-choose");
       if (!(await look()).some((n) => n.text === f)) { await sh(`am force-stop com.android.documentsui`); throw new Error("the file is not offered"); }
-      await press(f); await until("the model in place", async () => { const x = await report(); return x.model.problem === null && x.own.engine?.ready; }, 120); await shows(JA.b_own!);
+      await press(f); await until("the model in place", async () => { const x = await report(); return x.model.problem === null && x.own.engine?.ready; }, 120); await shows(JA.ask_first!);
     } finally { await modelBack(); }
   },
   "screen: stop everything, and own use again": async () => {
