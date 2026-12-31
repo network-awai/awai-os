@@ -49,7 +49,7 @@ await writeFile(path.join(dist,'role.js'),`export default ${JSON.stringify(ROLE)
 await copyFile(path.join(root,'android/client/assets/setup-noto-jp.woff2'),path.join(dist,'noto-jp.woff2'));await copyFile(path.join(root,'android/client/assets/setup-font-OFL.txt'),path.join(dist,'OFL.txt'));
 await copyFile(path.join(app,'catalog.json'),path.join(assets,'catalog.json'));
 if(ROLE==='murakumo')await copyFile(path.join(app,'pins.json'),path.join(assets,'pins.json'));
-const raw=execFileSync('bb',['--classpath',path.join(app,'contracts/src'),'-e',"(require '[awai.inference.contract :as c]) (prn c/contract)"],{encoding:'utf8'});await writeFile(path.join(dist,'source-contract.edn'),raw);
+const raw=execFileSync('clojure',['-Sdeps',`{:paths ["${path.join(app,'contracts/src')}"] :deps {org.clojure/clojure {:mvn/version "1.12.1"}}}`,'-M','-e',"(require '[awai.inference.contract :as c]) (prn c/contract)"],{encoding:'utf8'});await writeFile(path.join(dist,'source-contract.edn'),raw);
 execFileSync('clojure',['-Sdeps',`{:paths ["${path.join(app,'contracts/src')}"] :deps {org.clojure/clojure {:mvn/version "1.12.1"} org.clojure/clojurescript {:mvn/version "1.12.145"}}}`,'-M','-m','cljs.main','-co',`{:output-to "${path.join(dist,'domain.js')}" :output-dir "${path.join(root,'.agent-output/murakumo-cljs')}" :optimizations :advanced}`,'-c','awai.inference.browser'],{cwd:root,stdio:'inherit'});
 await writeFile(path.join(dist,'contract.js'),"import './domain.js';export const requestAdmission=window.AwaiInference.admit;\n");
 console.log(`Built the ${ROLE==='net'?'Murakumo Net':'Murakumo'} static UI and pinned model contract`);
