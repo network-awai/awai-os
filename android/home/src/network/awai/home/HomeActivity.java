@@ -125,7 +125,6 @@ public final class HomeActivity extends network.awai.platform.HostActivity {
 
     @Override protected void showAccountPreferences(Runnable afterSave) {
         if (preferences == null) preferences = new AccountPreferences(this);
-        // Without a running link there is no account to set anything for, only this device.
-        if (afterSave == null && !LaunchAge.settled(this)) preferences.openDevice(); else preferences.open(afterSave);
+        preferences.open(afterSave);
     }
 }

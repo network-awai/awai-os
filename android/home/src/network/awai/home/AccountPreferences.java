@@ -88,6 +88,8 @@ final class AccountPreferences {
     private String t(Text text) { return copy(text, locale); }
 
     void open(Runnable setupComplete) {
+        // Without a running link there is no account to set anything for, only this device.
+        if (setupComplete == null && !LaunchAge.settled(activity)) { openDevice(); return; }
         if (active || activity.isFinishing()) return;
         active = true;
         AlertDialog busy = new AlertDialog.Builder(activity).setTitle(t(Text.TITLE)).setMessage(t(Text.READING)).setCancelable(false).create();
@@ -117,7 +119,7 @@ final class AccountPreferences {
     }
 
     /** The age group of this device, for a person without a linked account or whose link has ended. */
-    void openDevice() {
+    private void openDevice() {
         if (active || activity.isFinishing()) return;
         active = true;
         new Thread(() -> {
