@@ -299,5 +299,22 @@ export function vmArm64Actions(prelude: string, host: (doc: string) => Params[st
       },
       replaces: ["qemu-system-aarch64 and QMP commands typed in a terminal"],
     },
+    "pc-vm-run": {
+      effect: "state-changing", stage: "vm",
+      params: {
+        command: { re: /^(disk|start|do|status|stop|cut)$/, required: true, doc: "disk writes the VM's disk; cut ends QEMU at once, as a power cut" },
+        dir: { re: /^\/home\/gad\/github\/workspaces\/[a-z]+\/awai-\d{4}[A-Za-z0-9._/-]*\/vm[A-Za-z0-9._-]*$/, required: true, doc: "the VM's directory on gad; start this Action there" },
+        base: { ...host("factory image: partitions and empty user data"), required: false }, targetFiles: { ...host("target-files archive for both slots"), required: false },
+        targetFilesSha256: { re: /^[0-9a-f]{64}$/ }, loader: { ...host("unsigned loader that holds the AVB key of the archive"), required: false }, loaderSha256: { re: /^[0-9a-f]{64}$/ },
+        hostTools: { ...host("host output of a build"), required: false }, memory: { re: /^[4-8]\d{3}$/, default: "6144" },
+        steps: { re: /^\[[^\n\r]{0,4000}\]$/, default: "[]", doc: "JSON steps of `do` (android/desktop/vm-arm64/vm.py)" },
+      },
+      impl: {
+        kind: "local", script: "android/desktop/pc-ab-device/pc_vm.py",
+        argv: (p) => [p.command, p.dir, p.steps, "--memory", p.memory,
+          ...([["base", "base"], ["targetFiles", "target-files"], ["targetFilesSha256", "sha256"], ["loader", "loader"], ["loaderSha256", "loader-sha256"], ["hostTools", "tools"]] as const).flatMap(([k, o]) => (p[k] ? [`--${o}`, p[k]] : []))],
+      },
+      replaces: ["qemu-system-x86_64, dd and QMP commands typed in a shell on gad"],
+    },
   };
 }

@@ -360,6 +360,11 @@ class SignArchive(unittest.TestCase):
             return zipfile.ZipFile(made)
         with mock.patch.object(read_signers.Reader, "package", lambda self, data: {"cert": data.decode()}):
             signing.publishers(archive(["AwaiStandardDrive.apk", "Other.apk"]))
+            with mock.patch.object(signer_check, "is_placeholder", lambda data: True):
+                with self.assertRaisesRegex(SystemExit, "AwaiStandardDrive.apk is a placeholder"):
+                    signing.publishers(archive(["AwaiStandardDrive.apk"]))
+                signing.table = {**signing.table, "source": "REHEARSAL: throw-away keys"}
+                signing.publishers(archive(["AwaiStandardDrive.apk"]))
             with self.assertRaisesRegex(SystemExit, "Nothing was signed. AwaiStandardYomiage.apk has AOSP test key, the table names no signer.$"):
                 signing.publishers(archive(signers))
 
@@ -434,6 +439,27 @@ class SignerCheck(unittest.TestCase):
         self.assertFalse(signer_check.public(reading, public, archive)["ok"])
         with self.assertRaises(SystemExit):
             signer_check.public({**self.reading(), "apex": {}}, public, archive)
+
+    def test_the_keys_of_two_products_never_meet(self):
+        """AWAI-4953: both products are signed in one sitting, so an arm64 key in a PC image, and the reverse, has to be found by its own name."""
+        import copy
+        table = copy.deepcopy(self.table)
+        pc, vm = table["targets"]["7735hs"]["roles"], table["targets"]["vm-arm64"]["roles"]
+        stand_in = {"ota": table["os"]["shared"], "avb": table["os"]["com.android.wifi.payload"], "uefi-db": table["os"]["com.android.wifi"]}
+        for name, role in vm.items():
+            role.update({k: stand_in[name][k] for k in ("sha256", "public")})
+        avb = signer_check.sha(signer_check.avb_public_key(base64.b64decode(vm["avb"]["public"])))
+        for change, text in ((lambda r: r["otacerts"].update({"VENDOR/otacerts.zip": [vm["ota"]["sha256"]]}), "The image holds the ota key of vm-arm64"),
+                             (lambda r: r["avb"]["vbmeta"].update(key=avb), "The image holds the avb key of vm-arm64")):
+            reading = self.reading()
+            self.assertEqual(signer_check.check(reading, table, "7735hs")["problems"], [])
+            change(reading)
+            self.assertIn(text, signer_check.check(reading, table, "7735hs")["problems"])
+            self.assertFalse(signer_check.check(reading, table, "7735hs")["ok"])
+        self.assertEqual(signer_check.of_other_products(table, "vm-arm64", [pc["avb"]["sha256"], vm["avb"]["sha256"], table["os"]["platform"]["sha256"]]), ["the avb key of 7735hs"])
+        vm["ota"].update({k: pc["ota"][k] for k in ("sha256", "public")})
+        with self.assertRaisesRegex(SystemExit, "the same key"):
+            signer_check.Roles(table, "vm-arm64")
 
     def test_two_images(self):
         roles, a, b = signer_check.Roles(self.table, "7735hs"), self.reading(), self.reading()

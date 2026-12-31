@@ -108,6 +108,21 @@ and `cmd role get-role-holders --user 0 android.app.role.HOME` on that serial on
   `get-role-holders` must resolve to `com.android.launcher3` and Launcher3 must
   remain usable.
 
+## Placeholder
+
+A standard app whose next version is still to come can have a placeholder in a trial image: an app without code, with the
+package name of the real one, `versionCode` 1 and the public AOSP test key. Its module is then in the image and in Soong's
+analysis, so that the real app goes in with `app-layer` and a short build that keeps the analysis. Since 2026-12-31 both
+locks have one for Itonami, until its new version ([AWAI-4953](https://linear.app/kotobalabs/issue/AWAI-4953)).
+
+It is made from [`placeholder-AndroidManifest.xml`](placeholder-AndroidManifest.xml) with `aapt2 link --rename-manifest-package PACKAGE`, the entry
+`assets/awai-placeholder`, `zipalign -P 16 4` and `apksigner` with the test key of the pinned source. An image with a
+placeholder is never shipped: product signing refuses it, as an APK and inside target-files, except in a rehearsal. The Action
+`stage-standard-apps-*` refuses it too, because it wants the parts of Itonami that Home talks to; only `app-layer` takes it.
+
+`app-layer` also takes an app that the staged source does not have yet (`id`, `package`, `module`, `versionCode`). That build needs a
+new analysis.
+
 ## App readiness
 
 | App | Package or runtime | APK evidence |

@@ -35,6 +35,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import signer_check  # noqa: E402
 from vault import MARK, Refused, Vault, check_mark, openssl, public_of, public_of_certificate, quiet_errors, run, sha, with_key  # noqa: E402
 
 HOST = "gad"
@@ -50,6 +51,7 @@ LOADER_MARK = b"AWAI_EFI_REFUSED"  # every Awai loader holds it
 def load_roles(target, rehearsal):
     import base64
     table = json.loads(((Path(rehearsal) if rehearsal else HERE) / "roles.json").read_text())
+    signer_check.product_keys(table)  # refuses a key that two products name
     roles = {**table["os"], **table.get("publishers", {}), **table["targets"][target]["roles"]}
     for role in roles.values():
         role["public"] = base64.b64decode(role["public"]) if role.get("public") else None
@@ -204,6 +206,8 @@ class Agent:
             return {"error": "the APK does not match the stated SHA-256"}
         if output.exists():
             return {"error": "the output exists"}
+        if not self.args.rehearsal and signer_check.is_placeholder(source.read_bytes()):
+            return {"error": "the APK is a placeholder; it takes an app's place in a trial image and is never signed"}
         badging = run([Path(tool).with_name("aapt2"), "dump", "badging", source]).stdout.decode("utf-8", "replace")
         package = re.search(r"^package: name='([^']+)' versionCode='(\d+)'", badging, re.M)
         name = next((n for n, r in self.roles.items() if r["scope"] == "apps" and package and package[1] in r["packages"]), None)
@@ -240,6 +244,9 @@ class Agent:
         avb = next((r for r in load_roles(self.args.target, self.args.rehearsal)[1].values() if r["scope"] == "avb"), None)
         if LOADER_MARK in data and bytes.fromhex(avb["avbKey"]) not in data:
             return {"error": "this loader does not hold the AVB key of the target"}
+        table = json.loads(((Path(self.args.rehearsal) if self.args.rehearsal else HERE) / "roles.json").read_text())
+        if other := [t for t, e in table["targets"].items() if t != self.args.target and any(r.get("avbKey") and bytes.fromhex(r["avbKey"]) in data for r in e["roles"].values())]:
+            return {"error": f"this loader holds the AVB key of {', '.join(other)}"}
         if "No signature found" not in (lambda r: (r.stdout + r.stderr).decode())(run([tool, "verify", "-in", source])):
             return {"error": "the loader already carries a signature"}
         with tempfile.TemporaryDirectory(dir=output.parent) as directory:

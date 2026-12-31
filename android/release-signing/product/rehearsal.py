@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Set up a rehearsal of the product signing with throw-away keys (AWAI-4885).
 
-  rehearsal.py DIR [--signers READING.json --target T]
+  rehearsal.py DIR [--signers READING.json --target T]... [--create T]
 
 DIR is new and private. It gets DIR/op, which stands in for the 1Password CLI and knows only the calls that vault.py makes; a
-vault with one throw-away key for each OS and publisher role, in the two forms the real items have (a PKCS#12 keystore with a password item,
-or one PEM document); and DIR/roles.json, the role table with the public parts of these keys. The keys of the target are not
-made here: create_target_keys.py --rehearsal DIR does that, as in the real run. Every subject, title and file name says
+vault with one throw-away key for each OS and publisher role and for each product but the one of --create, in the two forms the real items have (a PKCS#12 keystore with a password item,
+or one PEM document); and DIR/roles.json, the role table with the public parts of these keys. The keys of the --create target are
+not made here: create_target_keys.py --rehearsal DIR does that, as in the real run. Every subject, title and file name says
 REHEARSAL. These private keys are files, which is why they must never sign anything that leaves the rehearsal. Delete DIR at
 the end.
 
@@ -24,7 +24,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from signer_check import modulus  # noqa: E402
+from signer_check import avb_public_key, modulus  # noqa: E402
 from vault import MARK, Refused, openssl, piped, public_of, quiet_errors, run, sha  # noqa: E402
 
 OP = '''#!/usr/bin/env python3
@@ -93,8 +93,9 @@ def keystore(key, certificate, password):
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("dir", type=Path)
-    parser.add_argument("--signers", type=Path)
-    parser.add_argument("--target", default="vm-arm64")
+    parser.add_argument("--signers", type=Path, action="append", default=[])
+    parser.add_argument("--target", action="append", default=[], help="the product of each --signers, in the same order")
+    parser.add_argument("--create", default="vm-arm64", help="the product whose keys create_target_keys.py makes later")
     parser.add_argument("--os-roles", help="only these OS roles (for the tests)")
     args = parser.parse_args(argv)
     table = json.loads((HERE / "roles.json").read_text())
@@ -112,10 +113,12 @@ def main(argv):
         (vault / item["id"]).write_bytes(data)
         items.append(item)
 
-    made = {**table["os"], **table.get("publishers", {})}
+    made = {**table["os"], **table.get("publishers", {}), **{f"{t}-{n}": r for t, e in table["targets"].items() if t != args.create for n, r in e["roles"].items() if r["public"]}}
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         for (name, role), (key, certificate, public) in zip(made.items(), pool.map(lambda r: throwaway(*r), made.items())):
             role.update(sha256=sha(public), public=base64.b64encode(public).decode(), title=f"Awai OS {name} {MARK}", passwordTitle=None)
+            if "avbKey" in role:
+                role["avbKey"] = avb_public_key(public).hex()
             if certificate and name != "agent-access":
                 password = secrets.token_urlsafe(24).encode()
                 role["passwordTitle"] = f"Awai OS {name} Password {MARK}"
@@ -123,12 +126,11 @@ def main(argv):
                 add(role["passwordTitle"], password, "password")
             else:
                 add(role["title"], key + (certificate or b""), f"{name}-{MARK}.pem")
-    for target in table["targets"].values():
-        for role in target["roles"].values():
-            role.update(sha256=None, public=None, title=None, passwordTitle=None, **({"avbKey": None} if "avbKey" in role else {}))
-    if args.signers:
-        presigned = table["targets"][args.target]["presigned"]
-        for name, entry in json.loads(args.signers.read_text())["apk"].items():
+    for role in table["targets"][args.create]["roles"].values():
+        role.update(sha256=None, public=None, title=None, passwordTitle=None, **({"avbKey": None} if "avbKey" in role else {}))
+    for target, signers in zip(args.target or ["vm-arm64"], args.signers, strict=bool(args.signers)):
+        presigned = table["targets"][target]["presigned"]
+        for name, entry in json.loads(signers.read_text())["apk"].items():
             if name.rsplit("/", 1)[1] in presigned:
                 presigned[name.rsplit("/", 1)[1]] = entry["cert"]
     (vault / "index.json").write_text(json.dumps({"calls": {}, "items": items}))
