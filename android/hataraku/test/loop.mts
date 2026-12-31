@@ -180,6 +180,10 @@ const tests: Record<string, [object, (w: World) => Promise<void>]> = {
     } finally { chmodSync(w.machine.dir, 0o700); }
     await until("the stop on the disk and at the desk", async () => (await w.machine.say("state")).state.run === "paused" && status(w) === "paused" && Object.values(w.desk.ledger.state.jobs).every((j: any) => j.status !== "taken" && j.status !== "funded"), 20);
     await w.machine.say("own off"); await d; assert.equal(receipts(w), 0); await w.machine.cut(); await w.machine.on(); assert.equal(await mine(), 503); assert.deepEqual((await w.machine.say("state")).against, ["paused-by-owner"]);
+    // Paused and with nothing to say, the machine reads no mailbox. Taking the agreement back has to wake it.
+    await until("nothing left to say", async () => !(await w.machine.say("state")).line); chmodSync(w.machine.dir, 0o500);
+    try { assert.match((await w.machine.say("withdraw")).error, /state\.json/); const s = await w.machine.say("state"); assert.equal(s.run, "stopped"); assert.equal(s.line, true); } finally { chmodSync(w.machine.dir, 0o700); }
+    await until("the desk to know", async () => status(w) === "withdrawn" && (await w.machine.say("state")).state.run === "stopped", 20);
   }],
   "a pause holds over a restart, and only the owner ends it": [{}, async (w) => {
     await begin(w); await w.machine.say("pause"); await until("paused", () => status(w) === "paused");

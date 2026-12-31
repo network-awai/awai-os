@@ -104,7 +104,7 @@ public final class Host {
                     case "crash" -> Runtime.getRuntime().halt(9);
                     default -> { }
                 }
-                back = Json.of("state", node.state(), "against", node.againstWork(), "problem", node.lastProblem, "run", node.run(), "own", node.own.on(), "working", (long) node.working(), "connected", runner.connected);
+                back = Json.of("state", node.state(), "against", node.againstWork(), "problem", node.lastProblem, "run", node.run(), "line", node.needsLine(), "own", node.own.on(), "working", (long) node.working(), "connected", runner.connected);
             } catch (Exception e) { back = Json.of("error", String.valueOf(e.getMessage())); }
             System.out.println(Json.text(back));
         }

@@ -9,15 +9,15 @@ import java.io.IOException;
  */
 public final class Own {
     private final Store store;
-    private volatile boolean halt;
+    private final Press halt = new Press();
     public Own(Store store) { this.store = store; }
 
-    public boolean on() { return !halt && !"off".equals(Json.str(store.read(), "own")); }
+    public boolean on() { return halt.what() == null && !"off".equals(Json.str(store.read(), "own")); }
     /** Whether an "off" is not on the disk yet. */
-    public boolean unsettled() { return halt; }
+    public boolean unsettled() { return halt.what() != null; }
     public void set(boolean on) throws IOException {
-        if (!on) halt = true;
-        synchronized (this) { if (on) { store.write(s -> s.put("own", "on")); halt = false; } else settle(); }
+        if (!on) halt.stop("off");
+        synchronized (this) { int n = halt.count(); if (on) { store.write(s -> s.put("own", "on")); halt.written(n); } else settle(); }
     }
-    public synchronized void settle() throws IOException { if (halt) { store.write(s -> s.put("own", "off")); halt = false; } }
+    public synchronized void settle() throws IOException { int n = halt.count(); if (halt.what() != null) { store.write(s -> s.put("own", "off")); halt.written(n); } }
 }

@@ -27,7 +27,7 @@ public final class CoreTest {
         signatures(v);
         hpke(m(v, "hpke"));
         door();
-        chat(); evm(); show();
+        chat(); evm(); show(); stops();
         System.out.println(ran + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -154,6 +154,25 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         Map<String, Object> q = Json.object("{\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"max_tokens\":9999,\"temperature\":0.5,\"id_slot\":3,\"lora\":[],\"cache_prompt\":true,\"grammar\":\"x\"}");
         is("only known fields reach the engine", "{\"cache_prompt\":false,\"max_tokens\":256,\"messages\":[{\"content\":\"x\",\"role\":\"user\"}],\"temperature\":0.5}", new String(Chat.request(q, 256, false), StandardCharsets.UTF_8));
         refuses("no messages", () -> Chat.request(Json.object("{}"), 256, false));
+    }
+
+    /** The disk is held up by another write while "on" waits for it and "off" is pressed after that. */
+    static void stops() throws Exception {
+        java.io.File f = java.io.File.createTempFile("hataraku", ".json");
+        Files.delete(f.toPath());
+        Store store = new Store(f);
+        Own own = new Own(store);
+        java.util.concurrent.CountDownLatch busy = new java.util.concurrent.CountDownLatch(1), free = new java.util.concurrent.CountDownLatch(1);
+        Thread disk = new Thread(() -> { try { store.write(s -> { busy.countDown(); try { free.await(); } catch (InterruptedException e) { throw new IllegalStateException(e); } }); } catch (java.io.IOException e) { throw new IllegalStateException(e); } });
+        disk.start(); busy.await();
+        Thread on = new Thread(() -> { try { own.set(true); } catch (java.io.IOException e) { throw new IllegalStateException(e); } }), off = new Thread(() -> { try { own.set(false); } catch (java.io.IOException e) { throw new IllegalStateException(e); } });
+        on.start(); while (on.getState() != Thread.State.BLOCKED) Thread.sleep(1);
+        off.start(); while (off.getState() != Thread.State.BLOCKED) Thread.sleep(1);
+        is("an off that is pressed while on is written counts at once", true, own.unsettled());
+        free.countDown(); disk.join(); on.join(); off.join();
+        is("and is the last word", List.of(false, false, "off"), List.of(own.on(), own.unsettled(), String.valueOf(store.read().get("own"))));
+        own.set(true); is("on again", true, own.on());
+        Files.delete(f.toPath());
     }
 
     // ---------------------------------------------------------------- what the screen says

@@ -85,6 +85,8 @@ public final class MainActivity extends Activity {
         main.setOrientation(LinearLayout.VERTICAL);
         main.setPadding(dp(wide() ? 32 : 16), dp(16), dp(wide() ? 32 : 16), dp(24));
         ScrollView scroll = new ScrollView(this);
+        // The arrow keys move it. Android would tint the whole page while they do.
+        scroll.setDefaultFocusHighlightEnabled(false);
         scroll.addView(main, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
         foot = wide() ? row(16) : column(8);
         foot.setGravity(Gravity.CENTER);
@@ -373,7 +375,10 @@ public final class MainActivity extends Activity {
         c.setPadding(dp(16), dp(16), dp(16), dp(16));
         c.setBackground(box(R.color.background, R.color.border, 12));
         c.addView(text(getString(name), 14, R.color.muted, false));
-        c.addView(text(value, 24, R.color.text, true));
+        TextView v = text(value, 24, R.color.text, true);
+        // The same line for digits and for Japanese, whose font is higher.
+        v.setFallbackLineSpacing(false); v.setLineHeight(dp(36));
+        c.addView(v);
         share(l, c, 1);
     }
     private LinearLayout card() { LinearLayout c = column(8); c.setPadding(dp(24), dp(24), dp(24), dp(24)); c.setBackground(box(R.color.surface, 0, 16)); return c; }
@@ -384,6 +389,8 @@ public final class MainActivity extends Activity {
         LinearLayout r = wide() ? row(16) : column(8);
         for (Button b : all) add(r, b, wide() ? 16 : 8);
         add(card, r, 12);
+        // A button without an edge stands with its text on the line of the other texts.
+        if (all[0].getId() == R.string.d_wallet_change) ((LinearLayout.LayoutParams) r.getLayoutParams()).setMarginStart(dp(-8));
     }
     private void banner(String tone, String title, String body, int action, Runnable press) {
         LinearLayout b = column(8);
@@ -408,7 +415,8 @@ public final class MainActivity extends Activity {
         int fill = kind.equals("primary") ? R.color.primary : kind.equals("tonal") ? R.color.background : 0;
         b.setId(name); b.setText(name); b.setAllCaps(false); b.setTextSize(16); b.setTypeface(BOLD); b.setStateListAnimator(null);
         b.setTextColor(getColor(kind.equals("primary") ? R.color.on_primary : R.color.primary));
-        b.setMinHeight(dp(48)); b.setMinimumHeight(dp(48)); b.setPadding(dp(24), 0, dp(24), 0);
+        b.setMinHeight(dp(48)); b.setMinimumHeight(dp(48)); int side = kind.equals("text") ? 8 : 24;
+        b.setMinWidth(dp(48)); b.setMinimumWidth(dp(48)); b.setPadding(dp(side), 0, dp(side), 0);
         StateListDrawable s = new StateListDrawable();
         s.addState(new int[] {android.R.attr.state_focused}, box(fill, R.color.text, 999, 3));
         s.addState(new int[] {}, box(fill, kind.equals("tonal") ? R.color.border : 0, 999));

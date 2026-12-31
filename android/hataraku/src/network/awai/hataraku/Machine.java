@@ -69,10 +69,11 @@ final class Machine {
     private volatile int copied = -1;
     private volatile String copyProblem;
     private volatile boolean checking;
-    /** When its own programs got the first answer after the system started by itself; -1 when it was started by hand. */
+    /** When its own programs got the first answer after the power came on; -1 when this program was not started by that. */
     private volatile long firstAnswer = -1;
     private int ownStarts;
-    private final boolean madeAtStart = android.os.SystemClock.elapsedRealtime() < 180_000;
+    /** Set by the receiver that hears the start of the system. */
+    volatile boolean powerOn;
 
     private Machine(Context c) throws IOException {
         credentialStorage = c;
@@ -150,7 +151,7 @@ final class Machine {
             Engine before = own;
             own = fit(before, forOwn && m.problem() == null, "own", OWN_CONTEXT, m);
             if (own != null && own != before) ownStarts++;
-            if (madeAtStart && ownStarts == 1 && firstAnswer < 0 && own != null) firstAnswer = own.readySince;
+            if (powerOn && ownStarts == 1 && firstAnswer < 0 && own != null) firstAnswer = own.readySince;
             // The owner's own engine comes up first; two at once would make both late.
             Engine o = own;
             Face f = face;

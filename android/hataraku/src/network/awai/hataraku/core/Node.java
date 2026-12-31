@@ -77,16 +77,16 @@ public final class Node {
     /** Of the lending. */
     public static String run(Map<String, Object> s) { String r = Json.str(s, "run"); return r == null ? "new" : r; }
     /** The stop the owner pressed, from the press on. It counts before the disk has it, and also while the disk does not take it. */
-    private volatile String halt;
+    private final Press halt = new Press();
     private final Object stopping = new Object();
     /** The same as `run` of the state, but a stop that is not on the disk yet counts. */
     public String run() { return withHalt(run(store.read())); }
-    private String withHalt(String run) { String h = halt; return h == null || !Set.of("on", "paused").contains(run) ? run : h.equals("withdraw") ? "stopped" : "paused"; }
+    private String withHalt(String run) { String h = halt.what(); return h == null || !Set.of("on", "paused").contains(run) ? run : h.equals("withdraw") ? "stopped" : "paused"; }
     /** Whether the mailbox must be read: jobs may come, or something that was said or done is not settled yet. */
     public boolean needsLine() {
         Map<String, Object> s = store.read();
         long now = ports.now();
-        if (run(s).equals("on") || !outbox(s).isEmpty()) return true;
+        if (halt.what() != null || run(s).equals("on") || !outbox(s).isEmpty()) return true;
         for (Object o : jobs(s).values()) { Map<String, Object> j = Json.map(o); if (Set.of("taken", "delivered").contains(Json.str(j, "status")) && !Set.of("settled", "refunded").contains(String.valueOf(j.get("ledger"))) && now < Json.num(j, "until", 0) + 3600) return true; }
         return false;
     }
@@ -107,14 +107,14 @@ public final class Node {
         if (Json.str(s0, "account") != null && !Json.str(s0, "account").equals(account)) throw new IllegalArgumentException("not-the-owner");
         List<String> no = Consent.against(d, account, ports.key().did(), Json.num(s0, "signedAt", -1), now, true);
         if (!no.isEmpty()) throw new IllegalArgumentException(no.get(0));
-        synchronized (stopping) { store.write(s -> {
+        synchronized (stopping) { int n = halt.count(); store.write(s -> {
             s.put("account", account); s.put("consent", d); s.put("run", "on"); s.put("signedAt", Consent.seconds(Json.str(d, "issuedAt")));
             s.put("wallet", Json.map(d.get("server")).get("wallet")); for (String k : List.of("refused", "signAgain", "walletNext", "resumedAt")) s.remove(k); s.put("offerUntil", 0L); s.put("lastSeen", now);
             // A stop that never left the machine is over with this signature. Said later, it would end the new agreement.
             outbox(s).removeIf(o -> Set.of("withdraw", "pause", "start-serving").contains(String.valueOf(Records.stepOf(Json.map(o)))));
             if (claim != null) put(s, claim);
             put(s, consent);
-        }); halt = null; }
+        }); halt.written(n); }
         serve();
     }
     /**
@@ -122,14 +122,15 @@ public final class Node {
      * work ends at once. Throws when the disk does not take the stop; it holds all the same, and {@link #tick} writes it later.
      */
     public void stop(String kind) throws IOException {
-        if (!"withdraw".equals(halt)) halt = kind;
+        halt.stop(kind);
         Chat.Line l = line;
         if (l != null) l.close();
         settle();
         flush();
     }
     private void settle() throws IOException { synchronized (stopping) {
-        String kind = halt;
+        int n = halt.count();
+        String kind = halt.what();
         if (kind == null) return;
         long now = ports.now();
         store.write(s -> {
@@ -143,13 +144,12 @@ public final class Node {
             if (kind.equals("pause")) put(s, say(Json.of("type", "pause", "unit", unit, "from", "owner")));
             else { s.put("signedAt", now); s.remove("consent"); put(s, say(Json.of("type", "withdraw", "unit", unit))); }
         });
-        // A second press may have asked for more in the meantime.
-        if (kind.equals(halt)) halt = null;
+        halt.written(n);
     } }
     /** @param order made with {@link Records#resume} */
     public void resume(Map<String, Object> order) throws IOException {
         Map<String, Object> o = Json.map(order.get("order"));
-        synchronized (stopping) { store.write(s -> { if (run(s).equals("paused")) { s.put("run", "on"); s.put("offerUntil", Consent.seconds(Json.str(o, "offerUntil"))); s.put("resumedAt", o.get("issuedAt")); s.remove("signAgain"); outbox(s).removeIf(x -> "pause".equals(Records.stepOf(Json.map(x)))); put(s, order); } }); halt = null; }
+        synchronized (stopping) { int n = halt.count(); store.write(s -> { if (run(s).equals("paused")) { s.put("run", "on"); s.put("offerUntil", Consent.seconds(Json.str(o, "offerUntil"))); s.put("resumedAt", o.get("issuedAt")); s.remove("signAgain"); outbox(s).removeIf(x -> "pause".equals(Records.stepOf(Json.map(x)))); put(s, order); } }); halt.written(n); }
         flush();
     }
     /** The old wallet stays until the ledger has taken the new one. @param record made with {@link Records#wallet} */
