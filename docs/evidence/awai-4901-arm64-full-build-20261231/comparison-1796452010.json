@@ -1,0 +1,2009 @@
+{
+ "schema": "awai.target-files-causes.v1",
+ "run": "compare-target-files.20261230232809, full record on gad: awai-4887-arm64/disk/vm/comparison-1796452010.json",
+ "recordSha256": "1765be90e86706902af9936a4a4dae48d0d7d91e0e3bf517b7c97aa8457d1985",
+ "reference": {
+  "file": "/home/gad/github/workspaces/claude/awai-4878-arm64/disk/final-1/upper/out_awai_release/target/product/Generic_arm64/obj/PACKAGING/target_files_intermediates/lineage_Generic_arm64_awai_ab-target_files.zip",
+  "sha256": "9e27da51aaf3a357a85b4d2f6724e48b6f879fe4452f124fabd86f184ea23fad"
+ },
+ "candidate": {
+  "file": "/home/gad/github/workspaces/claude/awai-4887-arm64/disk/final-1/upper/out_awai_release/target/product/Generic_arm64/obj/PACKAGING/target_files_intermediates/lineage_Generic_arm64_awai_ab-target_files.zip",
+  "sha256": "12a89737e531904ba3751464e2691b119b959a5c818d7ea78179f81433774c70"
+ },
+ "equal": 8098,
+ "onlyInReference": [
+  "SYSTEM/product/app/AwaiStandardNyuryoku/AwaiStandardNyuryoku.apk",
+  "SYSTEM/product/app/AwaiStandardTalkback/AwaiStandardTalkback.apk",
+  "SYSTEM/product/app/AwaiStandardYomiage/AwaiStandardYomiage.apk",
+  "VENDOR/bin/hw/android.hardware.bluetooth-service.default",
+  "VENDOR/etc/init/bluetooth-service-default.rc",
+  "VENDOR/etc/permissions/android.hardware.bluetooth.prebuilt.xml",
+  "VENDOR/etc/vintf/manifest/bluetooth-service-default.xml",
+  "VENDOR/lib64/android.hardware.bluetooth-V1-ndk.so"
+ ],
+ "onlyInCandidate": [
+  "SYSTEM/product/app/AwaiStandardDrive/AwaiStandardDrive.apk",
+  "SYSTEM/product/etc/permissions/awai-vm-arm64-features.xml"
+ ],
+ "causes": {
+  "kernel build path and date": 5148,
+  "not reproducible": 150,
+  "made from other files compared here": 92,
+  "source difference": 19,
+  "not classified": 16,
+  "list of files or projects": 3,
+  "build number or date": 2
+ },
+ "files": {
+  "list of files or projects": [
+   {
+    "path": "META/apkcerts.txt",
+    "shown": [
+     "4 apps in one list only"
+    ]
+   },
+   {
+    "path": "META/filesystem_config.txt",
+    "shown": [
+     "6 paths gone, 3 new, none with another owner or mode"
+    ]
+   },
+   {
+    "path": "META/vendor_filesystem_config.txt",
+    "shown": [
+     "5 paths gone, 0 new, none with another owner or mode"
+    ]
+   }
+  ],
+  "made from other files compared here": [
+   {
+    "path": "META/care_map.pb",
+    "shown": [
+     "block ranges of the partition images, fingerprints"
+    ]
+   },
+   {
+    "path": "META/vbmeta_digest.txt",
+    "shown": [
+     "a digest"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/boot-image.prof.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/security/fsverity/BuildManifest.apk",
+    "shown": [
+     "digests of the same files"
+    ]
+   },
+   {
+    "path": "SYSTEM/etc/security/fsverity/BuildManifest.apk.idsig",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-core-icu4j.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-core-libart.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-framework-adservices.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-framework-adservices.oat.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-framework-location.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-framework-location.oat.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-framework.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-framework.oat.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-ims-common.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-telephony-common.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-voip-common.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/boot-framework.vdex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/framework.jar.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/abx.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/am.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/android.hidl.base-V1.0-java.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/android.hidl.manager-V1.0-java.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/android.test.base.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/android.test.mock.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/android.test.runner.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.adservices@javalib@service-adservices.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.adservices@javalib@service-sdksandbox.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.appsearch@javalib@service-appsearch.jar@classes.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.appsearch@javalib@service-appsearch.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.art@javalib@service-art.jar@classes.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.art@javalib@service-art.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.bt@javalib@service-bluetooth.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.configinfrastructure@javalib@service-configinfrastructure.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.crashrecovery@javalib@service-crashrecovery.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.devicelock@javalib@service-devicelock.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.healthfitness@javalib@service-healthfitness.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.media@javalib@service-media-s.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.npumanager@javalib@service-npumanager.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.ondevicepersonalization@javalib@service-ondevicepersonalization.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.os.statsd@javalib@service-statsd.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.permission@javalib@service-permission.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.profiling@javalib@service-anomaly-detector.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.profiling@javalib@service-profiling.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.rkpd@javalib@service-rkp.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.scheduling@javalib@service-scheduling.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.telephonycore@javalib@service-telecom.jar@classes.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.telephonycore@javalib@service-telecom.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.tethering@javalib@service-connectivity.jar@classes.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.tethering@javalib@service-connectivity.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.uprobestats@javalib@service-uprobestats-bridge.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.uwb@javalib@service-ranging.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.uwb@javalib@service-uwb.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.virt@javalib@service-virtualization.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.wifi@javalib@service-wifi.jar@classes.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/appwidget.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/bmgr.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/bu.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/com.android.future.usb.accessory.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/com.android.location.provider.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/com.android.media.remotedisplay.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/com.android.mediadrm.signer.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/content.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/hid.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/incident-helper-cmd.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/javax.obex.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/monkey.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/org.apache.http.legacy.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/org.lineageos.platform.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/requestsync.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/services.art.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/services.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/services.vdex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/sm.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/svc.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/telecom.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/uiautomator.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/uinput.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/vr.odex.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/services.jar.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/services.jar.prof.fsv_meta",
+    "shown": [
+     "describes a file that differs"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/Settings/oat/arm64/Settings.odex",
+    "shown": [
+     "compiled from an app whose dex files differ"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/Settings/oat/arm64/Settings.vdex",
+    "shown": [
+     "compiled from an app whose dex files differ"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/SystemUI/oat/arm64/SystemUI.odex",
+    "shown": [
+     "compiled from an app whose dex files differ"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/SystemUI/oat/arm64/SystemUI.vdex",
+    "shown": [
+     "compiled from an app whose dex files differ"
+    ]
+   },
+   {
+    "path": "IMAGES/boot.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/system.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/system_dlkm.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/vbmeta.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/vendor.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/vendor_boot.img",
+    "shown": [
+     "partition image"
+    ]
+   },
+   {
+    "path": "IMAGES/vendor_dlkm.img",
+    "shown": [
+     "partition image"
+    ]
+   }
+  ],
+  "build number or date": [
+   {
+    "path": "META/misc_info.txt",
+    "shown": [
+     "equal without build number, date and output directory"
+    ]
+   },
+   {
+    "path": "SYSTEM/product/media/bootanimation.zip",
+    "shown": [
+     "part0/000.png: PNG: only the dates differ",
+     "part0/001.png: PNG: only the dates differ",
+     "part0/002.png: PNG: only the dates differ",
+     "part0/003.png: PNG: only the dates differ"
+    ]
+   }
+  ],
+  "source difference": [
+   {
+    "path": "SYSTEM/apex/com.android.virt.apex",
+    "shown": [
+     "etc/fs/microdroid.img: system/bin/init: symbols: b'_GLOBAL__sub_I_libinit_set_properties.cpp', b'_Z17set_ro_build_propRKNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocato, b'_Z18set_prop_from_fileRKNSt3__112basic_stringIcNS_11char_trai",
+     "etc/fs/microdroid.img: system/build.prop: - ro.product.system.manufacturer=Generic; - ro.product.system.model=Generic arm64; + ro.product.system.manufacturer=Awai; + ro.product.system.model=Awai OS VM",
+     "etc/microdroid_initrd_debuggable.img: names the digest of a vbmeta image",
+     "etc/microdroid_initrd_normal.img: names the digest of a vbmeta image",
+     "etc/fs/microdroid_kernel: equal without AVB footer",
+     "etc/fs/microdroid_vbmeta.img: AVB metadata: same properties without key, digests and build number"
+    ],
+    "also": [
+     "made from other files compared here",
+     "signing key"
+    ]
+   },
+   {
+    "path": "SYSTEM/bin/init",
+    "shown": [
+     "symbols: b'_GLOBAL__sub_I_libinit_set_properties.cpp', b'_Z17set_ro_build_propRKNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocato, b'_Z18set_prop_from_fileRKNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocat, b'_Z26set_properties_"
+    ]
+   },
+   {
+    "path": "SYSTEM/build.prop",
+    "shown": [
+     "- ro.product.system.manufacturer=Generic",
+     "- ro.product.system.model=Generic arm64",
+     "+ ro.product.system.manufacturer=Awai",
+     "+ ro.product.system.model=Awai OS VM",
+     "ro.build.date",
+     "ro.build.date.utc",
+     "ro.build.description",
+     "ro.build.fingerprint"
+    ],
+    "also": [
+     "build number or date"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-framework-adservices.oat",
+    "shown": [
+     ".rodata: 22 characters; .data.img.rel.ro: 16 of 170 values"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-framework-location.oat",
+    "shown": [
+     ".rodata: 12 characters; .text: 3 instructions"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-framework.oat",
+    "shown": [
+     "symbols: b'android.app.ApplicationPackageManager.hasSystemFeature', b'com.android.internal.pm.RoSystemFeatures.maybeHasFeature'"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/framework.jar",
+    "shown": [
+     "classes5.dex: binary, 9829084 and 9829348 bytes"
+    ]
+   },
+   {
+    "path": "SYSTEM/framework/services.jar",
+    "shown": [
+     "classes.dex: binary, 10420788 and 10418436 bytes",
+     "classes2.dex: binary, 9516228 and 9516220 bytes",
+     "classes3.dex: binary, 5083260 and 5083260 bytes"
+    ]
+   },
+   {
+    "path": "SYSTEM/product/app/AwaiStandardDougaka/AwaiStandardDougaka.apk",
+    "shown": [
+     "lib/arm64-v8a/libdougaka_app_lib.so: symbols: b'$d', b'$x', b'131iydacb5lgb6ivlgcla6jxv', b'GCC_except_table0', b'GCC_except_table1', b'GCC_except_table10'"
+    ]
+   },
+   {
+    "path": "SYSTEM/product/etc/build.prop",
+    "shown": [
+     "- ro.product.product.manufacturer=Generic",
+     "- ro.product.product.model=Generic arm64",
+     "+ ro.product.product.manufacturer=Awai",
+     "+ ro.product.product.model=Awai OS VM",
+     "ro.build.date",
+     "ro.build.date.utc",
+     "ro.build.description",
+     "ro.build.fingerprint"
+    ],
+    "also": [
+     "build number or date"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/etc/build.prop",
+    "shown": [
+     "- ro.product.system_ext.manufacturer=Generic",
+     "- ro.product.system_ext.model=Generic arm64",
+     "+ ro.product.system_ext.manufacturer=Awai",
+     "+ ro.product.system_ext.model=Awai OS VM",
+     "ro.system_ext.build.date",
+     "ro.system_ext.build.date.utc",
+     "ro.system_ext.build.fingerprint",
+     "ro.system_ext.build.uuid"
+    ],
+    "also": [
+     "build number or date"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/Settings/Settings.apk",
+    "shown": [
+     "classes.dex: binary, 8903568 and 8903568 bytes",
+     "classes2.dex: binary, 7273892 and 7273964 bytes",
+     "classes3.dex: binary, 8212208 and 8212228 bytes"
+    ]
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/SystemUI/SystemUI.apk",
+    "shown": [
+     "classes.dex: binary, 11776288 and 11776304 bytes",
+     "classes2.dex: binary, 9949112 and 9949112 bytes",
+     "classes3.dex: binary, 3462856 and 3462856 bytes"
+    ]
+   },
+   {
+    "path": "SYSTEM_DLKM/etc/build.prop",
+    "shown": [
+     "- ro.product.system_dlkm.manufacturer=Generic",
+     "- ro.product.system_dlkm.model=Generic arm64",
+     "+ ro.product.system_dlkm.manufacturer=Awai",
+     "+ ro.product.system_dlkm.model=Awai OS VM",
+     "ro.system_dlkm.build.date",
+     "ro.system_dlkm.build.date.utc",
+     "ro.system_dlkm.build.fingerprint",
+     "ro.system_dlkm.build.uuid"
+    ],
+    "also": [
+     "build number or date"
+    ]
+   },
+   {
+    "path": "VENDOR/build.prop",
+    "shown": [
+     "- ro.product.vendor.manufacturer=Generic",
+     "- ro.product.vendor.model=Generic arm64",
+     "+ ro.product.vendor.manufacturer=Awai",
+     "+ ro.product.vendor.model=Awai OS VM",
+     "ro.vendor.build.date",
+     "ro.vendor.build.date.utc",
+     "ro.vendor.build.fingerprint",
+     "ro.vendor.build.uuid"
+    ],
+    "also": [
+     "build number or date"
+    ]
+   },
+   {
+    "path": "VENDOR/etc/NOTICE.xml.gz",
+    "shown": [
+     "- <file-name contentId=\"3b83ef96387f14655fc854ddc3c6bd57\" lib=\"Android\">/vendor/bin/hw/android.hardware.bluetooth-service.default</file-name>",
+     "- <file-name contentId=\"3b83ef96387f14655fc854ddc3c6bd57\" lib=\"Android\">/vendor/bin/hw/android.hardware.bluetooth-service.default</file-name>",
+     "- <file-name contentId=\"3b83ef96387f14655fc854ddc3c6bd57\" lib=\"Android\">/vendor/bin/hw/android.hardware.bluetooth-service.default</file-name>",
+     "- <file-name contentId=\"3b83ef96387f14655fc854ddc3c6bd57\" lib=\"Android\">/vendor/bin/hw/android.hardware.bluetooth-service.default</file-name>"
+    ]
+   },
+   {
+    "path": "VENDOR/odm/etc/build.prop",
+    "shown": [
+     "- ro.product.odm.manufacturer=Generic",
+     "- ro.product.odm.model=Generic arm64",
+     "+ ro.product.odm.manufacturer=Awai",
+     "+ ro.product.odm.model=Awai OS VM",
+     "ro.odm.build.date",
+     "ro.odm.build.date.utc",
+     "ro.odm.build.fingerprint",
+     "ro.odm.build.uuid"
+    ],
+    "also": [
+     "build number or date"
+    ]
+   },
+   {
+    "path": "VENDOR/odm_dlkm/etc/build.prop",
+    "shown": [
+     "- ro.product.odm_dlkm.manufacturer=Generic",
+     "- ro.product.odm_dlkm.model=Generic arm64",
+     "+ ro.product.odm_dlkm.manufacturer=Awai",
+     "+ ro.product.odm_dlkm.model=Awai OS VM",
+     "ro.odm_dlkm.build.date",
+     "ro.odm_dlkm.build.date.utc",
+     "ro.odm_dlkm.build.fingerprint",
+     "ro.odm_dlkm.build.uuid"
+    ],
+    "also": [
+     "build number or date"
+    ]
+   },
+   {
+    "path": "VENDOR_DLKM/etc/build.prop",
+    "shown": [
+     "- ro.product.vendor_dlkm.manufacturer=Generic",
+     "- ro.product.vendor_dlkm.model=Generic arm64",
+     "+ ro.product.vendor_dlkm.manufacturer=Awai",
+     "+ ro.product.vendor_dlkm.model=Awai OS VM",
+     "ro.vendor_dlkm.build.date",
+     "ro.vendor_dlkm.build.date.utc",
+     "ro.vendor_dlkm.build.fingerprint",
+     "ro.vendor_dlkm.build.uuid"
+    ],
+    "also": [
+     "build number or date"
+    ]
+   }
+  ],
+  "not reproducible": [
+   {
+    "path": "SYSTEM/app/BasicDreams/oat/arm64/BasicDreams.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/app/BluetoothMidiService/oat/arm64/BluetoothMidiService.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/app/BookmarkProvider/oat/arm64/BookmarkProvider.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/app/CameraExtensionsProxy/oat/arm64/CameraExtensionsProxy.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/app/CaptivePortalLogin/oat/arm64/CaptivePortalLogin.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/app/CertInstaller/oat/arm64/CertInstaller.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/app/CompanionDeviceManager/oat/arm64/CompanionDeviceManager.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/app/EasterEgg/oat/arm64/EasterEgg.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/app/ExtShared/oat/arm64/ExtShared.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/app/HTMLViewer/oat/arm64/HTMLViewer.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/app/KeyChain/oat/arm64/KeyChain.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/app/PacProcessor/oat/arm64/PacProcessor.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/app/PrintRecommendationService/oat/arm64/PrintRecommendationService.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/app/PrintSpooler/oat/arm64/PrintSpooler.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/app/SecureElement/oat/arm64/SecureElement.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/app/SimAppDialog/oat/arm64/SimAppDialog.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/app/WallpaperBackup/oat/arm64/WallpaperBackup.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/abx.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/am.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/android.hidl.base-V1.0-java.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/android.hidl.manager-V1.0-java.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/android.test.base.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/android.test.mock.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/android.test.runner.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.adservices@javalib@service-adservices.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.adservices@javalib@service-sdksandbox.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.appsearch@javalib@service-appsearch.jar@classes.art",
+    "shown": [
+     "dex2oat: heap image of the same dex files"
+    ],
+    "followsFrom": "the boot image: heap image of the same dex files, made for the boot image of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.appsearch@javalib@service-appsearch.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.art@javalib@service-art.jar@classes.art",
+    "shown": [
+     "dex2oat: heap image of the same dex files"
+    ],
+    "followsFrom": "the boot image: heap image of the same dex files, made for the boot image of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.art@javalib@service-art.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.bt@javalib@service-bluetooth.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.configinfrastructure@javalib@service-configinfrastructure.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.crashrecovery@javalib@service-crashrecovery.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.devicelock@javalib@service-devicelock.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.healthfitness@javalib@service-healthfitness.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.media@javalib@service-media-s.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.npumanager@javalib@service-npumanager.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.ondevicepersonalization@javalib@service-ondevicepersonalization.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.os.statsd@javalib@service-statsd.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.permission@javalib@service-permission.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.profiling@javalib@service-anomaly-detector.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.profiling@javalib@service-profiling.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.rkpd@javalib@service-rkp.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.scheduling@javalib@service-scheduling.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.telephonycore@javalib@service-telecom.jar@classes.art",
+    "shown": [
+     "dex2oat: heap image of the same dex files"
+    ],
+    "followsFrom": "the boot image: heap image of the same dex files, made for the boot image of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.telephonycore@javalib@service-telecom.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.tethering@javalib@service-connectivity.jar@classes.art",
+    "shown": [
+     "dex2oat: heap image of the same dex files"
+    ],
+    "followsFrom": "the boot image: heap image of the same dex files, made for the boot image of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.tethering@javalib@service-connectivity.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.uprobestats@javalib@service-uprobestats-bridge.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.uwb@javalib@service-ranging.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.uwb@javalib@service-uwb.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.virt@javalib@service-virtualization.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/apex@com.android.wifi@javalib@service-wifi.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/appwidget.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/bmgr.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/bu.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/com.android.future.usb.accessory.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/com.android.location.provider.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/com.android.media.remotedisplay.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/com.android.mediadrm.signer.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/content.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/hid.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/incident-helper-cmd.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/javax.obex.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/monkey.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/org.apache.http.legacy.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/org.lineageos.platform.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/requestsync.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/sm.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/svc.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/telecom.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/uiautomator.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/uinput.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/vr.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/BackupRestoreConfirmation/oat/arm64/BackupRestoreConfirmation.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/BlockedNumberProvider/oat/arm64/BlockedNumberProvider.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/BuiltInPrintService/oat/arm64/BuiltInPrintService.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/CalendarProvider/oat/arm64/CalendarProvider.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/ContactsPicker/oat/arm64/ContactsPicker.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/ContactsProvider/oat/arm64/ContactsProvider.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/CredentialManager/oat/arm64/CredentialManager.art",
+    "shown": [
+     "dex2oat: heap image of the same dex files"
+    ],
+    "followsFrom": "the boot image: heap image of the same dex files, made for the boot image of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/CredentialManager/oat/arm64/CredentialManager.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/DeviceAsWebcam/oat/arm64/DeviceAsWebcam.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/DocumentsUI/oat/arm64/DocumentsUI.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/DownloadProvider/oat/arm64/DownloadProvider.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/DownloadProviderUi/oat/arm64/DownloadProviderUi.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/DynamicSystemInstallationService/oat/arm64/DynamicSystemInstallationService.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/E2eeContactKeysProvider/oat/arm64/E2eeContactKeysProvider.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/ExternalStorageProvider/oat/arm64/ExternalStorageProvider.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/EyeDropper/oat/arm64/EyeDropper.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/FusedLocation/oat/arm64/FusedLocation.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/InputDevices/oat/arm64/InputDevices.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/IntentResolver/oat/arm64/IntentResolver.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/LiveWallpapersPicker/oat/arm64/LiveWallpapersPicker.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/LocalTransport/oat/arm64/LocalTransport.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/ManagedProvisioning/oat/arm64/ManagedProvisioning.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/MmsService/oat/arm64/MmsService.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/MtpService/oat/arm64/MtpService.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/NetworkStack/oat/arm64/NetworkStack.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/PackageInstaller/oat/arm64/PackageInstaller.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/PrivateSpace/oat/arm64/PrivateSpace.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/ProxyHandler/oat/arm64/ProxyHandler.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/SettingsProvider/oat/arm64/SettingsProvider.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/SharedStorageBackup/oat/arm64/SharedStorageBackup.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/Shell/oat/arm64/Shell.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/SoundPicker/oat/arm64/SoundPicker.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/TeleService/oat/arm64/TeleService.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/TelecomShim/oat/arm64/TelecomShim.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/TelephonyProvider/oat/arm64/TelephonyProvider.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/UserDictionaryProvider/oat/arm64/UserDictionaryProvider.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/priv-app/VpnDialogs/oat/arm64/VpnDialogs.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/product/app/Aperture/oat/arm64/Aperture.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/product/app/ApertureLensLauncher/oat/arm64/ApertureLensLauncher.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/product/app/Camelot/oat/arm64/Camelot.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/product/app/Canvas/oat/arm64/Canvas.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/product/app/DeskClock/oat/arm64/DeskClock.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/product/app/Etar/oat/arm64/Etar.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/product/app/ExactCalculator/oat/arm64/ExactCalculator.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/product/app/Glimpse/oat/arm64/Glimpse.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/product/app/Jelly/oat/arm64/Jelly.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/product/app/LatinIME/oat/arm64/LatinIME.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/product/app/PhotoTable/oat/arm64/PhotoTable.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/product/app/Recorder/oat/arm64/Recorder.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/product/app/Twelve/oat/arm64/Twelve.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/product/app/webview/oat/arm64/webview.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/product/priv-app/SettingsIntelligence/oat/arm64/SettingsIntelligence.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/app/AccessibilityMenu/oat/arm64/AccessibilityMenu.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/app/LocalContactsBackup/oat/arm64/LocalContactsBackup.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/app/Profiles/oat/arm64/Profiles.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/app/SimpleSettingsConfig/oat/arm64/SimpleSettingsConfig.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/app/WAPPushManager/oat/arm64/WAPPushManager.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/framework/oat/arm64/SatelliteClient.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/framework/oat/arm64/androidx.window.extensions.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/framework/oat/arm64/androidx.window.sidecar.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/framework/oat/arm64/apex@com.android.compos@javalib@service-compos.jar@classes.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/AvatarPicker/oat/arm64/AvatarPicker.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/AwaiAgentAccess/oat/arm64/AwaiAgentAccess.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/EmergencyInfo/oat/arm64/EmergencyInfo.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/Launcher3QuickStep/oat/arm64/Launcher3QuickStep.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/LineageParts/oat/arm64/LineageParts.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/LineageSettingsProvider/oat/arm64/LineageSettingsProvider.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/LineageSetupWizard/oat/arm64/LineageSetupWizard.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/QuickAccessWallet/oat/arm64/QuickAccessWallet.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/Seedvault/oat/arm64/Seedvault.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/SimpleDeviceConfig/oat/arm64/SimpleDeviceConfig.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/StatementService/oat/arm64/StatementService.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/StorageManager/oat/arm64/StorageManager.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/ThemePicker/oat/arm64/ThemePicker.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "SYSTEM/system_ext/priv-app/Updater/oat/arm64/Updater.odex",
+    "shown": [
+     "dex2oat: same dex files and same code"
+    ],
+    "followsFrom": "the boot image: same dex files and same code, but the checksums of the boot image it names are those of this build"
+   },
+   {
+    "path": "VENDOR/lib64/libgallium_dri.so",
+    "shown": [
+     "only the build ID differs"
+    ]
+   }
+  ],
+  "not classified": [
+   {
+    "path": "SYSTEM/etc/boot-image.bprof",
+    "shown": [
+     "binary, 8285 and 8285 bytes"
+    ],
+    "followsFrom": "framework.jar: the same classes; numbers of types and methods in classes5.dex moved up by 2, for the 2 new methods"
+   },
+   {
+    "path": "SYSTEM/etc/boot-image.prof",
+    "shown": [
+     "binary, 50092 and 50070 bytes"
+    ],
+    "followsFrom": "framework.jar: in its list of dex files only the checksum of classes5.dex changed; both are those of the jar"
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-core-icu4j.art",
+    "shown": [
+     "binary, 520112 and 520112 bytes"
+    ],
+    "followsFrom": "the boot image. dex2oat makes it as one image from all boot jars, and framework.jar changed"
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-core-libart.art",
+    "shown": [
+     "binary, 100288 and 100288 bytes"
+    ],
+    "followsFrom": "the boot image. dex2oat makes it as one image from all boot jars, and framework.jar changed"
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-framework-adservices.art",
+    "shown": [
+     "binary, 537824 and 537824 bytes"
+    ],
+    "followsFrom": "the boot image. dex2oat makes it as one image from all boot jars, and framework.jar changed"
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-framework-location.art",
+    "shown": [
+     "binary, 16496 and 16496 bytes"
+    ],
+    "followsFrom": "the boot image. dex2oat makes it as one image from all boot jars, and framework.jar changed"
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-framework.art",
+    "shown": [
+     "binary, 4408832 and 4408832 bytes"
+    ],
+    "followsFrom": "the boot image. dex2oat makes it as one image from all boot jars, and framework.jar changed"
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-ims-common.art",
+    "shown": [
+     "binary, 83504 and 83504 bytes"
+    ],
+    "followsFrom": "the boot image. dex2oat makes it as one image from all boot jars, and framework.jar changed"
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-telephony-common.art",
+    "shown": [
+     "binary, 401456 and 401456 bytes"
+    ],
+    "followsFrom": "the boot image. dex2oat makes it as one image from all boot jars, and framework.jar changed"
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot-voip-common.art",
+    "shown": [
+     "binary, 168128 and 168128 bytes"
+    ],
+    "followsFrom": "the boot image. dex2oat makes it as one image from all boot jars, and framework.jar changed"
+   },
+   {
+    "path": "SYSTEM/framework/arm64/boot.art",
+    "shown": [
+     "binary, 971728 and 971728 bytes"
+    ],
+    "followsFrom": "the boot image. dex2oat makes it as one image from all boot jars, and framework.jar changed"
+   },
+   {
+    "path": "SYSTEM/framework/boot-framework.vdex",
+    "shown": [
+     "binary, 719204 and 719204 bytes"
+    ],
+    "followsFrom": "framework.jar: of its 5 stored dex checksums only that of classes5.dex changed, and all are those of the jar in the same image"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/services.art",
+    "shown": [
+     "the dex files are not shown to be equal"
+    ],
+    "followsFrom": "services.jar, and the boot image. dex2oat makes it as one image from all boot jars, and framework.jar changed"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/services.odex",
+    "shown": [
+     "the dex files are not shown to be equal"
+    ],
+    "followsFrom": "services.jar, and the boot image. dex2oat makes it as one image from all boot jars, and framework.jar changed"
+   },
+   {
+    "path": "SYSTEM/framework/oat/arm64/services.vdex",
+    "shown": [
+     "the dex files are not shown to be equal"
+    ],
+    "followsFrom": "services.jar: its 3 stored dex checksums are those of the jar in the same image"
+   },
+   {
+    "path": "SYSTEM/framework/services.jar.prof",
+    "shown": [
+     "binary, 47330 and 47336 bytes"
+    ],
+    "followsFrom": "services.jar: the dex checksums in it are those of the jar in the same image"
+   }
+  ]
+ }
+}

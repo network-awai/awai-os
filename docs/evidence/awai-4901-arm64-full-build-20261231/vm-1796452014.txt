@@ -1,0 +1,270 @@
+First start of 1796452014 (disk 5ce55ac8…59231). Columns: picture, seconds after the start of QEMU, SHA-256, bytes. The welcome screen is 26323260.
+ 9:57  up 1 day, 11 hrs, 1 user, load averages: 6.94 5.58 5.43
+0 1.9 d6ca2c19 14969
+1 2.8 64eaa3ed 15055
+2 3.8 e43c6c6b 15059
+3 4.8 6c430749 15063
+4 5.8 908eed20 15068
+5 6.8 62653d9e 30391
+6 7.8 e2674c7f 67530
+7 8.8 46c7f7a6 84541
+8 9.9 46c7f7a6 84541
+9 10.9 46c7f7a6 84541
+10 12.0 58320f73 83359
+11 13.1 6184ef09 72725
+12 14.3 ac1b85bd 34394
+13 15.4 838cdf42 34388
+14 16.5 5c3f7993 34381
+15 17.5 838cdf42 34388
+16 18.6 987566cd 34393
+17 19.7 b238e8b6 34373
+18 20.8 9d99d383 34370
+19 21.8 ee0e15d1 34384
+20 22.9 5d01b700 6577
+21 23.9 5d01b700 6577
+22 24.9 c1161e09 6121
+23 26.0 c1161e09 6121
+24 27.1 26323260 80696
+25 28.2 26323260 80696
+26 29.1 26323260 80696
+27 29.7 - 0
+28 30.7 26323260 80696
+29 31.7 26323260 80696
+30 32.7 26323260 80696
+31 33.7 26323260 80696
+32 34.6 26323260 80696
+33 35.6 26323260 80696
+34 36.6 26323260 80696
+35 37.6 26323260 80696
+36 38.6 26323260 80696
+37 39.6 26323260 80696
+38 40.6 26323260 80696
+39 41.6 26323260 80696
+40 42.6 26323260 80696
+
+Ten minutes on the welcome screen. Columns: picture, seconds, SHA-256, load and free space of the Mac.
+setupw01 1 26323260eb69 load 8.95 free 59.9 GB battery 90%
+setupw02 31 26323260eb69 load 12.60 free 59.8 GB battery 90%
+setupw03 61 83ea608e6999 load 9.63 free 59.7 GB battery 90%
+setupw04 91 83ea608e6999 load 9.15 free 59.7 GB battery 91%
+setupw05 121 83ea608e6999 load 8.43 free 59.6 GB battery 91%
+setupw06 151 83ea608e6999 load 7.26 free 59.6 GB battery 91%
+setupw07 181 83ea608e6999 load 5.69 free 59.6 GB battery 91%
+setupw08 211 83ea608e6999 load 5.76 free 59.5 GB battery 92%
+setupw09 241 83ea608e6999 load 7.29 free 59.4 GB battery 92%
+setupw10 272 83ea608e6999 load 10.85 free 59.3 GB battery 92%
+setupw11 301 83ea608e6999 load 10.96 free 59.3 GB battery 92%
+setupw12 331 83ea608e6999 load 12.67 free 59.1 GB battery 92%
+setupw13 361 83ea608e6999 load 11.11 free 59.1 GB battery 93%
+setupw14 391 83ea608e6999 load 10.98 free 59.1 GB battery 93%
+setupw15 421 83ea608e6999 load 9.69 free 59.0 GB battery 93%
+setupw16 451 83ea608e6999 load 13.69 free 58.9 GB battery 93%
+setupw17 481 83ea608e6999 load 11.69 free 58.8 GB battery 93%
+setupw18 511 83ea608e6999 load 9.17 free 58.8 GB battery 94%
+setupw19 541 83ea608e6999 load 7.28 free 58.7 GB battery 94%
+setupw20 571 83ea608e6999 load 8.50 free 58.6 GB battery 94%
+setupw21 601 83ea608e6999 load 8.65 free 58.6 GB battery 94%
+
+Then, in the VM:
+716.32 2780.17
+[deaths]
+12-30 18:59:57.823   622   678 I am_proc_died: [0,1123,WebViewLoader-arm64-v8a,-700,0]
+12-30 23:57:36.508   622   718 I am_proc_died: [0,1459,com.android.inputmethod.latin,0,7]
+[blue]
+Thu Dec 31 00:09:17 GMT 2026
+[init]
+[dialog]
+  mCurrentFocus=Window{1b0b2fc u0 network.awai.agentaccess/network.awai.agentaccess.AgentAccessActivity}
+1
+green
+locked
+1796452014
+_a
+/dev/block/dm-8  50G  46M   47G   1% /storage/emulated/0/Android/obb
+encrypted
+
+Every app with a launcher icon:
+205
+com.android.calculator2 Status: ok TotalTime: 592
+com.android.deskclock Status: ok TotalTime: 489
+com.android.documentsui Status: ok TotalTime: 688
+com.android.settings Status: ok TotalTime: 740
+network.awai.burauza Status: ok TotalTime: 126
+network.awai.drive Status: ok TotalTime: 97
+network.awai.gaka Status: ok TotalTime: 175
+network.awai.home Status: ok TotalTime: 60
+network.awai.kagitaba Status: ok TotalTime: 166
+network.awai.murakumo.net Status: ok TotalTime: 119
+network.awai.murakumo Status: ok TotalTime: 200
+network.awai.store Status: ok TotalTime: 421
+network.itonami.app Status: ok TotalTime: 175
+network.itonami.dougaka Status: ok TotalTime: 833
+org.lineageos.aperture Status: ok TotalTime: 899
+org.lineageos.etar Status: ok TotalTime: 714
+org.lineageos.glimpse Status: ok TotalTime: 543
+org.lineageos.jelly Status: ok TotalTime: 684
+org.lineageos.recorder Status: ok TotalTime: 478
+org.lineageos.twelve Status: ok TotalTime: 413
+end
+
+Restart. The lock screen is the first picture above 400,000 bytes.
+10:11  up 1 day, 11:14, 1 user, load averages: 7.22 8.02 7.43
+start 00:11:07Z ": "vm-arm64-run.20261231001107",
+0 1.4 d6ca2c19 14969
+1 2.4 64eaa3ed 15055
+2 3.3 e43c6c6b 15059
+3 4.3 6c430749 15063
+4 5.3 908eed20 15068
+5 6.3 552de442 36303
+6 7.3 e5dfd5ca 81445
+7 8.3 7a654639 77575
+8 9.3 c1af990b 34392
+9 10.3 e6c23ff8 34399
+10 11.3 e471308a 34390
+11 12.3 f78294c1 34391
+12 13.3 0f5c866d 34394
+13 14.3 3f63531d 34389
+14 15.5 34edf6df 490977
+15 16.6 5f902b46 455986
+16 17.8 b0d84eb7 471309
+17 19.0 e58168b1 470327
+18 20.1 e58168b1 470327
+19 21.2 e58168b1 470327
+20 22.5 e58168b1 470327
+21 23.7 e58168b1 470327
+22 24.8 e58168b1 470327
+23 26.0 e58168b1 470327
+24 27.1 e58168b1 470327
+25 28.3 e58168b1 470327
+26 29.3 845c17e2 14452
+27 30.3 21250697 14160
+
+Ten minutes with Home open:
+homew01 1 21250697c5cf load 8.80 free 58.2 GB battery 95%
+homew02 31 68644c4c9d10 load 9.28 free 58.2 GB battery 95%
+homew03 61 68644c4c9d10 load 28.96 free 58.1 GB battery 95%
+homew04 91 f2bf3ad5a421 load 19.16 free 58.1 GB battery 96%
+homew05 121 f2bf3ad5a421 load 21.89 free 58.1 GB battery 96%
+homew06 151 a84b6d4caa54 load 15.33 free 58.0 GB battery 96%
+homew07 181 a84b6d4caa54 load 10.38 free 58.0 GB battery 96%
+homew08 211 4a63fbf79ad7 load 9.37 free 57.7 GB battery 96%
+homew09 241 4a63fbf79ad7 load 8.52 free 57.7 GB battery 96%
+homew10 271 452fc0771b88 load 7.54 free 57.6 GB battery 96%
+homew11 301 452fc0771b88 load 6.62 free 57.6 GB battery 96%
+homew12 331 f85769abc198 load 6.46 free 57.5 GB battery 96%
+homew13 361 f85769abc198 load 6.62 free 57.5 GB battery 97%
+homew14 391 53e90120cb63 load 7.13 free 57.5 GB battery 97%
+homew15 421 53e90120cb63 load 6.18 free 56.2 GB battery 97%
+homew16 451 9639928b07c2 load 5.96 free 56.0 GB battery 97%
+homew17 481 9639928b07c2 load 5.57 free 56.0 GB battery 97%
+homew18 511 4e14b8a020c3 load 5.05 free 57.4 GB battery 97%
+homew19 541 4e14b8a020c3 load 5.21 free 57.4 GB battery 97%
+homew20 571 39c67a1973b9 load 5.21 free 57.4 GB battery 97%
+homew21 601 39c67a1973b9 load 6.40 free 57.4 GB battery 97%
+
+Then, in the VM:
+705.71 2719.06
+[deaths]
+12-30 18:59:54.670   601   872 I am_proc_died: [0,863,WebViewLoader-arm64-v8a,-700,0]
+[blue]
+[dialog]
+  mCurrentFocus=Window{19d703e u0 network.awai.agentaccess/network.awai.agentaccess.AgentAccessActivity}
+green
+1796452014
+
+Memory and names with Home open:
+== Mac 2026-12-31T00:23:20Z
+10:23  up 1 day, 11:26, 1 user, load averages: 12.30 10.17 9.10
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=24838243)	98%; charging; 0:27 remaining present: true
+MacBookPro18,4
+Apple M1 Max
+10
+34359738368
+System-wide memory free percentage: 69%
+QEMU processes (pid, start, cpu, resident KiB):
+50579 Thu Dec 31 10:11:08 2026      12.6 1802464 qemu-system-aarch64
+== VM
+$ shell date -u +%s.%N; cat /proc/uptime; uptime
+1798676601.593879677
+727.55 2800.22
+ 00:23:21 up 12 min,  0 users,  load average: 0.99, 0.46, 0.19
+$ shell logcat -b events -d | grep -E 'boot_progress|sf_stop_bootanim|wm_boot_animation_done' ; getprop | grep -E 'boottime.(bootanim|zygote|init\]|init.first)|bootanim.exit|boot_completed'
+01-01 00:00:01.968   447   447 I boot_progress_start: 1968
+01-01 00:00:02.201   447   447 I boot_progress_preload_start: 2201
+01-01 00:00:02.597   447   447 I boot_progress_preload_end: 2597
+01-01 00:00:02.760   601   601 I boot_progress_system_run: 2760
+01-01 00:00:02.917   601   601 I boot_progress_pms_start: 2917
+01-01 00:00:03.021   601   601 I boot_progress_pms_system_scan_start: 3021
+01-01 00:00:03.316   601   601 I boot_progress_pms_data_scan_start: 3316
+01-01 00:00:03.319   601   601 I boot_progress_pms_scan_end: 3319
+01-01 00:00:03.404   601   601 I boot_progress_pms_ready: 3404
+12-30 18:59:54.472   601   601 I boot_progress_ams_ready: 4035
+12-30 18:59:54.841   601   624 I boot_progress_enable_screen: 4404
+12-31 00:11:22.525   487   501 I sf_stop_bootanim: 8478
+12-31 00:11:22.525   601   624 I wm_boot_animation_done: 8478
+[sys.boot_completed]: [1]
+[sys.bootstat.first_boot_completed]: [1]
+$ shell head -12 /proc/meminfo; nproc
+MemTotal:        3974568 kB
+MemFree:         1176196 kB
+MemAvailable:    2392976 kB
+Buffers:           18320 kB
+Cached:          1494916 kB
+SwapCached:            0 kB
+Active:           830172 kB
+Inactive:        1440076 kB
+Active(anon):     823480 kB
+Inactive(anon):    64036 kB
+Active(file):       6692 kB
+Inactive(file):  1376040 kB
+4
+$ shell dumpsys meminfo | sed -n '/Total PSS by process/,/^$/p' | head -16; dumpsys meminfo | grep -E 'Total RAM|Free RAM|Used RAM|Lost RAM|ZRAM'
+Total PSS by process:
+    203,543K: system (pid 601)
+    198,867K: com.android.systemui (pid 837)
+    168,798K: network.awai.home (pid 1441 / activities)
+    113,405K: com.android.launcher3 (pid 1134)
+    112,331K: com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 (pid 1612)
+     65,251K: com.android.settings (pid 921 / activities)
+     59,031K: surfaceflinger (pid 487)
+     49,348K: network.awai.agentaccess (pid 1237 / activities)
+     37,758K: zygote64 (pid 447)
+     35,749K: org.lineageos.lineageparts (pid 1456 / activities)
+     31,254K: com.android.providers.media.module (pid 1384)
+     27,385K: com.android.permissioncontroller (pid 1006)
+     19,394K: com.android.inputmethod.latin (pid 1672)
+     18,551K: media.swcodec (pid 531)
+     15,092K: com.android.phone (pid 897)
+Total RAM: 3,974,568K (status moderate)
+ Free RAM: 2,368,643K (  331,179K cached pss +   864,496K cached kernel + 1,172,968K free)
+ Used RAM: 1,698,462K (1,272,006K used pss +   426,456K kernel)
+ Lost RAM:    10,619K
+$ shell for p in ro.build.version.incremental ro.product.model ro.product.manufacturer ro.product.brand ro.product.device ro.product.name ro.product.vendor.model ro.build.fingerprint ro.serialno ro.bootloader net.hostname persist.sys.usb.config; do echo $p=$(getprop $p); done; for k in device_name wifi_p2p_device_name bluetooth_name; do echo $k=$(settings get global $k); done; settings get secure bluetooth_name
+ro.build.version.incremental=1796452014
+ro.product.model=Awai OS VM
+ro.product.manufacturer=Awai
+ro.product.brand=Generic
+ro.product.device=Generic_arm64
+ro.product.name=lineage_Generic_arm64_awai_ab
+ro.product.vendor.model=Awai OS VM
+ro.build.fingerprint=Generic/lineage_Generic_arm64_awai_ab/Generic_arm64:17/CP2A.260605.016/1796452014:user/test-keys
+ro.serialno=
+ro.bootloader=unknown
+net.hostname=
+persist.sys.usb.config=none
+device_name=Awai OS VM
+wifi_p2p_device_name=null
+bluetooth_name=null
+null
+$ shell pm list features | grep -i bluetooth; echo features done; ps -A | grep -i bluetooth; echo processes done; service list | grep -i bluetooth; echo services done; dumpsys activity exit-info com.android.bluetooth | head -20; dumpsys dropbox | grep -iE 'crash|anr|wtf|tombstone' | tail -20
+features done
+processes done
+21	android.hardware.audio.core.IModule/bluetooth: []
+25	android.hardware.bluetooth.audio.IBluetoothAudioProviderFactory/default: []
+services done
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 1970-01-01 00:00:00.000
+Low priority tags: {data_app_wtf, keymaster, system_server_wtf, system_app_strictmode, system_app_wtf, system_server_strictmode, data_app_strictmode, netstats}
+$ shell logcat -d -b crash | tail -30
+
