@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hataraku: the agent API of this machine, and paid jobs once the owner has agreed (AWAI-4961). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="network.awai.hataraku" android:versionCode="1" android:versionName="0.1.0">
+    <uses-sdk android:minSdkVersion="35" android:targetSdkVersion="37" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17: programs of the same computer reach a door on 127.0.0.1 only when both sides ask for this. -->
+    <uses-permission android:name="android.permission.USE_LOOPBACK_INTERFACE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Everything it needs lies in device-protected storage, so it answers before anybody has opened the screen lock. -->
+    <application android:label="@string/app_name" android:icon="@drawable/icon" android:allowBackup="false" android:directBootAware="true"
+        android:extractNativeLibs="true" android:networkSecurityConfig="@xml/network">
+        <service android:name=".ServerService" android:exported="false" android:directBootAware="true" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Answers the programs of this computer with a local language model, and does the jobs its owner agreed to, for as long as the computer is on." />
+        </service>
+        <receiver android:name=".BootReceiver" android:exported="false" android:directBootAware="true">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

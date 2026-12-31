@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hataraku</string>
+    <string name="note_title">Hataraku is running</string>
+    <string name="note_channel">Running</string>
+    <string name="note_stop">Stop everything</string>
+</resources>

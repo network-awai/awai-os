@@ -25,6 +25,8 @@ public final class Face implements AutoCloseable {
         Model.Found model();
         /** The owner's own engine, or null while it is not ready. */
         Chat.Engine engine();
+        /** The first question of this machine began, or the last one ended. */
+        default void busy(boolean yes) {}
     }
     private final Inside inside;
     private final ServerSocket door;
@@ -51,6 +53,7 @@ public final class Face implements AutoCloseable {
     public boolean inUse() { return asking() || System.nanoTime() / 1_000_000 - askedAt < QUIET_MS; }
     @Override public void close() { try { door.close(); } catch (IOException e) { /* closed is closed */ } callers.shutdownNow(); }
 
+    private synchronized void count(int by) { int n = asking.addAndGet(by); if (by > 0 ? n == 1 : n == 0) inside.busy(n > 0); }
     private void open() {
         while (!door.isClosed()) {
             Socket s = null;
@@ -85,8 +88,8 @@ public final class Face implements AutoCloseable {
                     byte[] q;
                     try { q = Chat.request(Json.object(new String(Http.body(in, h, Chat.MAX_BODY), StandardCharsets.UTF_8)), MAX_TOKENS, true); }
                     catch (IllegalArgumentException e) { Http.answer(out, 400, error("request-not-valid")); return; }
-                    asking.incrementAndGet();
-                    try { Chat.relay(inside.engine(), q, out); } finally { askedAt = System.nanoTime() / 1_000_000; asking.decrementAndGet(); }
+                    count(1);
+                    try { Chat.relay(inside.engine(), q, out); } finally { askedAt = System.nanoTime() / 1_000_000; count(-1); }
                 }
                 default -> Http.answer(out, List.of("/health", "/v1/models", "/v1/chat/completions", "/.well-known/agent-card.json").contains(path) ? 405 : 404, error("not-here"));
             }
