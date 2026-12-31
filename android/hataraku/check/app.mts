@@ -75,6 +75,9 @@ const lan = async (): Promise<string> => /inet ((?:10|172|192)\.[\d.]+)\//.exec(
 const keyOnScreen = (): Promise<string> => until("the key on the screen", async () => (await look()).map((n) => n.text).find((t) => /^(?:[0-9a-z]{4}-){7}[0-9a-z]{4}$/.test(t)), 20);
 const agreeOnScreen = async (): Promise<void> => { await press(JA.ask_yes!); await pin(); await until("the agreement", async () => (await report()).lending.run === "on", 20); if ((await look()).every((n) => n.text !== JA.s_lend)) { await sh("input keyevent KEYCODE_BACK"); await wait(800); } };
 
+/** The check of the model page moves the model to Download. A run that was cut off there leaves it there. */
+const modelBack = (): Promise<string> => sh(`f=Qwen3-0.6B-Q8_0.gguf; from=/data/media/0/Download/$f; to=${DATA}/models/$f; [ -f $to ] || { cp $from $to && chown $(stat -c %u:%g ${DATA}) $to && restorecon $to; }; [ -f $to ] && rm -f $from`);
+
 const tests: Record<string, () => Promise<void>> = {
   "after the power comes on, its own programs are answered without a press and before the lock is opened": async () => {
     await cut();
@@ -186,7 +189,7 @@ const tests: Record<string, () => Promise<void>> = {
       await show(); await shows(JA.p_no_model!, 60); await picture("08-no-model-ja"); await press(JA.p_model_pick!); await wait(3000); await picture("09-choose");
       if (!(await look()).some((n) => n.text === f)) { await sh(`am force-stop com.android.documentsui`); throw new Error("the file is not offered"); }
       await press(f); await until("the model in place", async () => { const x = await report(); return x.model.problem === null && x.own.engine?.ready; }, 120); await shows(JA.b_own!);
-    } finally { await sh(`[ -f ${DATA}/models/${f} ] || { cp /data/media/0/Download/${f} ${DATA}/models/${f}; chown $(stat -c %u:%g ${DATA}) ${DATA}/models/${f}; restorecon ${DATA}/models/${f}; }; rm -f /data/media/0/Download/${f}`); }
+    } finally { await modelBack(); }
   },
   "screen: stop everything, and own use again": async () => {
     await show(); if ((await look()).some((n) => n.text === JA.ask_no)) { await press(JA.ask_no!); await wait(1500); } await press(JA.a_all!); await until("everything to stop", async () => { const r = await report(); return !r || !r.own.on && r.lending.run !== "on"; }, 20); await shows(JA.a_own_start!); await picture("10-all-stopped-ja"); assert.match(await ask(), / 000$/);
@@ -221,6 +224,7 @@ const tests: Record<string, () => Promise<void>> = {
 let failed = 0; const results: { test: string; ok: boolean; seconds: number }[] = [];
 try {
   desk.start(stop.signal); adb("root"); line(true); await sh(`logcat -c; locksettings verify --old ${PIN} || locksettings set-pin ${PIN}; sync; am force-stop ${APP}; rm -f ${DATA}/state.json; am start-foreground-service -n ${APP}/.ServerService`); await until("the app", async () => (await report())?.own, 30);
+  await booted(); await unlock(); await modelBack(); await until("its model in place", async () => (await report()).model.problem === null, 60);
   for (const [name, f] of Object.entries(tests)) {
     if (a.only && !name.includes(a.only)) continue;
     const from = Date.now(); let ok = true; line(true);
