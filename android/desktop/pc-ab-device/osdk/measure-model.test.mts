@@ -9,7 +9,7 @@ import { basename, join } from "node:path";
 import { after, test } from "node:test";
 import { cli, realPort } from "./device-procedures.mts";
 import { Journal, osdkMirror } from "./fleet-ops.mts";
-import { FOLDER, installedAs, measure, median, notThisMachine, NotTakenAway, othersOf, planOf, PROGRAM, stateOf, stopFor, thisRun, withWatts, wrongWith, type How, type Machine, type Phase, type Plan, type Program, type Run, type Table } from "./measure-model.mts";
+import { Ended, FOLDER, installedAs, measure, median, notThisMachine, NotTakenAway, othersOf, planOf, PROGRAM, stateOf, stopFor, thisRun, withWatts, wrongWith, type How, type Machine, type Phase, type Plan, type Program, type Run, type Table } from "./measure-model.mts";
 
 const here = mkdtempSync(join(tmpdir(), "measure-model-")), MODEL = "a model"; after(() => rmSync(here, { recursive: true }));
 writeFileSync(join(here, "model.gguf"), MODEL);
@@ -101,13 +101,13 @@ test("several programs in one visit: the model goes there once, and each program
 
 test("a trial that does not run leaves the numbers of the others", async () => {
   const programs = (await planOf({ ...PLAN, model: PLAN.model.file, programs: [IMAGE, GPU] })).programs, m = pretend({ dies: [1] }), t = await m.run({ programs });
-  assert.ok(t.programs[0].tokensPerSec > 0); assert.match(t.programs[1].failed, /does not start/); assert.equal(t.programs[1].tokensPerSec, undefined); assert.equal(t.ended, null); m.clean();
+  assert.ok(t.programs[0].tokensPerSec > 0); assert.match(t.programs[1].failed, /does not start/); assert.equal(t.programs[1].tokensPerSec, "unmeasured"); assert.equal(t.programs[1].cut, "load"); assert.equal(t.programs[1].jobsPerHour, "unmeasured"); assert.equal(t.ended, null); m.clean();
 });
 
 test("a machine that gets hot in the second program keeps the numbers of the first", async () => {
   const programs = (await planOf({ ...PLAN, model: PLAN.model.file, programs: [IMAGE, FAST] })).programs; let m: ReturnType<typeof pretend>;
   m = pretend({ state: () => (m.words.filter((c) => c.startsWith("hold")).length > 1 ? COOL.replace("Status: 0", "Status: 4") : COOL) }); const t = await m.run({ programs });
-  assert.match(t.ended, /too hot/); assert.deepEqual(t.programs.map((p: { name: string }) => p.name), ["image"]); m.clean();
+  assert.match(t.ended, /too hot/); assert.deepEqual(t.programs.map((p: { name: string; cut?: string }) => [p.name, p.cut]), [["image", undefined], ["fast", "load"]]); assert.ok(t.programs[0].tokensPerSec > 0); m.clean();
 });
 
 test("a plan names every file, and another file is not measured", async () => {
@@ -265,11 +265,26 @@ test("every way that was opened to the machine is closed, also when a program fa
   const m = pretend({ dies: [0] }), t = await m.run({ programs: (await planOf({ ...PLAN, model: join(here, "model.gguf"), programs: [IMAGE, FAST] })).programs }); assert.match(t.programs[0].failed, /does not start|has ended/); assert.equal(m.words.filter((c) => c.startsWith("forward tcp:0")).length, 2); assert.equal(m.words.filter((c) => c.startsWith("forward --remove")).length, 2); m.clean();
 });
 
-test("95 degrees in three looks in a row end the visit, one hot moment does not, and from 90 on the seconds are counted", async () => {
-  const at = (c: number): string => COOL.replace("61.5", String(c)); let n = 0;
-  const hot = pretend({ state: () => (++n > 2 ? at(95) : COOL) }); await assert.rejects(hot.run({ idleMinutes: 5 }, { lookMs: 10 }), /a sensor said 95 degrees or more in 3 looks in a row, now 95/); assert.ok(hot.words.filter((c) => c.includes("dumpsys")).length >= 6, "two cool looks, three hot ones, and the one after it"); hot.clean();
-  let k = 0; const moment = pretend({ state: () => (++k % 3 ? at(97) : at(94.9)) }), t = await moment.run({ idleMinutes: 0.005 }, { lookMs: 20 }); assert.equal(t.ended, null); assert.equal(t.programs[0].hottestC, 97); assert.ok(t.phases[0].secondsFrom90 >= 0.3, String(t.phases[0].secondsFrom90)); assert.ok(t.programs[0].secondsFrom90 > 0);
+const at = (c: number): string => COOL.replace("61.5", String(c));
+test("98 degrees in three looks in a row end the visit, and one hot moment does not", async () => {
+  let n = 0; const hot = pretend({ state: () => (++n > 2 ? at(98) : COOL) }); await assert.rejects(hot.run({ idleMinutes: 5 }, { lookMs: 10 }), (e) => { assert.ok(e instanceof Ended); assert.match(e.message, /a sensor said 98 degrees or more in 3 looks in a row, now 98/); assert.equal(e.table.cut, "idle", "the table is there although no program ran"); return true; }); assert.ok(hot.words.filter((c) => c.includes("dumpsys")).length >= 6, "two cool looks, three hot ones, and the one after it"); hot.clean();
+  let k = 0; const moment = pretend({ state: () => (++k % 3 ? at(99) : at(97.9)) }), t = await moment.run({ idleMinutes: 0.005 }, { lookMs: 20 }); assert.equal(t.ended, null); assert.equal(t.programs[0].hottestC, 99);
   // All looks are hot here, and all lie within less than the time of one regular look.
-  const between = await pretend({ state: () => at(96) }).run(); assert.equal(between.ended, null); assert.equal(between.programs[0].hottestC, 96);
-  const cool = await pretend().run(); assert.equal(cool.phases[0].secondsFrom90, 0); assert.equal(cool.programs[0].secondsFrom90, 0); assert.equal((await pretend({ state: () => NO_SENSOR }).run()).phases[0].secondsFrom90, "unmeasured");
+  assert.equal((await pretend({ state: () => at(99) }).run()).ended, null);
+});
+
+test("a processor that stays at 95 degrees gives its numbers, with a note", async () => {
+  const own = `app network.awai.hataraku\n${createHash("sha256").update("engine image").digest("hex")}  lib/x86_64/${PROGRAM}\n`, t = await pretend({ hardware: "hawk", installed: own, state: () => at(95) }).run({ idleMinutes: 0.005 }, { run: REAL, lookMs: 20 }), p = t.programs[0];
+  assert.equal(t.ended, null); assert.ok(p.tokensPerSec > 0); assert.ok(p.secondsFrom95 > 0 && p.secondsFrom95 <= p.secondsFrom90); assert.deepEqual(p.slowedDownByHeat, ["load", "one at a time", "2 at once", "4 at once"]); assert.ok([...t.phases, ...p.phases].every((x: Phase) => x.note === "slowed down by heat"));
+  assert.match(p.forSales, /^only with its settings beside it .*slowed down by heat: load, one at a time/);
+  const warm = await pretend({ state: () => at(92) }).run({ idleMinutes: 0.005 }, { lookMs: 20 }); assert.ok(warm.phases[0].secondsFrom90 >= 0.2, String(warm.phases[0].secondsFrom90)); assert.equal(warm.phases[0].secondsFrom95, 0); assert.equal(warm.phases[0].note, undefined); assert.deepEqual(warm.programs[0].slowedDownByHeat, []);
+  const cool = await pretend().run(); assert.equal(cool.phases[0].secondsFrom90, 0); assert.equal(cool.programs[0].secondsFrom90, 0); assert.equal((await pretend({ state: () => NO_SENSOR }).run()).phases[0].secondsFrom95, "unmeasured");
+});
+
+test("a visit that ends early keeps the finished phases, and names the one that was cut", async () => {
+  // Android says "too hot" in the long phase.
+  let hot = false; const own = `app network.awai.hataraku\n${createHash("sha256").update("engine image").digest("hex")}  lib/x86_64/${PROGRAM}\n`, m = pretend({ hardware: "hawk", installed: own, state: () => (hot ? COOL.replace("Status: 0", "Status: 3") : COOL) }), t = await m.run({ longMinutes: 1 }, { run: REAL, lookMs: 20, log: (l) => { if (l.includes("without a pause")) setTimeout(() => { hot = true; }, 50); } }), [p] = t.programs;
+  assert.match(t.ended, /too hot/); assert.equal(p.cut, "1 minutes without a pause"); assert.match(p.failed, /too hot/); assert.deepEqual(p.phases.map((x: Phase) => x.name), ["load", "one at a time", "2 at once", "4 at once"]); assert.ok(p.tokensPerSec > 0 && p.loadMs >= 0 && p.atOnce["4 at once"] > 0); assert.equal(p.jobsPerHour, "unmeasured"); assert.match(p.forSales, /Cut, without a number: 1 minutes without a pause$/); m.clean();
+  // The person stops it in the middle of a phase.
+  const by = new AbortController(), s = pretend(), u = await s.run({ longMinutes: 1 }, { signal: by.signal, log: (l) => { if (l.includes("2 at once")) by.abort(new Error("SIGINT")); } }); assert.match(u.ended, /SIGINT/); assert.equal(u.programs[0].cut, "2 at once"); assert.ok(u.programs[0].tokensPerSec > 0); s.clean();
 });
