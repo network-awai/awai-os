@@ -1,11 +1,13 @@
-# The owner's sitting: keys and signatures for the PC and for arm64
+# The owner's sitting: signatures for the PC and for arm64
 
 What the owner approves, in which order, and what to do when a step fails. How the tools work is in the [README](README.md); the tasks are
 [AWAI-4885](https://linear.app/kotobalabs/issue/AWAI-4885) (arm64) and [AWAI-4953](https://linear.app/kotobalabs/issue/AWAI-4953) (the PC, and both in one sitting).
 All steps were rehearsed for both products on 2026-12-31 with throw-away keys and a program in place of `op`
-([results](../../../docs/evidence/awai-4953-one-sitting-20261231/README.md)). Not rehearsed, because it needs 1Password: the prompts themselves, how fast `op`
-answers, and whether the 97 OS items and the publisher items, whose titles no record names, have the expected form.
-A folder on the owner's Mac from the creation of the OS keys, `~/.awai-signing` (28 November), may name them. It counts as a secret path, so no agent opened it.
+([results](../../../docs/evidence/awai-4953-one-sitting-20261231/README.md)).
+
+**The keys exist.** The eight new ones were made on 31 December 2026, 13:20 to 13:24 UTC, and are pinned in `roles.json`. The same tab found an item for every role of both products.
+So the sitting that is left finds the titles again (step 1) and loads the keys (step 3). It makes no key.
+Not tried yet: loading the real keys, and how long `op` takes for all of them.
 
 ## What the owner does
 
@@ -25,6 +27,7 @@ Decided by the owner on 31 December 2026:
 
 - **OTA and AVB of arm64 get a copy in the delegated vault** (Orca item 1731, event e32597), as on the PC. PK, KEK and db are never copied. Step 2 runs with `--delegated-copy`.
 - **Nyuryoku, Yomiage and TalkBack get publisher keys and go into both products** (item 1737, event e32605; [AWAI-168](https://linear.app/kotobalabs/issue/AWAI-168)).
+- **The Store is signed in the sitting**, with its own publisher key, for `network.awai.store` only. Home, Kagitaba and Burauza have their signatures already, from delegated keys.
 
 **Still to be said by the owner:** yes to signing the PC image in this sitting. The driver loads the PC's keys only with a reference to it (`--pc-approval`).
 
@@ -60,8 +63,9 @@ Step 5 takes a list, `apps-real.json`, and not fixed names. An app stands in it 
 
 - `id` is the one of `android/desktop/products.json`. One file for both products has to hold `arm64-v8a` and `x86_64`.
 - Without `signed`, the session signs the file. It has to be unsigned, or carry the public AOSP test key and no other signature.
-- `signed: true` is for an app whose key is not in this sitting (Home, Store, Kagitaba and Burauza). It arrives signed, and is only checked against `roles.json`.
-- In this sitting at least: Itonami, Nyuryoku, Yomiage and TalkBack for both, Dougaka and Drive for arm64. The PC has its signed Dougaka and Drive already.
+- `signed: true` is for an app whose key is not in this sitting (Home, Kagitaba and Burauza). It arrives signed, and is only checked against `roles.json`.
+- In this sitting the session signs these for both products: Itonami, Store, Murakumo, Murakumo Net, Drive, Dougaka, Nyuryoku, Yomiage and TalkBack. Gaka keeps the signed file it has.
+- **Itonami is filled in last**: version, SHA-256 and commit come with the "start".
 
 **An app that is not there yet** can have a placeholder in the base image ([what it is](../../desktop/mainline-standard-apps/README.md#placeholder)). It can never be shipped: signing refuses an
 archive that holds it.
@@ -94,7 +98,7 @@ sitting. No service is stopped.
 - On the Mac: one terminal tab is open for the sitting; the power adapter is connected and the battery has at least 30%; 1Password is unlocked and its lock time is longer than the
   first part; `osslsigncode` is installed; `ssh gad` works without a prompt.
 - The firmware variables tool (`pip install --target` of `virt-firmware`) and an empty `AAVMF_VARS.fd` for step 12.
-- `android/release-signing/product/public/` exists and is empty, and `product-signing.tests` passes on the commit that is used.
+- `product-signing.tests` passes on the commit that is used, and that commit is pushed.
 
 ## The steps
 
@@ -111,12 +115,12 @@ run out in between. Steps 4 to 12 are a second program, which fills in every pat
 
 | # | Step | `--spec` and arguments | 1Password |
 | --- | --- | --- | --- |
-| 1 | Find the PC's items | `product-signing.titles -- --target 7735hs`; a Function: `sign-publish.mts function script`, in one step. `uefi-db` under `missing` stops nothing: the PC's loader does not change | **the prompt**; reads titles |
-| 2 | Create the five keys of arm64 | `product-signing.create-target-keys -- --target vm-arm64 --out android/release-signing/product/public --delegated-copy` | writes 5 items and 2 copies, reads each back |
-| 2b | Create the keys of the three apps | `product-signing.create-publisher-keys -- --apps nyuryoku,yomiage,talkback --out android/release-signing/product/public` | writes 3 items, reads each back |
-| 3 | Load the keys | `product-signing.serve -- --target T --scopes … --session NAME-DATE --log FILE.jsonl --minutes 180 --limit N`, three times: `apps` first, then `pc` and `arm64` side by side | reads 210 keys |
+| 1 | Find the PC's items again | `product-signing.titles -- --target 7735hs`; a Function: `sign-publish.mts function script`, in one step. `uefi-db` under `missing` stops nothing: the PC's loader does not change | **the prompt**; reads titles |
+| 2 | *Done on 31 December.* Create the five keys of arm64 | `product-signing.create-target-keys -- --target vm-arm64 --out android/release-signing/product/public --delegated-copy` | writes 5 items and 2 copies, reads each back |
+| 2b | *Done on 31 December.* Create the keys of the three apps | `product-signing.create-publisher-keys -- --apps nyuryoku,yomiage,talkback --out android/release-signing/product/public` | writes 3 items, reads each back |
+| 3 | Load the keys | `product-signing.serve -- --target T --scopes … --session NAME-DATE --log FILE.jsonl --minutes 180 --limit N`, three times: `apps` first, then `pc` and `arm64` side by side | reads 211 keys: 6, 102 and 103 |
 | | *The owner can leave when the tab says `KEYS LOADED`.* | | |
-| 4 | Commit the public files | After the tests of `release-signing/product`, `vm-arm64` and `mainline-standard-apps`: `roles.json`, `public/`, and `vm-arm64-avb-v1.avbpubkey` as `mainline-generic/efi/release-avb-key-vm-arm64.avbpubkey`; push the branch | – |
+| 4 | *Done on 31 December.* Commit the public files | After the tests of `release-signing/product`, `vm-arm64` and `mainline-standard-apps`: `roles.json`, `public/`, and `vm-arm64-avb-v1.avbpubkey` as `mainline-generic/efi/release-avb-key-vm-arm64.avbpubkey`; push the branch | – |
 | 5 | Sign and check the apps | `product-signing.apk -- --session apps-DATE APKSIGNER IN.apk SHA SIGNED.apk` for each app of the list; **then `product-signing.stop` for `apps-DATE`**; `build-ops app-layer` for each product. The new version, SHA-256 and signer of each go into `lock-T.json`, and the SHA-256 of the files that `app-layer` names into `source-record-T.json`; committed and pushed | – |
 
 From here on the two products do not wait for each other, except that only one image is built at a time: the PC's first, then the two of arm64.
@@ -136,7 +140,7 @@ Step 1 lists `missing`. If it names another item than `uefi-db`, the item has a 
 `otherSigningTitles` into `roles.json` and repeat step 1. No key is read until every role has an item, and a wrong title
 cannot do harm: the session refuses a key that does not belong to the pinned public key.
 
-The loader (step 9) needs the pushed commit of step 4, the short builds the one of step 5.
+A step whose keys exist is skipped by itself. The loader (step 9) and the short builds need the pushed commit of step 5.
 
 ### The checks after signing
 
@@ -153,6 +157,7 @@ The loader (step 9) needs the pushed commit of step 4, the short builds the one 
 - **Dougaka works with Murakumo.** Murakumo answers only callers with its own signer, so on arm64 this could not be seen before. Start Dougaka, ask for something that needs Murakumo,
   and see in Murakumo that the caller is admitted and no `SecurityException` in the log.
 - The update from the older image, with user data kept.
+- **The signed Store shows Yotei, and an update from Store 20 keeps its data.** Its automatic updates are off in a test installation, so this could not be tried before.
 
 ### The older image
 
@@ -192,11 +197,11 @@ a new disk.
 
 ## Duration
 
-From the rehearsal of 31 December, in which both products ran side by side on a busy gad. With `op` not measured: the 210 reads are counted with the 1.26 s of December.
+From the rehearsal of 31 December, in which both products ran side by side on a busy gad. Finding the titles took 17.5 s with the real 1Password, the prompt included. Loading is counted with the 1.26 s for each read of December.
 
 | Part | Minutes | Until, after the start |
 | --- | ---: | ---: |
-| **The owner**: the approval, eight new keys, loading three sessions | 6 to 10 | 10 |
+| **The owner**: the approval, the titles, loading three sessions | 3 to 6 | 10 |
 | Public files, tests, push | 1 | |
 | Signing the apps, closing their session, layers, push | 4 to 6 | 17 |
 | PC: the build | 6 to 11 | 28 |
@@ -219,6 +224,7 @@ What is finished stays valid. The rest needs a second sitting with one prompt an
 | Step 2 says a title or a public key exists | A key of that name was made before. Do not make another: find out who made it, and use it if its certificate is known. |
 | Step 2 or 2b stops after some keys | It names what is stored. A key it did not store is gone, and nobody has used it. OTA or AVB missing: run step 2 again with `--only ota` or `--only avb`. For step 2b, run it again with the apps that are missing. If OTA or AVB is stored in `Private` and only its copy is missing, its public part is not recorded and nobody has used it: the owner archives the item, then `--only ota` or `--only avb` with `--delegated-copy`. The Secure Boot keys are one set: if one is missing, the owner archives the ones that are stored and `--only uefi --version v2` makes three new ones. |
 | "does not read back as it was stored" | Do not use that item. The owner archives it; then as above with the next version. |
+| `apps` does not load | Nothing else is loaded, and no image is built with older apps instead. The tab names the role and what its item holds. The approval of the tab lasts: correct the cause and run the same command with `--from serve`, with `--attachment NAME` when the item has its key under another file name. In the rehearsal the second try took 13 s. If it fails again, stop and tell the owner. |
 | One of the three sessions does not start | The tab names it and says `THE REST IS LOADED`. The others work. Ask the owner to stay, and start that one again with `--from serve --only NAME`, within 10 minutes. |
 | Step 3 refuses a key ("does not match its pinned public key") | The item holds another key than the image of the PC used. Stop. This is a finding, not something to work around. |
 | The connection to gad breaks | Wait. The session connects again and the waiting requests go on. |
@@ -241,56 +247,11 @@ made so far are in the log; an output that is not finished does not exist. Nothi
 
 ## Afterwards: what is recorded, and where
 
-The fingerprints come from the output of step 2 and from `roles.json`; replace each `<…>`. Merge these only then.
+The public side of the keys is recorded: in `roles.json`, in [`AGENTS.md`](../../../AGENTS.md) under "Keys of the arm64 VM product", and in the shipment ontology
+(`network-awai/app-itonami-yataverse`, `examples/android-os/signing-custody.mts`).
 
-**awai-os `AGENTS.md`**, section "Keys of the arm64 VM product", after the table:
+After the sitting, Linear [AWAI-4885](https://linear.app/kotobalabs/issue/AWAI-4885) and [AWAI-4953](https://linear.app/kotobalabs/issue/AWAI-4953) get the SHA-256 of the signed archives, the loader and the update
+packages, and the number of signatures from the session logs.
 
-```markdown
-Created on <DATE> with the owner's approval (`orca:item:1731#e32597`), in one sitting. OTA and AVB have a copy in the delegated vault; PK, KEK and db do not.
-
-| Key | Public fingerprint (SHA-256) |
-| --- | --- |
-| OTA v1, certificate | `<ota certificate>` |
-| AVB v1, key in the AVB format | `<avb key>` |
-| Secure Boot PK v1, certificate | `<PK certificate>` |
-| Secure Boot KEK v1, certificate | `<KEK certificate>` |
-| Secure Boot db v1, certificate | `<db certificate>` |
-```
-
-In the table of "7735HS standard APK publisher signing":
-
-```markdown
-| `network.awai.nyuryoku` | `Awai Android Publisher — network.awai.nyuryoku` |
-| `network.awai.yomiage` | `Awai Android Publisher — network.awai.yomiage` |
-| `com.android.talkback` | `Awai Android Publisher — com.android.talkback` |
-```
-
-**Shipment ontology**, `network-awai/app-itonami-yataverse`, `examples/android-os/signing-custody.mts`, `signingKeys`; `ota` and `avb` have
-the delegated copy, as the PC's do:
-
-```ts
-  { keyId: 'vm-arm64-ota-v1', label: 'OTA の署名鍵（arm64 の VM）', storeId: 'op-delegated-vault', algorithm: 'rsa-4096',
-    approval: 'delegated', status: 'active', publicFingerprint: 'x509-sha256:<ota certificate>', issuedOn: '<DATE>', tracker: 'AWAI-4885', note: '' },
-  { keyId: 'vm-arm64-avb-v1', label: 'AVB の署名鍵（arm64 の VM）', storeId: 'op-delegated-vault', algorithm: 'rsa-4096',
-    approval: 'delegated', status: 'active', publicFingerprint: 'avb-sha256:<avb key>', issuedOn: '<DATE>', tracker: 'AWAI-4885', note: '' },
-  { keyId: 'vm-arm64-uefi-pk-v1', label: 'UEFI Secure Boot の PK（arm64 の VM）', storeId: 'op-owner-vault', algorithm: 'rsa-2048',
-    approval: 'owner-each-time', status: 'active', publicFingerprint: 'x509-sha256:<PK certificate>', issuedOn: '<DATE>', tracker: 'AWAI-4885', note: '' },
-  { keyId: 'vm-arm64-uefi-kek-v1', label: 'UEFI Secure Boot の KEK（arm64 の VM）', storeId: 'op-owner-vault', algorithm: 'rsa-2048',
-    approval: 'owner-each-time', status: 'active', publicFingerprint: 'x509-sha256:<KEK certificate>', issuedOn: '<DATE>', tracker: 'AWAI-4885', note: '' },
-  { keyId: 'vm-arm64-uefi-db-v1', label: 'UEFI Secure Boot の db（arm64 の VM）', storeId: 'op-owner-vault', algorithm: 'rsa-2048',
-    approval: 'owner-each-time', status: 'active', publicFingerprint: 'x509-sha256:<db certificate>', issuedOn: '<DATE>', tracker: 'AWAI-4885', note: '' },
-```
-
-**KeyCustody**, `com-junkawasaki/west-manifest`, `docs/process-cycle/ontology/owner-gates-policy.mts`: `REGISTERED_RELEASE_KEYS` accepts keys in
-`macos-keychain` and `secure-enclave` of the Mac only, so these five cannot be entered as they are, and neither are the PC's
-keys. A release of arm64 under rule 17 will therefore be refused with "store is not a host keystore". Accepting
-1Password there changes a policy and is the owner's decision. If it is made, the entries are:
-
-```ts
-  "awai-vm-arm64-ota-v1": { host: "21mbp", store: "<store name of that decision>", publicKeySha256: "<ota certificate>", schemes: ["rsa-pkcs1v15-sha256"], registeredAt: "<DATE-TIME>" },
-  "awai-vm-arm64-avb-v1": { host: "21mbp", store: "<store name of that decision>", publicKeySha256: "<avb key>", schemes: ["rsa-pkcs1v15-sha256"], registeredAt: "<DATE-TIME>" },
-  "awai-vm-arm64-uefi-db-v1": { host: "21mbp", store: "<store name of that decision>", publicKeySha256: "<db certificate>", schemes: ["rsa-pkcs1v15-sha256"], registeredAt: "<DATE-TIME>" },
-```
-
-**Linear AWAI-4885**: the same table, the SHA-256 of the signed archive, loader and update package, and the number of signatures
-from the session log.
+**KeyCustody** (`com-junkawasaki/west-manifest`, `docs/process-cycle/ontology/owner-gates-policy.mts`): `REGISTERED_RELEASE_KEYS` accepts keys in `macos-keychain` and `secure-enclave` of the Mac only.
+These keys are in 1Password, as those of the PC are, so rule 17 refuses a release with them: "store is not a host keystore". Accepting 1Password there changes a policy and is the owner's decision.
