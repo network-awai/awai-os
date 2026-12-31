@@ -163,7 +163,8 @@ The result is `results.json` in the evidence folder: `complete` only with steps 
     result in `updateChecks`. Home 26 is excepted by its SHA-256, because it was in images before the check existed.
   - To run it for a new build, put its SHA-256 into a copy of that plan. The Murakumo and Itonami in `over` have to be signed with
     the publishers that this Home accepts.
-  - `stage-standard-apps.py` (source builds, arm64) does not ask for the result yet.
+  - The app locks `lock-7735hs.json` and `lock-vm-arm64.json` ask for the same: the gate `webview-privacy` fails on a pull request that
+    puts a new Home there without its `results.json` as `docs/evidence/home-contacts-nobody/<SHA-256>.json`.
   - On each pull request, `packages/awai-webview-privacy/test/form-service-off.test.mts` checks the source: no app in this repository
     creates a WebView before the rule that turns the form service off.
 
