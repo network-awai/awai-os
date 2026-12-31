@@ -2089,6 +2089,8 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
         if os.path.getsize(model) != int(a["modelBytes"]) or sha256_file(model) != a["modelSha256"]:
             raise ValueError("model file does not match the Murakumo pin")
     checks["stayAwake"] = [sh(c).strip()[:120] for c in ("svc power stayon true", "settings put system screen_off_timeout 1800000", "locksettings set-disabled true")]
+    # The labels this step looks for are Japanese; the apps speak the language of the device.
+    sh("cmd locale set-device-locale ja-JP"); time.sleep(0 if allow_any else 2)
     checks["install"] = {role: install(files[role]) for role in ("murakumo", "itonami", "home")}
     # Home v26 completes its PC setup on an upgrade once the OS setup is complete (SetupPlatform.migrateLegacyPcSetup);
     # reinstalling the same APK is that upgrade, so the composer is reachable without a screen lock.
