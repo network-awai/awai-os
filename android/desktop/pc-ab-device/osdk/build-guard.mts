@@ -13,7 +13,7 @@ export const BUILD_UNIT_LIMITS = {
 } as const;
 
 /**
- * start*: what the host must have free before a build starts. stop*: below this the build stops.
+ * start*: what the host must have free before a build starts. With `waitMinutes` the step waits for it, reading every `everySec`. stop*: below this the build stops.
  * graceSec: how long siso may take to save the finished steps after a stop or a failed step. Then the rest is killed.
  */
 export const BUILD_GUARD = { startAvailGiB: 60, startSwapGiB: 12, stopAvailGiB: 16, stopSwapGiB: 8, everySec: 3, graceSec: 240 } as const;
@@ -25,7 +25,7 @@ PROC = a.get("procRoot", "/proc") if allow_any else "/proc"
 GUARD = {"startAvailGiB": 0, "startSwapGiB": 0, "stopAvailGiB": 0, "stopSwapGiB": 0, "everySec": 0.2, "graceSec": 5, **a.get("guard", {})} if allow_any else a["guard"]
 SOONG_GO, SOONG_ENV = "build/soong/ui/build/soong.go", "\tinvocationEnv := make(map[string]string)\n"
 SOONG_LIMIT = '\tif limit := os.Getenv("GOMEMLIMIT"); limit != "" {\n\t\tinvocationEnv["GOMEMLIMIT"] = limit\n\t}\n'
-LIMITED = {"analysisLimit": None}
+LIMITED = {"analysisLimit": None, "waitedSeconds": 0}
 def limit_analysis(merged, root):
     """Let soong_build see GOMEMLIMIT (AWAI-4902).
     Soong starts it with an empty environment. Without the limit its heap grows to 40 to 45 GiB for the PC product, over the
@@ -68,14 +68,25 @@ def program(pid):
         return ""
     # A shell that runs the script shows the shell first.
     return next((n for n in map(os.path.basename, argv[:2]) if n in ("soong_ui", "soong_ui.bash", "siso")), "")
-def check_host():
-    """Refuse to start while another image build runs or the host is short of memory."""
+def not_now():
+    """Why no build may start at this moment, or None."""
     mine = own_pids()
     other = [d for d in (os.listdir(PROC) if os.path.isdir(PROC) else []) if d.isdigit() and int(d) not in mine and program(d)]
     if other:
-        raise ValueError("another image build runs on this host: process " + ", ".join(sorted(other)[:5]))
-    if short_of("start"):
-        raise ValueError("not enough free memory to start: " + "; ".join(short_of("start")))
+        return "another image build runs on this host: process " + ", ".join(sorted(other)[:5])
+    return "not enough free memory to start: " + "; ".join(short_of("start")) if short_of("start") else None
+def check_host():
+    """Start only when no other image build runs and the host has the memory. Wait for that moment for at most waitMinutes."""
+    begin, most = time.time(), (0, 0)
+    while True:
+        why, most = not_now(), max(most, host_free())
+        waited = time.time() - begin
+        if why is None:
+            LIMITED["waitedSeconds"] = int(waited)
+            return
+        if waited >= 60 * float(a.get("waitMinutes") or 0):
+            raise ValueError(why + ("; waited %d minutes, at best %.1f GiB available with %.1f GiB swap free" % (waited // 60, *most) if a.get("waitMinutes") else ""))
+        time.sleep(GUARD["everySec"])
 def cgroup_value(name):
     try:
         return int(open(own_cgroup() + "/" + name).read())
