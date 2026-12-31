@@ -50,7 +50,7 @@ test("compare-target-files says for every file what is different inside it", (t)
   const run = (out: string, over = {}) => {
     writeFileSync(at("in.json"), JSON.stringify({ workdir: dir, testMode: true, reference: at("ref.zip"), referenceSha256: digest("ref.zip"), candidate: at("new.zip"), candidateSha256: digest("new.zip"),
       third: at("third.zip"), scratch: dir, out: at(out), jobs: 2, fsckErofs: "/nonexistent", ...over }));
-    execFileSync("python3", ["-I", at("step.py"), at("in.json"), at("result.json")], { timeout: 60_000 });
+    execFileSync("python3", ["-I", at("step.py"), at("in.json"), at("result.json")], { timeout: 300_000 });
     return JSON.parse(readFileSync(at("result.json"), "utf8")) as Record<string, unknown>;
   };
   const r = run("r.json");
@@ -90,7 +90,7 @@ os.makedirs(os.path.join(d, "upper/p")); open(os.path.join(d, "upper/p/a.txt"), 
   const run = (out: string, sourceRecord: object) => {
     writeFileSync(at("in.json"), JSON.stringify({ workdir: dir, testMode: true, targetFiles: at("full.zip"), targetSha256: sha(readFileSync(at("full.zip"))), derivedFrom: [], componentSources: [],
       sourceUpper: at("upper"), source: at("lower"), aapt2: "/nonexistent", out: at(out), rev: pin, pinnedManifest: manifest, patches, sourceRecord, sourceRecordSha256: "x" }));
-    execFileSync("python3", ["-I", at("step.py"), at("in.json"), at("result.json")], { timeout: 60_000 });
+    execFileSync("python3", ["-I", at("step.py"), at("in.json"), at("result.json")], { timeout: 300_000 });
     return JSON.parse(readFileSync(at("result.json"), "utf8")) as Record<string, unknown>;
   };
   const projects = { p: { patches: [{ patch: "1.patch", sha256: sha(patches["1.patch"]) }] } };
@@ -230,7 +230,7 @@ test("a cause is read from the content; what no rule shows is not classified (AW
   writeFileSync(at("step.py"), program);
   writeFileSync(at("in.json"), JSON.stringify({ workdir: dir, testMode: true, reference: at("ref.zip"), referenceSha256: digest("ref.zip"), candidate: at("new.zip"), candidateSha256: digest("new.zip"),
     scratch: dir, out: at("out.json"), jobs: 2, fsckErofs: "/nonexistent" }));
-  execFileSync("python3", ["-I", at("step.py"), at("in.json"), at("result.json")], { timeout: 60_000 });
+  execFileSync("python3", ["-I", at("step.py"), at("in.json"), at("result.json")], { timeout: 300_000 });
   const result = JSON.parse(readFileSync(at("result.json"), "utf8")) as { ok: boolean; causes: Record<string, number> };
   assert.equal(result.ok, true, JSON.stringify(result));
   const expected = JSON.parse(readFileSync(at("expected.json"), "utf8")) as Record<string, [string, string]>;

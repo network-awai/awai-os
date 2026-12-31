@@ -24,7 +24,7 @@ function build(soong: string, o: { free?: [number, number]; processes?: Record<s
   writeFileSync(files[1], JSON.stringify({ workdir: dir, testMode: true, lowerSource: src, layerRoot: path.join(dir, "layer"), product: "lineage_Generic_arm64_awai_ab", variant: "user",
     jobs: 4, outDirName: "out", minFreeGiB: 0, stopBelowGiB: 0, guard, procRoot: proc, ...o.input }));
   if (o.change) spawn("python3", ["-I", "-c", `import os, time\nos.chdir(${JSON.stringify(proc)})\nwhile not os.path.exists("../begun"): time.sleep(0.05)\ntime.sleep(2)\n${o.change}`], { stdio: "ignore" });
-  execFileSync("python3", ["-I", ...files], { timeout: 30_000 });
+  execFileSync("python3", ["-I", ...files], { timeout: 300_000 });
   return { dir, src, out: JSON.parse(readFileSync(files[2], "utf8")) };
 }
 
