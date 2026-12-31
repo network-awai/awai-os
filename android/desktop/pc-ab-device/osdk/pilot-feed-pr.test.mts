@@ -1,5 +1,6 @@
-// Tests of feed-pr and merge-feed-pr (AWAI-5007). GitHub is an in-memory stand-in that, like the real repository,
-// has no required checks and so merges whenever it is asked to; origin is a temporary git repository.
+// Tests of feed-pr and merge-feed-pr (AWAI-5007). GitHub is an in-memory stand-in that has no required checks on
+// purpose (so the tests show that merge-feed-pr itself refuses a pull request whose checks are not green) and so
+// merges whenever it is asked to; origin is a temporary git repository.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
