@@ -53,6 +53,7 @@ import {
 import { JOB_MEMORY_MIB, MIN_JOB_MEMORY_MIB, QUEUE_DIR, type CiRequest, type QueueGate, type Reserve } from "./awai-repo-ci-gad.mts";
 import { compareArgs, notNeededText, parseChanged, pathsErrors, splitByPaths } from "./awai-repo-ci-paths.mts";
 import { ALLOWED_IMAGE_RE, DEBUG_KEYSTORE, IMAGE_BUILD_CONTEXTS, debugKeyCommand, isAndroidImage, jobImage, runImages } from "./awai-repo-ci-images.mts";
+import { egressArgs, netDir, withForwarder, withRegistries } from "./awai-repo-ci-egress.mts";
 import { newerHead, parseUse, settledReceipt, useCommand, useTrap, type StepUse } from "./awai-repo-ci-settled.mts";
 import { fetchOnGad, gadSource, placesOf, sendCommit, unpackCommand } from "./awai-repo-ci-source.mts";
 import { evaluateCiExecutionPlane } from "./pipeline-functions.mts";
@@ -195,7 +196,6 @@ export function joinWorkdir(jobDir: string | undefined, stepDir: string | undefi
   return parts.length ? `/w/${parts.join("/")}` : "/w";
 }
 
-/** Host pnpm store directory paired with a run's work directory (sibling, not inside /w). */
 /** The GitHub tarball of a public repository, fetched by gad itself (HTTPS only). */
 export function publicTarballUrl(slug: string, sha: string): string {
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(slug)) throw new Error(`repository slug ${slug}`);
@@ -225,13 +225,13 @@ export function repoCiStoreDir(workDir: string): string {
   return `${workDir}.store`;
 }
 
-/** docker run argv for one phase; install phases get reviewed egress, steps get --network none. */
+/** docker run argv for one phase. No phase has a network; an install phase gets the way to the package registries (awai-repo-ci-egress.mts). */
 export function buildRepoCiDockerArgs(input: {
   name: string;
   workDir: string;
   image: string;
   workdir: string;
-  network: "none" | "bridge";
+  network: "none" | "registries";
   env?: Record<string, string>;
   command: string;
   /** Slot of the run, and whether old clients must count it (awai-repo-ci-gad.mts, queueGates). */
@@ -246,7 +246,7 @@ export function buildRepoCiDockerArgs(input: {
     "--label", `awai.repo-ci-slot=${input.slot ?? 0}`,
     "--label", `awai.network_policy=${input.network === "none" ? "egress-off" : "reviewed-egress"}`,
     "--user", GAD_HOST.user,
-    "--network", input.network,
+    ...(input.network === "none" ? ["--network", "none"] : egressArgs(netDir(input.name))),
     "--cap-drop", "ALL",
     "--security-opt", "no-new-privileges",
     "--memory", `${input.memoryMiB ?? JOB_MEMORY_MIB}m`,
@@ -276,7 +276,7 @@ export function buildRepoCiDockerArgs(input: {
     args.push("--volume", `${DEBUG_KEYSTORE}:/awai-debug.keystore:ro`);
     command = `mkdir -p "$ANDROID_USER_HOME" && cp /awai-debug.keystore "$ANDROID_USER_HOME/debug.keystore"\n${command}`;
   }
-  args.push(input.image, "bash", "-e", "-c", command);
+  args.push(input.image, "bash", "-e", "-c", input.network === "none" ? command : withForwarder(command));
   return args;
 }
 
@@ -362,7 +362,7 @@ export function buildRepoCiReceipt(input: {
     stepsPassed: passed,
     stepsTotal: input.totalSteps,
     durationMs: input.durationMs,
-    networkPolicy: "egress-off-steps+reviewed-egress-install",
+    networkPolicy: "egress-off-steps+package-registries-install",
     macosWorktreesCreated: 0,
     recordedAt: input.recordedAt,
     ...(input.queue ? { queue: input.queue } : {}),
@@ -442,6 +442,7 @@ export function parseGroup(ids: string[], text: string): { results: Array<{ id: 
   return { results: ids.map((id) => ({ id, ...(seen.get(id) ?? { exitCode: -1, durationMs: 0 }) })), tail: lines.slice(ids.length).join("\n") };
 }
 
+const EGRESS = readFileSync(new URL("./awai-repo-ci-egress.mts", import.meta.url), "utf8");
 const HELPER_DIR = "/home/gad/.local/state/itonami-vm/awai-repo-ci-bin";
 
 /**
@@ -828,15 +829,16 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
         const key = gad(debugKeyCommand(image), undefined, 120_000);
         if (key.status !== 0) throw new Error(`no debug key on gad: ${key.stderr.trim().slice(-200)}`);
       }
-      const phases: Array<{ id: string; phase: "install" | "step"; run: string; workdir: string; network: "none" | "bridge"; env?: Record<string, string>; timeoutSec: number; parallel?: boolean }> = [
-        ...(job.install ?? []).map((run, i) => ({ id: `install-${i + 1}`, phase: "install" as const, run, workdir: joinWorkdir(job.workdir, undefined), network: "bridge" as const, timeoutSec: DEFAULT_STEP_TIMEOUT_SEC })),
+      const phases: Array<{ id: string; phase: "install" | "step"; run: string; workdir: string; network: "none" | "registries"; env?: Record<string, string>; timeoutSec: number; parallel?: boolean }> = [
+        ...(job.install ?? []).map((run, i) => ({ id: `install-${i + 1}`, phase: "install" as const, run, workdir: joinWorkdir(job.workdir, undefined), network: "registries" as const, timeoutSec: DEFAULT_STEP_TIMEOUT_SEC })),
         ...job.steps.map((st) => ({ id: st.id, phase: "step" as const, run: st.run, workdir: joinWorkdir(job.workdir, st.workdir), network: "none" as const, env: st.env, timeoutSec: st.timeoutSec ?? DEFAULT_STEP_TIMEOUT_SEC, parallel: st.parallel })),
       ];
       const commandOf = (p: (typeof phases)[number], memoryMiB: number | undefined) => {
         // the number keeps names apart that are the same after the cut
         const name = `${runId}-${phases.indexOf(p)}-${p.id}`.slice(0, 63);
         const argv = buildRepoCiDockerArgs({ name, workDir, image, workdir: p.workdir, network: p.network, env: p.env, command: useTrap(p.id) + p.run, slot: lease.slot, oldLabel: lease.oldLabel, memoryMiB });
-        return phaseCommand(argv, name, `${workDir}/.awai-ci/${p.id}.log`, p.timeoutSec);
+        const command = phaseCommand(argv, name, `${workDir}/.awai-ci/${p.id}.log`, p.timeoutSec);
+        return p.network === "none" ? command : withRegistries(netDir(name), gadHelperCommand(EGRESS, ["serve", `${netDir(name)}/s`]), command);
       };
       for (const group of phaseGroups(phases)) {
         const t0 = Date.now(), p = group[0]!;

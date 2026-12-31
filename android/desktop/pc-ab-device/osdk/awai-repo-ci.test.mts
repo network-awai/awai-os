@@ -62,7 +62,7 @@ test("the committed awai-os .awai/ci.json is valid", () => {
   assert.deepEqual(v.ok ? [] : v.errors, []);
 });
 
-test("steps run egress-off; install gets reviewed egress; never root", () => {
+test("no phase has a network; install gets the way to the registries; never root", () => {
   const step = buildRepoCiDockerArgs({ name: "n", workDir: "/dev/shm/awai-pr-ci/n", image: "awai-ci-node24:20261216", workdir: joinWorkdir(undefined, "pkg"), network: "none", command: "pnpm test" });
   const at = (a: string[], k: string) => a[a.indexOf(k) + 1];
   assert.equal(at(step, "--network"), "none");
@@ -78,8 +78,8 @@ test("steps run egress-off; install gets reviewed egress; never root", () => {
   assert.ok(step.includes("HOME=/home/ci"));
   assert.deepEqual(step.slice(-4), ["bash", "-e", "-c", "pnpm test"]);
   assert.ok(step.includes("/dev/shm/awai-pr-ci/n.store:/awai-store:rw"));
-  const install = buildRepoCiDockerArgs({ name: "n", workDir: "/w", image: "awai-ci-node24:20261216", workdir: "/w", network: "bridge", command: "pnpm install" });
-  assert.equal(at(install, "--network"), "bridge");
+  const install = buildRepoCiDockerArgs({ name: "n", workDir: "/w", image: "awai-ci-node24:20261216", workdir: "/w", network: "registries", command: "pnpm install" });
+  assert.equal(at(install, "--network"), "none");
   assert.equal(joinWorkdir(".", undefined), "/w");
 });
 
