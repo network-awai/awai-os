@@ -54,7 +54,7 @@ def serve(c, port):
         name = server_name(data[0:]) or host
         note(kind="tls", host=name, carried=name in carried)
         if name in carried:
-            r = socket.socket(socket.AF_UNIX); r.connect(relay_path); r.sendall(name.encode() + b"\n" + data); r.settimeout(20)
+            r = socket.socket(socket.AF_UNIX); r.connect(relay_path); r.sendall(name.encode() + b"\n" + data); r.settimeout(90); c.settimeout(90) # the relay is silent for up to 30 s
             t = threading.Thread(target=pump, args=(c, r), daemon=True); t.start(); pump(r, c); r.close()
     except OSError as e: note(kind="error", host=host, port=port, error=str(e)[:80])
     finally: c.close()
