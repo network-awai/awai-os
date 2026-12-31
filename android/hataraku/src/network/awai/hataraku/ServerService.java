@@ -83,10 +83,10 @@ public final class ServerService extends Service {
     }
     private void command(String[] a) throws Exception {
         switch (a[0]) {
-            case "own" -> machine.ownUse(a[1].equals("on"));
-            case "agree" -> machine.agree(a.length > 1 && a[1].equals("night") ? Machine.night() : null);
+            case "own" -> { if (a[1].equals("on")) machine.startOwn(machine.ownPressed()); else machine.stopOwn(); }
+            case "agree" -> machine.agree(a.length > 1 && a[1].equals("night") ? Machine.night() : null, Json.str(machine.modelEntry(), "id"), System.currentTimeMillis() / 1000 + Consent.MAX_SEC, machine.lendPressed());
             case "wallet" -> machine.newWallet();
-            case "resume" -> machine.resume();
+            case "resume" -> machine.resume(machine.lendPressed());
             case "pause", "withdraw" -> machine.stopLending(a[0]);
             case "stop" -> machine.stopAll();
             default -> { }

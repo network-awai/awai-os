@@ -27,7 +27,7 @@ public final class CoreTest {
         signatures(v);
         hpke(m(v, "hpke"));
         door();
-        chat(); evm(); show(); stops(); model();
+        chat(); evm(); show(); own(); stops(); answers(); model(); policy(m(v, "policy"));
         System.out.println(ran + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -150,44 +150,192 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         refuses("the secret 0", () -> Evm.address(new byte[32]));
         is("a new secret", 32, Evm.secret().length);
     }
+    /** What the page says about money and time, and what the ledger does. */
+    static void policy(Map<String, Object> p) { is("policy", List.of(Records.POLICY, Records.FEE_PERCENT, Records.ANSWER_SEC, Records.OFFER_SEC, Records.SIGNED_WITHIN_SEC, Consent.MAX_SEC), List.of(p.get("version"), p.get("feePercent"), p.get("answerSec"), p.get("offerSec"), p.get("signedWithinSec"), p.get("consentSec"))); }
     static void chat() {
         Map<String, Object> q = Json.object("{\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"max_tokens\":9999,\"temperature\":0.5,\"id_slot\":3,\"lora\":[],\"cache_prompt\":true,\"grammar\":\"x\"}");
         is("only known fields reach the engine", "{\"cache_prompt\":false,\"max_tokens\":256,\"messages\":[{\"content\":\"x\",\"role\":\"user\"}],\"temperature\":0.5}", new String(Chat.request(q, 256, false), StandardCharsets.UTF_8));
         refuses("no messages", () -> Chat.request(Json.object("{}"), 256, false));
     }
 
-    /** The disk is held up by another write while "on" waits for it and "off" is pressed after that. */
-    static void model() throws Exception {
-        Path d = Files.createTempDirectory("awai-4961-model"), f = Files.write(d.resolve("m.gguf"), new byte[] {1, 2, 3}), g = d.resolve("state.json");
+    // ---------------------------------------------------------------- a disk that is slow or full
+
+    static final class Folder implements AutoCloseable {
+        final Path dir = Files.createTempDirectory("awai-4961-core");
+        final Store store = new Store(dir.resolve("state.json").toFile());
+        private java.util.concurrent.CountDownLatch free;
+        private Thread disk;
+        Folder() throws java.io.IOException { }
+        /** The next write waits until {@link #go}. */
+        void slow() throws Exception {
+            var busy = new java.util.concurrent.CountDownLatch(1); var f = free = new java.util.concurrent.CountDownLatch(1);
+            disk = new Thread(() -> { try { store.write(s -> { busy.countDown(); try { f.await(); } catch (InterruptedException e) { throw new IllegalStateException(e); } }); } catch (java.io.IOException e) { throw new IllegalStateException(e); } });
+            disk.start(); busy.await();
+        }
+        void go() throws Exception { free.countDown(); disk.join(); }
+        /** Nothing can be written: a folder lies where the new file goes. Works for root too. */
+        void full(boolean yes) throws java.io.IOException { Path p = dir.resolve("state.json.new"); if (yes) Files.createDirectory(p); else Files.delete(p); }
+        public void close() throws java.io.IOException { try (var all = Files.walk(dir)) { for (Path p : all.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(p); } }
+    }
+    interface Risky { void run() throws Exception; }
+    /** Begins it on a thread of its own and comes back when it waits for a lock. The message of what it threw is left in the array. */
+    static Thread waiting(String[] said, Risky r) throws Exception {
+        Thread t = new Thread(() -> { try { r.run(); said[0] = "done"; } catch (Exception e) { said[0] = e.getMessage(); } });
+        t.start(); while (t.isAlive() && t.getState() != Thread.State.BLOCKED) Thread.sleep(1);
+        return t;
+    }
+    static String said(Risky r) { try { r.run(); return "done"; } catch (Exception e) { return e.getMessage(); } }
+
+    static void model() throws Exception { try (Folder d = new Folder()) {
+        Path f = Files.write(d.dir.resolve("m.gguf"), new byte[] {1, 2, 3});
         List<Object> all = List.of(Json.of("id", "m", "file", "m.gguf", "bytes", 3L, "sha256", "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81"));
-        Store store = new Store(g.toFile());
-        is("the right model", null, Model.find(all, List.of(d.toFile()), store).problem());
+        List<java.io.File> in = List.of(d.dir.toFile());
+        Model model = new Model(d.store);
+        is("the right model", null, model.find(all, in).problem());
+        spoil(f, 9);
+        is("a file that spoiled is not seen from outside", null, new Model(d.store).find(all, in).problem());
+        model.forget(f.toFile());
+        is("after a wrong answer it is read again", "wrong-model-file", model.find(all, in).problem());
+        is("also after a start", "wrong-model-file", new Model(d.store).find(all, in).problem());
+        Files.delete(f); is("no model", "no-model-file", model.find(all, in).problem());
+
+        // The disk takes nothing: a good file stays a good file, it is not read again each time, and a spoiled one is still found out.
+        d.full(true); Files.write(f, new byte[] {1, 2, 3});
+        Model other = new Model(d.store);
+        is("the right model on a full disk", null, other.find(all, in).problem());
+        spoil(f, 9); is("it was read once", null, other.find(all, in).problem());
+        other.forget(f.toFile()); is("and again after a wrong answer", "wrong-model-file", other.find(all, in).problem());
+        d.full(false);
+    } }
+    /** Changes the content and nothing that is seen from outside. */
+    static void spoil(Path f, int with) throws java.io.IOException {
         java.nio.file.attribute.FileTime at = Files.getLastModifiedTime(f);
-        try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f.toFile(), "rw")) { r.write(9); }
+        try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f.toFile(), "rw")) { r.write(with); }
         Files.setLastModifiedTime(f, at);
-        is("a file that spoiled is not seen from outside", null, Model.find(all, List.of(d.toFile()), store).problem());
-        Model.forget(f.toFile(), store);
-        is("after a wrong answer it is read again", "wrong-model-file", Model.find(all, List.of(d.toFile()), store).problem());
-        Files.delete(f); is("no model", "no-model-file", Model.find(all, List.of(d.toFile()), store).problem());
-        Files.delete(g); Files.delete(d);
     }
+
+    static void own() throws Exception { try (Folder d = new Folder()) {
+        Own own = new Own(d.store);
+        String[] on = {null}, off = {null};
+        // The stop comes while "on" waits for the disk.
+        d.slow();
+        int pressed = own.pressed();
+        Thread a = waiting(on, () -> own.start(pressed)); own.stop(); Thread b = waiting(off, own::settle);
+        is("a stop counts at once, also while the disk is slow", false, own.on());
+        d.go(); a.join(); b.join();
+        is("and is the last word", List.of(false, false, "off"), List.of(own.on(), own.unsettled(), String.valueOf(d.store.read().get("own"))));
+        // It comes before "on" gets to the disk at all, because another press is worked on.
+        int before = own.pressed(); own.stop(); own.settle();
+        is("an on that was pressed before the stop does nothing", "stopped-meanwhile", said(() -> own.start(before))); is("it stays off", false, own.on());
+        own.start(own.pressed()); is("on again", true, own.on());
+        d.full(true); own.stop();
+        is("the disk does not take it", true, said(own::settle).contains("state.json")); is("it holds, and it is known that it is not stored", List.of(false, true), List.of(own.on(), own.unsettled()));
+        d.full(false); own.settle(); is("stored", List.of(false, false), List.of(own.on(), own.unsettled()));
+    } }
+
+    /** A machine with keys in memory, nothing on the line and no engine. */
+    static final class Alone implements AutoCloseable {
+        final Folder d = new Folder();
+        final java.security.PrivateKey machine, owner;
+        final String did;
+        final byte[] point;
+        long now = 1_800_000_000;
+        Risky beforeTheOffer = () -> { };
+        final Node node;
+        Alone() throws Exception {
+            var e = java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair(); machine = e.getPrivate(); did = Crypto.didOf(Crypto.ed25519Raw(e.getPublic()));
+            var g = java.security.KeyPairGenerator.getInstance("EC"); g.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"));
+            var p = g.generateKeyPair(); owner = p.getPrivate(); byte[] spki = p.getPublic().getEncoded(); point = Arrays.copyOfRange(spki, spki.length - 65, spki.length);
+            node = node();
+        }
+        Node node() throws java.io.IOException {
+            return new Node(d.store, new Node.Ports() {
+                public long now() { return now; }
+                public Records.Signer key() { return signer(did, machine); }
+                public long freeBytes() { return 1L << 30; }
+                public Map<String, Object> reading() { return Json.of("powerW", Json.of("watt", 45L, "basis", "hardware-limit"), "tempC", null, "osHeat", "none", "personIsUsingIt", false); }
+                public Model.Found model() { try { beforeTheOffer.run(); } catch (Exception e) { throw new IllegalStateException(e); } return new Model.Found("m", null, "00", 1, null); }
+                public Chat.Engine engine() { return null; }
+                public void post(String t, String s, long until) throws java.io.IOException { throw new java.io.IOException("no line"); }
+                public void sleep(long ms) { }
+            }, new Node.Net("loop", did, new Mail.Box("t", Hpke.generate().open()), java.util.Set.of(did)), Runnable::run);
+        }
+        static Records.Signer signer(String did, java.security.PrivateKey k) { return new Records.Signer() {
+            public String did() { return did; }
+            public String sign(byte[] p) { try { var s = java.security.Signature.getInstance("Ed25519"); s.initSign(k); s.update(p); return Crypto.b64u(s.sign()); } catch (java.security.GeneralSecurityException e) { throw new IllegalStateException(e); } }
+        }; }
+        Consent.OwnerKey key() { return new Consent.OwnerKey() { public byte[] point() { return point; } public byte[] sign(byte[] b) throws Exception { var s = java.security.Signature.getInstance("SHA256withECDSA"); s.initSign(owner); s.update(b); return s.sign(); } }; }
+        /** Signs an agreement and hands it in with the count of an earlier moment. */
+        Risky agree(int pressed) throws Exception {
+            boolean first = node.state().get("account") == null;
+            Map<String, Object> d = Json.of("account", Consent.accountOf(point), "nodeDid", did, "scope", List.of("compute"), "issuedAt", Consent.iso(now), "validUntil", Consent.iso(now + Consent.MAX_SEC), "server", Json.of("runs", List.of("m"), "hours", null, "maxPowerW", 60L, "maxTempC", null, "data", List.of("public"), "askers", "anyone", "ownKeys", List.of(), "wallet", Json.of("payeeDid", did, "address", "0x" + "11".repeat(20))));
+            Map<String, Object> c = Records.consent(key(), node.unit(), d, Json.of()), claim = first ? Records.claim(signer(did, machine), key(), node.unit(), now) : null;
+            return () -> node.agree(claim, c, pressed);
+        }
+        Risky resume(int pressed) throws Exception { Map<String, Object> o = Records.resume(key(), node.unit(), did, now + 3600, now); return () -> node.resume(o, pressed); }
+        String stored() { return Node.run(d.store.read()); }
+        List<String> steps() { List<String> l = new ArrayList<>(); for (Object o : (List<?>) node.state().get("outbox")) l.add(String.valueOf(Records.stepOf(Json.map(o)) == null ? s(Json.map(o), "kind") : Records.stepOf(Json.map(o)))); return l; }
+        public void close() throws java.io.IOException { d.close(); }
+    }
+    /** Every way in which a stop could get lost. */
     static void stops() throws Exception {
-        java.io.File f = java.io.File.createTempFile("hataraku", ".json");
-        Files.delete(f.toPath());
-        Store store = new Store(f);
-        Own own = new Own(store);
-        java.util.concurrent.CountDownLatch busy = new java.util.concurrent.CountDownLatch(1), free = new java.util.concurrent.CountDownLatch(1);
-        Thread disk = new Thread(() -> { try { store.write(s -> { busy.countDown(); try { free.await(); } catch (InterruptedException e) { throw new IllegalStateException(e); } }); } catch (java.io.IOException e) { throw new IllegalStateException(e); } });
-        disk.start(); busy.await();
-        Thread on = new Thread(() -> { try { own.set(true); } catch (java.io.IOException e) { throw new IllegalStateException(e); } }), off = new Thread(() -> { try { own.set(false); } catch (java.io.IOException e) { throw new IllegalStateException(e); } });
-        on.start(); while (on.getState() != Thread.State.BLOCKED) Thread.sleep(1);
-        off.start(); while (off.getState() != Thread.State.BLOCKED) Thread.sleep(1);
-        is("an off that is pressed while on is written counts at once", true, own.unsettled());
-        free.countDown(); disk.join(); on.join(); off.join();
-        is("and is the last word", List.of(false, false, "off"), List.of(own.on(), own.unsettled(), String.valueOf(store.read().get("own"))));
-        own.set(true); is("on again", true, own.on());
-        Files.delete(f.toPath());
+        String[] a = {null}, b = {null};
+        try (Alone m = new Alone()) {
+            // While the first agreement is signed there is nothing yet that a stop could end.
+            Risky yes = m.agree(m.node.pressed());
+            m.node.stop("pause"); m.node.record();
+            is("a stop while the first agreement is signed", "stopped-meanwhile", said(yes)); is("nothing was agreed", List.of("new", "new"), List.of(m.node.run(), m.stored()));
+            is("and nothing is left over", false, m.node.unsettled());
+            yes = m.agree(m.node.pressed()); m.node.cancel();
+            is("no is a stop too", "stopped-meanwhile", said(yes)); is("still nothing", "new", m.node.run());
+
+            // The agreement waits for the disk, and then the stop comes.
+            Risky slow = m.agree(m.node.pressed());
+            m.d.slow(); Thread x = waiting(a, slow); m.node.stop("pause");
+            Thread y = waiting(b, m.node::record); m.d.go(); x.join(); y.join();
+            is("a stop while the agreement waits for the disk", List.of("paused", "paused"), List.of(m.node.run(), m.stored())); is("the desk hears of it last", "pause", m.steps().get(m.steps().size() - 1));
+
+            // Going on waits for a stop that is being written, and another stop comes.
+            m.now += 10; m.d.slow(); m.node.stop("withdraw"); x = waiting(a, m.node::record);
+            Risky on = m.resume(m.node.pressed()); y = waiting(b, on); m.node.stop("pause");
+            m.d.go(); x.join(); y.join(); m.node.tick();
+            is("a stop while going on waits for the lock", List.of("stopped-meanwhile", "stopped", "stopped"), List.of(b[0], m.node.run(), m.stored()));
+        }
+        try (Alone m = new Alone()) {
+            m.agree(m.node.pressed()).run(); is("agreed", List.of("on", "on"), List.of(m.node.run(), m.stored())); is("said and offered", List.of("claim", "consent", "start-serving"), m.steps());
+            m.node.stop("pause"); m.node.record(); m.now += 10;
+            Risky on = m.resume(m.node.pressed()); m.node.stop("pause"); m.node.record();
+            is("a stop while going on is signed", "stopped-meanwhile", said(on)); is("it stays stopped", List.of("paused", "paused"), List.of(m.node.run(), m.stored()));
+            m.resume(m.node.pressed()).run(); is("going on without one", "on", m.stored());
+            // "No" to another agreement does not end the one that runs.
+            m.now += 10; Risky again = m.agree(m.node.pressed()); m.node.cancel(); is("no to a new one", "stopped-meanwhile", said(again)); is("the old one goes on", "on", m.node.run());
+
+            m.d.store.write(s -> s.put("jobs", Json.of("a", Json.of("status", "taken", "until", m.now + 600))));
+            m.d.full(true); m.node.stop("pause");
+            is("a stopped job is not shown as worked on", "r_back_wait", Show.job(Json.map(m(m.node.shown(), "jobs").get("a"))));
+            is("the disk does not take the stop", true, said(m.node::record).contains("state.json")); is("it holds, and it is known that it is not stored", List.of("paused", "on", true), List.of(m.node.run(), m.stored(), m.node.unsettled()));
+            m.node.tick(); m.d.full(false); m.node.tick(); is("stored as soon as there is room", List.of("paused", false), List.of(m.stored(), m.node.unsettled()));
+        }
+        try (Alone m = new Alone()) {
+            // The disk is full right after the agreement reached it. It is agreed, so it must not say that it is not.
+            boolean[] once = {true};
+            m.beforeTheOffer = () -> { if (once[0]) { once[0] = false; m.d.full(true); } };
+            is("agreed, with a disk that takes no more", "done", said(m.agree(m.node.pressed()))); is("it is on", "on", m.stored()); is("without an offer yet", List.of("claim", "consent"), m.steps());
+            m.d.full(false); m.node.tick(); is("the offer follows", List.of("claim", "consent", "start-serving"), m.steps());
+        }
     }
+    static void answers() throws Exception { try (Alone m = new Alone()) {
+        m.agree(m.node.pressed()).run();
+        long until = m.now + 3600;
+        m.d.store.write(s -> s.put("jobs", Json.of("a", Json.of("status", "delivered", "ledger", "settled", "until", until, "reply", "sealed"), "b", Json.of("status", "delivered", "ledger", "delivered", "until", until, "reply", "sealed"))));
+        m.node.clean(); is("kept for the askers", 2L, replies(m));
+        m.node.stop("pause"); m.node.record(); m.d.store.write(s -> s.put("outbox", new ArrayList<>()));
+        m.node.clean(); is("one is still open, so letters are read", 2L, replies(m));
+        m.d.store.write(s -> Json.map(Json.map(s.get("jobs")).get("b")).put("ledger", "settled"));
+        is("nobody can ask any more", true, m.node.toClean()); m.node.clean(); is("both are gone", 0L, replies(m)); is("the jobs are still on the page", 2, m(m.node.state(), "jobs").size());
+        m.now = until + Node.KEEP_JOB_SEC; m.node.clean(); is("a day later", 2, m(m.node.state(), "jobs").size()); m.now++; m.node.clean(); is("and then not", 0, m(m.node.state(), "jobs").size());
+    } }
+    static long replies(Alone m) { return m(m.node.state(), "jobs").values().stream().filter(o -> Json.map(o).get("reply") != null).count(); }
 
     // ---------------------------------------------------------------- what the screen says
 
@@ -213,7 +361,9 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         lend("no line", "c_offline", "b_wait", "stop", "p_offline", Json.of("against", List.of("no-open-offer"), "line", false));
         lend("stopped by the owner", "c_paused", "b_paused", "again", null, Json.of("run", "paused", "against", List.of("paused-by-owner")));
         lend("never agreed", "c_not_lending", "b_not_lending", "look", null, Json.of("run", "new"));
-        lend("agreement taken back", "c_not_lending", "b_not_lending", "look", null, Json.of("run", "stopped"));
+        lend("agreement taken back, not all sent", "c_not_lending", "b_sending", "look", null, Json.of("run", "stopped", "open", true));
+        lend("agreement taken back, not known", "c_not_lending", "b_sending", "look", null, Json.of("run", "stopped"));
+        lend("agreement taken back, all sent", "c_not_lending", "b_all_sent", "look", null, Json.of("run", "stopped", "open", false));
         lend("no desk in this build", "c_not_lending", "b_no_desk", null, null, Json.of("problem", "no-desk", "run", "new"));
         lend("agreement over", "c_not_lending", "b_wait", "look", "p_ended", Json.of("against", List.of("consent-ended"), "until", 86_000L));
         lend("ends in seven days less a second", "c_waiting", "b_ready", "stop", "p_soon", Json.of("until", 8L * 86_400 - 1));
@@ -225,7 +375,10 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         lend("no heat", "c_attention", "b_wait", "stop", "p_heat", no("heat-not-measured"));
         lend("something new is never shown as running", "c_attention", "b_wait", "stop", null, no("what-nobody-knows"));
         lend("no answer from the engine", "c_attention", "b_wait", "stop", "p_engine", Json.of("against", List.of("engine-not-ready"), "engine", Json.of("ready", false, "failed", 1L)));
-        lend("the owner has to sign again", "c_waiting", "b_ready", "stop", "p_sign_again", Json.of("signAgain", "wallet"));
+        lend("the owner has to sign again", "c_waiting", "b_ready", "stop", "p_sign_again", Json.of("signAgain", "wallet", "signLate", true));
+        lend("the ledger did not want the change", "c_waiting", "b_ready", "stop", "p_not_taken", Json.of("signAgain", "wallet", "signLate", false));
+        Show.Page full = Show.of(Json.of("server", true, "unsaved", true, "model", Json.of(), "own", Json.of("on", false), "lending", Json.of("run", "paused")), 0);
+        is("a stop that is not stored", List.of("p_unsaved", "c_paused", "c_paused"), List.of(full.banners().get(0).title(), full.own().chip(), full.lend().chip()));
 
         is("own use off", new Show.Part("off", "c_paused", "b_own_off", "start"), page(Json.of("on", false), Json.of(), null).own());
         is("own use on", new Show.Part("good", "c_on", "b_own", "stop"), page(Json.of(), Json.of(), null).own());
@@ -237,6 +390,6 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         is("nothing on, so nothing is asked for", 0, page(Json.of("on", false), Json.of("run", "new"), "no-model-file").banners().size());
         Show.Page phone = Show.of(Json.of("server", false), 0);
         is("a device with a battery", List.of("p_not_server", true), List.of(phone.banners().get(0).title(), phone.own() == null && phone.lend() == null));
-        for (String[] j : new String[][] {{"delivered", "settled", "r_done"}, {"delivered", "null", "r_waiting"}, {"delivered", "refunded", "r_back"}, {"abandoned", "null", "r_back"}, {"taken", "null", "r_working"}}) is("job " + j[0] + " " + j[1], j[2], Show.job(Json.of("status", j[0], "ledger", j[1])));
+        for (String[] j : new String[][] {{"delivered", "settled", "r_done"}, {"delivered", "null", "r_waiting"}, {"delivered", "refunded", "r_back"}, {"abandoned", "null", "r_back_wait"}, {"late", "taken", "r_back_wait"}, {"abandoned", "refunded", "r_back"}, {"taken", "null", "r_working"}}) is("job " + j[0] + " " + j[1], j[2], Show.job(Json.of("status", j[0], "ledger", j[1])));
     }
 }

@@ -24,7 +24,7 @@ public final class Runner implements AutoCloseable {
                 rest(rest);
             }
         });
-        thread("clock", () -> { while (!closed) { try { node.tick(); } catch (IOException | RuntimeException e) { node.lastProblem = "disk-or-line"; } sleep(5000); } });
+        thread("clock", () -> { while (!closed) { node.tick(); sleep(5000); } });
     }
     private final Object bell = new Object();
     private void rest(long ms) { synchronized (bell) { try { bell.wait(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } } }

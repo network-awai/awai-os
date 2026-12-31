@@ -54,6 +54,7 @@ public final class Host {
         for (Object o : (List<?>) net.get("buyers")) buyers.add((String) o);
         Soft key = soft("machine");
         Store store = new Store(new File(dir.toFile(), "state.json"));
+        Model models = new Model(store);
         Mail mail = new Mail(origin, true);
         List<Object> catalogue = List.of(Json.of("id", "test-model", "file", "model.bin", "sha256", Crypto.sha256Hex("model"), "bytes", 5L));
         Chat.Engine engine = () -> {
@@ -66,7 +67,7 @@ public final class Host {
             public Records.Signer key() { return key; }
             public long freeBytes() { return Json.num(Host.now(), "free", 1L << 30); }
             public Map<String, Object> reading() { return Json.of("powerW", Json.of("watt", Json.num(Host.now(), "watt", 45L), "basis", "hardware-limit"), "osHeat", "none", "personIsUsingIt", face[0] != null && face[0].inUse() || Json.num(Host.now(), "inUse", 0) > 0); }
-            public Model.Found model() { return Model.find(catalogue, List.of(dir.toFile()), store); }
+            public Model.Found model() { return models.find(catalogue, List.of(dir.toFile())); }
             public Chat.Engine engine() { return Json.num(Host.now(), "loading", 0) > 0 ? null : engine; }
             public void post(String t, String s, long until) throws java.io.IOException { mail.post(t, s, until); }
             public void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
@@ -83,22 +84,23 @@ public final class Host {
             try {
                 String[] w = l.split(" ");
                 long now = ports.now();
+                int pressed = node.pressed();
                 switch (w[0]) {
                     case "agree", "wallet" -> {
                         Soft payee = soft("wallet" + (w.length > 1 ? w[1] : ""));
                         Map<String, Object> wallet = Json.of("payeeDid", payee.did(), "address", "0x" + Crypto.sha256Hex(payee.did()).substring(0, 40)), proof = Records.payee(key, payee, now + 90 * 86_400);
                         if (w[0].equals("wallet")) { node.changeWallet(Records.wallet(owner(), node.unit(), key.did(), wallet, proof, now)); break; }
-                        Map<String, Object> terms = Json.of("runs", List.of("test-model"), "hours", w.length > 2 ? Json.of("from", Json.num(Json.object(w[2]), "from", 0), "to", Json.num(Json.object(w[2]), "to", 0), "utcOffsetMinutes", 0L) : null, "maxPowerW", 60L, "maxTempC", 85L, "data", List.of("public"), "askers", "anyone", "ownKeys", List.of(), "wallet", wallet);
-                        Map<String, Object> d = Json.of("account", Consent.accountOf(owner().point()), "nodeDid", key.did(), "scope", List.of("compute"), "limits", Json.of("cpuPercent", 80L, "ramPercent", 50L, "diskPercent", 10L, "transferGBMonth", 30L, "apps", "public-data"),
+                        Map<String, Object> terms = Json.of("runs", List.of("test-model"), "hours", w.length > 2 ? Json.of("from", Json.num(Json.object(w[2]), "from", 0), "to", Json.num(Json.object(w[2]), "to", 0), "utcOffsetMinutes", 0L) : null, "maxPowerW", 60L, "maxTempC", null, "data", List.of("public"), "askers", "anyone", "ownKeys", List.of(), "wallet", wallet);
+                        Map<String, Object> d = Json.of("account", Consent.accountOf(owner().point()), "nodeDid", key.did(), "scope", List.of("compute"),
                             "issuedAt", Consent.iso(now), "validUntil", Consent.iso(now + Consent.MAX_SEC), "server", terms);
-                        node.agree(!Consent.accountOf(owner().point()).equals(node.state().get("account")) ? Records.claim(key, owner(), node.unit(), now) : null, Records.consent(owner(), node.unit(), d, proof));
+                        node.agree(!Consent.accountOf(owner().point()).equals(node.state().get("account")) ? Records.claim(key, owner(), node.unit(), now) : null, Records.consent(owner(), node.unit(), d, proof), pressed);
                     }
-                    case "own" -> node.own.set(w[1].equals("on"));
+                    case "own" -> { if (w[1].equals("on")) node.own.start(node.own.pressed()); else { node.own.stop(); node.own.settle(); } }
                     // Somebody else at the same machine, with a key of their own.
                     case "other" -> { Files.move(dir.resolve("owner"), dir.resolve("owner.0")); Files.move(dir.resolve("owner.point"), dir.resolve("owner.0.point")); }
                     case "back" -> { Files.move(dir.resolve("owner.0"), dir.resolve("owner"), java.nio.file.StandardCopyOption.REPLACE_EXISTING); Files.move(dir.resolve("owner.0.point"), dir.resolve("owner.point"), java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
-                    case "pause", "withdraw" -> node.stop(w[0]);
-                    case "resume" -> node.resume(Records.resume(owner(), node.unit(), key.did(), now + 3600, now));
+                    case "pause", "withdraw" -> { node.stop(w[0]); node.record(); }
+                    case "resume" -> node.resume(Records.resume(owner(), node.unit(), key.did(), now + 3600, now), pressed);
                     case "restarts" -> { for (int i = Integer.parseInt(w[1]); i > 0; i--) node.started(); }
                     case "letter" -> node.onLetter(w[1]);
                     case "crash" -> Runtime.getRuntime().halt(9);

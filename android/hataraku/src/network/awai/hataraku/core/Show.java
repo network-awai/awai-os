@@ -24,6 +24,7 @@ public final class Show {
         List<Banner> top = new ArrayList<>();
         if (!Boolean.TRUE.equals(r.get("server"))) return new Page(null, null, List.of(new Banner("warn", "p_not_server", "p_not_server_body", null)));
         Map<String, Object> own = Json.map(r.get("own")), lend = Json.map(r.get("lending"));
+        if (Boolean.TRUE.equals(r.get("unsaved"))) top.add(new Banner("warn", "p_unsaved", "p_unsaved_body", null));
         String model = Json.str(Json.map(r.get("model")), "problem"), run = Json.str(lend, "run");
         boolean ownOn = Boolean.TRUE.equals(own.get("on")), lends = "on".equals(run);
         if ("model-not-checked".equals(model)) model = null;
@@ -34,7 +35,7 @@ public final class Show {
             : model != null || fails(own) ? new Part("bad", "c_attention", null, "stop")
             : ready(own) ? new Part("good", "c_on", "b_own", "stop") : new Part("info", "c_starting", "b_starting", "stop");
         Part b = lend.get("problem") != null ? new Part("off", "c_not_lending", "no-desk".equals(lend.get("problem")) ? "b_no_desk" : "b_wait", null) : lending(lend, run, model, now, top);
-        if (lend.get("signAgain") != null) top.add(new Banner("warn", "p_sign_again", "p_sign_again_body", null));
+        if (lend.get("signAgain") != null) top.add(new Banner("warn", Boolean.TRUE.equals(lend.get("signLate")) ? "p_sign_again" : "p_not_taken", "p_sign_again_body", null));
         return new Page(a, b, List.copyOf(top));
     }
     private static boolean ready(Map<String, Object> part) { Map<String, Object> e = Json.map(part.get("engine")); return e != null && Boolean.TRUE.equals(e.get("ready")); }
@@ -42,6 +43,8 @@ public final class Show {
 
     private static Part lending(Map<String, Object> l, String run, String model, long now, List<Banner> top) {
         if ("paused".equals(run)) return new Part("off", "c_paused", "b_paused", "again");
+        // After a withdrawal the person may want to delete the app, and has to see when everything was sent.
+        if ("stopped".equals(run)) return new Part("off", "c_not_lending", Boolean.FALSE.equals(l.get("open")) ? "b_all_sent" : "b_sending", "look");
         if (!"on".equals(run)) return new Part("off", "c_not_lending", "b_not_lending", "look");
         List<?> no = l.get("against") instanceof List<?> x ? x : List.of("unknown");
         if (no.contains("consent-ended")) { top.add(new Banner("warn", "p_ended", "p_soon_body", "agree")); return new Part("off", "c_not_lending", "b_wait", "look"); }
@@ -67,6 +70,6 @@ public final class Show {
     /** The text for the state of one job (`jobs` of the report). */
     public static String job(Map<String, Object> j) {
         String status = Json.str(j, "status"), ledger = String.valueOf(j.get("ledger"));
-        return ledger.equals("settled") ? "r_done" : ledger.equals("refunded") || "abandoned".equals(status) || "late".equals(status) ? "r_back" : "taken".equals(status) ? "r_working" : "r_waiting";
+        return ledger.equals("settled") ? "r_done" : ledger.equals("refunded") ? "r_back" : "abandoned".equals(status) || "late".equals(status) ? "r_back_wait" : "taken".equals(status) ? "r_working" : "r_waiting";
     }
 }

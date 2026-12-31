@@ -27,7 +27,7 @@ const frame = (name: string, l: Lang, wide: boolean, body: string, actions: stri
 const EX = '<i class="ex">例</i>';
 const agreement = (name: string, l: Lang, o: { wide?: boolean; top?: string; off?: boolean } = {}): string => {
   const hours = `<div class="choice"><span class="radio on">${say(l, "t_when_always")}</span><span class="radio">${say(l, "t_when_night")}</span></div>`;
-  const rows = ([["runs", MODEL, "640 MB"], ["when", END[l]], ["turn"], ["stop"], ["power", 54], ["whom"], ["text"], ["read"], ["earn"], ["wallet"], ["sent", "mailbox.awai.network"]] as (string | number)[][]).map(([k, ...v]) => `<dt>${say(l, `t_${k}`)}</dt><dd>${k === "when" ? hours : ""}${say(l, `t_${k}_v`, ...v)}</dd>`).join("");
+  const rows = ([["runs", MODEL, "640 MB"], ["when", END[l]], ["turn"], ["stop"], ["power", 54], ["whom"], ["text"], ["read"], ["earn", 10], ["wallet"], ["sent", "mailbox.awai.network"]] as (string | number)[][]).map(([k, ...v]) => `<dt>${say(l, `t_${k}`)}</dt><dd>${k === "when" ? hours : ""}${say(l, `t_${k}_v`, ...v)}</dd>`).join("");
   return frame(name, l, o.wide ?? true, `${o.top ?? ""}<h2>${say(l, "ask_title")}</h2><p>${say(l, "ask_first")}${l === "en" ? " " : ""}${say(l, "ask_lead")}</p><ul>${["idle", "stop", "income"].map((k) => `<li>${say(l, `ask_point_${k}`)}</li>`).join("")}</ul><dl>${rows}</dl>`, `<small>${say(l, "ask_pin")}</small>${button("tonal", say(l, "ask_no"))}${button(o.off ? "primary disabled" : "primary", say(l, "ask_yes"))}`);
 };
 interface Part { readonly tone: Tone; readonly chip: string; readonly body: string }

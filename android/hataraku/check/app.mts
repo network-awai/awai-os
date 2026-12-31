@@ -24,7 +24,7 @@ const adb = (...x: string[]): string => { const [p, ...r] = a.adb!.split(" "), o
 /** Runs a script as root on the device. It goes in as a file, so nothing on the way changes its quotes. */
 const sh = (script: string): Promise<string> => new Promise((ok) => { const [p, ...r] = a.adb!.split(" "), c = spawn(p!, [...r, "shell", "sh"]); let o = ""; c.stdout.on("data", (d) => { o += d; }); c.stderr.on("data", (d) => { o += d; }); const t = setTimeout(() => c.kill(), 60_000); c.on("close", () => { clearTimeout(t); ok(o); }); c.stdin.on("error", () => undefined); c.stdin.end(`${script}\nexit\n`); });
 type Report = any;
-const report = async (...command: string[]): Promise<Report> => { const o = await sh(`dumpsys activity service ${APP}/.ServerService ${command.join(" ")}`), l = o.split("\n").map((x) => x.trim()).find((x) => x.startsWith("{")); return l ? JSON.parse(l) : null; };
+const report = async (...command: string[]): Promise<Report> => { const o = await sh(`dumpsys activity service ${APP}/.ServerService ${command.join(" ")}`), l = o.split("\n").map((x) => x.trim()).find((x) => x.startsWith("{")); if (!l && !/No services match/.test(o)) console.log(`no report after "${command.join(" ")}": ${o.slice(0, 300)}`); return l ? JSON.parse(l) : null; };
 const until = async <T>(what: string, f: () => Promise<T> | T, sec: number): Promise<NonNullable<T>> => { let last: unknown; for (const end = Date.now() + sec * 1000; Date.now() < end; await wait(700)) { try { const v = await f(); if (v) return v as NonNullable<T>; } catch (e) { last = e; } } throw new Error(`waited in vain for: ${what} ${last ?? ""} ${JSON.stringify(await report())}`); };
 const ask = (port = 18900, extra = ""): Promise<string> => sh(`curl -s -m 60 -w ' %{http_code}' ${extra} http://127.0.0.1:${port}/v1/chat/completions -d '{"messages":[{"role":"user","content":"What is the capital of Japan? One word."}],"max_tokens":16,"temperature":0,"chat_template_kwargs":{"enable_thinking":false}}'`);
 
@@ -62,7 +62,7 @@ const job = (unit: string, tokens = 48, more: object = {}): Promise<any> => buy(
 const texts = (dir: string): Record<string, string> => Object.fromEntries([...readFileSync(join(import.meta.dirname, "../res", dir, "strings.xml"), "utf8").matchAll(/<string name="(\w+)">([^<]*)</g)].map((m) => [m[1]!, m[2]!]));
 const JA = texts("values-ja"), EN = texts("values");
 interface Seen { readonly text: string; readonly on: boolean; readonly checked: boolean; readonly x: number; readonly y: number }
-const look = async (): Promise<Seen[]> => { const x = await sh("uiautomator dump /data/local/tmp/awai-4961-u.xml >/dev/null 2>&1; cat /data/local/tmp/awai-4961-u.xml; rm -f /data/local/tmp/awai-4961-u.xml"), of = (n: string, k: string): string => new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? ""; return [...x.matchAll(/<node [^>]*>/g)].map(([n]) => { const [l, t, r, b] = of(n, "bounds").match(/\d+/g)!.map(Number) as [number, number, number, number]; return { text: of(n, "text").replace(/&#10;/g, "\n").replace(/&amp;/g, "&"), on: of(n, "enabled") === "true", checked: of(n, "checked") === "true", x: (l + r) >> 1, y: (t + b) >> 1 }; }).filter((n) => n.text); };
+const look = async (): Promise<Seen[]> => { const x = await sh("uiautomator dump /mnt/awai-4961-u.xml >/dev/null 2>&1; cat /mnt/awai-4961-u.xml; rm -f /mnt/awai-4961-u.xml") /* in memory: the disk may be full */, of = (n: string, k: string): string => new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? ""; return [...x.matchAll(/<node [^>]*>/g)].map(([n]) => { const [l, t, r, b] = of(n, "bounds").match(/\d+/g)!.map(Number) as [number, number, number, number]; return { text: of(n, "text").replace(/&#10;/g, "\n").replace(/&amp;/g, "&"), on: of(n, "enabled") === "true", checked: of(n, "checked") === "true", x: (l + r) >> 1, y: (t + b) >> 1 }; }).filter((n) => n.text); };
 const shows = (text: string, sec = 20): Promise<Seen> => until(`"${text}" on the screen`, async () => (await look()).find((n) => n.text === text || n.text.includes(text) && text.length > 12), sec);
 const press = async (text: string): Promise<void> => { const n = await until(`"${text}" to press`, async () => (await look()).find((s) => s.text === text && s.on), 20); await sh(`input tap ${n.x} ${n.y}`); };
 const picture = async (name: string): Promise<void> => { if (!a.pictures) return; await sh("setprop ctl.stop bootanim"); await wait(600); /* after a hard start this virtual GPU leaves it lying over everything */ mkdirSync(a.pictures, { recursive: true }); const [p, ...r] = a.adb!.split(" "); writeFileSync(join(a.pictures, `${name}.png`), spawnSync(p!, [...r, "exec-out", "screencap", "-p"], { maxBuffer: 64 << 20, timeout: 60_000 }).stdout); };
@@ -134,21 +134,43 @@ const tests: Record<string, () => Promise<void>> = {
     await until("room again", async () => serving(await report()), 60);
   },
   "everything is stopped in the middle of a job while the disk takes nothing at all": async () => {
-    const unit = await lend(), fill = "/data/local/tmp/awai-4961-fill", d = job(unit, 900, { timeoutSec: 60 }).then(() => "done", (e: Error) => e.message);
+    const unit = await lend(), fill = "/data/local/tmp/awai-4961-fill"; await show(); const d = job(unit, 900, { timeoutSec: 60 }).then(() => "done", (e: Error) => e.message);
     await until("the job to run", async () => (await report()).lending.working === 1, 60);
     try {
       await sh(`n=$(df -k /data | tail -1 | awk '{print $4}'); fallocate -l $((n - 4000))k ${fill}; dd if=/dev/zero of=${fill}.2 bs=4096 2>/dev/null; true`);
-      const r = await report("stop"); assert.equal(r.own.on, false); assert.equal(r.lending.run, "paused"); notes.stopOnAFullDisk = { stored: (await sh(`cat ${DATA}/state.json`)).includes('"run":"paused"') };
+      const from = Date.now(), r = await report("stop"), ms = Date.now() - from; assert.ok(ms < 3000, `the stop took ${ms} ms`); assert.equal(r.own.on, false); assert.equal(r.lending.run, "paused"); notes.stopOnAFullDisk = { ms, stored: (await sh(`cat ${DATA}/state.json`)).includes('"run":"paused"') };
       await until("the door to close", async () => / 000$/.test(await ask()), 10); await until("the engines to end", async () => (await sh("pidof libawai_llama_server.so")).trim() === "", 10);
+      if (!(notes.stopOnAFullDisk as { stored: boolean }).stored) { await shows(JA.p_unsaved!); assert.ok((await look()).every((n) => n.text !== JA.r_working), "a stopped job is not worked on"); await picture("16-stop-not-stored-ja"); }
     } finally { await sh(`rm -f ${fill} ${fill}.2`); }
     await until("the stop on the disk", async () => { const s = await sh(`cat ${DATA}/state.json`); return s.includes('"run":"paused"') && s.includes('"own":"off"'); }, 30); assert.notEqual(await d, "done");
     await sh(`am start-foreground-service -n ${APP}/.ServerService; sleep 1`); await report("own", "on"); await sh(`am start-foreground-service -n ${APP}/.ServerService`); await until("own use again", async () => (await report())?.own.engine?.ready, 90); await report("withdraw");
   },
+  "a stop while an agreement to go on is being signed, and while the key store hangs": async () => {
+    await show(); await lend(); assert.equal((await report("pause")).error, null); await until("the desk to know", async () => { const x = (await report()).lending; return !x.waiting; }, 60);
+    // The lock is asked for. Before the PIN comes, everything is stopped from the notification.
+    await press(JA.a_again!); await wait(2000); await report("pause"); await pin(); await wait(3000);
+    assert.equal((await report()).lending.run, "paused", "the stop came last"); assert.ok((await look()).some((n) => n.text === JA.a_again));
+    // The key store hangs while it signs. The stop on the page waits for nothing, and what was signed before it does not count.
+    await present(); await show(); await sh("kill -STOP $(pidof keystore2)"); const from = Date.now();
+    let signing: Promise<Report> | null = null;
+    try { signing = report("resume"); await wait(1500); await press(JA.a_all!); await until("the door to close", async () => / 000$/.test(await ask()), 10); await until("the engine to end", async () => (await sh("pidof libawai_llama_server.so")).trim() === "", 10); notes.stopWhileTheKeyStoreHangs = { ms: Date.now() - from }; }
+    finally { await sh("kill -CONT $(pidof keystore2)"); }
+    await signing; await until("the stop on the disk", async () => { const s = await sh(`cat ${DATA}/state.json`); return s.includes('"run":"paused"') && s.includes('"own":"off"'); }, 30);
+    await sh(`am start-foreground-service -n ${APP}/.ServerService; sleep 1`); const r = await report("own", "on"); assert.equal(r.lending.run, "paused"); await sh(`am start-foreground-service -n ${APP}/.ServerService`); await until("own use again", async () => (await report())?.own.engine?.ready, 90); await report("withdraw");
+  },
+  "the engine forgets a job, and what that costs": async () => {
+    const unit = await lend(); await job(unit, 48);
+    // The same question again. An engine that still had it would take the known part from its memory.
+    const q = (what: string): Promise<string> => sh(`curl -s -m 60 -w ' %{time_total}' --unix-socket ${DATA}/jobs.sock http://x${what}`), chat = "/v1/chat/completions -d '{\"messages\":[{\"role\":\"user\",\"content\":\"Write a long story about a fisherman in ten chapters of ten long sentences each. Do not shorten it.\"}],\"max_tokens\":1,\"temperature\":0,\"chat_template_kwargs\":{\"enable_thinking\":false}}'";
+    const known = (o: string): number => Number(/"(?:cached_tokens|cache_n)":(\d+)/.exec(o)?.[1] ?? -1), after = known(await q(chat)), again = known(await q(chat)); assert.equal(after, 0, "nothing of the job was left"); assert.ok(again > 10, `the engine does keep what nobody erases: ${again}`);
+    const ms: number[] = []; for (let i = 0; i < 5; i++) { await q(chat); const o = await q("/slots/0?action=erase -X POST -d '{}'"); assert.match(o, /n_erased/); ms.push(Math.round(Number(o.split(" ").at(-1)) * 1000)); } notes.forget = { ms };
+  },
   "the owner takes the agreement back in the middle of a job": async () => {
     const unit = await lend(), d = job(unit, 900, { timeoutSec: 60 }).then(() => "done", (e: Error) => e.message); await until("the job to run", async () => (await report()).lending.working === 1, 60);
-    const r = await report("withdraw"); assert.equal(r.error, null); assert.equal(r.lending.run, "stopped"); assert.notEqual(await d, "done");
+    await show(); line(false); const r = await report("withdraw"); assert.equal(r.error, null); assert.equal(r.lending.run, "stopped"); await shows(JA.b_sending!); line(true); assert.notEqual(await d, "done");
     await until("the desk to know", () => desk.ledger.state.units[unit]!.status !== "serving", 60);
     await until("the engine for jobs to end", async () => (await report()).lending.engine === null, 30); assert.match(await ask(), /Tokyo.* 200$/s, "own use goes on");
+    await shows(JA.b_all_sent!, 120); await picture("17-taken-back-all-sent-ja"); assert.ok(!(await sh(`cat ${DATA}/state.json`)).includes('"reply"'), "no sealed answer is kept");
   },
   "off stays off after the next start": async () => {
     await report("stop"); await until("the service to end", async () => (await report()) === null, 30); await cut(); await booted(); await wait(8000);
@@ -158,10 +180,10 @@ const tests: Record<string, () => Promise<void>> = {
   "screen: the agreement, a choice of hours, and no lending without the lock": async () => {
     await fresh(); await show(); await shows(JA.ask_title!); await picture("01-agreement-ja");
     const read = new Set((await look()).map((n) => n.text)); await sh("input swipe 960 800 960 200 300; sleep 1"); (await look()).forEach((n) => read.add(n.text));
-    for (const k of ["ask_first", "ask_lead", "ask_point_idle", "ask_point_stop", "ask_point_income", "t_turn_v", "t_stop_v", "t_whom_v", "t_text_v", "t_read_v", "t_earn_v", "t_wallet_v", "t_sent_test_v", "ask_pin"]) assert.ok([...read].some((t) => t.includes(JA[k]!)), `${k} is not on the screen`);
+    for (const k of ["ask_first", "ask_lead", "ask_point_idle", "ask_point_stop", "ask_point_income", "t_turn_v", "t_stop_v", "t_whom_v", "t_text_v", "t_read_v", "t_earn_v", "t_wallet_v", "t_sent_test_v", "ask_pin"]) assert.ok([...read].some((t) => t.includes(JA[k]!.replace("%1$d %%", "10 %"))), `${k} is not on the screen`);
     assert.ok([...read].some((t) => t.includes("120 W")), "the power of this processor");
     await sh("input swipe 960 200 960 800 300; sleep 1"); await press(JA.t_when_night!); await press(JA.ask_yes!); await wait(2500); /* Android gives no picture of the lock */ await sh("input keyevent KEYCODE_BACK; sleep 1; input keyevent KEYCODE_BACK; sleep 1");
-    assert.equal((await report()).lending.run, "new", "nothing was agreed"); await show(); await shows(JA.ask_title!);
+    assert.equal((await report()).lending.run, "new", "nothing was agreed"); await show(); await shows(JA.ask_not_done!); await shows(JA.ask_title!);
     if (!(await look()).find((n) => n.text === JA.t_when_night)!.checked) await press(JA.t_when_night!);
     await agreeOnScreen(); const r = await report(); assert.equal(r.lending.night, true); await shows(JA.s_lend!); await picture("03-night-ja");
   },
