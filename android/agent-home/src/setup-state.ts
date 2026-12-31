@@ -70,6 +70,8 @@ export interface SetupSnapshot {
   profileTransferUnavailable?: boolean;
   profileTransferNote?: string;
   agentAccessEnabled?: boolean;
+  /** PC only: this PC has an open browser that can approve the link. */
+  browserApproval?: boolean;
 }
 
 export interface IdentityState {

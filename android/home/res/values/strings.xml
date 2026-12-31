@@ -30,4 +30,8 @@
     <string name="home_closed_close">Close</string>
     <string name="home_closed_link">To open it, link an account and set your age group.</string>
     <string name="home_closed_link_step">Link an account</string>
+    <string name="home_closed_ended">Your account link on this device has ended. To open it, link your account again.</string>
+    <string name="home_closed_reading">Home is still reading your account settings. The app opens when this is done.</string>
+    <string name="home_closed_unread">Home couldn’t read your account settings. Your age group is unchanged. Keep the device unlocked and try again.</string>
+    <string name="home_closed_retry">Try again</string>
 </resources>

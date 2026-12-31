@@ -38,23 +38,26 @@ public final class HomeActivity extends network.awai.platform.HostActivity {
     @Override protected void explainClosedApp(String id, LaunchRule.Outcome why, Runnable retry) { explainClosedApp(id, why, retry, () -> {}); }
     /** Runs {@code retry} when a fresh read of the age group opens the app after all, else {@code closed} and a dialog. */
     void explainClosedApp(String id, LaunchRule.Outcome why, Runnable retry, Runnable closed) {
-        if (why == LaunchRule.Outcome.DECLARE_AGE && LaunchAge.now(this) == LaunchRule.Declared.UNREADABLE) {
+        if (why == LaunchRule.Outcome.DECLARE_AGE && LaunchAge.unread(this)) {
+            Runnable slow = () -> message(Strings.get(this, ClosedApp.READING));
+            web.postDelayed(slow, 700);
             LaunchAge.read(this, () -> runOnUiThread(() -> {
+                web.removeCallbacks(slow);
                 if (isFinishing() || isDestroyed()) return;
                 LaunchRule.Outcome now = AccountGate.launch(this, id);
                 if (now == LaunchRule.Outcome.OPEN) { retry.run(); return; }
                 closed.run();
-                ClosedApp.show(this, id, now, this::declareAge);
+                ClosedApp.show(this, id, now, retry, this::declareAge);
             }));
             return;
         }
         closed.run();
-        ClosedApp.show(this, id, why, this::declareAge);
+        ClosedApp.show(this, id, why, retry, this::declareAge);
     }
     private void declareAge() {
-        if (LaunchAge.linked(this)) { showAccountPreferences(null); return; }
-        // The page has the account step of the setup; after it links, Home asks for the age group.
-        web.evaluateJavascript("window.awaiLinkAccount?.()", opened -> {
+        if (LaunchAge.linked(this) && !LaunchAge.ended(this)) { showAccountPreferences(null); return; }
+        // A refresh first: it notices a link that has just ended. The page has the account step of the setup; after it links, Home asks for the age group.
+        web.evaluateJavascript("window.awaiRefresh?.();window.awaiLinkAccount?.()", opened -> {
             if (!"true".equals(opened) && !isFinishing()) showAccountPreferences(null);
         });
     }

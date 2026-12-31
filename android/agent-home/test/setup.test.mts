@@ -359,6 +359,29 @@ test(`account link-after-setup works only when deferred and requires verified id
   assert.equal(controller.canLinkAccount(), false);
 });
 
+test("a PC offers its own browser for the approval only when that browser is open; otherwise the QR code is there at once", () => {
+  const page = (isPC: boolean, browserApproval?: boolean): string => {
+    const { host } = createMockHost({ isPC, stage: 4 });
+    const read = isPC ? host.pcSetupSnapshot! : host.setupSnapshot!;
+    const snapshot = () => JSON.stringify({ ...JSON.parse(read()!), browserApproval });
+    if (isPC) host.pcSetupSnapshot = snapshot; else host.setupSnapshot = snapshot;
+    const identity = { ...createMockIdentity(null, "waiting"), state: { status: "waiting", url: "https://awai.network/link/", code: "ABC-123", qr: "data:image/svg+xml;base64,AA==" } };
+    const controller = createSetupController({ host, identity, notify: () => {}, requestRender: () => {} });
+    controller.showAccountDetail();
+    return renderToStaticMarkup(createElement(AgentSetup, { controller, identity }));
+  };
+  for (const closed of [page(true), page(true, false)]) {
+    assert.doesNotMatch(closed, /この端末のブラウザで承認|account-qr-toggle/);
+    assert.match(closed, /class="ah-setup-qr"/);
+    assert.match(closed, /ABC-123/);
+  }
+  for (const open of [page(true, true), page(false)]) {
+    assert.match(open, /この端末のブラウザで承認/);
+    assert.match(open, /account-qr-toggle/);
+    assert.doesNotMatch(open, /class="ah-setup-qr"/);
+  }
+});
+
 test("settings, wallpaper, and screensaver bridge methods preserve exact SetupPlatform / HostActivity calls", () => {
   const { host, calls } = createMockHost({ isPC: true });
   const controller = createSetupController({
