@@ -40,6 +40,9 @@ certificate and first release version separately for each package.
 | `network.itonami.dougaka` | `Awai Android Publisher — Murakumo IPC` |
 | `network.awai.drive` | `Awai Android Publisher — network.awai.drive` |
 | `network.itonami.syachi` | `Awai Android Publisher — network.itonami.syachi` |
+| `network.awai.nyuryoku` | `Awai Android Publisher — network.awai.nyuryoku` |
+| `network.awai.yomiage` | `Awai Android Publisher — network.awai.yomiage` |
+| `com.android.talkback` | `Awai Android Publisher — com.android.talkback` |
 | `network.awai.kagitaba` | `kagitaba-apk` (`21mbp` macOS Keychain, delegated) |
 | `network.awai.burauza` | `burauza-apk` (`21mbp` macOS Keychain, delegated) |
 | `network.awai.inference.broker` | `inference-broker-apk` (`21mbp` macOS Keychain, delegated) |
@@ -61,6 +64,12 @@ registered in `delegated-sign.py` and `KeyCustody` (`REGISTERED_RELEASE_KEYS`):
 - `kagitaba-apk` (`network.awai.kagitaba`, Keychain `awai-apk-kagitaba-20261223` / `apk-rsa4096-pkcs8-der-b64`): `829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c`
 - `burauza-apk` (`network.awai.burauza`, Keychain `awai-apk-burauza-20261223` / `apk-rsa4096-pkcs8-der-b64`): `3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2`
 - `inference-broker-apk` (`network.awai.inference.broker`, Keychain `awai-apk-inference-broker-20261223` / `apk-rsa4096-pkcs8-der-b64`): `9d2f70b6d26aa0fefbbbc30edd6165cdc60e1a1bbda514edef9c68bb80a6e009`
+
+The keys for Nyuryoku, Yomiage and TalkBack were created on 2026-12-31 with the owner's approval (`orca:item:1737#e32605`).
+Their certificates are in `android/release-signing/product/public/` (SHA-256 of the certificate):
+- `network.awai.nyuryoku`: `c46702f2b579fd091e1dcc85878c80867e7c778de998b7e0af0e94dbf3491bdb`
+- `network.awai.yomiage`: `c15624535b9c8cea18c6bf1e6f10bdb5f1a97689d940d8d5bc045221ff24dc02`
+- `com.android.talkback`: `26de0ba55c91e89c3d21a0c421894f7dd214cb528f70dfb7bb16a6cf09df3e29`
 
 The owner approved the Syachi role on 2026-12-05
 ([AWAI-4282](https://linear.app/kotobalabs/issue/AWAI-4282)). Syachi has its own
@@ -152,6 +161,16 @@ the APK and APEX keys of the OS from the 7735HS PC, so a module that both produc
 | Secure Boot | `Awai OS VM arm64 UEFI Secure Boot PK v1`, `… KEK v1`, `… db v1` | no |
 | APKs, APEX containers and payloads | the PC's items, listed in [`roles.json`](android/release-signing/product/roles.json) | yes |
 | Apps under "publisher signing" above | the publisher's own key | yes |
+
+Created on 2026-12-31 with the owner's approval (`orca:item:1731#e32597`, date in `#e32832`), in one sitting. OTA and AVB have a copy in the delegated vault; PK, KEK and db do not.
+
+| Key | Public fingerprint (SHA-256) |
+| --- | --- |
+| OTA v1, certificate | `ec0166df82775bc5c53cca256dbe5b6b27d03955cc4a3258ba38bb01abbcf83b` |
+| AVB v1, key in the AVB format | `0748679ab9f161aa1618555f441aa4792873d70c380cd3d972c4f805dd32433e` |
+| Secure Boot PK v1, certificate | `28298fdc7a6aa7ed0beec20fbb899889668e6df2b9e8b92decbe882b85d7637c` |
+| Secure Boot KEK v1, certificate | `e775a218833fea5ee96f5e2795e6ace59d3b73783461c6ce5bd08e58f7a237d2` |
+| Secure Boot db v1, certificate | `12333ab26ce4ec453b9179d4d05f8e38d2055ef2d3110aa4f317f866d34f97d2` |
 
 - The approval covers making these five keys and using the PC's OS keys for arm64. A copy in the delegated vault, publishing,
   a replacement or a further key is a new owner decision. PK, KEK and db are never delegated.
