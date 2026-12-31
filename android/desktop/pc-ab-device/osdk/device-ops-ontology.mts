@@ -88,6 +88,7 @@ export const DEVICE_PROCEDURE_NAMES = [
   "standard-app-screenshot",
   "standard-app-screen-record",
   "qa-device-run",
+  "measure-model",
   "installer-diagnostics-verify",
   "fleet-server-status",
   "unit-device-json",

@@ -32,6 +32,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DEVICE_OPS_POLICY, MAX_FACT_AGE_MS, controlPathsAvailable, factsOf } from "./device-ops.mts";
 import { FleetError, Journal, act, osdkMirror, type Writer } from "./fleet-ops.mts";
+import { MEASURE_MODEL } from "./measure-model-procedure.mts";
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const sha256 = (v: unknown) => createHash("sha256").update(typeof v === "string" ? v : JSON.stringify(v)).digest("hex");
@@ -475,7 +476,7 @@ export const PROCEDURES: Record<string, Procedure> = {
         ...(p["boot-route"] ? [`--boot-route=${p["boot-route"]}`] : []), ...(p["boot-manifest"] ? [`--boot-manifest=${p["boot-manifest"]}`] : [])],
     }],
   },
-  "installer-diagnostics-verify": {
+  "measure-model": MEASURE_MODEL, "installer-diagnostics-verify": {
     effect: "read-only", targets: ["host"], purpose: "Check an exported installer diagnostics.json (support volume mounted on this host) with agent.py's own event filter",
     scripts: [SCRIPTS.installerAgent, SCRIPTS.installerCore, SCRIPTS.installerDiagnostics],
     params: { file: { re: RE.absPath, required: true } },
@@ -838,7 +839,6 @@ export async function execute(ctx: ProcedureContext, runId: string, receipt: str
   await complete({ state: ok ? "done" : "failed", resultSummary: summary.slice(0, 1000), evidenceSha256: sha256(results) });
   return { runId, state: ok ? "done" : "failed", summary, results };
 }
-
 
 // ------------------------------------------------------------------------------------------------------- CLI
 
