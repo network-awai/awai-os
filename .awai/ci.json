@@ -177,6 +177,11 @@
           "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci perf-awai-os-ota-webview-ipc"
         },
         {
+          "id": "adr-oac-conformance",
+          "parallel": true,
+          "run": "node --test docs/adr/oac/20261123-no-r2-yataverse-only.test.mts"
+        },
+        {
           "id": "pipeline-run-all",
           "run": "node pipeline-ops.mts run-all --state /tmp/ci-pipeline-state.json --skip-remote --json > /tmp/run-all.json",
           "workdir": "android/desktop/pc-ab-device/osdk"

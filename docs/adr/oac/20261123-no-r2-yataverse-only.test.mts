@@ -1,7 +1,7 @@
 // Conformance test for docs/adr/20261123-no-r2-yataverse-only.md (KOTOBA-1123).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -29,8 +29,20 @@ test("evaluator: new matches fail, baseline matches pass, stale baseline fails",
   assert.equal(r.scannedFiles, 3);
 });
 
+/** Tracked files; a CI source tree without `.git` is walked instead (installed dependencies are skipped). */
+function trackedOrWalked(): string[] {
+  try {
+    return execFileSync("git", ["-C", root, "ls-files"], { encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] }).split("\n").filter(Boolean);
+  } catch {
+    return (readdirSync(root, { recursive: true, withFileTypes: true }) as import("node:fs").Dirent[])
+      .filter((d) => d.isFile())
+      .map((d) => join(d.parentPath, d.name).slice(root.length).replace(/^\/+/, ""))
+      .filter((p) => !/(^|\/)(node_modules|\.git|\.pnpm-store)\//.test(p));
+  }
+}
+
 test("repository conforms: no new R2 / direct-B2 dependency and no stale baseline entry", () => {
-  const paths = execFileSync("git", ["-C", root, "ls-files"], { encoding: "utf8", maxBuffer: 1 << 28 }).split("\n").filter(Boolean);
+  const paths = trackedOrWalked();
   const files = paths.flatMap((p) => {
     const f = join(root, p);
     if (!existsSync(f) || statSync(f).size > 4_000_000) return [];
