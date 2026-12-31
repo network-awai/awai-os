@@ -76,6 +76,8 @@ const fresh = async (): Promise<void> => { await sh(`am force-stop ${APP}`); ass
 /** Asks like another computer of the network: the status, 0 when nobody opens, and the text. */
 const near = async (key: string | null, extra: string[] = [], path = "/v1/chat/completions"): Promise<[number, string]> => {
   const [p, ...r] = a.near!.split(" "), o = spawnSync(p!, [...r, "-s", "-m", "60", "-w", " %{http_code}", ...(key ? ["-H", `Authorization: Bearer ${key}`] : []), ...extra, ...(path.endsWith("completions") ? ["-d", '{"messages":[{"role":"user","content":"What is the capital of Japan? One word."}],"max_tokens":16,"temperature":0,"chat_template_kwargs":{"enable_thinking":false}}'] : []), `http://${await lan()}:18900${path}`], { encoding: "utf8", timeout: 70_000 });
+  // With a proxy, curl ends with 7 when the proxy itself does not answer, and with 97 when the device does not open.
+  if (o.error || a.near!.includes("--proxy") && o.status === 7) throw new Error("the other computer is away");
   return [Number(o.stdout.split(" ").at(-1)), o.stdout];
 };
 /** The address the device has on its cable or Wi-Fi. */
