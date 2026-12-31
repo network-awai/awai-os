@@ -1,6 +1,6 @@
 // AWAI-4889: an image build gives way before other services of the shared host. The real step runs against a fake Soong and a fake /proc.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -13,7 +13,7 @@ const meminfo = (availableGiB: number, swapGiB: number) => `MemTotal:       9436
 const guard = { ...BUILD_GUARD, everySec: 0.1, graceSec: 1 };
 
 /** Run the step with `soong` (Python) as the build; the fake /proc is ../proc for it. */
-function build(soong: string, o: { free?: [number, number]; processes?: Record<string, string[]>; input?: object } = {}) {
+function build(soong: string, o: { free?: [number, number]; processes?: Record<string, string[]>; input?: object; change?: string } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "guard-")), src = path.join(dir, "src"), proc = path.join(dir, "proc"), ui = path.join(src, "build/soong/soong_ui.bash");
   mkdirSync(path.dirname(ui), { recursive: true }); mkdirSync(proc);
   writeFileSync(ui, `#!/usr/bin/env python3\nimport os, signal, sys, time\n${soong}\n`); chmodSync(ui, 0o755);
@@ -23,6 +23,7 @@ function build(soong: string, o: { free?: [number, number]; processes?: Record<s
   writeFileSync(files[0], SOURCE_BUILD_OVERLAY_STEP);
   writeFileSync(files[1], JSON.stringify({ workdir: dir, testMode: true, lowerSource: src, layerRoot: path.join(dir, "layer"), product: "lineage_Generic_arm64_awai_ab", variant: "user",
     jobs: 4, outDirName: "out", minFreeGiB: 0, stopBelowGiB: 0, guard, procRoot: proc, ...o.input }));
+  if (o.change) spawn("python3", ["-I", "-c", `import os, time\nos.chdir(${JSON.stringify(proc)})\ntime.sleep(1.1)\n${o.change}`], { stdio: "ignore" });
   execFileSync("python3", ["-I", ...files], { timeout: 30_000 });
   return { dir, src, out: JSON.parse(readFileSync(files[2], "utf8")) };
 }
@@ -38,6 +39,24 @@ test("a build does not start when memory or swap is short, or while another imag
     assert.match(build(never, { processes: { 41: argv } }).out.error, /another image build runs on this host: process 41/);
   // A shell that only looks for a build is none.
   assert.ok(existsSync(path.join(build(never, { processes: { 41: ["bash", "-c", "pgrep soong_ui"], 42: ["node", "x"] } }).src, "started")));
+});
+
+test("a build may wait for the memory and for the end of another image build, and starts at the first moment it can", () => {
+  // A second process changes the fake /proc after 1.1 s.
+  const later = (o: { free: [number, number]; processes?: Record<string, string[]> }, waitMinutes: number, change: string) =>
+    build("open('started', 'w')", { ...o, input: { waitMinutes }, change });
+  const memory = later({ free: [50, 30] }, 1, `open("meminfo", "w").write(${JSON.stringify(meminfo(61, 30))})`);
+  assert.equal(memory.out.soongRc, 0, memory.out.error);
+  assert.ok(memory.out.memory.waitedSeconds >= 1 && memory.out.memory.waitedSeconds < 20);
+  const other = later({ free: [70, 30], processes: { 41: ["siso", "ninja"] } }, 1, `os.remove("41/cmdline")`);
+  assert.ok(other.out.memory.waitedSeconds >= 1);
+  // Never below the start values: at the end of the time it refuses, with the best reading.
+  const never = later({ free: [50, 30] }, 0.02, `open("meminfo", "w").write(${JSON.stringify(meminfo(59, 11))})`);
+  assert.match(never.out.error, /not enough free memory to start: .*; waited 0 minutes, at best 59\.0 GiB available with 11\.0 GiB swap free/);
+  assert.ok(!existsSync(path.join(never.src, "started")) && !existsSync(path.join(never.dir, "layer")));
+  const re = BUILD_ACTIONS["source-build-overlay"].params.waitMinutes.re;
+  for (const good of ["0", "5", "45", "99", "100", "120"]) assert.match(good, re);
+  for (const bad of ["121", "130", "200", "-1", "1.5", ""]) assert.doesNotMatch(bad, re);
 });
 
 test("the build is asked to stop when the host gets short of memory or swap, and may save its state first", () => {
@@ -76,7 +95,7 @@ test("the Action gives the build its limits and the number of memory-heavy jobs"
   assert.match(HOSTED_PROGRAM, /"--property=%s=%s" % kv for kv in sorted\(a\["input"\]\.get\("unitLimits", \{\}\)\.items\(\)\)/);
   const r = build("open('jobs', 'w').write(os.environ['NINJA_HIGHMEM_NUM_JOBS'])", { input: { highmemJobs: "2" } });
   assert.equal(readFileSync(path.join(r.src, "jobs"), "utf8"), "2");
-  assert.deepEqual(Object.keys(r.out.memory), ["peakGiB", "peakProcessesGiB", "peakSwapGiB", "kernelKills", "guard", "analysisLimit"]);
+  assert.deepEqual(Object.keys(r.out.memory), ["peakGiB", "peakProcessesGiB", "peakSwapGiB", "kernelKills", "guard", "analysisLimit", "waitedSeconds"]);
 });
 
 test("the memory limit reaches the analysis without a change of the source: a source without the edit gets it as a bind", () => {

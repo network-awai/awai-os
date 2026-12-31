@@ -4030,7 +4030,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       highmemJobs: { re: /^([1-9]|1[0-6])$/, default: "2", doc: "how many of the jobs may be metalava, R8 and the like at once (NINJA_HIGHMEM_NUM_JOBS)" },
       targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, buildNumber: { re: /^\d{10}$/, doc: "ro.build.version.incremental" }, buildDateTime: { re: /^\d{10}$/, doc: "ro.build.date.utc in seconds, without it the time of the build. An update is refused when its date is older than the installed one: an older image made after its successor needs an earlier date" }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
       targets: { re: new RegExp(`^(target-files-package otatools|nothing|droid hosttar|Updater sysconfig_awai_updater|AwaiAgentAccess privapp_allowlist_network\\.awai\\.agentaccess\\.xml hiddenapi_allowlist_network\\.awai\\.agentaccess\\.xml default-permissions_network\\.awai\\.agentaccess\\.xml|${WAGARA_RRO_TARGETS}|${FRAMEWORK_DEFAULTS_RRO_TARGETS}|${SERVICES_TARGETS}|${DOCUMENTSUI_TARGETS}|${LINEAGE_SETUPWIZARD_TARGETS}|${LAUNCHER3_QUICKSTEP_TARGETS}|${LINEAGE_SETTINGS_PROVIDER_TARGETS})$`), default: "target-files-package otatools", doc: "allowlisted Soong targets; nothing: the analysis only, with the SHA-256 of its build files" },
-      minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
+      minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" }, waitMinutes: { re: /^(\d|[1-9]\d|1[01]\d|120)$/, default: "0", doc: "how long to wait for free memory and the end of another image build before the start; 0 refuses at once" },
     },
     impl: {
       kind: "hosted", step: SOURCE_BUILD_OVERLAY_STEP, user: "root", timeoutMs: 12 * 3600_000,
@@ -4038,7 +4038,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
         lowerSource: p.lowerSource, lowerLayers: split(p.lowerLayers), layerRoot: p.layerRoot, hide: split(p.hide),
         binds: split(p.binds).map((b) => ({ target: b.slice(0, b.indexOf("=")), source: b.slice(b.indexOf("=") + 1) })),
         hostTools: p.hostTools, mergedAt: p.mergedAt, soongNinja: truthy(p.soongNinja), ccache: truthy(p.ccache), product: p.product, variant: p.variant, jobs: Number(p.jobs), targetRelease: p.targetRelease, buildNumber: p.buildNumber, buildDateTime: p.buildDateTime,
-        outDirName: p.outDirName, targets: p.targets, minFreeGiB: Number(p.minFreeGiB), stopBelowGiB: Number(p.stopBelowGiB), highmemJobs: p.highmemJobs, guard: BUILD_GUARD, unitLimits: BUILD_UNIT_LIMITS,
+        outDirName: p.outDirName, targets: p.targets, minFreeGiB: Number(p.minFreeGiB), stopBelowGiB: Number(p.stopBelowGiB), highmemJobs: p.highmemJobs, waitMinutes: Number(p.waitMinutes ?? 0), guard: BUILD_GUARD, unitLimits: BUILD_UNIT_LIMITS,
       }),
     },
     replaces: ["build_full.py / build_updater139.py (AWAI-4297 root overlay builds on gad, run by hand)"],
