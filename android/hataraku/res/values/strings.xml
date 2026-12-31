@@ -37,6 +37,7 @@
     <string name="t_wallet_v">If you agree, a test wallet is made on this computer. Changing it later needs your screen lock.</string>
     <string name="t_sent">What is sent</string>
     <string name="t_sent_v">Running times, job records, answers and signatures go to the relay server of Awai (%1$s). No way in from outside is opened.</string>
+    <string name="t_sent_test_v">Running times, job records, answers and signatures go to a relay server for tests (inside this computer). No way in from outside is opened.</string>
     <string name="t_when_always">Any time</string>
     <string name="t_when_night">Only at night (22:00 to 7:00)</string>
     <string name="t_turn">Order</string>

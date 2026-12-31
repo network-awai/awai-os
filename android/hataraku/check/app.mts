@@ -158,7 +158,7 @@ const tests: Record<string, () => Promise<void>> = {
   "screen: the agreement, a choice of hours, and no lending without the lock": async () => {
     await fresh(); await show(); await shows(JA.ask_title!); await picture("01-agreement-ja");
     const read = new Set((await look()).map((n) => n.text)); await sh("input swipe 960 800 960 200 300; sleep 1"); (await look()).forEach((n) => read.add(n.text));
-    for (const k of ["ask_first", "ask_lead", "ask_point_idle", "ask_point_stop", "ask_point_income", "t_turn_v", "t_stop_v", "t_whom_v", "t_text_v", "t_read_v", "t_earn_v", "t_wallet_v", "ask_pin"]) assert.ok([...read].some((t) => t.includes(JA[k]!)), `${k} is not on the screen`);
+    for (const k of ["ask_first", "ask_lead", "ask_point_idle", "ask_point_stop", "ask_point_income", "t_turn_v", "t_stop_v", "t_whom_v", "t_text_v", "t_read_v", "t_earn_v", "t_wallet_v", "t_sent_test_v", "ask_pin"]) assert.ok([...read].some((t) => t.includes(JA[k]!)), `${k} is not on the screen`);
     assert.ok([...read].some((t) => t.includes("120 W")), "the power of this processor");
     await sh("input swipe 960 200 960 800 300; sleep 1"); await press(JA.t_when_night!); await press(JA.ask_yes!); await wait(2500); /* Android gives no picture of the lock */ await sh("input keyevent KEYCODE_BACK; sleep 1; input keyevent KEYCODE_BACK; sleep 1");
     assert.equal((await report()).lending.run, "new", "nothing was agreed"); await show(); await shows(JA.ask_title!);
@@ -192,7 +192,7 @@ const tests: Record<string, () => Promise<void>> = {
     } finally { await modelBack(); }
   },
   "screen: stop everything, and own use again": async () => {
-    await show(); if ((await look()).some((n) => n.text === JA.ask_no)) { await press(JA.ask_no!); await wait(1500); } await press(JA.a_all!); await until("everything to stop", async () => { const r = await report(); return !r || !r.own.on && r.lending.run !== "on"; }, 20); await shows(JA.a_own_start!); await picture("10-all-stopped-ja"); assert.match(await ask(), / 000$/);
+    await sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`); await show(); if ((await look()).some((n) => n.text === JA.ask_no)) { await press(JA.ask_no!); await wait(1500); } await press(JA.a_all!); await until("everything to stop", async () => { const r = await report(); return !r || !r.own.on && r.lending.run !== "on"; }, 20); await shows(JA.a_own_start!); assert.ok(!(await look()).some((n) => n.text === JA.a_all), "nothing is left to stop"); await picture("10-all-stopped-ja"); assert.match(await ask(), / 000$/);
     await press(JA.a_own_start!); await until("own use again", async () => (await report())?.own.engine?.ready, 60); assert.match(await ask(), /Tokyo.* 200$/s);
   },
   "screen: English, dark, and as narrow as a phone": async () => {

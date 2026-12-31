@@ -69,6 +69,7 @@ public final class MainActivity extends Activity {
     /** Texts for the last press that did not work; 0 for none. */
     private int trouble, troubleBody;
     private LinearLayout main, foot;
+    private View edge;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -91,7 +92,7 @@ public final class MainActivity extends Activity {
         foot = wide() ? row(16) : column(8);
         foot.setGravity(Gravity.CENTER);
         foot.setPadding(dp(16), dp(12), dp(16), dp(12));
-        View edge = new View(this);
+        edge = new View(this);
         edge.setBackgroundColor(getColor(R.color.border));
         root.addView(head);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -99,6 +100,7 @@ public final class MainActivity extends Activity {
         root.addView(foot, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.setOnApplyWindowInsetsListener((v, i) -> { android.graphics.Insets s = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()); v.setPadding(s.left, s.top, s.right, s.bottom); return WindowInsets.CONSUMED; });
         main.addView(text(getString(R.string.s_starting), 16, R.color.muted, false));
+        shut();
         setContentView(root);
     }
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("look", look); b.putBoolean("night", night); }
@@ -163,9 +165,13 @@ public final class MainActivity extends Activity {
         main.removeAllViews(); foot.removeAllViews();
         if (trouble != 0) banner("warn", getString(trouble), getString(troubleBody), 0, null);
         if (agreement) agreement(); else running(Show.of(state, System.currentTimeMillis() / 1000), lend);
+        shut();
         View again = focus == View.NO_ID ? null : getWindow().getDecorView().findViewById(focus);
         if (again != null) again.requestFocus();
     }
+
+    /** Without a button at the bottom there is no line and no empty band either. */
+    private void shut() { int v = foot.getChildCount() == 0 ? View.GONE : View.VISIBLE; foot.setVisibility(v); edge.setVisibility(v); }
 
     private void agreement() {
         List<?> no = (List<?>) state.get("no");
@@ -194,7 +200,8 @@ public final class MainActivity extends Activity {
         fact(table, R.string.t_read, getString(R.string.t_read_v), null);
         fact(table, R.string.t_earn, getString(R.string.t_earn_v), null);
         fact(table, R.string.t_wallet, getString(R.string.t_wallet_v), null);
-        fact(table, R.string.t_sent, getString(R.string.t_sent_v, Uri.parse(machine.origin).getHost()), null);
+        String relay = Uri.parse(machine.origin).getHost();
+        fact(table, R.string.t_sent, "127.0.0.1".equals(relay) ? getString(R.string.t_sent_test_v) : getString(R.string.t_sent_v, relay), null);
         add(main, table, 16);
         foot.addView(text(getString(R.string.ask_pin), 14, R.color.muted, false));
         add(foot, button(R.string.ask_no, "tonal", () -> { look = false; act(() -> machine.setAsked()); allowNotices(); }), 16);
