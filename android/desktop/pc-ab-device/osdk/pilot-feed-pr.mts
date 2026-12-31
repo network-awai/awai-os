@@ -1,8 +1,9 @@
 // feed-pr and merge-feed-pr of the awai-sign-publish ontology: the pull request of a pilot index change and its merge.
 //
-// GitHub has no required checks on this repository, so `gh pr merge --auto` merges at once (AWAI-5007, PR #1575).
-// feed-pr therefore only opens the pull request. merge-feed-pr reads the checks itself and merges only the commit
-// it has read them for. CI takes minutes to an hour, so the two are separate runs and nothing waits in between.
+// GitHub requires both checks on `main` since 2026-12-31 (AWAI-5033), after PR #1575 (AWAI-5007) merged before CI.
+// feed-pr still only opens the pull request, and merge-feed-pr still checks both statuses itself and merges only
+// the commit it read them for, because an administrator's account could otherwise merge without them. CI takes
+// minutes to an hour, so the two are separate runs and nothing waits in between.
 import { join } from "node:path";
 import {
   PILOT, RE, SignPublishError, changedIndexKeys, dirtyPaths, fileSha256, gitOut, indexSha256s, isPilotKey, pilotKeysBetween,

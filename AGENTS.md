@@ -401,6 +401,8 @@ and progress metadata free of transcripts, private identities and session IDs.
 
 - 着地は PR 経由の **squash merge** に統一する: `gh pr merge --squash --delete-branch`。merge commit と rebase merge は使わない。
 - `main` への直接 push、`gh api .../merges`、ローカルの `git merge` で着地しない。
+- `main` にマージできるのは、`awai-vm/osdk-cicscd-toc` と `awai-vm/apk` の両方が、その PR の最新の commit で通ったときだけ (owner decision 2026-12-31, AWAI-5033)。結果が出るまで待つ。gad の CI が回ってこないときは、`awai-repo-ci.mts run --pr <n> --execute --publish` で頼む。
+- `gh pr merge --admin` と、API での直接のマージは使わない。使ってよいのは、gad の CI が止まっていて、オーナーがその PR について認めたときだけ。使ったら、理由と、あとで通した検査の結果を Linear に書く。
 - **branch は remote にも local にも残さない。** squash merge では local branch が `main` の ancestry に残らないため `git branch -d` は拒否される。`gh pr view <n> --json headRefOid` の値と `git rev-parse <branch>` が一致することを確かめてから `git branch -D` で消す。
 - 消す前に必ず `gh pr list --head <branch> --state all` を見る。open の PR がある branch、未マージの branch は消さない。
 - 終わりの状態: `git branch -a` に自分の作業 branch が 1 本も無いこと。
