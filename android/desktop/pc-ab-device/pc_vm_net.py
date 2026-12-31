@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""AWAI-4953: the false internet of pc_vm.py, without root and without a network namespace.
+"""AWAI-4953: the false internet of the virtual PC, without root and without a network namespace.
 
 QEMU's own network stays closed (restrict=on). Two things are added to it, and nothing else leaves the VM:
   dns DIR             gets every packet of the guest from a QEMU filter, answers DNS itself with FRONT and passes the rest on. It answers DHCP
