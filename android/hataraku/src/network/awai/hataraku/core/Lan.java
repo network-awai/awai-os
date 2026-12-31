@@ -11,7 +11,8 @@ import java.util.Locale;
  * key before anybody has opened the screen lock, and nobody can read it from there.
  *
  * The key is not bound to how it is carried. The way is encrypted ({@link Tls}) unless the owner chose the other one with the
- * same press; a door that was opened before there was a choice is encrypted too.
+ * same press. A door that was opened before there was a choice stays closed: its key went through the network in the open, and
+ * whoever heard it could pose as this computer.
  */
 public final class Lan {
     /** The address of this computer in its network, and how many bits of it name the network. */
@@ -34,14 +35,14 @@ public final class Lan {
     public Lan(Store store) { this.store = store; }
 
     /** The digest of the key, or null while the door is closed to the network. */
-    public String digest() { return halt.what() != null ? null : Json.str(store.read(), "lan"); }
+    public String digest() { Way w = way(); return w == null ? null : w.digest; }
     /** @param digest that of the key; @param plain not encrypted, because the owner wanted it so */
     public record Way(String digest, boolean plain) {}
     /** How the door is open, or null while it is closed. */
     public Way way() {
         if (halt.what() != null) return null;
         java.util.Map<String, Object> s = store.read();
-        return Json.str(s, "lan") == null ? null : new Way(Json.str(s, "lan"), Boolean.TRUE.equals(s.get("lanPlain")));
+        return Json.str(s, "lan") != null && s.get("lanPlain") instanceof Boolean plain ? new Way(Json.str(s, "lan"), plain) : null;
     }
     /** Whether the disk would open it again. */
     public boolean unsettled() { return halt.what() != null && store.read().get("lan") != null; }

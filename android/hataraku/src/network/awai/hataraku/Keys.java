@@ -81,13 +81,13 @@ final class Keys {
     }
 
     /** Works before anybody has opened the screen lock, like that of the machine: other computers go on after a power cut. The TLS of Android makes the digest itself. */
-    static Tls line(InetAddress here) throws GeneralSecurityException {
+    static Tls line(InetAddress here, byte[] before) throws GeneralSecurityException {
         if (!store().containsAlias(LINE)) make(LINE, new KeyGenParameterSpec.Builder(LINE, KeyProperties.PURPOSE_SIGN).setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1")).setDigests(KeyProperties.DIGEST_NONE, KeyProperties.DIGEST_SHA256).build());
         KeyStore k = store();
         PrivateKey key = (PrivateKey) k.getKey(LINE, null);
         Certificate c = k.getCertificate(LINE);
         if (key == null || c == null) throw new GeneralSecurityException("no-key-for-the-line");
-        return new Tls(c.getPublicKey(), key, data -> { Signature s = Signature.getInstance("SHA256withECDSA"); s.initSign(key); s.update(data); return s.sign(); }, here);
+        return new Tls(c.getPublicKey(), key, data -> { Signature s = Signature.getInstance("SHA256withECDSA"); s.initSign(key); s.update(data); return s.sign(); }, here, before);
     }
 
     record Wallet(Records.Signer payee, String address) {

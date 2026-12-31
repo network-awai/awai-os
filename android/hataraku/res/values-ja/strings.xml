@@ -167,7 +167,7 @@
     <string name="net_look">ほかのコンピューターからも使う</string>
     <string name="net_lead">家や会社の、同じネットワークにあるコンピューターから、この AI を使えるようにします。</string>
     <string name="net_key">鍵</string>
-    <string name="net_key_v">使うには鍵が必要です。鍵は、この次の画面に出ます。使わせたい人にだけ伝えてください。</string>
+    <string name="net_key_v">使うには鍵が必要です。鍵は、この次の画面に出ます。鍵を持つ人は、ほかの人の質問を読むこともできます。質問を読まれてもよい人にだけ伝えてください。</string>
     <string name="net_far">インターネット</string>
     <string name="net_far_v">ルーターでこの番号（18900）を外へ開かないかぎり、インターネットからは使えません。</string>
     <string name="net_stop_v">「閉じる」を 1 回押すと、すぐに使えなくなります。もう一度開くと、鍵は新しくなります。閉じるまでは、電源を入れ直しても、別のネットワークにつないでも、開いたままです。</string>
@@ -193,5 +193,5 @@
     <string name="net_plain_look">暗号化せずに使う</string>
     <string name="net_secure">この接続は暗号化されます。</string>
     <string name="net_secure_body">使う側では、つなぐプログラムにこのアドレスを入れます。使うアプリには、アドレス http://127.0.0.1:18900/v1 と、この鍵を入れます。</string>
-    <string name="b_net_no_certificate">暗号化の準備ができなかったので、閉じたままです。「閉じる」を押して、もう一度開いてください。</string>
+    <string name="b_net_no_certificate">暗号化の準備ができなかったので、閉じたままです。自動でもう一度試します。この表示が続くときは、コンピューターを再起動してください。</string>
 </resources>

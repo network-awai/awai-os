@@ -167,7 +167,7 @@
     <string name="net_look">Use from other computers too</string>
     <string name="net_lead">Lets the computers in the same network at your home or office use this AI.</string>
     <string name="net_key">Key</string>
-    <string name="net_key_v">They need a key. You see it on the next page. Give it only to people who may use this AI.</string>
+    <string name="net_key_v">They need a key. You see it on the next page. Whoever has it can also read the questions of the others. Give it only to people who may do that.</string>
     <string name="net_far">Internet</string>
     <string name="net_far_v">Nobody can use it from the internet, unless you open this number (18900) to the outside in your router.</string>
     <string name="net_stop_v">Press “Close” once and it ends at once. When you open it again, there is a new key. Until you close it, it stays open, also after a restart and in another network.</string>
@@ -193,5 +193,5 @@
     <string name="net_plain_look">Use it without encryption</string>
     <string name="net_secure">This connection is encrypted.</string>
     <string name="net_secure_body">On the other computer, give this address to the program that connects. Give the app you use the address http://127.0.0.1:18900/v1 and this key.</string>
-    <string name="b_net_no_certificate">It stays closed, because the encryption could not be prepared. Press “Close” and open it again.</string>
+    <string name="b_net_no_certificate">It stays closed, because the encryption could not be prepared. The computer tries again by itself. If this stays, restart it.</string>
 </resources>

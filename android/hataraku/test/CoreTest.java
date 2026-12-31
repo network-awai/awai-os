@@ -200,8 +200,9 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         try (Face face = new Face(new Face.Inside() { public Model.Found model() { return model; } public Chat.Engine engine() { return engine; } public boolean opens(String digest) { return digest.equals(lan.digest()); } }, 20_000 + new java.util.Random().nextInt(10_000))) { // below the ports a system gives out by itself
             String own = "127.0.0.1:" + face.port(), at = place.here().getHostAddress() + ":" + face.port();
             is("network, closed from the start", -1, status(at, at, key));
-            face.network(place, lan.digest(), null); is("network, never switched on", -1, status(at, at, key));
-            lan.open(key, true, lan.pressed()); face.network(place, lan.digest(), null);
+            face.network(place, lan.way(), null); is("network, never switched on", -1, status(at, at, key));
+            lan.open(key, false, lan.pressed()); face.network(place, lan.way(), null); is("encrypted, but there is no certificate: closed", -1, status(at, at, key)); is("and it does not say where", null, face.networkAddress());
+            lan.open(key, true, lan.pressed()); face.network(place, lan.way(), null);
             is("network, where", "http://" + at, face.networkAddress());
             is("network, no key", 401, status(at, at, null));
             is("network, wrong key", 401, status(at, at, Lan.newKey()));
@@ -249,7 +250,7 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
             began.acquire();
             String next = Lan.newKey(); lan.open(next, true, lan.pressed());
             is("the old key, before the door knows of the new one", -1, status(at, at, key));
-            face.network(place, lan.digest(), null);
+            face.network(place, lan.way(), null);
             is("the old key", 401, status(at, at, key)); is("the new key", 200, status(at, at, next));
             go.release(9);
             int whole = 0; for (var x : asked) if (((String) x.get()[1]).endsWith("half!")) whole++;
@@ -260,7 +261,7 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
             var last = all.submit(() -> ask(to(at), at, next, "/v1/chat/completions", q));
             began.acquire();
             int before = ended.get();
-            lan.close(); is("closed from the press on", null, lan.digest()); face.network(place, lan.digest(), null);
+            lan.close(); is("closed from the press on", null, lan.digest()); face.network(place, lan.way(), null);
             is("the engine stops working for the one that was cut off", true, ended.get() > before);
             is("a question is cut off when the door closes", false, ((String) last.get()[1]).endsWith("half!"));
             is("network, closed again", -1, status(at, at, next)); is("where, when closed", null, face.networkAddress());
@@ -269,10 +270,10 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
             lan.settle(); is("closed after a power cut too", null, new Lan(new Store(f.toFile())).digest());
             is("a key that is no longer the one", false, lan.opens(next));
             go.release(9);
-            lan.open(key, true, lan.pressed()); face.network(place, lan.digest(), null); is("open again", 200, status(at, at, key));
+            lan.open(key, true, lan.pressed()); face.network(place, lan.way(), null); is("open again", 200, status(at, at, key));
             Face gone = new Face(new Face.Inside() { public Model.Found model() { return model; } public Chat.Engine engine() { return engine; } }, 30_000 + new java.util.Random().nextInt(2_000));
-            gone.network(place, lan.digest(), null); is("another one opens", true, gone.networkAddress() != null);
-            gone.close(); gone.network(place, lan.digest(), null); is("after the end nothing opens again", null, gone.networkAddress());
+            gone.network(place, lan.way(), null); is("another one opens", true, gone.networkAddress() != null);
+            gone.close(); gone.network(place, lan.way(), null); is("after the end nothing opens again", null, gone.networkAddress());
         } finally { all.shutdownNow(); f.toFile().delete(); }
     }
     /** The known addresses of the secrets 1, 2 and of the first account of Anvil, and the known digests of nothing and of a text longer than one block. */
@@ -427,7 +428,7 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         Thread b = waiting(off, lan::settle); d.go(); a.join(); b.join();
         is("close is the last word", List.of(false, false), List.of(lan.digest() != null, d.store.read().containsKey("lan")));
         int before = lan.pressed(); lan.close(); is("closed while the owner types the PIN for a new key", "stopped-meanwhile", said(() -> lan.open(Lan.newKey(), true, before))); lan.settle();
-        String key = Lan.newKey(); lan.open(key, true, lan.pressed()); is("open", true, lan.opens(key)); is("open, not encrypted", new Lan.Way(lan.digest(), true), lan.way()); lan.open(key, false, lan.pressed()); is("open, encrypted", new Lan.Way(lan.digest(), false), lan.way()); d.store.write(s -> s.remove("lanPlain")); is("a door from before there was a choice is encrypted", false, lan.way().plain());
+        String key = Lan.newKey(); lan.open(key, true, lan.pressed()); is("open", true, lan.opens(key)); is("open, not encrypted", new Lan.Way(lan.digest(), true), lan.way()); lan.open(key, false, lan.pressed()); is("open, encrypted", new Lan.Way(lan.digest(), false), lan.way()); d.store.write(s -> s.remove("lanPlain")); is("a door from before there was a choice stays closed", List.of(true, true, false), java.util.Arrays.asList(lan.way() == null, lan.digest() == null, lan.opens(key))); lan.open(key, false, lan.pressed());
         d.full(true); lan.close(); is("the disk does not take it", true, said(lan::settle).contains("state.json")); is("it holds, and it is known that it is not stored", List.of(false, true), List.of(lan.opens(key), lan.unsettled()));
         d.full(false); lan.settle(); is("stored", List.of(false, false), List.of(lan.unsettled(), d.store.read().containsKey("lan")));
     } }

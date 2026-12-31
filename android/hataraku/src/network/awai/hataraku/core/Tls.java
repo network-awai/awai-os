@@ -35,9 +35,14 @@ public final class Tls {
     /** Signs with SHA-256 and ECDSA. The key itself stays where it is, in the key store of Android. */
     public interface Signer { byte[] sign(byte[] data) throws GeneralSecurityException; }
 
-    /** @param secret an EC key on the curve P-256, which only the TLS of the system uses */
-    public Tls(PublicKey open, PrivateKey secret, Signer signer, InetAddress here) throws GeneralSecurityException {
-        certificate = certificate(open, signer, here);
+    /**
+     * @param secret an EC key on the curve P-256, which only the TLS of the system uses
+     * @param before the certificate of the last time, or null. It stays when it is for this key and this address: a program that
+     *     keeps it in a file takes no other one, and every signature is different.
+     */
+    public Tls(PublicKey open, PrivateKey secret, Signer signer, InetAddress here, byte[] before) throws GeneralSecurityException {
+        X509Certificate old = before == null ? null : fits(before, open, here);
+        certificate = old != null ? old : certificate(open, signer, here);
         X509Certificate[] chain = {certificate};
         context = SSLContext.getInstance("TLS");
         context.init(new KeyManager[] {new X509ExtendedKeyManager() {
@@ -49,6 +54,13 @@ public final class Tls {
             @Override public X509Certificate[] getCertificateChain(String alias) { return chain.clone(); }
             @Override public PrivateKey getPrivateKey(String alias) { return secret; }
         }}, null, null);
+    }
+    private static X509Certificate fits(byte[] before, PublicKey open, InetAddress here) {
+        try {
+            X509Certificate c = (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(before));
+            c.verify(open);
+            return Arrays.equals(c.getPublicKey().getEncoded(), open.getEncoded()) && c.getSubjectAlternativeNames() != null && c.getSubjectAlternativeNames().stream().anyMatch(n -> here.getHostAddress().equals(n.get(1))) ? c : null;
+        } catch (GeneralSecurityException | RuntimeException e) { return null; }
     }
     /** Speaks TLS on a line that is there. The handshake comes with the first word that is read. */
     SSLSocket on(Socket s) throws IOException {

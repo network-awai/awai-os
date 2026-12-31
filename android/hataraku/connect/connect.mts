@@ -7,8 +7,8 @@
  *
  * Before it hands over the key or a word of the question, the machine has to prove that the certificate of this very connection is
  * its own. Only a machine that knows the key can do that (core/Tls.java), so nobody has to compare a fingerprint, and there is no
- * switch that leaves the check out. The program keeps nothing: the key comes with each question, and only what was proven is
- * remembered while it runs. It listens on 127.0.0.1 only and writes neither keys nor texts anywhere.
+ * switch that leaves the check out. The program keeps nothing on the disk: the key comes with each question, and only what was
+ * proven is remembered while it runs. A key that was proven once goes to no other machine until the program is started again. It listens on 127.0.0.1 only and writes neither keys nor texts anywhere.
  *
  * --certificate writes the proven certificate to a file and ends, for a program that can check it by itself (SSL_CERT_FILE,
  * NODE_EXTRA_CA_CERTS). It then reads the key from standard input.
@@ -18,6 +18,7 @@ import { writeFileSync } from "node:fs";
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { isIPv4, type Socket } from "node:net";
 import { connect as tls, type TLSSocket } from "node:tls";
+import { setTimeout as wait } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
 export const PORT = 18900;
@@ -25,8 +26,9 @@ const WAIT_MS = 10_000, /** An answer takes three minutes at most. A machine tha
 /** What the caller has to know. `NOT_IT` covers a key that was replaced too: from here the two look the same. */
 const SAYS = {
   "key-needed": "The app sent no key. Give it the key from the screen of the machine as its API key.",
+  "not-a-key": "This is not a key of a Hataraku machine. Give the app the key from the screen of the machine as its API key.",
   "web-pages-are-not-served": "This address is not for web pages.",
-  "machine-not-reached": "The machine does not answer at this address. It may be off, closed to other computers, open without encryption, or have another address now.",
+  "machine-not-reached": "The machine does not answer at this address. It may be off, closed to other computers, open without encryption, have another address now, or be answering too many at once.",
   "not-the-machine-of-this-key": "Another machine answers at this address, or the key is no longer the right one. Neither the key nor the question was sent. Look at the address and the key on the screen of the machine.",
 } as const;
 type Why = keyof typeof SAYS;
@@ -34,21 +36,28 @@ export class Refused extends Error { readonly why: Why; readonly status: number;
 
 const sha256 = (b: string | Uint8Array): string => createHash("sha256").update(b).digest("hex");
 /** As `Lan.digest` does it: groups, capital letters and the letters that look like numbers are for the reader only. */
-export const digestOf = (key: string): string => sha256(key.toLowerCase().replace(/[\s-]/g, "").replace(/o/g, "0").replace(/[il]/g, "1"));
+export const digestOf = (key: string): string => {
+  const k = key.toLowerCase().replace(/[\s-]/g, "").replace(/o/g, "0").replace(/[il]/g, "1");
+  // "EMPTY" and the like stand in many apps where a key belongs. Somebody who guesses that could prove anything with it.
+  if (!/^[0-9a-hjkmnp-tv-z]{32}$/.test(k)) throw new Refused("not-a-key", 401);
+  return sha256(k);
+};
 
 export interface Machine { readonly host: string; readonly port: number; /** For a check that reaches the machine's network another way. */ readonly through?: () => Promise<Socket> }
 interface Line { readonly socket: TLSSocket; /** SHA-256 of the public key this connection was made with. */ readonly speaker: string; readonly pem: string }
 /** A connection that is encrypted, with somebody. Who it is has to be proven before anything is said. */
-const dial = async (m: Machine): Promise<Line> => { const by = m.through ? { socket: await m.through() } : { host: m.host, port: m.port }; return new Promise((ok, no) => {
-  const socket = tls({ ...by, rejectUnauthorized: false /* no authority can know this certificate; `prove` checks it */, minVersion: "TLSv1.2" });
-  const fail = (): void => { socket.destroy(); no(new Refused("machine-not-reached", 502)); };
-  socket.setTimeout(WAIT_MS, fail); socket.once("error", fail); socket.once("close", fail);
+const dialOnce = async (m: Machine): Promise<Line | null> => { const by = m.through ? { socket: await m.through() } : { host: m.host, port: m.port }; return new Promise((ok, no) => {
+  const socket = tls({ ...by, rejectUnauthorized: false /* no authority can know this certificate; `prove` checks it */, minVersion: "TLSv1.3" });
+  const fail = (e?: unknown): void => { socket.destroy(); if ((e as { code?: string } | undefined)?.code === "ECONNRESET") ok(null); else no(new Refused("machine-not-reached", 502)); };
+  const gone = (): void => fail(); socket.setTimeout(WAIT_MS, gone); socket.once("error", fail); socket.once("close", gone);
   socket.once("secureConnect", () => {
-    socket.setTimeout(0); socket.off("error", fail); socket.off("close", fail); socket.on("error", () => socket.destroy());
-    const raw = socket.getPeerCertificate().raw; if (!raw) { fail(); return; }
-    const c = new X509Certificate(raw); ok({ socket, speaker: sha256(c.publicKey.export({ type: "spki", format: "der" })), pem: c.toString() });
+    socket.setTimeout(0); socket.off("error", fail); socket.off("close", gone); socket.on("error", () => socket.destroy());
+    // Not getPeerCertificate(): that one ends the whole program for a certificate with a curve Node has no name for.
+    try { const c = socket.getPeerX509Certificate(); if (c) ok({ socket, speaker: sha256(c.publicKey.export({ type: "spki", format: "der" })), pem: c.toString() }); else fail(); } catch { fail(); }
   });
 }); };
+/** The machine hangs up without a word when too many stand in its door. Nothing was said by then, so it can be tried again. */
+const dial = async (m: Machine): Promise<Line> => { for (let i = 1; i <= 4; i++) { const l = await dialOnce(m); if (l) return l; if (i < 4) await wait(i * 250); } throw new Refused("machine-not-reached", 502); };
 const over = (l: Line, m: Machine, method: string, path: string, headers: Record<string, string>): ReturnType<typeof request> => request({ createConnection: () => l.socket, method, path, headers: { ...headers, host: `${m.host}:${m.port}`, connection: "close" } });
 
 /** Lets whoever is at the other end of a connection prove that it knows the key and speaks with this certificate. */
@@ -70,18 +79,16 @@ export const certificate = async (m: Machine, key: string): Promise<string> => (
 
 /** Passes on what an app of this computer asks, once the machine has proven itself for the key the app sent. */
 export function connector(m: Machine): Server {
-  /** Who was proven with which key. A new certificate or another key is proven anew. */
-  const proven = new Map<string, string>();
+  /** The public key that was proven with a key, or is being proven right now. It stays: the machine keeps its own as long as it keeps the key, so another one is somebody who only knows the key. */
+  const proven = new Map<string, Promise<string>>();
+  const speakerOf = (digest: string): Promise<string> => { let p = proven.get(digest); if (!p) { p = prove(m, digest).then((l) => l.speaker); proven.set(digest, p); p.catch(() => proven.delete(digest)); } return p; };
   const passed = ["content-type", "content-length", "transfer-encoding", "accept", "authorization"];
   const answer = async (q: IncomingMessage, a: ServerResponse): Promise<void> => {
     if (q.headers.origin !== undefined || q.headers["sec-fetch-site"] === "cross-site" || !/^(127\.0\.0\.1|localhost):\d+$/.test(q.headers.host ?? "")) throw new Refused("web-pages-are-not-served", 403);
     const key = /^Bearer (\S.*)$/i.exec(q.headers.authorization ?? "")?.[1]; if (!key) throw new Refused("key-needed", 401);
-    const digest = digestOf(key); let line = await dial(m);
-    try {
-      if (proven.get(digest) !== line.speaker) { const speaker = (await prove(m, digest)).speaker; if (speaker !== line.speaker) throw new Refused("not-the-machine-of-this-key", 502); if (proven.size > 99) proven.clear(); proven.set(digest, speaker); }
-      // The proof took a moment, and the machine gives a caller without a word only a few seconds.
-      if (line.socket.destroyed) { line = await dial(m); if (line.speaker !== proven.get(digest)) throw new Refused("not-the-machine-of-this-key", 502); }
-    } catch (e) { line.socket.destroy(); throw e; }
+    const speaker = await speakerOf(digestOf(key)), line = await dial(m);
+    if (line.speaker !== speaker) { line.socket.destroy(); throw new Refused("not-the-machine-of-this-key", 502); }
+    if (a.destroyed) { line.socket.destroy(); return; }
     const headers = Object.fromEntries(passed.flatMap((k) => (q.headers[k] === undefined ? [] : [[k, String(q.headers[k])]])));
     line.socket.setTimeout(SILENT_MS, () => line.socket.destroy());
     await new Promise<void>((ok, no) => {

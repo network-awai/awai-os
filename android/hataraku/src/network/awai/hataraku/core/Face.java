@@ -10,6 +10,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,8 @@ public final class Face implements AutoCloseable {
     private static final int OTHERS = 4;
     /** So many may stand in the door to the network without having shown a key, and so many of one address. They hold none of the places, or one computer without a key could keep everybody else out. */
     static final int KNOCKING = 16, KNOCKING_ALIKE = 4;
+    /** So many may come within {@link #LATELY_MS} and leave without having shown a key, in all and from one address. Each of them costs a signature in the key store, which the machine's own key needs too. */
+    static final int LATELY = 60, LATELY_ALIKE = 20, LATELY_MS = 10_000;
     /** How long a question may take to arrive. A caller that sends one letter at a time does not hold a place for longer. */
     static final int ARRIVE_MS = 30_000;
     /** Another computer has to show its key within this time. */
@@ -52,7 +55,20 @@ public final class Face implements AutoCloseable {
     private final Inside inside;
     private final ServerSocket door;
     /** The door to the network: everybody who is in it goes when it closes. */
-    private record Gate(ServerSocket door, Lan.Place place, String digest, Tls tls, Set<Guest> in) {}
+    private record Gate(ServerSocket door, Lan.Place place, String digest, Tls tls, Set<Guest> in, Strangers strangers) {}
+    /** Who came lately and has not shown a key. Guarded by {@link Gate#in}. */
+    private static final class Strangers {
+        private final Map<InetAddress, Integer> of = new HashMap<>();
+        private long since;
+        private int all;
+        boolean comes(InetAddress a, long now) {
+            if (now - since >= LATELY_MS) { of.clear(); all = 0; since = now; }
+            if (all >= LATELY || of.getOrDefault(a, 0) >= LATELY_ALIKE) return false;
+            all++; of.merge(a, 1, Integer::sum); return true;
+        }
+        /** They showed the key. */
+        void known(InetAddress a) { if (of.getOrDefault(a, 0) > 0) { all--; of.merge(a, -1, Integer::sum); } }
+    }
     /** Another computer that is inside, with the line to the engine while its question is there. */
     private static final class Guest {
         private final Socket socket;
@@ -92,9 +108,12 @@ public final class Face implements AutoCloseable {
      * Opens the door to the owner's network, or closes it when one of the first two is null. With another address, another key
      * or another way of speaking the old door closes first, and a question that came through it is cut off.
      *
-     * @param tls null for the way that is not encrypted. A door speaks one of the two, so nobody can talk a caller out of the encrypted one.
+     * @param line speaks TLS. Without it the encrypted way stays closed; it never becomes the other one. A door speaks one of the
+     *     two, so nobody can talk a caller out of the encrypted one.
      */
-    public synchronized void network(Lan.Place place, String digest, Tls tls) throws IOException {
+    public synchronized void network(Lan.Place place, Lan.Way way, Tls line) throws IOException {
+        Tls tls = way == null || way.plain() ? null : line;
+        String digest = way == null || !way.plain() && tls == null ? null : way.digest();
         Gate g = gate;
         if (g == null ? place == null || digest == null : g.place.equals(place) && g.digest.equals(digest) && g.tls == tls) return;
         gate = null;
@@ -107,7 +126,7 @@ public final class Face implements AutoCloseable {
         if (place == null || digest == null || door.isClosed()) return;
         ServerSocket at = new ServerSocket();
         try { at.setReuseAddress(true); at.bind(new InetSocketAddress(place.here(), port()), 16); } catch (IOException e) { at.close(); throw e; }
-        gate = new Gate(at, place, digest, tls, new HashSet<>());
+        gate = new Gate(at, place, digest, tls, new HashSet<>(), new Strangers());
         gateListens = listen(at, gate, "network-door");
     }
     /** The address other computers use, or null while the door to the network is closed. */
@@ -136,7 +155,8 @@ public final class Face implements AutoCloseable {
                 // Somebody who is not of this network does not get a place, and no answer either.
                 if (g != null && !g.place.near(s.getInetAddress())) { s.close(); continue; }
                 Guest who = g == null ? null : new Guest(s);
-                if (g == null ? !room.tryAcquire() : !knocks(g, who)) { full(s); continue; }
+                // Words without TLS would only look like a broken connection there.
+                if (g == null ? !room.tryAcquire() : !knocks(g, who)) { if (g != null && g.tls != null) s.close(); else full(s); continue; }
                 Socket c = s;
                 Runnable leave = () -> { if (g == null) room.release(); else synchronized (g.in) { g.in.remove(who); } };
                 // Whatever goes wrong with one caller, also an Error, must not end the app.
@@ -152,7 +172,7 @@ public final class Face implements AutoCloseable {
             if (gate != g) throw new IOException("closed");
             int all = 0, alike = 0;
             for (Guest o : g.in) if (!o.known) { all++; if (o.socket.getInetAddress().equals(who.socket.getInetAddress())) alike++; }
-            return all < KNOCKING && alike < KNOCKING_ALIKE && g.in.add(who);
+            return all < KNOCKING && alike < KNOCKING_ALIKE && (g.tls == null || g.strangers.comes(who.socket.getInetAddress(), System.nanoTime() / 1_000_000)) && g.in.add(who);
         }
     }
     private static void full(Socket s) throws IOException { try (s) { Http.answer(s.getOutputStream(), 503, error("too-many-callers")); } }
@@ -190,7 +210,7 @@ public final class Face implements AutoCloseable {
             if (g != null) {
                 // Only now, because this reads the whole state, and nobody without a key should make this computer do that.
                 if (!inside.opens(g.digest)) return;
-                synchronized (g.in) { who.known = true; }
+                synchronized (g.in) { who.known = true; g.strangers.known(c.getInetAddress()); }
                 if (!(placed = others.tryAcquire())) { Http.answer(out, 503, error("too-many-callers")); return; }
             }
             end[0] = now + ARRIVE_MS;

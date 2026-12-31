@@ -21,6 +21,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import network.awai.hataraku.core.Chat;
 import network.awai.hataraku.core.Consent;
+import network.awai.hataraku.core.Crypto;
 import network.awai.hataraku.core.Face;
 import network.awai.hataraku.core.Json;
 import network.awai.hataraku.core.Lan;
@@ -212,7 +213,7 @@ final class Machine {
             // Without a certificate it stays closed. It never opens the way that is not encrypted instead.
             boolean may = way != null && (way.plain() || tls != null);
             try {
-                f.network(may ? at : null, may ? way.digest() : null, tls);
+                f.network(at, way, tls);
                 lanProblem = way == null ? null : !place.allowed() ? "not-allowed" : at == null ? "no-network" : may ? null : "no-certificate";
             } catch (IOException e) { lanProblem = "door-is-taken"; }
         }
@@ -221,7 +222,18 @@ final class Machine {
     private Lan.Place lineAt;
     private Tls line;
     /** The certificate for this address. The same one as long as the address is the same, or the door would close and open each time. */
-    private Tls line(Lan.Place at) throws GeneralSecurityException { synchronized (making) { if (!at.equals(lineAt)) { line = Keys.line(at.here()); lineAt = at; } return line; } }
+    private Tls line(Lan.Place at) throws GeneralSecurityException {
+        synchronized (making) {
+            if (at.equals(lineAt)) return line;
+            String before = Json.str(store.read(), "certificate");
+            Tls now = Keys.line(at.here(), before == null ? null : Crypto.unb64u(before));
+            String it = Crypto.b64u(now.certificate().getEncoded());
+            // It is public. When the disk does not take it, the next start makes another one, and only a program that keeps it in a file notices.
+            if (!it.equals(before)) try { store.write(s -> s.put("certificate", it)); } catch (IOException e) { Log.w(TAG, "the certificate is not kept", e); }
+            line = now; lineAt = at;
+            return now;
+        }
+    }
     private Engine fit(Engine e, boolean wanted, String name, int context, Model.Found m) {
         if (e != null && (!wanted || e.closed() || !e.model.sha256().equals(m.sha256()))) { e.close(); e = null; }
         if (e != null || !wanted) return e;

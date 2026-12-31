@@ -1,6 +1,7 @@
 // The rules of the agent server app, held to the ontology's own records (vectors.json), and the decision where it lives (AWAI-4961).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,6 +19,8 @@ test("the app signs, checks and reads the ontology's records byte for byte", () 
     assert.match(said, /^\d{3} checks, 0 failed$/m, said);
   } finally { rmSync(out, { recursive: true, force: true }); }
 });
+
+test("the guide names the program for the other computer by its digest", () => { const read = (f: string): string => readFileSync(join(here, "..", f), "utf8"); assert.ok(read("GUIDE.ja.md").includes(createHash("sha256").update(read("connect/connect.mts")).digest("hex")), "write the new SHA-256 of connect.mts into GUIDE.ja.md"); });
 
 test("every text of the screen is there in both languages, with the same places to fill", () => {
   const read = (f: string): string => readFileSync(join(here, "..", f), "utf8"), texts = (dir: string): Map<string, string> => new Map([...read(`res/${dir}/strings.xml`).matchAll(/<string name="(\w+)">([^<]*)</g)].map((m) => [m[1]!, [...m[2]!.matchAll(/%\d\$[sd]/g)].map((x) => x[0]).sort().join()]));
