@@ -19,7 +19,8 @@ const history: SourceHistory = {
   isAncestor: (a, b) => a <= b,
 };
 const built = (target: string, build: string, awaiOs: string | null, why?: string): BuildSource =>
-  ({ schema: "awai.build-source.v1", target, build, awaiOs, why, inputsSha256: awaiOs ? sourceInputs(target, awaiOs, history) : undefined });
+  ({ schema: "awai.build-source.v1", target, build, awaiOs, why, inputsSha256: awaiOs ? sourceInputs(target, awaiOs, history) : undefined, targetFilesSha256: "b".repeat(64),
+    signing: { signedTargetFilesSha256: "c".repeat(64), otaFullSha256: recorded.targets[0].artifacts.find((a) => a.role === "ota-full")!.sha256 } });
 /** The repository's context with images that show their commit and with 1796450147 as if no package in it had a public key. */
 const repo = repoContext();
 const clean = structuredClone(repo.profile("7735hs")), k147 = clean.candidates.find((c) => c.build === "1796450147")!;
@@ -122,6 +123,22 @@ test("target-files are never an artifact, under whatever role or name", () => {
   assert.match(as(() => {}, (t, b) => ({ ...built(t, b, C1), targetFilesSha256: real.targets[0].artifacts[0].sha256 })), /target-files are never published/);
 });
 
+test("the update packages have to be the end of the chain that starts at the archive in the build record", () => {
+  const as = (edit: (s: BuildSource) => void, change: (r: ReleaseRecord) => void = () => {}) => {
+    const r = structuredClone(real); change(r);
+    return assessRelease(r, { ...base, source: (t, b) => { const s = built(t, b, C1); edit(s); return s; } }).reasons.join();
+  };
+  assert.equal(as(() => {}), "");
+  assert.match(as((s) => { delete s.signing; }), /nothing shows that the update packages/);
+  assert.match(as((s) => { delete s.targetFilesSha256; }), /nothing shows that the update packages/);
+  assert.match(as((s) => { s.signing!.otaFullSha256 = "d".repeat(64); }), /the ota-full was not made from the signed archive/);
+  assert.match(as((s) => { s.signing!.signedTargetFilesSha256 = s.targetFilesSha256!; }), /no signed archive of its own/);
+  const incremental = (r: ReleaseRecord) => { r.targets[0].artifacts.push({ role: "ota-incremental", name: "7735hs-incremental.zip", bytes: 1, sha256: "e".repeat(64) }); };
+  assert.match(as(() => {}, incremental), /the ota-incremental was not made from the signed archive/);
+  assert.equal(as((s) => { s.signing!.otaIncrementalSha256 = "e".repeat(64); }, incremental), "");
+  assert.match(as((s) => { s.signing!.signedTargetFilesSha256 = real.targets[0].artifacts[0].sha256; }), /target-files are never published/);
+});
+
 test("the common tag and the per-model tags of installed units cannot be taken for each other", () => {
   assert.doesNotMatch(real.tag, PILOT.tag);
   for (const a of real.targets[0].artifacts) assert.match(a.from!.tag, PILOT.tag);
@@ -147,7 +164,8 @@ test("dry-run publishes nothing and fails on a build that does not pass", () => 
   assert.equal(run(recorded), 1);
   const plan = JSON.parse(out[0]);
   assert.deepEqual([plan.dryRun, plan.tagCreated, plan.wouldPublish], [true, false, null]);
-  assert.deepEqual(plan.reasons.map((r: string) => r.split(":")[1]), [" user-release-keys failed", " records user-release-keys as pass, the ship profile has fail", " the awai-os commit of build 1796450147 is not shown"]);
+  assert.deepEqual(plan.reasons.map((r: string) => r.split(":")[1]), [" user-release-keys failed", " records user-release-keys as pass, the ship profile has fail", " the awai-os commit of build 1796450147 is not shown",
+    " nothing shows that the update packages of build 1796450147 were made from the archive in its build record"]);
   const next = structuredClone(recorded);
   next.targets[0].build = "1796450144";
   next.tag = "awai-meiji-1796450144";

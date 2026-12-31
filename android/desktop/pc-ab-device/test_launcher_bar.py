@@ -16,6 +16,13 @@ class LauncherBar(unittest.TestCase):
         self.assertIn("UnlockedActivity.show(app);", rule)
         self.assertIn('android:name="network.awai.home.UnlockedActivity" android:exported="false"', (ANDROID / "build.py").read_text())
 
+    def test_home_looks_once_after_the_setup(self):
+        # The end of the first setup changes no open task either. One look for each start of Home, kept until the setup is over.
+        page = (HOME / "UnlockedActivity.java").read_text()
+        self.assertRegex(page, r"if \(firstLook && [^;]*DEVICE_PROVISIONED, 0\) == 1\s+&& [^;]*user_setup_complete\", 0\) == 1\) show\(context\);")
+        self.assertLess(page.index("firstLook = false;"), page.index("context.startActivity("))
+        self.assertIn("if (focused) UnlockedActivity.atFront(this);", (HOME / "HomeActivity.java").read_text())
+
     def test_settings_open_outside_homes_task(self):
         # A page of Android's settings inside Home's own task had the same effect.
         plain = re.compile(r"startActivity\((intent|new Intent\(Settings\.ACTION_(DREAM_)?SETTINGS\))\)")

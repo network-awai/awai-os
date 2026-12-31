@@ -94,6 +94,10 @@ public final class HomeActivity extends network.awai.platform.HostActivity {
         super.onRequestPermissionsResult(request, names, results);
         if (nearby != null) nearby.permission(request, results);
     }
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) UnlockedActivity.atFront(this);
+    }
     @Override protected void onStop() {
         // Visible to other devices only while Home is on the screen. The permission dialog pauses Home but does not stop it.
         if (nearby != null) nearby.stopAll();

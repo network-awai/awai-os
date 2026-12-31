@@ -244,12 +244,14 @@ else:
             self.assertIn(message, refused.stderr)
         self.assertFalse((self.base / "x.apk").exists())
         table = json.loads((self.dir / "roles.json").read_text())["publishers"]
-        for package, role in (("network.awai.drive", "publisher-drive"), ("network.itonami.dougaka", "publisher-murakumo-ipc")):
+        ipc = ["network.awai.murakumo", "network.awai.murakumo.net", "network.itonami.app", "network.itonami.dougaka"]
+        self.assertEqual(json.loads((Path(__file__).parent / "roles.json").read_text())["publishers"]["publisher-murakumo-ipc"]["packages"], ipc)
+        for package, role in (("network.awai.drive", "publisher-drive"), *((p, "publisher-murakumo-ipc") for p in ipc)):
             (self.base / "badging").write_text(badging.format(package, ""))
-            done = sign(f"{role}.apk")
+            done = sign(f"{package}.apk")
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertEqual(json.loads(done.stdout)["signerSha256"], table[role]["sha256"])
-        signed = self.base / "publisher-drive.apk"
+        signed = self.base / "network.awai.drive.apk"
         self.assertIn(b"already carries a signature", sign("y.apk", hashlib.sha256(signed.read_bytes()).hexdigest(), signed).stderr)
         # A test build carries the public AOSP test key: its signature is replaced.
         signed.write_bytes(b"a test build" + b"SIGNED" + signer_check.AOSP_TEST_KEY.encode())
@@ -572,6 +574,16 @@ class SignerCheck(unittest.TestCase):
         vm["ota"].update({k: pc["ota"][k] for k in ("sha256", "public")})
         with self.assertRaisesRegex(SystemExit, "the same key"):
             signer_check.Roles(table, "vm-arm64")
+
+    def test_every_publisher_and_both_images_name_the_same_signer(self):
+        products = json.loads((HERE.parents[1] / "desktop/products.json").read_text())
+        module = {a["package"]: a["module"] + ".apk" for a in products["apps"]}
+        table = json.loads((HERE / "roles.json").read_text())
+        rows = [(p, r["sha256"]) for r in table["publishers"].values() for p in r["packages"]]
+        self.assertEqual(len(rows), len({p for p, _ in rows}), "a package with two publishers")
+        for package, signer in rows:
+            for name, target in table["targets"].items():
+                self.assertEqual(target["presigned"].get(module[package]), signer, f"{package} in {name}")
 
     def test_two_images(self):
         roles, a, b = signer_check.Roles(self.table, "7735hs"), self.reading(), self.reading()
