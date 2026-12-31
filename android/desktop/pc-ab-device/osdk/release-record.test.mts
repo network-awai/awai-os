@@ -114,6 +114,14 @@ test("missing artifacts, digests, targets and wrong tags are refused", () => {
   assert.match(broken((r) => { r.state = "withdrawn"; }), /withdrawn/);
 });
 
+test("target-files are never an artifact, under whatever role or name", () => {
+  const as = (edit: (a: ReleaseRecord["targets"][0]["artifacts"][0]) => void, source = base.source) => { const r = structuredClone(real); edit(r.targets[0].artifacts[0]); return assessRelease(r, { ...base, source }).malformed.join(); };
+  assert.equal(as(() => {}), "");
+  assert.match(as((a) => { a.name = "7735hs-target_files-1.zip"; }), /target-files are never published/);
+  assert.match(as((a) => { a.name = "7735hs-target-files.zip"; }), /target-files are never published/);
+  assert.match(as(() => {}, (t, b) => ({ ...built(t, b, C1), targetFilesSha256: real.targets[0].artifacts[0].sha256 })), /target-files are never published/);
+});
+
 test("the common tag and the per-model tags of installed units cannot be taken for each other", () => {
   assert.doesNotMatch(real.tag, PILOT.tag);
   for (const a of real.targets[0].artifacts) assert.match(a.from!.tag, PILOT.tag);

@@ -26,13 +26,15 @@ def elf(**sections):
         heads.append(struct.pack("<IIQQQQIIQQ", table.index(n.encode() + b"\0"), 1, 0, 0, at + len(body), len(data), 0, 0, 1, 0)); body += data
     return b"\x7fELF\x02\x01\x01" + bytes(33) + struct.pack("<Q", at + len(body)) + bytes(10) + struct.pack("<HHH", 64, len(heads), len(heads) - 1) + body + b"".join(heads)
 def module(code, sig): return code + sig + bytes(8) + struct.pack(">I", len(sig)) + b"~Module signature appended~\n"
+def boot(body, footer): return body + footer + struct.pack(">4sIIQQQ28x", b"AVBf", 1, 0, len(body), len(body), len(footer))
 def build(name, number, out, key, **o):
     props = "ro.build.version.incremental=%s\nro.build.date=Day %s\n" % (number, number)
     files = {"SYSTEM/build.prop": props, "SYSTEM/same.txt": "same", "SYSTEM/etc/a.xml": "<!-- %s/soong/x --><a>%s</a>" % (out, number),
              "SYSTEM/app/A/A.apk": zipped({"classes.dex": b"dex", "META-INF/CERT.RSA": key}), "SYSTEM/app/B/B.apk": zipped({"classes.dex": o.get("dex", b"one"), "META-INF/CERT.RSA": key}),
              "SYSTEM/lib64/id.so": elf(text=b"code", build_id=number.encode()), "SYSTEM/lib64/code.so": elf(text=o.get("code", b"code"), build_id=number.encode()),
              "VENDOR_DLKM/lib/modules/m.ko": module(elf(text=b"mod"), key), "SYSTEM/etc/list": o.get("list", "a\nb\n"), "SYSTEM/etc/order": o.get("order", "a\nb\n"),
-             "SYSTEM/etc/random": o.get("random", b"\xff\x01"), "IMAGES/system.img": number}
+             "SYSTEM/etc/random": o.get("random", b"\xff\x01"), "IMAGES/system.img": number,
+             "IMAGES/vendor_boot.img": boot(b"ramdisk", number.encode()), "IMAGES/boot.img": boot(b"kernel " + number.encode(), b"digest")}
     files.update(o.get("extra", {}))
     with zipfile.ZipFile(os.path.join(d, name), "w") as z:
         for k, v in files.items(): z.writestr(k, v)
@@ -55,13 +57,16 @@ test("compare-target-files says for every file what is different inside it", (t)
   };
   const r = run("r.json");
   assert.equal(r.ok, true, JSON.stringify(r));
-  const record = JSON.parse(readFileSync(at("r.json"), "utf8")) as { equal: number; onlyInReference: string[]; onlyInCandidate: string[]; different: { path: string; kind: string; detail: string[]; third?: Record<string, string> }[] };
+  const record = JSON.parse(readFileSync(at("r.json"), "utf8")) as { equal: number; onlyInReference: string[]; onlyInCandidate: string[]; onlyInCandidateSha256: Record<string, string>; different: { path: string; kind: string; causes: { shown: string[] }[]; detail: string[]; third?: Record<string, string> }[] };
   assert.deepEqual([record.equal, record.onlyInReference, record.onlyInCandidate], [1, ["SYSTEM/only.txt"], ["SYSTEM/more.txt"]]);
   const kind = Object.fromEntries(record.different.map((f) => [f.path, f.kind]));
   assert.deepEqual(kind, {
     "SYSTEM/app/A/A.apk": "signature", "VENDOR_DLKM/lib/modules/m.ko": "signature", "SYSTEM/app/B/B.apk": "content", "SYSTEM/build.prop": "build-number", "SYSTEM/etc/a.xml": "build-number",
-    "SYSTEM/lib64/id.so": "build-id", "SYSTEM/lib64/code.so": "code", "SYSTEM/etc/list": "content", "SYSTEM/etc/order": "layout", "SYSTEM/etc/random": "content", "IMAGES/system.img": "image",
+    "SYSTEM/lib64/id.so": "build-id", "SYSTEM/lib64/code.so": "code", "SYSTEM/etc/list": "content", "SYSTEM/etc/order": "layout", "SYSTEM/etc/random": "content", "IMAGES/system.img": "image", "IMAGES/vendor_boot.img": "image", "IMAGES/boot.img": "image",
   });
+  const shown = (p: string) => record.different.find((f) => f.path === p)!.causes[0].shown[0];
+  assert.deepEqual(["system", "vendor_boot", "boot"].map((n) => shown(`IMAGES/${n}.img`)), ["partition image", "only the AVB footer", "content"]);
+  assert.deepEqual(record.onlyInCandidateSha256, { "SYSTEM/more.txt": createHash("sha256").update("x").digest("hex") });
   const of = (p: string) => record.different.find((f) => f.path === p)!;
   assert.deepEqual(of("SYSTEM/etc/list").detail, ["- b", "+ c"]);
   // The third build tells a file that no two builds agree on from one that only the reference has otherwise.

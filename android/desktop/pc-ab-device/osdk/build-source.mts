@@ -2,13 +2,15 @@
 //
 // android/desktop/manifest/builds/<target>-<build>.json says it for one build. `awaiOs` is the commit only when the build started
 // from an empty output directory and its whole source was staged from that commit and compared with the target's source
-// record; otherwise it is null and `why` says what is missing. A release may then use the commit (release-record.mts).
+// record; otherwise it is null and `why` says what is missing. The one other way is `derived` (derived-source.mts): every difference to
+// such a build is explained by code. A release may then use the commit (release-record.mts).
 //
 //   node build-source.mts inputs --target 7735hs --commit COMMIT     the digest of all source this target is built from
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { derivedReasons, type Derived } from "./derived-source.mts";
 
 export type BuildSource = {
   schema: "awai.build-source.v1"; target: string; build: string;
@@ -20,6 +22,8 @@ export type BuildSource = {
   inputsSha256?: string;
   /** Where the build's own result and the comparison before it are recorded. */
   evidence?: string;
+  /** Not from an empty output directory: the full build it goes back to, and every difference to it. */
+  derived?: Derived;
 };
 /** What a check needs of Git: text and blob names at a commit, and the order of two commits. */
 export type SourceHistory = {
@@ -68,7 +72,9 @@ export function sourceReasons(targets: { id: string; build: string; awaiOs?: str
     if (!s || commit === null) { out.push(`${t.id}: the awai-os commit of build ${t.build} is not shown${s?.why ? `: ${s.why}` : ""}`); continue; }
     if (s.target !== t.id || s.build !== t.build || !COMMIT.test(commit)) { out.push(`${t.id}: ${buildSourcePath(t.id, t.build)} is for ${s.target} ${s.build}`); continue; }
     try {
+      let reasons: string[];
       if (sourceInputs(t.id, commit, git) !== s.inputsSha256) out.push(`${t.id}: ${commit.slice(0, 8)} does not hold the source that build ${t.build} was made from`);
+      else if (s.derived && (reasons = derivedReasons(s, source, git)).length) out.push(...reasons);
       else shown.push({ id: t.id, commit, inputs: s.inputsSha256 });
     } catch (error) { out.push(`${t.id}: ${(error as Error).message}`); }
   }
