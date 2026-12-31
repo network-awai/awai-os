@@ -102,3 +102,10 @@ computer with a private address before a change of `connect/`, `core/Face`, `cor
 key store and the model; `check/app.mts` checks those on a virtual device, with a hard power cut, a full disk, a key store that hangs and a wrong model file.
 
 How fast a model is on a machine is measured without the app: [`measure-model.mts`](../desktop/pc-ab-device/osdk/measure-model.mts) puts the engine and a model into one folder, measures up to three programs in one visit, and takes everything away again. The measuring ends after 30 minutes at the latest, and the cleaning comes after that. By itself it works on a virtual device only, and those numbers show that the measuring works and say nothing about a machine that is sold. A real machine is measured only through the Action `measure-model` of the device procedures, when a person has named the machine and the time (AWAI-4962).
+
+For the person who stands beside a real machine in such a visit:
+
+- Before it, press "Stop everything" in the AI app. After it, start the app again. The program stops nothing itself, and reminds of this at the end.
+- The machine gets warm and loud, and that is normal. From 90 to 95 degrees the visit goes on, and the result says how many seconds that was.
+- It ends by itself at 95 degrees in three looks in a row (one in five seconds), which is the highest temperature AMD names for the Ryzen 7 7735HS, or earlier when Android says that the machine is too hot.
+- Leave it switched on until the program says that everything is taken away. If the connection is lost, that takes up to 32 minutes.
