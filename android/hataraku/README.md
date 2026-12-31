@@ -1,6 +1,7 @@
-# Agent server (`network.awai.server`)
+# Hataraku (`network.awai.hataraku`)
 
-The part of Awai OS that offers an agent API and does paid jobs after every start, once the owner has agreed
+The part of Awai OS that offers an agent API to the programs of its own machine after every start, and does paid jobs of
+others once the owner has agreed
 ([AWAI-4961](https://linear.app/kotobalabs/issue/AWAI-4961)). Test units on chain 31337 only; they have no value.
 
 This folder holds the rules (plain Java, no Android), the model engine's build and the checks. The Android app follows.
@@ -25,10 +26,9 @@ Where it runs and why: `android/desktop/pc-ab-device/osdk/agent-server-decision.
 ## Checks
 
 ```
-node --test android/agent-server/test/core.test.mts          # CI: the ontology's records, HPKE, the door
-node android/agent-server/test/loop.mts --apex <network-awai-apex> --classes <compiled classes>
+node android/desktop/pc-ab-device/osdk/gates.mts ci hataraku    # the ontology's records, HPKE, the door, the decisions
 ```
 
-`loop.mts` plays the whole loop and everything that can go wrong in it with the real mailbox, the desk
+`test/loop.mts` (its head says how to start it) plays the whole loop and everything that can go wrong in it with the real mailbox, the desk
 (`ontology/lib/agent-server-desk.mts`) and Anvil. It needs `anvil`, `forge` and a JDK, and it is not in CI. It replaces Android, the
 key store and the model; those are checked on a virtual device.

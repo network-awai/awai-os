@@ -1,4 +1,4 @@
-package network.awai.server.core;
+package network.awai.hataraku.core;
 
 import java.io.IOException;
 import java.io.InputStream;

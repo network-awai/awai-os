@@ -7,7 +7,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import network.awai.server.core.*;
+import network.awai.hataraku.core.*;
 
 /** The rules of the app on the build machine, held to `vectors.json`. Run by `check.mts`. */
 public final class CoreTest {

@@ -18,7 +18,7 @@ const INPUT: DesignDecisionInput = {
   criteriaSetId: CRITERIA_SET_ID,
   options: [
     { id: "a-extend-provider-host", title: "Extend network.awai.providerhost", gate: { features: NO_OWNER_GATE } },
-    { id: "b-own-app", title: "A new app network.awai.server with its own user, a specialUse foreground service and its own model processes", gate: { features: NO_OWNER_GATE } },
+    { id: "b-own-app", title: "A new app network.awai.hataraku with its own user, a specialUse foreground service and its own model processes", gate: { features: NO_OWNER_GATE } },
     { id: "c-system-service", title: "A native system service in the OS image", gate: { features: NO_OWNER_GATE } },
   ],
   scores: [
@@ -59,5 +59,47 @@ export const AWAI_4961_DECISION: RecordedDesignDecision = {
   expectedWinner: "b-own-app",
   expectedTotals: { "a-extend-provider-host": 95, "b-own-app": 132, "c-system-service": 73 },
   expectedOutcome: "agent-executes",
-  expectedInputsDigest: "41803288b0cad66b41f842c612fce2d8eb8e1a557bf1d39ab3a9027fe448c224",
+  expectedInputsDigest: "f3c0b53a650daa1d5d48267f9e03972027e693ac795ae46278d99ba98bd6e519",
+};
+
+const NAME_INPUT: DesignDecisionInput = {
+  decisionId: "awai-4961.what-the-app-is-called",
+  question: "What is the Android app called that offers this machine's AI and lends its free time?",
+  scope: "codex:AWAI-4961",
+  criteriaSetId: CRITERIA_SET_ID,
+  options: [
+    { id: "a-hataraku", title: "Hataraku, network.awai.hataraku, with AI サーバー in small type beside it", gate: { features: NO_OWNER_GATE } },
+    { id: "b-awai-server", title: "Awai Server, network.awai.server", gate: { features: NO_OWNER_GATE } },
+  ],
+  scores: [
+    ...scores("a-hataraku", [
+      [8, "docs/app-ownership.md: Hataraku is the screen to lend a machine's spare resources and to stop; one name for one purpose"],
+      [8, "renamed before the first install and the first merge; afterwards an application ID cannot be changed without a new install"],
+      [9, "the owner's rule of 15 and 16 December 2026: apps, bots and roles carry Japanese everyday words in roman letters, no English nouns"],
+      [8, "a name; the web screen of app-hataraku stays as it is"],
+      [7, "no second name to explain, but the web screen and the Android app share one"],
+      [8, "no cost"],
+    ]),
+    ...scores("b-awai-server", [
+      [6, "says what it is to people who know the word server, and hides that Hataraku exists for the same purpose"],
+      [8, "the same"],
+      [2, "an English noun, against the owner's rule"],
+      [8, "a name"],
+      [5, "two names for one purpose"],
+      [8, "no cost"],
+    ]),
+  ],
+  hold: false,
+  observedAt: "2026-12-31T09:20:00.000Z",
+  secretsLogged: false,
+  mutatesPort8788: false,
+};
+
+export const AWAI_4961_NAME_DECISION: RecordedDesignDecision = {
+  input: NAME_INPUT,
+  evaluatedAt: "2026-12-31T09:25:00.000Z",
+  expectedWinner: "a-hataraku",
+  expectedTotals: { "a-hataraku": 130, "b-awai-server": 99 },
+  expectedOutcome: "agent-executes",
+  expectedInputsDigest: "03742584cbca0dc7abb59a84746e8ad13d56830a95a2b5b155f5259ea2fb6834",
 };

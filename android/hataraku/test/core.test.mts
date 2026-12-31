@@ -5,13 +5,13 @@ import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { AWAI_4961_DECISION as d } from "../../desktop/pc-ab-device/osdk/agent-server-decision.mts";
+import { AWAI_4961_DECISION, AWAI_4961_NAME_DECISION } from "../../desktop/pc-ab-device/osdk/agent-server-decision.mts";
 import { computeInputsDigest, computeTotals } from "../../desktop/pc-ab-device/osdk/shipping-agent-ops-decisions.mts";
 
-const here = import.meta.dirname, bin = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, "bin/") : "", core = join(here, "../src/network/awai/server/core");
+const here = import.meta.dirname, bin = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, "bin/") : "", core = join(here, "../src/network/awai/hataraku/core");
 
 test("the app signs, checks and reads the ontology's records byte for byte", () => {
-  const out = mkdtempSync(join(tmpdir(), "agent-server-"));
+  const out = mkdtempSync(join(tmpdir(), "hataraku-"));
   try {
     execFileSync(`${bin}javac`, ["--release", "17", "-Xlint:all,-serial", "-Werror", "-d", out, ...readdirSync(core).map((f) => join(core, f)), join(here, "CoreTest.java"), join(here, "Host.java")], { stdio: "inherit" });
     const said = execFileSync(`${bin}java`, ["-cp", out, "CoreTest", join(here, "vectors.json")], { encoding: "utf8" });
@@ -19,7 +19,7 @@ test("the app signs, checks and reads the ontology's records byte for byte", () 
   } finally { rmSync(out, { recursive: true, force: true }); }
 });
 
-test("the decision recomputes to its recorded totals, digest and single winner", () => {
+for (const d of [AWAI_4961_DECISION, AWAI_4961_NAME_DECISION]) test(`${d.input.decisionId} recomputes to its recorded totals, digest and single winner`, () => {
   const totals = computeTotals(d.input), [first, second] = Object.entries(totals).sort((x, y) => y[1] - x[1]);
   assert.equal(computeInputsDigest(d.input), d.expectedInputsDigest);
   assert.deepEqual(totals, d.expectedTotals);

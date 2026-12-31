@@ -1,4 +1,4 @@
-package network.awai.server.core;
+package network.awai.hataraku.core;
 
 import java.util.List;
 import java.util.Map;

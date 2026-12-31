@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Builds the model engine of Awai Server for x86_64 Android: `llama-server` of the llama.cpp revision that
+ * Builds the model engine of Hataraku for x86_64 Android: `llama-server` of the llama.cpp revision that
  * apps/murakumo/pins.json pins, with the CPU and the Vulkan backend as separate libraries. The engine takes Vulkan when the
  * device has it and the CPU otherwise, so one APK serves the 7735HS and a virtual device (AWAI-4961).
  *
- *   node android/agent-server/engine/build-engine.mts --ndk <ndk 27.0.12077973> --work <dir> --out <dir> [--jobs 8]
+ *   node android/hataraku/engine/build-engine.mts --ndk <ndk 27.0.12077973> --work <dir> --out <dir> [--jobs 8]
  *
  * Linux x86_64 only; it needs cmake, ninja, a host C++ compiler and glslc (the NDK brings one). It writes the libraries and
  * `engine.json` with their SHA-256. It never connects to a device and downloads three pinned source archives only.

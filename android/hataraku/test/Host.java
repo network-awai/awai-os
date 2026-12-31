@@ -18,7 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import network.awai.server.core.*;
+import network.awai.hataraku.core.*;
 
 /**
  * The machine without Android: the same classes, with keys in files and an engine the test provides. One command per line on

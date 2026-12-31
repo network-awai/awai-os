@@ -1,4 +1,4 @@
-package network.awai.server.core;
+package network.awai.hataraku.core;
 
 import java.io.BufferedInputStream;
 import java.io.IOException;
@@ -95,7 +95,7 @@ public final class Face implements AutoCloseable {
     /** Says what this agent is, in the form of an A2A agent card. It speaks the OpenAI chat form, not A2A's own calls. */
     static Map<String, Object> card(Model.Found m, int port) {
         String at = "http://127.0.0.1:" + port + "/v1/chat/completions";
-        return Json.of("protocolVersion", "0.3.0", "name", "Awai Server", "description", "A language model on this machine. Reads and answers text. It keeps no text.", "version", "0.1.0", "url", at, "preferredTransport", "OPENAI-CHAT-COMPLETIONS",
+        return Json.of("protocolVersion", "0.3.0", "name", "Hataraku", "description", "A language model on this machine. Reads and answers text. It keeps no text.", "version", "0.1.0", "url", at, "preferredTransport", "OPENAI-CHAT-COMPLETIONS",
             "capabilities", Json.of("streaming", true, "pushNotifications", false), "defaultInputModes", List.of("text/plain"), "defaultOutputModes", List.of("text/plain"),
             "skills", List.of(Json.of("id", "chat", "name", "Chat", "description", "Answers a conversation.", "tags", m.problem() == null ? List.of("chat", m.id()) : List.of("chat"))));
     }

@@ -71,14 +71,12 @@ const refused = async (p: Promise<unknown>, why: RegExp): Promise<void> => { awa
 const receipts = (w: World): number => w.desk.log.filter((l: any) => l.record === "receipt").length;
 
 const tests: Record<string, [object, (w: World) => Promise<void>]> = {
-  "nothing runs before the owner agrees, then jobs are done and paid": [{}, async (w) => {
-    await wait(1500);
-    assert.equal(w.desk.machines.size, 0, "a machine nobody agreed to says nothing");
-    assert.equal((await fetch(`http://127.0.0.1:${w.machine.door}/v1/chat/completions`, { method: "POST", body: "{}" })).status, 503);
-    // The machine for its own programs only: it answers them and is silent to everybody else, also after a start.
+  "own use from the first start, and jobs of others only after the owner agreed": [{}, async (w) => {
+    // The machine answers its own programs at once and is silent to everybody else, also after a start.
     const mine = async (): Promise<number> => (await fetch(`http://127.0.0.1:${w.machine.door}/v1/chat/completions`, { method: "POST", body: JSON.stringify({ messages: q("own") }) })).status;
-    await w.machine.say("own on"); assert.equal(await mine(), 200); await w.machine.cut(); await w.machine.on(); assert.equal(await mine(), 200);
-    await wait(1500); assert.equal(w.desk.machines.size, 0, "own use says nothing to anybody"); await w.machine.say("own off"); assert.equal(await mine(), 503);
+    assert.equal(await mine(), 200); await w.machine.cut(); await w.machine.on(); assert.equal(await mine(), 200);
+    await wait(1500); assert.equal(w.desk.machines.size, 0, "a machine nobody agreed to says nothing");
+    await w.machine.say("own off"); assert.equal(await mine(), 503); await w.machine.cut(); await w.machine.on(); assert.equal(await mine(), 503, "off stays off");
     await w.machine.say("own on"); await w.machine.cut(); await w.machine.on();
     await begin(w);
     for (const t of ["one", "two"]) { const d = await buy(w.desk, w.machine.unit, q(t), { maxTokens: 100 }); assert.equal(d.text, `answer to ${t}`); assert.deepEqual(d.settled, []); }

@@ -43,9 +43,9 @@
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {
-          "id": "agent-server",
+          "id": "hataraku",
           "parallel": true,
-          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci agent-server"
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci hataraku"
         },
         {
           "id": "save-contract",

@@ -1,4 +1,4 @@
-package network.awai.server.core;
+package network.awai.hataraku.core;
 
 import java.io.IOException;
 import java.util.ArrayDeque;
@@ -73,12 +73,11 @@ public final class Node {
     // ---------------------------------------------------------------- the owner
 
     /**
-     * The owner's own use: the API for programs on this machine. It takes no agreement, sends nothing and goes on after every
-     * start until it is switched off. Everything below is about lending: jobs of others, which take the owner's signature.
+     * The owner's own use: the API for programs on this machine. It listens on 127.0.0.1 only and sends nothing, so it takes
+     * no agreement: it runs from the first start on, until somebody switches it off. Everything below is about lending: jobs
+     * of others, which take the owner's signature.
      */
-    public boolean ownUse() { return "on".equals(Json.str(store.read(), "own")); }
-    /** True once the person has chosen anything at all. */
-    public boolean chosen() { return store.read().get("own") != null; }
+    public boolean ownUse() { return !"off".equals(Json.str(store.read(), "own")); }
     public void ownUse(boolean on) throws IOException { store.write(s -> s.put("own", on ? "on" : "off")); }
 
     /** Of the lending. */
@@ -103,7 +102,6 @@ public final class Node {
         store.write(s -> {
             s.put("account", account); s.put("consent", d); s.put("run", "on"); s.put("signedAt", Consent.seconds(Json.str(d, "issuedAt")));
             s.put("wallet", Json.map(d.get("server")).get("wallet")); for (String k : List.of("refused", "signAgain", "walletNext", "resumedAt")) s.remove(k); s.put("offerUntil", 0L); s.put("lastSeen", now);
-            if (s.get("own") == null) s.put("own", "on");
             // A stop that never left the machine is over with this signature. Said later, it would end the new agreement.
             outbox(s).removeIf(o -> Set.of("withdraw", "pause", "start-serving").contains(String.valueOf(Records.stepOf(Json.map(o)))));
             if (claim != null) put(s, claim);
