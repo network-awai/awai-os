@@ -129,7 +129,9 @@ that installation.
 
 4. Land the index through a squash-merged PR, then deploy the Worker from the
    merged `main` and read the offer back. `feed-pr` requires a checkout at
-   `origin/main` whose only changes are the pilot index files. `deploy-feed-worker`
+   `origin/main` whose only changes are the pilot index files, and only opens the
+   PR. `merge-feed-pr` merges it, and refuses until `awai-vm/osdk-cicscd-toc` and
+   `awai-vm/apk` are both green on its head commit (AWAI-5007). `deploy-feed-worker`
    requires a clean checkout at `origin/main`, passing Worker checks, the owned
    account, and that every change to `deploy/ota-feed` since the last deploy is a
    pilot index change; it records the version to roll back to, deploys, and
@@ -138,6 +140,9 @@ that installation.
    ```sh
    node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action feed-pr --build "$BUILD" --incr "$INSTALLED_BUILD" \
      --branch "awai-4296-offer-$BUILD" --title "ota-feed: offer $BUILD to $INSTALLED_BUILD" --issue AWAI-4296
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+   # when both checks are green (validate says so):
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action merge-feed-pr --build "$BUILD" --pr "$PR_NUMBER" --issue AWAI-4296
    node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
    # after the PR merged, in a clean checkout of origin/main:
    node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action deploy-feed-worker --build "$BUILD" [--since "$LAST_DEPLOYED_COMMIT"]
@@ -171,7 +176,7 @@ detached Ed25519 signature. Installed PCs still use `builds.json` for A/B update
    node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
    ```
 
-3. Land and deploy with `feed-pr` and `deploy-feed-worker` as above, and read
+3. Land and deploy with `feed-pr`, `merge-feed-pr` and `deploy-feed-worker` as above, and read
    back the device's `iso.json` (`node android/desktop/pc-ab-device/osdk/sign-publish.mts function feed-readback --device "$DEVICE" --incr iso`).
    Before using or mounting an ISO, decode `manifest` to the original JSON bytes
    and save `signature` in base64. Run `node android/release-signing/manifest.mts verify-iso "$MANIFEST" "$SIGNATURE" "$RELEASE_PUBLIC_KEY" "$ISO_DIRECTORY"`
