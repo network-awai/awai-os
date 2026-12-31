@@ -122,3 +122,12 @@ test("a long or broken command does not hold the agent up", () => {
   for (const c of [`gh merge ${"$(".repeat(20_000)}`, `gh merge '${"x".repeat(500_000)}`, `gh merge ${"a <<X\n".repeat(20_000)}`, `gh merge ${"${a}".repeat(5_000)}`]) assert.ok(Array.isArray(merges(c, "/w")));
   assert.ok(Date.now() - started < 3_000, `${Date.now() - started} ms`);
 });
+
+test("a command with so many merges that the agent program would stop waiting is refused, not let through", () => {
+  let now = NOW; // every request takes 8 seconds and all checks are green
+  const green = world({ pages: [[...all.ci && (all.ci as { jobs: { id: string }[] }).jobs.map((j) => [j.id, "success"])]] });
+  const w: World = { ...green.w, now: () => now, gh: (args) => ((now += 8_000), green.w.gh(args)) };
+  assert.equal(judge(w, `gh pr merge 7 -R ${REPO}`, "/w"), null);
+  assert.match(judge(w, `for n in 1 2 3 4 5 6 7 8; do gh pr merge $n -R ${REPO}; done`, "/w")!, /takes too long. Merge them one at a time/);
+  assert.ok(now - NOW < 32_000 + 120_000);
+});

@@ -681,6 +681,13 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   one repository at a time. A message goes out only when a default branch ends red, with the merges since the last green commit, or gets no
   result; `daily` writes the numbers of a day. `look` only shows, `pass` works, `status` lists what was found, `off` and `on` stop and
   start it. It blocks no merge. A commit pushed straight to the default branch is not found.
+- **No merge without checks (AWAI-5054).** `awai-merge-guard.mts` refuses `gh pr merge` and the merge calls of `gh api` for
+  cloud-itonami/itonami while an official check of the commit is missing, running or red, in one line that names the checks and the
+  command that starts them. `check --pr <org/repo#N>` answers by hand; `hook` answers an agent program before a shell command and
+  asks GitHub only for such a merge. When GitHub does not answer, only this merge is refused. While the check machine does not
+  answer, `except --pr <org/repo#N> --reason "<why>"` lets one commit through for two hours and writes the reason down, never past a
+  red check. It is a net against forgetting, not a lock: it does not see a merge on the website, in a script or through another
+  program, nor a push to the default branch. It works only where a person has added it to the settings of the agent program.
 - **Boot promises in a VM.** `host-ops.mts plan|run boot-promises-vm` starts a factory image on gad with Secure Boot and a TPM,
   and shows that a changed loader, a wrong key, changed bytes and an older image are refused, and that userdata is encrypted.
   Two VMs at most, no product key. First results: `docs/evidence/awai-3612-20261225/`. A pass there is not a pass on a PC.

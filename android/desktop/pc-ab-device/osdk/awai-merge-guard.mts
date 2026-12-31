@@ -26,7 +26,7 @@ import { namesOf, stateAt, type Status } from "./awai-unchecked-merges.mts";
 export const GUARDED: ReadonlySet<string> = new Set(["cloud-itonami/itonami"]);
 /** An exception is for one commit and ends by itself. */
 export const EXCEPTION_MS = 2 * 3600_000;
-const SHA = /^[0-9a-f]{40}$/, CALL_MS = 8_000, MIN_REASON = 15;
+const SHA = /^[0-9a-f]{40}$/, CALL_MS = 8_000, ALL_MS = 60_000, MIN_REASON = 15;
 
 export interface Exception { repo: string; pr: number; sha: string; reason: string; at: string }
 export interface World {
@@ -113,11 +113,12 @@ export function targetOf(w: World, a: Ask): { repo: string; pr: number } | strin
   return pr === null ? `Not merged: the command does not say which pull request of ${repo} it means. Write its number: gh pr merge <number> -R ${repo}` : { repo, pr };
 }
 
-/** The first reason to refuse a command, or null. */
+/** The first reason to refuse a command, or null. It ends before the agent program stops waiting (120 s), which would let the command go on. */
 export function judge(w: World, command: string, cwd: string): string | null {
   if (!/merge/i.test(command) || !/\bgh\b/.test(command)) return null;
-  const done = new Set<string>();
+  const done = new Set<string>(), began = w.now();
   for (const a of merges(command, cwd)) {
+    if (w.now() - began > ALL_MS) return "Not merged: looking at so many merges in one command takes too long. Merge them one at a time.";
     const t = targetOf(w, a);
     if (t === null) continue;
     if (typeof t === "string") return t;
