@@ -100,7 +100,7 @@ sitting. No service is stopped.
 - On the Mac: the APKs of the list. **Every new version starts in a VM first**, under the test key.
 - On gad: the signing disk is mounted with 75 GB free, no other image build is planned (above), and the clock is right.
 - On the Mac: one terminal tab is open for the sitting; the power adapter is connected and the battery has at least 30%; 1Password is unlocked and its lock time is longer than the
-  first part; `osslsigncode` is installed; `ssh gad` works without a prompt.
+  first part; `osslsigncode` is installed; `ssh gad@gad` works without a prompt.
 - The firmware variables tool (`pip install --target` of `virt-firmware`) and an empty `AAVMF_VARS.fd` for step 12.
 - `product-signing.tests` passes on the commit that is used, and that commit is pushed.
 

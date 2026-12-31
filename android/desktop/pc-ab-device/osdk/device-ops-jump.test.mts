@@ -49,7 +49,11 @@ function makePort(readbackOk: boolean): DevicePort {
 
 test("jump host and Lab LAN IP allowlists fail closed", () => {
   assert.equal(isAllowedJumpHost("gad"), true);
+  assert.equal(isAllowedJumpHost("gad@gad"), true);
+  assert.equal(isAllowedJumpHost("root@gad"), false);
   assert.equal(isAllowedJumpHost(loadInventoryAddress("gad")!), true);
+  assert.equal(isAllowedJumpHost(`gad@${loadInventoryAddress("gad")!}`), true);
+  assert.equal(isAllowedJumpHost(`root@${loadInventoryAddress("gad")!}`), false);
   assert.equal(isAllowedJumpHost("evil.example"), false);
   assert.equal(isAllowedJumpHost("jacob"), false);
 

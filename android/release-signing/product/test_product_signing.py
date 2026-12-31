@@ -581,6 +581,17 @@ class SignerCheck(unittest.TestCase):
         b["apk"]["SYSTEM/app/X/X.apk"] = b["apk"]["SYSTEM/framework/framework-res.apk"]
         self.assertEqual(signer_check.compare(a, roles, b, roles, False)["different"], {"SYSTEM/app/X/X.apk": ["releasekey 614bd915", "platform f4387023"]})
 
+    def test_relay_command_uses_non_root_gad_without_runuser(self):
+        import signing_agent
+        self.assertEqual(signing_agent.HOST, "gad@gad")
+        agent = object.__new__(signing_agent.Agent)
+        agent.args = type("Args", (), {"local_relay": None, "session": "sess-1"})()
+        cmd = agent.relay_command()
+        self.assertIn("gad@gad", cmd)
+        self.assertNotIn("root@", " ".join(cmd))
+        self.assertNotIn("runuser", " ".join(cmd))
+        self.assertIn("~/.awai-signing/sess-1.sock", cmd[-1])
+
 
 if __name__ == "__main__":
     unittest.main()

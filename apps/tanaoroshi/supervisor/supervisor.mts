@@ -503,9 +503,9 @@ export async function worktrees(only?: string): Promise<{ list: Worktree[]; stas
   return { list, stashes };
 }
 
-const GAD = `df -Pk / | tail -1 | awk '{print $2,$4}'; find / -xdev -name .git -type f -not -path '*/.gitlibs/*' -not -path '*/node_modules/*' -exec grep -l '/worktrees/' {} + 2>/dev/null | grep -v mithril`;
+const GAD = `df -Pk / | tail -1 | awk '{print $2,$4}'; find "$HOME" -xdev -name .git -type f -not -path '*/.gitlibs/*' -not -path '*/node_modules/*' -exec grep -l '/worktrees/' {} + 2>/dev/null | grep -v mithril`;
 async function disks(before: Record<string, string>) {
-  const mac = await run("df", ["-Pk", "/System/Volumes/Data"]), gad = await run("ssh", ["-n", "-o", "ConnectTimeout=10", "gad", GAD], 90000);
+  const mac = await run("df", ["-Pk", "/System/Volumes/Data"]), gad = await run("ssh", ["-n", "-o", "ConnectTimeout=10", "gad@gad", GAD], 90000);
   const kib = (s: string | undefined) => (s && Number.isFinite(Number(s)) ? Math.round((Number(s) / 1048576) * 10) / 10 : null);
   const m = mac.out.split("\n").at(-1)?.split(/\s+/) ?? [], g = gad.out.split("\n"), gd = g[0]?.split(" ") ?? [];
   return { disks: [{ id: "mac", name: "Mac の内蔵 SSD", freeGiB: kib(m[3]), sizeGiB: kib(m[1]) }, { id: "gad", name: "gad の内蔵 SSD", freeGiB: kib(gd[1]), sizeGiB: kib(gd[0]) }]
@@ -838,9 +838,7 @@ rm -f -- "$f" && echo removed`;
   }
   const settings: any[] = [];
   for (const v of (snap.volumeDecisions ?? []).filter((x) => x.action === "set-reserve" && x.command)) {
-    const row: any = { at: new Date().toISOString(), ...v, applied: false };
-    const h = ssh.get(v.host) ?? null;
-    if (apply && h) { const r = await run("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", h, v.command!], 120000); row.applied = r.ok; row.out = r.out.split("\n").at(-1); }
+    const row: any = { at: new Date().toISOString(), ...v, applied: false, requiresOwner: true, decision: "requires-owner-gate", rule: 38, humanStep: { instruction: `Owner executes on ${v.host}: ${v.command}`, precondition: "Verified ext4 volume reserve under target", completionSignalKind: "fleet-server-event", completionSignalMatch: `tune2fs:${v.volume}` } };
     settings.push(row);
     if (apply) appendFileSync(join(state(), "decisions.jsonl"), JSON.stringify(row) + "\n", { mode: 0o600 });
   }

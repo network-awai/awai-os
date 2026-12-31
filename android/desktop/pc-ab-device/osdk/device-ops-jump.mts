@@ -11,6 +11,7 @@ import { COMET_Q, createCometBackend, type CometBackend, type CometInfo } from "
 import { FleetError, LIVE, PXE_HOSTS, type HostRunner } from "./fleet-ops.mts";
 import type { ControlPathKind, DeviceFacts, DevicePort, Readback, WindowState } from "./device-ops.mts";
 import { GAD_REACHABILITY_PROBE_PROGRAM } from "./device-ops-jump-probe.mts";
+import { GAD_NON_ROOT_SSH, GAD_NON_ROOT_USER, isRootSshTarget, resolveGadSshTarget } from "./zero-root-host-ops.mts";
 export { GAD_REACHABILITY_PROBE_PROGRAM };
 
 type InventoryEntry = { deviceId: string; address?: string };
@@ -116,10 +117,10 @@ export function loadInventoryAddress(deviceId: string): string | undefined {
 }
 
 export function isAllowedJumpHost(host: string): boolean {
-  if (!host) return false;
-  if (host === DEFAULT_JUMP_HOST) return true;
+  if (!host || isRootSshTarget(host)) return false;
+  if (host === DEFAULT_JUMP_HOST || host === GAD_NON_ROOT_SSH) return true;
   const gadAddr = loadInventoryAddress(DEFAULT_JUMP_HOST);
-  return Boolean(gadAddr && host === gadAddr);
+  return Boolean(gadAddr && (host === gadAddr || host === `${GAD_NON_ROOT_USER}@${gadAddr}`));
 }
 
 function parseStrictIpv4Octets(ip: string): [number, number, number, number] | undefined {
@@ -208,8 +209,9 @@ export async function withGadTunnel<T>(
   fn: (localPort: number) => Promise<T> | T,
   opts: { jumpHost?: string; timeoutMs?: number } = {},
 ): Promise<T> {
-  const jumpHost = opts.jumpHost ?? DEFAULT_JUMP_HOST;
-  if (!isAllowedJumpHost(jumpHost)) throw new FleetError("HOST_REFUSED", `jump host not allowed: ${jumpHost}`);
+  const rawJumpHost = opts.jumpHost ?? DEFAULT_JUMP_HOST;
+  if (!isAllowedJumpHost(rawJumpHost)) throw new FleetError("HOST_REFUSED", `jump host not allowed: ${rawJumpHost}`);
+  const jumpHost = resolveGadSshTarget(rawJumpHost, loadInventoryAddress(DEFAULT_JUMP_HOST));
   if (!isAllowedLabLanIp(targetHost)) throw new FleetError("HOST_REFUSED", `target host not allowed: ${targetHost}`);
   if (!Number.isInteger(targetPort) || targetPort < 1 || targetPort > 65535) {
     throw new FleetError("INVALID_ARGUMENT", "targetPort");

@@ -421,7 +421,7 @@ export function refConsumers(host: string, volume: string, now: number, stashes:
 
 /** What the score command looks at: this Mac, its external SSD (a probe of its own, being slow), gad and the Lab LAN Mac minis. */
 export function hosts(): { id: string; host: string; ssh: string | null; probes: string[]; minutes: number }[] {
-  const out = [{ id: "mac", host: "mac", ssh: null, probes: PROBES.mac, minutes: 30 }, { id: "extreme", host: "mac", ssh: null, probes: PROBES.extreme, minutes: 120 }, { id: "images", host: "mac", ssh: null, probes: PROBES.macImages, minutes: 20 }, { id: "gad", host: "gad", ssh: "gad", probes: PROBES.gad, minutes: 30 }];
+  const out = [{ id: "mac", host: "mac", ssh: null, probes: PROBES.mac, minutes: 30 }, { id: "extreme", host: "mac", ssh: null, probes: PROBES.extreme, minutes: 120 }, { id: "images", host: "mac", ssh: null, probes: PROBES.macImages, minutes: 20 }, { id: "gad", host: "gad", ssh: "gad@gad", probes: PROBES.gad, minutes: 30 }];
   const file = join(homedir(), ".config/yataverse/fleet-nodes.json");
   if (existsSync(file)) for (const n of JSON.parse(readFileSync(file, "utf8")).nodes ?? []) if (n.enabled !== false && n.sshHost) out.push({ id: n.id, host: n.id, ssh: n.sshHost, probes: PROBES.mini, minutes: 30 });
   return out;

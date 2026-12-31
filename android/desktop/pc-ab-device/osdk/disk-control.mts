@@ -10,6 +10,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { attachOsdkBundle, withOsdk } from "./polyglot/host-bundle.mts";
+import { resolveGadSshTarget } from "./zero-root-host-ops.mts";
 
 export const GIB = 1024 ** 3;
 /** The floor gad's build scripts already enforce (prepare.sh stops below 37.5 GB; RC scripts check 41 GiB). */
@@ -187,7 +188,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     const host = arg(argv, "--host", "gad");
     const input = measureInput(host);
     const quoted = ["python3", "-I", "-c", MEASURE_PROGRAM].map((x) => `'${x.replace(/'/g, `'\\''`)}'`).join(" ");
-    const text = execFileSync("ssh", ["-o", "BatchMode=yes", host, quoted], { input: JSON.stringify(attachOsdkBundle(MEASURE_PROGRAM, input)), encoding: "utf8", maxBuffer: 64 << 20, timeout: 3_600_000 });
+    const text = execFileSync("ssh", ["-o", "BatchMode=yes", resolveGadSshTarget(host), quoted], { input: JSON.stringify(attachOsdkBundle(MEASURE_PROGRAM, input)), encoding: "utf8", maxBuffer: 64 << 20, timeout: 3_600_000 });
     const m = parseMeasured(JSON.parse(text.trim().split("\n").pop() ?? "{}"), input);
     const json = JSON.stringify(m, null, 2);
     if (argv.includes("--out")) writeFileSync(arg(argv, "--out"), json + "\n"); else console.log(json);

@@ -22,6 +22,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { guardBinding, guardEnv } from "./run-guard.mts";
+import { buildRootOnlyHumanStep } from "./zero-root-host-ops.mts";
 
 export const GATE_SCHEMA = "awai.gate-receipt.v1" as const;
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -264,6 +265,9 @@ export function executeGate(req: GateRequest, receiptDigest: string, root = REPO
   if (!v.ok) return out;
   if (receiptDigest !== v.receiptDigest) return { ...out, ok: false, reasons: ["receipt does not match the VALIDATE_ONLY digest of this request"] };
   const g = gates.find(x => x.id === req.gateId)!;
+  if (g.id === "runner-kvm-access" && process.env.GITHUB_ACTIONS !== "true") {
+    return { ...out, ok: false, reasons: [JSON.stringify(buildRootOnlyHumanStep("runner-kvm-udev-rule", { gateId: g.id }))] };
+  }
   // A guarded program checks that this run is executing: one run row per step in a private journal
   // (validateReceiptDigest = this receipt, the program's path, SHA-256 and exact arguments).
   const dir = g.guarded ? mkdtempSync(path.join(tmpdir(), "gate-run-")) : undefined;
