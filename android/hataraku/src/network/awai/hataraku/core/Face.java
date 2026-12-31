@@ -10,6 +10,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,8 @@ public final class Face implements AutoCloseable {
     private static final int OTHERS = 4;
     /** So many may stand in the door to the network without having shown a key, and so many of one address. They hold none of the places, or one computer without a key could keep everybody else out. */
     static final int KNOCKING = 16, KNOCKING_ALIKE = 4;
+    /** So many may come within {@link #LATELY_MS} and leave without having shown a key, in all and from one address. Each of them costs a signature in the key store, which the machine's own key needs too. */
+    static final int LATELY = 60, LATELY_ALIKE = 20, LATELY_MS = 10_000;
     /** How long a question may take to arrive. A caller that sends one letter at a time does not hold a place for longer. */
     static final int ARRIVE_MS = 30_000;
     /** Another computer has to show its key within this time. */
@@ -52,7 +55,20 @@ public final class Face implements AutoCloseable {
     private final Inside inside;
     private final ServerSocket door;
     /** The door to the network: everybody who is in it goes when it closes. */
-    private record Gate(ServerSocket door, Lan.Place place, String digest, Set<Guest> in) {}
+    private record Gate(ServerSocket door, Lan.Place place, String digest, Tls tls, Set<Guest> in, Strangers strangers) {}
+    /** Who came lately and has not shown a key. Guarded by {@link Gate#in}. */
+    private static final class Strangers {
+        private final Map<InetAddress, Integer> of = new HashMap<>();
+        private long since;
+        private int all;
+        boolean comes(InetAddress a, long now) {
+            if (now - since >= LATELY_MS) { of.clear(); all = 0; since = now; }
+            if (all >= LATELY || of.getOrDefault(a, 0) >= LATELY_ALIKE) return false;
+            all++; of.merge(a, 1, Integer::sum); return true;
+        }
+        /** They showed the key. */
+        void known(InetAddress a) { if (of.getOrDefault(a, 0) > 0) { all--; of.merge(a, -1, Integer::sum); } }
+    }
     /** Another computer that is inside, with the line to the engine while its question is there. */
     private static final class Guest {
         private final Socket socket;
@@ -89,12 +105,17 @@ public final class Face implements AutoCloseable {
     private Thread listen(ServerSocket at, Gate g, String name) { Thread t = new Thread(() -> open(at, g), name); t.setDaemon(true); t.start(); return t; }
 
     /**
-     * Opens the door to the owner's network, or closes it when one of the two is null. With another address or another key the
-     * old door closes first, and a question that came through it is cut off.
+     * Opens the door to the owner's network, or closes it when one of the first two is null. With another address, another key
+     * or another way of speaking the old door closes first, and a question that came through it is cut off.
+     *
+     * @param line speaks TLS. Without it the encrypted way stays closed; it never becomes the other one. A door speaks one of the
+     *     two, so nobody can talk a caller out of the encrypted one.
      */
-    public synchronized void network(Lan.Place place, String digest) throws IOException {
+    public synchronized void network(Lan.Place place, Lan.Way way, Tls line) throws IOException {
+        Tls tls = way == null || way.plain() ? null : line;
+        String digest = way == null || !way.plain() && tls == null ? null : way.digest();
         Gate g = gate;
-        if (g == null ? place == null || digest == null : g.place.equals(place) && g.digest.equals(digest)) return;
+        if (g == null ? place == null || digest == null : g.place.equals(place) && g.digest.equals(digest) && g.tls == tls) return;
         gate = null;
         if (g != null) {
             // Everybody inside goes, also when the system does not close the door as it should.
@@ -103,14 +124,14 @@ public final class Face implements AutoCloseable {
             try { gateListens.join(2000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         }
         if (place == null || digest == null || door.isClosed()) return;
-        // Only this line has to change for TLS. Who may come in, and with which key, stays as it is.
         ServerSocket at = new ServerSocket();
         try { at.setReuseAddress(true); at.bind(new InetSocketAddress(place.here(), port()), 16); } catch (IOException e) { at.close(); throw e; }
-        gate = new Gate(at, place, digest, new HashSet<>());
+        gate = new Gate(at, place, digest, tls, new HashSet<>(), new Strangers());
         gateListens = listen(at, gate, "network-door");
     }
     /** The address other computers use, or null while the door to the network is closed. */
-    public String networkAddress() { Gate g = gate; return g == null ? null : g.place.here().getHostAddress() + ":" + port(); }
+    public String networkAddress() { Gate g = gate; return g == null ? null : where(g); }
+    private String where(Gate g) { return (g.tls == null ? "http://" : "https://") + g.place.here().getHostAddress() + ":" + port(); }
     public int port() { return door.getLocalPort(); }
     /** A question of this machine is being answered right now. */
     public boolean asking() { return asking.get() > 0; }
@@ -120,7 +141,7 @@ public final class Face implements AutoCloseable {
     /** The own door first: once it is closed, nobody opens the one to the network again. */
     @Override public void close() {
         try { door.close(); } catch (IOException e) { /* closed is closed */ }
-        try { network(null, null); } catch (IOException e) { /* closed is closed */ }
+        try { network(null, null, null); } catch (IOException e) { /* closed is closed */ }
         callers.shutdownNow(); guests.shutdownNow(); clock.shutdownNow();
     }
 
@@ -134,7 +155,8 @@ public final class Face implements AutoCloseable {
                 // Somebody who is not of this network does not get a place, and no answer either.
                 if (g != null && !g.place.near(s.getInetAddress())) { s.close(); continue; }
                 Guest who = g == null ? null : new Guest(s);
-                if (g == null ? !room.tryAcquire() : !knocks(g, who)) { full(s); continue; }
+                // Words without TLS would only look like a broken connection there.
+                if (g == null ? !room.tryAcquire() : !knocks(g, who)) { if (g != null && g.tls != null) s.close(); else full(s); continue; }
                 Socket c = s;
                 Runnable leave = () -> { if (g == null) room.release(); else synchronized (g.in) { g.in.remove(who); } };
                 // Whatever goes wrong with one caller, also an Error, must not end the app.
@@ -150,7 +172,7 @@ public final class Face implements AutoCloseable {
             if (gate != g) throw new IOException("closed");
             int all = 0, alike = 0;
             for (Guest o : g.in) if (!o.known) { all++; if (o.socket.getInetAddress().equals(who.socket.getInetAddress())) alike++; }
-            return all < KNOCKING && alike < KNOCKING_ALIKE && g.in.add(who);
+            return all < KNOCKING && alike < KNOCKING_ALIKE && (g.tls == null || g.strangers.comes(who.socket.getInetAddress(), System.nanoTime() / 1_000_000)) && g.in.add(who);
         }
     }
     private static void full(Socket s) throws IOException { try (s) { Http.answer(s.getOutputStream(), 503, error("too-many-callers")); } }
@@ -172,18 +194,23 @@ public final class Face implements AutoCloseable {
     private void serve(Socket c, Gate g, Guest who) throws IOException {
         long now = System.nanoTime() / 1_000_000;
         long[] end = {now + (g == null ? ARRIVE_MS : KEY_MS)};
-        InputStream in = new BufferedInputStream(until(c, end));
-        OutputStream out = c.getOutputStream();
+        // A handshake in many small pieces is not one read, so the time for it is kept here. The line is cut below TLS, where nothing waits for the other side.
+        Future<?> strange = g == null ? null : clock.schedule(() -> { synchronized (g.in) { if (who.known) return; } who.end(); }, KEY_MS, TimeUnit.MILLISECONDS);
+        Socket line = g == null || g.tls == null ? c : g.tls.on(c);
+        InputStream in = new BufferedInputStream(until(line, end));
+        OutputStream out = line.getOutputStream();
         boolean placed = false;
         try {
             Http.Head h = Http.head(in);
             if (h == null) return;
             Door.Answer may = Door.check(c.getInetAddress(), c.getLocalAddress(), port(), h, g == null ? null : g.place, g == null ? null : g.digest);
+            String challenge = may.status() == 401 && g.tls != null ? Tls.challenge(h) : null;
+            if (challenge != null) { Http.answer(out, 200, Json.text(Json.of("proof", g.tls.proof(g.digest, challenge)))); return; }
             if (may.status() != 200) { Http.answer(out, may.status(), error(may.why())); return; }
             if (g != null) {
                 // Only now, because this reads the whole state, and nobody without a key should make this computer do that.
                 if (!inside.opens(g.digest)) return;
-                synchronized (g.in) { who.known = true; }
+                synchronized (g.in) { who.known = true; g.strangers.known(c.getInetAddress()); }
                 if (!(placed = others.tryAcquire())) { Http.answer(out, 503, error("too-many-callers")); return; }
             }
             end[0] = now + ARRIVE_MS;
@@ -193,7 +220,7 @@ public final class Face implements AutoCloseable {
             switch (what) {
                 case "GET /health" -> Http.answer(out, ready ? 200 : 503, Json.text(Json.of("status", ready ? "ok" : m.problem() != null ? m.problem() : "engine-not-ready")));
                 case "GET /v1/models" -> Http.answer(out, 200, Json.text(Json.of("object", "list", "data", m.problem() != null ? List.of() : List.of(Json.of("id", m.id(), "object", "model", "owned_by", "this-machine")))));
-                case "GET /.well-known/agent-card.json" -> Http.answer(out, 200, Json.text(card(m, g == null ? "127.0.0.1:" + port() : g.place.here().getHostAddress() + ":" + port(), g != null)));
+                case "GET /.well-known/agent-card.json" -> Http.answer(out, 200, Json.text(card(m, g == null ? "http://127.0.0.1:" + port() : where(g), g != null)));
                 case "POST /v1/chat/completions" -> {
                     if (!ready) { Http.answer(out, 503, error(m.problem() != null ? m.problem() : "engine-not-ready")); return; }
                     byte[] q;
@@ -225,11 +252,16 @@ public final class Face implements AutoCloseable {
                 default -> Http.answer(out, List.of("/health", "/v1/models", "/v1/chat/completions", "/.well-known/agent-card.json").contains(path) ? 405 : 404, error("not-here"));
             }
         } catch (Http.Refused e) { Http.answer(out, e.status, error(e.getMessage())); }
-        finally { if (placed) others.release(); }
+        finally {
+            if (strange != null) strange.cancel(false);
+            if (placed) others.release();
+            // Says goodbye, so that the caller can tell a whole answer from one that was cut off. It does not wait for one who no longer reads.
+            if (line != c) { Future<?> late = clock.schedule(who::end, KEY_MS, TimeUnit.MILLISECONDS); try { line.close(); } finally { late.cancel(false); } }
+        }
     }
     /** Says what this agent is, in the form of an A2A agent card. It speaks the OpenAI chat form, not A2A's own calls. */
     static Map<String, Object> card(Model.Found m, String where, boolean key) {
-        String at = "http://" + where + "/v1/chat/completions";
+        String at = where + "/v1/chat/completions";
         Map<String, Object> card = Json.of("protocolVersion", "0.3.0", "name", "Hataraku", "description", "A language model on this machine. Reads and answers text. It keeps no text.", "version", "0.1.0", "url", at, "preferredTransport", "OPENAI-CHAT-COMPLETIONS",
             "capabilities", Json.of("streaming", true, "pushNotifications", false), "defaultInputModes", List.of("text/plain"), "defaultOutputModes", List.of("text/plain"),
             "skills", List.of(Json.of("id", "chat", "name", "Chat", "description", "Answers a conversation.", "tags", m.problem() == null ? List.of("chat", m.id()) : List.of("chat"))));
