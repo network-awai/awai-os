@@ -555,8 +555,7 @@ public abstract class HostActivity extends Activity {
             return true;
         }
         boolean moved = invokeSetupTransition(method, action, expected);
-        // The setup of a PC has no later page that asks for the age group (AWAI-181).
-        if (moved && ("link-after-setup".equals(action) || (pc && "linked".equals(action))))
+        if (moved && ("link-after-setup".equals(action) || (pc && "linked".equals(action)))) // a PC has no later page for the age group (AWAI-181)
             runOnUiThread(() -> showAccountPreferences(null));
         return moved;
     }
@@ -666,8 +665,7 @@ public abstract class HostActivity extends Activity {
         @JavascriptInterface public boolean openAccountLink(String address) {
             if(!"home".equals(mode()) || address==null || address.length()>4096)return false;
             Uri uri=Uri.parse(address);
-            if(!isAllowedAccountLinkUri(uri))return false;
-            boolean burauza=AccountGate.canLaunch(HostActivity.this,BURAUZA_PACKAGE);
+            if(!isAllowedAccountLinkUri(uri))return false; final boolean burauza=AccountGate.canLaunch(HostActivity.this,BURAUZA_PACKAGE);
             runOnUiThread(()->{
                 Intent intent=new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE);
                 if(burauza&&isVerifiedBurauzaAvailable(intent)) intent.setPackage(BURAUZA_PACKAGE);
