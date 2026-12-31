@@ -85,7 +85,8 @@ sitting. No service is stopped.
 - **The full builds**: 1796452002 for the PC, 1796452014 for arm64.
 - **The base builds**: short builds on top of them with every app that the sitting signs, under test keys. The record of each trial, with its number, is in the [results](../../../docs/evidence/awai-4953-one-sitting-20261231/README.md).
   A new app makes Soong repeat its analysis, so such a build needs 60 GiB of memory to start; that is why it is made before the sitting. Their checks are the comparison with the
-  build before, the start in the VM, every app, the restart, and the update with user data kept. The [content check](../../desktop/target-files/README.md) opens every partition of both.
+  build before, the start in the VM, every app, the restart, and the update with user data kept. The content check opens every partition of both, with
+  everything inside: `node scripts/android-gate.mts --image --on gad --tools HOST/bin TARGET_FILES` in `cloud-itonami/itonami`, 5 minutes each.
   From then on nothing changes before the sitting.
   If anything but an app has changed on `main` since then, the base builds are made again (7 to 9 min each).
 - On the Mac: the APKs of the list. **Every new version starts in a VM first**, under the test key.

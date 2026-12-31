@@ -152,7 +152,9 @@ def start(directory, memory, cpus):
         "qemu-system-x86_64", "-name", NAME, "-nodefaults", "-no-user-config", "-machine", "q35,accel=kvm,smm=on", "-cpu", "host", "-smp", str(cpus), "-m", str(memory),
         "-global", "driver=cfi.pflash01,property=secure,value=on", "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={OVMF}/OVMF_CODE_4M.secboot.fd", "-drive", "if=pflash,format=raw,unit=1,file=vars.fd",
         "-smbios", "type=1,uuid=E17C4588-8669-66FC-1CAF-0C47A9609CBF",
-        "-drive", "if=none,id=disk,format=raw,discard=unmap,detect-zeroes=unmap,file=disk.raw", "-device", "nvme,id=awai,serial=LAB-PRODUCT,addr=0x6,bootindex=1", "-device", "nvme-ns,drive=disk,bus=awai,nsid=1,eui64=0x9c84c9aa4d619cbf",
+        # cache=unsafe: a flush of the guest does not wait for the host's disk. Next to a build on gad it took over 30 s, and the start hung.
+        # The disk outlives the end of the VM, not a crash of the host.
+        "-drive", "if=none,id=disk,format=raw,cache=unsafe,discard=unmap,detect-zeroes=unmap,file=disk.raw", "-device", "nvme,id=awai,serial=LAB-PRODUCT,addr=0x6,bootindex=1", "-device", "nvme-ns,drive=disk,bus=awai,nsid=1,eui64=0x9c84c9aa4d619cbf",
         "-chardev", "socket,id=tpm,path=tpm.sock", "-tpmdev", "emulator,id=tpm0,chardev=tpm", "-device", "tpm-tis,tpmdev=tpm0", "-device", "virtio-rng-pci",
         *devices, "-device", f"virtio-vga-gl,bus=rp5,addr=0x0,xres={vm.WIDTH},yres={vm.HEIGHT}", "-display", "egl-headless,rendernode=/dev/dri/renderD128", "-vnc", "unix:vnc",
         "-device", "qemu-xhci", "-device", "usb-tablet", "-device", "usb-kbd",
