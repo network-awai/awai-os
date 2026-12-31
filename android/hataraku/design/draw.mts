@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Draws the states of the Hataraku screen as one HTML page, with the texts and colours of `res/` (AWAI-4961). It is the
- * drawing the screen is built from while the Figma account has no edit seat; the step in Figma is open.
+ * drawing the screen is built from. There is none in Figma.
  *
  *   node android/hataraku/design/draw.mts --out <file.html> [--only 01]
  */

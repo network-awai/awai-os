@@ -8,11 +8,14 @@ import json
 from pathlib import Path
 import re
 import shutil
+import sys
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile
 
 
 ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 SPEC = spec_from_file_location("verify_standard_apps", ROOT / "verify-standard-apps.py")
 VERIFIER = module_from_spec(SPEC)
 SPEC.loader.exec_module(VERIFIER)
@@ -30,8 +33,7 @@ def prepare(repo, lock, build_tools, repository_sha, target, target_sha, install
     if output.exists() or output.is_symlink():
         raise ValueError("choose an unused release staging directory")
     pins = VERIFIER.stager.load_lock(lock)
-    if {pin["package"] for pin in pins} != {package for package, _ in VERIFIER.stager.APPS.values()}:
-        raise ValueError("release lock must have all six standard apps")
+    VERIFIER.validate_release_pins(pins)
     names = ["entry.jar", "index-v2.json", VERIFIER.CATALOG_NAME]
     names += [f"{pin['package']}_{pin['versionCode']}.apk" for pin in pins]
 

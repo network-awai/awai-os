@@ -41,6 +41,14 @@ stager_path = (
 spec = spec_from_file_location("standard_app_stager", stager_path)
 stager = module_from_spec(spec)
 spec.loader.exec_module(stager)
+import sys
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from product_apps import FDROID_APP_IDS, validate_release_pins
+FDROID_APPS = {app_id: stager.APPS[app_id] for app_id in sorted(FDROID_APP_IDS)}
+FDROID_BY_PACKAGE = {
+    package: (app_id, module) for app_id, (package, module) in FDROID_APPS.items()
+}
 
 
 def repo_file(repo, name):
@@ -123,8 +131,7 @@ def verify_snapshot(repo, lock, build_tools, fingerprint, *, allow_subset=False,
     if not stager.HEX256.fullmatch(fingerprint):
         raise ValueError("repository fingerprint must be 64 lowercase hex digits")
     pins = stager.load_lock(lock)
-    if not allow_subset and {pin["id"] for pin in pins} != stager.APPS.keys():
-        raise ValueError("release lock must have all six standard apps")
+    validate_release_pins(pins, allow_subset=allow_subset)
     if any(pin["signerSha256"] == fingerprint for pin in pins):
         raise ValueError("repository and APKs must use separate signing certificates")
 
@@ -330,8 +337,10 @@ def verify_target_files(target, expected_sha256, installer_signer, receipt, buil
             scratch = Path(directory)
             store = scratch / "Store.apk"
             installer = scratch / "AwaiUpdateInstaller.apk"
-            for app_id, (package, module) in stager.APPS.items():
-                pin = receipt["apps"][package]
+            for package, pin in receipt["apps"].items():
+                if package not in FDROID_BY_PACKAGE:
+                    raise ValueError(f"unsupported F-Droid package: {package}")
+                app_id, module = FDROID_BY_PACKAGE[package]
                 entry = product_apk(archive, "app", module)
                 if entry.file_size != pin["apkBytes"]:
                     raise ValueError(f"{package}: target-files APK size differs from the signed repository")
@@ -351,7 +360,7 @@ def verify_target_files(target, expected_sha256, installer_signer, receipt, buil
     return {
         "targetFilesSha256": expected_sha256,
         "installerSignerSha256": installer_signer,
-        "matchingProductApks": len(stager.APPS),
+        "matchingProductApks": len(receipt["apps"]),
     }
 
 

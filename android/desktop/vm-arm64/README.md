@@ -48,8 +48,10 @@ No other file changes for an app that is already in the list.
 A new app makes Soong repeat its analysis, so the build runs without `reuseAnalysis` and needs 60 GiB of memory to start. The three apps of AWAI-168 took 9 minutes this way.
 
 When only the signature of an app changes, step 2 is not needed. `build-ops` `app-layer` puts the new APK files into a layer of
-their own, with the `SHA256SUMS` and `receipt.json` of the apps brought up to date, and names the SHA-256 of each file. Then `source-build-overlay` builds over the finished output: `lowerLayers=APP-LAYER,BUILD/upper,<root>/disk/upper` and
-`mergedAt=BUILD/source`. The output below is only read. Commit the new entries first: SHA-256 and signer of each app in
+their own, with the `SHA256SUMS` and `receipt.json` of the apps brought up to date, and names the SHA-256 of each file. Then `source-build-overlay` builds over the finished output: `lowerLayers=APP-LAYER,BUILD/upper,<root>/disk/upper`.
+A build sees its source at `/srv/awai`. An output of before
+2026-12-31 names `BUILD/source`: `mergedAt=BUILD/source` goes over it and keeps its kernel, and without `mergedAt` everything
+is built again. The output below is only read. Commit the new entries first: SHA-256 and signer of each app in
 the lock, and these files in the source record; the build
 starts only when the source equals them.
 

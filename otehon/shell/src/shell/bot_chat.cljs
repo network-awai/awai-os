@@ -304,7 +304,10 @@
                                        (if (= (:id bot) (.-botId s)) (.-sessionId s) "default")))))
        _ (useEffect (fn [] (when-not local? (chooseAgent (:id bot) session-id)) js/undefined) #js [(:id bot)])
        [message set-message] (useState nil) [screen-state set-screen-state] (useState nil) [store set-store] (useState nil) [cursor set-cursor] (useState nil)
-       failure (fn [e] (set-message (if (= "client operation was not approved" (.-message e)) :chatDenied :chatUnavailable)))
+       failure (fn [e] (set-message (case (.-message e)
+                                      "client operation was not approved" :chatDenied
+                                      "agent-address-missing" :chatNoAddress
+                                      :chatUnavailable)))
        history (fn [id before]
         (set-busy true) (set-message nil)
         (-> (readChat (:id bot) before js/undefined id)

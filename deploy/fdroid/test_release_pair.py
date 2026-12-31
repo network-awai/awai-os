@@ -38,17 +38,21 @@ class ReleasePairTest(unittest.TestCase):
     repo_pin = "a" * 64
     installer_pin = "b" * 64
 
-    def fixture(self, target, *, altered=False, omit_installer=False, trust_diff=False):
+    def fixture(self, target, *, altered=False, omit_installer=False, trust_diff=False, storage="drive"):
         trust = {name: name.encode() for name in verifier.TRUST_ASSET_LIMITS}
         settings = dict(repository=self.repository + "/", repositorySha256=self.repo_pin,
                         installerSha256=self.installer_pin, earliestTimestampMs=1, latestTimestampMs=3)
         store = asset_apk({**trust, "fdroid-update.json": json.dumps(settings)})
         apps = {}
+        selected = sorted(
+            ("itonami-store", "itonami", "murakumo", "gaka", "dougaka", storage)
+        )
         with zipfile.ZipFile(target, "w") as outer:
-            for app_id, (package, module) in verifier.stager.APPS.items():
+            for app_id in selected:
+                package, module = verifier.FDROID_APPS[app_id]
                 content = store if app_id == "itonami-store" else package.encode()
                 apps[package] = dict(apkBytes=len(content), sha256=digest(content), signerSha256="c" * 64)
-                if altered and app_id == "drive":
+                if altered and app_id == storage:
                     content = b"x" + content[1:]
                 outer.writestr(f"SYSTEM/product/app/{module}/{module}.apk", content)
             if not omit_installer:
@@ -79,6 +83,22 @@ class ReleasePairTest(unittest.TestCase):
 
     def test_verified_pair(self):
         self.assertEqual(self.verify()["matchingProductApks"], 6)
+        self.assertEqual(self.verify(storage="hozon")["matchingProductApks"], 6)
+
+    def test_validate_release_pins_matches_six_app_fdroid_product_set(self):
+        core = [{"id": app_id} for app_id in ("itonami-store", "itonami", "murakumo", "gaka", "dougaka")]
+        verifier.validate_release_pins(core + [{"id": "drive"}])
+        verifier.validate_release_pins(core + [{"id": "hozon"}])
+        verifier.validate_release_pins(core[:2], allow_subset=True)
+        for bad, pattern in (
+            (core, "six standard apps"),
+            (core + [{"id": "drive"}, {"id": "hozon"}], "six standard apps"),
+            (core + [{"id": "drive"}, {"id": "talkback"}], "unsupported F-Droid app id"),
+        ):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, pattern):
+                verifier.validate_release_pins(bad)
+        with self.assertRaisesRegex(ValueError, "unsupported F-Droid app id"):
+            verifier.validate_release_pins([{"id": "talkback"}], allow_subset=True)
 
     def test_catalog_uses_product_key_and_matches_index(self):
         with TemporaryDirectory() as scratch:
@@ -142,7 +162,8 @@ class ReleasePairTest(unittest.TestCase):
             pins = [
                 {"id": app_id, "package": package, "signerSha256": "c" * 64,
                  "path": str(installer.STANDARD_APPS / (module + ".apk"))}
-                for app_id, (package, module) in installer.stager.APPS.items()
+                for app_id, (package, module) in sorted(verifier.FDROID_APPS.items())
+                if app_id != "hozon"
             ]
             url = self.repository + "/"
             argv = ["stage-installer.py", "--source-root", str(root), "--build-tools", str(root),

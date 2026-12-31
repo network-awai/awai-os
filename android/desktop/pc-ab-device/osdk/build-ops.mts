@@ -37,6 +37,7 @@ import {
 } from "./fleet-ops.mts";
 import { RECIPES, SAFE_ARG, TEST_SUITES, expandStep, guardedStep, recipeFiles, type Step } from "./build-recipes.mts";
 import { guardBinding, guardEnv } from "./run-guard.mts";
+import { appCheckStep } from "./app-check-step.mts";
 import { BUILD_RECORD_BODY } from "./build-record-step.mts"; import { vmArm64Actions } from "./vm-arm64-actions.mts"; import { targetFilesActions } from "./target-files-compare.mts"; import { productSigningActions } from "./product-signing-actions.mts"; import { appBuildActions } from "./app-build-actions.mts"; import { COMPARE_PC_SOURCE_PARAMS, compareFunction, requireRecordedSource } from "./pc-source-compare.mts";
 import { makeCuttlefishRc149QaStep, makeCuttlefishStoreYoteiQaStep } from "./cuttlefish-rc149-qa.mts";
 import { pilot143 } from "../../../agent-home/design/session-versions.mts";
@@ -296,6 +297,7 @@ except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
  */
 export const SOURCE_BUILD_OVERLAY_STEP = PRELUDE_PY + BUILD_GUARD_PY + String.raw`
 SHARED_SOURCE = r"/home/gad/awai-desktop-[0-9a-f]{8}/src"
+BUILD_PATH = "/srv/awai"
 HOST_DIRS = ("/usr/bin", "/usr/lib/x86_64-linux-gnu", "/usr/lib/python3/dist-packages")
 LUNCH_BUILD = 'set -e; jobs="$4"; source build/envsetup.sh >/dev/null; lunch "$1" $2 "$3"; shift 4; exec build/soong/soong_ui.bash --make-mode "$jobs" "$@"'
 CF_PRODUCT, CF_TARGETS = "lineage_cf_phone_x86_64", "droid hosttar"
@@ -387,6 +389,11 @@ try:
         mnt("--bind", src, src); mnt("-o", "remount,bind,ro", src)
         for x in lowers:
             mnt("--bind", x, x); mnt("-o", "remount,bind,ro", x)
+        if not a.get("mergedAt"):
+            # The kernel and Rust write the absolute path of the source into what they build. This one is the same on
+            # every host, so a later build can also go over this output.
+            mnt("-t", "tmpfs", "-o", "mode=755", "tmpfs", os.path.dirname(BUILD_PATH))
+            merged = BUILD_PATH; os.mkdir(merged)
         # lowerLayers are listed topmost first; the shared source is the bottom layer.
         # redirect_dir=on: Soong renames directories that come from a lower layer.
         mnt("-t", "overlay", "overlay", "-o", "lowerdir=%s,upperdir=%s,workdir=%s,redirect_dir=on" % (":".join([*lowers, src]), upper, work), merged)
@@ -406,7 +413,7 @@ try:
         # Java tools (jarjar, turbine) create temporary files in /tmp whatever TMPDIR says. The host /tmp is not this
         # build's to change, so this run's tmp directory stands in for /tmp, in the namespace only.
         mnt("--bind", tmp, "/tmp"); limit_analysis(merged, root)
-    env = dict(PATH="/usr/bin:/bin", HOME=home, TMPDIR=tmp, USER="gad", TARGET_PRODUCT=product, TARGET_BUILD_VARIANT=variant, OUT_DIR=a["outDirName"],
+    env = dict(PATH="/usr/bin:/bin", HOME=home, TMPDIR=tmp, USER="gad", BUILD_USERNAME="awai", BUILD_HOSTNAME="build", TARGET_PRODUCT=product, TARGET_BUILD_VARIANT=variant, OUT_DIR=a["outDirName"],
                GOMAXPROCS="8", GOMEMLIMIT="30GiB", PYTHONDONTWRITEBYTECODE="1",
                GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0="*")
     env.update({name: a[key] for key, name in (("targetRelease", "TARGET_RELEASE"), ("buildNumber", "BUILD_NUMBER"), ("buildDateTime", "BUILD_DATETIME"), ("highmemJobs", "NINJA_HIGHMEM_NUM_JOBS")) if a.get(key)})
@@ -726,6 +733,8 @@ REMOVABLE_ENTRY = r"SYSTEM/(?:system_ext/(?:priv-app/AudioFX/(?:AudioFX\.apk|oat
 ADD_APP_ENTRY = r"SYSTEM/product/app/AwaiStandard[A-Za-z0-9]+/AwaiStandard[A-Za-z0-9]+\.apk"
 PROP_KEY = r"ro\.([a-z_]+\.)?build\.(version\.incremental|fingerprint|description|display\.id|date\.utc)"
 KEEPS_FILES = ("AwaiStandardHozon.apk", "AwaiStandardDrive.apk")
+# Home 26 went into images before the check existed (AWAI-4999). Every other Home needs a result.
+HOME_CHECK, HOME_BEFORE_CHECK = "network.awai.home/contacts-nobody", "f0110423fc70ddb353ba5f1729a17e67bd191a4e15845d968b81a4bda996b3b4"
 PRESERVED_IMAGES = ("boot.img", "vendor_boot.img", "super_empty.img", "unsparse_super_empty.img")
 try:
     has_zip = bool(a.get("previousTargetFiles"))
@@ -750,14 +759,19 @@ try:
         if sha256_file(host_path(ap["source"], "addApp source")) != ap["sha256"]:
             raise ValueError("addApp digest mismatch: " + ap["entry"])
     # Hozon and Drive hold a person's files: this very APK must have been installed over the published build and shown them again.
-    proven = set()
+    # Home: this very APK was opened, a question was typed and sent, Home was left, and no packet of it left the device.
+    proven, quiet = set(), {HOME_BEFORE_CHECK}
     for u in a.get("updateChecks", []):
         if sha256_file(host_path(u["source"], "updateChecks source")) != u["sha256"]:
             raise ValueError("updateChecks digest mismatch: " + u["source"])
-        proven |= {p["sha256"] for p in json.load(open(u["source"]))["apps"] if p.get("complete") is True and p.get("carriedOver") is True and p.get("dataFoundAgain") is True}
+        done = [p for p in json.load(open(u["source"]))["apps"] if p.get("complete") is True]
+        proven |= {p["sha256"] for p in done if p.get("carriedOver") is True and p.get("dataFoundAgain") is True}
+        quiet |= {p["sha256"] for p in done if p.get("id") == HOME_CHECK and p.get("webLog") and p.get("network", {}).get("expected") == "none" and p["network"].get("packetsLeft") == 0}
     unproven = [e["entry"] for e in reps + add_apps if os.path.basename(e["entry"]) in KEEPS_FILES and e["sha256"] not in proven]
     if unproven:
         raise ValueError("no passing app check over the published build (AWAI-4697): " + ", ".join(unproven))
+    if any(os.path.basename(e["entry"]) == "AwaiHome.apk" and e["sha256"] not in quiet for e in reps + add_apps):
+        raise ValueError("no passing app check %s for this AwaiHome.apk (AWAI-4999)" % HOME_CHECK)
     etc_files = a.get("etcFiles", [])
     for e in etc_files:
         if not re.fullmatch(ETC_ENTRY, e["entry"]) or not re.fullmatch(r"[0-9a-f]{64}", e["sha256"]):
@@ -2089,6 +2103,8 @@ export const CUTTLEFISH_MANIMANI_IPC_QA_STEP = CF_QA_HEAD + String.raw`    PKG =
         if os.path.getsize(model) != int(a["modelBytes"]) or sha256_file(model) != a["modelSha256"]:
             raise ValueError("model file does not match the Murakumo pin")
     checks["stayAwake"] = [sh(c).strip()[:120] for c in ("svc power stayon true", "settings put system screen_off_timeout 1800000", "locksettings set-disabled true")]
+    # The labels this step looks for are Japanese; the apps speak the language of the device.
+    sh("cmd locale set-device-locale ja-JP"); time.sleep(0 if allow_any else 2)
     checks["install"] = {role: install(files[role]) for role in ("murakumo", "itonami", "home")}
     # Home v26 completes its PC setup on an upgrade once the OS setup is complete (SetupPlatform.migrateLegacyPcSetup);
     # reinstalling the same APK is that upgrade, so the composer is reachable without a screen lock.
@@ -2995,341 +3011,8 @@ export const CUTTLEFISH_DAILY_USE_QA_STEP = CF_QA_HEAD + String.raw`    HOME_PKG
     out = {"ok": not checks["problems"], "checks": checks, "steps": steps}
 ` + CF_QA_TAIL;
 
-/**
- * cuttlefish-app-check (as gad, cvd groups; AWAI-4687): the same short check for every app that has an APK, on one
- * disposable development Cuttlefish. The plan (a digest-pinned JSON file, app-check-plan.json) names each APK by SHA-256 and
- * a few fixed UI steps. Per app: install, cold start, the steps, a forced stop as soon as the app shows the saved text, a second start,
- * and the saved text looked for again; then crashes, ANRs, the app's sockets and its byte counters. One app's failure is
- * its result and the next app is still checked. Plans carry labels and ASCII text only, never a device command.
- * An entry with `web` is a page instead of an APK: the shell of web-check-shell/ opens it in the device's WebView and reports
- * what it asked for, its errors and what it offers a person to use. Its data is cleared before each page.
- * `over` lists earlier builds to install and use first, in order (the published build, or the old package of a handover).
- * The app is then installed over them, and `carried`, an entry saved in an earlier build, must be on its screen.
- */
-export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shlex, struct, zipfile
-    PKG_RE, SHA_RE = re.compile(r"[a-z][a-z0-9_]*(\.[a-z0-9_]+){1,6}"), re.compile(r"[0-9a-f]{64}")
-    KEYS = {"back": "KEYCODE_BACK", "enter": "KEYCODE_ENTER", "tab": "KEYCODE_TAB"}
-    wait = lambda secs: time.sleep(0 if allow_any else secs)
-    plan_path, apk_dir = host_path(a["plan"], "plan"), host_path(a["apkDir"], "apkDir")
-    if sha256_file(plan_path) != a["planSha256"]:
-        raise ValueError("plan does not match its expected digest")
-    plan = json.load(open(plan_path))
-    wanted = [p for p in str(a.get("only") or "").split(",") if p]
-    # A web entry opens its https address in the WebView shell (web-check-shell/) and is named by its id, not by the shell.
-    # An APK may also carry an id, so that one app can be checked in several situations.
-    key = lambda p: p.get("id") or p["package"]
-    apps = [p for p in plan["apps"] if not wanted or key(p) in wanted]
-    if not apps or set(wanted) - {key(p) for p in apps}:
-        raise ValueError("the plan has no such app: %s" % ",".join(sorted(set(wanted) - {key(p) for p in apps})))
-    def check_steps(steps_):
-        for s in steps_:
-            kind = [k for k in ("see", "tap", "type", "key", "swipe", "shot", "wait") if k in s]
-            if len(kind) != 1:
-                raise ValueError("a step has exactly one of see/tap/type/key/swipe/shot/wait: %s" % json.dumps(s)[:200])
-            k, v = kind[0], s[kind[0]]
-            if (k == "type" and not re.fullmatch(r"[A-Za-z0-9 .,@:/-]{1,60}", str(v))) or (k == "key" and v not in KEYS) or (k == "swipe" and v not in ("up", "down")) \
-                    or (k == "shot" and not re.fullmatch(r"[a-z0-9-]{1,40}", str(v))) or (k == "wait" and not 0 < int(v) <= 30):
-                raise ValueError("step value refused: %s" % json.dumps(s)[:200])
-    for p in apps:
-        if not PKG_RE.fullmatch(p["package"]) or not SHA_RE.fullmatch(p["sha256"]) or p.get("network", "none") not in ("none", "declared"):
-            raise ValueError("plan entry refused: %s" % json.dumps(p)[:200])
-        if type(p.get("stopAfterMs", 1)) is not int or not 0 < p.get("stopAfterMs", 1) <= 10000:
-            raise ValueError("stopAfterMs is 1 to 10000")
-        if "id" in p and not re.fullmatch(r"[A-Za-z0-9:/._-]{3,120}", p["id"]):
-            raise ValueError("entry id refused: %s" % json.dumps(p)[:200])
-        if "web" in p and (p["package"] != "network.awai.webcheck" or "id" not in p
-                or not re.fullmatch(r"https://[a-z0-9.-]+(/[A-Za-z0-9._/#-]*)?", p["web"]) or any(not re.fullmatch(r"[a-z0-9.-]{4,253}", h) for h in p.get("hosts", []))):
-            raise ValueError("web entry refused: %s" % json.dumps(p)[:200])
-        check_steps(p.get("steps", [])); check_steps(p.get("reopen", []))
-        for o in p.get("over", []):
-            if "web" in p or not PKG_RE.fullmatch(o["package"]) or not SHA_RE.fullmatch(o["sha256"]):
-                raise ValueError("earlier build refused: %s" % json.dumps(o)[:200])
-            check_steps(o.get("steps", []))
-        if ("carried" in p) != any(o.get("proof") for o in p.get("over", [])):
-            raise ValueError("carried goes with an earlier build that saves an entry: %s" % p["package"])
-    sh("svc power stayon true"); sh("settings put system screen_off_timeout 1800000")
-    sh("cmd locale set-device-locale ja-JP"); wait(2)
-    checks["abilist"] = sh("getprop ro.product.cpu.abilist").strip()
-    checks["online"] = "VALIDATED" in sh("dumpsys connectivity | grep -m1 VALIDATED")
-    def top():
-        return sh("dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity:' | head -2").strip()[:300]
-    def hits(ns, label):
-        want, part = (label[1:], True) if label.startswith("~") else (label, False)
-        found = []
-        for n in ns:
-            vals = [n.get("text") or "", n.get("content-desc") or "", n.get("hint") or ""]
-            if any((want in v) if part else (want == v.strip()) for v in vals) and center(n):
-                x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
-                if x2 > x1 and y2 > y1:
-                    found.append(n)
-        return found
-    def look(tag, label, secs=20):
-        end = time.time() + (0 if allow_any else secs)
-        while True:
-            got = hits(nodes(tag), label)
-            if got or time.time() >= end:
-                return got
-            time.sleep(1.5)
-    def app_labels(tag, pkg):
-        # A WebView fills the accessibility tree only after the first read, so an empty answer is read again.
-        for _ in range(1 if allow_any else 6):
-            got = labels([n for n in nodes(tag) if n.get("package") == pkg])
-            if got:
-                return got
-            time.sleep(2)
-        return []
-    def traffic(uid):
-        m = re.search(r"^\s*%s\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*$" % uid, sh("dumpsys netstats", timeout=60).split("mAppUidStatsMap", 1)[-1], re.M)
-        return [int(v) for v in m.groups()] if m else None
-    # The byte counters above hold loopback too: the WebView rule that turns the form service off answers on a closed local
-    # port. A firewall counter of the same app counts only packets that leave the device's own interface.
-    LEAVING = "OUTPUT %s ! -o lo -m owner --uid-owner %s"
-    def leaving(uid):
-        n = [re.search(r"^\s*(\d+)\s+\d+\s.*owner UID match %s\b" % uid, sh("%s -w -nvxL OUTPUT" % t), re.M) for t in ("iptables", "ip6tables")]
-        return sum(int(m.group(1)) for m in n) if all(n) else None
-    def count_leaving(uid, on):
-        for t in ("iptables", "ip6tables"):
-            sh("%s -w %s %s" % (t, "-I" if on else "-D", LEAVING % ("1" if on else "", uid)))
-    PCAP = "/data/local/tmp/app-check.pcap"
-    def names(tag, seen):
-        # The host name from the TLS hello of each connection to an address this app had open. Other apps' names stay out.
-        local = os.path.join(ev, tag + ".pcap")
-        try:
-            if adb("pull", PCAP, local, timeout=60)[0] or not os.path.isfile(local):
-                return []
-            d = open(local, "rb").read()
-        finally:
-            if os.path.isfile(local):
-                os.remove(local)
-        if len(d) < 24:
-            return []
-        mine = {socket.inet_ntoa(bytes.fromhex(x.split(":")[0][-8:])[::-1]) for x in seen}
-        head, at, found = {1: 14, 113: 16, 276: 20}.get(struct.unpack("<I", d[20:24])[0]), 24, set()
-        while head and at + 16 <= len(d):
-            size = struct.unpack("<I", d[at + 8:at + 12])[0]
-            ip, at = d[at + 16 + head:at + 16 + size], at + 16 + size
-            if len(ip) < 20 or ip[0] >> 4 != 4 or socket.inet_ntoa(ip[16:20]) not in mine:
-                continue
-            for m in re.finditer(rb"\x00\x00(..)(..)\x00(..)([a-z0-9.-]{4,253})", ip, re.S):
-                n = int.from_bytes(m[3], "big")
-                if int.from_bytes(m[2], "big") == n + 3 and int.from_bytes(m[1], "big") == n + 5 and n <= len(m[4]):
-                    found.add(m[4][:n].decode())
-        return sorted(found)
-    def sockets(uid, seen):
-        # Fields of /proc/net/tcp*: remote address in column 3, uid in column 8. The all-zero address is a listener.
-        for l in sh("cat /proc/net/tcp /proc/net/tcp6 /proc/net/udp /proc/net/udp6 2>/dev/null").splitlines():
-            f = l.split()
-            if len(f) > 8 and f[7] == uid and not re.match(r"^0+:", f[2]):
-                seen.add(f[2])
-    def start(comp, url=None):
-        text = sh("am start -W -n " + shlex.quote(comp) + (" -d " + shlex.quote(url) if url else ""), timeout=90)
-        ms = re.search(r"TotalTime: (\d+)", text)
-        return int(ms.group(1)) if ms else None
-    def web_log(secs):
-        # What the shell saw, one JSON object per line. The page is ready when it was measured twice after it finished and does not say that it is still loading.
-        end = time.time() + (0 if allow_any else secs)
-        while True:
-            seen_ = []
-            for l in sh("logcat -d -s awai-webcheck:I -v raw").splitlines():
-                try:
-                    seen_.append(json.loads(l))
-                except ValueError:
-                    pass
-            facts_ = [e["facts"] for e in seen_ if e.get("event") == "facts"]
-            if len(facts_) >= 2 and not facts_[-1].get("loading") or time.time() >= end:
-                return seen_
-            time.sleep(2)
-    def web_result(p, r, log):
-        of = lambda name: [e for e in log if e.get("event") == name]
-        facts = (of("facts") or [{"facts": None}])[-1]["facts"]
-        own = p["web"].split("/")[2]
-        hosts_ = sorted({e["host"] for e in of("request")})
-        short = lambda es: [{k: v for k, v in e.items() if k != "event"} for e in es][:10]
-        r["web"] = {"url": p["web"], "loaded": bool(of("finished")) and not any(e.get("main") for e in of("load-error") + of("http-error")), "facts": facts, "hosts": hosts_,
-            "undeclaredHosts": sorted(set(hosts_) - {own} - set(p.get("hosts", []))), "loadErrors": short(of("load-error") + of("http-error")), "consoleErrors": short(of("console-error"))}
-        w, bad_ = r["web"], r["problems"].append
-        if not w["loaded"] or not facts:
-            bad_("page-did-not-load"); return
-        if facts["text"] < 20 and not facts["fields"] + facts["buttons"]:
-            bad_("first-screen-empty")
-        elif not facts["fields"] + facts["buttons"] and not p.get("steps"):
-            bad_("nothing-to-use")
-        if facts.get("loading"):
-            bad_("still-loading")
-        if w["consoleErrors"] or w["loadErrors"]:
-            bad_("page-errors")
-        if w["undeclaredHosts"]:
-            bad_("undeclared-hosts")
-    tapped = [0.0]
-    def do(tag, steps_, uid, seen):
-        for i, s in enumerate(steps_):
-            name = "%s-%d" % (tag, i)
-            if "wait" in s:
-                wait(int(s["wait"]))
-            elif "shot" in s:
-                capture(tag + "-" + s["shot"], 1); r["labels"][s["shot"]] = app_labels(tag + "-" + s["shot"], r["package"])[:60]
-            elif "key" in s:
-                sh("input keyevent " + KEYS[s["key"]]); wait(1)
-            elif "swipe" in s:
-                sh("input swipe 960 760 960 300 400" if s["swipe"] == "up" else "input swipe 960 300 960 760 400"); wait(1)
-            elif "type" in s:
-                if s.get("into"):
-                    got = look(name, s["into"])
-                    if not got:
-                        return "no field: " + s["into"]
-                    sh("input tap %d %d" % center(got[-1] if s.get("pick") == "last" else got[0])); wait(1)
-                sh("input text " + shlex.quote(str(s["type"]).replace(" ", "%s"))); wait(1)
-            else:
-                label = s.get("tap") or s["see"]
-                got = look(name, label, int(s.get("secs", 20)))
-                if not got:
-                    if s.get("optional"):
-                        continue
-                    return "not on screen: " + label
-                if "tap" in s:
-                    sh("input tap %d %d" % center(got[-1] if s.get("pick") == "last" else got[0]))
-                    tapped[0] = time.time()
-                    # No pause after the last step: the forced stop must come right after the app shows the save.
-                    if s is not steps_[-1]:
-                        wait(1.5)
-            sockets(uid, seen)
-        return None
-    def launcher(pkg):
-        line = re.compile(r"^\s*(%s/[A-Za-z0-9_.$]+)\s*$" % re.escape(pkg), re.M)
-        for cmd_ in ("query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER", "resolve-activity --brief " + pkg):
-            got = line.findall(sh("cmd package " + cmd_))
-            if got:
-                return got[0]
-        return None
-    def version(pkg):
-        return int((re.search(r"versionCode=(\d+)", sh("dumpsys package " + pkg)) or [0, 0])[1])
-    def earlier(tag, i, o):
-        # One earlier build, installed over what is there, started, used and stopped. Returns what it did.
-        apk, name, e = os.path.join(apk_dir, o["sha256"] + ".apk"), "%s-over-%d" % (tag, i), {"package": o["package"], "sha256": o["sha256"], "ok": False}
-        if not os.path.isfile(apk) or sha256_file(apk) != o["sha256"]:
-            e["error"] = "apk missing or changed"; return e
-        rc, text = adb("install", "-r", apk, timeout=600)
-        e["versionCode"], comp = version(o["package"]), launcher(o["package"])
-        if rc or not comp:
-            e["error"] = text.strip()[-200:]; return e
-        start(comp); wait(6)
-        e["stoppedAt"] = do(name, o.get("steps", []), "-", set())
-        e["ok"] = e["stoppedAt"] is None and (not o.get("proof") or any(not (n.get("class") or "").endswith("EditText") for n in look(name + "-saved", o["proof"])))
-        capture(name, 1); e["labels"] = app_labels(name, o["package"])[:60]
-        sh("am force-stop " + o["package"])
-        return e
-    results, installed = [], {}
-    for p in apps:
-        pkg, tag = p["package"], (re.sub(r"[^a-z0-9]+", "-", p["id"].lower())[-60:].strip("-") if "id" in p else p["package"].split(".", 1)[1].replace(".", "-").replace("_", "-"))
-        r = {"package": pkg, "sha256": p["sha256"], "problems": [], "labels": {}}
-        if "id" in p:
-            r["id"] = p["id"]
-        results.append(r); tapped[0] = 0.0
-        bad = r["problems"].append
-        try:
-            apk = os.path.join(apk_dir, p["sha256"] + ".apk")
-            if not os.path.isfile(apk) or sha256_file(apk) != p["sha256"]:
-                bad("apk-missing-or-changed"); continue
-            with zipfile.ZipFile(apk) as z:
-                r["abis"] = sorted({n.split("/")[1] for n in z.namelist() if n.startswith("lib/") and n.count("/") == 2})
-            if p.get("over"):
-                r["over"] = [earlier(tag, i, o) for i, o in enumerate(p["over"])]
-                if not all(e["ok"] for e in r["over"]):
-                    bad("earlier-build-failed"); continue
-            # The WebView shell stays installed; its data is cleared before each page.
-            rc, text = (0, sh("pm clear " + pkg)) if installed.get(pkg) == p["sha256"] else adb("install", "-r", apk, timeout=600)
-            r["install"] = {"rc": rc, "out": text.strip()[-200:]}
-            if rc:
-                bad("install-failed"); continue
-            info = sh("dumpsys package " + pkg)
-            uid = (re.search(r"(?:appId|userId)=(\d+)", info) or [None, ""])[1]
-            r["versionCode"] = int((re.search(r"versionCode=(\d+)", info) or [0, 0])[1])
-            r["internetPermission"] = "android.permission.INTERNET" in info
-            comp = launcher(pkg)
-            r["activity"] = comp
-            if not comp:
-                bad("no-launcher-activity"); continue
-            if "web" in p:
-                installed[pkg] = p["sha256"]
-            sh("logcat -b all -c"); before, seen = traffic(uid), set(); count_leaving(uid, True)
-            sh("nohup tcpdump -i any -U -s 2048 -w %s 'tcp port 443' >/dev/null 2>&1 &" % PCAP); wait(1)
-            r["coldStartMs"] = start(comp, p.get("web"))
-            if "web" in p:
-                web_result(p, r, web_log(45))
-            else:
-                wait(6)
-            first = capture(tag + "-start", 1)
-            r["startLabels"] = app_labels(tag + "-start", pkg)[:60]
-            sockets(uid, seen)
-            r["inFront"] = pkg in first["top"]
-            if not r["inFront"]:
-                r["front"] = first["top"]; bad("not-in-front-after-start")
-            if "carried" in p:
-                r["carriedOver"] = do(tag + "-carried", p.get("reopen", []), uid, seen) is None and bool(look(tag + "-carried", p["carried"]))
-                if not r["carriedOver"]:
-                    bad("data-lost-on-update")
-            if p.get("steps"):
-                stopped_at = do(tag, p["steps"], uid, seen)
-                r["mainScreenUsed"] = stopped_at is None
-                if stopped_at:
-                    r["stoppedAt"] = stopped_at; bad("main-screen-step-failed")
-                    capture(tag + "-stopped", 1); r["stoppedLabels"] = app_labels(tag + "-stopped", pkg)[:60]
-            ready = bool(p.get("steps") and p.get("proof") and not r.get("stoppedAt"))
-            if ready and "stopAfterMs" in p:
-                # Reading the screen takes seconds. A fixed delay reaches earlier than that; it proves a loss only next to
-                # another build of the same app that keeps the entry at the same delay.
-                r["stopAfterMs"] = p["stopAfterMs"]; time.sleep(0 if allow_any else max(0, tapped[0] + p["stopAfterMs"] / 1000 - time.time()))
-            elif ready:
-                # The app has to show the entry itself, outside the field it was typed into. Stopping it before that would
-                # only test whether a tap is handled in no time, not whether data shown as saved is kept.
-                shown = [n for n in look(tag + "-saved", p["proof"]) if not (n.get("class") or "").endswith("EditText")]
-                end = time.time() + (0 if allow_any else 20)
-                while not shown and time.time() < end:
-                    shown = [n for n in look(tag + "-saved", p["proof"], 1) if not (n.get("class") or "").endswith("EditText")]
-                r["savedShown"] = bool(shown)
-                if shown and tapped[0]:
-                    r["savedShownMs"] = int((time.time() - tapped[0]) * 1000)
-                if not shown:
-                    bad("save-not-shown"); capture(tag + "-unsaved", 1); r["unsavedLabels"] = app_labels(tag + "-unsaved", pkg)[:60]
-            sh("am force-stop " + pkg)
-            r["warmRestartMs"] = start(comp, p.get("web")); wait(4)
-            if r.get("savedShown") or "stopAfterMs" in r:
-                back = do(tag + "-again", p.get("reopen", []), uid, seen)
-                r["dataFoundAgain"] = back is None and bool(look(tag + "-proof", p["proof"]))
-                if not r["dataFoundAgain"]:
-                    r["reopenStoppedAt"] = back; bad("saved-data-not-found-after-forced-stop")
-            capture(tag + "-again", 1)
-            r["againLabels"] = app_labels(tag + "-again", pkg)[:60]
-            sockets(uid, seen)
-            after, left = traffic(uid), leaving(uid); count_leaving(uid, False); sh("pkill -INT tcpdump"); wait(1)
-            r["network"] = {"uid": uid, "bytesBefore": before, "bytesAfter": after, "packetsLeft": left, "remotes": sorted(seen)[:20], "hosts": names(tag, seen)[:20] if "web" not in p else [], "guestOnline": checks["online"], "expected": p.get("network", "none")}
-            if "web" not in p and p.get("network", "none") == "none" and (seen or (left if left is not None else after and after != before)):
-                bad("unexpected-network")
-                with open(os.path.join(ev, tag + "-network.txt"), "w") as f:
-                    f.write(sh("dumpsys dnsresolver", timeout=60)[-40000:] + sh("logcat -d -b main,system,events | grep -iE 'cr_|chromium|webview|dns|connect|%s'" % uid, timeout=120)[-40000:])
-            crash = sh("logcat -b crash -d", timeout=120)
-            r["crashes"], r["anrs"] = len(re.findall(r"Process: %s\b|>>> %s <<<" % (re.escape(pkg), re.escape(pkg)), crash)), sh("logcat -d -b system,main", timeout=180).count("ANR in " + pkg)
-            if r["crashes"] or r["anrs"]:
-                open(os.path.join(ev, tag + "-crash.txt"), "w").write(crash[-60000:]); bad("no-x86-64-code" if r["abis"] and "x86_64" not in r["abis"] else "crashed-or-not-responding")
-            # The next app starts on a clean device: no dialog left over this one, and none of its data.
-            for b in hits(nodes(tag + "-left"), "OK")[:1]:
-                if r["crashes"]:
-                    sh("input tap %d %d" % center(b))
-            sh("am force-stop " + pkg)
-            if "web" not in p:
-                adb("uninstall", pkg, timeout=120)
-        except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
-            r["error"] = str(exc)[-400:]; bad("check-stopped")
-        finally:
-            # Also after a failure: no earlier build or its data may be there for the next app.
-            for old in sorted({o["package"] for o in p.get("over", [])}):
-                sh("am force-stop " + old); adb("uninstall", old, timeout=120)
-            r["complete"] = not r["problems"] and bool(r.get("mainScreenUsed") or ("web" in p and not p.get("steps"))) and r.get("dataFoundAgain") is not False
-            open(os.path.join(ev, "results.json"), "w").write(json.dumps({"schema": "awai.app-check.v1", "date": time.strftime("%Y-%m-%d", time.gmtime()), "product": checks.get("product"), "bootCompleted": checks.get("bootCompleted"), "apps": results}, ensure_ascii=False, indent=1))
-    checks["apps"] = results
-    # The check itself worked when every app has a result; an app's own failure is in its result, not hidden here.
-    out = {"ok": True, "checks": checks, "steps": steps}
-` + CF_QA_TAIL;
+/** cuttlefish-app-check: every app of a plan is installed, used, stopped and looked at again (app-check-step.mts). */
+export const CUTTLEFISH_APP_CHECK_STEP = appCheckStep(CF_QA_HEAD, CF_QA_TAIL);
 
 /**
  * cuttlefish-storage-check (as gad, cvd groups; AWAI-4117): does an app keep its data in the storage host of Awai Drive, and
@@ -4024,7 +3707,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       binds: { re: LIST(`${REL_SRC}=${HOST_PATH_SRC}`), doc: "read-only input directories, target=source (comma-separated)" },
       hostTools: host("unpacked host-tool root layered read-only over /usr/bin and two library directories", false),
       soongNinja: flag("SOONG_NINJA=ninja, as the earlier build whose out/ is reused"), ccache: flag("USE_CCACHE with /usr/bin/ccache"),
-      mergedAt: host("existing empty directory to mount the tree at, in the namespace only (the path an earlier build's out/ names)", false),
+      mergedAt: host("only to build over an output that names another path than /srv/awai: the existing empty directory to mount the tree at, in the namespace only. The path is then in the image", false),
       product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64|lineage_Generic_arm64_awai_ab|lineage_cf_phone_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab", doc: "lineage_cf_phone_x86_64: development Cuttlefish for the launcher QA only, with targets=\"droid hosttar\"" },
       variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
       highmemJobs: { re: /^([1-9]|1[0-6])$/, default: "2", doc: "how many of the jobs may be metalava, R8 and the like at once (NINJA_HIGHMEM_NUM_JOBS)" },
@@ -4057,7 +3740,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       frameworkFiles: { re: /^\[.{0,12000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/framework/services.jar","source":"/home/gad/...","sha256":"..."}]' },
       removeEntries: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON ["SYSTEM/system_ext/priv-app/AudioFX/AudioFX.apk", ...] (AudioFX allowlist only)' },
       incremental: { re: /^[0-9]{1,12}$/, doc: "new ro.build.version.incremental (larger than the previous)" },
-      updateChecks: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"source":"/home/gad/.../results.json","sha256":"..."}] of cuttlefish-app-check runs over the published build; needed to put AwaiStandardHozon.apk or AwaiStandardDrive.apk into an image' },
+      updateChecks: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"source":"/home/gad/.../results.json","sha256":"..."}] of cuttlefish-app-check runs over the published build; needed to put AwaiStandardHozon.apk, AwaiStandardDrive.apk or AwaiHome.apk into an image' },
       acceptMissingRepairs: { re: /^(yes|no)$/, default: "no", doc: "yes: stage although a system app was built without a repair of SOURCE_REPAIRS; the receipt names it" },
     },
     impl: {
@@ -4343,7 +4026,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       evidence: host("new directory for the screenshots, window dumps and per-app results"),
       apkDir: host("directory of the staged APKs, each named <sha256>.apk"),
       plan: host("staged app-check-plan.json"), planSha256: digest("plan SHA-256"),
-      only: { re: /^[A-Za-z0-9_.:\/-]{3,120}(,[A-Za-z0-9_.:\/-]{3,120}){0,80}$/, doc: "packages (web entries: ids) of the plan to check, comma separated; all when absent" },
+      only: { re: /^[A-Za-z0-9_.:\/-]{3,120}(,[A-Za-z0-9_.:\/-]{3,120}){0,80}$/, doc: "packages (web entries: ids) of the plan to check, comma separated; all when absent" }, modelGguf: host("the pinned Murakumo model, for a plan with model", false),
       runTag: { re: RE.label, required: true }, timeoutSec: { re: /^\d{2,4}$/, default: "900" },
       baseInstanceNum: { re: /^([2-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance (never 1), as for cuttlefish-launcher-qa" },
       gpuMode: { re: /^(gfxstream_guest_angle|guest_swiftshader)$/, default: "gfxstream_guest_angle" },
@@ -4351,7 +4034,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
     impl: {
       kind: "hosted", step: CUTTLEFISH_APP_CHECK_STEP, user: "gad-cvd", timeoutMs: 2 * 3600_000,
       input: (p) => ({ hostPackage: p.hostPackage, images: p.images, evidence: p.evidence, runTag: p.runTag, timeoutSec: Number(p.timeoutSec),
-        baseInstanceNum: p.baseInstanceNum, setupRestart: false, apkDir: p.apkDir, plan: p.plan, planSha256: p.planSha256, only: p.only,
+        baseInstanceNum: p.baseInstanceNum, setupRestart: false, apkDir: p.apkDir, plan: p.plan, planSha256: p.planSha256, only: p.only, ...(p.modelGguf ? { modelGguf: p.modelGguf, modelPin: MURAKUMO_PIN } : {}),
         flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)) }),
     },
     replaces: ["adb install / input / force-stop typed by hand to see whether an app runs and keeps its data (AWAI-4687)"],

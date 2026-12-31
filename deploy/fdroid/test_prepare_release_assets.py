@@ -13,14 +13,18 @@ spec.loader.exec_module(publisher)
 
 
 class PrepareReleaseTest(unittest.TestCase):
-    def stage(self, root, *, repo_url=publisher.REPO_URL, image_error=None):
+    def stage(self, root, *, repo_url=publisher.REPO_URL, image_error=None, storage="drive"):
         source = root / "repo"
         source.mkdir()
         files = {"entry.jar": b"signed index", publisher.VERIFIER.CATALOG_NAME: b"signed Awai catalog"}
         pins = []
         packages = {}
-        for package, _ in publisher.VERIFIER.stager.APPS.values():
-            pins.append({"package": package, "versionCode": 1})
+        selected = sorted(
+            ("itonami-store", "itonami", "murakumo", "gaka", "dougaka", storage)
+        )
+        for app_id in selected:
+            package, _ = publisher.VERIFIER.FDROID_APPS[app_id]
+            pins.append({"id": app_id, "package": package, "versionCode": 1})
             files[f"{package}_1.apk"] = package.encode()
             packages[package] = {"versions": {hashlib.sha256(package.encode()).hexdigest(): {}}}
         files["index-v2.json"] = json.dumps({"packages": packages}).encode()
@@ -40,17 +44,19 @@ class PrepareReleaseTest(unittest.TestCase):
         return output, files
 
     def test_verified_pair_stages_the_exact_nine_assets(self):
-        with TemporaryDirectory() as directory:
-            output, files = self.stage(Path(directory))
-            source = (output / "fdroid-release.js").read_text()
-            release = json.loads(source.split("export const FDROID_RELEASE = ")[1].strip().removesuffix(";"))
-            self.assertEqual(release["tag"], "standard-apps-1")
-            self.assertEqual(set(release["files"]), set(files))
-            for name, data in files.items():
-                entry = release["files"][name]
-                self.assertTrue(entry["asset"].startswith(hashlib.sha256(data).hexdigest()))
-                self.assertEqual(entry["bytes"], len(data))
-                self.assertEqual((output / "assets" / entry["asset"]).read_bytes(), data)
+        for storage in ("drive", "hozon"):
+            with self.subTest(storage=storage), TemporaryDirectory() as directory:
+                output, files = self.stage(Path(directory), storage=storage)
+                source = (output / "fdroid-release.js").read_text()
+                release = json.loads(source.split("export const FDROID_RELEASE = ")[1].strip().removesuffix(";"))
+                self.assertEqual(release["tag"], "standard-apps-1")
+                self.assertEqual(set(release["files"]), set(files))
+                self.assertEqual(len(files), 9)
+                for name, data in files.items():
+                    entry = release["files"][name]
+                    self.assertTrue(entry["asset"].startswith(hashlib.sha256(data).hexdigest()))
+                    self.assertEqual(entry["bytes"], len(data))
+                    self.assertEqual((output / "assets" / entry["asset"]).read_bytes(), data)
 
     def test_qa_repository_and_mismatched_product_image_never_create_a_release(self):
         for options, error in (

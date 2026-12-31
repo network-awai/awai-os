@@ -153,6 +153,22 @@ The result is `results.json` in the evidence folder: `complete` only with steps 
   is needed twice: over the published Hozon and over the published Drive (its old ID). The entries of the plan are
   `network.awai.hozon/over-published`, `…/from-old-id`, `…/from-old-id-through-published` and `…/over-published-700ms`.
   An OS image asks for the same: `stage-target-files` takes these results as `updateChecks`.
+- `netLog: true` turns on WebView's own network log for the app. `webLog` has one record per start: every request with its
+  address, the servers looked up, and `typedSent`, the typed texts found in the bytes sent (plain, UTF-16 or base64). No log: `no-web-log`.
+- `network.otherHosts` lists what everybody else on the device connected to in the same time, for example the system.
+- `open` starts the app with a web address, as a link from another app does. `screenLock: true` sets a screen lock for that app.
+- `filler` names a service of an app in `over` that fills in forms, and sets it for that app. `fill-check-service/` (built by its
+  `build.mts`) fills forms with made-up values; the result's `filler` lists what WebView told it about each field.
+- **Home contacts nobody (AWAI-4999).** `home-check-plan.json` (`network.awai.home/contacts-nobody`) opens Home, types a question, sends it to
+  the Manimani on the device, leaves Home and starts it again. A single packet that leaves the device is `unexpected-network`.
+  - When it runs: for every new AwaiHome.apk before it goes into an image. `stage-target-files` refuses an AwaiHome.apk without this
+    result in `updateChecks`. Home 26 is excepted by its SHA-256, because it was in images before the check existed.
+  - To run it for a new build, put its SHA-256 into a copy of that plan. The Murakumo and Itonami in `over` have to be signed with
+    the publishers that this Home accepts.
+  - The app locks `lock-7735hs.json` and `lock-vm-arm64.json` ask for the same: the gate `webview-privacy` fails on a pull request that
+    puts a new Home there without its `results.json` as `docs/evidence/home-contacts-nobody/<SHA-256>.json`.
+  - On each pull request, `packages/awai-webview-privacy/test/form-service-off.test.mts` checks the source: no app in this repository
+    creates a WebView before the rule that turns the form service off.
 
 ### Does an app's data come back: `cuttlefish-storage-check` (AWAI-4117)
 
@@ -299,7 +315,8 @@ Product signing is not a fleet operation (`vm-sign` uses only the VM-only db key
 | `upload-release-asset` | `gh release create/upload`, prerelease | pilot tag `awai-meiji-*-<build>-os-ota`, `<sha256>.zip` or the manifest files, under 2 GiB, no name with other bytes; reads the asset back |
 | `publish-common-release` | `publish-common-release.mts`: GitHub draft, upload, readback, then visible, then a PR for the record | tag `awai-<codename>-<build>`; the record as merged on `main` passes `requirePublishable` (again at execute and just before the release becomes visible); files match the size and SHA-256 of the record; OTA manifests verify; `requiresOwner: true`, `--approval` needed. Steps: [releases/README.md](../../../../releases/README.md) |
 | `publish-index` | `publish-index.py` (OTA or `--iso`, offer or `--withdraw`) | pilot device, pilot release-asset URL, manifest signature, input hashes, clean checkout; an OTA offer also needs a fleet `BootObservation` (from `AWAI_FLEET_HISTORY`) of a `vm-boot-test` `android` boot of the same target-files with `bootCompleted` (AWAI-4332); keeps the result only if the two index files and the one key changed |
-| `feed-pr` | branch, commit, PR, squash auto-merge | checkout at `origin/main`, only pilot index files and pilot keys changed |
+| `feed-pr` | branch, commit, PR; it never merges | checkout at `origin/main`, only pilot index files and pilot keys changed |
+| `merge-feed-pr` | squash merge of that PR (`--pr N`), only at the commit that was checked | `awai-vm/osdk-cicscd-toc` and `awai-vm/apk` are both green on the head commit (a missing, running, red or unreadable check refuses); PR open, mergeable, from a branch here to `main`, only pilot index files and pilot keys changed |
 | `deploy-feed-worker` | `wrangler deploy` of `awai-ota-feed` | clean checkout at `origin/main`, Worker checks pass, owned account, every `deploy/ota-feed` change since the last deploy is a pilot index change; records the rollback version and reads each changed key back live. With `--worker-change true` a merged Worker code change may ship too: the whole `deploy/ota-feed/test` suite must pass, each route in `WORKER_PROBES` is read back live after the deploy (AWAI-4332: `GET /v1/report` gets 405 with `allow: POST`), and a failed probe rolls the Worker back to the recorded version. A change to `customer-indexes.json` / `src/customer-indexes.js` requires `--customer-change true` and explicit owner approval (`requiresOwner: true`, `--approval`), validates every customer offer against `ship-os-7735hs.json` (`8/8` `ship`, non-`UNSHIPPABLE`, non-rehearsal, `release-2026-12` signed manifest), probes customer keys + pilot health keys + negative 404 probe, and rolls back automatically on failure |
 
 | `sign-manifest-owner` | `op read` (owner approves) piped to `AwaiReleaseSigner sign` | manifest and signer present, signature new, the key reference set in the named env var (only its SHA-256 is recorded); `requiresOwner: true`; verifies after |
