@@ -71,6 +71,8 @@ try:
     if release:
         with open(os.path.join(work, "release.log"), encoding="utf-8", errors="replace") as log:
             checks = [json.loads(line) for line in log if line.startswith('{"ok":')]
+        if not checks or checks[-1].get("sha256") != sha256_file(made) or checks[-1]["ok"] is not True:
+            raise ValueError("the release script did not check this APK")
     _, badging = out_of([sdk + "/build-tools/37.0.0/aapt2", "dump", "badging", made])
     found = re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", badging)
     if not found or (found[1], found[2]) != (a["packageName"], str(a["versionCode"])):
