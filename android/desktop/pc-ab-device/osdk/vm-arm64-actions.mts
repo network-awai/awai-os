@@ -173,6 +173,7 @@ try:
     base = os.path.join(host_path(a["base"], "base"), rel)
     sums = open(os.path.join(base, "SHA256SUMS"), encoding="utf-8").read()
     receipt = json.load(open(os.path.join(base, "receipt.json"), encoding="utf-8"))
+    lists = {n: open(os.path.join(base, n), encoding="utf-8").read() for n in ("Android.bp", "product.mk") if any("id" in x for x in a["apks"])}
     if os.path.exists(layer):
         raise ValueError("layer already exists")
     for app in a["apks"]:
@@ -184,11 +185,27 @@ try:
         if not re.fullmatch(r"[0-9a-f]{64}", app["signerSha256"]):
             raise ValueError("no signer certificate SHA-256: " + app["module"])
         name = app["module"] + ".apk"
+        if "versionCode" in app and (type(app["versionCode"]) is not int or app["versionCode"] < 1):
+            raise ValueError("no version code: " + app["module"])
+        if "id" in app:
+            # An app the staged source does not have yet, written as stage-standard-apps.py writes one.
+            if a["apps"].get(app["id"]) != {"module": app["module"], "package": app.get("package")} or "versionCode" not in app:
+                raise ValueError("id, package and module are not those of products.json, or no version code: " + app["module"])
+            bp, mk = lists["Android.bp"], lists["product.mk"]
+            packages = re.findall(r"(?m)^PRODUCT_PACKAGES \+= .*$", mk)
+            if name in sums or '"%s"' % app["module"] in bp or len(packages) != 1 or not mk.endswith(packages[0] + "\n"):
+                raise ValueError("the staged source has this app already, or its lists are not as staged: " + name)
+            entry = '''android_app_import {\n    name: "%s",\n    apk: "%s",\n    preprocessed: true,\n    product_specific: true,\n    dex_preopt: { enabled: false },\n}\n\n''' % (app["module"], name)
+            lists = {"Android.bp": bp + entry, "product.mk": mk[:-1] + " " + app["module"] + "\n"}
+            sums += app["sha256"] + "  " + name + "\n"
+            receipt["apps"].append({"id": app["id"], "package": app["package"], "versionCode": app["versionCode"], "sha256": app["sha256"], "signerSha256": app["signerSha256"], "path": os.path.join(rel, name)})
+            made[app["module"]] = source
+            continue
         sums, lines = re.subn(r"(?m)^[0-9a-f]{64}  %s$" % re.escape(name), app["sha256"] + "  " + name, sums)
         entries = [e for e in receipt["apps"] if os.path.basename(e["path"]) == name]
         if lines != 1 or len(entries) != 1:
             raise ValueError("the staged source does not name this app once: " + name)
-        entries[0].update(sha256=app["sha256"], signerSha256=app["signerSha256"])
+        entries[0].update({k: app[k] for k in ("versionCode", "sha256", "signerSha256") if k in app})
         made[app["module"]] = source
     if not made:
         raise ValueError("no app named")
@@ -197,7 +214,7 @@ try:
     for module, source in made.items():
         shutil.copyfile(source, os.path.join(stage, module + ".apk"))
         os.chmod(os.path.join(stage, module + ".apk"), 0o644)
-    for name, text in (("SHA256SUMS", sums), ("receipt.json", json.dumps(receipt, indent=2) + "\n")):
+    for name, text in (("SHA256SUMS", sums), ("receipt.json", json.dumps(receipt, indent=2) + "\n"), *lists.items()):
         with open(os.path.join(stage, name), "w", encoding="utf-8") as f:
             f.write(text)
         os.chmod(os.path.join(stage, name), 0o644)
@@ -254,13 +271,14 @@ export function vmArm64Actions(prelude: string, host: (doc: string) => Params[st
         target: { re: /^(7735hs|vm-arm64)$/, required: true },
         layer: host("new directory of this layer, for lowerLayers of source-build-overlay"),
         base: host("the staged source layer of the finished build, whose SHA256SUMS and receipt.json are taken over"),
-        apks: { re: /^\[.{2,4000}\]$/, required: true, doc: 'JSON [{"module":"AwaiStandardDrive","source":"APK on gad","sha256":"...","signerSha256":"..."}]' },
+        apks: { re: /^\[.{2,8000}\]$/, required: true, doc: 'JSON [{"module":"AwaiStandardDrive","source":"APK on gad","sha256":"...","signerSha256":"...","versionCode":2}]; versionCode only for a new version. With "id" and "package" too, an app the staged source does not have yet: that build needs a new analysis' },
       },
       impl: {
         kind: "hosted", step: prelude + APP_LAYER_BODY, user: "gad", timeoutMs: 300_000,
         input: (p) => {
           const products = JSON.parse(readFileSync(new URL("../../products.json", import.meta.url), "utf8"));
-          return { layer: p.layer, base: p.base, apks: JSON.parse(p.apks), modules: products.apps.map((x: { module: string }) => x.module), deviceTree: products.targets.find((t: { id: string }) => t.id === p.target).deviceTree };
+          return { layer: p.layer, base: p.base, apks: JSON.parse(p.apks), modules: products.apps.map((x: { module: string }) => x.module),
+            apps: Object.fromEntries(products.apps.map((x: { id: string; module: string; package: string }) => [x.id, { module: x.module, package: x.package }])), deviceTree: products.targets.find((t: { id: string }) => t.id === p.target).deviceTree };
         },
       },
       replaces: ["cp of a signed APK into the source layer of a build (typed in a shell on gad)"],

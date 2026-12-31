@@ -134,5 +134,21 @@ test("app-layer holds the named APKs of the image's own apps and the two lists w
   assert.equal(readFileSync(path.join(layer, "device/mainline/generic/awai-standard-apps/AwaiStandardDrive.apk"), "utf8"), "signed again");
   assert.match(run([app]).error, /already exists/);
   assert.doesNotMatch("[]", params.apks.re);
+  // A new version keeps the entry and changes its version code; a new app gets the text that stage-standard-apps.py writes.
+  rmSync(layer, { recursive: true });
+  const entries = (...modules: string[]) => modules.map((m) => `android_app_import {\n    name: "${m}",\n    apk: "${m}.apk",\n    preprocessed: true,\n    product_specific: true,\n    dex_preopt: { enabled: false },\n}\n\n`).join("");
+  writeFileSync(path.join(base, rel, "Android.bp"), entries("AwaiHome", "AwaiStandardDrive"));
+  writeFileSync(path.join(base, rel, "product.mk"), "# checks\nPRODUCT_PACKAGES += AwaiHome AwaiStandardDrive\n");
+  const fresh = { ...app, id: "yomiage", package: "network.awai.yomiage", module: "AwaiStandardYomiage", versionCode: 3 };
+  for (const wrong of [{ ...fresh, package: "network.awai.home" }, { ...fresh, id: "talkback" }, { ...fresh, versionCode: undefined }]) assert.match(run([wrong]).error, /not those of products.json/);
+  assert.match(run([{ ...app, id: "drive", package: "network.awai.drive", versionCode: 2 }]).error, /has this app already/);
+  assert.match(run([{ ...app, versionCode: "2" }]).error, /no version code/);
+  assert.equal(run([{ ...app, versionCode: 1001 }, fresh]).ok, true);
+  assert.equal(text("Android.bp"), entries("AwaiHome", "AwaiStandardDrive", "AwaiStandardYomiage"));
+  assert.equal(text("product.mk"), "# checks\nPRODUCT_PACKAGES += AwaiHome AwaiStandardDrive AwaiStandardYomiage\n");
+  assert.equal(text("SHA256SUMS"), `${other}  AwaiHome.apk\n${app.sha256}  AwaiStandardDrive.apk\n${app.sha256}  AwaiStandardYomiage.apk\n`);
+  const listed = JSON.parse(text("receipt.json")).apps;
+  assert.equal(listed[1].versionCode, 1001);
+  assert.deepEqual(listed[2], { id: "yomiage", package: "network.awai.yomiage", versionCode: 3, sha256: app.sha256, signerSha256: app.signerSha256, path: `${rel}/AwaiStandardYomiage.apk` });
   rmSync(dir, { recursive: true, force: true });
 });

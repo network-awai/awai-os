@@ -327,7 +327,7 @@
     },
     {
      "path": "awai-standard-apps/AwaiStandardItonami.apk",
-     "sha256": "ddfc3e903aa7cb46d9aeb2b0708a48915dffda6fd7c752963435c224e5a6189e",
+     "sha256": "2b9edcd96745e1f1779ae7b5f883a10fc0f53d2f62176dcac22e0d2ba27dfa41",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
@@ -367,7 +367,7 @@
     },
     {
      "path": "awai-standard-apps/SHA256SUMS",
-     "sha256": "fd565210030c7e3194a1f55d8c461bb4645cbf233b0627fecaf4d974742a3305",
+     "sha256": "3b94da8e8ae1d7cf927695123167f39738f8f7ad7a03ded6300d96aaea1409d0",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
@@ -382,7 +382,7 @@
     },
     {
      "path": "awai-standard-apps/receipt.json",
-     "sha256": "354be5d080f1cfc4a74c7442076e8e68b25d9d9d803218d4c6d819a4078611fe",
+     "sha256": "58981bcfac418db0e93e957ad60ddc8447f4634196c6fa794672df3c1d228ad7",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
