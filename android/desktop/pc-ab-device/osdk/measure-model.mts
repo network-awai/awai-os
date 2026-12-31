@@ -147,7 +147,7 @@ export async function measure(m: Machine, w: Plan, how: How = {}): Promise<Table
     const long = Math.min(w.longMinutes, Math.floor((left() / 60_000 - AWAY_MINUTES - later * SHORT_MINUTES) / (later + 1)));
     if (long >= 1) await phase(`${long} minutes without a pause`, async () => {
       const answers: Answer[] = [], perMinute: number[] = [], end = Date.now() + long * 60_000;
-      for (let minute = Date.now(), n = answers.length; Date.now() < end; ) { answers.push(await ask(ANSWER, stop.signal)); if (Date.now() - minute >= 60_000) { perMinute.push(median(answers.slice(n).map((a) => a.perSec)) as number); log(`    ${perMinute.at(-1)} tokens a second`); minute = Date.now(); n = answers.length; await guard(); } }
+      for (let minute = Date.now(), n = answers.length; Date.now() < end; ) { answers.push(await ask(ANSWER, stop.signal)); if (Date.now() - minute >= 60_000) { perMinute.push(round(median(answers.slice(n).map((a) => a.perSec)) as number)); log(`    ${perMinute.at(-1)} tokens a second`); minute = Date.now(); n = answers.length; await guard(); } }
       return { answers, perMinute, perSecTogether: together(answers, (Date.now() - end) / 1000 + long * 60) };
     });
     const single = phases.find((p) => p.name === "one at a time")!.answers!, endless = phases.find((p) => p.perMinute), steady = endless?.perMinute ?? [], most = (of: (s: State) => number | Unmeasured): number | Unmeasured => { const l = phases.map((p) => of(p.state)).filter((n) => n !== "unmeasured"); return l.length ? Math.max(...l) : "unmeasured"; };
