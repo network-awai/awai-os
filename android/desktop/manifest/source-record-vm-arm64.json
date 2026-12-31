@@ -297,7 +297,7 @@
     },
     {
      "path": "awai-standard-apps/Android.bp",
-     "sha256": "1df2e5b4e6d4bd4cdc568d4d86de6cdf8ff6afd0ccdccde99d270fc2a0aa7488",
+     "sha256": "10642895dcafd869bda689f9f99ff5ddc4050187a987e3b1b84f7756db95d89f",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
@@ -351,8 +351,23 @@
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
+     "path": "awai-standard-apps/AwaiStandardNyuryoku.apk",
+     "sha256": "d6ab0e664e42d4cd9ddac74b169c2af340832e0ea180c4068c510893ec8c2bac",
+     "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
+    },
+    {
+     "path": "awai-standard-apps/AwaiStandardTalkback.apk",
+     "sha256": "e0c629613dc2048c5ec4191d2067b3fc3ed6b252a96678234d832b9613977561",
+     "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
+    },
+    {
+     "path": "awai-standard-apps/AwaiStandardYomiage.apk",
+     "sha256": "4f0c92f537d80cdcd4f0be555ffdae27919256e7bb29285deefc5ed511c9bbb3",
+     "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
+    },
+    {
      "path": "awai-standard-apps/SHA256SUMS",
-     "sha256": "bf35d30210e892eceba1816b9a9b77dd8becad76bf7ecd0e7eeec4baed8047be",
+     "sha256": "fd565210030c7e3194a1f55d8c461bb4645cbf233b0627fecaf4d974742a3305",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
@@ -362,12 +377,12 @@
     },
     {
      "path": "awai-standard-apps/product.mk",
-     "sha256": "099665e650e27a60bf37fdb43b56e718490bc205c9c6491c554d98b042a6fae1",
+     "sha256": "6d2144fda170e94ae29b74c85ff681e9c3850f2950d876d7672cfb9317f7bde1",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
      "path": "awai-standard-apps/receipt.json",
-     "sha256": "033b097fd7723977c7a429f40e0201651911777adfc51d52fac6f57b9098b936",
+     "sha256": "354be5d080f1cfc4a74c7442076e8e68b25d9d9d803218d4c6d819a4078611fe",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
