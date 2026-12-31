@@ -167,9 +167,11 @@ const sums = (text: string): Record<string, string> => Object.fromEntries([...te
 const INSTALLED = `for a in network.awai.hataraku network.awai.murakumo; do f=$(pm path $a 2>/dev/null | head -1 | cut -d: -f2); [ -n "$f" ] || continue; echo "app $a"; d=$(dirname "$f"); ls "$d"/lib/*/*.so >/dev/null 2>&1 && sha256sum "$d"/lib/*/*.so; for l in $(unzip -l "$f" 'lib/x86_64/*.so' 2>/dev/null | grep -o 'lib/x86_64/[A-Za-z0-9_.+-]*\\.so'); do echo "$(unzip -p "$f" "$l" | sha256sum | cut -d' ' -f1)  $l"; done; done; true`;
 /** The libraries that calculate. The program looks for them by itself, so one more can change the speed. */
 const CALCULATES = /^lib(?:ggml|llama|awai_llama)[\w.+-]*\.so$/;
+/** The app has both and takes the fast one when the CPU can run it (AWAI-5074). A program has only one, under the name of the plain one. */
+const PLAIN = "libggml-cpu.so", FAST = "libggml-cpu-fast.so";
 /** What an app of the machine has of the libraries of a program, what is different, what it does not have, and which it has beside them. */
 export function installedAs(files: Readonly<Record<string, string>>, text: string): { readonly app: string; readonly same: readonly string[]; readonly other: readonly string[]; readonly notThere: readonly string[]; readonly more: readonly string[] } | null {
-  const apps = text.split(/^app /m).slice(1).map((t) => { const has = sums(t), names = Object.keys(files).sort(); return { app: t.split("\n")[0]!.trim(), same: names.filter((f) => has[f] === files[f]), other: names.filter((f) => has[f] && has[f] !== files[f]), notThere: names.filter((f) => !has[f]), more: Object.keys(has).filter((f) => CALCULATES.test(f) && !files[f]).sort() }; });
+  const apps = text.split(/^app /m).slice(1).map((t) => { const all = sums(t), fast = all[FAST] !== undefined && files[PLAIN] === all[FAST], has: Record<string, string> = fast ? { ...all, [PLAIN]: all[FAST]! } : all, names = Object.keys(files).sort(); return { app: t.split("\n")[0]!.trim(), same: names.filter((f) => has[f] === files[f]), other: names.filter((f) => has[f] && has[f] !== files[f]), notThere: names.filter((f) => !has[f]), more: Object.keys(has).filter((f) => CALCULATES.test(f) && !files[f] && !(fast && f === FAST)).sort() }; });
   return apps.sort((a, b) => b.same.length - a.same.length)[0] ?? null;
 }
 
