@@ -62,7 +62,7 @@ import { fileURLToPath } from "node:url";
 import { applyActionChecked, describeRoute, osdkRoute, summarizeOutcome } from "./osdk-client.mts";
 import { attachOsdkBundle, withOsdk } from "./polyglot/host-bundle.mts";
 import { renderFleetAutorun } from "./fleet-factory-rc.mts";
-import { gateFailure } from "./gate-error.mts"; import { VM_NETWORK } from "./vm-network-step.mts";
+import { gateFailure } from "./gate-error.mts"; import { VM_NETWORK } from "./vm-network-step.mts"; import { assertNonRootHostedCall, resolveGadSshTarget } from "./zero-root-host-ops.mts";
 import {
   AB_PACKAGING_CHECK_STEP, APPLY_SOURCE_PATCHES_STEP, BUILD_DERIVED_IMAGES_STEP, BUILD_MISC_RECOVERY_STEP,
   BUILD_UEFI_KEYS_UKI_STEP, BUILDER_HOST_PROGRAMS, BUILDER_OPERATION_KINDS, COLLECT_OTA_READBACK_STEP,
@@ -305,12 +305,11 @@ export const shellQuote = (arg: string) => `'${arg.replace(/'/g, `'\\''`)}'`;
 /** The program's input as sent: with the generated awai_osdk package when the program (or its hosted step) pins it. */
 export const hostInput = (program: string, input: Record<string, unknown>) => JSON.stringify(attachOsdkBundle(program, input));
 
-export const sshRunner = (host = process.env.AWAI_FLEET_HOST || "gad"): HostRunner => (program, input, timeoutMs) => {
-  const stdout = execFileSync("ssh", ["-o", "BatchMode=yes", host, ["python3", "-I", "-c", program].map(shellQuote).join(" ")],
-    { input: hostInput(program, input), encoding: "utf8", timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 });
-  const last = stdout.trim().split("\n").pop() ?? "";
-  return JSON.parse(last) as Record<string, unknown>;
-};
+export const sshRunner = (host = process.env.AWAI_FLEET_HOST || "gad"): HostRunner => {
+  const target = resolveGadSshTarget(host);
+  return (program, input, timeoutMs) => { assertNonRootHostedCall(program, input, PXE_PROGRAM, HOSTED_PROGRAM);
+    const stdout = execFileSync("ssh", ["-o", "BatchMode=yes", target, ["python3", "-I", "-c", program].map(shellQuote).join(" ")], { input: hostInput(program, input), encoding: "utf8", timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 });
+    return JSON.parse(stdout.trim().split("\n").pop() ?? "") as Record<string, unknown>; }; };
 
 /**
  * The generated fleet client (polyglot/python/awai_osdk, shipped by polyglot/host-bundle.mts) in a host program. The
@@ -441,23 +440,23 @@ step, given, result = os.path.join(w, "step.py"), os.path.join(w, "input.json"),
 open(step, "w").write(a["program"])
 json.dump(dict(a["input"], workdir=w, store=store), open(given, "w"))
 if os.path.exists(result): os.remove(result)
-cmd = ["systemd-run", "--unit=" + a["unit"], "--collect", "--wait", "--quiet", "--property=WorkingDirectory=" + w, *("--property=%s=%s" % kv for kv in sorted(a["input"].get("unitLimits", {}).items()))]
-if a["user"] in ("gad", "gad-cvd"):
+is_root = os.geteuid() == 0
+if not is_root and a["user"] == "root": print(json.dumps({"ok": False, "error": "ROOT_PRIVILEGE_REQUIRES_OWNER", "requiresOwner": True, "rule": 38, "unitRc": 1})); sys.exit(0)
+cmd = ["systemd-run", *([] if is_root else ["--user"]), "--unit=" + a["unit"], "--collect", "--wait", "--quiet", "--property=WorkingDirectory=" + w, *("--property=%s=%s" % kv for kv in sorted(a["input"].get("unitLimits", {}).items()))]
+env = None if is_root else {**os.environ, "XDG_RUNTIME_DIR": "/run/user/%d" % os.geteuid(), "HOME": pwd.getpwuid(os.geteuid()).pw_dir, "PATH": pwd.getpwuid(os.geteuid()).pw_dir + "/.cargo/bin:/usr/local/bin:/usr/bin:/bin"}
+if is_root and a["user"] in ("gad", "gad-cvd"):
     user = pwd.getpwnam("gad")
-    for top in (w, store):
-        os.chown(top, user.pw_uid, user.pw_gid)
+    for top in (w, store): os.chown(top, user.pw_uid, user.pw_gid)
     for root, dirs, files in os.walk(w):
         for name in dirs + files: os.lchown(os.path.join(root, name), user.pw_uid, user.pw_gid)
     cmd += ["--uid=gad", "--gid=gad", "--setenv=HOME=/home/gad", "--setenv=PATH=/home/gad/.cargo/bin:/usr/local/bin:/usr/bin:/bin"]
     if a["user"] == "gad-cvd":
-        # Cuttlefish's host check needs these groups; this unit gets them, the gad account is not changed.
-        # and its own /var/tmp/cvd: another session's instance database is neither read nor written.
         cvdtmp = os.path.join(w, "cvdtmp"); os.makedirs(cvdtmp, exist_ok=True); os.chown(cvdtmp, user.pw_uid, user.pw_gid)
-        # A private /tmp too: Cuttlefish host tools (extract-ikconfig) write to /tmp whatever TMPDIR says, and the host
-        # /tmp is not writable by gad. The host /tmp is not changed. crosvm needs more than the default 1024 descriptors.
-        cmd += ["--property=SupplementaryGroups=kvm render cvdnetwork video", "--property=PrivateTmp=yes", "--property=LimitNOFILE=524288",
-                "--property=BindPaths=" + cvdtmp + ":/var/tmp/cvd"]
-done = subprocess.run(cmd + ["/usr/bin/python3", "-I", step, given, result], capture_output=True, text=True)
+        cmd += ["--property=SupplementaryGroups=kvm render cvdnetwork video", "--property=PrivateTmp=yes", "--property=LimitNOFILE=524288", "--property=BindPaths=" + cvdtmp + ":/var/tmp/cvd"]
+elif a["user"] == "gad-cvd":
+    cvdtmp = os.path.join(w, "cvdtmp"); os.makedirs(cvdtmp, exist_ok=True)
+    cmd += ["--property=PrivateTmp=yes", "--property=LimitNOFILE=524288", "--property=BindPaths=" + cvdtmp + ":/var/tmp/cvd"]
+done = subprocess.run(cmd + ["/usr/bin/python3", "-I", step, given, result], capture_output=True, text=True, env=env)
 out = json.load(open(result)) if os.path.exists(result) else {"ok": False, "error": "the step wrote no result", "stderr": done.stderr[-2000:]}
 out["unitRc"] = done.returncode
 print(json.dumps(out))

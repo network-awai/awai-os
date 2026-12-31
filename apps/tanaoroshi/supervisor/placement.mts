@@ -215,6 +215,7 @@ export async function executeCreateWorktree(plan: CreatePlan, input: CreateInput
   }
   audit({ ...again.creation, outcome: "executing", at: new Date().toISOString() });
   const q = (a: string) => `'${a.replace(/'/g, "'\\''")}'`;
+  if (ssh && /(?:^|\s)(?:root@|-l\s*root\b)/i.test(ssh)) throw new Error(`ROOT_SSH_FORBIDDEN: refusing root SSH target '${ssh}' (AWAI-4831 Rule 38; use gad@gad)`);
   const exec = (argv: string[]) => (ssh ? runner("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", ssh, argv.map(q).join(" ")]) : runner(argv[0], argv.slice(1)));
   const fetched = await exec(["git", "-C", again.checkout, "fetch", "-q", "origin"]);
   const r = fetched.ok ? await exec(again.command) : fetched;
@@ -314,7 +315,7 @@ function fleet(): { id: string; ssh: string }[] {
 export async function collectReport(hosts: string[]) {
   const items: Listed[] = [], unreachable: string[] = [];
   await Promise.all(hosts.map(async (h) => {
-    const got = h === "mac" ? await listMac() : await listSsh(h, h === "gad" ? "gad" : fleet().find((n) => n.id === h)?.ssh ?? h);
+    const got = h === "mac" ? await listMac() : await listSsh(h, h === "gad" ? "gad@gad" : fleet().find((n) => n.id === h)?.ssh ?? h);
     if (got) items.push(...got); else unreachable.push(h);
   }));
   items.sort((a, b) => a.host.localeCompare(b.host) || a.path.localeCompare(b.path));
@@ -349,7 +350,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     mkdirSync(state(), { recursive: true });
     const audit = (row: object) => appendFileSync(join(state(), "worktree-creations.jsonl"), JSON.stringify(row) + "\n", { mode: 0o600 });
     audit({ ...plan.creation, at: new Date().toISOString() });
-    const r = await executeCreateWorktree(plan, input, await factsFor(input.host, path), run, audit, input.host === "mac" ? null : input.host === "gad" ? "gad" : fleet().find((n) => n.id === input.host)?.ssh ?? null);
+    const r = await executeCreateWorktree(plan, input, await factsFor(input.host, path), run, audit, input.host === "mac" ? null : input.host === "gad" ? "gad@gad" : fleet().find((n) => n.id === input.host)?.ssh ?? null);
     console.log(JSON.stringify({ mode, valid: r.plan.valid, outcome: r.outcome, failures: r.plan.failures, warnings: r.plan.warnings, path: r.plan.path, command: r.plan.command }, null, 1));
     if (!r.plan.valid) process.exitCode = 1;
   } else { console.error("usage: placement.mts zones | classify <host> <path> [kind] | report [--hosts a,b] | create --org O --repo R --branch B --agent A --task T [--host H] [--execute]"); process.exit(2); }

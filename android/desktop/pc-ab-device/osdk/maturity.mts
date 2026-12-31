@@ -1,6 +1,6 @@
 // Awai OS maturity loader (AWAI-4356). See maturity-ontology.mts.
 //
-//   node maturity.mts probe-unit --unit 609cbf --serial 10.10.10.98:5555 [--ssh gad] [--receipt SHA256SUMS] [--launch] --out FILE
+//   node maturity.mts probe-unit --unit 609cbf --serial 10.10.10.98:5555 [--ssh gad@gad] [--receipt SHA256SUMS] [--launch] --out FILE
 //   node maturity.mts osdk-coverage [--root DIR] [--items] [--objects] [--check BASELINE | --write-baseline BASELINE]
 //   node maturity.mts objects [--unit-probe F] [--apps-probe F] [--bot-ledger F] [--gateway URL] [--blockers F] [--route F]... [--at ISO]
 //
@@ -13,6 +13,7 @@ import { pathToFileURL } from "node:url";
 import { plan, type Route } from "./route.mts";
 import { loadProducts } from "./products.mts";
 import { baselineOf, checkCoverage, coverageObjects, fsTree, osdkCoverage, REPO_ROOT, type CoverageBaseline } from "./osdk-coverage.mts";
+import { resolveGadSshTarget } from "./zero-root-host-ops.mts";
 
 export type Tri = "true" | "false" | "unknown";
 const tri = (v: boolean | undefined | null): Tri => (v === undefined || v === null ? "unknown" : v ? "true" : "false");
@@ -272,7 +273,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     const serial = one("--serial")!, ssh = one("--ssh");
     const sh: Shell = c => {
       const args = ["-s", serial, "shell", c];
-      try { return ssh ? execFileSync("ssh", ["-o", "ConnectTimeout=8", ssh, ["adb", ...args.slice(0, 3), JSON.stringify(c)].join(" ")], { encoding: "utf8" }) : execFileSync("adb", args, { encoding: "utf8" }); }
+      try { return ssh ? execFileSync("ssh", ["-o", "ConnectTimeout=8", resolveGadSshTarget(ssh), ["adb", ...args.slice(0, 3), JSON.stringify(c)].join(" ")], { encoding: "utf8" }) : execFileSync("adb", args, { encoding: "utf8" }); }
       catch (e) { return String((e as { stdout?: string }).stdout ?? ""); }
     };
     const receipt = one("--receipt") ? parseSums(readFileSync(one("--receipt")!, "utf8")) : undefined;
