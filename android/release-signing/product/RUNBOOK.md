@@ -38,20 +38,23 @@ All keys are read at the start, with one prompt, and stay in the memory of one p
 `product-signing.open` connects it, after both short builds. So it can ask during steps 8 to 10 only, and not during a build. The log
 shows when it was connected and every request.
 
-The session is open for about @OPEN@. The Mac must stay on power and awake for that time. If the session ends early, one more prompt
+The session is open for about an hour and a quarter, and for two hours if each build waits 20 minutes for memory. The Mac must stay on power and awake for that time. If the session ends early, one more prompt
 loads the keys again.
 
 ### The memory on gad for the two short builds
 
-A build starts only with 60 GiB of memory and 12 GiB of swap free and no other image build running (`build-guard.mts`). CI jobs and other
-services can take that at any time, and a build that does not start holds up the open session. So:
+Both builds keep the analysis of the full build, so they run with `reuseAnalysis=true`: 24 GiB for the build, and a start as soon as gad has 44 GiB
+of memory and 12 GiB of swap free and no other image build runs. With `waitMinutes=30` the build waits for that moment by itself. In the
+rehearsal of 2026-12-31, with the usual CI jobs running, gad had 44 GiB free in 203 of 214 readings, and the second build did not have to wait.
 
-1. Before the sitting, the agent asks the coordinator for the time of the two builds: no other image build on gad, and pull requests of
-   the owned repositories wait with their CI. No service is stopped for it.
-2. The owner is asked to start only after gad had 65 GiB and 16 GiB of swap free for ten minutes in a row, and `source-build-overlay` for step 6
-   is validated.
-3. If step 6 or 7 does not start within 30 minutes, or is stopped twice, close the session. The signed apps stay valid and need no key again.
+1. Before the sitting, the agent makes sure that no other image build is planned on gad for that time.
+2. The owner is asked to start when gad has 44 GiB free.
+3. If step 6 or 7 has not started after 30 minutes (the build then ends by itself), or was stopped twice, close the session. The signed apps stay valid and need no key again.
    Build when there is room, and open a second session for steps 8 to 11: one more prompt.
+
+The last resort is fewer CI jobs on gad for that hour: 3 slots, not 0. The coordinator agrees it with the other sessions before the
+sitting. It costs them more than half of their CI while it lasts: on 31 December 7 jobs ran and 14 waited, so pull requests would wait
+more than twice as long. No service is stopped.
 
 ### If it takes longer than two hours
 
@@ -61,13 +64,13 @@ twice, for one prompt each time, and the keys are in memory for less than an hou
 
 ## Before the sitting (agent, no key)
 
-- **The full build**, from one commit of `main` into an empty output directory, about @FULL@, and its checks: the comparison with the build before, the
+- **The full build**, from one commit of `main` into an empty output directory, about 4 h 30 min, and its checks: the comparison with the build before, the
   start in the VM, ten minutes without a crash, every app, the restart, and the update with user data kept. They stay valid for the signed image, because
-  the short build changes only the signed apps and what contains them ([shown with a throw-away key](@EVID@)). Its output and layers stay on gad.
+  the short build changes only the signed apps and what contains them ([shown with a throw-away key](../../../docs/evidence/awai-4901-arm64-full-build-20261231/README.md)). Its output and layers stay on gad.
 - On the Mac: the APKs to sign, with their SHA-256. Dougaka and Drive are unsigned. Nyuryoku, Yomiage and Talkback are the files of the
   arm64 image, which carry the public AOSP test key; the session replaces that signature and no other. Each of them holds `arm64-v8a` and
   `x86_64`, so the PC takes the same signed file.
-- On gad: the signing disk is mounted with 100 GB free, the time of the two builds is agreed (above), and the clock is right.
+- On gad: the signing disk is mounted with 100 GB free, no other image build is planned (above), and the clock is right.
 - On the Mac: power adapter connected, sleep off for the session (`caffeinate -s`), 1Password unlocked and its lock time longer than the
   first part, `osslsigncode` installed, `ssh gad` works without a prompt.
 - `android/release-signing/product/public/` exists and is empty, and `product-signing.tests` passes on the commit that is used.
@@ -92,8 +95,8 @@ node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run RUN_ID --r
 | 3 | Load the keys | `product-signing.serve -- --target vm-arm64 --scopes os,ota,avb,db,apps --session arm64-DATE --log FILE.jsonl --minutes 180 --limit 4000` | reads 105 keys, with 2b 108 |
 | | *The owner can leave when the log shows `keys-loaded`.* | | |
 | 4 | Commit the public files | `roles.json`, `public/`, and `vm-arm64-avb-v1.avbpubkey` as `mainline-generic/efi/release-avb-key-vm-arm64.avbpubkey`; push the branch | – |
-| 5 | Sign the apps | `product-signing.apk -- --session arm64-DATE APKSIGNER IN.apk SHA SIGNED.apk` for Dougaka and Drive, with 2b also for the three apps; then the new SHA-256 and signer in `lock-vm-arm64.json` and the SHA-256 in `source-record-vm-arm64.json`, committed and pushed | – |
-| 6 | The short build: the candidate | `build-ops app-layer` with the signed files, then `source-build-overlay` over the output of the full build; `compare-target-files` against the full build | – |
+| 5 | Sign the apps | `product-signing.apk -- --session arm64-DATE APKSIGNER IN.apk SHA SIGNED.apk` for Dougaka and Drive, with 2b also for the three apps; then `build-ops app-layer` with the signed files. The new SHA-256 and signer of each go into `lock-vm-arm64.json`, and the SHA-256 of the files that `app-layer` names (the APKs, `SHA256SUMS`, `receipt.json`) into `source-record-vm-arm64.json`; committed and pushed | – |
+| 6 | The short build: the candidate | `source-build-overlay` over the output of the full build; `compare-target-files` against the full build | – |
 | 7 | The older image | `source-build-overlay` once more on top, see "The older image" | – |
 | 7b | **Connect gad** | `product-signing.open -- --session arm64-DATE` | – |
 | 8 | Sign both archives | `build-ops sign-target-files` with `target=vm-arm64` | – |
@@ -111,9 +114,9 @@ The loader (step 9) needs the pushed commit of step 4, the short build the one o
 ### The three apps of AWAI-168
 
 They need no new full build. After a yes, step 2b makes their keys, step 5 signs them, and the short build adds them. They are not in the image yet, so a layer of
-two files is not enough: the agent stages the source layer again with the three entries in the lock, before the sitting and with the files as they are
-now, and takes the new entries of `source-record-vm-arm64.json` from `compare-pc-source`. In step 5 only the hashes change. The analysis runs either way; expect
-@THREE@. The PC's lock gets the same files.
+two files is not enough, and Soong repeats its analysis, so `reuseAnalysis` does not work: the build needs 60 GiB free to start. The agent stages the source layer again with the three entries in the lock, before the sitting and with the files as they are
+now, and takes the new entries of `source-record-vm-arm64.json` from `compare-pc-source`. In step 5 only the hashes change.
+Expect about 45 minutes: 1796452011, which took apps out and in, needed 2,611 s and 31.9 GiB. The PC's lock gets the same files.
 
 ### The checks after signing
 
@@ -132,7 +135,7 @@ more on top of the finished output with a lower build number, signed in the same
 enough: an update is refused when its **build date** is before the installed one, and this image is built later. So it also gets
 an earlier date: `buildDateTime` = `ro.build.date.utc` of the candidate minus 3600.
 
-### The build-ops commands of steps 6 to 12
+### The build-ops commands of steps 5 to 12
 
 Each runs as `node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action NAME --issue AWAI-4885 --param key=value …`, then
 `… execute --run RUN_ID --receipt DIGEST --approval REFERENCE`. Paths are on gad. `HOST` is the host output of a build
@@ -140,8 +143,8 @@ Each runs as `node android/desktop/pc-ab-device/osdk/build-ops.mts validate --ac
 
 | Step | Action | Parameters |
 | --- | --- | --- |
-| 6 | `app-layer` | `target=vm-arm64 layer=D/apps apks=[{"module":"AwaiStandardDougaka","source":APK,"sha256":SHA},{"module":"AwaiStandardDrive",…}]` |
-| 6 | `source-build-overlay`, the candidate | the parameters of the full build, and `lowerLayers=D/apps,FULL/upper,…` before the layers it had, `layerRoot=D/candidate mergedAt=FULL/source`, @NUMBER@ |
+| 5 | `app-layer` | `target=vm-arm64 layer=D/apps base=LAYER apks=[{"module":"AwaiStandardDougaka","source":APK,"sha256":SHA,"signerSha256":SIGNER},{"module":"AwaiStandardDrive",…}]`; `LAYER` is the staged source layer of the full build |
+| 6 | `source-build-overlay`, the candidate | the parameters of the full build, and `lowerLayers=D/apps,FULL/upper,…` before the layers it had, `layerRoot=D/candidate mergedAt=FULL/source reuseAnalysis=true waitMinutes=30`, and the number and date of the full build: `buildNumber`, `buildDateTime` = its `ro.build.date.utc`. The day in `ro.lineage.version` still comes from the clock |
 | 7 | `source-build-overlay`, the older image | the same, with `lowerLayers=D/candidate/upper,D/apps,FULL/upper,…`, `layerRoot=D/older mergedAt=FULL/source buildNumber=LOWER buildDateTime=DATE` |
 | 8 | `sign-target-files` | `target=vm-arm64 targetFiles=ZIP targetFilesSha256=SHA source=SRC hostTools=HOST session=S work=D/work out=D/signed.zip threads=8` |
 | 9 | `vm-arm64-disk-profile` | `targetFiles=D/signed.zip hostTools=HOST seed=AWAI_BOOT_STATE.img out=D/profile`; the seed is the boot-state image that the earlier disks used |
@@ -164,15 +167,15 @@ a new disk.
 | --- | --- | --- |
 | Steps 1 to 3, **the owner is present** | 5 to 10 min | Estimate. In December `op` read the keys of 99 roles in 2 min 5 s; here it reads 105 to 108 and makes 5 to 8. Without `op`, the steps took under 1 min |
 | Steps 4 and 5 | 10 min | Estimate. A signature takes 1 to 3 s, measured with the real APKs |
-| Step 6, the short build | @SHORT@ |
-| Step 7, the older image | 15 min | Measured: 13 min 22 s, on a busy host |
+| Step 6, the short build | 10 min, and the wait for memory | Measured: 7 min 24 s, and 1 to 2 min for the comparison of the source. The rehearsal waited 4 min |
+| Step 7, the older image | 10 min | Measured: 8 min 9 s with 24 GiB, and 1 to 2 min for the comparison of the source |
 | Step 8 | 6 to 10 min for each archive | Measured |
 | Step 9 | 3 min | Measured: profile 1 s, loader build 2 min, signature under 1 s |
-| Step 10 | 2 to 4 min for an incremental package | Measured: 1 min 50 s for 169 KB, 3 min 44 s for 54 MB. A full one was not made here |
+| Step 10 | 4 min for the full package, 2 to 4 min for an incremental one | Measured with a test key: 3 min 48 s for the full one of 1796452014; 1 min 50 s for 169 KB, 3 min 44 s for 54 MB |
 | Step 12, signers | 15 s for each image | Measured |
 | Step 12, disk, transfer to the Mac, first boot, update | 45 to 60 min | Disk 6 min, transfer 3 min as a difference to a disk the Mac has, up to 30 min without one; boot and update 15 min |
 
-The session is open for steps 3 to 11, together @OPEN@. `--minutes 180` and `--limit 4000` leave room to repeat step 8: one archive takes 968 signatures.
+The session is open for steps 3 to 11, together 60 to 75 minutes without a wait for memory. `--minutes 180` and `--limit 4000` leave room to repeat step 8: one archive takes 968 signatures.
 
 ## If it fails halfway
 
