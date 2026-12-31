@@ -51,6 +51,8 @@ public final class Node {
     private final Set<String> active = new HashSet<>();
     private volatile Chat.Line line;
     private long sentAt = -1, saidAt = -1, hurriedAt = -1;
+    /** Whether the last report had an offer. */
+    private boolean offered;
     /** The digests of the records whose answer is on the way. */
     private final Set<String> said = new HashSet<>();
     /** Why the last job or letter was not taken; for the screen. */
@@ -235,7 +237,9 @@ public final class Node {
             Map<String, Object> s = store.read();
             List<Object> out = outbox(s);
             // With a stop that is not on the disk yet the state still says "on". Nothing is offered any more all the same.
-            boolean offers = run().equals("on") && Json.num(s, "offerUntil", 0) > now, hello = offers && now - saidAt >= HELLO_SEC;
+            // Nor is it while the engine still starts: whoever came then would be refused. Once it can answer, the desk hears so at once.
+            Model.Found m = ports.model();
+            boolean offers = run().equals("on") && Json.num(s, "offerUntil", 0) > now && m.problem() == null && ports.engine() != null, hello = offers && (!offered || now - saidAt >= HELLO_SEC);
             if (!hello && out.isEmpty()) return;
             // A message counts for ten minutes. After a long cut it is said again with the time of now.
             List<Object> fresh = new ArrayList<>();
@@ -257,10 +261,10 @@ public final class Node {
             sentAt = now;
             said.clear();
             first.forEach(o -> said.add(digest(Json.map(o))));
-            Model.Found m = ports.model();
-            Map<String, Object> offer = m.problem() != null || !offers ? null : Json.of("model", m.id(), "sha256", m.sha256(), "maxTokens", (long) MAX_TOKENS, "unitsPerToken", 1L);
+            Map<String, Object> offer = !offers ? null : Json.of("model", m.id(), "sha256", m.sha256(), "maxTokens", (long) MAX_TOKENS, "unitsPerToken", 1L);
             ports.post(net.deskBox().topic(), Mail.seal(ports.key(), net.deskBox(), Json.of("kind", "report", "at", Consent.iso(now), "unit", unit, "box", new Mail.Box(topic, box.open()).json(), "offer", offer, "records", first)), now + REPORT_SEC);
             saidAt = now;
+            offered = offers;
         } catch (IOException | RuntimeException e) { said.clear(); lastProblem = "desk-not-reached"; }
     }
     private void onStatement(Map<String, Object> b) throws IOException {

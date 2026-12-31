@@ -375,7 +375,9 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         final byte[] point;
         long now = 1_800_000_000;
         Risky beforeTheOffer = () -> { };
-        /** What it wanted to send. The line is cut each time. */
+        Chat.Engine engine = () -> { throw new java.io.IOException("no engine here"); };
+        /** What it wanted to send. The line is cut each time, unless a test says otherwise. */
+        boolean line;
         final List<Map<String, Object>> letters = new ArrayList<>();
         final Hpke.Pair desk = Hpke.generate();
         final Node node;
@@ -392,8 +394,8 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
                 public long freeBytes() { return 1L << 30; }
                 public Map<String, Object> reading() { return Json.of("powerW", Json.of("watt", 45L, "basis", "hardware-limit"), "tempC", null, "osHeat", "none", "personIsUsingIt", false); }
                 public Model.Found model() { try { beforeTheOffer.run(); } catch (Exception e) { throw new IllegalStateException(e); } return new Model.Found("m", null, "00", 1, null); }
-                public Chat.Engine engine() { return null; }
-                public void post(String t, String s, long until) throws java.io.IOException { letters.add(Mail.open(desk, t, s).body()); throw new java.io.IOException("no line"); }
+                public Chat.Engine engine() { return engine; }
+                public void post(String t, String s, long until) throws java.io.IOException { letters.add(Mail.open(desk, t, s).body()); if (!line) throw new java.io.IOException("no line"); }
                 public void sleep(long ms) { }
             }, new Node.Net("loop", did, new Mail.Box("t", desk.open()), java.util.Set.of(did)), Runnable::run);
         }
@@ -450,6 +452,13 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
             Risky on = m.resume(m.node.pressed()); y = waiting(b, on); m.node.stop("pause");
             m.d.go(); x.join(); y.join(); m.node.tick();
             is("a stop while going on waits for the lock", List.of("stopped-meanwhile", "stopped", "stopped"), List.of(b[0], m.node.run(), m.stored()));
+        }
+        // After an agreement and after a power cut the engine needs a while. Whoever came then would be refused.
+        try (Alone m = new Alone()) {
+            Chat.Engine later = m.engine; m.engine = null; m.line = true;
+            m.agree(m.node.pressed()).run(); is("agreed, while the engine starts: said, not offered", List.of(true, false), List.of(m.letters.size() > 0, m.letters.stream().anyMatch(l -> l.get("offer") != null)));
+            m.letters.clear(); m.engine = later; m.node.tick(); is("offered as soon as it can answer", List.of(true), m.letters.stream().map(l -> l.get("offer") != null).toList());
+            m.letters.clear(); m.node.tick(); is("and not at every step", 0, m.letters.size());
         }
         try (Alone m = new Alone()) {
             m.agree(m.node.pressed()).run(); is("agreed", List.of("on", "on"), List.of(m.node.run(), m.stored())); is("said and offered", List.of("claim", "consent", "start-serving"), m.steps());
