@@ -9,7 +9,8 @@ the vendor policy knows, pictures over VNC, and no way out of the VM: its networ
 
   disk DIR --base FACTORY.raw --target-files ZIP --sha256 DIGEST --loader UNSIGNED.efi --loader-sha256 DIGEST --tools HOST
                      makes DIR/disk.raw: the partitions and the empty user data of the factory image, both slots from the archive
-  start | do | status | stop | cut DIR [STEPS]      as in vm.py
+  start | do | status | cut DIR [STEPS]             as in vm.py
+  stop DIR           shuts Android down over ADB, then waits. The power button of this product only turns the screen off
 
 A pass here is a pass in a VM. It says nothing about the TPM, the firmware, the graphics or the disk of a real PC.
 """
@@ -239,7 +240,10 @@ def main():
         elif args.command == "status":
             result = {"running": bool(pid_of(directory)), "pid": pid_of(directory)}
         else:
-            Qmp(directory)("system_powerdown" if args.command == "stop" else "quit")
+            if args.command == "stop":
+                vm.adb("-s", vm.serial_of(directory), "shell", "svc power shutdown")
+            else:
+                Qmp(directory)("quit")
             vm.wait_end(directory, 180 if args.command == "stop" else 20)
             if (directory / ".android").exists():
                 vm.adb("kill-server")
