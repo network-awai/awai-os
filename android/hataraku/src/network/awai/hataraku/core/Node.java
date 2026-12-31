@@ -234,7 +234,8 @@ public final class Node {
             long now = ports.now();
             Map<String, Object> s = store.read();
             List<Object> out = outbox(s);
-            boolean hello = Json.num(s, "offerUntil", 0) > now && now - saidAt >= HELLO_SEC;
+            // With a stop that is not on the disk yet the state still says "on". Nothing is offered any more all the same.
+            boolean offers = run().equals("on") && Json.num(s, "offerUntil", 0) > now, hello = offers && now - saidAt >= HELLO_SEC;
             if (!hello && out.isEmpty()) return;
             // A message counts for ten minutes. After a long cut it is said again with the time of now.
             List<Object> fresh = new ArrayList<>();
@@ -257,7 +258,7 @@ public final class Node {
             said.clear();
             first.forEach(o -> said.add(digest(Json.map(o))));
             Model.Found m = ports.model();
-            Map<String, Object> offer = m.problem() != null || Json.num(s, "offerUntil", 0) <= now ? null : Json.of("model", m.id(), "sha256", m.sha256(), "maxTokens", (long) MAX_TOKENS, "unitsPerToken", 1L);
+            Map<String, Object> offer = m.problem() != null || !offers ? null : Json.of("model", m.id(), "sha256", m.sha256(), "maxTokens", (long) MAX_TOKENS, "unitsPerToken", 1L);
             ports.post(net.deskBox().topic(), Mail.seal(ports.key(), net.deskBox(), Json.of("kind", "report", "at", Consent.iso(now), "unit", unit, "box", new Mail.Box(topic, box.open()).json(), "offer", offer, "records", first)), now + REPORT_SEC);
             saidAt = now;
         } catch (IOException | RuntimeException e) { said.clear(); lastProblem = "desk-not-reached"; }
@@ -458,8 +459,9 @@ public final class Node {
         Map<String, Object> j0 = Json.map(jobs(store.read()).get(job));
         if (j0 == null || !"taken".equals(Json.str(j0, "status"))) return;
         if (now >= until) { store.write(s -> Json.map(jobs(s).get(job)).put("status", "late")); return; }
-        // An empty answer is none. Nobody pays for it.
-        if (a == null || a.status() != 200 || a.text() == null || a.text().isBlank()) { giveBack(job, buyer, tokens, until, now); answer(back, Json.of("kind", "refusal", "about", "job", "job", job, "reasons", List.of("no-answer-from-the-model")), now + 600); return; }
+        // An empty answer is none. Nobody pays for it. Nor for one that was complete just when somebody stopped.
+        List<String> stopped = halt.what() == null ? List.of() : againstRunning();
+        if (!stopped.isEmpty() || a == null || a.status() != 200 || a.text() == null || a.text().isBlank()) { giveBack(job, buyer, tokens, until, now); answer(back, Json.of("kind", "refusal", "about", "job", "job", job, "reasons", stopped.isEmpty() ? List.of("no-answer-from-the-model") : stopped), now + 600); return; }
 
         Map<String, Object> power = Json.map(ports.reading().get("powerW"));
         Map<String, Object> evidence = Json.of("job", job, "model", m.id(), "tokensIn", a.tokensIn(), "tokensOut", a.tokensOut(), "ms", ms, "power", power == null ? "not-measured" : power);
@@ -472,9 +474,10 @@ public final class Node {
         boolean[] mine = {false};
         // The receipt leaves the machine only after it is on the disk. When the disk refuses, the job is done again later.
         store.write(s -> {
-            Map<String, Object> j = Json.map(jobs(s).get(job)), t = Json.map(s.computeIfAbsent("tally", k -> Json.of()));
-            if (j == null || !"taken".equals(Json.str(j, "status"))) return;
+            Map<String, Object> j = Json.map(jobs(s).get(job));
+            if (j == null || !"taken".equals(Json.str(j, "status")) || halt.what() != null) return;
             mine[0] = true;
+            Map<String, Object> t = Json.map(s.computeIfAbsent("tally", k -> Json.of()));
             j.put("status", "delivered"); j.put("receipt", Records.receiptId(body)); j.put("reply", reply); j.put("topic", back.topic()); j.put("ms", ms); j.put("tokensOut", out);
             t.put("jobs", Json.num(t, "jobs", 0) + 1); t.put("tokensIn", Json.num(t, "tokensIn", 0) + in); t.put("tokensOut", Json.num(t, "tokensOut", 0) + out); t.put("ms", Json.num(t, "ms", 0) + ms);
             put(s, Json.of("kind", "receipt", "receipt", receipt));

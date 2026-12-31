@@ -241,6 +241,9 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         final byte[] point;
         long now = 1_800_000_000;
         Risky beforeTheOffer = () -> { };
+        /** What it wanted to send. The line is cut each time. */
+        final List<Map<String, Object>> letters = new ArrayList<>();
+        final Hpke.Pair desk = Hpke.generate();
         final Node node;
         Alone() throws Exception {
             var e = java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair(); machine = e.getPrivate(); did = Crypto.didOf(Crypto.ed25519Raw(e.getPublic()));
@@ -256,9 +259,9 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
                 public Map<String, Object> reading() { return Json.of("powerW", Json.of("watt", 45L, "basis", "hardware-limit"), "tempC", null, "osHeat", "none", "personIsUsingIt", false); }
                 public Model.Found model() { try { beforeTheOffer.run(); } catch (Exception e) { throw new IllegalStateException(e); } return new Model.Found("m", null, "00", 1, null); }
                 public Chat.Engine engine() { return null; }
-                public void post(String t, String s, long until) throws java.io.IOException { throw new java.io.IOException("no line"); }
+                public void post(String t, String s, long until) throws java.io.IOException { letters.add(Mail.open(desk, t, s).body()); throw new java.io.IOException("no line"); }
                 public void sleep(long ms) { }
-            }, new Node.Net("loop", did, new Mail.Box("t", Hpke.generate().open()), java.util.Set.of(did)), Runnable::run);
+            }, new Node.Net("loop", did, new Mail.Box("t", desk.open()), java.util.Set.of(did)), Runnable::run);
         }
         static Records.Signer signer(String did, java.security.PrivateKey k) { return new Records.Signer() {
             public String did() { return did; }
@@ -306,7 +309,7 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
             m.node.stop("pause"); m.node.record(); m.now += 10;
             Risky on = m.resume(m.node.pressed()); m.node.stop("pause"); m.node.record();
             is("a stop while going on is signed", "stopped-meanwhile", said(on)); is("it stays stopped", List.of("paused", "paused"), List.of(m.node.run(), m.stored()));
-            m.resume(m.node.pressed()).run(); is("going on without one", "on", m.stored());
+            m.letters.clear(); m.resume(m.node.pressed()).run(); is("going on without one", "on", m.stored()); is("and it is offered again", true, m.letters.get(0).get("offer") != null);
             // "No" to another agreement does not end the one that runs.
             m.now += 10; Risky again = m.agree(m.node.pressed()); m.node.cancel(); is("no to a new one", "stopped-meanwhile", said(again)); is("the old one goes on", "on", m.node.run());
 
@@ -314,7 +317,8 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
             m.d.full(true); m.node.stop("pause");
             is("a stopped job is not shown as worked on", "r_back_wait", Show.job(Json.map(m(m.node.shown(), "jobs").get("a"))));
             is("the disk does not take the stop", true, said(m.node::record).contains("state.json")); is("it holds, and it is known that it is not stored", List.of("paused", "on", true), List.of(m.node.run(), m.stored(), m.node.unsettled()));
-            m.node.tick(); m.d.full(false); m.node.tick(); is("stored as soon as there is room", List.of("paused", false), List.of(m.stored(), m.node.unsettled()));
+            m.letters.clear(); m.node.tick(); is("nothing is offered from the stop on", List.of(true, false), List.of(m.letters.size() > 0, m.letters.stream().anyMatch(l -> l.get("offer") != null)));
+            m.d.full(false); m.node.tick(); is("stored as soon as there is room", List.of("paused", false), List.of(m.stored(), m.node.unsettled()));
         }
         try (Alone m = new Alone()) {
             // The disk is full right after the agreement reached it. It is agreed, so it must not say that it is not.
