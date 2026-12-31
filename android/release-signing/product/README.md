@@ -39,6 +39,12 @@ To sign both products in one sitting, start one session for each; [the runbook](
 
 **The placeholder.** An archive with [the placeholder for Itonami](../../desktop/mainline-standard-apps/README.md#placeholder) is signed in a rehearsal only.
 
+**Two products.** A session has the OTA, AVB and Secure Boot keys of one target. The table is refused when two targets name the same key, an archive
+when the session belongs to another target, a loader when it holds the AVB key of another target, and an image that holds such a key fails the check after signing.
+To sign both products in one sitting, start one session for each; [the runbook](RUNBOOK.md#three-sessions-never-two-products-in-one) has the order.
+
+**The placeholder.** An archive with [the placeholder for Itonami](../../desktop/mainline-standard-apps/README.md#placeholder) is signed in a rehearsal only.
+
 Why it runs this way, with the options and scores: [`product-signing-decision.mts`](../../desktop/pc-ab-device/osdk/product-signing-decision.mts).
 
 ## The steps

@@ -84,15 +84,21 @@ final class Keys {
     /**
      * A wallet for the test ledger only. It lies in the storage that opens with the screen lock, not in a key store: Android
      * has no key store for the curve of Ethereum. Nothing with a value may ever go to its address.
+     *
+     * @param address of the wallet to go on with. Null, or one that is not here, makes a new one; no old one is ever removed.
      */
-    static Wallet testWallet(Context credentialStorage) throws GeneralSecurityException, IOException {
-        Store file = new Store(new File(credentialStorage.getFilesDir(), "test-wallet.json"));
-        if (Json.str(file.read(), "evm") == null) {
+    static Wallet testWallet(Context credentialStorage, String address) throws GeneralSecurityException, IOException {
+        Store file = new Store(new File(credentialStorage.getFilesDir(), "test-wallets.json"));
+        Map<String, Object> w = address == null ? null : Json.map(file.read().get(address));
+        if (w == null) {
             java.security.KeyPair p = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
-            file.write(s -> { s.put("evm", Crypto.hex(Evm.secret())); s.put("payee", Crypto.b64u(p.getPrivate().getEncoded())); s.put("payeeDid", Crypto.didOf(Crypto.ed25519Raw(p.getPublic()))); });
+            byte[] evm = Evm.secret();
+            address = Evm.address(evm);
+            String at = address;
+            Map<String, Object> made = w = Json.of("evm", Crypto.hex(evm), "payee", Crypto.b64u(p.getPrivate().getEncoded()), "payeeDid", Crypto.didOf(Crypto.ed25519Raw(p.getPublic())));
+            file.write(s -> s.put(at, made));
         }
-        Map<String, Object> s = file.read();
-        PrivateKey payee = java.security.KeyFactory.getInstance("Ed25519").generatePrivate(new java.security.spec.PKCS8EncodedKeySpec(Crypto.unb64u(Json.str(s, "payee"))));
-        return new Wallet(new Ed(Json.str(s, "payeeDid"), payee), Evm.address(Crypto.unhex(Json.str(s, "evm"))));
+        PrivateKey payee = java.security.KeyFactory.getInstance("Ed25519").generatePrivate(new java.security.spec.PKCS8EncodedKeySpec(Crypto.unb64u(Json.str(w, "payee"))));
+        return new Wallet(new Ed(Json.str(w, "payeeDid"), payee), address);
     }
 }

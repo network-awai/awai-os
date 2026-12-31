@@ -77,29 +77,41 @@ public final class Node {
     /** Of the lending. */
     public static String run(Map<String, Object> s) { String r = Json.str(s, "run"); return r == null ? "new" : r; }
     /** The stop the owner pressed, from the press on. It counts before the disk has it, and also while the disk does not take it. */
-    private volatile String halt;
+    private final Press halt = new Press();
     private final Object stopping = new Object();
     /** The same as `run` of the state, but a stop that is not on the disk yet counts. */
-    public String run() { return withHalt(run(store.read())); }
-    private String withHalt(String run) { String h = halt; return h == null || !Set.of("on", "paused").contains(run) ? run : h.equals("withdraw") ? "stopped" : "paused"; }
+    public String run() { return run(counted()); }
+    /** For the screen: the state with a stop in it that the disk does not have yet. */
+    public Map<String, Object> shown() { return counted(); }
+    /** The state with the stop in it. The stop is asked first: asked after, it could be gone already and the state still the old one. */
+    private Map<String, Object> counted() { String h = halt.what(); Map<String, Object> s = store.read(); if (h != null && ends(h, run(s))) { s.put("run", h.equals("withdraw") ? "stopped" : "paused"); for (Object o : jobs(s).values()) if ("taken".equals(Json.str(Json.map(o), "status"))) Json.map(o).put("status", "abandoned"); } return s; }
     /** Whether the mailbox must be read: jobs may come, or something that was said or done is not settled yet. */
-    public boolean needsLine() {
-        Map<String, Object> s = store.read();
-        long now = ports.now();
-        if (run(s).equals("on") || !outbox(s).isEmpty()) return true;
+    public boolean needsLine() { return needsLine(store.read(), ports.now()); }
+    private boolean needsLine(Map<String, Object> s, long now) {
+        if (halt.what() != null || run(s).equals("on") || !outbox(s).isEmpty()) return true;
         for (Object o : jobs(s).values()) { Map<String, Object> j = Json.map(o); if (Set.of("taken", "delivered").contains(Json.str(j, "status")) && !Set.of("settled", "refunded").contains(String.valueOf(j.get("ledger"))) && now < Json.num(j, "until", 0) + 3600) return true; }
         return false;
     }
     /** Why nothing may run now, whatever it is; empty when the owner's agreement holds. */
-    public List<String> againstRunning() { return againstRunning(store.read(), ports.now()); }
+    public List<String> againstRunning() { return againstRunning(counted(), ports.now()); }
     private List<String> againstRunning(Map<String, Object> s, long now) {
-        String run = withHalt(run(s));
+        String run = run(s);
         if (!run.equals("on")) return List.of(switch (run) { case "paused" -> "paused-by-owner"; case "stopped" -> "stopped"; default -> "no-signed-consent"; });
         if (now + 120 < Json.num(s, "lastSeen", 0)) return List.of("clock-goes-back");
         return Consent.against(Json.map(s.get("consent")), Json.str(s, "account"), ports.key().did(), Json.num(s, "signedAt", -1), now, false);
     }
-    /** What the owner signed on the first screen. `claim` is null when the machine is theirs already. */
-    public void agree(Map<String, Object> claim, Map<String, Object> consent) throws IOException {
+    /** Take it when the owner presses, before the screen lock and the signature, and hand it to {@link #agree} or {@link #resume}. */
+    public int pressed() { return halt.count(); }
+    /** The owner says no. An agreement or a resume that is being signed does not count any more; what runs goes on. */
+    public void cancel() { halt.cancel(); }
+    /** Whether the disk would bring back what was stopped. */
+    public boolean unsettled() { String h = halt.what(); return h != null && ends(h, run(store.read())); }
+    private static boolean ends(String kind, String run) { return run.equals("on") || kind.equals("withdraw") && run.equals("paused"); }
+    /**
+     * What the owner signed on the first screen. `claim` is null when the machine is theirs already. Throws only before
+     * anything has changed.
+     */
+    public void agree(Map<String, Object> claim, Map<String, Object> consent, int pressed) throws IOException {
         long now = ports.now();
         Map<String, Object> s0 = store.read(), d = Json.map(consent.get("delegation"));
         String account = claim == null ? Json.str(s0, "account") : Json.str(Json.map(claim.get("binding")), "account");
@@ -107,33 +119,35 @@ public final class Node {
         if (Json.str(s0, "account") != null && !Json.str(s0, "account").equals(account)) throw new IllegalArgumentException("not-the-owner");
         List<String> no = Consent.against(d, account, ports.key().did(), Json.num(s0, "signedAt", -1), now, true);
         if (!no.isEmpty()) throw new IllegalArgumentException(no.get(0));
-        synchronized (stopping) { store.write(s -> {
-            s.put("account", account); s.put("consent", d); s.put("run", "on"); s.put("signedAt", Consent.seconds(Json.str(d, "issuedAt")));
-            s.put("wallet", Json.map(d.get("server")).get("wallet")); for (String k : List.of("refused", "signAgain", "walletNext", "resumedAt")) s.remove(k); s.put("offerUntil", 0L); s.put("lastSeen", now);
+        synchronized (stopping) { halt.still(pressed); store.write(s -> {
+            s.put("asked", true); s.put("askers", new ArrayList<>(new java.util.TreeSet<>(net.buyers()))); s.put("account", account); s.put("consent", d); s.put("run", "on"); s.put("signedAt", Consent.seconds(Json.str(d, "issuedAt")));
+            s.put("wallet", Json.map(d.get("server")).get("wallet")); for (String k : List.of("refused", "signAgain", "signLate", "walletNext", "resumedAt")) s.remove(k); s.put("offerUntil", 0L); s.put("lastSeen", now);
             // A stop that never left the machine is over with this signature. Said later, it would end the new agreement.
             outbox(s).removeIf(o -> Set.of("withdraw", "pause", "start-serving").contains(String.valueOf(Records.stepOf(Json.map(o)))));
             if (claim != null) put(s, claim);
             put(s, consent);
-        }); halt = null; }
-        serve();
+        }); halt.written(pressed); }
+        // It is agreed from here on. What does not work now is done by the next tick.
+        try { serve(); } catch (IOException | RuntimeException later) { lastProblem = "disk-or-line"; }
     }
     /**
      * One press. `kind` is "pause" (going on takes the owner's signature) or "withdraw" (starting takes a new agreement). The
-     * work ends at once. Throws when the disk does not take the stop; it holds all the same, and {@link #tick} writes it later.
+     * work ends at once, and nothing here waits. {@link #record} puts the stop on the disk and says it.
      */
-    public void stop(String kind) throws IOException {
-        if (!"withdraw".equals(halt)) halt = kind;
+    public void stop(String kind) {
+        halt.stop(kind);
         Chat.Line l = line;
         if (l != null) l.close();
-        settle();
-        flush();
     }
+    /** Throws when the disk does not take the stop. It holds all the same, and {@link #tick} writes it later. */
+    public void record() throws IOException { settle(); flush(); }
     private void settle() throws IOException { synchronized (stopping) {
-        String kind = halt;
+        int n = halt.count();
+        String kind = halt.what();
         if (kind == null) return;
+        if (!ends(kind, run(store.read()))) { halt.written(n); return; }
         long now = ports.now();
         store.write(s -> {
-            if (!run(s).equals("on") && !(kind.equals("withdraw") && run(s).equals("paused"))) return;
             s.put("run", kind.equals("pause") ? "paused" : "stopped");
             s.put("offerUntil", 0L); s.put("lastSeen", now);
             for (Map.Entry<String, Object> e : jobs(s).entrySet()) if ("taken".equals(Json.str(Json.map(e.getValue()), "status"))) {
@@ -141,15 +155,14 @@ public final class Node {
                 put(s, say(Json.of("type", "abandon-job", "job", e.getKey())));
             }
             if (kind.equals("pause")) put(s, say(Json.of("type", "pause", "unit", unit, "from", "owner")));
-            else { s.put("signedAt", now); s.remove("consent"); put(s, say(Json.of("type", "withdraw", "unit", unit))); }
+            else { s.put("signedAt", now); s.remove("consent"); s.remove("askers"); put(s, say(Json.of("type", "withdraw", "unit", unit))); }
         });
-        // A second press may have asked for more in the meantime.
-        if (kind.equals(halt)) halt = null;
+        halt.written(n);
     } }
     /** @param order made with {@link Records#resume} */
-    public void resume(Map<String, Object> order) throws IOException {
+    public void resume(Map<String, Object> order, int pressed) throws IOException {
         Map<String, Object> o = Json.map(order.get("order"));
-        synchronized (stopping) { store.write(s -> { if (run(s).equals("paused")) { s.put("run", "on"); s.put("offerUntil", Consent.seconds(Json.str(o, "offerUntil"))); s.put("resumedAt", o.get("issuedAt")); s.remove("signAgain"); outbox(s).removeIf(x -> "pause".equals(Records.stepOf(Json.map(x)))); put(s, order); } }); halt = null; }
+        synchronized (stopping) { halt.still(pressed); store.write(s -> { if (run(s).equals("paused")) { s.put("run", "on"); s.put("offerUntil", Consent.seconds(Json.str(o, "offerUntil"))); s.put("resumedAt", o.get("issuedAt")); s.remove("signAgain"); s.remove("signLate"); outbox(s).removeIf(x -> "pause".equals(Records.stepOf(Json.map(x)))); put(s, order); } }); halt.written(pressed); }
         flush();
     }
     /** The old wallet stays until the ledger has taken the new one. @param record made with {@link Records#wallet} */
@@ -158,7 +171,7 @@ public final class Node {
         long at = Consent.seconds(Json.str(c, "issuedAt"));
         store.write(s -> {
             if (!Consent.signed(Json.str(s, "account"), Consent.payload("wallet", body), Json.map(c.get("passkey"))) || at <= Math.max(Json.num(s, "signedAt", -1), Json.num(s, "walletAt", -1))) throw new IllegalArgumentException("not-signed-by-the-owner");
-            s.put("walletNext", c.get("wallet")); s.put("walletAt", at); s.remove("signAgain");
+            s.put("walletNext", c.get("wallet")); s.put("walletAt", at); s.remove("signAgain"); s.remove("signLate");
             put(s, record);
         });
         flush();
@@ -182,26 +195,37 @@ public final class Node {
     }
     /** Makes or renews the offer when the agreement holds, the model is there and the ledger has not said no. */
     private void serve() throws IOException {
-        Map<String, Object> s0 = store.read();
+        Map<String, Object> s0 = counted();
         long now = ports.now(), end = Consent.seconds(Json.str(Json.map(s0.get("consent")), "validUntil")), until = Math.min(now + Records.OFFER_SEC, end);
         if (!againstRunning(s0, now).isEmpty() || s0.get("refused") != null || ports.model().problem() != null) return;
         if (Json.num(s0, "offerUntil", 0) - now > Records.OFFER_SEC / 2 || Json.num(s0, "offerUntil", 0) == end) return;
-        store.write(s -> { s.put("offerUntil", until); s.put("lastSeen", now); put(s, say(Json.of("type", "start-serving", "unit", unit, "offerUntil", until))); });
+        store.write(s -> { if (halt.what() != null || !run(s).equals("on")) return; s.put("offerUntil", until); s.put("lastSeen", now); put(s, say(Json.of("type", "start-serving", "unit", unit, "offerUntil", until))); });
         flush();
     }
-    /** Call about every ten seconds. */
-    public void tick() throws IOException {
-        try { settle(); } catch (IOException full) { /* the stop holds; it is written when there is room */ }
-        serve();
-        long now = ports.now();
-        Map<String, Object> s0 = store.read();
-        boolean over = false;
-        for (Object o : jobs(s0).values()) { Map<String, Object> j = Json.map(o); over |= "taken".equals(Json.str(j, "status")) && now >= Json.num(j, "until", 0) || now > Json.num(j, "until", 0) + KEEP_JOB_SEC; }
-        if (over) store.write(s -> {
-            jobs(s).values().removeIf(o -> now > Json.num(Json.map(o), "until", 0) + KEEP_JOB_SEC);
-            for (Object o : jobs(s).values()) { Map<String, Object> j = Json.map(o); if ("taken".equals(Json.str(j, "status")) && now >= Json.num(j, "until", 0)) j.put("status", "late"); }
-        });
+    private interface Step { void run() throws IOException; }
+    /** Call about every ten seconds. Each part is tried, also when the disk did not take the one before. */
+    public void tick() {
+        for (Step x : List.<Step>of(this::settle, this::serve, this::clean)) try { x.run(); } catch (IOException | RuntimeException e) { lastProblem = "disk-or-line"; }
         flush();
+    }
+    /** Whether {@link #clean} has something to do. */
+    public boolean toClean() { return toClean(store.read(), ports.now()); }
+    private boolean toClean(Map<String, Object> s, long now) {
+        boolean silent = !needsLine(s, now);
+        for (Object o : jobs(s).values()) { Map<String, Object> j = Json.map(o); long until = Json.num(j, "until", 0); if ("taken".equals(Json.str(j, "status")) && now >= until || now > until + KEEP_JOB_SEC || silent && j.get("reply") != null) return true; }
+        return false;
+    }
+    /**
+     * Deletes the jobs of yesterday with their sealed answers. After a stop, when nothing is open any more and no letter is
+     * read, the answers go at once: nobody can ask for them. Call it whether or not the machine takes jobs.
+     */
+    public void clean() throws IOException {
+        long now = ports.now();
+        if (toClean(store.read(), now)) store.write(s -> {
+            boolean silent = !needsLine(s, now);
+            jobs(s).values().removeIf(o -> now > Json.num(Json.map(o), "until", 0) + KEEP_JOB_SEC);
+            for (Object o : jobs(s).values()) { Map<String, Object> j = Json.map(o); if ("taken".equals(Json.str(j, "status")) && now >= Json.num(j, "until", 0)) j.put("status", "late"); if (silent) j.remove("reply"); }
+        });
     }
     /** Sends what the desk has not answered yet, in order. */
     private synchronized void flush() {
@@ -210,7 +234,8 @@ public final class Node {
             long now = ports.now();
             Map<String, Object> s = store.read();
             List<Object> out = outbox(s);
-            boolean hello = Json.num(s, "offerUntil", 0) > now && now - saidAt >= HELLO_SEC;
+            // With a stop that is not on the disk yet the state still says "on". Nothing is offered any more all the same.
+            boolean offers = run().equals("on") && Json.num(s, "offerUntil", 0) > now, hello = offers && now - saidAt >= HELLO_SEC;
             if (!hello && out.isEmpty()) return;
             // A message counts for ten minutes. After a long cut it is said again with the time of now.
             List<Object> fresh = new ArrayList<>();
@@ -233,7 +258,7 @@ public final class Node {
             said.clear();
             first.forEach(o -> said.add(digest(Json.map(o))));
             Model.Found m = ports.model();
-            Map<String, Object> offer = m.problem() != null || Json.num(s, "offerUntil", 0) <= now ? null : Json.of("model", m.id(), "sha256", m.sha256(), "maxTokens", (long) MAX_TOKENS, "unitsPerToken", 1L);
+            Map<String, Object> offer = m.problem() != null || !offers ? null : Json.of("model", m.id(), "sha256", m.sha256(), "maxTokens", (long) MAX_TOKENS, "unitsPerToken", 1L);
             ports.post(net.deskBox().topic(), Mail.seal(ports.key(), net.deskBox(), Json.of("kind", "report", "at", Consent.iso(now), "unit", unit, "box", new Mail.Box(topic, box.open()).json(), "offer", offer, "records", first)), now + REPORT_SEC);
             saidAt = now;
         } catch (IOException | RuntimeException e) { said.clear(); lastProblem = "desk-not-reached"; }
@@ -258,11 +283,11 @@ public final class Node {
                     case "consent", "claim" -> { if (bad) s.put("refused", new ArrayList<>(no)); }
                     // What the owner signed cannot be said again without the owner. The machine goes back to what the ledger has.
                     case "wallet" -> {
-                        if (bad) s.put("signAgain", "wallet"); else if (s.get("walletNext") != null) s.put("wallet", s.get("walletNext"));
+                        if (bad) { s.put("signAgain", "wallet"); s.put("signLate", late); } else if (s.get("walletNext") != null) s.put("wallet", s.get("walletNext"));
                         s.remove("walletNext");
                     }
                     case "order" -> {
-                        if (bad && run(s).equals("on") && String.valueOf(s.get("resumedAt")).equals(Json.str(Json.map(r.get("order")), "issuedAt"))) { s.put("run", "paused"); s.put("offerUntil", 0L); s.put("signAgain", "resume"); }
+                        if (bad && run(s).equals("on") && String.valueOf(s.get("resumedAt")).equals(Json.str(Json.map(r.get("order")), "issuedAt"))) { s.put("run", "paused"); s.put("offerUntil", 0L); s.put("signAgain", "resume"); s.put("signLate", late); }
                     }
                     case "receipt" -> {
                         Map<String, Object> j = Json.map(jobs(s).get(Json.str(Json.map(Json.map(r.get("receipt")).get("body")), "jobId")));
@@ -294,7 +319,7 @@ public final class Node {
 
     /** Why the machine takes no new job now. */
     public List<String> againstWork() {
-        Map<String, Object> s = store.read();
+        Map<String, Object> s = counted();
         long now = ports.now();
         List<String> no = new ArrayList<>(againstRunning(s, now));
         if (!no.isEmpty()) return no;
@@ -307,11 +332,12 @@ public final class Node {
         return no;
     }
     private List<String> againstAsker(String buyer, String data) {
-        Map<String, Object> d = Json.map(store.read().get("consent")), t = d == null ? null : Json.map(d.get("server"));
+        Map<String, Object> s = store.read(), d = Json.map(s.get("consent")), t = d == null ? null : Json.map(d.get("server"));
         if (t == null) return List.of("no-signed-consent");
         boolean own = t.get("ownKeys") instanceof List<?> k && k.contains(buyer);
         List<String> no = new ArrayList<>();
-        if (!own && !("anyone".equals(Json.str(t, "askers")) && net.buyers().contains(buyer))) no.add("asker-not-allowed");
+        // Whoever came onto the list of a newer version was not in what the owner agreed to.
+        if (!own && !("anyone".equals(Json.str(t, "askers")) && net.buyers().contains(buyer) && s.get("askers") instanceof List<?> then && then.contains(buyer))) no.add("asker-not-allowed");
         if (!(t.get("data") instanceof List<?> l && l.contains(data)) || !own && !"public".equals(data)) no.add("data-not-allowed");
         return no;
     }
@@ -364,7 +390,7 @@ public final class Node {
         Map<String, Object> known = Json.map(jobs(store.read()).get(job));
         String status = known == null ? null : Json.str(known, "status");
         // The same job again: the same answer and the same receipt, never a second piece of work.
-        if ("delivered".equals(status)) { if (now < until + Records.OFFER_SEC) ports.post(Json.str(known, "topic"), Json.str(known, "reply"), now + 600); return; }
+        if ("delivered".equals(status)) { if (now < until + Records.OFFER_SEC && known.get("reply") != null) ports.post(Json.str(known, "topic"), Json.str(known, "reply"), now + 600); return; }
         if (status != null && !status.equals("taken") || now >= until) return;
         List<String> no = new ArrayList<>(againstAsker(buyer, data));
         no.addAll(againstWork());
@@ -388,7 +414,7 @@ public final class Node {
         worker.execute(() -> {
             try { work(job, buyer, input, tokens, until, back); }
             catch (IOException | RuntimeException e) { lastProblem = "job-failed"; }
-            finally { synchronized (active) { active.remove(job); } }
+            finally { Chat.Engine e = ports.engine(); if (e != null) Chat.forget(e); synchronized (active) { active.remove(job); } }
         });
     }
     /** The money goes back at once instead of after the deadline. */
@@ -433,8 +459,9 @@ public final class Node {
         Map<String, Object> j0 = Json.map(jobs(store.read()).get(job));
         if (j0 == null || !"taken".equals(Json.str(j0, "status"))) return;
         if (now >= until) { store.write(s -> Json.map(jobs(s).get(job)).put("status", "late")); return; }
-        // An empty answer is none. Nobody pays for it.
-        if (a == null || a.status() != 200 || a.text() == null || a.text().isBlank()) { giveBack(job, buyer, tokens, until, now); answer(back, Json.of("kind", "refusal", "about", "job", "job", job, "reasons", List.of("no-answer-from-the-model")), now + 600); return; }
+        // An empty answer is none. Nobody pays for it. Nor for one that was complete just when somebody stopped.
+        List<String> stopped = halt.what() == null ? List.of() : againstRunning();
+        if (!stopped.isEmpty() || a == null || a.status() != 200 || a.text() == null || a.text().isBlank()) { giveBack(job, buyer, tokens, until, now); answer(back, Json.of("kind", "refusal", "about", "job", "job", job, "reasons", stopped.isEmpty() ? List.of("no-answer-from-the-model") : stopped), now + 600); return; }
 
         Map<String, Object> power = Json.map(ports.reading().get("powerW"));
         Map<String, Object> evidence = Json.of("job", job, "model", m.id(), "tokensIn", a.tokensIn(), "tokensOut", a.tokensOut(), "ms", ms, "power", power == null ? "not-measured" : power);
@@ -447,9 +474,10 @@ public final class Node {
         boolean[] mine = {false};
         // The receipt leaves the machine only after it is on the disk. When the disk refuses, the job is done again later.
         store.write(s -> {
-            Map<String, Object> j = Json.map(jobs(s).get(job)), t = Json.map(s.computeIfAbsent("tally", k -> Json.of()));
-            if (j == null || !"taken".equals(Json.str(j, "status"))) return;
+            Map<String, Object> j = Json.map(jobs(s).get(job));
+            if (j == null || !"taken".equals(Json.str(j, "status")) || halt.what() != null) return;
             mine[0] = true;
+            Map<String, Object> t = Json.map(s.computeIfAbsent("tally", k -> Json.of()));
             j.put("status", "delivered"); j.put("receipt", Records.receiptId(body)); j.put("reply", reply); j.put("topic", back.topic()); j.put("ms", ms); j.put("tokensOut", out);
             t.put("jobs", Json.num(t, "jobs", 0) + 1); t.put("tokensIn", Json.num(t, "tokensIn", 0) + in); t.put("tokensOut", Json.num(t, "tokensOut", 0) + out); t.put("ms", Json.num(t, "ms", 0) + ms);
             put(s, Json.of("kind", "receipt", "receipt", receipt));
@@ -457,6 +485,13 @@ public final class Node {
         if (!mine[0]) return;
         flush();
         ports.post(back.topic(), reply, now + 600);
+    }
+    /** The newest jobs for the screen: when, how long, what came of it. Never who asked or what. */
+    public static List<Object> recent(Map<String, Object> s, int most) {
+        List<Object> all = new ArrayList<>();
+        for (Object o : jobs(s).values()) { Map<String, Object> j = Json.map(o); all.add(Json.of("at", j.get("at"), "tokens", j.get("tokensOut"), "status", j.get("status"), "ledger", j.get("ledger"), "earned", j.get("earned"))); }
+        all.sort((a, b) -> Long.compare(Json.num(Json.map(b), "at", 0), Json.num(Json.map(a), "at", 0)));
+        return new ArrayList<>(all.subList(0, Math.min(most, all.size())));
     }
     public int working() { synchronized (active) { return active.size(); } }
 }
