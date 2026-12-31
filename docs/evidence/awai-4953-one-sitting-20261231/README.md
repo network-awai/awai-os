@@ -20,6 +20,11 @@ Each is made in a new layer. The output of the full builds was only read.
 | 1796452018 | arm64 | 1796452016 | a placeholder for Itonami | 507 s |
 | 1796452020 | PC | 1796452017 | Itonami 1006 | 671 s on a busy host |
 | 1796452022 | arm64 | 1796452018 | Itonami 1006 | 1,181 s on a busy host, and 121 s of waiting |
+| 1796452023 | PC | 1796452020 | the last trial: Home 51, Store 21, Murakumo 1002, Murakumo Net 1001, Dougaka 1001, Drive 2001, Kagitaba 1001 and Burauza 1001 | 493 s, and 360 s of waiting; with the analysis |
+| 1796452024 | arm64 | 1796452022 | the same eight apps | 693 s |
+
+In 1796452023 and 1796452024, Home, Kagitaba and Burauza have their final signature. Itonami, Store, Murakumo, Murakumo Net, Dougaka, Drive, Nyuryoku, Yomiage
+and TalkBack have the test signature and get theirs in the sitting.
 
 The source of 1796452017 is that of 1796452002: 1,259 projects, none differs from its pin, the same kernel and patches.
 
@@ -30,6 +35,8 @@ The source of 1796452017 is that of 1796452002: 1,259 projects, none differs fro
 | [1796452020 with 1796452017](comparison-1796452020-with-1796452017.json) | 12,754 | 16 | Itonami, 7 with the number and date, 8 made from these |
 | [1796452018 with 1796452016](comparison-1796452018-with-1796452016.json) | 13,517 | 16 | the same |
 | [1796452022 with 1796452018](comparison-1796452022-with-1796452018.json) | 13,517 | 16 | the same |
+| [1796452023 with 1796452020](comparison-1796452023-with-1796452020.json) | 12,747 | 23 | the eight apps, 7 with the number, the date and the new names of the build user and host, 8 made from these |
+| [1796452024 with 1796452022](comparison-1796452024-with-1796452022.json) | 13,510 | 23 | the same |
 
 1796450149 is the last PC image of December, signed with product keys:
 
@@ -83,3 +90,41 @@ Every signer was the one of the table. A session whose publisher keys do not loa
 - The colour theme chosen in Itonami 1004 is not taken over.
 - Nyuryoku is installed, but the keyboard of 147 stays the default, and no voice is chosen. A PC set up fresh has both. Left as it is for 150.
 - The update screen of 147 names LineageOS.
+
+## The last trial of the PC
+
+1 January 2027, 1796452023 in the virtual PC, set up fresh and in Japanese.
+
+| Looked at | Seen |
+| --- | --- |
+| Start, restart | SELinux enforcing; the lock screen is there less than 65 s after "Restart" was pressed |
+| Apps | started one after the other: 20 stay open and none crashes. The camera app is listed and closes without a word |
+| Opened by a person | the nine Awai apps Burauza, Dougaka, Drive, Gaka, Itonami, Kagitaba, Murakumo, Murakumo Net and Store stay closed until an account is linked and the age group is set. The list of apps shows one sentence; Home offers the link. This is the rule of AWAI-181. Without a network the account cannot be linked |
+| Japanese | `nihongo` and the space bar give 日本語 with the hardware keyboard |
+| Screen reader | in Home 51 the keys move TalkBack from button to button: 10 of 10 times within 3 s after Home came to the front. Touch works too. Yomiage speaks for it; the VM has no sound card |
+| Store 21 | opens, its three pages work. The catalogue button names the address and asks first |
+| Dangerous sites | off: no contact. On: one contact to yataverse.com |
+
+### Contacts to the outside
+
+The VM had a false internet that writes down every name and address (`pc-vm-run command=start network=recorded`). Only the connectivity check of
+Android got an answer. From the first start, with every app opened once:
+
+| Who | Address | Why |
+| --- | --- | --- |
+| Android | connectivitycheck.gstatic.com, www.google.com | is there an internet |
+| Android | time.android.com | the clock |
+| Android | www.gstatic.com | the list for Certificate Transparency, about 25 s after the network is up; again after a failure |
+| Updater | ota.awai.network | the report after a start; again after a failure |
+| Browser of LineageOS (Jelly) | google.com, www.google.com | its start page |
+| Home | yataverse.com | the list of dangerous sites, only when it is turned on |
+| Store | ota.awai.network | only after the button and a yes |
+
+No contact came from Burauza, Dougaka, Drive, Gaka, Itonami, Kagitaba, Murakumo, Murakumo Net or Nyuryoku. Nobody was signed in, and an app that needs an
+answer to go on may ask for more after it.
+
+### Store 21 after its catalogue has ended
+
+The built-in catalogue ends on 2027-01-24. The VM was started with the date of 1 February (`clock=2027-02-01T03:00:00`), once with the recorded network and once without one.
+Both times the Store shows one page: adding is stopped, update the signed Store, and the catalogue button. The three pages are gone. The button asks, then says
+that the catalogue could not be checked, and nothing changes. On 1 January the server answers 404 for that file. Not tried: a valid new catalogue on the server.
