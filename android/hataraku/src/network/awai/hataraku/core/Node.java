@@ -77,11 +77,21 @@ public final class Node {
      * no agreement: it runs from the first start on, until somebody switches it off. Everything below is about lending: jobs
      * of others, which take the owner's signature.
      */
-    public boolean ownUse() { return !"off".equals(Json.str(store.read(), "own")); }
+    public boolean ownUse() { return ownUse(store); }
+    /** The same for a machine that has no key and so no {@link Node}: its own programs are answered all the same. */
+    public static boolean ownUse(Store store) { return !"off".equals(Json.str(store.read(), "own")); }
     public void ownUse(boolean on) throws IOException { store.write(s -> s.put("own", on ? "on" : "off")); }
 
     /** Of the lending. */
     public static String run(Map<String, Object> s) { String r = Json.str(s, "run"); return r == null ? "new" : r; }
+    /** Whether the mailbox must be read: jobs may come, or something that was said or done is not settled yet. */
+    public boolean needsLine() {
+        Map<String, Object> s = store.read();
+        long now = ports.now();
+        if (run(s).equals("on") || !outbox(s).isEmpty()) return true;
+        for (Object o : jobs(s).values()) { Map<String, Object> j = Json.map(o); if (Set.of("taken", "delivered").contains(Json.str(j, "status")) && !Set.of("settled", "refunded").contains(String.valueOf(j.get("ledger"))) && now < Json.num(j, "until", 0) + 3600) return true; }
+        return false;
+    }
     /** Why nothing may run now, whatever it is; empty when the owner's agreement holds. */
     public List<String> againstRunning() { return againstRunning(store.read(), ports.now()); }
     private List<String> againstRunning(Map<String, Object> s, long now) {

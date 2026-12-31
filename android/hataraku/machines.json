@@ -1,0 +1,8 @@
+{
+  "schema": "awai.agent-server.machines.v1",
+  "note": "The most power the maker lets the processor with its built-in GPU take (configurable TDP, upper end). It is not the power at the socket. A machine that is not here takes no jobs of others.",
+  "machines": [
+    { "cpu": "AMD Ryzen 7 7735HS", "watt": 54, "source": "https://www.amd.com/en/products/processors/laptop/ryzen/7000-series/amd-ryzen-7-7735hs.html" },
+    { "cpu": "AMD RYZEN AI MAX+ 395", "watt": 120, "source": "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html" }
+  ]
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hataraku</string>
+    <string name="note_title">Hataraku が動いています</string>
+    <string name="note_channel">稼働の表示</string>
+    <string name="note_stop">すべて止める</string>
+</resources>
