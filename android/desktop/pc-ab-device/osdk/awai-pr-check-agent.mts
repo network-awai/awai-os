@@ -16,9 +16,9 @@
  * The check decides and publishes its result itself (awai-repo-ci.mts). Nothing here sets a commit status, approves or merges.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, hostname, userInfo } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { REPO_CI_LEDGER, REPO_CI_RETRY_POLICY, pendingRepoCiJobs, readSpec, tierJobIds, validateRepoCiSpec, type RepoCiRetryPolicy } from "./awai-repo-ci.mts";
@@ -293,8 +293,7 @@ export function firstOf(text: string, now: number): string | null {
 
 function thisMac(): World {
   const here = fileURLToPath(new URL("./awai-repo-ci.mts", import.meta.url));
-  const env = { ...process.env, PATH: `/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:${process.env.PATH ?? ""}` };
-  const call = (cmd: string, args: string[], input?: string, timeout = 60_000) => spawnSync(cmd, args, { input, env, timeout, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  const call = (cmd: string, args: string[], input?: string, timeout = 60_000) => spawnSync(cmd, args, { input, timeout, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   return {
     dir: join(homedir(), ".local/state/awai-pr-check-agent"),
     words: [hostname(), hostname().split(".")[0]!, userInfo().username],
@@ -311,7 +310,7 @@ function thisMac(): World {
     },
     start: (args, out) => {
       const fd = openSync(out, "wx", 0o600), err = openSync(`${out}.err`, "w", 0o600);
-      const child = spawn(process.execPath, ["--no-warnings", here, ...args], { detached: true, env, stdio: ["ignore", fd, err] });
+      const child = spawn(process.execPath, ["--no-warnings", here, ...args], { detached: true, stdio: ["ignore", fd, err] });
       child.unref();
       return child.pid ?? 0;
     },
@@ -355,6 +354,8 @@ export function locked<T>(dir: string, alive: (pid: number) => boolean, work: ()
 }
 
 async function main(): Promise<number> {
+  // Orca may start this with a bare environment, and the check program looks for gh and ssh in the PATH as well.
+  process.env.PATH = `/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:${process.env.PATH ?? ""}`;
   const [cmd, ...args] = process.argv.slice(2);
   const w = thisMac();
   const last = join(w.dir, "last.json"), off = join(w.dir, "off");
@@ -392,7 +393,16 @@ async function main(): Promise<number> {
   return 1; // for Orca: no agent has to be started
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+/** Also when it is started through a link. Else it would do nothing and end with 0, which means "there is work" to Orca. */
+const isDirect = (): boolean => {
+  try {
+    return Boolean(process.argv[1]) && realpathSync(process.argv[1]!) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return basename(process.argv[1] ?? "") === "awai-pr-check-agent.mts";
+  }
+};
+
+if (isDirect()) {
   main().then((code) => process.exit(code), (e: Error) => {
     console.error(`[awai-pr-check-agent] ${e.message}`);
     process.exit(2);
