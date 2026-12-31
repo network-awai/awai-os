@@ -316,6 +316,8 @@ final class Machine {
         } catch (IOException e) { copyProblem = "not-copied"; throw e; }
         finally { part.delete(); copied = -1; lookNow(); }
     }
+    /** The chosen file could not be opened or read. The person has to see that. */
+    void notTaken() { if (copyProblem == null) copyProblem = "not-copied"; lookNow(); }
     /** The file the person is asked for: the best one this computer has room for. */
     String wantedFile() { return catalogue.isEmpty() ? "—" : Json.str(Json.map(catalogue.get(0)), "file"); }
     Map<String, Object> modelEntry() { for (Object o : catalogue) if (Json.map(o).get("id").equals(model.id())) return Json.map(o); return null; }
