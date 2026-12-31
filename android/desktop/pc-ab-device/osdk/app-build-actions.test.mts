@@ -60,3 +60,12 @@ test("Murakumo is built for the inference broker whose certificate is in the rep
   const cert = new X509Certificate(readFileSync(new URL("../../../release-signing/delegated/inference-broker-apk.x509.pem", import.meta.url)));
   assert.equal(TAURI_APPS.murakumo.env.AWAI_BROKER_SIGNER_SHA256, cert.fingerprint256.replaceAll(":", "").toLowerCase());
 });
+
+test("every folder that the Gradle files of the Murakumo apps name is in what git archive packs", () => {
+  for (const app of ["murakumo", "murakumo-net"]) {
+    const { directory, paths } = TAURI_APPS[app];
+    const gradle = readFileSync(new URL(`../../../../${directory}/src-tauri/gen/android/app/build.gradle.kts`, import.meta.url), "utf8");
+    const outside = [...gradle.matchAll(/"(?:\.\.\/){6}([\w./-]+)"/g)].map((m) => m[1]);
+    for (const name of outside) assert.ok(paths.some((path) => name === path || name.startsWith(`${path}/`) || path.startsWith(`${name}/`)), `${app}: ${name}`);
+  }
+});
