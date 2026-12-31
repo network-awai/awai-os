@@ -16,6 +16,13 @@ const good = {
   jobs: [{ id: "web", install: ["pnpm install --frozen-lockfile"], steps: [{ id: "check", run: "pnpm check" }, { id: "test", run: "pnpm test", workdir: "pkg" }] }],
 };
 
+test("the limit of steps is for each job, because each job is a run of its own", () => {
+  const job = (id: string, n: number) => ({ id, steps: Array.from({ length: n }, (_, i) => ({ id: `s${i}`, run: "true" })) });
+  const spec = (...jobs: unknown[]) => validateRepoCiSpec({ schema: "awai-repo-ci.v1", image: "awai-ci-node24:20261216", jobs });
+  assert.equal(spec(job("a", 40), job("b", 40)).ok, true);
+  assert.deepEqual(spec(job("a", 41), job("b", 1)), { ok: false, errors: ["job a: at most 40 steps, it has 41"] });
+});
+
 test("repo CI spec validation is fail-closed", () => {
   assert.equal(validateRepoCiSpec(good).ok, true);
   const bad = (patch: (s: any) => void) => {

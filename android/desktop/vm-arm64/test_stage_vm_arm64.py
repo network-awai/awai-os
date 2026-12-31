@@ -189,7 +189,9 @@ class Definition(unittest.TestCase):
 
     def test_the_apps_are_those_of_the_pc(self):
         apps = lambda name: {app["package"] for app in json.loads((DESKTOP / f"mainline-standard-apps/lock-{name}.json").read_text(encoding="utf-8"))["apps"]}
-        self.assertEqual(apps("vm-arm64"), apps("7735hs"))
+        # The PC's lock takes these three with their publishers' signatures, from the sitting of AWAI-4885.
+        self.assertEqual(apps("vm-arm64") - apps("7735hs"), {"network.awai.nyuryoku", "network.awai.yomiage", "com.android.talkback"})
+        self.assertEqual(apps("7735hs") - apps("vm-arm64"), set())
 
 
 if __name__ == "__main__":

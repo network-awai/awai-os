@@ -1,1 +1,1 @@
-mapper/fb    u:object_r:hal_graphics_mapper_service:s0
+# mapper/fb and mapper/gm are labelled in device/mainline/common: patches/mainline-common-graphics-mapper-labels.patch
