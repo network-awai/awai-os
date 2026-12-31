@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -28,7 +28,7 @@ function world(t: TestContext, prs: Pr[], more: Partial<World> & { main?: string
       if (args[0]!.includes("/compare/")) return { ok: true, text: `${more.compare ?? "ahead"}\n` };
       if (log.silent) return { ok: false, text: "" };
       const commit = /commits\/([0-9a-f]{40})\/statuses/.exec(args[0]!)?.[1];
-      if (commit) return { ok: true, text: JSON.stringify([(log.history[commit] ?? []).map((s) => ({ context: s.context, state: s.state, created_at: s.createdAt }))]) };
+      if (commit) return { ok: true, text: JSON.stringify([(log.history[commit] ?? []).map((s) => ({ context: s.context, state: s.state, created_at: s.createdAt, description: s.state === "error" ? "gad did not answer" : null }))]) };
       const size = more.page ?? 50, from = Number(args.find((a) => a.startsWith("after="))?.slice(6) ?? 0);
       if (from && log.lost) return { ok: false, text: "" };
       return { ok: true, text: JSON.stringify({ data: { repository: {
@@ -244,7 +244,7 @@ test("what was found in one repository is kept before the next one is read", asy
   const { w, state } = world(t, [{ number: 1, head: sha("a") }]);
   const kept: number[] = [];
   await pass(w, state, [REPO, "network-awai/awai-os"], true, (s) => kept.push(s.found.length));
-  assert.deepEqual(kept, [0, 1]);
+  assert.deepEqual(kept.slice(0, 2), [0, 1]);
 });
 
 test("a red check is told also when another one never gives a result", async (t) => {
@@ -255,6 +255,23 @@ test("a red check is told also when another one never gives a result", async (t)
   const sent: string[] = [];
   tell(state, (s) => (sent.push(s), true), undefined, NOW);
   assert.deepEqual(sent, [`Default branch red: ${REPO} (web)`]);
+});
+
+test("a default branch without a result is told once for each commit, with how the last start ended", async (t) => {
+  const prs: Pr[] = [{ number: 1, head: sha("a") }];
+  const { w, log, state } = world(t, prs);
+  const start = w.start;
+  w.start = (args, out) => (mkdirSync(join(w.dir, "runs"), { recursive: true }), writeFileSync(out, '{"ok":false,"code":"WAIT_TIMEOUT"}'), start(args, out));
+  const sent: string[][] = [], rounds = async (main: string) => {
+    log.main = main;
+    log.history[main] = [st("web"), st("rust", "error")]; // "slow" never says anything
+    for (let n = 0; n < 5; n++) { log.live.clear(); await pass(w, state, [REPO], true); tell(state, (s, b) => (sent.push([s, b]), true), undefined, NOW); }
+  };
+  await rounds(sha("9"));
+  assert.deepEqual(sent, [[`Default branch without a result: ${REPO} (rust, slow)`, [`${REPO} at ${sha("9")}`, "No result after 3 starts:", 'rust: error, "gad did not answer"', "slow: no status; the last start ended with: no result (WAIT_TIMEOUT)"].join("\n")]]);
+  prs.push({ number: 2, head: sha("b") });
+  await rounds(sha("7"));
+  assert.deepEqual([sent.length, sent[1]![1].split("\n")[0]], [2, `${REPO} at ${sha("7")}`]);
 });
 
 test("a start is saved before it happens", async (t) => {

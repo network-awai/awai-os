@@ -12,7 +12,7 @@
  * It asks GitHub for the merges of each repository since its last complete look (mostly one request) and compares the results each merged commit had at the time of its
  * merge with the checks that commit names. When one is missing, it starts the checks on the newest commit of the default
  * branch, which holds every merge before it. One such check runs at a time. `--tell` sends a message through Orca when a
- * default branch ends red, with the merges that can be the cause; everything else goes to the record only.
+ * default branch ends red, with the merges that can be the cause, or gets no result; everything else goes to the record only.
  *
  * It finds merges of pull requests. A commit pushed straight to the default branch has none and is not found.
  * It only reads from GitHub: it blocks no merge and takes none back. The check program it starts sets the usual `awai-vm/`
@@ -26,7 +26,7 @@ import { fileURLToPath } from "node:url";
 
 import { tierJobIds, validateRepoCiSpec } from "./awai-repo-ci.mts";
 import { validateWatchList } from "./awai-repo-ci-watch.mts";
-import { MAX_STARTS, MIN_FREE_GIB, NEVER, commandOf, locked, thisMac, type World } from "./awai-pr-check-agent.mts";
+import { MAX_STARTS, MIN_FREE_GIB, NEVER, commandOf, locked, resultOf, thisMac, type World } from "./awai-pr-check-agent.mts";
 
 const NAME = "awai-unchecked-merges";
 /** These come first, in this order; the others of awai-repo-ci-watch.json follow. */
@@ -42,7 +42,7 @@ export const MAX_PAGES = 10;
 const MARGIN_MS = 10 * 60_000;
 const WAIT_MIN = 180, PREFIX = "awai-vm/", SHA = /^[0-9a-f]{40}$/;
 
-export interface Status { context: string; state: string; createdAt: string }
+export interface Status { context: string; state: string; createdAt: string; description?: string }
 export interface Merge { number: number; mergedAt: string; head: string; merge: string; title: string; branch: string; /** null when GitHub names them for another commit only */ statuses: Status[] | null }
 export interface Answer { head: string; headStatuses: Status[]; spec: string | null; required: string[]; merges: Merge[]; /** when the last pull request of the page was changed */ oldest: string | null; next: string | null }
 
@@ -112,7 +112,7 @@ export function lackOf(ids: string[], statuses: Status[], at: string): Lack | nu
 export interface Found extends Lack { /** neither the commit nor the default branch named checks that can be read */ unreadable?: boolean; repo: string; pr: number; mergedAt: string; merge: string; /** the commit of the default branch whose checks answer for it */ main?: string; told?: boolean }
 export interface Cause { pr: number; title: string; branch: string; mergedAt: string }
 /** `at` is when its commit was the newest one: every merge up to then is in it. */
-export interface MainCheck { repo: string; sha: string; at: string; starts: number; pids: number[]; end?: string; red?: string[]; causes?: Cause[]; green?: string | null; told?: boolean }
+export interface MainCheck { repo: string; sha: string; at: string; starts: number; pids: number[]; /** what the last start wrote */ outs?: string[]; end?: string; /** the checks without a result, each with how its last start ended */ open?: string[]; red?: string[]; causes?: Cause[]; green?: string | null; told?: boolean }
 /** `at`: the last complete look, or when the first one was tried. `unreadable`: the default branch names no checks that can be read. */
 export interface Look { at: string; never?: boolean; unreadable?: boolean; toldStale?: boolean; toldUnreadable?: boolean }
 export interface State { since: string; found: Found[]; fine: string[]; checks: MainCheck[]; merges: Array<Cause & { repo: string }>; looks: Record<string, Look>; daily?: string }
@@ -143,11 +143,20 @@ function close(state: State, check: MainCheck, end: string, red: string[]): void
   check.causes = state.merges.filter((m) => m.repo === check.repo && Date.parse(m.mergedAt) > from && Date.parse(m.mergedAt) <= Date.parse(check.at)).map(({ repo: _, ...m }) => m);
 }
 
+/** How the last start of a check without a result ended: what its status says, or what the check program wrote. */
+function lastWords(check: MainCheck, ids: string[], statuses: Status[]): string[] {
+  const outs = (check.outs ?? []).map((f) => resultOf(existsSync(f) ? readFileSync(f, "utf8") : "", check.sha)).flatMap((r) => ("end" in r ? [r.end] : []));
+  return ids.map((id) => {
+    const last = statuses.filter((s) => s.context === PREFIX + id).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
+    return `${id}: ${last ? `${last.state}${last.description ? `, "${last.description.replace(/\s+/g, " ").slice(0, 140)}"` : ""}` : `no status; the last start ended with: ${[...new Set(outs)].join(", ") || "nothing written"}`}`;
+  });
+}
+
 /** Every status of a commit. Null when GitHub does not answer, so that nothing is concluded from half of a list. */
 function history(w: World, repo: string, sha: string): Status[] | null {
   const r = w.gh([`repos/${repo}/commits/${sha}/statuses?per_page=100`, "--paginate", "--slurp"]);
-  const pages = r.ok ? json<Array<Array<{ context: string; state: string; created_at: string }>>>(r.text) : null;
-  return Array.isArray(pages) ? pages.flat().map((s) => ({ context: s.context, state: s.state, createdAt: s.created_at })) : null;
+  const pages = r.ok ? json<Array<Array<{ context: string; state: string; created_at: string; description?: string | null }>>>(r.text) : null;
+  return Array.isArray(pages) ? pages.flat().map((s) => ({ context: s.context, state: s.state, createdAt: s.created_at, ...(s.description ? { description: s.description } : {}) })) : null;
 }
 
 export interface Report { found: Found[]; ended: MainCheck[]; started: string[]; notes: string[] }
@@ -208,7 +217,10 @@ export async function pass(w: World, state: State, repos: string[], execute: boo
       if (!names || !all) { report.notes.push(`GitHub did not answer for the default branch of ${repo}`); continue; }
       const e = endOf(names, all);
       if ("end" in e) close(state, check, e.end, e.red);
-      else if (check.starts >= MAX_STARTS) close(state, check, `${e.red.length ? `red (${e.red.join(", ")}); ` : ""}no result after ${MAX_STARTS} starts (${e.open.join(", ")})`, e.red);
+      else if (check.starts >= MAX_STARTS) {
+        check.open = lastWords(check, e.open, all);
+        close(state, check, `${e.red.length ? `red (${e.red.join(", ")}); ` : ""}no result after ${MAX_STARTS} starts (${e.open.join(", ")})`, e.red);
+      }
       else { wanted.push({ check, jobs: e.open.length === names.length ? null : e.open, fresh: false }); continue; }
       report.ended.push(check);
     }
@@ -248,21 +260,22 @@ export async function pass(w: World, state: State, repos: string[], execute: boo
   // written down first, so that a start that fails is counted as well
   check.starts += 1;
   check.pids = [];
+  check.outs = (jobs ?? ["all"]).map((job) => join(w.dir, "runs", `${check.repo.replace("/", "__")}-${check.sha.slice(0, 12)}-${job}-${w.now().toString(36)}.out`));
   if (fresh) {
     state.checks.push(check);
     for (const f of state.found) if (f.repo === check.repo && !f.main) f.main = check.sha;
   }
   keep(state); // a pass that is cut off here must know of the start
-  for (const job of jobs ?? [null]) check.pids.push(w.start(
-    ["run", "--repo", check.repo, "--sha", check.sha, ...(job ? ["--job", job] : []), "--execute", "--publish", "--wait-min", String(WAIT_MIN)],
-    join(w.dir, "runs", `${check.repo.replace("/", "__")}-${check.sha.slice(0, 12)}-${job ?? "all"}-${w.now().toString(36)}.out`),
-  ));
+  (jobs ?? [null]).forEach((job, n) => check.pids.push(w.start(
+    ["run", "--repo", check.repo, "--sha", check.sha, ...(job ? ["--job", job] : []), "--execute", "--publish", "--wait-min", String(WAIT_MIN)], check.outs![n]!,
+  )));
   report.started.push(what);
   return report;
 }
 
 /**
- * One message for each default branch that ended red. A branch that stays red with the same checks is not said again.
+ * One message for each default branch that ended red, or that got no result after all starts. A branch that stays red with the
+ * same checks is not said again; a missing result is said once for each commit.
  * `who` gives the chat that worked on a branch, when it can be told. Marked as said only when it was sent.
  */
 export function tell(state: State, send: (subject: string, body: string) => boolean, who: (branch: string) => string | null = () => null, now: number = Date.now()): boolean | null {
@@ -277,18 +290,20 @@ export function tell(state: State, send: (subject: string, body: string) => bool
     if (!c.end || c.told) return;
     const before = state.checks.slice(0, n).filter((x) => x.repo === c.repo && x.end).at(-1);
     const news = (c.red ?? []).filter((id) => !before?.red?.includes(id));
-    if (!news.length) return void (c.told = true);
+    const missing = c.open ?? [], red = c.red ?? [];
+    if (!news.length && !missing.length) return void (c.told = true);
     const causes = c.causes ?? [], shown = causes.slice(0, 12);
     const lines = [
-      `${c.repo} at ${c.sha}`, `Red: ${c.red!.join(", ")}`,
-      c.green ? `Last green commit: ${c.green}. Merged after it:` : `No green commit is known since ${state.since}. Merged since then:`,
+      `${c.repo} at ${c.sha}`, ...(red.length ? [`Red: ${red.join(", ")}`] : []),
+      ...(missing.length ? [`No result after ${c.starts} starts:`, ...missing] : []),
+      ...(!red.length ? [] : [c.green ? `Last green commit: ${c.green}. Merged after it:` : `No green commit is known since ${state.since}. Merged since then:`]),
       ...shown.map((m) => {
         const bad = state.found.find((f) => f.repo === c.repo && f.pr === m.pr), chat = who(m.branch);
         return `#${m.pr} ${m.title} | branch ${m.branch} | ${bad ? "without all checks" : "with all checks"} | ${chat ? `probably from the chat "${chat}"` : "chat not known"}`;
       }),
-      ...(causes.length > shown.length ? [`and ${causes.length - shown.length} more`] : causes.length ? [] : ["none is listed by GitHub"]),
+      ...(causes.length > shown.length ? [`and ${causes.length - shown.length} more`] : causes.length || !red.length ? [] : ["none is listed by GitHub"]),
     ];
-    const sent = send(`Default branch red: ${c.repo} (${c.red!.join(", ")})`, lines.join("\n"));
+    const sent = send(red.length ? `Default branch red: ${c.repo} (${red.join(", ")})` : `Default branch without a result: ${c.repo} (${missing.map((x) => x.split(":")[0]).join(", ")})`, lines.join("\n"));
     if (sent) c.told = true;
     all = sent && all !== false;
   });
