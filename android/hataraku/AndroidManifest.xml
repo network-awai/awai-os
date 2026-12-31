@@ -11,9 +11,16 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Everything it needs lies in device-protected storage, so it answers before anybody has opened the screen lock. -->
     <application android:label="@string/app_name" android:icon="@drawable/icon" android:allowBackup="false" android:directBootAware="true"
-        android:extractNativeLibs="true" android:networkSecurityConfig="@xml/network">
+        android:extractNativeLibs="true" android:networkSecurityConfig="@xml/network" android:localeConfig="@xml/locales_config" android:theme="@style/screen" android:supportsRtl="true">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <service android:name=".ServerService" android:exported="false" android:directBootAware="true" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Answers the programs of this computer with a local language model, and does the jobs its owner agreed to, for as long as the computer is on." />
         </service>

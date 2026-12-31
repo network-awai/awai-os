@@ -50,6 +50,14 @@ public final class Chat {
             for (int n; (n = c.in().read(b)) > 0; ) { to.write(b, 0, n); to.flush(); }
         }
     }
+    /** Lets go of the last question and its answer. An engine keeps them otherwise until the next question comes. */
+    public static boolean forget(Engine engine) {
+        try (Line c = engine.open()) {
+            Http.request(c.out(), "POST", "/slots/0?action=erase", new byte[] {'{', '}'});
+            Http.Head h = Http.head(c.in());
+            return h != null && h.status() == 200;
+        } catch (IOException | RuntimeException e) { return false; }
+    }
     public static boolean ready(Engine engine) {
         try (Line c = engine.open()) {
             Http.request(c.out(), "GET", "/health", new byte[0]);

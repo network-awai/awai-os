@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { chmodSync, cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -25,9 +25,9 @@ const free = (): Promise<number> => new Promise((ok) => { const s = createServer
 
 /** A stand-in for the model: it says how often it was asked, and answers when the test lets it. */
 class Engine {
-  asked = 0; hold = false; broken = false; private waiting: (() => void)[] = []; server!: Server; port = 0;
+  asked = 0; forgot = 0; hold = false; broken = false; private waiting: (() => void)[] = []; server!: Server; port = 0;
   async start(): Promise<void> {
-    this.server = createServer((q, r) => { let b = ""; q.on("data", (c) => { b += c; }); q.on("end", () => { if (q.url !== "/v1/chat/completions") { r.end('{"status":"ok"}'); return; } this.asked++; const say = (): void => this.say(r, JSON.parse(b)); if (this.hold) this.waiting.push(say); else say(); }); });
+    this.server = createServer((q, r) => { let b = ""; q.on("data", (c) => { b += c; }); q.on("end", () => { if (q.url === "/slots/0?action=erase") this.forgot++; if (q.url !== "/v1/chat/completions") { r.end('{"status":"ok"}'); return; } this.asked++; const say = (): void => this.say(r, JSON.parse(b)); if (this.hold) this.waiting.push(say); else say(); }); });
     await new Promise<void>((ok) => this.server.listen(0, "127.0.0.1", ok)); this.port = (this.server.address() as { port: number }).port;
   }
   private say(r: ServerResponse, q: { messages: { content: string }[] }): void {
@@ -80,6 +80,7 @@ const tests: Record<string, [object, (w: World) => Promise<void>]> = {
     await w.machine.say("own on"); await w.machine.cut(); await w.machine.on();
     await begin(w);
     for (const t of ["one", "two"]) { const d = await buy(w.desk, w.machine.unit, q(t), { maxTokens: 100 }); assert.equal(d.text, `answer to ${t}`); assert.deepEqual(d.settled, []); }
+    await until("the engine to forget each job", () => w.engine.forgot === 2);
     const u = () => w.desk.ledger.state.units[w.machine.unit];
     await until("the payout", () => u().balance === 0);
     assert.deepEqual(Object.values(u().paidTo), [180]); assert.equal(w.desk.ledger.state.work.fees, 20);
@@ -87,6 +88,8 @@ const tests: Record<string, [object, (w: World) => Promise<void>]> = {
     const own = await (await fetch(`http://127.0.0.1:${w.machine.door}/v1/chat/completions`, { method: "POST", body: JSON.stringify({ messages: q("mine") }) })).json() as any;
     assert.equal(own.choices[0].message.content, "answer to mine");
     assert.equal((await fetch(`http://127.0.0.1:${w.machine.door}/v1/models`, { headers: { origin: "https://example.com" } })).status, 403);
+    const kept = async (): Promise<number> => Object.values((await w.machine.say("state")).state.jobs).filter((j: any) => j.reply).length;
+    assert.equal(await kept(), 2); await w.machine.say("withdraw"); await until("all sent, and the sealed answers gone", async () => !(await w.machine.say("state")).line && await kept() === 0);
   }],
   "the power goes in the middle of a job": [{}, async (w) => {
     await begin(w); w.engine.hold = true;
@@ -114,7 +117,7 @@ const tests: Record<string, [object, (w: World) => Promise<void>]> = {
     assert.equal(w.engine.asked, 1); assert.equal((await w.machine.say("state")).state.tally.jobs, 1);
     const again = await w.desk.take({ kind: "receipt", receipt: { ...d.receipt, checker: null } }), other = await w.desk.settle(d.job);
     assert.ok(again.includes("job-not-taken") || again.length === 0 && jobOf(w, d.job).status === "settled", String(again)); assert.ok(other.includes("job-not-accepted"));
-    await assert.rejects(w.chain.settle(d.job, "11".repeat(32), 0), /NotHeld|refused|revert/i, "the chain refuses it too");
+    await assert.rejects(w.chain.settle(d.job, "11".repeat(32), 0), (e: Error & { stdout?: string }) => /NotHeld|0x845eadf1/.test(`${e.message} ${e.stdout ?? ""}`), "the chain refuses it too: NotHeld"); // newer versions of cast say it on stdout
   }],
   "a receipt after the money went back": [{ deliverSec: 6 }, async (w) => {
     await begin(w); w.engine.hold = true;
@@ -133,6 +136,13 @@ const tests: Record<string, [object, (w: World) => Promise<void>]> = {
     await refused(buy(w.desk, w.machine.unit, q("who"), { by: newParty(), timeoutSec: 4 }), /no-answer/);
     await refused(buy(w.desk, w.machine.unit, q("secret"), { data: "own-machine-only" }), /data-not-allowed/);
     assert.equal(w.engine.asked, 0);
+  }],
+  "an asker that came onto the list after the owner agreed": [{}, async (w) => {
+    const f = join(w.machine.dir, "network.json"), net = JSON.parse(readFileSync(f, "utf8")), list = async (buyers: string[]): Promise<void> => { await w.machine.cut(); writeFileSync(f, JSON.stringify({ ...net, buyers })); await w.machine.on(); await until("the offer", async () => !(await w.machine.say("state")).against.length && Boolean(w.desk.machines.get(w.machine.unit)?.offer)); };
+    await w.machine.cut(); writeFileSync(f, JSON.stringify({ ...net, buyers: [newParty().did] })); await w.machine.on(); await begin(w);
+    await list(net.buyers); await refused(buy(w.desk, w.machine.unit, q("new"), { timeoutSec: 6 }), /no-answer/); assert.equal(w.engine.asked, 0); assert.equal((await w.machine.say("state")).problem, "asker-not-allowed");
+    await wait(1100); await begin(w); assert.deepEqual((await buy(w.desk, w.machine.unit, q("agreed"))).settled, []);
+    await list([newParty().did]); await refused(buy(w.desk, w.machine.unit, q("taken off"), { timeoutSec: 6 }), /no-answer/);
   }],
   "work that is not paid, or not paid in full": [{}, async (w) => {
     await begin(w);
@@ -180,6 +190,17 @@ const tests: Record<string, [object, (w: World) => Promise<void>]> = {
     } finally { chmodSync(w.machine.dir, 0o700); }
     await until("the stop on the disk and at the desk", async () => (await w.machine.say("state")).state.run === "paused" && status(w) === "paused" && Object.values(w.desk.ledger.state.jobs).every((j: any) => j.status !== "taken" && j.status !== "funded"), 20);
     await w.machine.say("own off"); await d; assert.equal(receipts(w), 0); await w.machine.cut(); await w.machine.on(); assert.equal(await mine(), 503); assert.deepEqual((await w.machine.say("state")).against, ["paused-by-owner"]);
+    // Paused and with nothing to say, the machine reads no mailbox. Taking the agreement back has to wake it.
+    await until("nothing left to say", async () => !(await w.machine.say("state")).line); chmodSync(w.machine.dir, 0o500);
+    try { assert.match((await w.machine.say("withdraw")).error, /state\.json/); const s = await w.machine.say("state"); assert.equal(s.run, "stopped"); assert.equal(s.line, true); } finally { chmodSync(w.machine.dir, 0o700); }
+    await until("the desk to know", async () => status(w) === "withdrawn" && (await w.machine.say("state")).state.run === "stopped", 20);
+  }],
+  "a stop between the answer and its receipt": [{}, async (w) => {
+    await begin(w); w.engine.hold = true;
+    const d = buy(w.desk, w.machine.unit, q("late stop"), { timeoutSec: 8 }).then(() => "paid", (e: Error) => e.message);
+    await until("the job runs", () => w.engine.asked === 1); w.machine.set({ stopLate: 1 }); w.engine.go();
+    await until("paused and given back", () => status(w) === "paused" && Object.values(w.desk.ledger.state.jobs).every((j: any) => j.status === "refunded"));
+    assert.notEqual(await d, "paid"); assert.equal(receipts(w), 0); assert.equal((await w.machine.say("state")).state.tally, undefined);
   }],
   "a pause holds over a restart, and only the owner ends it": [{}, async (w) => {
     await begin(w); await w.machine.say("pause"); await until("paused", () => status(w) === "paused");
@@ -216,7 +237,7 @@ const more: typeof tests = {
     await begin(w); const state = async () => (await w.machine.say("state")).state, first = (await state()).wallet.address;
     w.line.down(); await wait(1100); assert.equal((await w.machine.say("wallet 2")).error, undefined); await wait(5000); await w.line.up();
     await until("the change is refused", async () => (await state()).signAgain === "wallet", 60);
-    assert.equal((await state()).wallet.address, first, "the wallet the ledger has");
+    assert.equal((await state()).wallet.address, first, "the wallet the ledger has"); assert.equal((await state()).signLate, true);
     await buy(w.desk, w.machine.unit, q("paid"), { maxTokens: 100 });
     await until("paid to the old wallet", () => w.desk.ledger.state.units[w.machine.unit].paidTo[first] === 90);
   }],
@@ -224,7 +245,7 @@ const more: typeof tests = {
     await begin(w); const state = async () => (await w.machine.say("state")).state;
     await w.machine.say("pause"); await until("paused", () => status(w) === "paused");
     w.line.down(); await wait(1100); await w.machine.say("resume"); await wait(5000); await w.line.up();
-    await until("the machine is paused like the ledger", async () => { const s = await state(); return s.signAgain === "resume" && s.run === "paused"; }, 60);
+    await until("the machine is paused like the ledger", async () => { const s = await state(); return s.signAgain === "resume" && s.signLate === true && s.run === "paused"; }, 60);
     assert.equal(status(w), "paused"); await wait(1100); await w.machine.say("resume"); await until("serving", () => status(w) === "serving");
   }],
   "a stop, pressed while the line was cut for too long": [{ signedWithinSec: 4 }, async (w) => {
