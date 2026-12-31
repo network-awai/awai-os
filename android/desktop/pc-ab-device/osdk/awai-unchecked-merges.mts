@@ -1,0 +1,289 @@
+#!/usr/bin/env node
+/**
+ * Merges that went in without their official checks (AWAI-5054): finds them, starts the checks of the default branch, and
+ * says how they ended.
+ *
+ *   node awai-unchecked-merges.mts look [--only org/repo]    # what is there now; starts, writes and sends nothing
+ *   node awai-unchecked-merges.mts pass [--only org/repo] [--tell <address> --as <address>]
+ *   node awai-unchecked-merges.mts status                    # what was found, and whether it is on
+ *   node awai-unchecked-merges.mts off | on
+ *
+ * It asks GitHub once per repository for the newest merges and compares the results each merged commit had at the time of its
+ * merge with the checks that commit names. When one is missing, it starts the checks on the newest commit of the default
+ * branch, which holds every merge before it. One such check runs at a time. `--tell` sends what is new through Orca.
+ *
+ * It finds merges of pull requests. A commit pushed straight to the default branch has none and is not found.
+ * Nothing here sets a commit status, blocks a merge or takes one back. Like awai-pr-check-agent.mts it is started by the
+ * precheck of an Orca automation, and a pass ends with exit 1: "nothing to do for an agent".
+ */
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { tierJobIds, validateRepoCiSpec } from "./awai-repo-ci.mts";
+import { validateWatchList } from "./awai-repo-ci-watch.mts";
+import { MAX_STARTS, MIN_FREE_GIB, NEVER, commandOf, locked, thisMac, type World } from "./awai-pr-check-agent.mts";
+
+const NAME = "awai-unchecked-merges";
+/** Repositories with official checks that are not in awai-repo-ci-watch.json. */
+export const ALSO: readonly string[] = ["network-awai/awai-os", "network-awai/app-itonami-yataverse"];
+/** The first pass looks this far back. */
+export const FIRST_LOOK_MS = 24 * 3600_000;
+/** Merges older than this are forgotten, together with what was found about them. */
+const KEEP_MS = 14 * 24 * 3600_000;
+const WAIT_MIN = 180, PREFIX = "awai-vm/", SHA = /^[0-9a-f]{40}$/;
+
+export interface Status { context: string; state: string; createdAt: string }
+export interface Merge { number: number; mergedAt: string; head: string; merge: string; statuses: Status[] }
+export interface Answer { head: string; headStatuses: Status[]; spec: string | null; required: string[]; merges: Merge[] }
+
+/** One request per repository; GitHub counts it as one point. */
+const QUERY = `query($o:String!,$n:String!){repository(owner:$o,name:$n){defaultBranchRef{name branchProtectionRule{requiredStatusCheckContexts} target{oid ...on Commit{status{contexts{context state createdAt}} file(path:".awai/ci.json"){object{...on Blob{text}}}}}} pullRequests(states:MERGED,first:50,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number mergedAt baseRefName headRefOid mergeCommit{oid} commits(last:1){nodes{commit{oid status{contexts{context state createdAt}}}}}}}}}`;
+
+const json = <T,>(text: string): T | null => {
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+};
+
+/** GitHub's answer in the few words this program needs, or null when it is not an answer. */
+export function readGitHub(text: string): Answer | null {
+  const repo = json<any>(text)?.data?.repository, branch = repo?.defaultBranchRef, target = branch?.target;
+  if (!SHA.test(target?.oid ?? "") || !Array.isArray(repo.pullRequests?.nodes)) return null;
+  const list = (s: any): Status[] => (s?.contexts ?? []).map((c: any) => ({ context: String(c.context), state: String(c.state).toLowerCase(), createdAt: String(c.createdAt) }));
+  const merges = repo.pullRequests.nodes.filter((p: any) => p.baseRefName === branch.name && p.mergedAt && SHA.test(p.headRefOid)).map((p: any): Merge => {
+    const last = p.commits?.nodes?.[0]?.commit;
+    // results of another commit than the merged one say nothing about it
+    return { number: p.number, mergedAt: p.mergedAt, head: p.headRefOid, merge: p.mergeCommit?.oid ?? "", statuses: last?.oid === p.headRefOid ? list(last.status) : [] };
+  });
+  return { head: target.oid, headStatuses: list(target.status), spec: target.file?.object?.text ?? null, required: branch.branchProtectionRule?.requiredStatusCheckContexts ?? [], merges };
+}
+
+/** The names of the checks a commit names itself, or null when it names none that can be read. */
+export function namesOf(spec: string | null, target: "pr" | "default-branch"): string[] | null {
+  const valid = validateRepoCiSpec(json(spec ?? ""));
+  return valid.ok ? tierJobIds(valid.spec.jobs, target) : null;
+}
+
+/** What each check had said when the merge happened. A result that came later did not count for the merge. */
+export function stateAt(statuses: Status[], id: string, at: string): "success" | "missing" | "running" | "red" {
+  const then = statuses.filter((s) => s.context === PREFIX + id && Date.parse(s.createdAt) <= Date.parse(at)).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
+  if (!then) return "missing";
+  return then.state === "success" ? "success" : then.state === "pending" ? "running" : "red";
+}
+
+export interface Lack { missing: string[]; running: string[]; red: string[] }
+export function lackOf(ids: string[], statuses: Status[], at: string): Lack | null {
+  const lack: Lack = { missing: [], running: [], red: [] };
+  for (const id of new Set(ids)) {
+    const s = stateAt(statuses, id, at);
+    if (s !== "success") lack[s].push(id);
+  }
+  return lack.missing.length + lack.running.length + lack.red.length ? lack : null;
+}
+
+export interface Found extends Lack { repo: string; pr: number; mergedAt: string; merge: string; /** the commit of the default branch whose checks answer for it */ main?: string; told?: boolean }
+export interface MainCheck { repo: string; sha: string; at: string; starts: number; pids: number[]; end?: string; told?: boolean }
+export interface State { since: string; found: Found[]; fine: string[]; checks: MainCheck[] }
+
+export function say(f: Found): string {
+  const parts = [f.missing.length ? `no result: ${f.missing.join(", ")}` : "", f.running.length ? `still running: ${f.running.join(", ")}` : "", f.red.length ? `red: ${f.red.join(", ")}` : ""].filter(Boolean);
+  return `${f.repo}#${f.pr} went in at ${f.mergedAt} without all checks (${parts.join("; ")})`;
+}
+const sayMain = (c: MainCheck): string => `${c.repo} default branch at ${c.sha.slice(0, 10)}: ${c.end}`;
+
+/** The end of the checks on a commit of the default branch, or the names that still have no result. */
+export function endOf(ids: string[], statuses: Status[]): { end: string } | { open: string[] } {
+  const now = (id: string) => statuses.filter((s) => s.context === PREFIX + id).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0]?.state;
+  const open = ids.filter((id) => !["success", "failure"].includes(now(id) ?? ""));
+  if (open.length) return { open };
+  const red = ids.filter((id) => now(id) === "failure");
+  return { end: red.length ? `red (${red.join(", ")})` : "green" };
+}
+
+/** Every status of a commit. Null when GitHub does not answer, so that nothing is concluded from half of a list. */
+function history(w: World, repo: string, sha: string): Status[] | null {
+  const r = w.gh([`repos/${repo}/commits/${sha}/statuses?per_page=100`, "--paginate", "--slurp"]);
+  const pages = r.ok ? json<Array<Array<{ context: string; state: string; created_at: string }>>>(r.text) : null;
+  return Array.isArray(pages) ? pages.flat().map((s) => ({ context: s.context, state: s.state, createdAt: s.created_at })) : null;
+}
+
+export interface Report { found: Found[]; ended: MainCheck[]; started: string[]; notes: string[] }
+
+/** One pass. `state` is changed in place; with `execute` false nothing is started. */
+export async function pass(w: World, state: State, repos: string[], execute: boolean): Promise<Report> {
+  const report: Report = { found: [], ended: [], started: [], notes: [] };
+  const wanted: Array<{ check: MainCheck; jobs: string[] | null; fresh: boolean }> = [];
+  let queue: ReturnType<World["queue"]> | undefined;
+  const machine = () => (queue === undefined ? (queue = w.queue()) : queue);
+  const waits = (repo: string, sha: string): boolean => machine()?.tickets.some((t) => t.alive && t.repo === repo && t.runId.startsWith(`rci-${sha.slice(0, 12)}-`)) ?? false;
+
+  for (const repo of repos) {
+    const [o, n] = repo.split("/");
+    const r = w.gh(["graphql", "-f", `query=${QUERY}`, "-f", `o=${o}`, "-f", `n=${n}`]);
+    const a = r.ok ? readGitHub(r.text) : null;
+    if (!a) { report.notes.push(`GitHub did not answer for ${repo}`); continue; }
+    const required = a.required.filter((c) => c.startsWith(PREFIX)).map((c) => c.slice(PREFIX.length));
+    const mainNames = namesOf(a.spec, "pr") ?? [];
+
+    // 1. merges that lacked a check
+    for (const m of a.merges) {
+      if (Date.parse(m.mergedAt) <= Date.parse(state.since) || NEVER.has(`${repo}#${m.number}`)) continue;
+      if (state.fine.includes(m.head) || state.found.some((f) => f.repo === repo && f.pr === m.number)) continue;
+      if (mainNames.length && !lackOf([...mainNames, ...required], m.statuses, m.mergedAt)) continue;
+      // the list of today does not fit: the commit's own list and the whole history decide
+      const spec = await w.spec(repo, m.head);
+      if ("refused" in spec) { report.notes.push(`GitHub did not answer for ${repo}#${m.number}`); continue; }
+      const own = "text" in spec ? namesOf(spec.text, "pr") ?? mainNames : mainNames;
+      const ids = [...own, ...required];
+      const all = ids.length ? history(w, repo, m.head) : [];
+      if (!all) { report.notes.push(`GitHub did not answer for ${repo}#${m.number}`); continue; }
+      const lack = lackOf(ids, all, m.mergedAt);
+      if (!lack) { state.fine.push(m.head); continue; }
+      const f: Found = { repo, pr: m.number, mergedAt: m.mergedAt, merge: m.merge, ...lack };
+      state.found.push(f);
+      report.found.push(f);
+    }
+
+    // 2. the check of the default branch that was started before
+    const ids = namesOf(a.spec, "default-branch");
+    let check = state.checks.find((c) => c.repo === repo && !c.end);
+    if (check) {
+      if (check.pids.some((p) => w.alive(p)) || waits(repo, check.sha)) continue;
+      const spec = await w.spec(repo, check.sha), all = history(w, repo, check.sha);
+      const names = "text" in spec ? namesOf(spec.text, "default-branch") : null;
+      if (!names || !all) { report.notes.push(`GitHub did not answer for the default branch of ${repo}`); continue; }
+      const e = endOf(names, all);
+      if ("end" in e) check.end = e.end;
+      else if (check.starts >= MAX_STARTS) check.end = `no result after ${MAX_STARTS} starts (${e.open.join(", ")})`;
+      else { wanted.push({ check, jobs: e.open.length === names.length ? null : e.open, fresh: false }); continue; }
+      report.ended.push(check);
+    }
+
+    // 3. merges no check of the default branch answers for yet
+    const open = state.found.filter((f) => f.repo === repo && !f.main);
+    if (!open.length) continue;
+    if (!ids) { report.notes.push(`the default branch of ${repo} names no checks that can be read`); continue; }
+    check = { repo, sha: a.head, at: new Date(w.now()).toISOString(), starts: 0, pids: [] };
+    const e = endOf(ids, a.headStatuses);
+    if ("end" in e || waits(repo, a.head)) {
+      // somebody has checked this commit, or does it now
+      if ("end" in e) report.ended.push(Object.assign(check, { end: e.end }));
+      state.checks.push(check);
+      for (const f of open) f.main = a.head;
+    } else wanted.push({ check, jobs: e.open.length === ids.length ? null : e.open, fresh: true });
+  }
+
+  // 4. at most one is started, and only when none of ours runs
+  if (!wanted.length) return report;
+  const names = wanted.map((x) => x.check.repo).join(", "), q = machine();
+  const why = !q ? "the check machine does not answer"
+    : q.freeGiB === null || q.freeGiB < MIN_FREE_GIB ? `the check machine has ${q.freeGiB ?? "an unknown number of"} GiB free, less than ${MIN_FREE_GIB}`
+    : q.first ? `${q.first} goes first`
+    : state.checks.some((c) => !c.end && c.pids.some((p) => w.alive(p))) ? "another check of a default branch runs" : null;
+  if (why) return report.notes.push(`not started yet for ${names}: ${why}`), report;
+  const { check, jobs, fresh } = wanted[0]!;
+  const what = `${check.repo} default branch at ${check.sha.slice(0, 10)}${jobs ? ` (${jobs.join(", ")})` : ""}`;
+  if (!execute) return report.notes.push(`would start: ${what}`), report;
+  mkdirSync(join(w.dir, "runs"), { recursive: true, mode: 0o700 });
+  check.starts += 1;
+  check.pids = (jobs ?? [null]).map((job) => w.start(
+    ["run", "--repo", check.repo, "--sha", check.sha, ...(job ? ["--job", job] : []), "--execute", "--publish", "--wait-min", String(WAIT_MIN)],
+    join(w.dir, "runs", `${check.repo.replace("/", "__")}-${check.sha.slice(0, 12)}-${job ?? "all"}-${w.now().toString(36)}.out`),
+  ));
+  if (fresh) {
+    state.checks.push(check);
+    for (const f of state.found) if (f.repo === check.repo && !f.main) f.main = check.sha;
+  }
+  report.started.push(what);
+  return report;
+}
+
+/** What has not been said yet, in one message. Marked as said only when it was sent. */
+export function tell(state: State, send: (subject: string, body: string) => boolean): boolean | null {
+  const found = state.found.filter((f) => !f.told), ended = state.checks.filter((c) => c.end && !c.told);
+  if (!found.length && !ended.length) return null;
+  const red = ended.filter((c) => c.end !== "green");
+  const lines = [...ended.map(sayMain), ...found.slice(0, 20).map(say), ...(found.length > 20 ? [`and ${found.length - 20} more; see "status"`] : [])];
+  const subject = red.length ? `Default branch not green: ${red.map((c) => c.repo).join(", ")}` : found.length ? `${found.length} merged without all official checks` : "Default branch green again after merges without checks";
+  if (!send(subject, lines.join("\n"))) return false;
+  for (const x of [...found, ...ended]) x.told = true;
+  return true;
+}
+
+export function readState(text: string | null, now: number): State {
+  if (text === null) return { since: new Date(now - FIRST_LOOK_MS).toISOString(), found: [], fine: [], checks: [] };
+  const s = json<State>(text);
+  if (!s || !Array.isArray(s.found) || !Array.isArray(s.checks) || !Array.isArray(s.fine) || Number.isNaN(Date.parse(s.since))) throw new Error("state.json cannot be read; nothing is started");
+  const old = now - KEEP_MS;
+  if (Date.parse(s.since) < old) s.since = new Date(old).toISOString();
+  s.found = s.found.filter((f) => Date.parse(f.mergedAt) > old);
+  s.checks = s.checks.filter((c) => !c.end || Date.parse(c.at) > old);
+  s.fine = s.fine.slice(-1_000);
+  return s;
+}
+
+async function main(): Promise<number> {
+  process.env.PATH = `/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:${process.env.PATH ?? ""}`;
+  const [cmd, ...args] = process.argv.slice(2);
+  const flag = (name: string): string | undefined => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+  const w = thisMac(NAME), off = join(w.dir, "off"), file = join(w.dir, "state.json");
+  const read = () => readState(existsSync(file) ? readFileSync(file, "utf8") : null, Date.now());
+  if (cmd === "off" || cmd === "on") {
+    mkdirSync(w.dir, { recursive: true, mode: 0o700 });
+    if (cmd === "off") writeFileSync(off, new Date().toISOString());
+    else rmSync(off, { force: true });
+    console.log(cmd === "off" ? "Off: nothing is looked at or started. A check that runs already ends by itself." : "On: the next pass works again.");
+    return 0;
+  }
+  if (cmd === "status") {
+    const s = read();
+    console.log([existsSync(off) ? "It is off." : "It is on.", ...s.checks.map((c) => sayMain({ ...c, end: c.end ?? "runs, or is read next" })), ...s.found.map(say)].join("\n"));
+    return 0;
+  }
+  const to = flag("--tell"), as = flag("--as");
+  if ((cmd !== "look" && cmd !== "pass") || Boolean(to) !== Boolean(as)) {
+    console.error(`usage: ${NAME}.mts look|pass [--only org/repo] [--tell <address> --as <address>] | status | off | on`);
+    return 2;
+  }
+  const list = validateWatchList(JSON.parse(readFileSync(new URL("./awai-repo-ci-watch.json", import.meta.url), "utf8")));
+  if (!list.ok) throw new Error(list.errors.join("; "));
+  const only = flag("--only"), repos = [...new Set([...ALSO, ...list.list.repos])].filter((r) => only === undefined || r === only);
+  if (!repos.length) throw new Error("--only names no repository with official checks");
+  const print = (r: Report) => console.log([...r.found.map(say), ...r.ended.map(sayMain), ...r.started.map((s) => `started: ${s}`), ...r.notes].join("\n") || "nothing new");
+  if (cmd === "look") return print(await pass(w, read(), repos, false)), 0;
+  if (existsSync(off)) return console.log("it is switched off"), 1;
+  const work = locked(w.dir, (pid) => commandOf(pid).includes(`${NAME}.mts`), async () => {
+    const state = read(), save = () => {
+      writeFileSync(`${file}.new`, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
+      renameSync(`${file}.new`, file);
+    };
+    const r = await pass(w, state, repos, true);
+    save(); // before the message: a start must never be forgotten
+    if (to && as && tell(state, (subject, body) => spawnSync("orca", ["orchestration", "send", "--from", as, "--to", to, "--type", "handoff", "--subject", subject, "--body", body], { timeout: 60_000 }).status === 0) === false) r.notes.push("the message was not sent; the next pass tries again");
+    save();
+    return r;
+  });
+  if (!work) return console.log("another pass is still at work"), 1;
+  print(await work);
+  return 1; // for Orca: no agent has to be started
+}
+
+/** Also when it is started through a link. */
+const isDirect = (): boolean => {
+  try {
+    return Boolean(process.argv[1]) && realpathSync(process.argv[1]!) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return basename(process.argv[1] ?? "") === `${NAME}.mts`;
+  }
+};
+
+if (isDirect()) {
+  main().then((code) => process.exit(code), (e: Error) => {
+    console.error(`[${NAME}] ${e.message}`);
+    process.exit(2);
+  });
+}
