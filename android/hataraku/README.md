@@ -106,6 +106,7 @@ How fast a model is on a machine is measured without the app: [`measure-model.mt
 For the person who stands beside a real machine in such a visit:
 
 - Before it, press "Stop everything" in the AI app. After it, start the app again. The program stops nothing itself, and reminds of this at the end.
-- The machine gets warm and loud, and that is normal. From 90 to 95 degrees the visit goes on, and the result says how many seconds that was.
-- It ends by itself at 95 degrees in three looks in a row (one in five seconds), which is the highest temperature AMD names for the Ryzen 7 7735HS, or earlier when Android says that the machine is too hot.
+- A loud fan and a hot case are normal. Keep the openings free. If it smells of burning or switches itself off, pull the plug and write that down. The machine cannot clean itself then, and the folder with the model stays on it. Say so, because somebody has to take it away later.
+- From 90 degrees on the result says how long it was that warm. At 95 degrees the processor slows itself down (AMD's limit for the Ryzen 7 7735HS), the visit goes on, and the number gets the note "slowed down by heat". The note comes from the temperature; the clock of the processor is not measured.
+- It ends by itself at 98 degrees in three looks in a row (one in five seconds), or earlier when Android says that the machine is too hot. The phases that were finished keep their numbers, and the one that was cut keeps its temperature.
 - Leave it switched on until the program says that everything is taken away. If the connection is lost, that takes up to 32 minutes.
