@@ -1982,7 +1982,7 @@ test("AWAI-4581: enroll-controller, forget-enrolled-controller, enrolled-control
   assert.equal(fv.decision, "allow-validate-only");
   assert.equal(fv.requiresOwner, false);
   const fex = await execute(ctx, "forget-ok", fv.receipt, "agent:awai-4581");
-  assert.equal(fex.state, "done");
+  assert.deepEqual([fex.state, /record only: keys are removed on the device/.test(fex.summary)], ["done", true]);
   assert.equal((enrolledControllers(w, DEVICE).controllers[0] as { state: string }).state, "revoked");
 });
 
