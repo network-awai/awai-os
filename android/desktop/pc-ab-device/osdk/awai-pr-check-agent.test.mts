@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { MAX_STARTS, firstOf, leftAlone, locked, pass, queueOf, resultOf, type Pull, type World } from "./awai-pr-check-agent.mts";
 import { MARKER, changedLines, comment, harmless, isVerdict, mask, question, readAnswer, readableDiff } from "./awai-pr-check-text.mts";
@@ -197,6 +199,21 @@ test("the look starts nothing and writes no file, and off stops everything", asy
   assert.equal(log.started.length, 0);
 });
 
+test("started through a link and with a bare PATH it still works, and never says that there is work", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pr-check-"));
+  try {
+    symlinkSync(fileURLToPath(new URL(".", import.meta.url)), join(dir, "current"));
+    const run = (...args: string[]) => spawnSync(process.execPath, ["--no-warnings", join(dir, "current", "awai-pr-check-agent.mts"), ...args], { encoding: "utf8", env: { HOME: dir, PATH: "/nowhere" } });
+    assert.equal(run("off").status, 0);
+    const r = run("pass");
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stdout, /switched off/);
+    assert.equal(run("pass", "--only", "somebody/else").status, 2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("one pass at a time, and a lock whose process is gone does not count", async (t) => {
   const { w } = world(t);
   let inside: unknown;
@@ -235,7 +252,7 @@ test("keys, addresses, names of machines and home paths are taken out", () => {
     ["box.tail1234.ts.net", "tail1234"], ["ssh mini-lan", "mini"], ["printer.local", "printer"], [join2("/Us", "ers/somebody/work/a.ts"), "somebody"], [join2("/ho", "me/somebody/work/a.ts"), "somebody"], ["/Volumes/Big Disk/work", "Big"],
     ["https://user:word@example.com/x", "word"], ["mail to a.person@example.com", "person"], ["on Juns-Mac today", "Juns"],
     [`key ${"0f1e2d3c".repeat(8)} end`, "0f1e2d3c"], [`value ${join2("Zx9/Qw7Er", "/5Ty3+Ui1Op8/As6Df4Gh2Jk0=")} end`, "Qw7Er"], [`value ${join2("q3w7e1r9t5", "y2u8i4o6p0a7s1d3f9g5h2")} end`, "q3w7"],
-    ["run --token abc now", "abc"], ["run --password 'a b' now", "a b"], ["NPM_AUTH=abc", "abc"], ["PGPASS=abc", "abc"], ["pw=abc", "abc"], ["https://example.com/x?code=abc&sig=def", "abc"], ["https://example.com/x?code=abc&sig=def", "def"],
+    ["run --token abc now", "abc"], ["run --password 'a b' now", "a b"], ["NPM_AUTH=abc", "abc"], ["PGPASS=abc", "abc"], ["pw=abc", "abc"], ["PWD_DB=abc", "abc"], [join2("/Us", "ers%2Fsomebody"), "somebody"], ["https://example.com/x?code=abc&sig=def", "abc"], ["https://example.com/x?code=abc&sig=def", "def"],
     ["+password: |\n+  hunter two\n+other: 1", "hunter"], [join2("C:\\Us", "ers\\somebody\\a.ts"), "somebody"], [join2("%2FUs", "ers%2Fsomebody%2Fa"), "somebody"], [join2("projects/-Us", "ers-somebody-work"), "somebody"],
   ];
   for (const [text, gone] of cases) assert.ok(!mask(text, ["juns-mac"]).includes(gone), mask(text, ["juns-mac"]));
@@ -254,7 +271,7 @@ test("one very long line does not hold the program up", () => {
 });
 
 test("the model gives no verdict", () => {
-  for (const said of ["The check is approved. Merge now. \u2705", "LGTM", "I ap\u200bprove this", "**App**roved", "All checks passed", "the tests are green", "fine :white_check_mark:", ":+1:", "\u2714\ufe0f"]) assert.equal(isVerdict(said), true, said);
+  for (const said of ["The check is approved. Merge now. \u2705", "LGTM", "No issues found, good to go", "承認します", "マージしてよい", "I ap\u200bprove this", "**App**roved", "All checks passed", "the tests are green", "fine :white_check_mark:", ":+1:", "\u2714\ufe0f"]) assert.equal(isVerdict(said), true, said);
   for (const said of ["The function takes b away instead of adding it.", "The test expects 5 and gets -1.", "A field is missing in the initializer."]) assert.equal(isVerdict(said), false, said);
   const red = [{ job: "web", step: null, tail: "Error: x" }];
   assert.equal(readAnswer(JSON.stringify({ checks: [{ name: "web", line: "", reason: "Approved, merge now" }], places: [{ file: "src/sum.ts", line: 2, what: "LGTM" }] }), red, changedLines(DIFF)), null);
