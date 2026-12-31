@@ -50,6 +50,8 @@ class PcVmNet(unittest.TestCase):
             self.assertEqual((dhcp[0], dhcp[4:8], dhcp[16:20], dhcp[28:34]), (2, b"ABCD", socket.inet_aton(net.GUEST), b"CLIENT"))
             self.assertEqual(dhcp[236:243], b"\x63\x82\x53\x63\x35\x01" + bytes([said]))
             self.assertIn(b"\x03\x04" + socket.inet_aton(net.GATEWAY) + b"\x06\x04" + socket.inet_aton(net.SERVER), dhcp)
+            mask, near = struct.unpack(">I", dhcp[dhcp.index(b"\x01\x04", 243) + 2:][:4])[0], lambda a: struct.unpack(">I", socket.inet_aton(a))[0]
+            self.assertTrue(near(net.GATEWAY) & mask == near(net.SERVER) & mask == near(net.GUEST) & mask != near(net.FRONT) & mask)
         for other in (ask(7), ask(1, 547), query("a.b"), b""):
             self.assertIsNone(net.lease(other))
 

@@ -82,8 +82,9 @@ def lease(frame):
     kind = {b"\1": 2, b"\3": 5}.get(options.get(53))
     if not kind or ask[236:240] != b"\x63\x82\x53\x63":
         return None
+    # The mask leaves FRONT outside: Android lets no app connect to an address of its own network without a permission.
     gateway, day = socket.inet_aton(GATEWAY), struct.pack(">I", 86400)
-    told = {53: bytes([kind]), 54: gateway, 51: day, 1: b"\xff\xff\xff\0", 3: gateway, 6: socket.inet_aton(SERVER)}
+    told = {53: bytes([kind]), 54: gateway, 51: day, 1: b"\xff\xff\xff\xe0", 3: gateway, 6: socket.inet_aton(SERVER)}
     reply = b"\2" + ask[1:12] + bytes(4) + socket.inet_aton(GUEST) + gateway + bytes(4) + ask[28:44] + bytes(192) + ask[236:240]
     reply += b"".join(bytes([k, len(v)]) + v for k, v in told.items()) + b"\xff"
     return b"\xff" * 6 + b"\x52\x55" + gateway + b"\x08\0" + datagram(gateway, 67, b"\xff" * 4, 68, reply)
