@@ -31,6 +31,13 @@ The keys of the app publishers (scope `apps`) do not answer gad: an APK is signe
 The APK is unsigned, or has the public AOSP test key as its only signer; no other signature is replaced.
 The Secure Boot key does not answer gad either: a loader is signed on the Mac, with its SHA-256 stated, and only when it contains
 the AVB key of the same target.
+The key of the F-Droid repository (scope `index`) is alone in its session and does not answer gad: the session makes `entry.jar` itself, for one `index-v2.json` with a stated SHA-256.
+
+**Two products.** A session has the OTA, AVB and Secure Boot keys of one target. The table is refused when two targets name the same key, an archive
+when the session belongs to another target, a loader when it holds the AVB key of another target, and an image that holds such a key fails the check after signing.
+To sign both products in one sitting, start one session for each; [the runbook](RUNBOOK.md#one-session-for-each-product-never-two-products-in-one) has the order.
+
+**The placeholder.** An archive with [the placeholder for Itonami](../../desktop/mainline-standard-apps/README.md#placeholder) is signed in a rehearsal only.
 
 **Two products.** A session has the OTA, AVB and Secure Boot keys of one target. The table is refused when two targets name the same key, an archive
 when the session belongs to another target, a loader when it holds the AVB key of another target, and an image that holds such a key fails the check after signing.
@@ -55,6 +62,7 @@ Each is an Action; validate, then execute.
 | Make the OTA | gad | `build-ops generate-signed-ota` |
 | Sign an app with its publisher's key, before the build | Mac | `sign-publish script --spec product-signing.apk` |
 | Sign the loader | Mac | `sign-publish script --spec product-signing.efi` |
+| Sign the entry of the F-Droid repository | Mac | `sign-publish script --spec product-signing.index` |
 | Close the session | Mac | `sign-publish script --spec product-signing.stop` |
 | Read the signers of an image | gad | `build-ops read-image-signers` |
 | Compare two images | Mac | `sign-publish function script --spec product-signing.compare` |

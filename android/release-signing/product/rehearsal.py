@@ -73,11 +73,14 @@ else:
 
 def throwaway(name, role):
     """(private key, certificate PEM or None, public DER) in the size of the real key."""
-    bits = modulus(base64.b64decode(role["public"]) if role["kind"] == "public-key" else certificate_key(role)).bit_length()
+    if role["kind"] == "keystore":
+        bits, common = 4096, "Repository"
+    else:
+        bits, common = modulus(base64.b64decode(role["public"]) if role["kind"] == "public-key" else certificate_key(role)).bit_length(), None
     key = openssl("genpkey", "-algorithm", "RSA", "-pkeyopt", f"rsa_keygen_bits:{bits}")
     if role["kind"] == "public-key":
         return key, None, public_of(key, name)
-    certificate = openssl("req", "-new", "-x509", "-sha256", "-key", "KEY", "-days", "30", "-utf8", "-subj", f"/CN={common_name(role)}/O=Awai OS {MARK}", key=key)
+    certificate = openssl("req", "-new", "-x509", "-sha256", "-key", "KEY", "-days", "30", "-utf8", "-subj", f"/CN={common or common_name(role)}/O=Awai OS {MARK}", key=key)
     return key, certificate, openssl("x509", "-outform", "DER", data=certificate)
 
 
@@ -134,19 +137,23 @@ def main(argv):
             (vault / f"{item['id']}.{signing_agent.PUBLISHER_FILE}").write_bytes(attachment)
         items.append(item)
 
-    made = {**table["os"], **table.get("publishers", {}), **{f"{t}-{n}": r for t, e in table["targets"].items() if t != args.create for n, r in e["roles"].items() if r["public"]}}
+    made = {**table["os"], **table.get("publishers", {}), **table.get("index", {}), **{f"{t}-{n}": r for t, e in table["targets"].items() if t != args.create for n, r in e["roles"].items() if r["public"]}}
     places = {}
     if args.names:
         real = json.loads(args.names.read_text())
         known = {title: (title, "Private") for title in [*real["matched"].values(), *real["otherSigningTitles"]] if title.startswith("Awai")}
         known.update({r[k]: (r[k], "Private") for r in made.values() for k in ("title", "passwordTitle") if r.get(k)})
-        decoded = {n: {**r, "public": base64.b64decode(r["public"])} for n, r in made.items()}
+        decoded = {n: {**r, "public": r["public"] and base64.b64decode(r["public"])} for n, r in made.items()}
         places, missing, _ = signing_agent.match_titles(decoded, type("Names", (), {"titles": lambda self, where: known})())
         if missing:
             raise Refused(f"These roles have no item among the real names: {', '.join(missing)}.")
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         for (name, role), (key, certificate, public) in zip(made.items(), pool.map(lambda r: throwaway(*r), made.items())):
             role.update(sha256=sha(public), public=base64.b64encode(public).decode())
+            if role["kind"] == "keystore":
+                role.update(public=None, **({} if args.names else {"title": f"Awai OS {name} {MARK}"}))
+                add(role["title"], password := secrets.token_urlsafe(24).encode(), "note", keystore(key, certificate, password))
+                continue
             if args.names:
                 title, password_item, attachment = places[name]
                 password = secrets.token_urlsafe(24).encode()
