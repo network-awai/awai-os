@@ -453,7 +453,7 @@ export function targetFilesActions(prelude: string, host: (doc: string, required
         jobs: { re: /^([1-9]|1[0-6])$/, default: "6" },
       },
       impl: {
-        kind: "hosted", step: prelude + COMPARE_TARGET_FILES_BODY, user: "root", timeoutMs: 1800_000,
+        kind: "hosted", step: prelude + COMPARE_TARGET_FILES_BODY, user: "gad", timeoutMs: 1800_000,
         input: (p) => ({ reference: p.reference, referenceSha256: p.referenceSha256, candidate: p.candidate, candidateSha256: p.candidateSha256, third: p.third,
           fsckErofs: p.fsckErofs, scratch: p.scratch, out: p.out, jobs: Number(p.jobs) }),
       },

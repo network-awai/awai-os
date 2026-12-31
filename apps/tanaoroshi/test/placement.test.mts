@@ -105,8 +105,9 @@ test("createWorktree runs git only in VALIDATE_AND_EXECUTE, validates again firs
   assert.deepEqual(calls.map((c) => c.slice(0, 5)), [["git", "-C", `${H}/github/network-awai/awai-os`, "fetch", "-q"], ["git", "-C", `${H}/github/network-awai/awai-os`, "worktree", "add"]]);
   assert.deepEqual(audit.slice(-2).map((a) => a.outcome), ["executing", "created"]);
   const remote: string[][] = [];
-  await executeCreateWorktree(planCreateWorktree({ ...input, host: "gad" }, facts(), "VALIDATE_AND_EXECUTE"), { ...input, host: "gad" }, facts(), async (c, a) => { remote.push([c, ...a]); return { ok: true, out: "" }; }, () => {}, "gad");
-  assert.ok(remote.every((c) => c[0] === "ssh" && c.includes("gad")) && remote[1].at(-1)!.includes("'/home/gad/github/workspaces/codex/folder-zones'"));
+  await executeCreateWorktree(planCreateWorktree({ ...input, host: "gad" }, facts(), "VALIDATE_AND_EXECUTE"), { ...input, host: "gad" }, facts(), async (c, a) => { remote.push([c, ...a]); return { ok: true, out: "" }; }, () => {}, "gad@gad");
+  assert.ok(remote.every((c) => c[0] === "ssh" && c.includes("gad@gad")) && remote[1].at(-1)!.includes("'/home/gad/github/workspaces/codex/folder-zones'"));
+  await assert.rejects(() => executeCreateWorktree(planCreateWorktree({ ...input, host: "gad" }, facts(), "VALIDATE_AND_EXECUTE"), { ...input, host: "gad" }, facts(), async () => ({ ok: true, out: "" }), () => {}, "root@gad"), /ROOT_SSH_FORBIDDEN/);
 });
 
 // holdReason reads the organisation from the real ~/github

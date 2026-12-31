@@ -37,7 +37,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from vault import MARK, Refused, Vault, check_mark, openssl, public_of, public_of_certificate, quiet_errors, run, sha, with_key  # noqa: E402
 
-HOST = "gad"
+HOST = "gad@gad"
 SESSION = re.compile(r"[a-z0-9-]{4,40}")
 SCOPES = ("os", "ota", "avb", "db", "apps")
 LOCAL = ("db", "apps")  # used on this Mac only; the build host gets no signature of these
@@ -156,7 +156,7 @@ class Agent:
             return [sys.executable, "-I", "-c", program, "relay", str(self.args.local_relay)]
         quoted = "'" + program.replace("'", "'\\''") + "'"
         return ["ssh", "-o", "BatchMode=yes", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3", HOST,
-                f"runuser -u gad -- python3 -I -c {quoted} relay ~gad/.awai-signing/{self.args.session}.sock"]
+                f"python3 -I -c {quoted} relay ~/.awai-signing/{self.args.session}.sock"]
 
     def open_host(self):
         if not self.opened.is_set():

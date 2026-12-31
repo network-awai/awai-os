@@ -75,7 +75,7 @@ twice, for one prompt each time, and the keys are in memory for less than an hou
 - On gad: the signing disk is mounted with 100 GB free, no other image build is planned (above), and the clock is right.
 - On the Mac: one terminal tab is open for the sitting, and a harmless command has shown that its commands stay in one session (`tty`, `ps -o sess`).
 - On the Mac: power adapter connected, sleep off for the session (`caffeinate -s`), 1Password unlocked and its lock time longer than the
-  first part, `osslsigncode` installed, `ssh gad` works without a prompt.
+  first part, `osslsigncode` installed, `ssh gad@gad` works without a prompt.
 - The firmware variables tool (`pip install --target` of `virt-firmware`) and an empty `AAVMF_VARS.fd` for step 12.
 - `android/release-signing/product/public/` exists and is empty, and `product-signing.tests` passes on the commit that is used.
 
