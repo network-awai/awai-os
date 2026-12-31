@@ -1,0 +1,506 @@
+{
+ "schema": "awai.target-files-comparison.v1",
+ "reference": {
+  "file": "lineage_Generic_arm64_awai_ab-target_files.zip",
+  "sha256": "44d9e2b5e59945791845ab71625eed916b5423e5bd31dbb67d9bff6129569e6e"
+ },
+ "candidate": {
+  "file": "lineage_Generic_arm64_awai_ab-target_files.zip",
+  "sha256": "ec7383e4fa6a744fcabd8618119081e9d8ed95f50fadc146953e787556c54d89"
+ },
+ "third": null,
+ "equal": 13517,
+ "onlyInReference": [],
+ "onlyInCandidate": [],
+ "different": [
+  {
+   "path": "META/care_map.pb",
+   "kind": "content",
+   "detail": [
+    "binary, 613 and 613 bytes"
+   ],
+   "sha256": [
+    "359e26d8f4b1372a68768e66d1d231b50dae169245130bdb43b84d8a24a0b9a3",
+    "13b6f70e16cf9b4bf0f6263fe29a25face5ac8a7aaf974b2306647977d2f477f"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "block ranges of the partition images, fingerprints"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "META/vbmeta_digest.txt",
+   "kind": "content",
+   "detail": [
+    "- e54b07b48a497ded8a0da868c7687c3cd489adc7a836ede9672fbcbb68650806",
+    "+ 379f825bfcef274be5bfc216dafcb074adb0d8aec0e4c8cdb42fcc16e842739e"
+   ],
+   "sha256": [
+    "9a9b50a2d81452baea27f9c0bffe1cd6c15ee4231872b19c2100a97fe7851938",
+    "396780747dc75053389dac91637197ffbb35a0220928191a6e42f9c6c4ffb947"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "a digest"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/build.prop",
+   "kind": "content",
+   "detail": [
+    "- ro.build.uuid=MAZ38z05DwFL_SMtm0HH4fcZVbKE4OIWvXu7mCTxvXg",
+    "- ro.system.build.uuid=MAZ38z05DwFL_SMtm0HH4fcZVbKE4OIWvXu7mCTxvXg",
+    "+ ro.build.uuid=YveD24yo80n5Nznh9lsWIK49cfSu1HM8QvsIjWX9PrE",
+    "+ ro.system.build.uuid=YveD24yo80n5Nznh9lsWIK49cfSu1HM8QvsIjWX9PrE"
+   ],
+   "sha256": [
+    "690f8b82230c7d1f53f39dc869f0595ed76d3a70efa03716ca50cedb066abbc0",
+    "e4ab2422366a1b379760942c1f18f039707a0daa4b0847b84230ccae3896ec17"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.build.date",
+      "ro.build.date.utc",
+      "ro.build.description",
+      "ro.build.fingerprint",
+      "ro.build.uuid",
+      "ro.build.version.incremental",
+      "ro.system.build.date",
+      "ro.system.build.date.utc",
+      "ro.system.build.fingerprint",
+      "ro.system.build.uuid",
+      "ro.system.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardItonami/AwaiStandardItonami.apk",
+   "kind": "content",
+   "detail": [
+    "AndroidManifest.xml: content binary, 1892 and 7076 bytes",
+    "DebugProbesKt.bin: content binary, 0 and 1728 bytes",
+    "META-INF/FastDoubleParser-LICENSE: content +                                  Apache License,+                            V",
+    "META-INF/FastDoubleParser-NOTICE: content + # FastDoubleParser,+ ## Copyright,+ ## Licensing,+ (The file 'LICENSE' is incl",
+    "META-INF/androidx.activity_activity-ktx.version: content + 1.10.1",
+    "META-INF/androidx.activity_activity.version: content + 1.10.1",
+    "META-INF/androidx.annotation_annotation-experimental.version: content + 1.4.1",
+    "META-INF/androidx.appcompat_appcompat-resources.version: content + 1.7.1",
+    "META-INF/androidx.appcompat_appcompat.version: content + 1.7.1",
+    "META-INF/androidx.arch.core_core-runtime.version: content + task ':arch:core:core-runtime:writeVersionFile' property 'version'",
+    "META-INF/androidx.cardview_cardview.version: content + 1.0.0",
+    "META-INF/androidx.coordinatorlayout_coordinatorlayout.version: content + 1.1.0",
+    "687 entries differ"
+   ],
+   "sha256": [
+    "2b9edcd96745e1f1779ae7b5f883a10fc0f53d2f62176dcac22e0d2ba27dfa41",
+    "4b2e506d5ab1af37c8f311d4119de229f3a5187e7d7aa5f231844f1ee530094b"
+   ],
+   "cause": "source difference",
+   "causes": [
+    {
+     "cause": "source difference",
+     "shown": [
+      "AndroidManifest.xml: binary, 1892 and 7076 bytes",
+      "DebugProbesKt.bin: only in one",
+      "META-INF/FastDoubleParser-LICENSE: only in one",
+      "META-INF/FastDoubleParser-NOTICE: only in one",
+      "META-INF/androidx.activity_activity-ktx.version: only in one",
+      "META-INF/androidx.activity_activity.version: only in one",
+      "META-INF/androidx.annotation_annotation-experimental.version: only in one",
+      "META-INF/androidx.appcompat_appcompat-resources.version: only in one",
+      "META-INF/androidx.appcompat_appcompat.version: only in one",
+      "META-INF/androidx.arch.core_core-runtime.version: only in one",
+      "META-INF/androidx.cardview_cardview.version: only in one",
+      "META-INF/androidx.coordinatorlayout_coordinatorlayout.version: only in one",
+      "META-INF/androidx.core_core-ktx.version: only in one",
+      "META-INF/androidx.core_core-viewtree.version: only in one",
+      "META-INF/androidx.core_core.version: only in one",
+      "META-INF/androidx.cursoradapter_cursoradapter.version: only in one",
+      "META-INF/androidx.customview_customview.version: only in one",
+      "META-INF/androidx.documentfile_documentfile.version: only in one",
+      "META-INF/androidx.drawerlayout_drawerlayout.version: only in one",
+      "META-INF/androidx.dynamicanimation_dynamicanimation.version: only in one",
+      "META-INF/androidx.emoji2_emoji2-views-helper.version: only in one",
+      "META-INF/androidx.emoji2_emoji2.version: only in one",
+      "META-INF/androidx.fragment_fragment.version: only in one",
+      "META-INF/androidx.interpolator_interpolator.version: only in one",
+      "META-INF/androidx.legacy_legacy-support-core-utils.version: only in one",
+      "META-INF/androidx.lifecycle_lifecycle-livedata-core-ktx.version: only in one",
+      "META-INF/androidx.lifecycle_lifecycle-livedata-core.version: only in one",
+      "META-INF/androidx.lifecycle_lifecycle-livedata.version: only in one",
+      "META-INF/androidx.lifecycle_lifecycle-process.version: only in one",
+      "META-INF/androidx.lifecycle_lifecycle-runtime-ktx.version: only in one",
+      "META-INF/androidx.lifecycle_lifecycle-runtime.version: only in one",
+      "META-INF/androidx.lifecycle_lifecycle-viewmodel-ktx.version: only in one",
+      "META-INF/androidx.lifecycle_lifecycle-viewmodel-savedstate.version: only in one",
+      "META-INF/androidx.lifecycle_lifecycle-viewmodel.version: only in one",
+      "META-INF/androidx.loader_loader.version: only in one",
+      "META-INF/androidx.localbroadcastmanager_localbroadcastmanager.version: only in one",
+      "META-INF/androidx.print_print.version: only in one",
+      "META-INF/androidx.profileinstaller_profileinstaller.version: only in one",
+      "META-INF/androidx.recyclerview_recyclerview.version: only in one",
+      "META-INF/androidx.savedstate_savedstate-ktx.version: only in one",
+      "META-INF/androidx.savedstate_savedstate.version: only in one",
+      "META-INF/androidx.startup_startup-runtime.version: only in one",
+      "META-INF/androidx.tracing_tracing.version: only in one",
+      "META-INF/androidx.transition_transition.version: only in one",
+      "META-INF/androidx.vectordrawable_vectordrawable-animated.version: only in one",
+      "META-INF/androidx.vectordrawable_vectordrawable.version: only in one",
+      "META-INF/androidx.versionedparcelable_versionedparcelable.version: only in one",
+      "META-INF/androidx.viewpager2_viewpager2.version: only in one",
+      "META-INF/androidx.viewpager_viewpager.version: only in one",
+      "META-INF/androidx.webkit_webkit.version: only in one",
+      "META-INF/androidx/annotation/annotation/LICENSE.txt: only in one",
+      "META-INF/androidx/lifecycle/lifecycle-common/LICENSE.txt: only in one",
+      "META-INF/bigint-LICENSE: only in one",
+      "META-INF/com.google.android.material_material.version: only in one",
+      "META-INF/com/android/build/gradle/app-metadata.properties: only in one",
+      "META-INF/kotlinx_coroutines_android.version: only in one",
+      "META-INF/kotlinx_coroutines_core.version: only in one",
+      "META-INF/services/cm: only in one",
+      "META-INF/services/pt: only in one",
+      "META-INF/services/vu: only in one",
+      "META-INF/version-control-info.textproto: only in one",
+      "assets/LICENSE: only in one",
+      "assets/THIRD-PARTY-NOTICES.txt: only in one",
+      "assets/awai-placeholder: only in one",
+      "assets/dexopt/baseline.prof: only in one",
+      "assets/dexopt/baseline.profm: only in one",
+      "assets/itonami-build.json: only in one",
+      "assets/kotoba/NOTICE: only in one",
+      "assets/tauri.conf.json: only in one",
+      "classes.dex: only in one",
+      "kotlin-tooling-metadata.json: only in one",
+      "kotlin/annotation/annotation.kotlin_builtins: only in one",
+      "kotlin/collections/collections.kotlin_builtins: only in one",
+      "kotlin/concurrent/atomics/atomics.kotlin_builtins: only in one",
+      "kotlin/coroutines/coroutines.kotlin_builtins: only in one",
+      "kotlin/internal/internal.kotlin_builtins: only in one",
+      "kotlin/kotlin.kotlin_builtins: only in one",
+      "kotlin/ranges/ranges.kotlin_builtins: only in one",
+      "kotlin/reflect/reflect.kotlin_builtins: only in one",
+      "lib/arm64-v8a/libitonami_lib.so: only in one",
+      "lib/x86_64/libitonami_lib.so: only in one",
+      "res/-1.xml: only in one",
+      "res/-B.png: only in one",
+      "res/-N.png: only in one",
+      "res/0K.xml: only in one",
+      "res/0M.xml: only in one",
+      "res/0c.9.png: only in one",
+      "res/0w.xml: only in one",
+      "res/0x.9.png: only in one",
+      "res/1I.9.png: only in one",
+      "res/1J.9.png: only in one",
+      "res/1e.9.png: only in one",
+      "res/21.xml: only in one",
+      "res/27.xml: only in one",
+      "res/2F.xml: only in one",
+      "res/2P.png: only in one",
+      "res/2d.png: only in one",
+      "res/2f.xml: only in one",
+      "res/2i.xml: only in one",
+      "res/2j.xml: only in one",
+      "res/2w.xml: only in one",
+      "res/2x.xml: only in one",
+      "res/33.9.png: only in one",
+      "res/3h.xml: only in one",
+      "res/3u.9.png: only in one",
+      "res/42.9.png: only in one",
+      "res/46.xml: only in one",
+      "res/49.png: only in one",
+      "res/4H.xml: only in one",
+      "res/4S.xml: only in one",
+      "res/4_.xml: only in one",
+      "res/4j.xml: only in one",
+      "res/4k.png: only in one",
+      "res/4o.xml: only in one",
+      "res/4u.xml: only in one",
+      "res/4x.xml: only in one",
+      "res/51.xml: only in one",
+      "res/59.xml: only in one",
+      "res/5D.9.png: only in one",
+      "res/5T.xml: only in one",
+      "res/5U.png: only in one",
+      "res/62.9.png: only in one",
+      "res/65.9.png: only in one",
+      "res/68.xml: only in one",
+      "res/6Q.xml: only in one",
+      "res/6t.png: only in one",
+      "res/7C.9.png: only in one",
+      "res/7G.xml: only in one",
+      "res/7H.xml: only in one",
+      "res/7I.9.png: only in one"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/etc/build.prop",
+   "kind": "content",
+   "detail": [
+    "- ro.build.uuid=MAZ38z05DwFL_SMtm0HH4fcZVbKE4OIWvXu7mCTxvXg",
+    "- ro.product.build.uuid=MAZ38z05DwFL_SMtm0HH4fcZVbKE4OIWvXu7mCTxvXg",
+    "+ ro.build.uuid=YveD24yo80n5Nznh9lsWIK49cfSu1HM8QvsIjWX9PrE",
+    "+ ro.product.build.uuid=YveD24yo80n5Nznh9lsWIK49cfSu1HM8QvsIjWX9PrE"
+   ],
+   "sha256": [
+    "de9d60b1aba68cf8fa572a6acdf07fdcc54cbf67fbec838a0a2bbfa1193bc91b",
+    "549c6fad7e104ed79be78ac363c8bca396d1ec88c4fc25bbece9f80fbfb15ee4"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.build.date",
+      "ro.build.date.utc",
+      "ro.build.description",
+      "ro.build.fingerprint",
+      "ro.build.uuid",
+      "ro.build.version.incremental",
+      "ro.product.build.date",
+      "ro.product.build.date.utc",
+      "ro.product.build.fingerprint",
+      "ro.product.build.uuid",
+      "ro.product.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/system_ext/etc/build.prop",
+   "kind": "content",
+   "detail": [
+    "- ro.system_ext.build.uuid=MAZ38z05DwFL_SMtm0HH4fcZVbKE4OIWvXu7mCTxvXg",
+    "+ ro.system_ext.build.uuid=YveD24yo80n5Nznh9lsWIK49cfSu1HM8QvsIjWX9PrE"
+   ],
+   "sha256": [
+    "ac399cbd6c36cf03eb5a14f46568c2e36a1b27bd39ca2cb0641d6c3e854ce3e8",
+    "adae65c53f7d08250ea23c9f248125e88be92eb0a8d431079fcc6e2feb593bff"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.system_ext.build.date",
+      "ro.system_ext.build.date.utc",
+      "ro.system_ext.build.fingerprint",
+      "ro.system_ext.build.uuid",
+      "ro.system_ext.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM_DLKM/etc/build.prop",
+   "kind": "content",
+   "detail": [
+    "- ro.system_dlkm.build.uuid=MAZ38z05DwFL_SMtm0HH4fcZVbKE4OIWvXu7mCTxvXg",
+    "+ ro.system_dlkm.build.uuid=YveD24yo80n5Nznh9lsWIK49cfSu1HM8QvsIjWX9PrE"
+   ],
+   "sha256": [
+    "7dc8285636bd4234df955bac00bf7e9054cfd81b8003fcb9840a441a28ecda42",
+    "8c63328cd887bb98c4a24c95270027eda633c0e8cad25f27f14507d8d793e21e"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.system_dlkm.build.date",
+      "ro.system_dlkm.build.date.utc",
+      "ro.system_dlkm.build.fingerprint",
+      "ro.system_dlkm.build.uuid",
+      "ro.system_dlkm.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "VENDOR/odm/etc/build.prop",
+   "kind": "content",
+   "detail": [
+    "- ro.odm.build.uuid=MAZ38z05DwFL_SMtm0HH4fcZVbKE4OIWvXu7mCTxvXg",
+    "+ ro.odm.build.uuid=YveD24yo80n5Nznh9lsWIK49cfSu1HM8QvsIjWX9PrE"
+   ],
+   "sha256": [
+    "dc5101ea69adac635fa28c4fce77244bd8d7b6cfa12c182f77227d2d10f508f7",
+    "7c925098fc0e1dca8d347c411c952ef69e38c87f45f7856d7700ab672f9829c8"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.odm.build.date",
+      "ro.odm.build.date.utc",
+      "ro.odm.build.fingerprint",
+      "ro.odm.build.uuid",
+      "ro.odm.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "VENDOR/odm_dlkm/etc/build.prop",
+   "kind": "content",
+   "detail": [
+    "- ro.odm_dlkm.build.uuid=MAZ38z05DwFL_SMtm0HH4fcZVbKE4OIWvXu7mCTxvXg",
+    "+ ro.odm_dlkm.build.uuid=YveD24yo80n5Nznh9lsWIK49cfSu1HM8QvsIjWX9PrE"
+   ],
+   "sha256": [
+    "8485f3fbe443d21d7d76d1cec2cd60a125db5342aa5be974a5b9eed1559cb10a",
+    "1c49c6c2e1e55b2797915beebc7188d40f794e9263d5ea2a7513ff8dfaba19da"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.odm_dlkm.build.date",
+      "ro.odm_dlkm.build.date.utc",
+      "ro.odm_dlkm.build.fingerprint",
+      "ro.odm_dlkm.build.uuid",
+      "ro.odm_dlkm.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "VENDOR_DLKM/etc/build.prop",
+   "kind": "content",
+   "detail": [
+    "- ro.vendor_dlkm.build.uuid=MAZ38z05DwFL_SMtm0HH4fcZVbKE4OIWvXu7mCTxvXg",
+    "+ ro.vendor_dlkm.build.uuid=YveD24yo80n5Nznh9lsWIK49cfSu1HM8QvsIjWX9PrE"
+   ],
+   "sha256": [
+    "d0baafbc819d9c8c7bb0cbab0b322312acf4abf69e70fdbf43146df80badbcde",
+    "fdfc67649173df5a958289afa69243aa4c74661bf8a640e4be192170b723bc9e"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.vendor_dlkm.build.date",
+      "ro.vendor_dlkm.build.date.utc",
+      "ro.vendor_dlkm.build.fingerprint",
+      "ro.vendor_dlkm.build.uuid",
+      "ro.vendor_dlkm.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/system.img",
+   "kind": "image",
+   "detail": [
+    "built from the files compared here"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/system_dlkm.img",
+   "kind": "image",
+   "detail": [
+    "built from the files compared here"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/vbmeta.img",
+   "kind": "image",
+   "detail": [
+    "built from the files compared here"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/vendor.img",
+   "kind": "image",
+   "detail": [
+    "built from the files compared here"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/vendor_boot.img",
+   "kind": "image",
+   "detail": [
+    "built from the files compared here"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/vendor_dlkm.img",
+   "kind": "image",
+   "detail": [
+    "built from the files compared here"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  }
+ ]
+}

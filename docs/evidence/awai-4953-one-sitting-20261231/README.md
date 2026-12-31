@@ -19,7 +19,7 @@ Each is made in a new layer. The output of the full builds was only read.
 | 1796452017 | PC | 1796452002 | Nyuryoku, Yomiage and TalkBack; a placeholder for Itonami | 183 s, and 216 s of waiting for memory; with the analysis |
 | 1796452018 | arm64 | 1796452016 | a placeholder for Itonami | 507 s |
 | 1796452020 | PC | 1796452017 | Itonami 1006 | 671 s on a busy host |
-@@B22@@
+| 1796452022 | arm64 | 1796452018 | Itonami 1006 | 1,181 s on a busy host, and 121 s of waiting |
 
 The source of 1796452017 is that of 1796452002: 1,259 projects, none differs from its pin, the same kernel and patches.
 
@@ -29,7 +29,7 @@ The source of 1796452017 is that of 1796452002: 1,259 projects, none differs fro
 | 1796452017 with 1796450149 | 8,098 | 4,650, and 22 new | next table |
 | [1796452020 with 1796452017](comparison-1796452020-with-1796452017.json) | 12,754 | 16 | Itonami, 7 with the number and date, 8 made from these |
 | [1796452018 with 1796452016](comparison-1796452018-with-1796452016.json) | 13,517 | 16 | the same |
-@@C22@@
+| [1796452022 with 1796452018](comparison-1796452022-with-1796452018.json) | 13,517 | 16 | the same |
 
 1796450149 is the last PC image of December, signed with product keys:
 
