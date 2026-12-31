@@ -178,7 +178,10 @@
     "AwaiStandardItonamiStore.apk": "424f814de7f56a3302f38dcb5a72ed14c2eb7692816a435145dfbc4493f849d5",
     "AwaiStandardKagitaba.apk": "829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c",
     "AwaiStandardMurakumo.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
-    "AwaiStandardMurakumoNet.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4"
+    "AwaiStandardMurakumoNet.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+    "AwaiStandardNyuryoku.apk": "c46702f2b579fd091e1dcc85878c80867e7c778de998b7e0af0e94dbf3491bdb",
+    "AwaiStandardYomiage.apk": "c15624535b9c8cea18c6bf1e6f10bdb5f1a97689d940d8d5bc045221ff24dc02",
+    "AwaiStandardTalkback.apk": "26de0ba55c91e89c3d21a0c421894f7dd214cb528f70dfb7bb16a6cf09df3e29"
    }
   },
   "vm-arm64": {
@@ -223,7 +226,10 @@
     "AwaiStandardItonamiStore.apk": "424f814de7f56a3302f38dcb5a72ed14c2eb7692816a435145dfbc4493f849d5",
     "AwaiStandardKagitaba.apk": "829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c",
     "AwaiStandardMurakumo.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
-    "AwaiStandardMurakumoNet.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4"
+    "AwaiStandardMurakumoNet.apk": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
+    "AwaiStandardNyuryoku.apk": "c46702f2b579fd091e1dcc85878c80867e7c778de998b7e0af0e94dbf3491bdb",
+    "AwaiStandardYomiage.apk": "c15624535b9c8cea18c6bf1e6f10bdb5f1a97689d940d8d5bc045221ff24dc02",
+    "AwaiStandardTalkback.apk": "26de0ba55c91e89c3d21a0c421894f7dd214cb528f70dfb7bb16a6cf09df3e29"
    }
   }
  },
