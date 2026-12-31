@@ -155,7 +155,7 @@ public final class MainActivity extends Activity {
         boolean canLend = lend.get("problem") == null && Boolean.TRUE.equals(state.get("server"));
         boolean agreement = canLend && (look || !Boolean.TRUE.equals(state.get("asked")) && "new".equals(Json.str(lend, "run")));
         // Drawing again takes the place of the reader away, so it happens only when something else is to be read.
-        String now = Json.text(Json.of("s", agreement ? Json.of("no", state.get("no"), "m", state.get("model")) : state, "a", agreement, "n", night, "t", (long) trouble));
+        String now = Json.text(Json.of("s", agreement ? Json.of("no", state.get("no"), "m", state.get("model"), "o", ownRuns()) : state, "a", agreement, "n", night, "t", (long) trouble));
         if (now.equals(drawn)) return;
         drawn = now;
         View had = getCurrentFocus();
@@ -172,7 +172,7 @@ public final class MainActivity extends Activity {
         if (no.contains("no-screen-lock")) banner("warn", getString(R.string.lock_title), getString(R.string.lock_body), R.string.lock_open, () -> startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS)));
         modelBanner(no.contains("no-model-file") ? "p_no_model" : no.contains("wrong-model-file") ? "p_wrong_model" : null);
         heading(main, getString(R.string.ask_title), 24, 0);
-        add(main, text(getString(R.string.ask_first) + "\n" + getString(R.string.ask_lead), 16, R.color.text, false), 8);
+        add(main, text((ownRuns() ? getString(R.string.ask_first) + "\n" : "") + getString(R.string.ask_lead), 16, R.color.text, false), 8);
         LinearLayout points = wide() ? row(16) : column(8);
         for (int t : new int[] {R.string.ask_point_idle, R.string.ask_point_stop, R.string.ask_point_income}) {
             TextView p = text(getString(t), 20, R.color.text, true);
@@ -207,6 +207,8 @@ public final class MainActivity extends Activity {
         yes.setAlpha(no.isEmpty() ? 1 : 0.4f);
         add(foot, yes, 16);
     }
+    /** The page says that own use is running only while it is. */
+    private boolean ownRuns() { Show.Part own = Show.of(state, System.currentTimeMillis() / 1000).own(); return own != null && "good".equals(own.tone()); }
     private View hours() {
         RadioGroup g = new RadioGroup(this);
         g.setOrientation(wide() ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);

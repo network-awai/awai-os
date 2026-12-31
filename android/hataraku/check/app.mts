@@ -43,7 +43,8 @@ const cut = async (): Promise<void> => {
   await until("a new start", async () => { const n = await id(); return /^[0-9a-f-]{36}$/.test(n) && n !== was; }, 120);
   adb("root"); await until("root", async () => (await sh("id -u")).trim() === "0", 30);
 };
-const unlock = (): Promise<string> => sh(`input keyevent KEYCODE_WAKEUP; sleep 1; wm dismiss-keyguard; sleep 1; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 2`);
+/** Types the PIN only into the lock. On an open screen its Enter would press the button that has the focus. */
+const unlock = (): Promise<string> => sh(`input keyevent KEYCODE_WAKEUP; sleep 1; if dumpsys window | grep -q isKeyguardShowing=true; then wm dismiss-keyguard; sleep 1; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 2; fi`);
 /** Locks and opens again, because the owner's key works for 30 seconds after that only. */
 const present = (): Promise<string> => sh(`input keyevent KEYCODE_SLEEP; sleep 1; input keyevent KEYCODE_WAKEUP; sleep 1; wm dismiss-keyguard; sleep 1; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 1`);
 const serving = (r: Report): boolean => Boolean(r && !r.lending.against.length && r.lending.line && desk.ledger.state.units[r.lending.unit]?.status === "serving" && desk.machines.get(r.lending.unit)?.offer);
@@ -169,7 +170,7 @@ const tests: Record<string, () => Promise<void>> = {
   "screen: seven days before the end it says so, on the page and as a notice": async () => {
     await show(); await lend(); await sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`); const day = Number((await sh("date +%s")).trim());
     try { await sh(`settings put global auto_time 0; date -s @${day + 84 * 86_400} >/dev/null`); await until("the notice", async () => (await sh("dumpsys notification --noredact")).includes(JA.p_soon!.split("%1$s")[1]!), 40); await show(); await shows(JA.p_soon_again!); await picture("07-ends-soon-ja"); }
-    finally { await sh(`date -s @$(( ${Math.floor(Date.now() / 1000)} )) >/dev/null; settings put global auto_time 1`); }
+    finally { await sh(`date -s @$(( ${Math.floor(Date.now() / 1000)} )) >/dev/null; settings put global auto_time 1`); await fresh(); /* the state has seen the later day */ }
   },
   "screen: no model file, and one from a folder": async () => {
     const f = "Qwen3-0.6B-Q8_0.gguf"; await sh(`mkdir -p /data/media/0/Download; mv ${DATA}/models/${f} /data/media/0/Download/${f}; chown media_rw:media_rw /data/media/0/Download/${f}; content call --uri content://media --method scan_volume --arg external_primary >/dev/null`);
@@ -184,7 +185,7 @@ const tests: Record<string, () => Promise<void>> = {
     await press(JA.a_own_start!); await until("own use again", async () => (await report())?.own.engine?.ready, 60); assert.match(await ask(), /Tokyo.* 200$/s);
   },
   "screen: English, dark, and as narrow as a phone": async () => {
-    await fresh(); await show("en"); await shows(EN.ask_title!); await picture("11-agreement-en"); await press(EN.ask_no!); await shows(EN.a_look!); await picture("12-own-only-en");
+    await fresh(); await show("en"); await shows(EN.ask_title!); await picture("11-agreement-en"); await press(EN.ask_no!); await wait(1500); await sh(`input keyevent KEYCODE_BACK; pm grant ${APP} android.permission.POST_NOTIFICATIONS`); /* the question about notices */ await show("en"); await shows(EN.a_look!); await picture("12-own-only-en");
     try { await sh("cmd uimode night yes; sleep 2"); await picture("13-dark-en"); await sh("cmd uimode night no; wm size 822x1720; wm density 320; sleep 3"); await show(); await shows(JA.s_own!); await picture("14-phone-ja"); await press(JA.a_look!); await shows(JA.ask_title!); await picture("15-agreement-phone-ja"); }
     finally { await sh("cmd uimode night no; wm size reset; wm density reset; sleep 2"); }
   },
@@ -196,7 +197,7 @@ try {
   for (const [name, f] of Object.entries(tests)) {
     if (a.only && !name.includes(a.only)) continue;
     const from = Date.now(); let ok = true; line(true);
-    try { await f(); } catch (e) { ok = false; failed++; console.log((e as Error).stack?.slice(0, 1800), JSON.stringify(desk.log.slice(-6))); }
+    try { await f(); } catch (e) { ok = false; failed++; await picture(`failed-${results.length + 1}`); console.log((e as Error).stack?.slice(0, 1800), JSON.stringify(desk.log.slice(-6))); }
     const crash = (await sh("logcat -d -s AndroidRuntime | grep -A3 FATAL | head -8; logcat -c")).trim();
     if (crash.includes(APP)) { if (ok) failed++; ok = false; console.log("the app crashed:", crash); }
     if (!ok) { await booted(); await unlock(); }
