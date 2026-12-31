@@ -231,11 +231,11 @@ const tests: Record<string, () => Promise<void>> = {
   "network: closed until the owner opens it, then only with the key, and closed again with one press": async () => {
     await fresh(); await sh(`pm revoke ${APP} android.permission.ACCESS_LOCAL_NETWORK; pm grant ${APP} android.permission.POST_NOTIFICATIONS`); await until("own use", async () => (await report())?.own.engine?.ready, 90);
     assert.equal((await near(null))[0], 0, "closed from the start");
-    await show(); await press(JA.ask_no!); await press(JA.net_look!); await shows(JA.net_plain_body!); await picture("16-network-ask-ja"); assert.equal((await near(null))[0], 0, "reading about it opens nothing");
+    await show(); await press(JA.ask_no!); await press(JA.net_look!); await shows(JA.net_plain_body!); await picture("18-network-ask-ja"); assert.equal((await near(null))[0], 0, "reading about it opens nothing");
     await press(JA.net_yes!); await press("Allow"); await sh("sleep 2; input keyevent KEYCODE_BACK; sleep 1; input keyevent KEYCODE_BACK; sleep 1"); assert.equal((await report()).network.on, false, "nothing opens without the lock"); assert.equal((await near(null))[0], 0);
     const page = async (): Promise<void> => { await show(); if (!(await look()).some((n) => n.text === JA.net_yes)) await press(JA.net_look!); };
     await page(); await press(JA.net_yes!); await wait(2000); await report("close"); await pin(); await wait(2000); assert.equal((await report()).network.on, false, "closed while the PIN was typed"); assert.equal((await near(null))[0], 0);
-    await page(); await press(JA.net_yes!); await pin(); await until("the open door", async () => (await report()).network.at, 20); const key = await keyOnScreen(); await shows(JA.net_plain_body!); await picture("17-network-open-ja");
+    await page(); await press(JA.net_yes!); await pin(); await until("the open door", async () => (await report()).network.at, 20); const key = await keyOnScreen(); await shows(JA.net_plain_body!); await picture("19-network-open-ja");
     assert.equal((await report()).network.at, `${await lan()}:18900`); assert.ok(!JSON.stringify(await report()).includes(key)); assert.ok(!(await sh(`cat ${DATA}/state.json`)).includes(key), "the key is not in the open storage");
     assert.equal((await near(null))[0], 401, "somebody else in the network, without the key"); assert.equal((await near("0000-".repeat(7) + "0000"))[0], 401, "a wrong key"); assert.equal((await near(null, [], "/v1/models"))[0], 401); assert.equal((await near(null, [], "/health"))[0], 401);
     assert.equal((await near(key, ["-H", "Origin: https://example.com"]))[0], 403, "a web page"); assert.equal((await near(key, ["-H", "Host: ai.example:18900"]))[0], 403, "a name that points here");
