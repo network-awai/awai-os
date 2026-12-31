@@ -19,7 +19,7 @@ interface TauriApp {
 }
 const BOTH = ["arm64-v8a", "x86_64"];
 const TARGETS: Record<string, string> = { "arm64-v8a": "aarch64", x86_64: "x86_64" };
-const MURAKUMO = ["apps/murakumo", "packages", "otehon/shell/vendor", "android/client/assets", "android/home/src/network/awai/review"];
+const MURAKUMO = ["apps/murakumo", "packages", "otehon/shell/vendor", "android/client/assets", "android/home"];
 /** The certificate of the inference broker, android/release-signing/delegated/inference-broker-apk.x509.pem. Murakumo trusts no other broker. */
 const BROKER_SIGNER = "9d2f70b6d26aa0fefbbbc30edd6165cdc60e1a1bbda514edef9c68bb80a6e009";
 /** One APK of an app serves the PC and the arm64 image, so it is signed once. The apps: repository, directory of the Tauri project, what git archive packs of it, package, processors, and the environment and extra steps its release build needs. */
